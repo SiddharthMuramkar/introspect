@@ -1,10 +1,10 @@
 asset_id: asset_d1_t2_l1_quiz_1
 lesson_id: topic-1-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Fixing Peer-to-Peer Agent Loops"
+title: "Quiz 1: Splitting a Broad Question Cleanly"
 check_id: chk_d1_t2_l1_quiz_1
 check_kind: single_choice
-covers_beat_id: beat_1_hub_and_spoke
+covers_beat_id: beat_2_role_boundaries
 task_statement_ids:
   - "1.2"
 source_refs:
@@ -15,30 +15,30 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner replaces lateral peer-to-peer subagent calls with a single central
-  coordinator that owns delegation, error tracking, and final synthesis.
+  Check that the learner spots when splitting a broad question too narrowly leaves major
+  parts of the question uncovered across specialist briefs.
 prompt_markdown: >-
-  In a trip-planning app, the flight, hotel, and budget specialists keep calling each other directly whenever prices shift, causing endless back-and-forth loops. What structural fix solves this?
+  A delivery operations team asks a coordinator: "Why did regional parcel deliveries slip this quarter?" The coordinator splits the job into two tight subagent tasks—checking warehouse scanner battery logs and checking truck tire schedules. What is the main flaw with this split?
 options:
   - option_id: opt_v4k9m2p7
-    label: "Add a fourth specialist so all four agents can vote on every price change"
+    label: "Running two subagents in separate context windows hides scanner logs, so the coordinator misses battery faults"
   - option_id: opt_w6n3r8z5
-    label: "Let specialists keep calling each other, but tell them in prompts to stop quickly"
+    label: "Scanner battery logs and truck tire schedules overlap too heavily, causing both specialists to repeat queries"
   - option_id: opt_x8q2f7b4
-    label: "Route every assignment and result through one central coordinator so specialists never call each other"
+    label: "Assigning two tight equipment checks leaves major causes outside any brief, such as route or sorting delays"
   - option_id: opt_z3h6d9t2
-    label: "Give every specialist full access to all flight, hotel, and payment tools at once"
+    label: "Giving both workers lookup tools stalls the review, because neither subagent can reschedule delayed routes"
 server_only:
   correct_option_ids:
     - opt_x8q2f7b4
   per_option_rationales:
-    opt_v4k9m2p7: "Adding another lateral peer increases cross-calls instead of fixing unmanaged peer-to-peer routing."
-    opt_w6n3r8z5: "Prompt advice alone still leaves an unmanaged peer web where specialists can trigger circular calls and split ownership."
-    opt_x8q2f7b4: "A hub-and-spoke coordinator controls every delegation and combines all outputs in one place, preventing circular lateral calls and keeping errors easy to trace."
-    opt_z3h6d9t2: "Handing every tool to every specialist blurs role boundaries and increases tool-selection mistakes."
+    opt_v4k9m2p7: "Separate context windows do not hide returned findings; each specialist summarizes its battery checks cleanly, yet bigger delivery causes were never assigned."
+    opt_w6n3r8z5: "Scanner battery logs and tire schedules are distinct areas, so this split suffers from missing coverage rather than duplicated searches."
+    opt_x8q2f7b4: "Narrowing a broad question down to two tiny equipment checks leaves major areas—like route dispatch delays, carrier handoffs, and sorting outages—outside every specialist's brief."
+    opt_z3h6d9t2: "Investigating root causes calls for wider read-only coverage across delivery stages, not write tools to reschedule routes during diagnosis."
   explanation_summary: >
-    Route all task delegation and return summaries through one central coordinator (hub-and-spoke)
-    so specialists never call one another directly in circular loops.
+    Divide a broad question into clear non-overlapping lanes that cover the full scope;
+    slicing the question too narrowly leaves major causes completely uninvestigated.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

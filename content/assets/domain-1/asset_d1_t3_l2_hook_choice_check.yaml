@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l2_hook_choice_check
 lesson_id: topic-1-3-lesson-2
 widget_kind: concept_check
-title: "Spot the Bug: Swapped PreToolUse and PostToolUse Responsibilities"
+title: "Spot the Bug: Fintech Hook Registration"
 check_id: chk_d1_t3_l2_swapped_hooks
 check_kind: spot_the_bug
 task_statement_ids:
@@ -14,57 +14,59 @@ source_refs:
     ref_value: "claude-code/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Have the learner inspect which hook event fires before execution versus after execution,
-  and why reversing them both breaks compliance blocking and fails to normalize outputs.
+  Have the learner trace when PreToolUse runs versus PostToolUse on each tool call,
+  and why placing wire-transfer checks after execution and ledger cleanup before execution
+  breaks both rules.
 prompt_markdown: >
-  A fintech operations agent uses the hook registration above for wire payouts (capped at
-  $1,000 autonomous) and legacy ledger lookups (which return Unix timestamps and integer
-  status codes). Why does this hook setup fail in production?
+  A fintech operations agent uses the hook registration below for wire payouts (capped at
+  $1,000 without human sign-off) and legacy ledger lookups (which return unlabeled cent
+  amounts and numeric country codes). Why does this hook setup fail in production?
 code_language: typescript
 code_snippet: |
   const hooks = {
     PreToolUse: [{
-      matcher: "^mcp__billing__fetch_ledger_entry$",
-      hooks: [normalizeEpochAndStatusCodes]
+      matcher: "fetch_account_ledger",
+      hooks: [formatCentsAndCountryCodes]
     }],
     PostToolUse: [{
-      matcher: "^mcp__billing__submit_wire_transfer$",
+      matcher: "submit_wire_transfer",
       hooks: [denyIfAmountExceeds1000]
     }]
   };
 options:
   - option_id: opt_wttw7npt
-    label: "Regex anchors (^ and $) are invalid inside Claude Agent SDK hook matchers"
-    detail: "Matchers only accept literal glob wildcards and fail when given anchors."
-  - option_id: opt_g82g2wsb
-    label: "Both functions must be registered inside a single Stop hook so they evaluate once per turn"
-    detail: "Deferring checks until Stop prevents mid-turn interference."
+    label: "Both handlers belong in PostToolUseFailure because blocked payouts and raw codes count as tool errors"
+    detail: "PreToolUse and PostToolUse skip calls that return error status codes or exceed policy caps."
   - option_id: opt_ck3rwbb4
-    label: "The lifecycle events are inverted: wire-transfer blocking belongs in PreToolUse and ledger payload normalization belongs in PostToolUse"
-    detail: "PreToolUse runs before side effects while PostToolUse transforms returned tool data."
+    label: "The two events are swapped because payout checks belong in PreToolUse and ledger cleanup in PostToolUse"
+    detail: "PreToolUse runs before side effects happen while PostToolUse transforms returned tool data."
+  - option_id: opt_g82g2wsb
+    label: "Both handlers should run inside a single Stop hook so the runtime checks them once per completed turn"
+    detail: "Running checks when Claude finishes its turn prevents payout caps from clashing with lookups."
   - option_id: opt_cxgdrbs7
-    label: "SDK hooks cannot inspect numeric arguments and must delegate amount thresholds to the system prompt"
-    detail: "Hooks only observe tool names without access to input or output payloads."
+    label: "SDK hooks inspect tool names without reading numeric fields so dollar caps belong in the system prompt"
+    detail: "The hook runtime strips input arguments and response payloads before invoking your callbacks."
 server_only:
   correct_option_ids:
     - opt_ck3rwbb4
   per_option_rationales:
     opt_wttw7npt: >
-      Standard regex anchors like ^mcp__billing__fetch_ledger_entry$ are valid and recommended to
-      match exact tool names cleanly.
-    opt_g82g2wsb: >
-      Stop fires after the assistant finishes its turn, which is far too late to prevent an
-      over-cap wire transfer or normalize ledger output before reasoning.
+      PostToolUseFailure fires only after a tool call fails with an error; a successful ledger
+      lookup returning raw status integers still triggers PostToolUse, and payout blocking must
+      happen before the transfer runs.
     opt_ck3rwbb4: >
       PreToolUse intercepts outgoing arguments before tool execution (so denyIfAmountExceeds1000
-      must run there), whereas PostToolUse inspects returned tool results (so
-      normalizeEpochAndStatusCodes must run after fetch_ledger_entry returns).
+      must run there before money moves), whereas PostToolUse inspects returned tool results (so
+      formatCentsAndCountryCodes must run after fetch_account_ledger returns).
+    opt_g82g2wsb: >
+      Stop fires after Claude finishes its turn, which is too late to prevent an over-cap wire
+      transfer or clean up ledger output before Claude reasons over it.
     opt_cxgdrbs7: >
-      Both PreToolUse and PostToolUse receive structured tool input/output payloads, enabling
-      strict numeric checks and schema normalization in code.
+      Both PreToolUse and PostToolUse receive structured tool input and output payloads in code,
+      enabling exact numeric threshold checks and field translation.
   explanation_summary: >
-    Policy blocking must execute in PreToolUse before a mutating tool runs, while output
-    normalization must execute in PostToolUse after the tool returns raw data.
+    Policy blocking must run in PreToolUse before a mutating tool executes, while output cleanup
+    must run in PostToolUse right after the tool returns raw data.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

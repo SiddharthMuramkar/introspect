@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l3_quiz_3
 lesson_id: topic-1-3-lesson-3
 widget_kind: concept_check
-title: "Quiz 3: Completing the Four-Field Tier-2 Handoff"
+title: "Quiz 3: What Missing Handoff Fields Cost the Specialist"
 check_id: chk_d1_t3_l3_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_kestrel_tier2_handoff
@@ -15,30 +15,32 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner understands why omitting rootCause and recommendedAction degrades
-  first-touch resolution for Tier-2 specialists.
+  Check that the learner understands why omitting the triggering policy rule and recommended
+  next action prevents first-touch resolution for human specialists, without confusing handoff
+  completeness with PreToolUse blocking.
 prompt_markdown: >-
-  In the support lab, your `escalate_to_human` handoff includes `Customer ID` and `Refund amount`, while leaving `Root cause` and `Recommended action` unchecked. Why does the handoff check fail?
+  A furniture store's support agent blocks an over-limit dining-table return and calls `route_to_claims_desk` with `account_id` and `claim_amount`, leaving out the triggering rule and suggested next step. What problem does this create?
 options:
   - option_id: opt_p4j7z2c8
-    label: "Tier-2 specialists are left guessing which rule blocked the refund and what action to take next"
+    label: "Specialists have to search chat history after `route_to_claims_desk` runs to see which rule fired and what step comes next."
   - option_id: opt_q9k2b6d5
-    label: "Leaving those two boxes unchecked turns off `PreToolUse` blocking on `process_refund`"
+    label: "Leaving out those two fields weakens the `PreToolUse` guard, letting the agent re-submit the blocked return on a later turn."
   - option_id: opt_r3m8c4f7
-    label: "The API rejects any escalation message unless all raw Unix timestamps are included too"
+    label: "The handoff fails schema checks unless `route_to_claims_desk` also attaches raw JSON audit logs and the full chat transcript."
   - option_id: opt_t6n5d9g2
-    label: "Unchecking `Root cause` automatically approves the refund for the full requested amount"
+    label: "Specialists finish claims faster when `route_to_claims_desk` drops policy reasons and suggested steps to cut clutter."
 server_only:
   correct_option_ids:
     - opt_p4j7z2c8
   per_option_rationales:
-    opt_p4j7z2c8: "Without `Root cause` and `Recommended action`, the human specialist cannot tell why the agent stopped or what step to approve next without digging or re-asking the customer."
-    opt_q9k2b6d5: "Handoff fields are separate from `PreToolUse` blocking; the refund stays blocked, but the specialist lacks context."
-    opt_r3m8c4f7: "Specialists need clean, structured fields, not raw Unix timestamps."
-    opt_t6n5d9g2: "Missing handoff fields never auto-approve a blocked refund."
+    opt_p4j7z2c8: "With an account ID and dollar amount alone, the specialist cannot tell which policy fired or what step to approve without re-reading the chat or re-asking the customer."
+    opt_q9k2b6d5: "Handoff fields are separate from `PreToolUse` enforcement; the return stays blocked, while the human specialist receives incomplete context."
+    opt_r3m8c4f7: "Human specialists need concise structured handoff fields for fast triage rather than raw audit logs or an unedited transcript dump."
+    opt_t6n5d9g2: "Omitting the policy trigger and suggested action slows specialists down by forcing extra discovery before they can resolve the claim."
   explanation_summary: >
-    Include all four structured fields—Customer ID, Root cause, Refund amount, and Recommended
-    action—so Tier-2 specialists resolve escalated claims on first touch.
+    Include all four structured details—verified customer ID, triggering policy rule, exact
+    amount, and concrete recommended action—so human specialists resolve escalated claims on
+    first touch.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"

@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l2_quiz_3
 lesson_id: topic-1-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Running Independent Subagents in Parallel"
+title: "Quiz 3: Dispatching Independent Subagents"
 check_id: chk_d1_t2_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_parallel_task_fanout
@@ -16,30 +16,33 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner emits multiple independent Task calls in a single coordinator response
-  to run them concurrently rather than serializing one per turn.
+  Check that the learner emits multiple independent Task calls in a single coordinator turn
+  to run them concurrently rather than serializing one per turn, chaining workers, or packing
+  all branches into one context window.
 prompt_markdown: >-
-  A release coordinator needs three independent pre-launch checks—API changelog review, dependency license audit, and database migration scan—before compiling one go/no-go checklist. How should it launch them to minimize waiting time?
+  A university facilities coordinator needs three independent pre-semester reports—lab ventilation logs, library fire-alarm tests, and dorm roof inspections—before building one readiness checklist. None of the three relies on another's findings. How should the coordinator dispatch these workers to minimize waiting time?
 options:
   - option_id: opt_x2m9r4b6
-    label: "Dispatch one specialist subagent per coordinator turn, waiting for each reply before starting the next"
-  - option_id: opt_z7n3t8c5
-    label: "Have the changelog subagent spawn the license subagent, which then spawns the migration scan subagent"
+    label: "Dispatch one inspection worker per coordinator turn, waiting for each summary before starting the next"
   - option_id: opt_b9p6v2d8
-    label: "Emit all three independent `Task` tool calls in one coordinator turn, each with its own explicit brief"
+    label: "Emit three independent Task calls in one coordinator turn, giving each worker its own explicit brief"
+  - option_id: opt_z7n3t8c5
+    label: "Have the ventilation worker invoke the fire-alarm worker, which then invokes the roof inspection worker"
   - option_id: opt_c4q8w5f3
-    label: "Assign all three checks to one general subagent so it processes the changelog, licenses, and migrations serially"
+    label: "Assign the three campus checks to one general worker, letting a single window scan each log in turn"
 server_only:
   correct_option_ids:
     - opt_b9p6v2d8
   per_option_rationales:
-    opt_x2m9r4b6: "Running independent subagents one turn at a time adds all three wait times together instead of overlapping them."
-    opt_z7n3t8c5: "Chaining subagents serially keeps the full wait time and breaks central coordinator control."
-    opt_b9p6v2d8: "Emitting all three independent `Task` calls in one coordinator turn runs them concurrently in isolated windows, so total wait drops to the slowest single worker."
-    opt_c4q8w5f3: "Packing all three unrelated checks into one sequential worker misses both speed and context isolation."
+    opt_x2m9r4b6: "Running independent subagents one turn at a time adds the three wait times together instead of overlapping them."
+    opt_b9p6v2d8: "Emitting the three independent `Task` calls in one coordinator turn runs them concurrently in separate context windows, cutting total wait time to the slowest single worker."
+    opt_z7n3t8c5: "Chaining subagents serially keeps the full wait time, breaks coordinator oversight, and requires granting `Task` to leaf workers."
+    opt_c4q8w5f3: "Packing three unrelated inspection streams into one sequential worker gives up both concurrency and context isolation."
   explanation_summary: >
-    When subtasks do not depend on each other, emit multiple `Task` calls in a single coordinator
-    turn so the subagents run concurrently in separate context windows.
+    When subtasks do not depend on one another, emit multiple `Task` calls in a single
+    coordinator turn so workers run concurrently in isolated context windows—and optionally set
+    a lighter `model` on narrow scanning workers while keeping a stronger model on the
+    coordinator.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

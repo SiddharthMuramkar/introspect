@@ -16,31 +16,39 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Reinforce the difference between a model-driven agentic loop and a pre-scripted or
-  pre-fetched sequence: the program runs requested tools and feeds results back so Claude
+  pre-fetched sequence: the harness runs requested tools and feeds results back so Claude
   picks the next step dynamically.
 prompt_markdown: >-
-  A support agent handles refund requests where some orders are already refunded and others need a policy check first. How should the loop decide which tools to run?
+  A warranty assistant handles appliance claims where some units are expired and others need a parts lookup before booking repair. How should the loop decide which tools to run?
 options:
   - option_id: opt_r5t8b4n6
-    label: "Call the order, customer, and policy APIs upfront, then pass every result to Claude once"
+    label: "Query warranty, parts, and dispatch endpoints upfront before sending data to Claude once"
   - option_id: opt_c3j6p2v9
-    label: "Run a fixed code sequence of order lookup, policy check, and refund for every request"
+    label: "Run a fixed sequence of coverage check, parts lookup, and dispatch on incoming claims"
   - option_id: opt_w9f3k7m2
     label: "Send each tool result back to Claude so it chooses the next tool or finishes the reply"
   - option_id: opt_x7d2q5h4
-    label: "Let Claude call your billing endpoints directly and return only the final summary text"
+    label: "Let Claude call your warranty, parts, and dispatch APIs directly to draft the final reply"
 server_only:
   correct_option_ids:
     - opt_w9f3k7m2
   per_option_rationales:
-    opt_r5t8b4n6: "Pre-fetching every API upfront pulls data Claude may not need and stops Claude from choosing a follow-up tool after seeing the first result."
-    opt_c3j6p2v9: "A fixed sequence runs the same steps for every case, so it cannot skip a refund or check policy only when the order status calls for it."
-    opt_w9f3k7m2: "In an agentic loop, your program runs the tool Claude requests and returns the result so Claude can choose the next step or give the final answer."
-    opt_x7d2q5h4: "Claude cannot run your code or call your billing endpoints directly; it returns tool requests for your program to run."
+    opt_r5t8b4n6: >
+      Pre-fetching every API upfront pulls unnecessary data for expired units and prevents Claude
+      from choosing follow-up lookups based on earlier tool results.
+    opt_c3j6p2v9: >
+      A fixed sequence runs identical steps for expired and covered units alike, so it cannot skip
+      parts checks or repair booking when coverage has already ended.
+    opt_w9f3k7m2: >
+      In a model-driven agentic loop, your harness runs each tool Claude asks for and returns the
+      result so Claude adapts the next tool call or finishes the reply.
+    opt_x7d2q5h4: >
+      Claude cannot execute your code or call backend services directly; it returns tool requests
+      for your harness program to run.
   explanation_summary: >
-    An agentic loop is model-driven: your program runs the tools Claude asks for and sends each
+    An agentic loop is model-driven: your harness runs the tools Claude asks for and sends each
     result back, letting Claude adapt the next step to what it just learned instead of following
-    a rigid pre-scripted sequence.
+    a rigid pre-scripted sequence or pre-fetching every endpoint upfront.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/agent-loop"

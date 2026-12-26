@@ -1,9 +1,8 @@
 asset_id: asset_d1_t4_l2_session_arch
 lesson_id: topic-1-4-lesson-2
-widget_kind: architecture_diagram
-title: "Agent SDK Session Lifecycle: Resume, Fork & Fresh Reset"
-subtitle: "Choosing the right continuation strategy from a persisted session checkpoint"
-layout: dag_lr
+widget_kind: scenario_walkthrough
+title: "Managing Sessions at Northstar Legal"
+subtitle: "Choose how a shared contract-drafting app resumes and branches live sessions"
 task_statement_ids:
   - "1.7"
 source_refs:
@@ -14,52 +13,89 @@ source_refs:
     ref_value: "agent-sdk/overview"
     scope_constraint: standard
 tutor_notes: >
-  Compare all three branches departing from the Checkpoint node: linear resume when code is
-  unchanged, fork_session for isolated A/B exploration, and fresh session + structured summary
-  when external commits made prior tool outputs stale.
-nodes:
-  - id: init_sess
-    label: "Session Init (session_id)"
-    role: agent
-    detail: "Capture session_id from init message and store with durable task checkpoint."
-  - id: checkpoint
-    label: "Shared Discovery Checkpoint"
-    role: agent
-    detail: "Codebase analyzed; architectural requirements verified."
-  - id: linear_resume
-    label: "resume: sessionId"
-    role: agent
-    detail: "Continues exact transcript when repo files remain current."
-  - id: fork_a
-    label: "forkSession: true (Branch A)"
-    role: agent
-    detail: "New session_id testing Design A without mutating primary transcript."
-  - id: fork_b
-    label: "forkSession: true (Branch B)"
-    role: agent
-    detail: "New session_id testing Design B cleanly from same checkpoint."
-  - id: fresh_reset
-    label: "Fresh Session + Handoff Summary"
-    role: agent
-    detail: "Used when upstream files drifted heavily, dropping stale tool snapshots."
-edges:
-  - from: init_sess
-    to: checkpoint
-    label: "Complete discovery turns"
-    kind: data
-  - from: checkpoint
-    to: linear_resume
-    label: "Files current -> resume in place"
-    kind: data
-  - from: checkpoint
-    to: fork_a
-    label: "Compare approach A (isolated)"
-    kind: data
-  - from: checkpoint
-    to: fork_b
-    label: "Compare approach B (isolated)"
-    kind: data
-  - from: checkpoint
-    to: fresh_reset
-    label: "Repo drifted -> reset + summary"
-    kind: data
+  Guide the learner through both decisions without spoiling the outcome before they commit.
+  Decision 1 contrasts saved session_id + resume against continue: true and manually re-pasting
+  notes in a multi-user service. Decision 2 contrasts resume + fork_session against sequential
+  unforked attempts and blank sessions when comparing two designs from a shared audit baseline.
+stages:
+  - stage_id: stage_1_multi_user_resume
+    title: "Decision 1: Returning to Nadia's Lease Review"
+    prompt_markdown: >
+      Northstar Legal runs one Agent SDK service for 12 paralegals. Nadia finishes reviewing a
+      commercial lease and pauses for the night while colleagues keep running sessions on the
+      same server. No lease files change overnight. When Nadia returns the next morning, how
+      should the app continue her work?
+    context_note: "Twelve paralegals share the same application folder and server process."
+    choices:
+      - choice_id: choice_continue_latest
+        label: "Call the SDK with continue: true so the server reopens the latest local session without storing user IDs"
+        summary: "Calls the SDK with continue: true in the shared application directory."
+        consequence_markdown: >
+          Because other paralegals ran sessions overnight, `continue: true` reopens whoever ran
+          last in that folder rather than Nadia's lease review. That mixes up users' threads and
+          can expose another client's contract context. Reserve `continue` for single-user local runs.
+        tradeoff_note: "Avoids storing IDs, yet fails whenever multiple users share one host."
+        risk_level: high
+        next_stage_id: stage_2_parallel_redlines
+      - choice_id: choice_resume_saved_id
+        label: "Save Nadia's session_id from the startup or result message and pass it to resume when she returns"
+        summary: "Stores each paralegal's session_id and passes it to resume on return."
+        consequence_markdown: >
+          Passing Nadia's saved `session_id` to `resume` restores her prompts, tool calls, and
+          replies without repeating yesterday's contract discovery—while keeping her session
+          separate from her colleagues. You can also label it with `rename_session()` (Python)
+          or `renameSession()` (TypeScript).
+        tradeoff_note: "Stores one session_id per task and restores the intended user thread reliably."
+        risk_level: low
+        next_stage_id: stage_2_parallel_redlines
+      - choice_id: choice_paste_notes_blank
+        label: "Start a fresh session in the morning and paste a short block of Nadia's earlier notes into the prompt"
+        summary: "Starts a new session each morning with pasted notes in the first prompt."
+        consequence_markdown: >
+          Manually pasting old prose into a blank session drops the detailed clause lookups and
+          tool outputs Nadia already gathered—even though zero lease files changed overnight.
+          Native `resume` keeps the full verified context without re-running unchanged discovery.
+        tradeoff_note: "Easy to implement, yet discards valid tool history when files are unchanged."
+        risk_level: medium
+        next_stage_id: stage_2_parallel_redlines
+
+  - stage_id: stage_2_parallel_redlines
+    title: "Decision 2: Comparing Two Indemnity Redlines"
+    prompt_markdown: >
+      Later that afternoon, Nadia's session (`sess_n19`) finishes auditing a vendor's indemnity
+      section. Her partner asks to compare two competing redline approaches—a strict dollar cap
+      versus a mutual carve-out—from that audit baseline without altering `sess_n19` or letting
+      one draft color the other. What should the app do?
+    context_note: "Both drafts need the finished audit history, and sess_n19 must stay unchanged."
+    choices:
+      - choice_id: choice_sequential_same_session
+        label: "Resume sess_n19 to draft the dollar cap and then ask Claude in that same session to write the carve-out next"
+        summary: "Calls resume on sess_n19 twice in sequence for the two redline drafts."
+        consequence_markdown: >
+          Testing both ideas sequentially inside one unforked session alters `sess_n19` and
+          leaves the first draft in the conversation history, where it still influences the
+          second draft even if you ask Claude to disregard it.
+        tradeoff_note: "Reuses one ID, yet tangles competing attempts into your clean baseline."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_two_blank_sessions
+        label: "Open two blank sessions without resume so each redline runs independently and re-audits the vendor terms"
+        summary: "Starts two new sessions without a resume ID to draft each redline."
+        consequence_markdown: >
+          Blank sessions keep the two drafts separate, yet they throw away the completed audit
+          in `sess_n19` and force both runs to re-read the full vendor contract—adding extra
+          work and risking mismatched baselines between drafts.
+        tradeoff_note: "Separates both drafts, yet repeats completed discovery work twice."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_fork_each_draft
+        label: "Pass resume for sess_n19 with fork_session enabled twice so each redline gets its own separate session_id"
+        summary: "Calls resume on sess_n19 with fork_session enabled for each redline."
+        consequence_markdown: >
+          Passing `resume` with `fork_session=True` (Python) or `forkSession: true` (TypeScript)
+          gives each draft a new `session_id` copied from the audit history while keeping
+          `sess_n19` untouched. Because forking copies conversation history only, write each
+          draft to its own file path on disk.
+        tradeoff_note: "Preserves the shared baseline cleanly; keep output file paths separate on disk."
+        risk_level: low
+        next_stage_id: null

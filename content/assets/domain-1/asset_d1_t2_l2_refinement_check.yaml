@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l2_refinement_check
 lesson_id: topic-1-2-lesson-2
 widget_kind: concept_check
-title: "Quick Check: Targeted Follow-Up After Partial Results"
+title: "Quick check: Handling a Partial Parallel Result"
 check_id: chk_d1_t2_l2_refinement
 check_kind: single_choice
 covers_beat_id: beat_4_coordinator_refinement
@@ -16,32 +16,35 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner keeps valid completed work from Oregon and Nevada and launches a single
-  focused follow-up subagent carrying only Arizona's missing commercial rate target.
+  Confirm the learner keeps valid completed bus and ferry reports and launches a single
+  coordinator-dispatched follow-up brief scoped to subway weekend outage hours, without
+  restarting finished workers or granting Task to leaf workers.
 prompt_markdown: >
-  Your coordinator launched three regional subagents in parallel. Oregon and Nevada returned
-  complete commercial rate tables, while Arizona's reply omitted commercial rates above 50 kW.
-  What should the coordinator do next?
+  A city transit coordinator runs three parallel subagents to audit bus routes, subway
+  elevators, and ferry ramps. The bus and ferry workers return complete accessibility tables,
+  while the subway worker omits weekend elevator outage hours. What should the coordinator do
+  next?
 options:
   - option_id: opt_b4n7k2x9
-    label: "Discard all three replies and re-run Oregon, Nevada, and Arizona from scratch"
-  - option_id: opt_m8p3v6q5
-    label: "Keep the Oregon and Nevada findings and launch one focused subagent only for Arizona's missing rates"
-  - option_id: opt_t5r9w4z2
-    label: "Publish the report with Oregon and Nevada only and leave Arizona out without mentioning it"
+    label: "Discard the finished transit reports, then restart the three parallel workers together from scratch"
   - option_id: opt_h6c2j8f7
-    label: "Copy Nevada's rate table into Arizona's section so the comparison table has no empty rows"
+    label: "Add Task to the subway worker's tools, letting it spawn a nested subagent for weekend outage hours"
+  - option_id: opt_m8p3v6q5
+    label: "Keep the bus and ferry reports, then dispatch one focused worker for subway weekend outage hours"
+  - option_id: opt_t5r9w4z2
+    label: "Publish the bus and ferry reports as complete, leaving subway weekend outages out of the table"
 server_only:
   correct_option_ids:
     - opt_m8p3v6q5
   per_option_rationales:
-    opt_b4n7k2x9: "Restarting finished regions wastes time and throws away verified results that already met the brief."
-    opt_m8p3v6q5: "Keeping valid completed work and sending one narrow follow-up brief for Arizona closes the gap without repeating finished regions."
-    opt_t5r9w4z2: "Silently dropping a requested region hides a coverage gap from the reader instead of filling or disclosing it."
-    opt_h6c2j8f7: "Reusing another state's rates fabricates false numbers for Arizona."
+    opt_b4n7k2x9: "Restarting finished workers throws away verified bus and ferry findings and repeats work that already met the brief."
+    opt_h6c2j8f7: "Leaf subagents should omit `Task` (or `Agent`) from their `tools` list to prevent uncontrolled nested spawning; the coordinator should dispatch the follow-up directly."
+    opt_m8p3v6q5: "Preserving valid completed findings and launching one targeted follow-up brief closes the subway weekend gap without repeating finished branches."
+    opt_t5r9w4z2: "Silently dropping a requested scope hides a coverage gap from readers instead of filling or disclosing it."
   explanation_summary: >
-    Inspect parallel subagent replies for gaps, preserve every valid result already returned,
-    and send one targeted follow-up subagent scoped strictly to the missing piece.
+    Audit parallel subagent replies for gaps, preserve valid completed results, and have the
+    coordinator dispatch one focused follow-up brief scoped to the missing piece—while keeping
+    `Task` / `Agent` off leaf workers and disclosing any gap that remains unresolved.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

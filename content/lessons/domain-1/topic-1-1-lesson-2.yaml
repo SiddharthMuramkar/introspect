@@ -7,11 +7,12 @@ display_order: 2
 is_lab: false
 learning_goal: >
   Trace multi-turn stop_reason transitions interactively, recover cleanly from structured
-  is_error: true tool failures inside the loop, and diagnose prose-parsing termination faults.
+  is_error: true tool failures inside the loop, cap repeated tool retries in code, and
+  diagnose prose-parsing termination faults.
 summary: >
   Hands-on state-machine debugger using the agentic_loop simulation engine to step through
-  tool_use dispatch, structured error recovery, clean end_turn completion, and anti-pattern
-  fault injection.
+  tool_use dispatch, structured error recovery, bounded per-tool retry counting, clean
+  end_turn completion, and anti-pattern fault injection.
 task_statement_ids:
   - "1.1"
 v1_2_flags: []
@@ -59,42 +60,45 @@ teaching_beats:
     learner:
       title: "Your code runs tools, not Claude"
       explain: |
-        When a customer asks whether a hotel room or hardware item is in stock, your program sends the request and tool list to Claude. Claude never calls your database directly. Instead, it replies with `stop_reason: "tool_use"` and a `tool_use` request block naming the tool and inputs.
+        When a reader asks whether a paperback edition is on the shelf, your program sends the question and tool list to Claude. Claude never touches your database directly. Instead, it replies with `stop_reason: "tool_use"` and a `tool_use` block naming the tool and inputs it wants.
 
-        Your program runs that tool, puts the answer in a `tool_result` block with the matching ID, and sends it back on the next round.
-
-        The common mistake is assuming Claude runs tools itself and waiting for live numbers without executing the request. That leaves the tool unanswered and stalls the loop.
-      try_it: "Pick Send user request and click Run event, then step through Model returns stop_reason: \"tool_use\" and Execute tool and append tool_result."
-      opener: "Run the first three steps in the simulator. Who actually calls the inventory tool—Claude or your program?"
+        Your program runs that tool, wraps the output in a `tool_result` block with the matching ID, and sends it back on the next turn. Watch `Stop reason` and `Tool results appended` in the simulator as you run one tool round and return to waiting on Claude.
+      try_it: "Predict when Tool results appended changes from 0 to 1. Then use Run event to step through Send user request, a tool_use reply, and running the tool."
+      opener: "Before you press Run event, predict which step bumps Tool results appended from 0 to 1—Claude's tool_use reply or your program running the tool. Run one round and check."
       starters:
-        - "What sits inside a tool_use block?"
-        - "Why does the loop return to Awaiting model?"
-        - "Can Claude ask for several tools at once?"
+        - "What fields sit inside a tool_use block?"
+        - "What happens if my tool_result uses the wrong ID?"
+        - "Can Claude ask for several tools in one turn?"
 
   - beat_id: beat_2_error_recovery_loop
     title: "In-Loop Recovery with is_error: true"
     target_concept: >
       Returning a structured tool_result containing is_error: true and actionable details so
-      Claude can repair arguments or fall back instead of crashing the loop harness.
+      Claude can repair arguments instead of crashing, while counting repeated tool failures
+      in code and stopping retries after a small cap.
     exam_traps:
-      - "Throwing an uncaught exception from a single tool failure and discarding session state"
-    check_goal: "Learner selects returning a matching tool_result with is_error: true and actionable validation context on the Concept Check."
+      - "Throwing an uncaught exception or disguising a tool failure as an empty non-error result"
+      - "Letting Claude retry a persistently failing tool indefinitely instead of counting consecutive failures in code"
+    check_goal: >
+      Learner selects returning a matching tool_result with is_error: true and actionable
+      validation context on the flight-search check, and applies per-tool retry counting in
+      code when a tool keeps failing.
     asset_ids:
       - asset_d1_t1_l2_recovery_check
     learner:
-      title: "Let Claude recover from a failed tool"
+      title: "Let Claude recover, but cap retries"
       explain: |
-        Tools fail in real life. For example, a package-tracking or warehouse tool might reject an outdated code with an error.
+        Tools fail in real programs. For instance, a library catalog might reject a bad branch code or time out during an outage.
 
-        Instead of crashing your whole program or throwing away earlier turns, send back a matching `tool_result` block with `is_error: true` and a plain message explaining what failed and what to try next. Claude reads that error, fixes the code, and continues the loop.
+        Keep the conversation intact and send back a matching `tool_result` with `is_error: true` plus a plain note saying what failed and what to adjust. Marking failures with `is_error: true` lets Claude tell a broken call apart from an empty result and fix its next attempt.
 
-        The common mistake is crashing on one bad call, deleting the failed turn, or sending `{}` with `is_error: false`. Sending an empty non-error object tricks Claude into thinking stock is zero instead of spotting the failure.
-      try_it: "Read the warehouse error below, pick what your loop should send back to Claude, and click Check answer."
-      opener: "Suppose a stock lookup fails with an invalid warehouse code. What does Claude need to hear back to recover?"
+        Also count repeated failures of each tool in your own code, and stop retrying after a few tries so one broken service cannot burn through the whole loop.
+      try_it: "Read the flight-search error below, pick what your loop should send next, and click Check answer."
+      opener: "Work through the flight-search check first. After you check your answer, tell me what your code should track if an airline lookup keeps timing out instead."
       starters:
-        - "What makes a good tool error message?"
-        - "How do I avoid endless retry loops?"
-        - "Why not delete the failed turn from history?"
+        - "What details make a tool error message useful to Claude?"
+        - "How many retries per tool is a sensible cap?"
+        - "What should happen after a tool hits its retry cap?"
 
   - beat_id: beat_3_clean_end_turn
     title: "Verifying Clean end_turn Completion"
@@ -109,17 +113,17 @@ teaching_beats:
     learner:
       title: "Exit as soon as end_turn arrives"
       explain: |
-        After Claude receives enough tool results—or adjusts its inputs after an `is_error: true` message—it writes a final reply with no tool requests and sets `stop_reason` to `"end_turn"`.
+        Once Claude has enough tool output, finishes after fixing a failed call, or decides an error cannot be resolved, it sends a final reply with no tool requests and sets `stop_reason` to `"end_turn"`.
 
-        Your loop should stop right away and return that answer to the user. For example, if an order lookup finishes on round two, you hand the customer their delivery date immediately.
+        Your loop exits right away and returns that reply to the user. For example, once a clinic lookup returns an open appointment slot, your code stops immediately and shows the patient the answer.
 
-        The common mistake is wrapping Claude in a fixed five-round loop that ignores `end_turn`. Keeping the loop going after Claude has already finished wastes time and money on pointless extra rounds.
-      try_it: "Step to Awaiting model response (click Reset first if finished), pick Model returns stop_reason: \"end_turn\", and click Run event. Then click Reset, step to Tool invocation requested, choose Return tool error (is_error: true), retry once with Model adjusts arguments and retries tool_use, and fail a second time to finish with Stop retrying and explain the failure (end_turn) or Hand off to a human with error details."
-      opener: "Reach Completed in the simulator, then reset and try both single and repeated tool errors. How do you know when to stop retrying?"
+        Keep a generous turn ceiling as a safety net for runaway runs, while letting `end_turn` decide when normal work is finished.
+      try_it: "Click Reset if needed, then use Run event to finish a clean lookup. Next, click Reset, trigger the is_error: true tool-error branch, and test both endings to see which stop_reason closes each run."
+      opener: "Run both a clean lookup and a tool-error path in the simulator. After a tool error, how should you decide whether Claude should retry or finish with end_turn and tell the user?"
       starters:
-        - "What happens if a loop ignores end_turn?"
-        - "How does error recovery end on end_turn?"
-        - "Why keep a safety turn cap alongside end_turn?"
+        - "What happens if a loop keeps going after end_turn?"
+        - "How does Claude know whether a tool error is worth retrying?"
+        - "How high should my safety turn ceiling be?"
 
   - beat_id: beat_4_diagnose_prose_trap
     title: "Injecting & Diagnosing the Prose-Parsing Fault"
@@ -134,14 +138,14 @@ teaching_beats:
     learner:
       title: "See why checking reply words breaks"
       explain: |
-        Claude often writes a short sentence explaining its plan right next to a `tool_use` request. Imagine an order-checking loop that stops whenever Claude's reply contains the word `"DONE"`.
+        Claude often writes a short sentence describing its plan in the same reply as a `tool_use` request. Picture an expense-receipt loop coded to stop whenever Claude's reply contains the word `"DONE"`.
 
-        On round one, Claude might write, "I'll check warehouse stock and say DONE when finished," while asking for `query_stock`. A text check spots `"DONE"` and exits before the lookup ever runs.
+        On its first reply, Claude might write, "I'll check the receipt and print DONE once verified," right beside a `fetch_receipt` call. Scanning the text spots `"DONE"` and exits before the lookup ever runs.
 
-        The common mistake is trusting plain wording to control the loop. Always branch on the API's structured `stop_reason` field (`"tool_use"` versus `"end_turn"`), which never gets mixed up with Claude's sentences.
-      try_it: "Click Reset, step to Awaiting model response, choose Stop loop by scanning reply text for \"DONE\", and click Run event. Then click Reset, step to Awaiting model response, pick Model returns stop_reason: \"max_tokens\" mid-tool-call, try Run the partial tool_use request as-is, and click Reset to recover with Raise max_tokens and re-send the turn."
-      opener: "Run Stop loop by scanning reply text for \"DONE\" in the simulator and expand Why in the trace timeline, then try Model returns stop_reason: \"max_tokens\" mid-tool-call too. Why is neither reply text nor a cut-off tool request safe to act on?"
+        Drive your loop from the API's structured `stop_reason` field (`"tool_use"` versus `"end_turn"`). That field stays separate from Claude's sentences and never misfires on planned wording.
+      try_it: "Click Reset, step to Awaiting model response with Run event, and run the prose-parsing \"DONE\" option. Read the Why note in the trace timeline to see what broke."
+      opener: "Trigger the \"DONE\" prose-parsing branch in the simulator and read the Why note in the trace timeline. Would asking Claude in the prompt to save that word for the end fix this reliably?"
       starters:
-        - "Can one reply hold both text and a tool call?"
-        - "Would prompting Claude not to say DONE fix this?"
-        - "Which stop_reason values should my code check?"
+        - "Should I show Claude's planning text to the user while tools run?"
+        - "What if Claude hits max_tokens while asking for a tool?"
+        - "How should my loop handle an unexpected stop_reason value?"

@@ -2,7 +2,7 @@ asset_id: asset_d1_t3_l1_handoff_walkthrough
 lesson_id: topic-1-3-lesson-1
 widget_kind: scenario_walkthrough
 title: "Warranty Claims Workflow: Prerequisite Gating & Tier-2 Handoff"
-subtitle: "Enforce serial verification and design escalation packets for Harborline Appliances"
+subtitle: "Enforce serial verification, isolate concurrent chats, and design escalation packets for Harborline Appliances"
 task_statement_ids:
   - "1.4"
 source_refs:
@@ -13,78 +13,124 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through Decision 1 (per-session verification state under concurrency) and
-  Decision 2 (complete structured handoff packet for a Tier-2 warranty specialist).
+  Guide the learner through Decision 1 (enforcing a mandatory prerequisite in code/PreToolUse),
+  Decision 2 (per-session verification state under concurrency), and Decision 3 (complete
+  4-field structured handoff packet for a Tier-2 warranty specialist).
 stages:
-  - stage_id: stage_1_prereq_state
-    title: "Decision 1: Enforcing Serial Verification Across Concurrent Claims"
+  - stage_id: stage_1_prereq_enforcement
+    title: "Decision 1: Stopping Unverified Replacements"
     prompt_markdown: >
-      Harborline Appliances runs a single Node.js Agent SDK service processing 200 concurrent
-      warranty chats. Policy mandates `verify_serial_owner` must succeed before `ship_replacement`
-      can run. How should you enforce this prerequisite?
-    context_note: "Multiple customers share the same server process concurrently."
+      Harborline Appliances requires `verify_serial_owner` before `ship_replacement`. When
+      frustrated customers paste serial `SN-8841` and demand rush delivery, the agent
+      sometimes skips verification despite prompt reminders. What enforces the rule?
+    context_note: "Unverified shipments cannot be recovered once a warehouse label prints."
     choices:
-      - choice_id: choice_session_gate
-        label: "Store verified serial ownership in per-session state keyed by session_id and block ship_replacement in PreToolUse until verified"
-        summary: "Session-isolated code enforcement prior to tool execution."
-        consequence_markdown: >
-          Every ticket gets isolated verification state, and PreToolUse reliably
-          prevents `ship_replacement` from running until `verify_serial_owner` succeeds for
-          that exact session.
-        tradeoff_note: "Zero cross-customer leakage and guaranteed step ordering."
-        risk_level: low
-        next_stage_id: stage_2_escalation_packet
-      - choice_id: choice_global_cache
-        label: "Set a module-level `let serialVerified = true` boolean inside the worker when verification succeeds"
-        summary: "Use one shared in-memory flag to minimize lookup boilerplate."
-        consequence_markdown: >
-          A process-global boolean immediately leaks verification from Customer A to unverified
-          Customer B on the same worker, causing unauthorized replacement shipments.
-        tradeoff_note: "Severe multi-tenant isolation defect under concurrent load."
-        risk_level: high
-        next_stage_id: stage_2_escalation_packet
       - choice_id: choice_prompt_checklist
-        label: "Add a bold numbered checklist in the system prompt instructing Claude never to skip verification"
-        summary: "Rely on clear instruction formatting without programmatic state checks."
+        label: "Move the verification rule to the top of the system prompt in bold text and repeat it inside the ship_replacement tool notes"
+        summary: "Strengthen prompt and tool-description reminders."
         consequence_markdown: >
-          Prompt reminders reduce mistakes but are never guaranteed; persuasive user messages
-          can still cause the model to jump directly to `ship_replacement`.
-        tradeoff_note: "Insufficient for mandatory compliance prerequisites."
+          Stronger prompt wording and tool-description reminders improve average compliance, yet
+          prompts still have a non-zero failure rate when a chat grows messy or a caller
+          insists—so unverified shipments can still slip through.
+        tradeoff_note: "Prompt wording is advisory and cannot guarantee mandatory compliance steps."
         risk_level: high
-        next_stage_id: stage_2_escalation_packet
+        next_stage_id: stage_2_prereq_state
+      - choice_id: choice_pretool_gate
+        label: "Block ship_replacement inside a PreToolUse hook whenever the active session has not completed verify_serial_owner yet"
+        summary: "Intercept and block unverified calls before execution."
+        consequence_markdown: >
+          Running a prerequisite gate in code or a `PreToolUse` hook stops `ship_replacement`
+          before the warehouse API executes and tells Claude to run `verify_serial_owner` first,
+          closing the compliance gap completely.
+        tradeoff_note: "Guarantees the prerequisite runs before any replacement ships."
+        risk_level: low
+        next_stage_id: stage_2_prereq_state
+      - choice_id: choice_posttool_audit
+        label: "Inspect verification inside a PostToolUse hook after ship_replacement runs and alert support to cancel labels"
+        summary: "Detect missing verification right after the tool runs."
+        consequence_markdown: >
+          Checking after `ship_replacement` finishes runs too late—the warehouse label has
+          already printed and an unauthorized replacement is already in motion before anyone
+          sees the alert.
+        tradeoff_note: "Post-call auditing spots violations after the damage already happened."
+        risk_level: high
+        next_stage_id: stage_2_prereq_state
 
-  - stage_id: stage_2_escalation_packet
-    title: "Decision 2: Escalating an Out-of-Policy Commercial Warranty Claim"
+  - stage_id: stage_2_prereq_state
+    title: "Decision 2: Tracking Verification Across Concurrent Claims"
+    prompt_markdown: >
+      Harborline runs one Node.js Agent SDK service handling 200 concurrent warranty chats.
+      Once Customer A passes `verify_serial_owner`, the `PreToolUse` gate must unlock
+      `ship_replacement` for Customer A without affecting other chats. Where should the verified
+      flag live?
+    context_note: "Hundreds of active tickets share the same worker process at once."
+    choices:
+      - choice_id: choice_global_cache
+        label: "Update a module-level serialVerified boolean inside the worker process right after verify_serial_owner returns true"
+        summary: "Track verification in one shared worker variable."
+        consequence_markdown: >
+          A shared module-level (global) variable leaks Customer A's verified status to
+          unverified Customer B on the same worker process, letting Customer B trigger
+          `ship_replacement` without ever verifying.
+        tradeoff_note: "Process-wide globals break isolation across concurrent customer chats."
+        risk_level: high
+        next_stage_id: stage_3_escalation_packet
+      - choice_id: choice_shared_file
+        label: "Write a verified flag into a shared temp file on the worker host and check that file inside the PreToolUse hook"
+        summary: "Persist verification to a shared host file."
+        consequence_markdown: >
+          A single shared file on disk has the exact same cross-session leak as a global
+          variable: once Customer A writes to it, Customer B's chat reads the same file and
+          bypasses verification.
+        tradeoff_note: "Moving a shared flag from memory to a shared temp file still mixes sessions."
+        risk_level: high
+        next_stage_id: stage_3_escalation_packet
+      - choice_id: choice_session_gate
+        label: "Store verified serial status in per-session state keyed by session_id and check that exact entry inside PreToolUse"
+        summary: "Scope verification state to each conversation ID."
+        consequence_markdown: >
+          Keying verification flags by each chat's `session_id` (or ticket ID) isolates every
+          customer inside the shared worker process, so `PreToolUse` unlocks `ship_replacement`
+          strictly for the verified conversation.
+        tradeoff_note: "Eliminates cross-customer leakage under concurrent server load."
+        risk_level: low
+        next_stage_id: stage_3_escalation_packet
+
+  - stage_id: stage_3_escalation_packet
+    title: "Decision 3: Escalating an Out-of-Policy Commercial Warranty Claim"
     prompt_markdown: >
       A verified customer requests replacement of a commercial espresso boiler valued at $1,250,
-      which exceeds the $750 autonomous replacement cap. You escalate to Harborline's Tier-2
-      warranty team. What should the `escalate_warranty_claim` payload contain?
-    context_note: "Tier-2 specialists handle 120 escalations per shift and have a 5-minute SLA."
+      above the $750 autonomous replacement cap. You escalate to Harborline's Tier-2 warranty
+      team. What should the `escalate_warranty_claim` payload send?
+    context_note: "Tier-2 specialists handle 120 escalations per shift with a 5-minute response target."
     choices:
       - choice_id: choice_structured_4field
-        label: "Structured JSON with verified customer/serial IDs, policy block root cause, item value ($1,250 vs $750 cap), and recommended specialist action"
-        summary: "Concise, complete structured packet ready for immediate Tier-2 adjudication."
+        label: "Structured JSON with verified customer/serial IDs, policy block root cause, $1,250 vs $750 cap, and a recommended next step"
+        summary: "Send a structured four-field decision packet."
         consequence_markdown: >
-          Specialists see every verified identifier, exact policy threshold triggered, and
-          recommended next step immediately without re-interviewing the customer or mining logs.
+          Specialists see verified customer and serial IDs, the triggering policy threshold,
+          the exact $1,250 amount, and a concrete recommended next step right away without
+          re-interviewing the customer or mining chat logs.
         tradeoff_note: "Optimal handoff design for fast, accurate human review."
         risk_level: low
         next_stage_id: null
       - choice_id: choice_raw_transcript
-        label: "Only the unedited raw chat transcript plus a timestamp so Tier-2 can form their own impression"
-        summary: "Pass raw messages without summarizing verified facts or root cause."
+        label: "The full unedited chat transcript, with timestamps, speaker labels, raw tool payloads, and customer messages for manual review"
+        summary: "Forward the raw conversation log verbatim."
         consequence_markdown: >
-          Specialists waste minutes scanning noisy back-and-forth chat to hunt down serial IDs,
-          dollar values, and why the agent stopped—breaching the 5-minute SLA.
+          Dumping an unedited transcript buries serial IDs, dollar amounts, and why the agent
+          stopped inside noisy chat—blowing past the 5-minute target. A transcript link can
+          accompany a structured summary for audits, not replace it.
         tradeoff_note: "Raw transcripts can be linked as optional audit history, never as the sole handoff."
         risk_level: medium
         next_stage_id: null
       - choice_id: choice_boolean_flag
-        label: "Send only `{ escalated: true, customerEmail }` and ask Tier-2 to re-run verification"
-        summary: "Minimal pointer forcing specialists to restart discovery from zero."
+        label: "A lightweight stub with escalated: true, customerEmail, ticketTimestamp, and a note asking Tier-2 to re-verify ownership"
+        summary: "Send a minimal flag and let Tier-2 re-check."
         consequence_markdown: >
-          Dropping verified facts forces duplicate database lookups and frustrates customers
-          who already supplied serial numbers and proof of purchase.
+          Sending a bare `{ escalated: true, customerEmail }` stub throws away verification work
+          the agent already completed, forcing duplicate lookups and frustrating customers who
+          already gave proof of purchase.
         tradeoff_note: "Discards completed agent work and slows resolution."
         risk_level: high
         next_stage_id: null

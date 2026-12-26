@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l1_quiz_3
 lesson_id: topic-1-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Keeping Coordinator Context Clean"
+title: "Quiz 3: Keeping the Coordinator Focused"
 check_id: chk_d1_t2_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_synthesis_governance
@@ -16,29 +16,29 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Ensure the learner recognizes that subagents filter heavy raw outputs in their isolated windows
-  and return concise, cited summaries for coordinator synthesis.
+  and return concise, cited summaries so the coordinator owns final synthesis and gap checks.
 prompt_markdown: >-
-  Three audit subagents each inspect thousands of lines of build logs in their own windows. What should each subagent return to the coordinator?
+  A smart-home diagnostics coordinator dispatches three specialists to inspect thousands of lines of device crash dumps, battery-drain logs, and Wi-Fi reconnect traces in their own context windows. What should each specialist return to the coordinator?
 options:
   - option_id: opt_g4v7n2k8
-    label: "Every raw log line untouched so the coordinator can scan all three full logs itself"
+    label: "A short structured summary of anomalies, error counts, and source references for central synthesis"
   - option_id: opt_h3w9p5m6
-    label: "A single word ('pass' or 'fail') with no source references or details attached"
+    label: "The full raw crash dumps, battery metrics, and reconnect traces so the coordinator can inspect them"
   - option_id: opt_j6x2q8r4
-    label: "A link asking the user to open the raw log files and combine them manually"
+    label: "A short pass or fail flag for crashes, battery, and Wi-Fi so the coordinator stays under context limits"
   - option_id: opt_k9z4c7t3
-    label: "A short structured summary with the key findings, errors, and source references"
+    label: "A finished customer reply covering crashes, battery, and Wi-Fi so the coordinator skips merging"
 server_only:
   correct_option_ids:
-    - opt_k9z4c7t3
+    - opt_g4v7n2k8
   per_option_rationales:
-    opt_g4v7n2k8: "Dumping raw logs from three workers floods the coordinator's context window and degrades its final synthesis."
-    opt_h3w9p5m6: "A bare pass/fail drops the evidence and sources the coordinator needs to spot conflicts or explain findings."
-    opt_j6x2q8r4: "Pushing synthesis onto the user defeats the purpose of having a coordinator combine the reports."
-    opt_k9z4c7t3: "Filtering noise inside each specialist and returning a short, structured summary with sources keeps the coordinator focused and accurate."
+    opt_g4v7n2k8: "Filtering noisy logs inside each specialist and returning a concise structured summary with sources keeps the coordinator's window clean for accurate synthesis, conflict checks, and gap detection."
+    opt_h3w9p5m6: "Dumping raw crash dumps and logs from three specialists floods the coordinator's context window and degrades the final diagnosis."
+    opt_j6x2q8r4: "A bare pass or fail flag drops the evidence and source references the coordinator needs to spot disagreements, explain findings, or check for uncovered gaps."
+    opt_k9z4c7t3: "Letting one specialist write the final reply bypasses central synthesis, leaving cross-stream conflicts and missing coverage unchecked—just as pushing raw links onto the user would."
   explanation_summary: >
-    Subagents should sift through messy raw data in their own context windows and return compact,
-    structured summaries with sources so the coordinator can synthesize cleanly.
+    Subagents should filter messy raw data inside their own context windows and return compact,
+    structured summaries with source references so the coordinator can synthesize cleanly.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

@@ -16,31 +16,33 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Reinforce that canUseTool pauses before high-risk tools so a human operator sees the exact
-  arguments and returns allow or deny, whereas bypassPermissions skips normal approval prompts.
+  arguments and returns allow or deny, whereas bypassPermissions disables interactive prompts
+  and allowedTools auto-approves listed tools so they skip canUseTool.
 prompt_markdown: >
-  Your operations agent can read service status automatically, but an on-call engineer must
-  review and approve every `delete_feature_flag` call before it executes. How should you wire
-  this in the Claude Agent SDK?
+  An e-commerce agent can run `search_catalog` automatically, while a merchandiser must
+  inspect and approve each `archive_sku_catalog` call before it hides live listings. Which
+  Claude Agent SDK setup fits?
 options:
   - option_id: opt_k9x3m5p2
-    label: "Set permissionMode to `bypassPermissions` and add a note in the prompt asking Claude to check first"
-  - option_id: opt_w7q4n8v6
-    label: "Pass a `canUseTool` callback that displays the flag arguments to the engineer and returns allow or deny"
+    label: "Set permissionMode to bypassPermissions and add a prompt note asking Claude to confirm archive_sku_catalog first"
   - option_id: opt_c2j6r9d4
-    label: "Add the flag-deletion tool to `allowedTools` so the call goes straight to your confirmation callback"
+    label: "List archive_sku_catalog in allowedTools so the runtime routes each archive call straight to a confirmation dialog"
+  - option_id: opt_w7q4n8v6
+    label: "Leave archive_sku_catalog out of allowedTools and pass a canUseTool callback showing inputs to return allow or deny"
   - option_id: opt_f3h8z5t7
-    label: "Let `delete_feature_flag` run first, then email the engineer afterwards to ask whether to keep it"
+    label: "Let archive_sku_catalog run right away and attach a PostToolUse hook asking the merchandiser whether to restore SKUs"
 server_only:
   correct_option_ids:
     - opt_w7q4n8v6
   per_option_rationales:
-    opt_k9x3m5p2: "`bypassPermissions` skips standard approval prompts, and prompt notes do not pause tool execution in code."
-    opt_w7q4n8v6: "`canUseTool` intercepts calls that need approval, shows the tool name and inputs to a person, and returns allow or deny before the tool runs."
-    opt_c2j6r9d4: "Putting a tool in `allowedTools` auto-approves it, which causes it to skip `canUseTool` instead of pausing for approval."
-    opt_f3h8z5t7: "Asking after deletion cannot prevent an unwanted production change from happening."
+    opt_k9x3m5p2: "`permissionMode: \"bypassPermissions\"` disables interactive approval prompts globally, and a prompt note does not pause tool execution in code."
+    opt_c2j6r9d4: "Adding `archive_sku_catalog` to `allowedTools` auto-approves it, causing the SDK to skip `canUseTool` silently instead of pausing for human review."
+    opt_w7q4n8v6: "Keeping the sensitive tool un-approved lets `canUseTool` intercept the call, show the tool name and inputs to the merchandiser, and return `allow` (with original or updated input) or `deny` with a reason before execution."
+    opt_f3h8z5t7: "A `PostToolUse` hook runs after `archive_sku_catalog` has already executed and hidden live product listings."
   explanation_summary: >
-    Use the Claude Agent SDK `canUseTool` callback (without auto-approving the sensitive tool)
-    to show arguments to a human operator and return allow or deny before execution.
+    Use the Claude Agent SDK `canUseTool` callback without auto-approving the sensitive tool
+    in `allowedTools` or enabling `bypassPermissions`, so a human reviews exact inputs and
+    returns `allow` or `deny` before execution.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/user-input"

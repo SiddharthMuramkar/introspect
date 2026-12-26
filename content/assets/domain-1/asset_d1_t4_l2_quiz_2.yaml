@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l2_quiz_2
 lesson_id: topic-1-4-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Exploring Two Approaches With fork_session"
+title: "Quiz 2: What Changes When You Fork a Session"
 check_id: chk_d1_t4_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_fork_session_branching
@@ -15,31 +15,31 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce what fork_session does (copies conversation history into a new session_id without
-  altering the original transcript) and what it does NOT do (it does not branch the filesystem).
+  Reinforce both halves of session forking: the original session_id keeps its conversation
+  history untouched, while edits written to files on disk by the forked run remain on disk.
 prompt_markdown: >-
-  After an agent finishes auditing a checkout module in `sess_501`, you want to explore a Redis cache design without changing `sess_501`. What happens when you pass `resume` for `"sess_501"` with session forking enabled (`fork_session=True` in Python / `forkSession: true` in TypeScript)?
+  At Harbor Media, an SDK session (`sess_m48`) finishes auditing a video transcoding queue. You branch from it using `resume: "sess_m48"` with `forkSession: true` (or `fork_session=True` in Python) to test a new worker layout, and the forked run edits `queue.config.json` on disk. When you later resume `sess_m48`, what is true?
 options:
-  - option_id: opt_r6m2c9f4
-    label: "It appends the Redis exploration directly onto `sess_501` and deletes the old baseline"
-  - option_id: opt_t3n8d5g7
-    label: "It starts a completely empty session with zero context from the checkout audit"
-  - option_id: opt_v9p4f2h6
-    label: "It creates a separate git repository automatically so disk edits can never affect the project"
   - option_id: opt_w5q7g8j3
-    label: "It creates a new session with its own `session_id` copying the audit history while leaving `sess_501` untouched"
+    label: "`sess_m48` keeps its original conversation history untouched, while `queue.config.json` on disk still holds the fork's edits"
+  - option_id: opt_r6m2c9f4
+    label: "`sess_m48` now includes the forked worker-layout messages, while `queue.config.json` on disk stays back at the audit state"
+  - option_id: opt_v9p4f2h6
+    label: "`sess_m48` keeps its original conversation history untouched, while `queue.config.json` on disk remains isolated from the fork"
+  - option_id: opt_t3n8d5g7
+    label: "`sess_m48` opens as an empty conversation without the audit, while `queue.config.json` on disk still holds the fork's edits"
 server_only:
   correct_option_ids:
     - opt_w5q7g8j3
   per_option_rationales:
-    opt_r6m2c9f4: "Appending in place is what plain `resume` does; enabling session forking (`fork_session` / `forkSession`) protects the original history."
-    opt_t3n8d5g7: "Forking carries a copy of the original session's history up to that point so you don't repeat the audit."
-    opt_v9p4f2h6: "Session forking branches the conversation transcript only, not the filesystem on disk."
-    opt_w5q7g8j3: "Forking spawns a new independent session with its own `session_id` starting from `sess_501`'s history while keeping `sess_501` unchanged."
+    opt_w5q7g8j3: "Forking creates a new session ID from a copy of `sess_m48` so the original transcript stays unchanged, while filesystem edits made by the fork remain on disk."
+    opt_r6m2c9f4: "Plain `resume` appends messages onto `sess_m48`, whereas forking leaves the original conversation untouched and does not snapshot or revert disk files."
+    opt_v9p4f2h6: "Session forking isolates conversation history only; it does not isolate or revert edits written to project files on disk."
+    opt_t3n8d5g7: "Forking copies the audit history into a new branch without clearing or resetting `sess_m48`."
   explanation_summary: >
     Enabling session forking (`fork_session=True` in Python / `forkSession: true` in TypeScript)
-    with `resume` creates a new independent session copying the original conversation up to that
-    checkpoint while leaving the original session untouched.
+    branches the conversation into a new `session_id` while leaving the original transcript
+    untouched, yet it does not isolate or undo file edits on disk.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/sessions"

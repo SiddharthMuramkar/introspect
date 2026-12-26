@@ -59,23 +59,21 @@ teaching_beats:
       application code or PreToolUse gates must enforce it deterministically.
     exam_traps:
       - "Assuming bold capitalized prompt rules eliminate skipped verification calls"
-    check_goal: "Learner traces how the session gate blocks downstream mutations prior to verification."
+    check_goal: "Learner selects a PreToolUse prerequisite gate over prompt reminders or post-call checks in Decision 1."
     asset_ids:
-      - asset_d1_t3_l1_gate_arch
+      - asset_d1_t3_l1_handoff_walkthrough
     learner:
       title: "Enforce must-run steps in code, not prompts"
       explain: |
-        Suppose a returns or warranty agent must run `verify_serial_owner` before issuing a replacement or store credit. Writing "ALWAYS verify first" in capital letters in the system prompt helps most of the time, yet prompts still have a non-zero failure rate when a chat grows messy or a caller insists.
+        Suppose a domain-registrar agent must run `check_domain_owner` before calling `transfer_domain`. Writing "ALWAYS check first" in the system prompt works most of the time, yet prompts still fail occasionally when a chat gets messy or a caller rushes the agent.
 
-        For compliance rules that can never be skipped, build a **prerequisite gate** in your code or a `PreToolUse` hook that blocks downstream tools until verification succeeds.
-
-        The common mistake is trusting louder prompt wording—or checking after the payout already ran—instead of blocking the call beforehand.
-      try_it: "Follow steps 1 through 6 in the sequence diagram below. Click step 2 and step 3 to see how Session Prerequisite Gate stops an unverified call."
-      opener: "Look at steps 2 and 3 in the sequence diagram. What happens when Claims Agent tries `issue_replacement` before verifying serial SN-8841?"
+        For compliance steps that can never be skipped, enforce them in code—guaranteed every time (the exam says deterministic). Use a **hook**, which is a small piece of your own code that runs automatically at a set moment in the agent's loop outside the prompt. A `PreToolUse` hook runs right before a tool executes and acts as a **prerequisite gate**, blocking downstream tools until the required check succeeds.
+      try_it: "Read Decision 1 (Stopping Unverified Replacements) below, weigh the three options for Harborline Appliances, and click Choose."
+      opener: "In Decision 1, an impatient caller pushes the warranty agent to skip `verify_serial_owner`. Which safeguard stops `ship_replacement` from running unverified?"
       starters:
-        - "Why do prompt rules still fail sometimes?"
-        - "What should the gate tell Claude when it blocks?"
-        - "Which rules belong in prompts vs code?"
+        - "What should a hook send back when it blocks?"
+        - "Which rules fit prompts instead of hooks?"
+        - "How does a hook know which tool was called?"
 
   - beat_id: beat_2_session_scoped_state
     title: "Per-Session Isolation Under Concurrency"
@@ -84,23 +82,21 @@ teaching_beats:
       concurrent users sharing a Node.js or Python worker never leak verification across sessions.
     exam_traps:
       - "Storing isVerified in a module-level global variable or shared temp file"
-    check_goal: "Learner selects per-session state over process-wide globals in the walkthrough."
+    check_goal: "Learner selects per-session state keyed by session_id over process-wide globals or shared files in Decision 2."
     asset_ids:
       - asset_d1_t3_l1_handoff_walkthrough
     learner:
       title: "Keep verification state isolated per session"
       explain: |
-        A production server often handles hundreds of customer chats inside one process at the same time. When Customer A passes `verify_serial_owner`, only Customer A's conversation should unlock `ship_replacement`.
+        A production server often handles hundreds of chats inside one running process at the same time. Imagine a clinic scheduling worker juggling 150 concurrent patient chats where each caller must pass `confirm_patient_dob` before calling `reschedule_visit`.
 
-        Store verification flags in per-session state keyed by each chat's `session_id` (or ticket ID), and check that exact entry inside your `PreToolUse` gate.
-
-        The common mistake is saving `let serialVerified = true` in a shared global (module-level) variable or shared file. The moment Customer A verifies, Customer B on the same server can trigger shipments without ever verifying.
-      try_it: "Read Decision 1 (Enforcing Serial Verification Across Concurrent Claims) below, pick the safest design for Harborline Appliances, and click Choose."
-      opener: "In the first decision, 200 customers share one server process. What must the gate know before it lets a replacement ship?"
+        Every conversation gets its own `session_id` (or ticket ID) that identifies that single chat. Store verification flags in per-session state keyed by that exact ID, and look up the matching entry inside your `PreToolUse` gate. That way, when Patient A passes verification, only Patient A's session unlocks `reschedule_visit`—every other chat on the same worker stays locked until it verifies too.
+      try_it: "Finish Decision 1 first if you skipped it, then read Decision 2 (Tracking Verification Across Concurrent Claims) below and click Choose."
+      opener: "In Decision 2, 200 customers share one server process at once. How should Harborline track who has verified their serial number?"
       starters:
-        - "Where does a hook get the session_id?"
-        - "How should state survive a server restart?"
-        - "What does a PreToolUse gate check first?"
+        - "Where does a hook read the current session_id?"
+        - "How do I keep state across server restarts?"
+        - "Should I clear verification state when a chat ends?"
 
   - beat_id: beat_3_approval_boundaries
     title: "Interactive Approvals with canUseTool"
@@ -109,23 +105,24 @@ teaching_beats:
       a human operator or end user must explicitly approve a sensitive tool call mid-session.
     exam_traps:
       - "Setting bypassPermissions globally to silence interactive approval prompts"
-    check_goal: "Learner identifies when canUseTool fits interactive mid-workflow sign-off."
+      - "Adding a sensitive tool to allowedTools so it auto-approves and skips canUseTool"
+    check_goal: "Learner identifies when canUseTool fits interactive mid-workflow sign-off on a new catalog-archiving case."
     asset_ids:
       - asset_d1_t3_l1_approval_check
     learner:
       title: "Ask a human mid-run with canUseTool"
       explain: |
-        Some sensitive actions—like deleting a live feature flag or approving an unusual change—need a human decision right before they execute. In the Claude Agent SDK, pass a `canUseTool` callback.
+        Some actions—like running `rollback_migration` on a live database—need a person to sign off right before they execute. In the Claude Agent SDK, pass a `canUseTool` callback (a function your app gives the SDK to call at runtime).
 
-        When Claude requests a tool that needs approval, `canUseTool` receives the tool name and inputs, shows them to a person, and returns `allow` (with original or updated input) or `deny` with a message explaining why.
+        Before a tool needing approval runs, `canUseTool` receives the tool name and inputs, shows them to a human reviewer, and returns `allow` (with original or updated input) or `deny` with a message explaining why.
 
-        The common mistakes are turning on `bypassPermissions` or adding the sensitive tool to `allowedTools`. Auto-approved tools skip `canUseTool` entirely, silently bypassing your human check.
-      try_it: "Read the feature-flag deletion question below, choose the right SDK pattern for live engineer approval, and click Check answer."
-      opener: "An engineer must approve every flag deletion while the agent is running. At what point should your app ask?"
+        Two related SDK settings do different jobs: `allowedTools` pre-approves listed tools to run without prompting, while `permissionMode: "bypassPermissions"` disables interactive approval prompts for the session.
+      try_it: "Read the catalog-archiving question below, pick the SDK setup that collects live approval before hiding products, and click Check answer."
+      opener: "A merchandiser wants `search_catalog` to run freely while every `archive_sku_catalog` call pauses for live sign-off. Which SDK pieces belong together?"
       starters:
-        - "What can a canUseTool callback return?"
-        - "When do PreToolUse hooks still run?"
-        - "How does canUseTool handle clarifying questions?"
+        - "When do PreToolUse hooks run next to canUseTool?"
+        - "How can canUseTool edit inputs before allowing?"
+        - "Can canUseTool also handle clarifying questions?"
 
   - beat_id: beat_4_structured_handoff_packets
     title: "Complete Structured Human Escalation Handoffs"
@@ -135,20 +132,18 @@ teaching_beats:
       human specialists act without re-interviewing the customer.
     exam_traps:
       - "Forwarding only a raw chat transcript or a bare boolean escalated flag"
-    check_goal: "Learner selects the complete 4-field structured escalation payload."
+    check_goal: "Learner selects the complete 4-field structured escalation payload in Decision 3."
     asset_ids:
       - asset_d1_t3_l1_handoff_walkthrough
     learner:
-      title: "Hand off a structured summary, not raw chat"
+      title: "Build a handoff a human can act on"
       explain: |
-        When a verified customer asks for a $1,250 boiler replacement above the $750 limit, your agent escalates to a human specialist who often cannot see—or doesn't have time to scan—the full chat log.
+        Suppose a verified traveler asks for a $1,400 first-class rebooking above your agency's $600 automatic limit. Your agent stops and escalates the case to a human ticketing specialist who cannot see—or has no time to read—the full conversation.
 
-        Build a structured escalation payload with four essentials: verified customer and item IDs, the policy root cause, the exact amount at stake, and a concrete recommended action. That lets specialists decide on first touch.
-
-        The common mistake is sending only `{ escalated: true }` or dumping an unedited transcript, forcing specialists to re-verify everything and frustrating customers.
-      try_it: "Finish Decision 1 first if you skipped it, then complete Decision 2 (Escalating an Out-of-Policy Commercial Warranty Claim) below and click Choose."
-      opener: "In the second decision, specialists have five minutes per ticket. Which four details let them approve or decline right away without re-asking the customer?"
+        Pass a **structured handoff** (a clean JSON data object) containing four essentials: the verified customer and booking IDs, the exact policy rule that stopped the agent (root cause), the dollar amount at stake, and a concrete recommended next action. Having all four fields upfront lets a busy specialist approve or decline on first touch without re-interviewing the caller.
+      try_it: "Finish Decisions 1 and 2 first if you skipped them, then complete Decision 3 (Escalating an Out-of-Policy Commercial Warranty Claim) below and click Choose."
+      opener: "In Decision 3, Tier-2 specialists handle 120 escalations per shift on a 5-minute target. What should `escalate_warranty_claim` deliver so they act on first touch?"
       starters:
-        - "Can we still link the raw transcript for audits?"
-        - "What makes a recommended action useful?"
-        - "What does a specialist check first?"
+        - "Should we also store a link to the raw chat for audits?"
+        - "What makes a recommended action specific enough?"
+        - "What if the customer never finished verification first?"

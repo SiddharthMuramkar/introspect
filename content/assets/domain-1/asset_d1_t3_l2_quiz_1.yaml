@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l2_quiz_1
 lesson_id: topic-1-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Blocking a Tool in a Command Hook"
+title: "Quiz 1: Blocking a Bash Call in a Command Hook"
 check_id: chk_d1_t3_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_pretooluse_deny_and_reason
@@ -15,31 +15,33 @@ source_refs:
     ref_value: "claude-code/hooks-guide"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner understands that exit code 0 with plain echo text does NOT block a tool
-  call; blocking requires exit code 2 (with stderr reason) or structured JSON permissionDecision: "deny".
+  Confirm the learner understands that exit code 0 with plain stdout text lets a Bash call run;
+  blocking requires exit code 2 (with stderr reason) or exit 0 with structured JSON
+  hookSpecificOutput setting permissionDecision to "deny".
 prompt_markdown: >-
-  A shell `PreToolUse` hook checks an account credit, prints `"Credit denied: over limit"` to stdout, and exits with code `0`. What happens to the tool call?
+  A release team attaches a `PreToolUse` shell script to `Bash` to stop `terraform destroy`. The script prints `"Blocked: terraform destroy is not allowed"` to `stdout` and exits with code `0`. What happens next?
 options:
-  - option_id: opt_m3g8p5r9
-    label: "The credit tool still runs because exit code `0` with plain text does not block execution"
   - option_id: opt_n6h4q2t7
-    label: "The runtime blocks the credit automatically whenever stdout contains the word `denied`"
+    label: "Claude Code blocks the command because `stdout` starts with the word `Blocked` and names the command"
   - option_id: opt_p8j5r9v3
-    label: "The hook converts the credit into a `PostToolUse` event and waits for approval"
+    label: "Claude Code pauses the run and prompts an operator to approve the call using the `stdout` line"
+  - option_id: opt_m3g8p5r9
+    label: "The `Bash` command still runs because exit code `0` with plain text on `stdout` does not block it"
   - option_id: opt_q4k9t6w2
-    label: "Exit code `0` cancels the entire agent session and deletes the conversation history"
+    label: "Claude Code treats that plain `stdout` text as a hook failure and retries inside `PostToolUseFailure`"
 server_only:
   correct_option_ids:
     - opt_m3g8p5r9
   per_option_rationales:
-    opt_m3g8p5r9: "In shell command hooks, exit code `0` with plain text lets the tool proceed; to block it, either exit with code `2` (writing the reason to `stderr`) or exit with code `0` and print structured JSON with `permissionDecision: \"deny\"` to `stdout`."
-    opt_n6h4q2t7: "Claude Code does not scan plain stdout wording for words like `denied`; it checks exit code `2` or structured JSON output on stdout."
-    opt_p8j5r9v3: "A `PreToolUse` hook never turns itself into a `PostToolUse` event."
-    opt_q4k9t6w2: "Exit code `0` indicates the hook script succeeded without blocking; it does not end the session."
+    opt_n6h4q2t7: "Claude Code does not scan plain `stdout` wording for words like `Blocked`; it checks exit code `2` (with a reason on `stderr`) or structured JSON on `stdout`."
+    opt_p8j5r9v3: "Plain `stdout` text on exit `0` does not ask a human for approval; to pause for confirmation, return JSON `hookSpecificOutput` with `permissionDecision: \"ask\"`."
+    opt_m3g8p5r9: "In shell command hooks, exit code `0` with plain text lets the tool proceed; to block it, either exit with code `2` (writing the reason to `stderr`) or exit with code `0` and print JSON `hookSpecificOutput` with `permissionDecision: \"deny\"` and a clear `permissionDecisionReason` to `stdout`."
+    opt_q4k9t6w2: "Exit code `0` signals the script finished cleanly without blocking, and `PostToolUseFailure` runs only when a tool call itself errors."
   explanation_summary: >
-    Shell `PreToolUse` hooks block a tool call either by exiting with code `2` (writing the reason
-    to `stderr`) or by exiting with code `0` and printing structured JSON containing
-    `hookSpecificOutput.permissionDecision: "deny"` to `stdout`.
+    Shell `PreToolUse` hooks block a `Bash` or tool call either by exiting with code `2`
+    (writing the reason to `stderr`) or by exiting with code `0` and printing structured JSON
+    containing `hookSpecificOutput.permissionDecision: "deny"` and a clear
+    `permissionDecisionReason` to `stdout`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/hooks"

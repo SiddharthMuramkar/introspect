@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l3_quiz_2
 lesson_id: topic-1-3-lesson-3
 widget_kind: concept_check
-title: "Quiz 2: Why Warn-Only Fails a Refund Cap"
+title: "Quiz 2: Stopping Split Refunds With a Running Total"
 check_id: chk_d1_t3_l3_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_kestrel_pre_deny
@@ -15,30 +15,32 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner recognizes that setting Allow with warning lets an over-cap refund execute,
-  whereas Deny and escalate blocks it in PreToolUse before money moves.
+  Verify the learner recognizes that checking a single call's amount lets split payouts bypass
+  a financial ceiling; PreToolUse must check the cumulative running total per order, whereas
+  warn-only logging, prompt reminders, and PostToolUse all allow over-cap payouts through.
 prompt_markdown: >-
-  You set the refund cap to `$500` in the support lab, but choose `Allow with warning` instead of `Deny and escalate`. What happens when a customer asks for a `$680` refund?
+  An event-ticketing agent has a `PreToolUse` hook blocking any `refund_ticket_order` call over `$200`. After a `$320` request is denied, the agent submits two `$160` partial refunds for the same order, and both succeed. How should the hook close this gap?
 options:
   - option_id: opt_j8d4t7w2
-    label: "The `$680` refund is stopped in `PreToolUse` and sent straight to a Tier-2 specialist"
+    label: "Keep the `$200` single-call cap, and let `PreToolUse` log a warning on repeat `refund_ticket_order` calls for review."
   - option_id: opt_k5f9v3x6
-    label: "The agent automatically splits the `$680` claim into two smaller refunds under `$500`"
-  - option_id: opt_m2g6w8z4
-    label: "The `$680` refund goes through anyway and only writes a warning log, breaking the `$500` cap"
+    label: "Keep the `$200` single-call `PreToolUse` check, and add a prompt rule telling Claude not to split `refund_ticket_order`."
   - option_id: opt_n7h3x5b9
-    label: "The `PostToolUse` hook reverses the `$680` bank transfer before the customer sees a receipt"
+    label: "Check settled order totals in `PostToolUse` after `refund_ticket_order` runs to reverse payouts over `$200`."
+  - option_id: opt_m2g6w8z4
+    label: "Track each order's running total in `PreToolUse` and deny `refund_ticket_order` whenever prior plus new passes `$200`."
 server_only:
   correct_option_ids:
     - opt_m2g6w8z4
   per_option_rationales:
-    opt_j8d4t7w2: "Only `Deny and escalate` (returning `permissionDecision: \"deny\"`) stops `process_refund` in `PreToolUse`."
-    opt_k5f9v3x6: "A warning action does not split payouts; it allows the `$680` tool call to run."
-    opt_m2g6w8z4: "`Allow with warning` lets the tool execute and only records a log line, failing to enforce the `$500` financial cap."
-    opt_n7h3x5b9: "`PostToolUse` runs after a tool executes and cannot undo an already-issued refund."
+    opt_j8d4t7w2: "Logging a warning still lets the second `$160` payout execute, breaking the `$200` cap just like any warn-only action."
+    opt_k5f9v3x6: "A prompt rule against splitting payouts is not enforced in code, so repeated partial calls can still slip past the ceiling."
+    opt_n7h3x5b9: "`PostToolUse` runs after `refund_ticket_order` has already moved the money and cannot reliably undo a settled payout."
+    opt_m2g6w8z4: "Comparing the order's cumulative refunded total plus the new request against `$200` in `PreToolUse` blocks split payouts before money leaves."
   explanation_summary: >
-    Hard financial limits require `PreToolUse` denial (`Deny and escalate` / `permissionDecision: "deny"`)
-    with a clear reason—never `Allow with warning` or prompt-only instructions.
+    Enforce spending caps against the cumulative running total in `PreToolUse` (blocking
+    before execution), rather than checking single calls alone, logging warnings, or waiting
+    for `PostToolUse`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

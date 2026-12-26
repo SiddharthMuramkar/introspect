@@ -47,7 +47,7 @@ edges:
     kind: data
   - from: agent
     to: gate
-    label: "Attempt issue_replacement (unverified)"
+    label: "Attempt ship_replacement (unverified)"
     kind: data
   - from: gate
     to: agent

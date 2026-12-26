@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l2_isolation_check
 lesson_id: topic-1-2-lesson-2
 widget_kind: concept_check
-title: "Quick check: Subagent Spawning & Context Isolation Rules"
+title: "Quick check: AgentDefinition & Subagent Setup"
 check_id: chk_d1_t2_l2_subagent_rules
 check_kind: multi_select
 task_statement_ids:
@@ -20,50 +20,48 @@ tutor_notes: >
   Multi-select check (2 correct answers). Confirm the learner recognizes BOTH that under
   Exam Guide v1.2 the coordinator lists the subagent-spawning tool ('Task' / 'Agent') in
   allowedTools (noting live SDK allowedTools only auto-approves tools) AND that subagents
-  have isolated context windows requiring explicit context passing.
+  start in isolated context windows requiring explicit rules in their brief.
 prompt_markdown: >
-  Select the **two** accurate statements about configuring and invoking subagents with
-  `AgentDefinition` under the CCAR-F exam guide and Claude Agent SDK.
+  A customer-billing team is wiring two specialists (`invoice_reader` and `tax_lookup`) with
+  `AgentDefinition` under the exam guide and Claude Agent SDK. Select the **two** accurate
+  statements.
 options:
-  - option_id: opt_wcctcntg
-    label: "Per the CCAR-F exam guide, the coordinator includes the subagent-spawning tool ('Task' / 'Agent') in its allowedTools to invoke declared subagents"
-    detail: "Dispatch flows through the built-in tool ('Task' in the exam guide / 'Agent' in current SDK releases)."
-  - option_id: opt_y3wcvf95
-    label: "Subagents start with isolated context and need explicit curated inputs in the invocation prompt"
-    detail: "Parent conversation turns are not implicitly inherited by spawned subagents."
   - option_id: opt_hdrgr9cb
-    label: "Every spawned subagent automatically reads sibling subagents' tool results in real time"
-    detail: "Subagents share a live mutable scratch memory buffer automatically."
+    label: "During a run, spawned workers share a live memory buffer so tax_lookup sees invoice_reader's tool outputs"
+  - option_id: opt_wcctcntg
+    label: "Under the exam guide, the coordinator lists Task in allowedTools to invoke declared specialist workers"
   - option_id: opt_2w79cs9f
-    label: "Leaf subagents should always include 'Task' / 'Agent' in their tools list so they can recurse freely"
-    detail: "Unbounded nesting is required for subagent results to reach the coordinator."
+    label: "In AgentDefinition, matching broad descriptions on both workers lets the coordinator balance requests"
+  - option_id: opt_y3wcvf95
+    label: "At startup, a spawned worker gets an isolated context window and needs explicit rules inside its brief"
 server_only:
   correct_option_ids:
     - opt_wcctcntg
     - opt_y3wcvf95
   per_option_rationales:
-    opt_wcctcntg: >
-      Correct: per the CCAR-F exam guide, the coordinator lists the subagent-spawning tool
-      ('Task' in the exam guide / 'Agent' in current SDK releases) in its allowedTools to
-      dispatch AgentDefinition subagents. In live Agent SDK releases, allowedTools only
-      auto-approves listed tools rather than enabling availability—Agent runs without
-      prompting unless restricted via tools or disallowedTools.
-    opt_y3wcvf95: >
-      Correct: each subagent executes in an isolated context window without implicit access to
-      the coordinator's history, so required facts and constraints must be passed explicitly.
     opt_hdrgr9cb: >
-      Incorrect: subagents do not share live conversation state with sibling subagents; results
-      are coordinated and synthesized through the parent coordinator.
+      Incorrect: subagents do not share a live memory buffer with sibling workers; each runs
+      in an isolated window, and findings flow back through the coordinator.
+    opt_wcctcntg: >
+      Correct: per the exam guide, the coordinator lists the subagent-spawning tool ('Task' in
+      the exam guide, renamed 'Agent' in current SDK releases) in its allowedTools to dispatch
+      AgentDefinition subagents. In live Agent SDK releases, allowedTools only auto-approves
+      listed tools rather than enabling availability—Agent runs without prompting unless
+      blocked via tools or disallowedTools.
     opt_2w79cs9f: >
-      Incorrect: leaf subagents typically omit the subagent-spawning tool ('Task' / 'Agent') to
-      prevent uncontrolled recursive spawning and preserve hub-and-spoke governance.
+      Incorrect: overlapping or identical descriptions confuse routing; each AgentDefinition
+      needs a distinct description telling the coordinator when to choose that specialist.
+    opt_y3wcvf95: >
+      Correct: each newly spawned subagent starts in an isolated context window without
+      implicit access to earlier coordinator turns, so required filters and constraints must
+      be passed explicitly in its brief.
   explanation_summary: >
-    Per the CCAR-F exam guide, the coordinator lists the subagent-spawning tool ('Task' in the
-    exam guide / 'Agent' in current SDK releases) in allowedTools to dispatch AgentDefinition
-    subagents (in live SDK releases, allowedTools only auto-approves tools and Agent runs
-    without prompting unless removed via tools or disallowedTools), and each subagent runs
-    with an isolated context window requiring explicit input context rather than implicit
-    parent or sibling history.
+    Under the exam guide, the coordinator lists the subagent-spawning tool ('Task' in the exam
+    guide, renamed 'Agent' in current SDK releases) in allowedTools to dispatch AgentDefinition
+    entries (in live SDK releases, allowedTools only auto-approves tools and Agent runs without
+    prompting unless removed via tools or disallowedTools). Each spawned subagent starts with
+    an isolated context window and needs distinct routing descriptions plus explicit inputs in
+    its brief rather than shared sibling memory.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

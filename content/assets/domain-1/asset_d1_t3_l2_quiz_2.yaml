@@ -15,30 +15,32 @@ source_refs:
     ref_value: "claude-code/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Ensure the learner assigns output normalization to PostToolUse (after the tool returns raw data)
-  and never to PreToolUse or Stop.
+  Ensure the learner assigns raw output translation to PostToolUse (after the tool succeeds
+  and before Claude reads the result), distinguishing it from PreToolUse, PostToolUseFailure,
+  and Stop.
 prompt_markdown: >-
-  A legacy shipping tool returns Unix timestamps and integer status codes (`1`, `2`, `3`) that Claude often misreads. Which hook event should convert those raw fields into clear dates and labels?
+  A clinic scheduling agent calls `lookup_lab_panel`, which returns raw millisecond timestamps and numeric flag codes (`401`, `402`) that Claude keeps misreading. Which hook event should translate those fields into readable dates and labels?
 options:
-  - option_id: opt_r2m7v4x8
-    label: "`PreToolUse`, so the output is rewritten before the shipping tool has been called"
-  - option_id: opt_t9n3w8z5
-    label: "`Stop`, so the fields are translated after Claude has already sent its reply to the user"
   - option_id: opt_v5p6x2b9
-    label: "`PostToolUse`, so code cleans up the tool's response before Claude reasons over it"
+    label: "`PostToolUse`, which runs right after the tool returns and updates the output before Claude reads it"
+  - option_id: opt_r2m7v4x8
+    label: "`PreToolUse`, which runs right before the tool executes and rewrites the fields via `updatedInput`"
+  - option_id: opt_t9n3w8z5
+    label: "`Stop`, which runs when the turn finishes and reformats the raw numbers in Claude's final reply"
   - option_id: opt_w7q2z4c3
-    label: "`BeforeToolCall`, because that event inspects both inputs and returned payloads together"
+    label: "`PostToolUseFailure`, which catches unreadable numeric flags from legacy tools and maps them to labels"
 server_only:
   correct_option_ids:
     - opt_v5p6x2b9
   per_option_rationales:
-    opt_r2m7v4x8: "`PreToolUse` runs before the tool executes, when no tool response exists yet to normalize."
-    opt_t9n3w8z5: "`Stop` fires after Claude has finished its turn, too late to help Claude reason accurately."
-    opt_v5p6x2b9: "`PostToolUse` fires right after the tool returns and can replace or enrich raw fields (via `updatedToolOutput` or `additionalContext`) before Claude reads them."
-    opt_w7q2z4c3: "`BeforeToolCall` is not a real hook event name and will never fire."
+    opt_v5p6x2b9: "`PostToolUse` fires right after the tool returns and can replace or enrich raw fields (via `updatedToolOutput` or `additionalContext`) before Claude reasons over them."
+    opt_r2m7v4x8: "`PreToolUse` runs before the tool executes, when no response payload exists yet to translate, and `updatedInput` edits outgoing arguments rather than returned data."
+    opt_t9n3w8z5: "`Stop` fires after Claude has finished its turn, too late to fix the data Claude reasoned over."
+    opt_w7q2z4c3: "`PostToolUseFailure` runs only when a tool call errors; a successful legacy response containing raw integers triggers `PostToolUse` instead."
   explanation_summary: >
-    Use `PostToolUse` to normalize cryptic tool outputs—like Unix timestamps and numeric status
-    codes—after the tool returns and before Claude reasons over them.
+    Use `PostToolUse` (returning `updatedToolOutput` or `additionalContext`) to translate cryptic
+    tool outputs—like Unix timestamps and numeric status codes—after the tool returns and before
+    Claude reasons over them.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

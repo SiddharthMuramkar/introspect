@@ -8,15 +8,16 @@ is_lab: false
 learning_goal: >
   Manage persistent Claude Code and Claude Agent SDK sessions using named CLI resumption
   (--resume <session-name>, /resume, /rename) and SDK session_id resumption with
-  rename_session()/renameSession(), branch safely across competing exploration paths via
-  fork_session=True / forkSession: true, recognize when stale context calls for a fresh
-  summarized session, and design crash-safe durable checkpoints.
+  rename_session()/renameSession(), distinguish resume, resume-and-refresh for changed
+  live data, fork_session=True / forkSession: true branching, and fresh summarized
+  restarts, and design crash-safe durable checkpoints.
 summary: >
   Covers Task Statement 1.7: resuming named Claude Code investigations with --resume
   <session-name>, /resume, and /rename, capturing SDK session_id and naming sessions with
-  rename_session()/renameSession(), forking from shared checkpoints without corrupting the
-  primary transcript, replacing stale sessions with concise structured summaries, and pairing
-  session IDs with idempotent external checkpoint records for crash recovery.
+  rename_session()/renameSession(), refreshing changed live data on resume, deciding among
+  resume, resume-and-refresh, fork, and fresh summarized sessions, branching safely with
+  fork_session without altering the primary transcript, and pairing session IDs with
+  idempotent external checkpoint records for crash recovery.
 task_statement_ids:
   - "1.7"
 v1_2_flags: []
@@ -70,49 +71,58 @@ teaching_beats:
       completed discovery work.
     exam_traps:
       - "Manually re-concatenating old prose into a brand-new session when native resume applies"
-    check_goal: "Learner traces linear resumption from a saved session_id in the architecture diagram."
+      - "Using continue: true in a multi-user service where it reopens whoever ran last locally"
+    check_goal: "Learner selects tracked session_id resumption over continue: true or pasted prose in a multi-user service."
     asset_ids:
       - asset_d1_t4_l2_session_arch
     learner:
-      title: "Save session_id to pick up where you left off"
+      title: "Name and resume a saved session"
       explain: |
-        Claude saves prompts, tool calls, and replies so multi-day work can resume cleanly. In Claude Code, name an investigation with `/rename <name>`, then reopen it from your shell with `claude --resume <session-name>` (or run `/resume` inside a running session).
+        A **session** saves your prompts, tool calls, and replies so multi-day work can continue without repeating earlier discovery.
 
-        In the Agent SDK, capture `session_id` from the init or result message—labeling it with `rename_session()` (Python) or `renameSession()` (TypeScript) when helpful—and pass it to `resume`. In multi-user apps, `continue` only picks the latest local session, so always track and pass `session_id`.
+        In Claude Code, name an investigation with `/rename <name>`, then reopen it from your terminal with `claude --resume <session-name>`, or run `/resume` inside an active session.
 
-        The common mistake is manually pasting old prose into a blank session when native resumption restores exact context.
-      try_it: "Select Session Init (session_id), Shared Discovery Checkpoint, and resume: sessionId in the diagram below to trace a linear resume."
-      opener: "Trace from Session Init to `resume: sessionId` in the diagram. Why does a multi-user web app need `resume` with a saved `session_id` instead of `continue: true`?"
+        In the Agent SDK, read `session_id` from the opening startup (`init`) or final result message, label it with `rename_session()` (Python) or `renameSession()` (TypeScript) if helpful, and pass that ID to `resume`.
+
+        The `continue` option only reopens the most recent local session in that folder—useful for one developer locally, while shared services must track each saved `session_id`.
+      try_it: "Read Decision 1 (Returning to Nadia's Lease Review) below, choose how Northstar Legal's app should pick up her work, and click Choose."
+      opener: "In Decision 1, twelve paralegals share one server while Nadia pauses overnight. Which detail about that setup decides how the app should bring back her session?"
       starters:
-        - "Where do I capture session_id in code?"
-        - "When is continue: true safe to use?"
+        - "Where in code do I read the init message?"
         - "Can I resume after hitting a turn limit?"
+        - "How long do saved session files stay on disk?"
 
   - beat_id: beat_2_resume_vs_fresh_summary
-    title: "When NOT to Resume: Stale Files & Context Drift"
+    title: "Resume, Refresh, Fork, or Start Fresh"
     target_concept: >
-      Recognizing when underlying repository files or external systems have changed heavily
-      since the last run—where resuming replays outdated file contents in context—and instead
-      starting a fresh session seeded with a structured summary of verified decisions.
+      Understanding that resumption keeps prior reasoning and conversation history while
+      changed live data or files must be fetched again, and choosing appropriately among
+      four cases: resume (unchanged), resume and refresh (valid reasoning, targeted live
+      data or file update), fork (isolated alternative branch from valid baseline), and
+      start fresh seeded with a concise structured summary (heavy code or state drift).
     exam_traps:
-      - "Blindly resuming a multi-day-old session after 40 commits rewrote the target modules"
-    check_goal: "Learner selects a fresh session with structured summary when underlying code drifted."
+      - "Blindly resuming a multi-day-old session after heavy edits rewrote target modules"
+      - "Assuming resume automatically refreshes live external API records or modified files"
+    check_goal: "Learner chooses resume-and-refresh when earlier reasoning holds but live API data updated during a pause."
     asset_ids:
       - asset_d1_t4_l2_session_check
     learner:
-      title: "Start fresh with a summary when files go stale"
+      title: "Choose whether to resume, refresh, fork or restart"
       explain: |
-        Sessions save the **conversation**, not live files on disk. Every file Claude read during an earlier sitting stays frozen inside that transcript exactly as it looked back then.
+        A session stores your saved conversation (transcript)—including past file reads and tool outputs—not live files or database records. Resuming keeps earlier reasoning, but changed live data must be fetched again.
 
-        Suppose teammates merge dozens of commits restructuring a search-indexing service before your next sitting. Resuming the old session replays outdated function signatures and file snapshots into context, causing edits against code that no longer exists.
+        Match your path to what changed:
 
-        When underlying code drifts heavily, start a **fresh session** seeded with a concise structured summary of verified decisions, then read the current files cleanly. If only one small file changed, you can resume and tell Claude which file to re-read.
-      try_it: "Read the Wednesday checkout-refactor scenario below, pick the safest continuation strategy, and click Check answer."
-      opener: "Between Monday and Wednesday, 35 pull requests reshaped the checkout modules. Which continuation strategy in this step avoids editing against stale reads, and why?"
+        - **Resume**: nothing relevant changed; continue the saved session directly.
+        - **Resume and refresh**: reasoning still holds, but specific files or live data changed; resume and fetch current values.
+        - **Fork**: copy the history into a new session to test another option without changing the original.
+        - **Start fresh**: heavy edits made old reads stale; open a new session with a structured summary of verified decisions, then inspect current files.
+      try_it: "Read the Kestrel Fleet dispatch question below, pick the continuation path that fits, and click Check answer."
+      opener: "In the Kestrel Fleet check, the routing analysis is still valid, yet the truck's live record changed during lunch. What carries over if you resume, and what does not?"
       starters:
-        - "Does fork_session refresh old file reads?"
         - "What should go in a handoff summary?"
-        - "When is resuming after edits still okay?"
+        - "How many file changes make a transcript too stale?"
+        - "Can I tell Claude to ignore an old tool output?"
 
   - beat_id: beat_3_fork_session_branching
     title: "Parallel Exploration With fork_session"
@@ -120,49 +130,53 @@ teaching_beats:
       Setting fork_session=True (Python) or forkSession: true (TypeScript) alongside resume to
       spawn an isolated branch with a new session ID from a shared analysis checkpoint—allowing
       two competing architecture or refactor designs to be explored without mutating the
-      original session history.
+      original session history, while recognizing that forking isolates conversation history
+      only and not files on disk.
     exam_traps:
       - "Running two speculative refactor attempts sequentially in the same un-forked session"
-    check_goal: "Learner distinguishes resume (in-place continuation) from fork_session (isolated branch)."
+      - "Assuming fork_session creates a separate copy of project files on disk"
+    check_goal: "Learner selects resume with fork_session to compare two competing approaches without altering the baseline session."
     asset_ids:
       - asset_d1_t4_l2_session_arch
     learner:
-      title: "Compare two ideas safely with fork_session"
+      title: "Branch a session to compare two ideas"
       explain: |
-        Once an agent finishes auditing a payment or checkout module, you may want to test two competing designs—such as Redis caching versus in-memory caching—from that exact baseline.
+        Once an agent finishes auditing a search module, you may want to test two competing designs—such as keyword scoring versus fuzzy matching—from that exact starting point.
 
-        Pass `fork_session=True` (Python) or `forkSession: true` (TypeScript) together with `resume`. The SDK creates a **new** independent session with its own `session_id` starting from a copy of the audit history, leaving the original session untouched. Note that forking branches only the conversation, not files on disk.
+        Pass `fork_session=True` (Python) or `forkSession: true` (TypeScript) alongside `resume`. The SDK creates a **new** independent session with its own `session_id` copied from the audit history, leaving the original session untouched so you can resume it later or spawn another branch.
 
-        The common mistake is trying both approaches sequentially inside one unforked session, tangling dead-end attempts into your baseline.
-      try_it: "Click forkSession: true (Branch A) and forkSession: true (Branch B) in the diagram below, then click Ask about this on either branch."
-      opener: "Look at Branch A and Branch B in the diagram. How is session forking different from plain `resume`, and what does it NOT isolate on disk?"
+        Keep one boundary in mind: forking copies only the conversation history, not files on disk. Any edits a forked run writes to your project folder stay on disk.
+      try_it: "Finish Decision 1 first if you skipped it, then read Decision 2 (Comparing Two Indemnity Redlines) below and click Choose."
+      opener: "In Decision 2, Nadia wants to compare two redline drafts from the same finished audit without letting one influence the other. How should the app branch from sess_n19?"
       starters:
-        - "Does forking roll back file edits on disk?"
-        - "Can I still resume the original session later?"
-        - "Does the forked branch get a new session_id?"
+        - "How do I keep disk edits separate between two forks?"
+        - "Can I fork from an earlier message instead of the end?"
+        - "When is a plain resume better than forking?"
 
   - beat_id: beat_4_crash_and_stale_state_recovery
     title: "Crash-Resilient Checkpoints & Idempotent Recovery"
     target_concept: >
-      Persisting the SDK session_id alongside durable external workflow checkpoints (completed
-      item IDs, pending targets, and idempotency keys) so post-crash restarts know exactly
-      which side effects already landed before resuming.
+      Persisting the SDK session_id early from the init message alongside durable external
+      workflow checkpoints (completed item IDs, pending targets, and idempotency keys) and
+      verifying mid-request state so post-crash restarts know exactly which external writes
+      already landed before resuming.
     exam_traps:
       - "Relying solely on transcript memory to guess whether an external write committed before a crash"
-    check_goal: "Learner explains why durable external checkpoints complement SDK session_id persistence."
+      - "Replaying an entire batch from item 1 without tracking records or idempotency keys"
+    check_goal: "Learner pairs saved session_id with external checkpoints, idempotency keys, and mid-request verification after a crash."
     asset_ids:
       - asset_d1_t4_l2_checkpoint_check
     learner:
-      title: "Pair session_id with external checkpoints"
+      title: "Recover cleanly after a mid-task crash"
       explain: |
-        Capture `session_id` early from the initial system message, because a sudden crash yields no final result message. Even with that ID saved, a conversation transcript cannot prove whether an external API call committed right before the worker exited.
+        Save `session_id` early from the opening startup (`init`) message, because a sudden crash never produces a final result message.
 
-        Imagine a fulfillment worker crashing mid-batch while generating warehouse dispatch requests. Alongside `session_id`, persist application-level **external checkpoints** in your database—completed shipment IDs, pending items, and **idempotency keys** (unique request IDs that prevent duplicate side effects on retry).
+        Even with that ID saved, a conversation transcript cannot prove whether an external API call finished right before the worker stopped. Suppose a clinic worker crashes mid-request while booking follow-up appointments.
 
-        Relying on transcript memory alone or restarting the whole batch from item 1 risks duplicating already-sent requests or skipping unfinished work.
-      try_it: "Read the billing-agent crash scenario below, pick how to restart without double-charging invoice 42, and click Check answer."
-      opener: "A billing worker crashed mid-request on invoice 42 with its session_id saved. Look at the recovery options in this step—which one prevents both duplicate charges and skipped invoices?"
+        Alongside `session_id`, store an **external checkpoint** in your database recording completed item IDs, pending items, and an **idempotency key** (a unique request ID so a retried call will not apply the same change twice). Check the mid-request item's real status before resuming.
+      try_it: "Read the Redwood HR onboarding crash scenario below, pick the recovery design that protects the restart, and click Check answer."
+      opener: "In the Redwood HR scenario, the worker stopped mid-request on employee #17 after saving session_id. Why isn't the saved conversation alone enough to restart safely?"
       starters:
-        - "What does an idempotency key do?"
-        - "What should an external checkpoint record store?"
-        - "How do I resume a session on another host?"
+        - "What if the external API doesn't support idempotency keys?"
+        - "How do I resume a saved session on a different server?"
+        - "When should my code write each checkpoint update?"

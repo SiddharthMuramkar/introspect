@@ -22,28 +22,28 @@ tutor_notes: >
   sequential loop (independent high-context branches returning concise summaries) versus
   small tightly coupled sequential edits that belong in one loop.
 prompt_markdown: >-
-  A release gate audits three independent areas of an application—dependency vulnerabilities, database migration safety, and API compatibility—where each audit reads dozens of separate files before a fixed outer step aggregates pass/fail results. Why do parallel isolated subagents outperform one sequential loop here?
+  A quarterly release workflow audits three independent areas of a storefront platform—third-party license files, container image settings, and access-policy rules—where each area inspects dozens of files before an outer script combines pass/fail results. Why do parallel isolated subagents outperform one sequential loop here?
 options:
   - option_id: opt_v8p2f5h9
-    label: "Subagents automatically fix failed release checks in production without needing outer code gates"
-  - option_id: opt_w4q7g3j6
-    label: "Independent high-context audits run concurrently in isolated contexts, returning concise results to the outer gate"
+    label: "Subagents handle release sign-off directly inside their prompts and replace the outer check script"
   - option_id: opt_x6r9h8k2
-    label: "Spawning sequential subagents always outperforms a single loop even for small, tightly coupled edits"
+    label: "Separate subagents lower wait time even for small tightly linked edits sharing one state"
   - option_id: opt_z3t4j6m8
-    label: "Each subagent automatically shares its full raw file-read history with every other subagent in real time"
+    label: "Subagents copy their full raw file reads to peer workers so each branch sees shared history"
+  - option_id: opt_w4q7g3j6
+    label: "Independent audits run concurrently in isolated contexts and return concise results to the gate"
 server_only:
   correct_option_ids:
     - opt_w4q7g3j6
   per_option_rationales:
-    opt_v8p2f5h9: "Subagents do not replace fixed outer code gates; keeping verification gates in application code preserves reliability."
-    opt_w4q7g3j6: "Independent audits benefit from running concurrently while keeping dozens of intermediate file reads isolated inside each subagent, sending only concise summaries back to the outer gate."
-    opt_x6r9h8k2: "Spawning subagents sequentially for small, tightly coupled steps adds latency and coordination overhead compared to a single loop sharing one context."
-    opt_z3t4j6m8: "Subagents run in isolated context windows rather than broadcasting raw file histories to peers; isolation is what keeps the main context clean."
+    opt_v8p2f5h9: "Subagents do not replace fixed outer code gates; keeping final pass/fail checks in application code preserves reliability."
+    opt_x6r9h8k2: "Spawning subagents sequentially for small tightly linked steps adds wait time and coordination overhead compared to one loop sharing one context."
+    opt_z3t4j6m8: "Subagents run in isolated context windows rather than broadcasting raw file histories to peers; that isolation keeps the main context clean."
+    opt_w4q7g3j6: "Independent audits benefit from running concurrently while keeping dozens of file reads inside each subagent, sending concise summaries back to the outer gate."
   explanation_summary: >
-    Use parallel isolated subagents when work splits into independent high-context branches
-    that benefit from concurrent execution and isolated context windows, and stick to a single
-    loop for small tightly coupled sequential steps.
+    Use parallel isolated subagents when work splits into independent context-heavy branches
+    that benefit from concurrent execution and isolated context windows, and stick to one
+    loop for small tightly linked sequential steps.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

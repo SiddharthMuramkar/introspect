@@ -17,29 +17,29 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Check that the learner preserves conflicting authoritative values with their sources and dates
-  rather than averaging them or silently discarding one.
+  rather than averaging them, silently dropping the earlier source, or blanking out the row.
 prompt_markdown: >-
-  Two credible energy reports disagree on a battery rebate: a March bulletin lists $80/kWh while an October filing lists $110/kWh. How should the coordinator write the final brief?
+  Valley Water District's coordinator receives conflicting snowpack readings from two credible sources: a January university field survey estimates 44 inches, while a May state water-board bulletin reports 36 inches. How should the coordinator write the final brief?
 options:
   - option_id: opt_p5d9j3r6
-    label: "Average the two numbers and report $95/kWh so the table looks clean and unified"
-  - option_id: opt_q3f6k8t2
-    label: "Silently drop the March bulletin without noting that an earlier figure existed"
-  - option_id: opt_r8g4m2v9
-    label: "Remove the battery-rebate row entirely whenever two sources report different numbers"
+    label: "Average the two readings to report 40 inches, giving planners a reconciled midpoint, and cite both reports"
   - option_id: opt_t4h7n5w6
-    label: "Report both $80/kWh and $110/kWh with their sources and dates, noting that the October filing is newer"
+    label: "Report both 44 inches and 36 inches with sources and dates, noting that the May bulletin is more recent"
+  - option_id: opt_q3f6k8t2
+    label: "List the May bulletin's 36 inches as the settled value, drop the January survey, and keep the table compact"
+  - option_id: opt_r8g4m2v9
+    label: "Leave the snowpack row blank, defer the metric, and wait until a third summer survey settles the difference"
 server_only:
   correct_option_ids:
     - opt_t4h7n5w6
   per_option_rationales:
-    opt_p5d9j3r6: "Averaging creates a $95/kWh figure that neither source actually reports and hides the real disagreement."
-    opt_q3f6k8t2: "Silently omitting one credible figure hides source conflicts that decision-makers should see."
-    opt_r8g4m2v9: "Deleting contested facts leaves an unexplained gap instead of surfacing attributed evidence."
-    opt_t4h7n5w6: "Preserving both attributed figures with publication dates keeps the brief accurate while clearly explaining which filing is more recent."
+    opt_p5d9j3r6: "Averaging creates a 40-inch figure that neither source actually reports and conceals the real discrepancy."
+    opt_t4h7n5w6: "Preserving both attributed figures with publication dates keeps the brief accurate while clarifying which bulletin is newer."
+    opt_q3f6k8t2: "Quietly dropping the earlier university survey hides credible conflicting evidence that water planners should see."
+    opt_r8g4m2v9: "Leaving the row blank removes verified measurements instead of surfacing attributed contested figures transparently."
   explanation_summary: >
-    Never average away or silently drop conflicting authoritative figures; report both values with
-    their sources and effective dates, and clarify which is newer or contested.
+    Keep conflicting credible figures attributed with their sources and effective dates, and
+    explain which source is newer or more authoritative instead of averaging or dropping evidence.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"

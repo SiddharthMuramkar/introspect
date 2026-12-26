@@ -16,30 +16,30 @@ source_refs:
     ref_value: "agent-sdk/subagents"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner keeps structured claim + metadata (URL, document name, effective date)
-  explicit across the isolated context boundary into downstream synthesis or verification.
+  Verify the learner keeps structured claim and source metadata (excerpt, URL, effective date)
+  explicit across the isolated context boundary into downstream drafting or verification.
 prompt_markdown: >-
-  A report-writing subagent outputs numbers with no citations because the coordinator only passed it a plain prose recap from earlier researchers. How do you preserve source attribution cleanly?
+  In CivicTransit's two-step grant pipeline, `grant_scout` collects state rail-funding notices and the coordinator hands a plain prose recap to `memo_drafter`. The resulting council memo omits grant numbers, URLs, and filing dates. How should you fix the handoff?
 options:
-  - option_id: opt_j2x7d4m8
-    label: "Have researchers return structured records (claim, excerpt, source URL, date) and pass them in the writer's `Task` prompt"
   - option_id: opt_k6z3f9n2
-    label: "Give the writer scraping tools so it re-searches every website from scratch before writing"
+    label: "Attach live search tools to memo_drafter, let it recheck state portals, and collect matching grant URLs while drafting"
   - option_id: opt_m4b8g5p7
-    label: "Tell the writer in its prompt to invent plausible filing dates when URLs are missing"
+    label: "Forward grant_scout's raw HTML pages and search logs so memo_drafter can extract matching grant URLs on its own"
   - option_id: opt_n9c2h7q4
-    label: "Let the writer read the researchers' private windows directly without going through the coordinator"
+    label: "Pass a shared session ID in the prompt so memo_drafter opens grant_scout's window, reading earlier tool outputs"
+  - option_id: opt_j2x7d4m8
+    label: "Have grant_scout emit structured claim and dated URL records, then pass those records inside memo_drafter's prompt"
 server_only:
   correct_option_ids:
     - opt_j2x7d4m8
   per_option_rationales:
-    opt_j2x7d4m8: "Structured claim-and-metadata objects carry exact URLs and dates across isolated subagent windows cleanly through the coordinator."
-    opt_k6z3f9n2: "Re-scraping repeats work already done and risks pulling different pages than the researcher read."
-    opt_m4b8g5p7: "Fabricating dates or citations undermines trust and accuracy in the executive brief."
-    opt_n9c2h7q4: "Subagents have isolated context windows and cannot read sibling transcripts directly."
+    opt_k6z3f9n2: "Re-searching state portals repeats work already done and risks attaching different pages than grant_scout actually read."
+    opt_m4b8g5p7: "Dumping raw HTML pages and search logs floods the drafting window with noise instead of concise structured evidence."
+    opt_n9c2h7q4: "Subagents run in isolated context windows and cannot read sibling transcripts or earlier tool outputs directly."
+    opt_j2x7d4m8: "Structured records carrying claim, excerpt, URL, and date move provenance cleanly across isolated windows through the coordinator."
   explanation_summary: >
-    Separate claims from source metadata (URL, docket name, and date) in specialist outputs and
-    pass those structured records explicitly in downstream subagents' `Task` prompts.
+    Separate claims from source metadata (excerpt, URL, and date) in specialist outputs and
+    pass those structured records explicitly inside downstream subagents' `Task` prompts.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"

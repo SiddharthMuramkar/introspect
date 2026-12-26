@@ -7,11 +7,13 @@ display_order: 1
 is_lab: false
 learning_goal: >
   Architect coordinator-subagent multi-agent systems using hub-and-spoke communication,
-  bounded role decomposition, least-privilege tool scoping, and centralized synthesis.
+  full-coverage non-overlapping role decomposition, least-privilege tool scoping, and
+  centralized synthesis.
 summary: >
   Explores why multi-agent systems route coordination through a central coordinator rather
-  than peer-to-peer meshes, how to scope minimal toolsets per specialist subagent, and how
-  to balance goal-oriented delegation against coordinator synthesis authority.
+  than peer-to-peer meshes, how to divide broad questions into clear non-overlapping lanes
+  without leaving parts uncovered, how to scope minimal toolsets per specialist subagent,
+  and how to balance goal-oriented delegation against coordinator synthesis authority.
 task_statement_ids:
   - "1.2"
 v1_2_flags: []
@@ -51,100 +53,105 @@ teaching_beats:
     target_concept: >
       Routing all task delegation, intermediate results, and error aggregation through a
       single coordinator preserves auditability, prevents circular calls, and keeps
-      synthesis consistent across workstreams.
+      final synthesis consistent across workstreams.
     exam_traps:
       - "Letting specialist subagents call each other directly in an unmanaged peer-to-peer graph"
-    check_goal: "Learner contrasts hub-and-spoke routing against ad-hoc peer-to-peer chaining."
+    check_goal: "Learner selects hub-and-spoke routing over peer-to-peer chaining to stop looping calls."
     asset_ids:
       - asset_d1_t2_l1_topology_arch
     learner:
       title: "Route every specialist through one hub"
       explain: |
-        When a job is too wide for one agent, you can pair one central **coordinator** with several focused **subagents** (separate agent runs that each handle one subtask). Every assignment starts at the coordinator, and every result returns to it—like a trip manager dispatching flight, hotel, and budget specialists separately.
+        When a job is too wide for one agent, you can pair one central **coordinator** (an agent that plans work and owns the final answer) with several focused **subagents** (separate agent runs that each handle one subtask).
 
-        This hub-and-spoke layout keeps one clear owner for errors and the final answer.
+        Every assignment starts at the coordinator, and every result returns to it—a **hub-and-spoke** layout. For example, a coordinator preparing a product launch can send pricing, legal-copy, and support-doc jobs out to separate specialists and gather every report back in one place.
 
-        The common mistake is letting specialists call one another directly in a peer-to-peer web. Specialists end up ping-ponging back and forth in endless loops, splitting ownership and hiding where failures started.
-      try_it: "Select Release Coordinator Agent and each specialist box in the diagram below. Notice every arrow flows through the coordinator—never between two specialists."
-      opener: "Look at the three specialist boxes in the diagram. Why do none of them have arrows pointing directly to one another?"
+        Keeping one hub gives you a single owner for errors, clear audit trails, and the final answer instead of letting specialists message one another directly.
+      try_it: "Read the ticketing incident below, decide which architectural change fixes the looping calls, and click Check answer."
+      opener: "Look at the ticketing incident in this step. When specialists message one another directly on every change, what breaks down first?"
       starters:
-        - "What does the coordinator stay responsible for?"
-        - "Why do peer-to-peer agents get stuck in loops?"
         - "When is one single agent better than a team?"
+        - "Can a coordinator run specialists at the same time?"
+        - "What happens if one specialist fails mid-job?"
 
   - beat_id: beat_2_role_boundaries
-    title: "Orthogonal Specialist Decomposition"
+    title: "Full-Coverage, Non-Overlapping Role Decomposition"
     target_concept: >
-      Splitting complex workflows along clear capability and context boundaries (for example
-      research, code audit, and compliance verification) rather than creating redundant
-      overlapping agents.
+      Splitting broad goals along clear capability and context boundaries so each specialist
+      owns a non-overlapping lane in its own context window—without creating redundant
+      overlapping helpers, stuffing all tools into one agent, or slicing a broad question
+      so narrowly that major parts go uncovered.
     exam_traps:
+      - "Splitting a broad question too narrowly so whole areas of the question are never investigated"
       - "Defining overlapping subagent roles that duplicate the same queries and inflate cost"
-    check_goal: "Learner selects clean non-overlapping specialist responsibilities in the walkthrough."
+    check_goal: "Learner chooses clean non-overlapping lanes covering the full release question in Walkthrough Decision 1."
     asset_ids:
       - asset_d1_t2_l1_delegation_walkthrough
     learner:
-      title: "Give each specialist one clear lane"
+      title: "Divide broad goals into full, clear lanes"
       explain: |
-        Each subagent works best when it owns one clean area with its own instructions and separate context window. For a pre-release check, you might split work into database migrations, API compatibility, and security advisories so no two workers step on each other.
+        Each subagent works best when it owns one clear lane with its own instructions and separate **context window** (the working memory holding the messages, files, and tool results an agent can see during one run).
 
-        Clear lanes also let the coordinator skip specialists that a simple request does not need.
+        Clear, non-overlapping lanes stop workers from repeating searches and let the coordinator skip specialists that a small request does not need.
 
-        The common mistake is creating vague overlapping roles—like a "research helper" and an "analysis helper"—or stuffing 28 mixed tools into one giant agent. Overlapping workers repeat the same searches, leave blind spots, and waste effort.
-      try_it: "Read Decision 1 (Coordination Topology) below, choose the best layout for Bramble Cloud's three audit streams, and click Choose—then move to Step 3 for Decision 2."
-      opener: "Look at Decision 1 of the walkthrough. Bramble Cloud has three audit streams and 28 tools. What should decide how the work is divided?"
+        Watch how narrowly you slice a broad question, though. If someone asks why weekly customer sign-ups dropped and you split the work into only landing-page copy and email open rates, checkout bugs and server errors go unchecked—splitting a broad question too narrowly leaves parts uncovered.
+      try_it: "In Decision 1 below, choose how Bramble Cloud should divide its pre-release check across specialists, then click Choose."
+      opener: "Look at Decision 1 for Bramble Cloud's release check. Before you pick, check whether each option actually covers the whole release question."
       starters:
-        - "How do I decide where to draw role lines?"
-        - "What happens when two subagents overlap?"
-        - "Can the coordinator skip unneeded specialists?"
+        - "How many specialists are too many for one job?"
+        - "How can the coordinator spot an uncovered gap?"
+        - "When should one agent keep related tools together?"
 
   - beat_id: beat_3_scoped_toolsets
     title: "Least-Privilege Tool Scoping per Subagent"
     target_concept: >
       Granting each subagent only the minimal tools required for its role—such as read-only
-      search for researchers and diff/test runners for auditors—while withholding mutating
-      or deployment tools from exploratory workers.
+      search for researchers and diff/test runners for auditors—while withholding mutating,
+      deployment, and subagent-spawning tools from exploratory leaf workers.
     exam_traps:
       - "Passing the entire 25-tool production catalog to every subagent 'just in case'"
-    check_goal: "Learner restricts subagent tool access to minimize blast radius and tool confusion."
+      - "Keeping write tools attached behind prompt warnings instead of removing them"
+    check_goal: "Learner restricts subagent tool access in Walkthrough Decision 2 to prevent accidental writes and tool confusion."
     asset_ids:
       - asset_d1_t2_l1_delegation_walkthrough
     learner:
       title: "Give each subagent only the tools it needs"
       explain: |
-        A subagent should hold only the small set of tools its job requires. A policy checker or docs reviewer needs read-only search tools—never `delete_account`, `issue_payout`, or `rollback_deploy`.
+        A subagent should hold only the small set of tools its specific job requires. A billing-rules reviewer needs read-only lookup tools, never `close_account` or `transfer_funds`. Leaf specialists should also stay without subagent-spawning tools so they cannot launch nested chains of more workers.
 
-        Keeping each worker's tool list short does two jobs at once: it makes accidental destructive actions impossible, and it helps Claude pick the right tool more accurately.
+        Short, role-matched tool lists solve two problems at once: they make accidental harmful writes impossible, and they help Claude choose the right tool more reliably because fewer unrelated tool descriptions compete for attention.
 
-        The common mistake is sharing the entire 25-tool catalog with every subagent "just in case." Extra unrelated tool descriptions confuse tool choice and let a read-only checker trigger dangerous write actions.
-      try_it: "Finish Decision 1 first if you skipped it. In Decision 2 (Tool Scoping & Return Payloads) below, pick the safest tool and return contract and click Choose—or, if you already completed it, review your Decision 2 entry in the timeline below."
-      opener: "Look at Decision 2 of the walkthrough. What does an audit worker need to do its job, and what should it send back?"
+        A specialist can still hold several read-only tools when its role needs them—just nothing beyond its lane.
+      try_it: "Continue to Decision 2 below (finish Decision 1 first if needed), pick which tools Bramble Cloud's specialists should hold, and click Choose."
+      opener: "In Decision 2, Bramble Cloud's cluster also exposes tools that change production. What should decide which tools each audit specialist receives?"
       starters:
-        - "How do too many tools hurt tool choice?"
+        - "How many tools is too many for one specialist?"
         - "What tools fit a read-only code reviewer?"
-        - "Should specialists be able to spawn more subagents?"
+        - "What if a specialist needs one narrow check from another area?"
 
   - beat_id: beat_4_synthesis_governance
     title: "Goal-Oriented Delegation & Concise Return Payloads"
     target_concept: >
-      Delegating outcome-focused briefs with explicit output schemas while retaining final
-      cross-source synthesis, conflict detection, and gap checks inside the coordinator.
+      Delegating outcome-focused briefs with explicit output formats while filtering raw
+      noise inside isolated subagent windows and retaining final cross-source synthesis,
+      conflict detection, and gap checks inside the coordinator.
     exam_traps:
       - "Having subagents dump raw multi-megabyte logs back into the coordinator context window"
-    check_goal: "Learner chooses concise attributed summaries over raw dumps for coordinator synthesis."
+      - "Returning bare pass/fail replies without findings or source references"
+    check_goal: "Learner selects concise attributed summaries over raw logs or bare pass/fail in Walkthrough Decision 3."
     asset_ids:
-      - asset_d1_t2_l1_topology_arch
+      - asset_d1_t2_l1_delegation_walkthrough
     learner:
-      title: "Return short summaries, not raw logs"
+      title: "Return short summaries for central synthesis"
       explain: |
-        A big reason to use subagents is filtering noise. Each specialist reads thousands of lines of build logs or policy pages inside its own context window, then returns only a short structured summary listing key findings, errors, and source references.
+        A major benefit of subagents is filtering heavy noise. Each specialist works through thousands of lines of support tickets or test traces inside its own context window, then returns a short structured summary listing key findings, errors, and source references.
 
-        The coordinator keeps final authority over merging those summaries, spotting disagreements, and checking for missing coverage.
+        Keep each brief goal-focused with a clear output format so specialists return comparable reports.
 
-        The common mistake is returning full raw command logs from every specialist back to the coordinator. Flooding the coordinator's context with raw dumps wipes out the isolation benefit and makes its final report less accurate.
-      try_it: "Select the arrows returning to Release Coordinator Agent and then click Synthesized Readiness Report in the diagram to inspect what comes back."
-      opener: "If three specialists each read 10,000 lines of logs, what should travel back to Release Coordinator Agent—the raw logs or a short cited summary?"
+        The coordinator keeps final authority for combining those reports into one verified answer (the exam calls this *synthesis*). From that central seat, it spots disagreements between specialists, checks for uncovered gaps, and can re-dispatch a single worker if one area comes back incomplete.
+      try_it: "Continue to Decision 3 below (finish Decisions 1 and 2 first if needed), decide what each specialist should send back to the coordinator, and click Choose."
+      opener: "In Decision 3, each audit specialist reads thousands of lines of output. What does Bramble Cloud's coordinator need back to make a release call?"
       starters:
-        - "Why does the coordinator own final synthesis?"
-        - "What should a structured summary include?"
-        - "What if a bare pass/fail reply is too short?"
+        - "How should the coordinator handle conflicting reports?"
+        - "What makes a good output format for a specialist?"
+        - "How should unresolved coverage gaps appear in the final report?"

@@ -15,31 +15,41 @@ source_refs:
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that max_tokens means output was cut off before Claude finished, never a normal
-  end_turn or a complete tool_use request.
+  Reinforce that max_tokens means output was cut off before Claude finished—never a normal
+  end_turn and never a complete tool_use request. A tool call cut off by max_tokens must not
+  be executed.
 prompt_markdown: >-
-  Claude's reply has `stop_reason: "max_tokens"`. What should your program do?
+  An expense agent receives a reply with `stop_reason: "max_tokens"` that contains a `tool_use` block for `submit_reimbursement`. What should your harness do next?
 options:
   - option_id: opt_q7m4n2x8
-    label: "Run the tool that Claude asked for"
+    label: "Run submit_reimbursement with parsed fields, then send a tool_result back to continue"
+  - option_id: opt_b5r2t8j6
+    label: "Treat the turn as finished, display any partial text returned, and exit the loop"
+  - option_id: opt_f8c4h9d2
+    label: "Clear message history, resend the original request, and keep the same limit"
   - option_id: opt_v3p9k6w4
     label: "Treat the reply as cut off, then raise the limit or ask Claude to continue"
-  - option_id: opt_b5r2t8j6
-    label: "Show the reply, because Claude has finished"
-  - option_id: opt_f8c4h9d2
-    label: "Start again with an empty history"
 server_only:
   correct_option_ids:
     - opt_v3p9k6w4
   per_option_rationales:
-    opt_q7m4n2x8: "You only run tools when `stop_reason` is `tool_use`. With `max_tokens`, any tool request may be incomplete."
-    opt_v3p9k6w4: "`max_tokens` means Claude hit the output limit mid-reply, so your program should treat it as cut off and raise the limit or ask Claude to continue."
-    opt_b5r2t8j6: "Normal completion uses `end_turn`, not `max_tokens`. Showing a cut-off reply hides the missing ending from the user."
-    opt_f8c4h9d2: "Clearing the history throws away the work already done instead of letting Claude finish where it left off."
+    opt_q7m4n2x8: >
+      A tool request cut off by `max_tokens` is incomplete and must not be run—its arguments
+      may be truncated or corrupt. Only run tools when `stop_reason` is `tool_use`.
+    opt_b5r2t8j6: >
+      Normal completion uses `end_turn`, not `max_tokens`. Exiting and showing a cut-off reply
+      hides the missing work from the user.
+    opt_f8c4h9d2: >
+      Clearing message history discards earlier steps, and resending with the same output limit
+      will hit `max_tokens` again instead of letting Claude complete the reply.
+    opt_v3p9k6w4: >
+      Claude hit the output limit mid-reply, so the cut-off `tool_use` block is incomplete and
+      must not be executed or left unmatched in history—raise `max_tokens` and retry the turn,
+      ask Claude to continue cleanly, or return a bounded error.
   explanation_summary: >
-    When `stop_reason` is `max_tokens`, Claude ran out of output space before finishing. Treat the
-    reply as incomplete and either raise `max_tokens` or ask Claude to continue rather than showing
-    it as final.
+    When `stop_reason` is `max_tokens`, Claude ran out of output space mid-reply. Never execute
+    a tool request cut off by `max_tokens` because its inputs are incomplete—treat the reply as
+    cut off and raise `max_tokens` or ask Claude to continue instead of showing it as final.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handling-stop-reasons"

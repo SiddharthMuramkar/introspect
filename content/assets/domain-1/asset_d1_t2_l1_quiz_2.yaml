@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l1_quiz_2
 lesson_id: topic-1-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Scoping Tools to a Subagent's Role"
+title: "Quiz 2: Scoping Tools to a Specialist's Job"
 check_id: chk_d1_t2_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_scoped_toolsets
@@ -16,29 +16,29 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Reinforce least-privilege tool scoping: giving only role-needed tools prevents accidental
-  write/deploy actions and reduces tool-selection confusion.
+  write actions and reduces tool-selection confusion while still allowing multiple read-only tools.
 prompt_markdown: >-
-  A policy-checker subagent only reads refund rules before a payout, yet its tool list also includes `delete_account` and `issue_payout`. Why should you remove those two tools?
+  A warranty-eligibility subagent only checks purchase dates and product coverage rules before a claim is reviewed, yet its tool list also includes `cancel_warranty`, `ship_replacement`, and 18 other fulfillment tools. Why should those extra tools be removed?
 options:
   - option_id: opt_b5m8q3k9
-    label: "Removing unused write tools prevents accidental harmful actions and reduces tool-selection confusion"
+    label: "Dropping extra fulfillment tools lets the coordinator run this checker in parallel, cutting claim wait times"
   - option_id: opt_c7p4w2n6
-    label: "Subagents are only allowed to list exactly one tool in their configuration"
+    label: "Keeping write tools attached forces the coordinator to share full claim transcripts, bloating its window"
   - option_id: opt_d2r9x6v4
-    label: "Removing write tools lets the policy checker call other specialists directly"
+    label: "Trimming unused fulfillment tools limits the checker to one single read tool, avoiding setup conflicts"
   - option_id: opt_f8t5z3h2
-    label: "Write tools only run when a subagent has access to raw server logs too"
+    label: "Removing unused write and fulfillment tools prevents accidental changes, making tool choices more accurate"
 server_only:
   correct_option_ids:
-    - opt_b5m8q3k9
+    - opt_f8t5z3h2
   per_option_rationales:
-    opt_b5m8q3k9: "Giving a subagent only the read-only tools its job needs eliminates accidental mutations and keeps its tool list short and clear."
-    opt_c7p4w2n6: "Subagents can hold several read-only tools (such as Read, Grep, and Glob) when their role requires them."
-    opt_d2r9x6v4: "Tool scoping limits what a worker can do; it does not enable peer-to-peer calling between subagents."
-    opt_f8t5z3h2: "Write tools have no dependency on server logs; they simply do not belong on a read-only checker."
+    opt_b5m8q3k9: "Parallel dispatch depends on whether subtasks are independent, not on removing write tools from a specialist's config."
+    opt_c7p4w2n6: "Attaching extra tools does not force the coordinator to forward full transcripts; the real risks are accidental writes and noisy tool descriptions."
+    opt_d2r9x6v4: "Subagents are not limited to one tool—a warranty checker can hold several read-only lookup tools when its role requires them."
+    opt_f8t5z3h2: "Withholding unused write and fulfillment tools eliminates accidental changes and keeps the tool list short so Claude picks the right lookup reliably."
   explanation_summary: >
-    Give every subagent only the minimal tools needed for its job so read-only workers cannot
-    trigger destructive actions and don't get confused by extra tool choices.
+    Give every subagent only the minimal tools needed for its role so read-only specialists
+    cannot trigger accidental writes and do not get confused by unrelated tool descriptions.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

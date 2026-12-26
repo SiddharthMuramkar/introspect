@@ -15,30 +15,31 @@ source_refs:
     ref_value: "agent-sdk/permissions"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner traces cross-customer verification leaks to process-wide global variables
+  Verify the learner traces cross-user verification leaks to shared worker-level state
   and knows to key verification state by session_id.
 prompt_markdown: >-
-  On a busy support server handling many chats at once, Customer A verifies their serial number and Customer B immediately receives a replacement without verifying. What caused this leak?
+  A university registrar server handles many concurrent student chats in one worker process. Right after Student A passes `verify_student_id`, Student B triggers `release_transcript` without verifying. What caused the leak?
 options:
-  - option_id: opt_b3p7v4d9
-    label: "The server stored verification in a shared global variable instead of keying state by each chat's `session_id`"
   - option_id: opt_c8q2w6f5
-    label: "Every Claude tool call automatically shares verification across all users on the same company account"
+    label: "The Claude Messages API pools completed tool results across concurrent requests sent under the same university workspace"
   - option_id: opt_d4r9x3g7
-    label: "Using `canUseTool` caused Customer A's approval to unlock Customer B's shipping tool"
+    label: "Passing a canUseTool callback unlocked release_transcript globally for the worker after Student A's first approval"
   - option_id: opt_f6t5z8h2
-    label: "The system prompt forgot to list both customers' serial numbers at startup"
+    label: "The PreToolUse matcher applied to verify_student_id instead of running a separate PostToolUse check on both student IDs"
+  - option_id: opt_b3p7v4d9
+    label: "The worker stored verification in a shared global flag instead of keying session state by each student's session_id"
 server_only:
   correct_option_ids:
     - opt_b3p7v4d9
   per_option_rationales:
-    opt_b3p7v4d9: "A module-level boolean or shared file leaks one customer's verified status to every other chat running in that server process; state must be stored per `session_id`."
-    opt_c8q2w6f5: "Tool calls do not share verification across users unless your own server code stores state globally."
-    opt_d4r9x3g7: "`canUseTool` decides one tool call at a time; cross-user leaks come from shared server state."
-    opt_f6t5z8h2: "Customer serial numbers arrive per ticket at runtime, not in a shared startup system prompt."
+    opt_c8q2w6f5: "API requests do not pool verification state across separate users; cross-session leaks come from shared state inside your own server code."
+    opt_d4r9x3g7: "`canUseTool` evaluates one tool call at a time and does not unlock downstream tools for unrelated sessions."
+    opt_f6t5z8h2: "Matching `verify_student_id` or adding `PostToolUse` does not cause Student A's verification to carry over into Student B's conversation."
+    opt_b3p7v4d9: "A module-level global variable or shared temp file leaks one student's verified status to other concurrent chats on the same worker; state must be keyed by each chat's `session_id`."
   explanation_summary: >
     Always key prerequisite verification flags by each conversation's `session_id` (or ticket ID)
-    rather than a process-wide variable so concurrent users never unlock each other's actions.
+    rather than a process-wide variable or shared file so concurrent users never unlock each
+    other's actions.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

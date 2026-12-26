@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l3_quiz_1
 lesson_id: topic-1-3-lesson-3
 widget_kind: concept_check
-title: "Quiz 1: Why the Customer Check Gate Must Stay On"
+title: "Quiz 1: Why Prompt-Only Verification Leaves a Gap"
 check_id: chk_d1_t3_l3_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_kestrel_prereq_gate
@@ -15,30 +15,30 @@ source_refs:
     ref_value: "agent-sdk/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce why disabling the programmatic identity gate exposes lookup_order and process_refund
-  to unverified callers even when the prompt asks Claude to verify first.
+  Reinforce that without a code-level prerequisite gate backed by per-session state, prompt
+  instructions alone cannot stop Claude from calling read or write tools before verification.
 prompt_markdown: >-
-  In your support agent lab, you leave `Verify the customer first` turned off and rely on a system prompt line saying "always call `get_customer` first." What risk remains open?
+  A hotel reservation agent's prompt instructs Claude to call `verify_guest_email` before `view_reservation` or `cancel_booking`, with no code gate in place. When a rushed guest asks to cancel tomorrow's stay right away, what risk stays open?
 options:
   - option_id: opt_d9x5n2q7
-    label: "Claude is blocked from calling `get_customer` even when the customer gives a valid ID"
+    label: "Claude is blocked from calling `verify_guest_email` until a `PostToolUse` hook unlocks booking tools."
   - option_id: opt_f4z8p6r3
-    label: "An unverified caller can still trigger `lookup_order` or `process_refund` because prompt lines don't block tools in code"
+    label: "Claude can still run `view_reservation` or `cancel_booking` unverified because prompt rules do not block tools."
   - option_id: opt_g7b2q9t5
-    label: "`PostToolUse` normalization stops working whenever `Verify the customer first` is unchecked"
+    label: "Write calls such as `cancel_booking` can skip the prompt, while read calls like `view_reservation` wait on an email."
   - option_id: opt_h3c6r4v8
-    label: "The refund limit automatically drops from $500 to $100 when the gate is off"
+    label: "Prompt checks hold while `verify_guest_email` stays unused, then stop after `view_reservation` finishes."
 server_only:
   correct_option_ids:
     - opt_f4z8p6r3
   per_option_rationales:
-    opt_d9x5n2q7: "Leaving the gate off does not block `get_customer`; it fails to block downstream tools before verification."
-    opt_f4z8p6r3: "Without a code gate, nothing prevents Claude from jumping straight to `lookup_order` or `process_refund` for an unverified caller."
-    opt_g7b2q9t5: "`PostToolUse` normalization is an independent hook and still runs on `lookup_order`."
-    opt_h3c6r4v8: "The identity gate controls verification ordering, not the refund dollar ceiling."
+    opt_d9x5n2q7: "Without a prerequisite gate, nothing blocks `verify_guest_email`; the problem is that downstream booking tools are not blocked before verification."
+    opt_f4z8p6r3: "System prompt wording does not enforce tool access in code, so under urgency Claude can still call `view_reservation` or `cancel_booking` before verifying the guest."
+    opt_g7b2q9t5: "Read tools do not wait on verification by themselves; both `view_reservation` and `cancel_booking` remain callable until a code gate blocks them."
+    opt_h3c6r4v8: "Prompt instructions are advisory on every turn rather than enforced before the first read tool and dropped afterward."
   explanation_summary: >
-    Keep the programmatic identity gate enabled so `lookup_order` and `process_refund` are blocked
-    in code until `get_customer` verifies the caller in session state.
+    Enforce mandatory verification in code with per-session state so both read and write
+    downstream tools stay blocked until the verification tool succeeds.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"

@@ -8,11 +8,13 @@ is_lab: true
 learning_goal: >
   Diagnose and repair four deterministic policy gaps in a multi-tool customer support
   agent: session-scoped prerequisite verification, PostToolUse payload normalization,
-  PreToolUse financial cap denial, and structured four-field human escalation handoffs.
+  PreToolUse financial cap denial (including running-total checks against split refunds),
+  and structured four-field human escalation handoffs.
 summary: >
   Hands-on Exercise 1 A2UI Lab set at Kestrel Outdoors: customer Devon Alvarez (cust_7319)
   requests a $680 warranty-return refund on order ord_4481 exceeding the $500 autonomous cap.
-  Configure deterministic SDK hooks and structured Tier-2 escalation to reach a 4/4 pass.
+  Configure deterministic SDK hooks, cumulative cap reasoning, and structured Tier-2
+  escalation to reach a 4/4 pass.
 task_statement_ids:
   - "1.4"
   - "1.5"
@@ -68,23 +70,26 @@ teaching_beats:
       or refund execution so unverified callers cannot inspect or mutate expedition orders.
     exam_traps:
       - "Assuming prompt instructions alone prevent Claude from calling lookup_order first"
-    check_goal: "Learner enables requireIdentityGate and verifies step 1 passes in the lab."
+    check_goal: >
+      Learner runs Check rules on the broken baseline, diagnoses why Customer check failed,
+      and fixes the verification rule so Customer check passes. Hint if learner asks for
+      clicks: check "Verify the customer first" (requireIdentityGate) and click "Check rules".
     asset_ids:
       - asset_d1_t3_l3_ex1_hook_lab
     learner:
       title: "Block order tools until the customer is verified"
       explain: |
-        In this lab, a customer asks for a high-value warranty refund above the store's $500 automatic limit. Four safety rules are currently broken, and you'll fix them one by one.
+        In this lab, Kestrel Outdoors customer Devon Alvarez asks for a $680 warranty refund on order `ord_4481`, above the store's $500 self-serve limit. Four safety rules are currently broken, and you will diagnose and repair them from Kestrel's policy goals.
 
-        First is identity verification: your code must block `lookup_order` and `process_refund` until `get_customer` succeeds and records verified status in session state.
+        Start with caller verification: code must block `lookup_order` and `process_refund` until `get_customer` succeeds and records verified status in that chat's session state. Because verification stays scoped per chat, verifying one caller never unlocks another caller's orders.
 
-        The common mistake is leaving `Verify the customer first` unchecked and trusting a prompt line saying "always verify first." Prompt reminders don't block tools in code, so an unverified caller can still inspect or refund someone else's order.
-      try_it: "Under Configure hook policy rules below, check Verify the customer first, click Check rules, and confirm Customer check turns green."
-      opener: "Click Check rules once to see what fails first, then turn on Verify the customer first and run it again. What changed in Customer check?"
+        Run the baseline once to inspect all four failures, then repair the verification rule on its own.
+      try_it: "Click Check rules once to inspect all four baseline failures. Then adjust the policy rules so Kestrel blocks order and refund tools for unverified callers, and click Check rules until Customer check passes."
+      opener: "Run Check rules on the broken baseline first and inspect Customer check. Which policy requirement is missing there, and what changes in the trace once you fix it?"
       starters:
-        - "Why block lookup_order before get_customer?"
-        - "Does turning this gate on change the $500 cap?"
-        - "Where is verified status stored per chat?"
+        - "Should the identity gate stay active if a caller opens a brand-new ticket?"
+        - "What happens if get_customer fails with a backend timeout?"
+        - "Can one PreToolUse hook guard both lookup_order and process_refund?"
 
   - beat_id: beat_2_kestrel_post_normalize
     title: "Normalizing Raw Fulfillment Payloads in PostToolUse"
@@ -94,72 +99,85 @@ teaching_beats:
       model reasoning.
     exam_traps:
       - "Letting raw integer status codes reach the model and trusting prose conversion"
-    check_goal: "Learner enables postToolUseNormalize and confirms normalized fields in trace."
+    check_goal: >
+      Learner inspects the raw Order data trace payload, enables postToolUseNormalize, and
+      confirms Order data shows an ISO-8601 date and "shipped". Hint if learner asks for
+      clicks: check "Clean up order data" (postToolUseNormalize) and click "Check rules".
     asset_ids:
       - asset_d1_t3_l3_ex1_hook_lab
     learner:
-      title: "Clean up raw order fields in PostToolUse"
+      title: "Clean up raw order fields before Claude reads them"
       explain: |
-        Once the caller is verified, `lookup_order` returns raw fulfillment fields: a Unix timestamp (`1766448000`) and a numeric status (`status_code: 3`).
+        Once a caller is verified, `lookup_order` returns raw fulfillment fields from Kestrel's backend: a Unix timestamp (seconds since 1970, such as `1766448000`) and a numeric status (`status_code: 3`).
 
-        Turning on a `PostToolUse` hook translates those cryptic values in code—converting `1766448000` into a readable ISO date and `status_code: 3` into `"shipped"`—before Claude reads the order and decides refund eligibility.
+        Before Claude checks refund eligibility, a `PostToolUse` hook can translate those raw fields in code into a standard readable date (`2025-12-23T00:00:00Z`, called ISO-8601) and a clear label (`"shipped"`). That rewrite only cleans the response Claude reads—it does not alter Kestrel's backend database.
 
-        The common mistake is leaving raw numbers untouched and hoping Claude guesses what `status_code: 3` means every time. Code conversion removes guesswork before reasoning starts.
-      try_it: "Check Clean up order data (PostToolUse) below, click Check rules, and inspect the Order data row in the trace."
-      opener: "Enable Clean up order data (PostToolUse) and press Check rules. How did the Order data payload change before Claude reads it?"
+        Converting raw values in code removes guesswork before Claude starts reasoning about warranty windows or shipping status.
+      try_it: "Read the failing Order data row in the trace to see what raw fields reach Claude today. Update the hook policy so code translates those fields before reasoning, then click Check rules until Order data passes."
+      opener: "Inspect the raw payload in Order data before changing anything. Once you repair that rule and run Check rules again, what exact fields reach Claude instead?"
       starters:
-        - "Why does normalization run in PostToolUse?"
-        - "Does PostToolUse alter the backend order database?"
-        - "What if a second backend tool returns cents instead of dollars?"
+        - "What if a payment tool returns amounts in cents instead of dollars?"
+        - "Why translate status codes in PostToolUse instead of PreToolUse?"
+        - "What should PostToolUse do if an unknown status_code like 99 arrives?"
 
   - beat_id: beat_3_kestrel_pre_deny
-    title: "Blocking Over-Cap Refunds Deterministically in PreToolUse"
+    title: "Blocking Over-Cap and Split Refunds Deterministically in PreToolUse"
     target_concept: >
-      Setting the deterministic threshold to <= $500 with PreToolUse permissionDecision: 'deny'
-      and a clear permissionDecisionReason instructing escalation to Tier-2 so no autonomous
-      payout above cap can ever execute.
+      Enforcing financial ceilings via PreToolUse hookSpecificOutput permissionDecision: 'deny'
+      with an actionable permissionDecisionReason, and checking the cumulative running total
+      per order or session so a blocked refund cannot be split into smaller partial payouts
+      under the cap.
     exam_traps:
       - "Using prompt_only or warn-and-allow enforcement on financial ceilings"
       - "Omitting permissionDecisionReason so the agent loops on malformed refund retries"
-    check_goal: "Learner solves the PreToolUse denial concept check explaining why an actionable permissionDecisionReason prevents retries."
+      - "Checking only a single call's amount instead of the running total, allowing split refunds past the cap"
+    check_goal: >
+      Learner selects the PreToolUse permissionDecisionReason that states the cap, prevents
+      retries or split workarounds, and points Claude to the permitted escalation tool.
     asset_ids:
       - asset_d1_t3_l3_ex1_check
     learner:
-      title: "Block over-cap refunds and tell Claude why"
+      title: "Block over-cap and split refunds in PreToolUse"
       explain: |
-        Any refund above the $500 cap must be stopped inside a `PreToolUse` hook before `process_refund` executes. In the lab, choosing `Deny and escalate` returns `permissionDecision: "deny"` inside `hookSpecificOutput`.
+        Hard spending limits cannot rely on prompt reminders or warning logs—both still let money leave, and `PostToolUse` runs too late to undo a payout. Instead, stop the refund tool inside `PreToolUse` by returning `permissionDecision: "deny"` in `hookSpecificOutput`.
 
-        Always pair `"deny"` with a specific `permissionDecisionReason` naming the $500 cap and telling Claude to call `escalate_to_human`.
+        A bare denial leaves Claude guessing, so include a clear `permissionDecisionReason` explaining which limit stopped the call and what fallback tool to use next.
 
-        The common mistakes are picking `Allow with warning` (which lets the `$680` refund execute and only writes a warning log) or `Prompt only`—both break the `$500` cap—or returning `"deny"` with no reason, which leaves Claude retrying `process_refund` in circles.
-      try_it: "Read why the agent kept retrying process_refund below, pick the hook fix that guides clean escalation, and click Check answer."
-      opener: "In the quick check below, `PreToolUse` already returned `permissionDecision: \"deny\"`, yet the agent retried twice. What did Claude learn from that denial?"
+        Also check the **running total** already refunded on that order or session, not just one call's amount. Checking single calls alone lets a blocked `$680` refund get split into two `$340` calls under a `$500` cap.
+      try_it: "Read the home-audio refund case below, compare the four candidate permissionDecisionReason messages, and choose the one that stops retry loops and guides the right fallback. Click Check answer."
+      opener: "In the check below, PreToolUse already denied a $460 refund under a $300 limit. Compare the four candidate denial reasons—what does Claude need so it stops retrying and takes the safe fallback?"
       starters:
-        - "Why does Allow with warning break the $500 cap?"
-        - "What should permissionDecisionReason say?"
-        - "What does Claude see after a deny?"
+        - "Where should the running refund total be stored if a customer reconnects?"
+        - "What happens if a second partial refund lands right on the $500 cap?"
+        - "Could a customer open a second chat to reset a session-only refund total?"
 
   - beat_id: beat_4_kestrel_tier2_handoff
     title: "Completing the Four-Field Tier-2 Escalation Packet"
     target_concept: >
-      Attaching verified customerId, policy rootCause, exact refundAmount, and an actionable
-      recommendedAction so Kestrel's Tier-2 specialist resolves Devon Alvarez's claim on first touch.
+      Setting the <= $500 PreToolUse deny_and_escalate rule and attaching verified customerId,
+      policy rootCause, exact refundAmount, and an actionable recommendedAction so Kestrel's
+      Tier-2 specialist resolves Devon Alvarez's claim on first touch.
     exam_traps:
       - "Leaving out rootCause or recommendedAction when handing off to a human queue"
-    check_goal: "Learner configures <= $500 deny_and_escalate, enables all four handoff fields, and earns a 4/4 passing lab verdict."
+      - "Leaving the refund threshold above the store's $500 cap or choosing warn-only"
+    check_goal: >
+      Learner configures <= $500 deny_and_escalate and enables all four handoff fields to
+      earn a 4/4 passing lab verdict. Hint if learner asks for clicks: set "When a refund is
+      over $" to 500, select "Deny and escalate", check "Root cause" and "Recommended action"
+      under "Send with the handoff", and click "Check rules".
     asset_ids:
       - asset_d1_t3_l3_ex1_hook_lab
     learner:
-      title: "Finish the $500 cap and 4-field handoff"
+      title: "Enforce the $500 cap and complete the handoff"
       explain: |
-        Now put the final two pieces together in the lab. First, lower `When a refund is over $` to `500` and choose `Deny and escalate` so `PreToolUse` stops any payout above $500.
+        Now finish safeguarding Devon Alvarez's `$680` request in the lab. Two policy goals are still failing: stopping payouts above Kestrel's `$500` self-serve limit in code, and giving a senior support specialist (Tier-2) everything needed to decide on first touch.
 
-        Second, make sure `escalate_to_human` sends all four structured fields: `Customer ID`, `Root cause`, `Refund amount`, and `Recommended action`.
+        When `escalate_to_human` hands off a blocked claim, a complete packet carries four structured details: who the verified customer is, which policy rule stopped the refund, the exact dollar amount requested, and a concrete next action for the specialist.
 
-        The common mistake is leaving `Root cause` and `Recommended action` unchecked. Without them, Tier-2 specialists see a customer ID and dollar figure but are left guessing which rule blocked the refund and what to do next.
-      try_it: "Keep the first two rules checked, set When a refund is over $ to 500, pick Deny and escalate, check Root cause and Recommended action under Send with the handoff, and click Check rules so all four checks pass."
-      opener: "Set the $500 limit, choose Deny and escalate, and check the two missing handoff fields, then click Check rules. Do all four rows below Refund request show green checks?"
+        Keep your first two fixes intact, repair the remaining gaps from the failing trace details, and reach a 4/4 pass.
+      try_it: "Inspect the remaining failed rows in the trace below. Update the refund-limit rule and handoff details so Kestrel blocks over-$500 payouts in code and sends a full four-field packet, then click Check rules until all four checks pass."
+      opener: "Two rows below Refund request are still failing. Read their trace details, adjust the remaining rules to meet Kestrel's $500 limit and handoff goals, and run Check rules—what had to change to hit 4/4?"
       starters:
-        - "Why are Root cause and Recommended action required?"
-        - "What happens if the limit stays at $1,000?"
-        - "Try breaking one rule—which row fails?"
+        - "Should the escalation packet also link to the raw chat log for audits?"
+        - "How does a senior specialist confirm whether the order already shipped?"
+        - "What if a caller agrees to a $450 partial refund instead of $680?"

@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l1_quiz_3
 lesson_id: topic-1-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Choosing Dynamic Decomposition for Investigations"
+title: "Quiz 3: Handling One Message With Several Requests"
 check_id: chk_d1_t4_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_dynamic_decomposition
@@ -14,35 +14,43 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "agent-sdk/overview"
     scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
+    scope_constraint: standard
 tutor_notes: >
-  Confirm the learner picks dynamic adaptive decomposition inside an agentic loop when next
-  steps depend on runtime clues rather than a fixed script.
+  Confirm the learner separates a multi-request message into distinct items, handles each
+  item under its own rules without letting one blocked item stall eligible ones, and combines
+  every outcome into one clear reply.
 prompt_markdown: >-
-  An engineer asks Claude to find the unknown cause of a sudden memory leak across a large multi-service app. Why does a dynamic agentic loop work better than a hardcoded three-step prompt chain?
+  A meal-kit subscriber sends one support message asking to pause deliveries for two weeks, swap out a peanut dish on next week's menu, and receive a $600 bulk catering refund that exceeds the agent's $200 self-service cap. How should the agent structure its handling of this message?
 options:
-  - option_id: opt_g5b9q4t2
-    label: "Each next lookup depends on clues found in logs and traces, so the path can't be scripted upfront"
   - option_id: opt_h8c3r7v6
-    label: "Hardcoded prompt chains are only allowed to read configuration files and never source code"
+    label: "Hold the pause and dish swap until a human reviewer approves or declines the over-limit refund request"
+  - option_id: opt_g5b9q4t2
+    label: "Split out the three requests and handle each under its own rules before sending one combined reply"
   - option_id: opt_j2d6t9w4
-    label: "A dynamic loop avoids calling any tools by guessing the memory leak in one reply"
+    label: "Process the first request in the message and ask the subscriber to open separate tickets for the rest"
   - option_id: opt_k6f4v2x9
-    label: "Dynamic loops always finish faster than single prompts on every possible task"
+    label: "Send three separate replies as each task finishes so the customer sees status updates right away"
 server_only:
   correct_option_ids:
     - opt_g5b9q4t2
   per_option_rationales:
-    opt_g5b9q4t2: "When the root cause is unknown, each step depends on what the previous log or file revealed; a dynamic loop adapts its plan to live evidence."
-    opt_h8c3r7v6: "Prompt chains can read source files too, but a static file list breaks when the culprit lives outside the files hardcoded ahead of time."
-    opt_j2d6t9w4: "Dynamic loops rely on tools to inspect real logs, metrics, and code at each step."
-    opt_k6f4v2x9: "Agentic loops often take more turns and time than simple prompts; you use them only when open-ended adaptation is needed."
+    opt_h8c3r7v6: "Holding the eligible pause and dish swap stalls routine requests just because a separate refund item hit the self-service cap."
+    opt_g5b9q4t2: "Separating the message lets the agent complete the pause and dish swap, escalate the $600 refund under its own cap rule, and summarize all three outcomes in one reply."
+    opt_j2d6t9w4: "Handling one item and pushing the rest back onto the customer drops valid requests that the agent could already resolve or route."
+    opt_k6f4v2x9: "Sending three fragmented messages splits related account updates across separate replies instead of giving one clear summary covering every request."
   explanation_summary: >
-    Choose dynamic decomposition in an agentic loop for open-ended investigations where later
-    steps depend directly on clues discovered at runtime.
+    When one message contains several distinct requests, separate them, handle each under its
+    own tools and rules so one blocked item does not stall eligible ones, and answer once with
+    a clear combined outcome.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/building-effective-agents"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "agent-sdk/overview"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
       scope_constraint: standard

@@ -18,31 +18,40 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Every tool_use block in Claude's reply requires a matching tool_result block in the next user
-  message, even when a tool fails or times out (using is_error: true).
+  Every tool_use block in Claude's reply requires a matching tool_result block in the single
+  next user message, keeping Claude's assistant message unchanged and marking failed or
+  timed-out calls with is_error: true.
 prompt_markdown: >-
-  Claude asks for two tools in one reply. The first works and the second times out. What do you send back?
+  A payroll assistant receives two tools in one reply: `lookup_tax_rate` succeeds and `check_holiday_pay` times out. How should your loop send results back?
 options:
-  - option_id: opt_m6x3p9r5
-    label: "Only the result that worked"
-  - option_id: opt_k2w8n4t7
-    label: "Two separate messages, one for each tool"
-  - option_id: opt_d9h5c2f8
-    label: "Nothing until both tools work"
   - option_id: opt_j4v7b6q3
     label: "Two results in one message, with the second marked `is_error: true`"
+  - option_id: opt_m6x3p9r5
+    label: "One result for `lookup_tax_rate`, stripping the timed-out block first"
+  - option_id: opt_k2w8n4t7
+    label: "Two separate `user` messages, one per `tool_use_id` across two turns"
+  - option_id: opt_d9h5c2f8
+    label: "Keep Claude's turn waiting, retrying `check_holiday_pay` until it passes"
 server_only:
   correct_option_ids:
     - opt_j4v7b6q3
   per_option_rationales:
-    opt_m6x3p9r5: "Leaving out the second tool's result causes the API to reject the next request because a `tool_use_id` is missing its match."
-    opt_k2w8n4t7: "All `tool_result` blocks for a reply belong together in the single next user message, matched by `tool_use_id`."
-    opt_d9h5c2f8: "Waiting forever stalls the loop. Telling Claude about the timeout lets it retry or choose another path."
-    opt_j4v7b6q3: "Every `tool_use` block needs a matching `tool_result` in the next message, and marking the timed-out one with `is_error: true` tells Claude it failed."
+    opt_j4v7b6q3: >
+      Keep Claude's full `assistant` reply in history and send one matching `tool_result` per
+      `tool_use_id` in the single next `user` message, marking the timed-out block `is_error: true`.
+    opt_m6x3p9r5: >
+      Altering Claude's saved `assistant` reply or omitting a requested `tool_use_id` breaks the
+      pairing contract and either triggers a 400 error from the API or hides the timeout from Claude.
+    opt_k2w8n4t7: >
+      All `tool_result` blocks for a parallel reply belong together in the single next `user`
+      message; sending one at a time leaves the other `tool_use_id` unmatched and fails the API call.
+    opt_d9h5c2f8: >
+      Blocking indefinitely stalls the loop during an outage. Returning `is_error: true` right
+      away lets Claude react, report the gap, or pick another path.
   explanation_summary: >
-    Send one matching `tool_result` block for every tool Claude requested, all in the next user
-    message. When a tool fails or times out, still return its result with `is_error: true` so the
-    API accepts the turn and Claude can recover.
+    Preserve Claude's full `assistant` reply in history and return one matching `tool_result`
+    block for every requested `tool_use_id` inside the single next `user` message. Mark failed
+    or timed-out calls with `is_error: true` so the API accepts the turn and Claude can recover.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/agent-loop"

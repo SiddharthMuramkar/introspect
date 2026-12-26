@@ -16,29 +16,30 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Reinforce why mandatory prerequisites require programmatic code/hook gates rather than
-  stronger wording in the system prompt.
+  stronger wording in the system prompt or post-hoc logging.
 prompt_markdown: >-
-  A returns agent must call `verify_account` before `issue_store_credit`. Even with an uppercase warning in the prompt, it still skips verification on tricky chats. What guarantees the rule holds every time?
+  A card-services agent must run `verify_cardholder` before calling `raise_spending_limit`. Even with an uppercase warning in the system prompt, urgent chats still skip verification. What keeps the rule intact?
 options:
-  - option_id: opt_v7j3p9x4
-    label: "Repeat the verification rule three more times in bold at the bottom of the system prompt"
   - option_id: opt_w2k6q4z8
-    label: "Block `issue_store_credit` in code or a `PreToolUse` hook until `verify_account` succeeds for that session"
+    label: "Block raise_spending_limit in application code or a PreToolUse hook until verify_cardholder succeeds for that chat"
+  - option_id: opt_v7j3p9x4
+    label: "Repeat the verify_cardholder requirement in bold at the bottom of the system prompt alongside three urgent chat examples"
   - option_id: opt_x9m4r7b5
-    label: "Turn on `bypassPermissions` so the agent moves smoothly from `verify_account` to `issue_store_credit`"
+    label: "Enable bypassPermissions on the session so the agent transitions directly from verify_cardholder to raise_spending_limit"
   - option_id: opt_z5n8t2c6
-    label: "Wait until after `issue_store_credit` finishes, then log a reminder if `verify_account` was missed"
+    label: "Run a PostToolUse hook after raise_spending_limit finishes to flag any ticket where verify_cardholder was skipped"
 server_only:
   correct_option_ids:
     - opt_w2k6q4z8
   per_option_rationales:
-    opt_v7j3p9x4: "Prompt instructions still have a non-zero chance of being skipped when a customer pushes hard or a chat grows complex."
-    opt_w2k6q4z8: "A code gate or `PreToolUse` hook checks session state before the tool runs and blocks the call until verification succeeds."
-    opt_x9m4r7b5: "`bypassPermissions` removes approval prompts and does nothing to enforce a prerequisite step."
-    opt_z5n8t2c6: "Checking after `issue_store_credit` runs cannot prevent an unauthorized credit from going out."
+    opt_w2k6q4z8: "Application code or a `PreToolUse` hook checks session verification before the tool runs and blocks `raise_spending_limit` until `verify_cardholder` succeeds."
+    opt_v7j3p9x4: "Stronger prompt wording and examples improve average compliance, yet prompts still have a non-zero chance of skipping verification under pressure."
+    opt_x9m4r7b5: "`bypassPermissions` turns off interactive approval prompts and does not enforce step ordering between tools."
+    opt_z5n8t2c6: "Checking in `PostToolUse` happens after `raise_spending_limit` already raised the card limit without verification."
   explanation_summary: >
-    Mandatory compliance prerequisites must be enforced in application code or a `PreToolUse` hook
-    that blocks downstream actions until the prerequisite succeeds, never by prompt reminders alone.
+    Mandatory compliance prerequisites must be enforced in application code or a `PreToolUse`
+    hook that blocks downstream actions until the prerequisite succeeds, rather than relying
+    on prompt wording or post-call logging.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"

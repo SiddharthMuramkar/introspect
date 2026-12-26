@@ -1,8 +1,8 @@
 asset_id: asset_d1_t2_l3_ex4_loop_sim
 lesson_id: topic-1-2-lesson-3
 widget_kind: scenario_walkthrough
-title: "Meridian Grid Coordinator Dispatch & Recovery Walkthrough"
-subtitle: "Guide parallel regional fan-out, PJM error recovery, and gap-annotated end_turn synthesis"
+title: "Meridian Grid Coordinator Dispatch & Synthesis Walkthrough"
+subtitle: "Guide parallel dispatch, PJM timeout recovery, gap-annotated completion, and conflicting-source synthesis"
 task_statement_ids:
   - "1.2"
   - "1.3"
@@ -20,11 +20,14 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through all three decisions: Decision 1 covers single-turn parallel Task
-  fan-out across ERCOT, CAISO, and PJM; Decision 2 covers handling PJM's structured is_error: true
-  timeout while preserving completed ERCOT, CAISO, and benchmark findings and running a focused
-  PJM docket retry; Decision 3 covers gap-annotated end_turn synthesis without guessing or dropping
-  PJM quietly.
+  Guide the learner across four coordinator decisions split over Steps 2 and 4:
+  Decision 1 covers single-turn parallel Task fan-out across ERCOT, CAISO, and PJM;
+  Decision 2 covers handling PJM's structured is_error: true timeout while preserving
+  completed ERCOT, CAISO, and PJM storage cost benchmark findings and running a focused
+  PJM docket retry; Decision 3 covers gap-annotated end_turn synthesis without guessing or
+  dropping PJM quietly; Decision 4 covers preserving conflicting credible CAISO rebate
+  figures ($80/kWh March bulletin vs $110/kWh October filing) with sources and dates rather
+  than averaging to $95/kWh or dropping the older source.
 stages:
   - stage_id: stage_1_parallel_fanout
     title: "Decision 1: Dispatching Three Independent Grid Regions"
@@ -32,35 +35,35 @@ stages:
       Meridian Grid's `Research Coordinator` enters its `stop_reason: "tool_use"` loop with a
       request for 2026 battery-incentive findings across ERCOT, CAISO, and PJM. None of the three
       regional lookups depends on another region's results. How should the coordinator dispatch
-      its specialist subagents?
+      the work?
     context_note: "ERCOT, CAISO, and PJM tariff filings and cost benchmarks are independent."
     choices:
       - choice_id: choice_serial_regions
-        label: "Dispatch ERCOT first, wait for its tool_result, then dispatch CAISO on the next turn, and finally PJM"
-        summary: "Run one regional subagent per coordinator turn in fixed sequential order."
+        label: "Dispatch ERCOT first, inspect its returned tool_result, then run CAISO and PJM on following coordinator turns"
+        summary: "Run one regional specialist per coordinator turn in sequential order."
         consequence_markdown: >
           Running independent regional workers one turn at a time stacks all three lookup latencies
           together without improving accuracy or simplifying synthesis.
-        tradeoff_note: "Predictable turn order, but triples end-to-end wait time unnecessarily."
+        tradeoff_note: "Keeps turn order sequential, but triples end-to-end wait time unnecessarily."
         risk_level: medium
         next_stage_id: stage_2_pjm_error_recovery
       - choice_id: choice_parallel_fanout
-        label: "Emit parallel `Task` tool calls for ERCOT, CAISO, and PJM in one coordinator turn, each with explicit region, cutoff date, and citation fields"
-        summary: "Launch all three independent regional workers concurrently in isolated contexts."
+        label: "Emit parallel `Task` calls for ERCOT, CAISO, and PJM in one turn with explicit region, cutoff, and citation fields"
+        summary: "Launch the three regional specialists concurrently in isolated windows."
         consequence_markdown: >
           Single-turn parallel `Task` fan-out runs ERCOT, CAISO, and PJM at the same time in
-          isolated windows, dropping wall-clock wait to the slowest region while guaranteeing every
+          isolated windows, dropping wall-clock wait to the slowest region while ensuring each
           specialist receives its exact scope and required provenance fields.
         tradeoff_note: "Minimizes wait time while keeping raw regional documents isolated per worker."
         risk_level: low
         next_stage_id: stage_2_pjm_error_recovery
       - choice_id: choice_coordinator_direct_scrape
-        label: "Have `Research Coordinator` fetch all three regional docket websites directly in its own window before calling specialists"
-        summary: "Pull raw tariff pages into the coordinator first, then summarize in-place."
+        label: "Fetch the three regional tariff docket portals inside `Research Coordinator` first, then pass extracts to specialists"
+        summary: "Load raw docket pages in the coordinator window before delegating review."
         consequence_markdown: >
           Scraping raw pages directly inside the coordinator defeats subagent context isolation,
           fills the coordinator's window with noisy HTML, and bypasses specialist tool boundaries.
-        tradeoff_note: "Removes delegation overhead at the cost of a cluttered synthesis window."
+        tradeoff_note: "Avoids initial fan-out calls, but clutters the coordinator's synthesis window."
         risk_level: high
         next_stage_id: stage_2_pjm_error_recovery
 
@@ -69,79 +72,116 @@ stages:
     prompt_markdown: >
       The coordinator inspects the returned sibling `tool_result` blocks from the initial fan-out:
       ERCOT and CAISO tariff filings plus `benchmark_analyst`'s 2026 storage cost benchmarks
-      (including PJM's) all succeeded with citations, while PJM's isolated `filing_extractor`
-      reports a structured error: its docket tool call came back with `is_error: true`, a retryable
-      gateway timeout on PJM's tariff docket endpoint. What should the coordinator do next inside the loop?
-    context_note: "Coordinator state already holds verified ERCOT and CAISO filings plus all three regions' 2026 storage cost benchmarks."
+      (including PJM's) succeeded with citations, while PJM's `filing_extractor` reports a
+      structured error: its docket tool call returned `is_error: true`, a retryable gateway
+      timeout on PJM's tariff docket server. What should the coordinator do next inside the loop?
+    context_note: "Coordinator state holds verified ERCOT and CAISO filings plus 2026 storage cost benchmarks for ERCOT, CAISO, and PJM."
     choices:
-      - choice_id: choice_preserve_and_retry_pjm
-        label: "Keep the completed ERCOT, CAISO, and PJM benchmark findings and dispatch one focused retry `Task` call strictly for PJM's missing tariff docket"
-        summary: "Preserve healthy sibling outputs and scope recovery narrowly to PJM's tariff docket."
-        consequence_markdown: >
-          Preserving the verified ERCOT/CAISO filings and 2026 storage cost benchmarks while
-          issuing one targeted follow-up `Task` brief strictly for PJM's tariff docket keeps valid
-          work intact, avoids duplicating healthy lookups, and lets the loop recover cleanly from
-          `is_error: true`.
-        tradeoff_note: "Resilient to partial timeouts with minimal extra work."
-        risk_level: low
-        next_stage_id: stage_3_end_turn_synthesis
       - choice_id: choice_abort_all_regions
-        label: "Abort the coordinator loop immediately and discard ERCOT, CAISO, and PJM benchmark results so the analyst can resubmit later"
-        summary: "Treat any regional tool error as a fatal failure for the entire brief."
+        label: "Stop the coordinator loop now, clear ERCOT, CAISO, and benchmark results, and ask the analyst to resubmit later"
+        summary: "End the batch on a regional timeout and wait for a clean rerun."
         consequence_markdown: >
           Exiting the whole run on a single retryable timeout throws away verified ERCOT, CAISO,
-          and benchmark work and prevents the coordinator from recovering or delivering partial
-          attributed findings.
-        tradeoff_note: "Simple error handling, but fragile whenever one external docket slows down."
+          and benchmark work and prevents the coordinator from recovering or delivering grounded
+          partial findings.
+        tradeoff_note: "Keeps run states binary, but discards healthy completed regional work."
         risk_level: high
         next_stage_id: stage_3_end_turn_synthesis
       - choice_id: choice_restart_all_three
-        label: "Discard the turn's partial results and re-run parallel `Task` calls for ERCOT, CAISO, and PJM together from scratch"
-        summary: "Reset all three regional workers so they complete on the same turn."
+        label: "Clear the turn's partial results and re-run parallel `Task` calls for ERCOT, CAISO, and PJM together from scratch"
+        summary: "Reset the three regional workers so they finish on the same turn."
         consequence_markdown: >
           Restarting completed ERCOT, CAISO, and benchmark calls repeats work that already
           succeeded cleanly, adding unnecessary latency and risking fresh transient failures on
           healthy regions.
-        tradeoff_note: "Keeps turn structure uniform, but wastes completed specialist results."
+        tradeoff_note: "Keeps turn timestamps aligned, but wastes completed specialist lookups."
         risk_level: medium
+        next_stage_id: stage_3_end_turn_synthesis
+      - choice_id: choice_preserve_and_retry_pjm
+        label: "Keep the verified ERCOT, CAISO, and benchmark results and send one targeted retry `Task` for PJM's tariff docket"
+        summary: "Retain completed sibling results and scope a follow-up pass to PJM's docket."
+        consequence_markdown: >
+          Preserving the verified ERCOT and CAISO filings plus 2026 storage cost benchmarks while
+          issuing one targeted follow-up `Task` brief for PJM's tariff docket keeps valid work
+          intact, avoids duplicating healthy lookups, and recovers cleanly from `is_error: true`.
+        tradeoff_note: "Resilient to partial timeouts with minimal extra work."
+        risk_level: low
         next_stage_id: stage_3_end_turn_synthesis
 
   - stage_id: stage_3_end_turn_synthesis
     title: "Decision 3: Reaching end_turn With a Partial PJM Gap"
     prompt_markdown: >
       The focused retry for PJM's primary interconnection tariff docket still returns
-      `is_error: true` after hitting the retry cap. The coordinator already holds full verified
-      findings for ERCOT and CAISO plus PJM's verified 2026 storage cost benchmarks delivered by
-      `benchmark_analyst` in the initial fan-out, leaving only PJM's tariff docket unverified.
-      How should the coordinator conclude on `stop_reason: "end_turn"`?
-    context_note: "The retry cap for PJM's tariff docket has been reached; ERCOT, CAISO, and PJM cost benchmarks are verified."
+      `is_error: true` after hitting the retry cap. The coordinator holds verified findings for
+      ERCOT and CAISO plus PJM's verified 2026 storage cost benchmarks from `benchmark_analyst`,
+      leaving PJM's tariff docket unverified. How should the coordinator handle PJM's missing
+      docket as it prepares `stop_reason: "end_turn"`?
+    context_note: "PJM's tariff retry cap is reached; ERCOT, CAISO, and PJM cost benchmarks are verified."
     choices:
+      - choice_id: choice_synthesize_with_gap_note
+        label: "Deliver verified ERCOT, CAISO, and PJM benchmark citations and mark PJM's tariff docket explicitly as unverified"
+        summary: "Include grounded findings and disclose PJM's missing tariff docket clearly."
+        consequence_markdown: >
+          Keeping full claim-level provenance for ERCOT, CAISO, and PJM's 2026 storage cost
+          benchmarks while marking PJM's timed-out tariff docket explicitly as unverified delivers
+          immediate grounded value without inventing missing data or hiding the gap.
+        tradeoff_note: "Leaves one row marked open, while preserving honesty and grounded citations."
+        risk_level: low
+        next_stage_id: stage_4_conflicting_sources
       - choice_id: choice_omit_pjm_silently
-        label: "Publish an ERCOT-and-CAISO executive brief and drop PJM's missing tariff row without mentioning the outage"
-        summary: "Include only fully completed regions so the brief has no blank sections."
+        label: "Publish an ERCOT-and-CAISO executive brief and remove PJM's missing tariff row so the table stays clean"
+        summary: "Present verified sections without blank cells for unavailable dockets."
         consequence_markdown: >
           Silently omitting a requested grid region hides an active coverage gap from the policy
-          analyst, making the brief appear complete when PJM's tariff docket was never verified.
-        tradeoff_note: "Looks tidy on the surface, but misleads decision-makers about coverage."
+          analyst, making the brief look complete when PJM's tariff docket was never verified.
+        tradeoff_note: "Produces a tidy table, but misleads decision-makers about regional coverage."
         risk_level: high
-        next_stage_id: null
+        next_stage_id: stage_4_conflicting_sources
       - choice_id: choice_estimate_pjm_from_caiso
-        label: "Fill in PJM's missing tariff figure by averaging ERCOT and CAISO incentives and mark all three regions verified"
-        summary: "Interpolate the missing regional rate from completed sibling figures."
+        label: "Estimate PJM's missing tariff rate from ERCOT and CAISO incentives and mark the three regional rows complete"
+        summary: "Fill the missing regional cell by interpolating from neighboring grid rates."
         consequence_markdown: >
           Estimating PJM's regulatory tariff from neighboring grids fabricates an unattributed
           number that no docket supports and compromises executive trust in the entire brief.
-        tradeoff_note: "Fills every table cell, but introduces invented regulatory claims."
+        tradeoff_note: "Fills every table cell, but introduces an invented regulatory figure."
+        risk_level: high
+        next_stage_id: stage_4_conflicting_sources
+
+  - stage_id: stage_4_conflicting_sources
+    title: "Decision 4: Synthesizing Conflicting CAISO Rebate Figures"
+    prompt_markdown: >
+      Before emitting the final `end_turn` executive brief, `coverage_verifier` flags a direct
+      conflict inside CAISO's verified records: a March industry storage bulletin lists a
+      `$80/kWh` battery rebate, while an October regulatory tariff filing lists `$110/kWh`.
+      How should `Research Coordinator` present CAISO's rebate in the brief?
+    context_note: "Both CAISO sources are verified and credible, with different publication dates and authority levels."
+    choices:
+      - choice_id: choice_average_rebate_figures
+        label: "Average the March bulletin and October filing to report `$95/kWh` as one reconciled CAISO rebate midpoint"
+        summary: "Combine both verified figures into a single consensus rebate rate."
+        consequence_markdown: >
+          Silently averaging `$80/kWh` and `$110/kWh` into `$95/kWh` invents a figure that neither
+          source actually supports and hides a meaningful regulatory change from the policy analyst.
+        tradeoff_note: "Gives one tidy number, but fabricates an ungrounded value."
         risk_level: high
         next_stage_id: null
-      - choice_id: choice_synthesize_with_gap_note
-        label: "Synthesize verified ERCOT, CAISO, and PJM benchmark findings with citations, and explicitly flag PJM's missing tariff docket as unverified"
-        summary: "Deliver all grounded findings at `end_turn` while marking PJM's tariff docket unverified/partial."
+      - choice_id: choice_preserve_both_attributed
+        label: "Report `$80/kWh` and `$110/kWh` with sources and dates, noting the October tariff filing is newer"
+        summary: "Keep both attributed figures with dates and explain source precedence."
         consequence_markdown: >
-          Exiting cleanly on `stop_reason: "end_turn"` with full claim-level provenance for ERCOT
-          and CAISO, PJM's verified 2026 storage cost benchmarks, and an explicit unverified/partial
-          coverage flag for PJM's timed-out tariff docket delivers immediate grounded value without
-          inventing missing data.
-        tradeoff_note: "Balances honesty, speed, and preserved attribution when a source stays down."
+          Reporting both `$80/kWh` (March bulletin) and `$110/kWh` (October tariff filing) with
+          full provenance—explaining that the October regulatory filing is newer and separating
+          settled from contested facts—preserves honesty and gives decision-makers verifiable evidence.
+        tradeoff_note: "Adds a line of explanation, while keeping attribution and recency transparent."
         risk_level: low
+        next_stage_id: null
+      - choice_id: choice_drop_older_bulletin
+        label: "Report `$110/kWh` from the October tariff filing and omit the earlier March bulletin from the final brief"
+        summary: "Show the newer regulatory rate without mentioning the earlier estimate."
+        consequence_markdown: >
+          Quietly dropping the March industry bulletin conceals a real discrepancy between credible
+          sources; stakeholders reading the earlier bulletin elsewhere will not know why the brief
+          differs.
+        tradeoff_note: "Shortens the table, but hides conflicting evidence instead of explaining it."
+        risk_level: medium
         next_stage_id: null

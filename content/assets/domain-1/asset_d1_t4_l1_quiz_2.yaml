@@ -16,29 +16,29 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Verify the learner understands why predictable fixed pipelines benefit from prompt chaining
-  separated by programmatic code gates (e.g., verifying math before downstream export).
+  separated by programmatic code gates verifying data rules before downstream indexing.
 prompt_markdown: >-
-  An accounting workflow runs three fixed steps every night: extract receipt lines into JSON, verify line totals equal the receipt total, and export CSV rows. Why does prompt chaining with a code gate beat one combined prompt?
+  A travel platform imports 500 hotel partner catalogs each week through three fixed steps: parse room amenities into JSON, check that each room links to a valid property ID with a positive occupancy cap, and write search-index records. Why does prompt chaining with a code gate beat one combined prompt here?
 options:
-  - option_id: opt_b9v5k2n7
-    label: "Because Claude cannot output JSON unless at least three separate prompts run first"
-  - option_id: opt_c3w8m6p4
-    label: "Because code gates automatically spawn parallel subagents for every single receipt"
   - option_id: opt_d7x2n9q5
-    label: "Because each prompt stays focused and the code gate blocks bad math before CSV export runs"
+    label: "Each model call stays narrow while application code blocks bad IDs or caps before indexing runs"
+  - option_id: opt_b9v5k2n7
+    label: "Splitting the workflow into separate calls enables the model to produce valid JSON catalogs"
+  - option_id: opt_c3w8m6p4
+    label: "Adding a code gate spawns parallel subagents across partner catalogs to speed up JSON parsing"
   - option_id: opt_f4z6p3r8
-    label: "Because prompt chaining removes the need to define fixed steps in advance"
+    label: "Chaining prompts lets the pipeline discover new import steps at runtime when catalogs vary"
 server_only:
   correct_option_ids:
     - opt_d7x2n9q5
   per_option_rationales:
-    opt_b9v5k2n7: "Claude can output JSON in a single call; the reason to split is focused accuracy and code-level verification between steps."
-    opt_c3w8m6p4: "A code gate checks intermediate outputs in application code; it does not spawn subagents."
-    opt_d7x2n9q5: "Narrowing each call improves accuracy, and checking totals in code catches rounding or extraction mistakes before bad rows reach the CSV."
-    opt_f4z6p3r8: "Prompt chaining is built specifically for workflows whose steps are fixed and known in advance."
+    opt_d7x2n9q5: "Narrowing each call improves accuracy, and checking property IDs and occupancy caps in code catches invalid rows before they reach the search index."
+    opt_b9v5k2n7: "Claude can output valid JSON in a single call; the reason to split is focused accuracy plus code-level checks between steps."
+    opt_c3w8m6p4: "A code gate verifies intermediate outputs in application code; it does not spawn parallel subagents."
+    opt_f4z6p3r8: "Prompt chaining is designed for workflows whose steps are fixed and known in advance, not open-ended runtime discovery."
   explanation_summary: >
     For predictable multi-step jobs, prompt chaining keeps each model call focused while
-    programmatic gates catch defects between stages before downstream outputs are generated.
+    code gates catch invalid intermediate outputs before downstream writes execute.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/building-effective-agents"

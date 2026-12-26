@@ -16,29 +16,30 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Check that the learner includes all four required structured handoff elements (verified
-  identifiers, policy root cause, exact amount, and concrete recommended action).
+  identifiers, policy root cause, exact amount, and concrete recommended action) on a new case.
 prompt_markdown: >-
-  Your agent blocks a verified customer's $920 replacement claim above the $750 cap and hands it to a human specialist who cannot read the live chat. What payload lets the specialist act right away?
+  A freight brokerage agent blocks a verified shipper's $4,800 detention-fee waiver above the $1,500 cap and hands it to a human operations lead who cannot view the live chat. What payload lets them decide right away?
 options:
   - option_id: opt_g9v3b7j4
-    label: "A minimal flag `{ escalated: true, email }` so the specialist can re-verify the customer"
-  - option_id: opt_h2w8c5k6
-    label: "Only the full unedited chat log with no summary of verified IDs or policy thresholds"
-  - option_id: opt_j5x4d9m3
-    label: "A single note stating 'customer unhappy' with no dollar figure or suggested next step"
+    label: "A status stub with escalated: true, shipper email, $4,800 note, and a prompt asking the lead to re-verify ownership"
   - option_id: opt_k7z6f2n8
-    label: "Structured fields with verified customer/serial IDs, policy root cause, exact $920 amount, and recommended action"
+    label: "A structured object with verified shipper and load IDs, the policy cap root cause, the $4,800 fee, and a recommended step"
+  - option_id: opt_h2w8c5k6
+    label: "The full unedited chat log with message timestamps, speaker roles, raw tool responses, and shipper replies for fresh review"
+  - option_id: opt_j5x4d9m3
+    label: "A brief free-text note summarizing shipper sentiment, queue priority, wait time, and a link to the brokerage policy manual"
 server_only:
   correct_option_ids:
     - opt_k7z6f2n8
   per_option_rationales:
-    opt_g9v3b7j4: "Sending a bare flag throws away the agent's verified facts and forces the customer to repeat themselves."
-    opt_h2w8c5k6: "Dumping only a raw chat log forces busy specialists to hunt through back-and-forth messages for key facts."
-    opt_j5x4d9m3: "A vague note omits verified IDs, the exact amount, and the specific policy rule that triggered escalation."
-    opt_k7z6f2n8: "Supplying verified IDs, policy root cause, exact amount, and recommended action lets the specialist decide on first touch."
+    opt_g9v3b7j4: "Sending a minimal flag discards the verification already completed and forces the operations lead to re-interview the shipper."
+    opt_k7z6f2n8: "Packaging verified shipper and load IDs, the triggering policy root cause, the exact $4,800 figure, and a concrete recommended step enables an immediate first-touch decision."
+    opt_h2w8c5k6: "Forwarding an unedited chat log buries verified IDs and dollar figures in noisy back-and-forth messages; a transcript link belongs in an optional audit field, not as the sole handoff."
+    opt_j5x4d9m3: "A brief sentiment note omits verified IDs, the exact $4,800 waiver figure, the specific policy rule hit, and a concrete next action."
   explanation_summary: >
     Package verified IDs, the policy root cause, exact amounts, and a concrete recommended next
-    action into a structured handoff payload so human specialists act without re-interviewing the customer.
+    action into a structured handoff payload so human specialists act without re-interviewing
+    the customer.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"

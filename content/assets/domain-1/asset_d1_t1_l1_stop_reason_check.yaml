@@ -15,11 +15,13 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Have the learner read the while-loop snippet carefully before picking; highlight why
-  prose matching fails even when tool blocks are present and why max_tokens cannot be ignored.
+  prose matching (like FINAL_ANSWER or DONE) fails when Claude narrates a plan alongside
+  tool blocks, why checking !hasToolBlock misses max_tokens prose truncation, and why a
+  tool_use block cut off by max_tokens must not be executed.
 prompt_markdown: >
-  A developer wrote the loop above for a billing triage agent, but it frequently exits
-  mid-investigation or returns cut-off answers. Which fix directly resolves the loop
-  termination defect?
+  A billing triage agent runs the loop above, but it sometimes quits mid-investigation,
+  returns cut-off text, or executes broken tool calls. Which change fixes how the loop
+  decides what to do next?
 code_language: typescript
 code_snippet: |
   while (true) {
@@ -34,36 +36,37 @@ code_snippet: |
   }
 options:
   - option_id: opt_r9dwq6s4
-    label: "Instruct Claude to write FINAL_ANSWER only at the end and check text.endsWith() instead"
-  - option_id: opt_d39gyzmf
-    label: "Branch strictly on res.stop_reason for 'tool_use', 'end_turn', and 'max_tokens' handling"
+    label: "Check res.stop_reason === 'end_turn' alongside text.endsWith('FINAL_ANSWER') and keep running executeTools otherwise."
   - option_id: opt_gb5qh55c
-    label: "Remove the FINAL_ANSWER check and stop whenever res.content has no tool blocks at all"
+    label: "Drop text.includes('FINAL_ANSWER'), run tools when hasToolBlock(res.content) is true, and return text on max_tokens too."
+  - option_id: opt_d39gyzmf
+    label: "Branch on res.stop_reason to run tools on 'tool_use' or finish on 'end_turn' while halting cut-off 'max_tokens' turns."
   - option_id: opt_pczpg7hb
-    label: "Stop as soon as extractText(res.content) returns non-empty text, ignoring tool blocks"
+    label: "Return text whenever res.stop_reason !== 'tool_use' and skip checking whether 'max_tokens' truncated the output or tool input."
 server_only:
   correct_option_ids:
     - opt_d39gyzmf
   per_option_rationales:
     opt_r9dwq6s4: >
-      Prompting for a sentinel string like FINAL_ANSWER remains unreliable even with endsWith():
-      Claude may still include or omit it unexpectedly, and the loop still ignores
-      stop_reason === "max_tokens".
-    opt_d39gyzmf: >
-      Checking res.stop_reason programmatically distinguishes tool execution ("tool_use"),
-      normal completion ("end_turn"), and cut-off output ("max_tokens"), preventing early exits
-      on assistant prose and avoiding silently returning truncated replies.
+      Pairing stop_reason with a FINAL_ANSWER marker still lets prose wording misfire, and
+      running executeTools whenever neither exit matched executes partial tool_use blocks
+      cut off by max_tokens.
     opt_gb5qh55c: >
-      Dropping FINAL_ANSWER fixes the prose-marker bug, but stopping whenever there are no tool
-      blocks still treats a stop_reason === "max_tokens" reply as a finished answer instead of
-      cut-off output.
+      Dropping the prose check fixes marker misfires, yet branching on hasToolBlock() alone
+      still returns cut-off max_tokens prose as finished and executes partial tool_use blocks
+      whose inputs were truncated.
+    opt_d39gyzmf: >
+      Branching on res.stop_reason separates tool execution ("tool_use"), clean completion
+      ("end_turn"), and cut-off output ("max_tokens"), avoiding early prose exits, silent
+      cut-off answers, and running incomplete tool requests.
     opt_pczpg7hb: >
-      Claude often writes brief text alongside a tool_use block, so exiting on any non-empty
-      text stops the agent mid-investigation and still returns cut-off max_tokens text as final.
+      Returning text whenever res.stop_reason !== 'tool_use' treats 'max_tokens' the same as
+      'end_turn', silently showing cut-off answers instead of handling truncation explicitly.
   explanation_summary: >
-    Agentic loops must control execution via response.stop_reason ('tool_use' to run tools,
-    'end_turn' to exit cleanly, 'max_tokens' to handle cut-off output) rather than sentinel text
-    parsing, text presence checks, or tool-block presence alone.
+    Drive loop control from response.stop_reason: run tools on 'tool_use', finish on
+    'end_turn', and treat 'max_tokens' as cut off without executing any incomplete tool
+    request. Never scan reply words like DONE or FINAL_ANSWER, check text presence, or rely
+    on tool-block presence alone.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handling-stop-reasons"
