@@ -13,10 +13,10 @@ export interface LessonSourcesStripProps {
 }
 
 const SOURCE_LINK_CLASS =
-  'text-left text-ink-muted underline decoration-accent/40 underline-offset-4 transition-colors hover:text-ink hover:decoration-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+  'inline-flex min-h-11 max-w-full items-center break-words text-left text-ink-muted underline decoration-accent/40 underline-offset-4 transition-colors hover:text-ink hover:decoration-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:inline sm:min-h-0';
 
 const TOGGLE_BUTTON_CLASS =
-  'inline-flex max-w-full items-center rounded-md border border-line bg-raised px-2 py-0.5 text-left text-note font-medium text-ink-muted transition-colors hover:border-ink-faint hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+  'inline-flex min-h-11 max-w-full items-center rounded-md border border-line bg-raised px-3 py-2 text-left text-note font-medium text-ink-muted transition-colors hover:border-ink-faint hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-0 sm:px-2 sm:py-0.5';
 
 export function LessonSourcesStrip({
   stepKey,

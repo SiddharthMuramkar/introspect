@@ -2828,9 +2828,12 @@ export function ProductionLessonWorkspace({
                   }
                 }
               }
-              const showStepDivider =
-                Boolean(openerBeatId && matchedBeat && openerBeatId !== lastStepBeatId) &&
-                (renderedCount > 0 || matchedBeat.index > 0 || hiddenPriorStepBeforeFirst);
+              const showStepDivider = Boolean(
+                openerBeatId &&
+                  matchedBeat &&
+                  openerBeatId !== lastStepBeatId &&
+                  (renderedCount > 0 || matchedBeat.index > 0 || hiddenPriorStepBeforeFirst)
+              );
 
               if (openerBeatId) {
                 lastStepBeatId = openerBeatId;

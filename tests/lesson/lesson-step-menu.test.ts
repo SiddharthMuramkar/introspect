@@ -135,8 +135,10 @@ describe('LessonStepMenu trigger button and labels', () => {
       // Accessible disclosure attributes
       expect(triggerHtml).toContain('type="button"');
       expect(triggerHtml).toContain('aria-expanded="false"');
-      expect(triggerHtml).toMatch(/aria-controls="[^"]+"/);
-      expect(triggerHtml).toContain('aria-haspopup="true"');
+      // Closed: the panel isn't in the page, so nothing may point at it. It is a plain
+      // disclosure, not an ARIA menu with arrow keys.
+      expect(triggerHtml).not.toContain('aria-controls');
+      expect(triggerHtml).not.toContain('aria-haspopup');
       expect(triggerHtml).toContain(`aria-label="${testCase.expectedText}, choose a step"`);
 
       // Mobile >= 44px touch target & decorative chevron SVG

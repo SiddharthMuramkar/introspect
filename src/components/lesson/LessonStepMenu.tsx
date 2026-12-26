@@ -117,7 +117,11 @@ export function LessonStepMenu({
           isOpen &&
           typeof Node !== 'undefined' &&
           event.relatedTarget instanceof Node &&
-          !containerRef.current?.contains(event.relatedTarget)
+          !containerRef.current?.contains(event.relatedTarget) &&
+          // Pressing something the browser can't focus (any button in Safari, the menu's
+          // scrollbar) moves focus to the focusable <main> around us. Closing then would
+          // remove the item before its click fires.
+          !event.relatedTarget.contains(containerRef.current)
         ) {
           setOpen(false);
         }
@@ -129,8 +133,7 @@ export function LessonStepMenu({
         data-testid="step-indicator"
         disabled={disabled}
         aria-expanded={isOpen}
-        aria-controls={panelId}
-        aria-haspopup="true"
+        aria-controls={isOpen ? panelId : undefined}
         aria-label={`${buttonLabel}, choose a step`}
         onClick={() => {
           if (!disabled) {

@@ -14,26 +14,24 @@ function normalizedDocKey(docSlug: string | undefined, docTitle: string | undefi
   return (docSlug?.trim() || docTitle?.trim() || '').toLowerCase();
 }
 
-function extractSurfaceState(surface: PersistedSurfaceDTO): Record<string, unknown> {
-  if (
-    isRecord(surface.state) &&
-    ('citations' in surface.state ||
-      'citationIndices' in surface.state ||
-      'grading' in surface.state ||
-      Object.keys(surface.state).length > 0)
-  ) {
-    return surface.state;
-  }
+function hasCitationFields(state: Record<string, unknown>): boolean {
+  return 'citations' in state || 'citationIndices' in state || 'grading' in state;
+}
 
+function extractSurfaceState(surface: PersistedSurfaceDTO): Record<string, unknown> {
+  const direct = isRecord(surface.state) ? surface.state : undefined;
+  if (direct && hasCitationFields(direct)) return direct;
+
+  // A saved draft can hold only the learner's own fields, so look for the widget's
+  // citations in the data it was created with.
   const cs = isRecord(surface.createSurfaceMessage?.createSurface)
     ? surface.createSurfaceMessage.createSurface
     : undefined;
   const dataModel = isRecord(cs?.dataModel) ? cs.dataModel : {};
   const firstKey = Object.keys(dataModel)[0];
-  if (firstKey && isRecord(dataModel[firstKey])) {
-    return dataModel[firstKey];
-  }
-  return {};
+  const created = firstKey && isRecord(dataModel[firstKey]) ? dataModel[firstKey] : undefined;
+  if (created && hasCitationFields(created)) return created;
+  return direct ?? created ?? {};
 }
 
 function extractRawSurfaceCitations(surface: PersistedSurfaceDTO): unknown[] {

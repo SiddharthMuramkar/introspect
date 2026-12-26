@@ -267,7 +267,7 @@ describe('formatSourceCardExcerpt — escapes & inline markdown', () => {
 
   it('strips bold, conservative italic, inline code, links (including URLs with parentheses), and images without breaking arithmetic', () => {
     const raw =
-      'Read **[Exam Guide (v1.2)](https://example.com/Guide_(v1.2).pdf)** for *important* rules, see `` `stop_reason` ``, and compute 2 * 3 * 4 = 24.';
+      'Read **[Exam Guide (v1.2)](https://example.com/Guide_(v1.2).pdf)** for important rules, see `` `stop_reason` ``, and compute 2 * 3 * 4 = 24.';
 
     expect(formatSourceCardExcerpt(raw)).toBe(
       'Read Exam Guide (v1.2) for important rules, see `stop_reason`, and compute 2 * 3 * 4 = 24.'

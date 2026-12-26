@@ -521,8 +521,6 @@ function stripInlineMarkdown(input: string): string {
   // Bold (**text**) and empty **** remnants (skipping backslash-escaped \**)
   text = text.replace(/(?<!\\)\*\*([^*\n]+?)(?<!\\)\*\*/g, '$1');
   text = text.replace(/(?<!\\)\*{4}/g, '');
-  // Conservative *italic* (requires non-space & unescaped delimiters so `2 * 3 * 4` and `\*literal\*` stay intact)
-  text = text.replace(/(?<![*\\])\*(?!\s)([^*\n]+?)(?<![\s\\])\*(?!\*)/g, '$1');
   return text;
 }
 
