@@ -611,7 +611,7 @@ describe('runEvalTutor with a fake model', () => {
     );
     expect(good.noSpoiler).toBe(true);
     expect(good.prompt).toContain('stage_2_recovery_review');
-    expect(good.prompt).toContain('Keep applying ad-hoc patches');
+    expect(good.prompt).toContain('apply targeted patches across each failing package');
 
     for (const bad of [
       'Press Shift+Tab [1]. For Decision 2, picking option B gets you cleanly back into Plan Mode.',
