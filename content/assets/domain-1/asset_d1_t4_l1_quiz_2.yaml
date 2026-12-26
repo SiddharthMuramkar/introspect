@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l1_quiz_2
 lesson_id: topic-1-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Adding a Code Gate to Prompt Chaining"
+title: "Quiz 2: A Manual With 24 Chapters"
 check_id: chk_d1_t4_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_prompt_chaining_gates
@@ -15,30 +15,40 @@ source_refs:
     ref_value: "agent-sdk/overview"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner understands why predictable fixed pipelines benefit from prompt chaining
-  separated by programmatic code gates verifying data rules before downstream indexing.
+  There are two kinds of error: inside a chapter and between chapters. Ask which option looks
+  for both.
 prompt_markdown: >-
-  A travel platform imports 500 hotel partner catalogs each week through three fixed steps: parse room amenities into JSON, check that each room links to a valid property ID with a positive occupancy cap, and write search-index records. Why does prompt chaining with a code gate beat one combined prompt here?
+  A publisher uses Claude to proofread a 24-chapter repair manual. With the whole manual in
+  one prompt, it misses errors in the middle chapters. It also has to catch chapters that
+  disagree, such as two different values for the same bolt. What would work better?
 options:
-  - option_id: opt_d7x2n9q5
-    label: "Each model call stays narrow while application code blocks bad IDs or caps before indexing runs"
   - option_id: opt_b9v5k2n7
-    label: "Splitting the workflow into separate calls enables the model to produce valid JSON catalogs"
+    label: "One call for each chapter, then join the 24 lists of errors into a single report"
+  - option_id: opt_d7x2n9q5
+    label: "One call for each chapter, then one more that compares the values the chapters share"
   - option_id: opt_c3w8m6p4
-    label: "Adding a code gate spawns parallel subagents across partner catalogs to speed up JSON parsing"
+    label: "One call for the whole manual, then one more that asks Claude to check for missed errors"
   - option_id: opt_f4z6p3r8
-    label: "Chaining prompts lets the pipeline discover new import steps at runtime when catalogs vary"
+    label: "One loop that picks which chapter to read next, until it stops finding more errors"
 server_only:
   correct_option_ids:
     - opt_d7x2n9q5
   per_option_rationales:
-    opt_d7x2n9q5: "Narrowing each call improves accuracy, and checking property IDs and occupancy caps in code catches invalid rows before they reach the search index."
-    opt_b9v5k2n7: "Claude can output valid JSON in a single call; the reason to split is focused accuracy plus code-level checks between steps."
-    opt_c3w8m6p4: "A code gate verifies intermediate outputs in application code; it does not spawn parallel subagents."
-    opt_f4z6p3r8: "Prompt chaining is designed for workflows whose steps are fixed and known in advance, not open-ended runtime discovery."
+    opt_b9v5k2n7: >
+      Each chapter gets full attention now. But no call sees two chapters together, so
+      nobody notices the two bolt values.
+    opt_d7x2n9q5: >
+      The first pass finds errors inside each chapter. The second looks at what lies
+      between them, such as two values for one bolt.
+    opt_c3w8m6p4: >
+      The second call has the same problem as the first: 24 chapters compete for
+      attention.
+    opt_f4z6p3r8: >
+      The chapters are known, so there's nothing to discover. A loop might also stop
+      before it has read them all.
   explanation_summary: >
-    For predictable multi-step jobs, prompt chaining keeps each model call focused while
-    code gates catch invalid intermediate outputs before downstream writes execute.
+    Split a large review into one focused pass per part and a separate pass across the
+    parts. The steps are known in advance, so this is a prompt chain.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/building-effective-agents"

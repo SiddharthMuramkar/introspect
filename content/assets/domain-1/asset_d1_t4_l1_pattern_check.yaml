@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l1_pattern_check
 lesson_id: topic-1-4-lesson-1
 widget_kind: concept_check
-title: "Quick check: Structuring Work Across Independent Repositories"
+title: "Quick Check: Twelve Countries, One Policy"
 check_id: chk_d1_t4_l1_decomp_choice
 check_kind: single_choice
 covers_beat_id: beat_4_when_to_add_subagents
@@ -15,45 +15,40 @@ source_refs:
     ref_value: "agent-sdk/subagents"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner chooses fixed outer workflow checks paired with parallel isolated
-  per-repository subagents rather than one combined prompt, a peer-to-peer chat mesh, or a
-  static find-and-replace script.
-prompt_markdown: >
-  A legal-ops team must update 12 independent regional compliance handbooks—one repository per
-  country—for a new data-retention policy. Each country repository holds hundreds of local
-  policy files and regional exceptions, yet each one must follow the same outer lifecycle:
-  scan clauses, draft updated text, pass automated citation and formatting checks, and produce
-  a review summary. Which workflow structure fits best?
+  Two questions settle it: what can run independently (countries, not steps), and what must be
+  identical (the citation check). Ask the learner both before looking at the options.
+prompt_markdown: >-
+  A legal team must update staff handbooks for 12 countries. Each country has hundreds of
+  files and its own exceptions. Each draft has to pass the same citation check before a lawyer
+  sees it. How should the work be divided?
 options:
-  - option_id: opt_ccdwzyb4
-    label: "A single shared prompt loading the 12 country repositories to draft updates in one combined pass"
-  - option_id: opt_s7jf44dq
-    label: "Twelve peer agents messaging one another directly to coordinate edits and sign off on handbooks"
-  - option_id: opt_4bf5x5dq
-    label: "A fixed outer workflow running shared checks while parallel subagents update each country repo"
   - option_id: opt_8kss4yhc
-    label: "A static find-and-replace script across the 12 country repos followed by one final recap prompt"
+    label: "One subagent per step: one reads all the files, one drafts, and one checks the citations"
+  - option_id: opt_4bf5x5dq
+    label: "One subagent per country, working side by side, with the same citation check run by code"
+  - option_id: opt_ccdwzyb4
+    label: "One loop that goes through the countries in turn, with the same citation check run by code"
+  - option_id: opt_s7jf44dq
+    label: "One subagent per country, working side by side, each choosing the checks its draft needs"
 server_only:
   correct_option_ids:
     - opt_4bf5x5dq
   per_option_rationales:
-    opt_ccdwzyb4: >
-      Loading 12 large repositories into one turn crowds the context window, skips per-repo
-      automated checks, and makes recovering from a failure in one country painful.
-    opt_s7jf44dq: >
-      Direct peer-to-peer messaging adds coordination overhead and unpredictability when the 12
-      country repositories are independent and follow the same check-gated lifecycle.
-    opt_4bf5x5dq: >
-      A fixed outer workflow enforces the citation and formatting gate for each country and
-      isolates failure impact, while parallel subagents keep each repository's heavy file
-      reads in an isolated context and handle regional exceptions concurrently.
     opt_8kss4yhc: >
-      Static find-and-replace breaks on local phrasing and regional exceptions, and skipping
-      automated citation checks lets policy mistakes reach reviewers.
+      Each step waits for the one before it, so nothing runs side by side. The first
+      subagent would also have to hold 12 countries' files.
+    opt_4bf5x5dq: >
+      The countries don't depend on each other, so they can run at once, each with room
+      for its own files. The shared check stays the same for all of them.
+    opt_ccdwzyb4: >
+      The check is right, but the files of each finished country stay in the context
+      window while the next one is handled. It's also 12 times the wait.
+    opt_s7jf44dq: >
+      Splitting by country is right. But the citation check is a fixed rule, and 12
+      subagents might apply it in 12 different ways.
   explanation_summary: >
-    Combine fixed outer workflow checks with bounded parallel isolated subagents when work
-    splits into independent context-heavy targets that share a known outer lifecycle yet need
-    adaptive edits inside each target.
+    Split work where the parts are independent and each needs a lot of reading. Keep the
+    rules that all parts share in fixed code around the subagents.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/building-effective-agents"

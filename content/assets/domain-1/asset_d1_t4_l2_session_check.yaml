@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l2_session_check
 lesson_id: topic-1-4-lesson-2
 widget_kind: concept_check
-title: "Quick check: Choosing the Right Continuation Path"
+title: "Quick Check: Back From Lunch"
 check_id: chk_d1_t4_l2_session_choice
 check_kind: single_choice
 covers_beat_id: beat_2_resume_vs_fresh_summary
@@ -15,43 +15,41 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner distinguishes resume-and-refresh from plain resume, fork_session,
-  and discarding valid reasoning: resuming keeps earlier analysis, but changed live API data
-  must be fetched again.
-prompt_markdown: >
-  Before lunch, an Agent SDK support session (`sess_k74`) finished analyzing a delayed shipment
-  for Kestrel Fleet and verified the customer's priority routing plan. During lunch, the
-  dispatcher updated the truck's live arrival time and dock number in the dispatch API, while
-  the routing rules and earlier analysis stayed valid. What should the app do when the
-  dispatcher returns?
+  Separate what still holds (the routing analysis) from what changed (two live values). Then
+  ask which option keeps the first and replaces the second.
+prompt_markdown: >-
+  In the morning, an app's session `sess_k74` worked out how Kestrel Fleet should route a
+  delayed truck. Over lunch, the truck's arrival time and dock number changed in the dispatch
+  system. The routing rules and the analysis still hold. What's the best way to carry on?
 options:
   - option_id: opt_6qyb48z7
-    label: "Call `resume` with `sess_k74` and continue from the pre-lunch tool results since the routing analysis is still valid"
-  - option_id: opt_j3r25vvk
-    label: "Call `resume` with `sess_k74` and instruct Claude to fetch the updated arrival time and dock from the dispatch API"
-  - option_id: opt_zp8wvtnq
-    label: "Call `resume` with `sess_k74` and `fork_session` enabled so the forked branch refreshes the dispatch API tool outputs"
+    label: "Resume `sess_k74`, and ask Claude to repeat the arrival time and dock from its results"
   - option_id: opt_2thkzgg9
-    label: "Discard `sess_k74` and open a blank session without a summary so Claude repeats the full routing analysis first"
+    label: "Start a new session, and have it work out the routing again from the current records"
+  - option_id: opt_j3r25vvk
+    label: "Resume `sess_k74`, and have Claude look up the arrival time and dock once more"
+  - option_id: opt_zp8wvtnq
+    label: "Fork `sess_k74`, so that the new branch starts with the current time and dock number"
 server_only:
   correct_option_ids:
     - opt_j3r25vvk
   per_option_rationales:
     opt_6qyb48z7: >
-      Plain resume restores the saved conversation along with pre-lunch tool outputs, so
-      relying on those cached fields would act on the outdated arrival time and dock number.
-    opt_j3r25vvk: >
-      Resuming preserves the verified routing analysis, while telling Claude to re-query the
-      dispatch API brings in the updated live arrival time and dock number cleanly.
-    opt_zp8wvtnq: >
-      Forking copies the existing transcript into a new session ID to explore an alternate
-      branch; it does not re-run earlier tools or refresh live API values.
+      Claude would repeat what it read before lunch. A resumed session holds the old
+      values until a tool is called again.
     opt_2thkzgg9: >
-      Starting from a blank session throws away valid routing analysis when only one live
-      dispatch record changed—save fresh restarts with a summary for heavy drift.
+      The new session would have the right values, but it redoes a morning of analysis
+      that is still correct.
+    opt_j3r25vvk: >
+      The analysis carries over, and a new call to the dispatch system brings in the two
+      values that changed.
+    opt_zp8wvtnq: >
+      A fork copies the conversation as it was, with the old time and dock number in it.
+      Copying doesn't fetch anything.
   explanation_summary: >
-    Resuming keeps prior reasoning, not live external state. When earlier analysis still holds
-    and specific live data changed, resume the session and tell Claude to fetch the fresh values.
+    Resuming brings back Claude's reasoning, not live data. When the reasoning still holds
+    and a few values have changed, resume the session and have Claude fetch those values
+    again.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/sessions"

@@ -27,9 +27,9 @@ options:
   - option_id: opt_h3w9p5m6
     label: "The full traces from each specialist, so that the coordinator can compare them line by line"
   - option_id: opt_j6x2q8r4
-    label: "A clear pass or fail from each specialist, so that no report crowds out the others"
+    label: "A clear pass or fail from each one, so that no report crowds out the others"
   - option_id: opt_g4v7n2k8
-    label: "The same short report from each one, listing findings and where they were seen"
+    label: "The same short report from each one, listing what it found and where it was seen"
   - option_id: opt_k9z4c7t3
     label: "A finished diagnosis from the Wi-Fi specialist, since it has gathered the most evidence"
 server_only:

@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l1_simplicity_check
 lesson_id: topic-1-4-lesson-1
 widget_kind: concept_check
-title: "Quick check: Choosing the First Setup"
+title: "Quick Check: Reading the Test Results"
 check_id: chk_d1_t4_l1_simplicity
 check_kind: single_choice
 covers_beat_id: beat_1_predictability_spectrum
@@ -15,34 +15,41 @@ source_refs:
     ref_value: "agent-sdk/overview"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner starts with a single clear prompt with examples measured on real inputs
-  for a straightforward single-step formatting task before adding chaining, loops, or
-  multi-agent subagents.
-prompt_markdown: >
-  A conference team receives one-line talk submissions in plain text and needs each entry
-  formatted into house catalog style—title case, speaker credit, and track code—using only
-  the submitted line. No baseline has been tested yet. Which setup should the team build first?
+  Point the learner to the pattern in the errors: one field is wrong, and the prompt lacks the
+  information for it. None of the heavier setups supplies that information.
+prompt_markdown: >-
+  A conference team turns one-line talk submissions into catalog entries with one prompt. On
+  100 real submissions, titles and speaker names are right. The track code (`T1` to `T9`) is
+  wrong in 30. The prompt doesn't say what the codes mean. What should they change?
 options:
   - option_id: opt_p4v8b2n6
-    label: "A coordinator with three specialist subagents that each format one field of the entry"
-  - option_id: opt_r7m5x3k9
-    label: "A single prompt with style rules and catalog examples tested against real talk lines"
-  - option_id: opt_d6z2w9c4
-    label: "An agentic loop that searches past schedules to cross-check each talk submission"
+    label: "Have a coordinator give titles, speakers and tracks to three specialist subagents"
   - option_id: opt_n3q7h5f8
-    label: "A three-step sequence of prompts that each reformat one part of the talk submission"
+    label: "Split the prompt into three calls, so that Claude can focus on the track by itself"
+  - option_id: opt_r7m5x3k9
+    label: "Add the nine track names and some worked examples to the prompt, then test again"
+  - option_id: opt_d6z2w9c4
+    label: "Give Claude a search tool, so that it can look for similar talks in past schedules"
 server_only:
   correct_option_ids:
     - opt_r7m5x3k9
   per_option_rationales:
-    opt_p4v8b2n6: "Splitting three short fields across a coordinator and three subagents adds wait time, cost, and coordination complexity before proving a single call falls short."
-    opt_r7m5x3k9: "Starting with one clear prompt and concrete examples measured on real talk lines is fastest and simplest; escalate to heavier patterns only if evaluation shows gaps."
-    opt_d6z2w9c4: "Running an open-ended search loop when the submission line already holds the needed information wastes time and adds unnecessary failure modes."
-    opt_n3q7h5f8: "Splitting one self-contained formatting step across three separate model calls adds wait time without solving a measured accuracy or verification gap."
+    opt_p4v8b2n6: >
+      The track specialist would be missing the same information. Now there are four
+      agents to wait for and pay for.
+    opt_n3q7h5f8: >
+      More focus doesn't help when the meaning of `T1` to `T9` isn't there. The titles and
+      names were fine already.
+    opt_r7m5x3k9: >
+      The mistakes share one cause: Claude was never told what the codes mean. Fix that,
+      measure again, and add structure if something is still wrong.
+    opt_d6z2w9c4: >
+      It might work out some codes this way, slowly and with mistakes. The team has the
+      list and can put it in the prompt.
   explanation_summary: >
-    Start with the simplest pattern that solves the job—often one well-crafted prompt with clear
-    examples measured on real inputs—and escalate to multi-step pipelines, loops, or subagents
-    only when evaluation shows the baseline falls short.
+    Start with one clear prompt, test it on real inputs, and let the mistakes tell you
+    what's missing. Move to several calls, a loop or subagents when the simpler version has
+    been measured and still falls short.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/building-effective-agents"

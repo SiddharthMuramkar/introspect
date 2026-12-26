@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l2_checkpoint_check
 lesson_id: topic-1-4-lesson-2
 widget_kind: concept_check
-title: "Quick check: Recovering Safely After a Mid-Write Crash"
+title: "Quick Check: What Happened to #17?"
 check_id: chk_d1_t4_l2_checkpoint
 check_kind: single_choice
 covers_beat_id: beat_4_crash_and_stale_state_recovery
@@ -18,42 +18,42 @@ source_refs:
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce why saving session_id alone cannot prove whether an external payroll write landed
-  before a crash; pair session_id with external checkpoints, idempotency keys, and mid-request
-  status verification.
-prompt_markdown: >
-  Redwood HR runs an onboarding worker that calls an external payroll API to enroll 30 new
-  hires. The host crashes mid-request while processing employee #17, though your service
-  already saved the `session_id` from the startup message. What else prevents enrolling
-  employee #17 twice or skipping employee #18 after restart?
+  The learner should name both possibilities for #17: enrolled or not. Reading the transcript,
+  skipping ahead and starting over each go wrong in at least one of them.
+prompt_markdown: >-
+  Redwood HR's program enrolls 30 new employees in an outside payroll system, one request
+  each. It keeps a list of who is done, up to #16. It crashes during #17. The `session_id` was
+  saved. How should the restart begin?
 options:
-  - option_id: opt_z9c4t7q6
-    label: "Resume with `fork_session` enabled on restart, letting the SDK undo the unfinished payroll call for employee #17"
   - option_id: opt_g2w6p9b4
-    label: "Resume the saved `session_id` after restart, asking Claude to read its saved transcript and check employee #17"
+    label: "Resume the session, and have Claude read in the transcript whether #17 was enrolled"
+  - option_id: opt_z9c4t7q6
+    label: "Resume the session, count #17 as done since it was sent, and carry on from #18"
   - option_id: opt_j8f3x5n7
-    label: "Drop the saved `session_id` on restart, then rerun the onboarding list from employee #1 in a fresh session"
+    label: "Start a new session, and send all 30 again so that nobody gets left out"
   - option_id: opt_v5k8m3r2
-    label: "Pair `session_id` with external checkpoints and idempotency keys, then verify employee #17 status on restart"
+    label: "Look up #17 in the payroll system, update the list, and carry on from there"
 server_only:
   correct_option_ids:
     - opt_v5k8m3r2
   per_option_rationales:
-    opt_z9c4t7q6: >
-      Forking branches conversation history only; it cannot roll back or undo external payroll
-      API writes that may already have committed before the crash.
     opt_g2w6p9b4: >
-      A crash can stop the worker after the remote payroll call succeeds yet before its tool
-      result is written back to the transcript, so transcript memory cannot prove what landed.
+      The request may have gone through before the result was written down. The transcript
+      would look the same either way.
+    opt_z9c4t7q6: >
+      Being sent isn't the same as being enrolled. If the request never arrived, #17 won't
+      get paid, and nobody will know why.
     opt_j8f3x5n7: >
-      Replaying the whole list from employee #1 without external tracking or idempotency keys
-      risks enrolling employees #1 through #17 a second time.
+      Employees #1 to #16 are already enrolled. Without idempotency keys, this could
+      enroll them twice.
     opt_v5k8m3r2: >
-      Pairing `session_id` with external checkpoint records, idempotency keys, and checking
-      employee #17's live status prevents both duplicate enrollments and skipped hires.
+      The payroll system knows what happened. Once the list is right, the program can
+      resume the session and go on with nobody missed or doubled. Sending #17 again with
+      the same idempotency key would be safe too.
   explanation_summary: >
-    Pair early `session_id` capture with external workflow checkpoints, idempotency keys, and
-    pre-resume verification of any mid-request call so crash restarts stay safe.
+    After a crash, ask the outside system what really happened, then continue from your own
+    checkpoint. Save the `session_id` early, keep the progress list outside the session, and
+    send idempotency keys so that a repeat does no harm.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/sessions"

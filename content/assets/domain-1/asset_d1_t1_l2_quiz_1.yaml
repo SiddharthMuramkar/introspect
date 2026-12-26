@@ -22,7 +22,7 @@ prompt_markdown: >-
   "tool_use"` and a `check_seat_count` block. What happens next?
 options:
   - option_id: opt_d4r8x2v6
-    label: "Claude queries the registrar database using `check_seat_count`, then sends back the final seat total"
+    label: "Claude queries the registrar using `check_seat_count`, then sends back the final seat total"
   - option_id: opt_b7k3m9p4
     label: "Your code runs `check_seat_count` and sends back a `tool_result` block with the matching request ID"
   - option_id: opt_g6n2w5z8

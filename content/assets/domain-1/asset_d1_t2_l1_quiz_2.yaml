@@ -30,7 +30,7 @@ options:
   - option_id: opt_d2r9x6v4
     label: "A subagent works best with a single tool, so the date lookup and the rules lookup should be split"
   - option_id: opt_f8t5z3h2
-    label: "It couldn't cancel a warranty by mistake, and it would pick the right lookup more often"
+    label: "It couldn't cancel a warranty by mistake, and it would pick the right lookup tool more often"
 server_only:
   correct_option_ids:
     - opt_f8t5z3h2

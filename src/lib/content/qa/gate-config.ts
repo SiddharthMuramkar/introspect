@@ -97,8 +97,8 @@ export type TeachingStepGateKey = TopicTestFormId | MockExamFormId;
  */
 export const GUESSING_CHECK_MODE: Readonly<Record<GuessingCheckGateKey, QaGateMode>> = {
   // 7 Lesson sets (#113–#119)
-  lessons_1_1_1_2: 'warning',
-  lessons_1_3_1_4: 'warning',
+  lessons_1_1_1_2: 'blocker',
+  lessons_1_3_1_4: 'blocker',
   lessons_d2: 'warning',
   lessons_3_1_3_2: 'warning',
   lessons_3_3_3_4: 'warning',

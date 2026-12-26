@@ -28,7 +28,7 @@ options:
   - option_id: opt_z7n3t8c5
     label: "Start the four jobs in one turn, and let the budget worker pick up reports as they come in"
   - option_id: opt_b9p6v2d8
-    label: "Start the three reports in one turn, then start the budget job when they are back"
+    label: "Start the three reports in one turn, then start the budget job when all three are back"
   - option_id: opt_c4q8w5f3
     label: "Give the four jobs to one worker, so the budget comes from the agent that saw the reports"
 server_only:

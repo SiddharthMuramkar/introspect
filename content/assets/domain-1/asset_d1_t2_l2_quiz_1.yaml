@@ -31,7 +31,7 @@ options:
   - option_id: opt_q8f5z2h4
     label: "The worker picked up an older draft from a summary that it shares with other subagents"
   - option_id: opt_m7b3v9q2
-    label: "The worker saw its brief and not the earlier chat, and the brief left the rules out"
+    label: "The worker saw its brief and not the earlier chat, and the brief left both of those rules out"
 server_only:
   correct_option_ids:
     - opt_m7b3v9q2

@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l2_quiz_3
 lesson_id: topic-1-4-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Picking a Strategy After Heavy Code Changes"
+title: "Quiz 3: The Folder That Moved"
 check_id: chk_d1_t4_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_2_resume_vs_fresh_summary
@@ -15,30 +15,40 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner picks a fresh session seeded with a structured summary when heavy code
-  reorganization makes prior saved file reads stale.
+  Compare with the Kestrel case in step 2: there, two values had changed and a refresh was
+  enough. Here nearly all the reads are out of date, but the plan still stands.
 prompt_markdown: >-
-  Three days ago at Linden Bank, an SDK session (`sess_b63`) inspected 9 notification-template files and outlined a localization plan. Since then, another team split the `notifications/` folder into separate packages and renamed the template helpers. Which continuation strategy fits best today?
+  Three days ago at Linden Bank, session `sess_b63` read nine message templates and planned
+  how to translate them. Since then, another team has split the folder into separate packages
+  and renamed the helper functions. The plan itself is still good. What now?
 options:
   - option_id: opt_z4t9j2m5
-    label: "Resume `sess_b63` directly so Claude reuses the earlier template reads and avoids re-scanning the folders"
+    label: "Resume `sess_b63`, since it has already read the nine templates and made the plan"
   - option_id: opt_x8r3h6k9
-    label: "Start a fresh session with a structured summary of the plan so Claude inspects the new `notifications/` tree"
-  - option_id: opt_b6v4k8n2
-    label: "Fork `sess_b63` with `fork_session` enabled so the new branch drops older template reads before editing code"
+    label: "Start a new session with a short summary of the plan, and have it read the new packages"
   - option_id: opt_c2w7m5p9
-    label: "Resume `sess_b63` and ask Claude to disregard the renamed helper paths while keeping the full earlier history"
+    label: "Resume `sess_b63`, and tell Claude to ignore the old paths and names that it read"
+  - option_id: opt_b6v4k8n2
+    label: "Fork `sess_b63`, so that the new branch keeps the plan and lets go of the old reads"
 server_only:
   correct_option_ids:
     - opt_x8r3h6k9
   per_option_rationales:
-    opt_z4t9j2m5: "Resuming replays three-day-old file reads from the old folder layout, causing Claude to edit against deleted paths and renamed helpers."
-    opt_x8r3h6k9: "A fresh session seeded with a concise structured summary keeps your verified localization plan while letting Claude inspect the reorganized packages cleanly."
-    opt_b6v4k8n2: "Session forking copies the existing transcript as-is into a new branch; it does not clear or refresh outdated file reads."
-    opt_c2w7m5p9: "Leaving nine stale template reads inside the resumed transcript still misleads edits even when you ask Claude to ignore the old paths."
+    opt_z4t9j2m5: >
+      What it read is three days old. Claude would try to edit files that have moved and
+      call functions that have new names.
+    opt_x8r3h6k9: >
+      The decisions carry over in the summary, and Claude reads the code as it is today.
+      No old paths or names get in the way.
+    opt_c2w7m5p9: >
+      All nine old reads stay in the conversation and keep pulling Claude back to the old
+      names. Refreshing suits a few changes, not nearly all of it.
+    opt_b6v4k8n2: >
+      A fork copies the whole conversation, old reads included. It can't keep one part and
+      drop another.
   explanation_summary: >
-    When heavy changes reorganize the files an earlier session read, start a fresh session
-    seeded with a short structured summary of verified decisions rather than resuming stale reads.
+    When most of what a session read has changed, start a new one. Give it a short,
+    structured summary of the decisions that still stand, and let it read the current files.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/sessions"

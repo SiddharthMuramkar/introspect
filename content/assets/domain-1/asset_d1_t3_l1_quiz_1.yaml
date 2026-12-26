@@ -22,27 +22,27 @@ prompt_markdown: >-
   capital letters in the system prompt, yet it gets skipped in some urgent chats. How do you
   make sure the check happens first?
 options:
-  - option_id: opt_v7j3p9x4
-    label: "Move the rule into the description of `raise_spending_limit`, with two examples of the right order"
-  - option_id: opt_x9m4r7b5
-    label: "Add a `verified` input to `raise_spending_limit`, and have the tool refuse if Claude sets it to false"
   - option_id: opt_w2k6q4z8
     label: "Have a `PreToolUse` hook block `raise_spending_limit` until your code has recorded a passed check for that chat"
+  - option_id: opt_x9m4r7b5
+    label: "Add a `verified` input to `raise_spending_limit`, and have the tool refuse if Claude sets it to false"
+  - option_id: opt_v7j3p9x4
+    label: "Move the rule into the description of `raise_spending_limit`, with two examples of the right order"
   - option_id: opt_z5n8t2c6
     label: "Review each chat when it ends, and reverse any increase that was made without the check"
 server_only:
   correct_option_ids:
     - opt_w2k6q4z8
   per_option_rationales:
-    opt_v7j3p9x4: >
-      Claude may follow it more often, but a description is still text that it can
-      overlook. The call can still go through.
-    opt_x9m4r7b5: >
-      Claude fills in that input. If it skipped the check, it can still set `verified` to
-      true, and the tool has no way to know.
     opt_w2k6q4z8: >
       The hook runs before the tool and relies on what your code recorded, not on what
       Claude says. No recorded check, no higher limit.
+    opt_x9m4r7b5: >
+      Claude fills in that input. If it skipped the check, it can still set `verified` to
+      true, and the tool has no way to know.
+    opt_v7j3p9x4: >
+      Claude may follow it more often, but a description is still text that it can
+      overlook. The call can still go through.
     opt_z5n8t2c6: >
       By then the limit was already raised, and the money may be spent. The check has to
       come before the tool runs.

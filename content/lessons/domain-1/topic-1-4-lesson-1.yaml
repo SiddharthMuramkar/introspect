@@ -55,106 +55,117 @@ teaching_beats:
     title: "Starting With the Simplest Effective Pattern"
     target_concept: >
       Following Anthropic's agent-engineering principle: start with a single clear prompt
-      and concrete examples tested on real inputs, and only escalate to chaining, autonomous
-      loops, or multi-agent subagents when simpler approaches measurably fall short on
-      accuracy, verification, or context isolation.
+      and concrete examples tested on real inputs, and only escalate to chaining,
+      autonomous loops, or multi-agent subagents when simpler approaches measurably fall
+      short on accuracy, verification, or context isolation.
     exam_traps:
       - "Defaulting to a multi-agent coordinator for a single predictable classification prompt"
-    check_goal: "Learner starts with a tested single-prompt baseline before adding extra machinery."
+    check_goal: >
+      Learner reads the test results, sees that the single prompt lacks one piece of
+      information, and fixes that before adding any structure.
     asset_ids:
       - asset_d1_t4_l1_simplicity_check
     learner:
-      title: "Start with the simplest setup that works"
+      title: "Start small, then measure"
       explain: |
-        More agents do not automatically raise accuracy. Begin with the simplest setup that fits the job—often a single clear prompt with concrete examples—and measure it on real inputs before adding extra moving parts.
+        It's tempting to build a team of agents on day one. More agents don't make the answers more accurate by themselves, though. Each one adds waiting time, cost and something new that can break.
 
-        Straightforward single-step jobs, like tagging short bug reports by severity (`low`, `medium`, `high`) or pulling a purchase order number from a memo, need no external lookups or multi-turn exploration.
+        Many jobs need one good prompt with a few examples. Tagging bug reports as `low`, `medium` or `high` is like that, and so is pulling an order number out of a memo. Claude has all it needs in front of it.
 
-        Extra multi-step pipelines, loops, or specialist teams add wait time, cost, and new failure modes. Move up to a heavier pattern only when real tests show the simpler baseline falls short on accuracy, verification, or context room.
-      try_it: "Read the conference-catalog scenario below, pick how the team should build the first version, and click Check answer."
-      opener: "Look at the conference-catalog task in this step. What traits of the input and output should guide how much structure the team builds first?"
+        Build that version first and try it on real inputs. Then look at where it goes wrong, and why. The pattern in the mistakes tells you what to change, and whether more structure would help at all.
+      try_it: "Read the test results in the conference case below. Choose what the team should change next, and click Check answer."
+      opener: "Look at which part of the conference entries comes out wrong. What would you need to know to get that part right yourself?"
       starters:
-        - "What test metrics show one prompt isn't enough?"
-        - "When do better examples beat splitting into two prompts?"
-        - "How do I tell a workflow from an autonomous agent?"
+        - "How many real inputs should I test with?"
+        - "What kind of mistake does call for more steps?"
+        - "What's the difference between a workflow and an agent?"
 
   - beat_id: beat_2_prompt_chaining_gates
     title: "Deterministic Prompt Chaining With Code Gates"
     target_concept: >
-      Decomposing predictable multi-step pipelines and large multi-file code reviews into fixed
-      sequential prompt chaining stages—such as running focused per-file local analysis passes
-      followed by a separate cross-file integration pass to avoid attention dilution, with
-      programmatic gates verifying outputs before downstream stages execute.
+      Decomposing predictable multi-step pipelines and large multi-file code reviews into
+      fixed sequential prompt chaining stages—such as running focused per-file local
+      analysis passes followed by a separate cross-file integration pass to avoid
+      attention dilution, with programmatic gates verifying outputs before downstream
+      stages execute.
     exam_traps:
       - "Using an open-ended autonomous loop for a fixed 3-step document normalization pipeline"
-    check_goal: "Learner picks prompt chaining with deterministic code gates for Northstar Medical Publishing's nightly drug leaflet workflow."
+    check_goal: >
+      Learner picks two focused calls with a code check between them for Northstar's
+      nightly leaflets.
     asset_ids:
       - asset_d1_t4_l1_decomp_walkthrough
     learner:
-      title: "Use prompt chaining for fixed pipelines"
+      title: "Known steps, in a fixed order"
       explain: |
-        When a workflow follows known steps in order, **prompt chaining** breaks it into focused model calls where each pass builds on the previous output. Between passes, add **code gates**—checks enforced in code, every time (the exam says deterministic)—to stop bad intermediate output before later steps run.
+        Some jobs go through the same steps each time. **Prompt chaining** fits these: you split the job into focused model calls, and each call builds on the last one's output.
 
-        The same split helps on large multi-file reviews. Checking a 20-file pull request in one crowded prompt spreads focus too thin and misses subtle bugs. Run focused **per-file analysis passes** first, then a separate **cross-file integration pass** to catch interface mismatches between modules.
+        Between two calls you can put a **gate**, a check in your own code. It gives the same verdict each time (the exam says *deterministic*). If the output fails, the next step doesn't run.
 
-        Narrow prompts keep each pass sharp while code gates enforce hard rules without extra agent autonomy.
-      try_it: "Read Decision 1 (Nightly Drug Leaflet Processing) below, pick the workflow design that fits Northstar Medical Publishing, and click Choose."
-      opener: "Look at Northstar's nightly leaflet job in Decision 1. Which parts of this job need language judgment, and which parts need strict rule checks?"
+        Splitting helps with big reviews too. One prompt with 20 changed files spreads Claude's attention thin, and bugs slip by. So review each file in its own call. Then make one more pass over how the files work together, because some bugs only show up between them.
+      try_it: "Make Decision 1 below: how should Northstar process its leaflets each night? Then stop. Decision 2 belongs to step 3."
+      opener: "Go through the three leaflet steps in Decision 1. Which of them need Claude's way with words, and which have an answer that code could check?"
       starters:
-        - "What should happen when a code gate rejects step 1's output?"
-        - "How do I decide where to draw boundaries between chain steps?"
-        - "Why run cross-file checks after per-file passes instead of before?"
+        - "What should happen when a gate rejects something?"
+        - "How do I decide where to split a job?"
+        - "Can a gate be another call to Claude?"
 
   - beat_id: beat_3_dynamic_decomposition
     title: "Dynamic Adaptive Decomposition & Multi-Request Messages"
     target_concept: >
-      Using dynamic agentic decomposition when subsequent steps cannot be predicted up front
-      and depend directly on runtime evidence—such as adding comprehensive tests to an
-      unfamiliar legacy codebase by mapping repository structure, identifying high-impact
-      areas, and adapting a prioritized plan as hidden dependencies emerge—and decomposing
-      one user message that contains several distinct requests by separating them, handling
-      each under its own rules, and combining every outcome to answer once.
+      Using dynamic decomposition when the next step can't be predicted and depends on
+      what was just found, such as adding tests to an unfamiliar legacy codebase by
+      mapping its structure, finding the high-impact areas and adapting a prioritized plan
+      as hidden dependencies appear, within clear tool boundaries and turn limits.
     exam_traps:
-      - "Forcing an unpredictable discovery investigation into a rigid 3-step static prompt chain"
-      - "Dropping follow-up requests or stalling eligible items when one message contains multiple requests"
-    check_goal: "Learner selects dynamic adaptive decomposition for open-ended data-flow discovery and separates multi-request messages into independent items answered once."
+      - "Forcing an investigation with unknown steps into a fixed prompt chain"
+      - "Running an open-ended loop with no tool boundaries or turn limit"
+    check_goal: >
+      Learner picks a loop with read-only tools that follows what it finds for the
+      phone-number audit, because no one can list the steps in advance.
     asset_ids:
       - asset_d1_t4_l1_decomp_walkthrough
     learner:
-      title: "Adapt steps to clues or split multi-part asks"
+      title: "When you can't plan the steps yet"
       explain: |
-        Some work cannot be scripted upfront because each step depends on what earlier results reveal. When adding comprehensive tests to an unfamiliar legacy codebase, use **dynamic decomposition** in an agentic loop: map repository structure first, spot high-impact areas, and adapt a prioritized plan as hidden dependencies appear. Pair the loop with clear tool boundaries and turn caps.
+        A chain needs steps you can name in advance. Now imagine you've inherited an old codebase and have to add good tests to it. Which parts matter most? What depends on what? You find out by looking.
 
-        A similar split handles **one message with several requests**—like changing a delivery date, questioning a fee, and cancelling an add-on in one note. Separate the requests, handle each under its own rules so one snag does not stall the rest, and combine every result to answer once.
-      try_it: "Finish Decision 1 first if you skipped it, then complete Decision 2 (Tracing Patient Phone Numbers Across a Legacy Portal) below and click Choose."
-      opener: "In Decision 2, Northstar's team has no map of which services touch patient phone numbers. How does that uncertainty shape the way you design the workflow?"
+        Here, let the agent plan as it goes. It maps the structure first, then finds the areas where a bug would hurt most, then writes a plan with the most important tests at the top. When it finds a hidden dependency, it changes the plan. This is **dynamic decomposition**.
+
+        That freedom needs limits. Give the agent just the tools the job calls for, and set a maximum number of turns.
+      try_it: "Make Decision 2 below (do Decision 1 first if it's still open). If you've already made this choice, tell the Tutor what the agent should look at first in the old codebase above."
+      opener: "In Decision 2, try to write down the steps of the phone-number search before it starts. How far do you get?"
       starters:
-        - "What if one item in a multi-request message needs human approval?"
-        - "Which tool limits matter most during open-ended exploration?"
-        - "How does dynamic planning differ from routing to a fixed branch?"
+        - "How does the agent know when it's finished?"
+        - "Can a chain have one open-ended step in it?"
+        - "Which tools are safe to give an exploring agent?"
 
   - beat_id: beat_4_when_to_add_subagents
     title: "Combining Outer Determinism With Scoped Parallel Subagents"
     target_concept: >
-      Escalating to multi-agent subagents when work naturally splits into independent
-      high-context branches that benefit from parallel execution and isolated context windows,
-      while keeping outer verification gates deterministic.
+      Using parallel subagents when work splits into independent, context-heavy branches
+      while the outer checks stay fixed in code, keeping one loop for small linked steps,
+      and splitting one message that holds several requests: separate them, handle each
+      under its own rules, and answer once.
     exam_traps:
-      - "Spawning subagents sequentially for tiny tightly coupled steps that share one context"
-    check_goal: "Learner distinguishes when fixed outer gates plus parallel subagents outperform a single loop or giant prompt."
+      - "Spawning subagents for tiny, tightly linked steps that share one context"
+      - "Dropping a request, or stalling the easy ones, when one message contains several"
+    check_goal: >
+      Learner picks one subagent per country with the same check in code for each, and
+      explains why a single loop and per-step agents fit less well.
     asset_ids:
       - asset_d1_t4_l1_pattern_check
     learner:
-      title: "Pair fixed outer gates with parallel subagents"
+      title: "Several jobs at once"
       explain: |
-        Larger jobs often combine fixed outer control with **parallel subagents**. Imagine modernizing developer guides across eight independent product packages, where each package needs deep code reading before passing a shared link-and-build check.
+        Some big jobs contain parts that don't need each other. Say eight product guides need updating, and each one means reading a lot of code. Eight subagents can work side by side. The reading stays in their own context windows, and short summaries come back. The outer steps stay fixed in code, so one failed guide doesn't hold up the rest.
 
-        A fixed outer workflow runs the same validation gate for each package and keeps a failure in one branch from disrupting the others. Meanwhile, isolated subagents inspect packages at the same time—keeping heavy file reads out of the main context and returning only a concise summary.
+        When small steps build on each other, one loop is simpler and faster.
 
-        Save subagents for independent, context-heavy branches. For small, tightly linked steps that share state, one loop stays simpler, faster, and easier to debug.
-      try_it: "Read the regional compliance handbook scenario below, choose the workflow structure that fits best, and click Check answer."
-      opener: "Look at the 12 country handbook repositories in this step's check. Which parts of the work can run independently, and which parts must stay identical for each country?"
+        A single message can hold several jobs too: a new delivery date, a question about a fee, an extra to cancel. Separate them first. Handle each under its own rules, then answer once, with all the results.
+      try_it: "Read the handbook case below, choose how to divide the work, and click Check answer."
+      opener: "In the handbook case, which parts of the work could happen in any order, and what has to be the same for all 12 countries?"
       starters:
-        - "How many parallel subagents should run at the same time?"
-        - "What should the outer workflow do if two of eight subagents fail?"
-        - "How can I tell whether two branches secretly share state?"
+        - "How many subagents should run at once?"
+        - "What if two of the eight guides fail?"
+        - "What if one request in a message depends on another?"

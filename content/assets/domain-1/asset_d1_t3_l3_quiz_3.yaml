@@ -22,27 +22,27 @@ prompt_markdown: >-
   verified. `reason`: "policy". `amount`: $940. `recommended_action`: "Refund in full; photos
   show a cracked frame." What would help the specialist most?
 options:
-  - option_id: opt_q9k2b6d5
-    label: "Add a phone number and address to `customer`, to verify the buyer again"
-  - option_id: opt_r3m8c4f7
-    label: "Replace `amount` with a range, to give the specialist room to choose"
   - option_id: opt_p4j7z2c8
     label: "Name the rule in `reason`, such as the $500 limit on returns without approval"
+  - option_id: opt_r3m8c4f7
+    label: "Replace `amount` with a range, to give the specialist room to choose"
+  - option_id: opt_q9k2b6d5
+    label: "Add a phone number and address to `customer`, to verify the buyer again"
   - option_id: opt_t6n5d9g2
     label: "Leave `recommended_action` empty, to let the specialist form their own view"
 server_only:
   correct_option_ids:
     - opt_p4j7z2c8
   per_option_rationales:
-    opt_q9k2b6d5: >
-      The account is already verified. Doing it twice slows the specialist down and annoys
-      the buyer.
-    opt_r3m8c4f7: >
-      The specialist needs the real figure to judge the claim. They can still decide on a
-      different amount.
     opt_p4j7z2c8: >
       "Policy" could mean any rule. Naming it tells the specialist what they're being
       asked to approve, without searching the chat.
+    opt_r3m8c4f7: >
+      The specialist needs the real figure to judge the claim. They can still decide on a
+      different amount.
+    opt_q9k2b6d5: >
+      The account is already verified. Doing it twice slows the specialist down and annoys
+      the buyer.
     opt_t6n5d9g2: >
       A clear suggestion with its evidence saves time, and the specialist is free to
       disagree.

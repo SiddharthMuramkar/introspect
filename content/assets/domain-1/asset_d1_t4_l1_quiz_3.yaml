@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l1_quiz_3
 lesson_id: topic-1-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Handling One Message With Several Requests"
+title: "Quiz 3: The Test That Fails Now and Then"
 check_id: chk_d1_t4_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_dynamic_decomposition
@@ -18,32 +18,39 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner separates a multi-request message into distinct items, handles each
-  item under its own rules without letting one blocked item stall eligible ones, and combines
-  every outcome into one clear reply.
+  Ask the learner to write the steps of the investigation down in advance. Not being able to
+  is the sign that this calls for dynamic decomposition, not a chain.
 prompt_markdown: >-
-  A meal-kit subscriber sends one support message asking to pause deliveries for two weeks, swap out a peanut dish on next week's menu, and receive a $600 bulk catering refund that exceeds the agent's $200 self-service cap. How should the agent structure its handling of this message?
+  A warehouse app has a nightly test that fails about one night in five. The code came from
+  another company, and nobody knows why the test fails. How should an agent look into it?
 options:
-  - option_id: opt_h8c3r7v6
-    label: "Hold the pause and dish swap until a human reviewer approves or declines the over-limit refund request"
   - option_id: opt_g5b9q4t2
-    label: "Split out the three requests and handle each under its own rules before sending one combined reply"
+    label: "In a loop that starts with a failed night's log and picks each next step from what it finds"
+  - option_id: opt_h8c3r7v6
+    label: "In a chain that reads the test, then the scheduler's code, and then writes a fix for the test"
   - option_id: opt_j2d6t9w4
-    label: "Process the first request in the message and ask the subscriber to open separate tickets for the rest"
+    label: "In one prompt with the logs of the last thirty nights, asking for the most likely cause"
   - option_id: opt_k6f4v2x9
-    label: "Send three separate replies as each task finishes so the customer sees status updates right away"
+    label: "In three subagents that each read a third of the code and then report what looks wrong"
 server_only:
   correct_option_ids:
     - opt_g5b9q4t2
   per_option_rationales:
-    opt_h8c3r7v6: "Holding the eligible pause and dish swap stalls routine requests just because a separate refund item hit the self-service cap."
-    opt_g5b9q4t2: "Separating the message lets the agent complete the pause and dish swap, escalate the $600 refund under its own cap rule, and summarize all three outcomes in one reply."
-    opt_j2d6t9w4: "Handling one item and pushing the rest back onto the customer drops valid requests that the agent could already resolve or route."
-    opt_k6f4v2x9: "Sending three fragmented messages splits related account updates across separate replies instead of giving one clear summary covering every request."
+    opt_g5b9q4t2: >
+      The log might point to a clock, a shared file or something nobody thought of. Each
+      finding decides what to open next, within a turn limit.
+    opt_h8c3r7v6: >
+      This plan assumes that the scheduler is to blame. If the cause is somewhere else,
+      the chain writes a fix for the wrong thing.
+    opt_j2d6t9w4: >
+      Claude may offer a good guess, but it can't open the code to test it. Most of those
+      logs are from nights when nothing went wrong.
+    opt_k6f4v2x9: >
+      Without a lead, each one reads a lot and knows a third of the story. If the cause
+      lies between two parts, all three can miss it.
   explanation_summary: >
-    When one message contains several distinct requests, separate them, handle each under its
-    own tools and rules so one blocked item does not stall eligible ones, and answer once with
-    a clear combined outcome.
+    When you can't name the steps in advance, let the agent choose each one from what it has
+    just learned. Keep it safe with the right tools and a turn limit.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/building-effective-agents"

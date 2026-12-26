@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l2_quiz_1
 lesson_id: topic-1-4-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Reopening a Named Investigation in Claude Code"
+title: "Quiz 1: Back to an Earlier Investigation"
 check_id: chk_d1_t4_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_session_id_persistence
@@ -15,31 +15,41 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner chooses claude --resume <session-name> to reopen an earlier named
-  Claude Code session instead of --continue (which opens the latest session) or /rename.
+  Three sessions share a folder and audit-log is the latest, so --continue opens the wrong
+  one. /rename names the current session and doesn't switch.
 prompt_markdown: >-
-  During one week in Claude Code, you worked on three separate investigations in the same repository—named `rate-limits`, `webhook-retry`, and `audit-log` with `/rename`. You worked on `audit-log` last. Now you open a new terminal to continue `webhook-retry`, and none of the webhook files changed. Which command reopens that investigation?
+  In Claude Code, you worked on three problems in one project and named the sessions
+  `rate-limits`, `webhook-retry` and `audit-log`. The last one you used was `audit-log`. Today
+  you want to go on with `webhook-retry`. Its files haven't changed. What do you type?
 options:
-  - option_id: opt_m9g3w5z7
-    label: "Run `claude --continue` in the repo directory to reopen the saved webhook investigation directly"
-  - option_id: opt_p7j5z8c3
-    label: "Start Claude Code and run `/rename webhook-retry` to reattach the earlier saved investigation"
   - option_id: opt_n4h7x2b6
-    label: "Run `claude --resume webhook-retry` in the terminal to reload that named session with context"
+    label: "`claude --resume webhook-retry`, from a new terminal in the project"
+  - option_id: opt_m9g3w5z7
+    label: "`claude --continue`, from the folder where you worked on `webhook-retry`"
+  - option_id: opt_p7j5z8c3
+    label: "`claude`, and then `/rename webhook-retry` to connect to that session"
   - option_id: opt_q2k8b4d9
-    label: "Open a fresh `claude` session and paste a written recap of the webhook findings into your prompt"
+    label: "`claude`, and then a summary of what you found out about webhooks"
 server_only:
   correct_option_ids:
     - opt_n4h7x2b6
   per_option_rationales:
-    opt_m9g3w5z7: "`claude --continue` reopens the most recent session in that folder (`audit-log`), not an earlier named investigation."
-    opt_p7j5z8c3: "`/rename` labels the current active session; it does not load or switch to an older saved conversation."
-    opt_n4h7x2b6: "`claude --resume webhook-retry` directly reopens the named session with its prior prompts, tool calls, and replies intact."
-    opt_q2k8b4d9: "Pasting a short recap into a blank session drops the detailed tool history you already gathered when no webhook files changed."
+    opt_n4h7x2b6: >
+      This opens the session by its name, with your earlier prompts, tool calls and
+      results in it.
+    opt_m9g3w5z7: >
+      This opens the latest session in the folder, and that's `audit-log`. All three
+      sessions share the same folder.
+    opt_p7j5z8c3: >
+      `/rename` gives a name to the session you're in. You'd have a new, empty session
+      with an old name.
+    opt_q2k8b4d9: >
+      Nothing has changed in those files, so the full session is still good. A summary
+      leaves out most of it.
   explanation_summary: >
-    After naming an investigation with `/rename <name>`, use `claude --resume <session-name>`
-    from your terminal (or `/resume` inside a session) to reopen that specific session rather
-    than `--continue`, which picks only the most recent local run.
+    Name a session with `/rename <name>` and reopen it with `claude --resume
+    <session-name>`, or type `/resume` inside Claude Code and pick it. `claude --continue`
+    opens the latest one.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/common-workflows"

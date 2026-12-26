@@ -23,27 +23,27 @@ prompt_markdown: >-
   read truck check-in times at its loading dock. Both have read-only log tools. What is the
   main flaw in this plan?
 options:
-  - option_id: opt_v4k9m2p7
-    label: "Neither subagent can see what the other one finds, so warehouse and dock delays can't be linked"
+  - option_id: opt_x8q2f7b4
+    label: "Both subagents stay inside the warehouse, so delays out on the road are missing from both briefs"
   - option_id: opt_w6n3r8z5
     label: "Barcode scans and dock check-ins cover the same ground, so both subagents repeat the same searches"
-  - option_id: opt_x8q2f7b4
-    label: "Both subagents stay inside the warehouse, so causes out on the road are in nobody's brief"
+  - option_id: opt_v4k9m2p7
+    label: "Neither subagent can see what the other one finds, so warehouse and dock delays can't be linked"
   - option_id: opt_z3h6d9t2
     label: "Read-only log tools can't move a late parcel to a new route, so neither subagent can answer this"
 server_only:
   correct_option_ids:
     - opt_x8q2f7b4
   per_option_rationales:
-    opt_v4k9m2p7: >
-      Each subagent reports to the coordinator, which can link the two. Separate context
-      windows are normal and don't hide the findings.
-    opt_w6n3r8z5: >
-      They're next to each other, but they are separate logs with separate questions. The
-      trouble is what no log here covers.
     opt_x8q2f7b4: >
       The question is about the whole delivery, but the split stops at the loading dock.
       Routes, carrier handoffs and sorting centers would never be checked.
+    opt_w6n3r8z5: >
+      They're next to each other, but they are separate logs with separate questions. The
+      trouble is what no log here covers.
+    opt_v4k9m2p7: >
+      Each subagent reports to the coordinator, which can link the two. Separate context
+      windows are normal and don't hide the findings.
     opt_z3h6d9t2: >
       Finding out why parcels were late only takes reading. Rerouting is a different job,
       and a read-only checker shouldn't hold a tool for it.
