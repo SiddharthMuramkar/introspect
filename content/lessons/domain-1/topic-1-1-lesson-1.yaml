@@ -76,7 +76,7 @@ teaching_beats:
 
         That repeated round trip until the job finishes is an **agentic loop**. The program around Claude that runs the loop is the **harness**.
 
-        You don't script the steps or fetch every API upfront. Claude picks the next step from the last result—if order 812 is already refunded, it skips the refund. The diagram below previews the whole loop, including the stop signals you'll unpack next.
+        You don't script the steps or look everything up in advance. Claude picks the next step from the last result—if order 812 is already refunded, it skips the refund. The diagram below previews the whole loop, including the stop signals you'll unpack next.
       try_it: "Start at User Request and follow the arrows. A patient asks to move a dental visit to Friday morning, using `check_slots` and `book_slot`. Predict how many trips pass through Tool Executor if Friday is open, and how many if it is full, then check your answer with the Tutor."
       opener: "Follow the arrows in the diagram and tell me which box sends you back round the loop. Then take the dental visit: how many trips pass through Tool Executor if Friday is open, and how many if it's full?"
       starters:
@@ -107,7 +107,7 @@ teaching_beats:
 
         - `tool_use`: Claude asked for one or more tools (often alongside brief text). Run them, send results back, and continue.
         - `end_turn`: Claude finished the job. Return the final answer.
-        - `max_tokens`: Claude hit the output limit mid-reply. Treat it as cut off and never run a cut-off tool call—instead raise `max_tokens`, ask Claude to continue, or return a bounded error.
+        - `max_tokens`: Claude hit the output limit mid-reply. Treat it as cut off and never run a cut-off tool call—instead raise `max_tokens`, ask Claude to continue, or stop with a clear error.
 
         Branching on `stop_reason` keeps loop control enforced in code every time (the exam says *deterministic*).
       try_it: "Inspect the billing triage loop in the quick check below, pick the change that fixes how it decides when to loop or stop, and click Check answer."

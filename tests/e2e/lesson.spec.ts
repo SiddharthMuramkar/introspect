@@ -717,7 +717,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       );
       await expect(page.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
       await expect(page.getByTestId('tutor-starter-1')).toHaveText('Show me a real example');
-      await expect(page.getByTestId('tutor-starter-2')).toHaveText('Why not script the steps?');
+      await expect(page.getByTestId('tutor-starter-2')).toHaveText(
+        'When is a fixed script better than a loop?'
+      );
 
       // AC 7: Focus order is text -> widget -> step buttons -> Tutor
       const domOrder = await page.evaluate(() => {
@@ -933,7 +935,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       await limitCard.getByTestId('concept-check-submit').click();
       await expect(limitCard.getByTestId('concept-check-feedback')).toContainText('Correct.');
       await expect(limitCard.getByTestId('concept-check-option-opt_v6n3x8b5')).toContainText(
-        "The loop ended because the counter ran out. Claude wasn't finished, and nothing told the customer."
+        'reporting it means a cut-off run is never mistaken'
       );
 
       await page.getByTestId('step-back-button').click();
@@ -1658,7 +1660,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
-    await expect(liveRegion).toContainText('Say Claude asks for two tools at once');
+    await expect(liveRegion).toContainText('the weather tool timed out');
 
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
@@ -1675,7 +1677,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     );
     expect(recordedAnnouncements).toHaveLength(4);
     expect(recordedAnnouncements[0]).toContain('The code in this step has a bug');
-    expect(recordedAnnouncements[1]).toContain('Say Claude asks for two tools at once');
+    expect(recordedAnnouncements[1]).toContain('the weather tool timed out');
     expect(recordedAnnouncements[2]).toContain('A loop that stops after 3 rounds');
     expect(recordedAnnouncements[3]).toContain('Follow the arrows in the diagram');
 
@@ -1706,7 +1708,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       });
       expect(items[3]).toMatchObject({
         kind: 'opener',
-        text: expect.stringContaining('Say Claude asks for two tools at once'),
+        text: expect.stringContaining('the weather tool timed out'),
       });
       expect(items[4]).toMatchObject({
         kind: 'divider',
@@ -1894,7 +1896,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await jumpToStep(page, 2);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
     await expect(page.getByTestId('tutor-live-announcement')).toContainText(
-      'Say Claude asks for two tools at once'
+      'the weather tool timed out'
     );
 
     const assertPhaseBTranscript = async () => {
@@ -1925,7 +1927,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       expect(items[8].text).toBe('Step 1 · An agent is a loop');
       expect(items[9].text).toContain('Follow the arrows in the diagram');
       expect(items[10].text).toBe('Step 3 · Match every answer to its request');
-      expect(items[11].text).toContain('Say Claude asks for two tools at once');
+      expect(items[11].text).toContain('the weather tool timed out');
       await assertLatestOpenerScrolledIntoView(page, isMobile);
       return items;
     };
@@ -2032,7 +2034,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('tutor-starters').locator('button')).toHaveCount(3);
     await expect(page.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
     await expect(page.getByTestId('tutor-starter-1')).toHaveText('Show me a real example');
-    await expect(page.getByTestId('tutor-starter-2')).toHaveText('Why not script the steps?');
+    await expect(page.getByTestId('tutor-starter-2')).toHaveText(
+        'When is a fixed script better than a loop?'
+      );
     await expect(page.getByTestId('tutor-starters-toggle')).toHaveCount(0);
     await expect(page.getByTestId('show-another-way-button')).toBeVisible();
     await expect(page.getByTestId('show-another-way-button')).toHaveText('Show me another way');

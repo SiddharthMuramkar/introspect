@@ -145,7 +145,7 @@ teaching_beats:
     learner:
       title: "Fix data Claude would misread"
       explain: |
-        Older systems often return data that's easy to misread: a time as `1766448000` (seconds since 1970), a status as `3`, an amount in cents with no label. A hook can translate it in code before Claude reads it.
+        Older systems often return data that's easy to misread: a time as `1740000000` (seconds since 1970), a status as `7`, an amount in cents with no label. A hook can translate it in code before Claude reads it.
 
         It has two ways to do that. `updatedToolOutput` replaces what the tool returned. `additionalContext` leaves it as it is and adds a note. Neither changes the inputs that the tool ran with.
 

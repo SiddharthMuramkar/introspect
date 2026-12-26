@@ -98,7 +98,13 @@ describe('topic-1-1-lesson-1 audit hardening regressions', () => {
     expect(finalOutput?.role).toBe('user');
     expect(['agent', 'policy']).toContain(truncationGuard?.role);
 
-    expect(arch.edges).toHaveLength(6);
+    // Claude is its own box between the harness and the stop_reason check.
+    const claude = arch.nodes.find((n) => n.id === 'claude_model');
+    expect(claude?.role).toBe('agent');
+    expect(arch.edges.some((e) => e.to === 'claude_model')).toBe(true);
+    expect(arch.edges.some((e) => e.from === 'claude_model')).toBe(true);
+
+    expect(arch.edges).toHaveLength(7);
     for (const edge of arch.edges) {
       expect(edge.kind, `edge ${edge.from} -> ${edge.to}`).toBe('data');
     }

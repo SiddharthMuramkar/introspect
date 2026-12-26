@@ -657,6 +657,16 @@ export function evaluateReleaseGuessingChecks(
     }
   }
 
+  // A subset syllabus (test fixtures; refused in production) holds only a few of a set's
+  // questions, so a 35% rate says nothing about the set. It warns unless a caller asks
+  // for a blocker by name. A full course always uses the configured mode.
+  const isSubsetSyllabus = loaded.syllabus.syllabus_scope !== 'full';
+  const resolveLessonSetGateMode = (setId: string): QaGateMode => {
+    const override = options?.gateModeOverrides?.[setId];
+    if (isSubsetSyllabus && override === undefined) return 'warning';
+    return resolveGateMode(gateMap, setId, releaseMode);
+  };
+
   const lessonSetScores: GuessingSetScore[] = [];
   const unshuffledBestPosBySet = new Map<string, number | null>();
   for (const [setId, bucket] of lessonSetBuckets.entries()) {
@@ -672,7 +682,7 @@ export function evaluateReleaseGuessingChecks(
         shuffled: false,
         limitKind: 'rate',
         limitRate: GUESSING_BANK_MAX_RATE,
-        gateMode: resolveGateMode(gateMap, setId, releaseMode),
+        gateMode: resolveLessonSetGateMode(setId),
         stepCheckCount: bucket.stepChecks.length,
         lessonQuizCount: bucket.quizzes.length,
       })

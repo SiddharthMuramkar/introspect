@@ -7,6 +7,10 @@ import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { POST as progressPost } from '@/app/api/lesson/progress/route';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { loadContentRelease, type LoadedLessonBundle } from '@/lib/content/loader';
+import {
+  evaluateLessonExamWords,
+  findExamWordOccurrencesInText,
+} from '@/lib/content/qa/exam-words';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import type { ConceptCheckGradingResult, SessionStateResponse } from '@/lib/contracts';
 import { runMigrations } from '@/lib/db/migrate';
@@ -47,14 +51,11 @@ const EXPECTED_DOMAIN_1_TOPIC_TITLES: Record<string, string> = {
   'topic-1-4': 'Splitting up work and picking it up later',
 };
 
+// deterministic, probabilistic, orthogonal, brittle and DAG are checked per Lesson by the
+// exam-word rule (#104): at most once, next to a plain explanation.
 const BANNED_LEARNER_PATTERNS: ReadonlyArray<{ name: string; re: RegExp }> = [
-  { name: 'deterministic', re: /\bdeterministic(?:ally)?\b/i },
-  { name: 'probabilistic', re: /\bprobabilistic(?:ally)?\b/i },
   { name: 'canonical', re: /\bcanonical(?:ly)?\b/i },
-  { name: 'orthogonal', re: /\borthogonal\b/i },
-  { name: 'brittle', re: /\bbrittle\b/i },
   { name: '$0', re: /\$0\b/ },
-  { name: 'DAG', re: /\bDAG\b/ },
   { name: 'archetype', re: /\barchetype\b/i },
   { name: 'tokens (non-max_tokens)', re: /(?<!max_)\btokens?\b/i },
   { name: 'version number', re: /\bv\d+\.\d+(?:\.\d+)?\b/i },
@@ -187,6 +188,27 @@ describe('Ticket #68 — Exam Domain 1 learner content, quizzes & real-Postgres 
       expect(lesson.teaching_beats).toHaveLength(4);
       expect(lesson.quiz_asset_ids).toHaveLength(3);
 
+      const lessonTexts = [
+        lesson.learner_title ?? '',
+        ...lesson.teaching_beats.flatMap((beat) =>
+          beat.learner
+            ? [
+                beat.learner.title,
+                beat.learner.explain,
+                beat.learner.try_it,
+                beat.learner.opener,
+                ...beat.learner.starters,
+              ]
+            : []
+        ),
+      ];
+      expect(
+        evaluateLessonExamWords(
+          lessonTexts.map((text) => ({ field: lesson.lesson_id, text }))
+        ).violations,
+        `${lesson.lesson_id} exam words`
+      ).toEqual([]);
+
       const assetById = new Map(assets.map((a) => [a.asset.asset_id, a.asset]));
       const seenStepConceptChecks = new Set<string>();
 
@@ -251,6 +273,10 @@ describe('Ticket #68 — Exam Domain 1 learner content, quizzes & real-Postgres 
                   `${qid} matched banned "${bp.name}": ${text}`
                 ).toBe(false);
               }
+              expect(
+                findExamWordOccurrencesInText(text),
+                `${qid} uses an exam word`
+              ).toEqual([]);
             }
           }
         }

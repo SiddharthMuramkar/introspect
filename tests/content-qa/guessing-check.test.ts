@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { describe, expect, it } from 'vitest';
+import { loadContentRelease } from '@/lib/content/loader';
 import {
   GUESSING_CHECK_MODE,
   LESSON_SET_IDS,
@@ -19,6 +20,7 @@ import {
   countAbsoluteWords,
   countJoiningPunctuation,
   evaluateQuestionSet,
+  evaluateReleaseGuessingChecks,
   measureOptionLength,
   scoreQuestionByStrategy,
   scoreSetByAuthoredPosition,
@@ -66,11 +68,14 @@ describe('Issue #104 — gate-config.ts rollout configuration', () => {
     expect(TOPIC_TEST_FORM_IDS).toHaveLength(22);
     expect(MOCK_EXAM_FORM_IDS).toHaveLength(4);
 
-    // All 33 keys in GUESSING_CHECK_MODE default to 'warning'
+    // Sets whose Lessons are rewritten and verified block; every other set still warns
+    const rewrittenSets: readonly string[] = ['lessons_1_1_1_2', 'lessons_1_3_1_4'];
     const guessingKeys = Object.keys(GUESSING_CHECK_MODE);
     expect(guessingKeys).toHaveLength(7 + 22 + 4);
     for (const key of [...LESSON_SET_IDS, ...TOPIC_TEST_FORM_IDS, ...MOCK_EXAM_FORM_IDS]) {
-      expect(GUESSING_CHECK_MODE[key]).toBe('warning');
+      expect(GUESSING_CHECK_MODE[key], key).toBe(
+        rewrittenSets.includes(key) ? 'blocker' : 'warning'
+      );
     }
 
     // All 26 keys in TEACHING_STEP_CHECK_MODE default to 'warning'
@@ -480,5 +485,36 @@ describe('Issue #104 — Full validator integration, independent gate toggles, e
     } finally {
       await full.cleanup();
     }
+  });
+});
+
+describe('Lesson-set blockers apply to full courses, not to subset fixtures', () => {
+  it('blocks a guessable set in a full course and only warns in a subset, unless overridden', async () => {
+    const subset = await loadContentRelease({
+      dir: path.resolve(process.cwd(), 'content/fixtures/milestone-1'),
+      requireApprovals: false,
+    });
+    expect(subset.syllabus.syllabus_scope).toBe('subset');
+    expect(GUESSING_CHECK_MODE['lessons_1_3_1_4']).toBe('blocker');
+    const hits = (findings: ReadonlyArray<{ code: string; targetId?: string }>) =>
+      findings.filter(
+        (f) =>
+          f.code === 'GUESSING_CHECK_LESSON_SET_EXCEEDED' && f.targetId === 'lessons_1_3_1_4'
+      ).length;
+
+    const asSubset = evaluateReleaseGuessingChecks(subset);
+    expect(hits(asSubset.blockers)).toBe(0);
+    expect(hits(asSubset.warnings)).toBeGreaterThan(0);
+
+    const asFull = evaluateReleaseGuessingChecks({
+      ...subset,
+      syllabus: { ...subset.syllabus, syllabus_scope: 'full' },
+    });
+    expect(hits(asFull.blockers)).toBeGreaterThan(0);
+
+    const overridden = evaluateReleaseGuessingChecks(subset, {
+      gateModeOverrides: { lessons_1_3_1_4: 'blocker' },
+    });
+    expect(hits(overridden.blockers)).toBeGreaterThan(0);
   });
 });

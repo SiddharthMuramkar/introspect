@@ -19,7 +19,7 @@ tutor_notes: >
   PostToolUse is the one where the answers are yes and no.
 prompt_markdown: >-
   A clinic's agent calls `lookup_lab_panel`. The call succeeds, but the result has times like
-  `1766448000000` and flags like `402`, and Claude keeps misreading them. Which hook fixes
+  `1772534400000` and flags like `402`, and Claude keeps misreading them. Which hook fixes
   this?
 options:
   - option_id: opt_r2m7v4x8
