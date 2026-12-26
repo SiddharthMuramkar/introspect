@@ -14,7 +14,6 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  Compass,
   Layers,
 } from 'lucide-react';
 import type { UIMessage } from 'ai';
@@ -537,10 +536,10 @@ export function LessonWorkspaceHeader({
               <span
                 className={`block h-1.5 w-full rounded-full transition-colors ${
                   isCurrent
-                    ? 'bg-accent shadow-[0_0_8px_rgb(252_224_177/0.35)]'
+                    ? 'bg-accent'
                     : isVisited
                       ? 'bg-accent/60 group-hover:bg-accent'
-                      : 'bg-[#5a667d] group-hover:bg-[#707e99]'
+                      : 'bg-line group-hover:bg-ink-faint/60'
                 }`}
               />
             </button>
@@ -796,9 +795,8 @@ export function LessonStepContent({
           {currentBeat.learner.tryIt && (
             <div
               data-testid="step-try-it"
-              className="relative flex items-start gap-2.5 overflow-hidden rounded-lg border border-accent/30 bg-surface px-3 py-2 text-ui leading-snug text-ink before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-accent sm:px-3.5 sm:py-2.5"
+              className="mt-4 mb-1 flex items-start gap-2.5 border-l-2 border-accent/70 py-0.5 pl-3.5 text-ui leading-snug text-ink"
             >
-              <Compass aria-hidden="true" className="mt-[3px] h-4 w-4 shrink-0 text-accent" />
               <p className="min-w-0 leading-snug">
                 <span className="font-semibold text-accent">Try it.</span>{' '}
                 <InlineText text={currentBeat.learner.tryIt} />
@@ -2921,7 +2919,7 @@ export function ProductionLessonWorkspace({
                     <div
                       data-testid="message-assistant"
                       data-message-kind="opener"
-                      className="relative overflow-hidden rounded-xl border border-[#2a3446] bg-gradient-to-b from-[#161c28] to-[#121722] px-4 py-3.5 shadow-[0_10px_26px_-14px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.05)] before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-accent/75"
+                      className="rounded-xl bg-surface px-4 py-3.5"
                     >
                       <span className="sr-only">Tutor said</span>
                       {hasLearnerMessages && (
@@ -3095,11 +3093,11 @@ export function ProductionLessonWorkspace({
               <div className="mb-3">
                 {stepStarters.length > 0 && (
                   <div>
-                    <p className="mb-1.5 text-note text-ink-faint">Try asking</p>
+                    <p className="mb-0.5 text-note text-ink-faint">Try asking</p>
                     <div
                       aria-label="Suggested questions"
                       data-testid="tutor-starters"
-                      className="flex flex-col gap-1.5"
+                      className="flex flex-col"
                     >
                       {stepStarters.map((prompt, idx) => (
                         <button
@@ -3108,7 +3106,7 @@ export function ProductionLessonWorkspace({
                           disabled={Boolean(assessmentLock) || tutorBusy}
                           onClick={() => handleSendMessage(prompt)}
                           data-testid={`tutor-starter-${idx}`}
-                          className="group flex w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-left text-ui font-medium text-ink/90 transition-colors hover:border-accent/50 hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                          className="group -mx-2 flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-ui text-ink-body transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <span className="min-w-0 flex-1 break-words">{prompt}</span>
                           <ArrowUpRight
@@ -3121,13 +3119,13 @@ export function ProductionLessonWorkspace({
                   </div>
                 )}
 
-                <div className={stepStarters.length > 0 ? 'mt-2.5 border-t border-line/70 pt-2.5' : ''}>
+                <div className={stepStarters.length > 0 ? 'mt-2' : ''}>
                   <button
                     type="button"
                     disabled={Boolean(assessmentLock) || tutorBusy || !sessionId}
                     onClick={handleShowAnotherWay}
                     data-testid="show-another-way-button"
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-accent/30 bg-accent/[0.06] px-3.5 py-2.5 text-ui font-medium text-accent transition-colors hover:border-accent/55 hover:bg-accent/[0.12] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-line px-3.5 py-2.5 text-ui font-medium text-ink-body transition-colors hover:border-accent/50 hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Layers aria-hidden="true" className="size-4 shrink-0 text-accent/90" />
                     <span>Show me another way</span>
@@ -3199,7 +3197,7 @@ export function ProductionLessonWorkspace({
 
   return (
     <WidgetCallbacksContext.Provider value={widgetCallbacks}>
-      <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
+      <div className="lesson-page flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
         <div className="shrink-0" inert={sheetCoversLesson}>
           {guestMode ? (
             <header

@@ -535,13 +535,13 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
     expect(dagHtml).toContain('data-edge-direction="back"');
     expect(dagHtml).toMatch(/border-dashed/);
 
-    // ONE "Ask about this" main button for the selected box — NOT one on every box!
+    // Nothing is selected yet: one line of help, no inspector, and no filled button competing with Next step
     expect(dagHtml).not.toContain('data-testid="ask-tutor-node-');
     expect(dagHtml).not.toContain('data-testid="ask-tutor-edge-');
-    const askButtons = dagHtml.match(/data-testid="architecture-ask-about-selected"/g) ?? [];
-    expect(askButtons).toHaveLength(1);
-    expect(dagText).toContain('Ask about this');
-    expect(countPrimaryButtons(dagHtml)).toBe(1);
+    expect(dagHtml).not.toContain('data-testid="architecture-inspector"');
+    expect(dagHtml).not.toContain('data-testid="architecture-ask-about-selected"');
+    expect(dagText).toContain('Press any box or arrow to see what it does.');
+    expect(countPrimaryButtons(dagHtml)).toBe(0);
 
     // Also verify sequence layout (asset_d1_t3_l1_gate_arch.yaml)
     const seqYaml = yaml.parse(
@@ -565,8 +565,9 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
     expect(seqHtml).toContain('data-edge-direction="back"');
     expect(seqHtml).not.toContain('data-testid="ask-tutor-node-');
     expect(seqHtml).not.toContain('data-testid="ask-tutor-edge-');
-    expect((seqHtml.match(/data-testid="architecture-ask-about-selected"/g) ?? []).length).toBe(1);
-    expect(countPrimaryButtons(seqHtml)).toBe(1);
+    expect(seqHtml).not.toContain('data-testid="architecture-ask-about-selected"');
+    expect(stripTagsToVisibleText(seqHtml)).toContain('Press any box or step to see what it does.');
+    expect(countPrimaryButtons(seqHtml)).toBe(0);
   });
 
   it('DebriefSummary (with MockTriagePanel) has zero banned strings ($0, TS 1., deterministic, archetype)', () => {

@@ -265,17 +265,17 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {!isLessonQuiz && (
-              <span className="inline-flex items-center rounded-md border border-accent/35 bg-accent/12 px-2 py-0.5 text-note font-semibold text-accent">
+              <span className="text-note font-semibold text-accent">
                 Quick check
               </span>
             )}
             {checkKind === 'multi_select' && (
-              <span className="inline-flex items-center rounded-md border border-role-user/35 bg-role-user/12 px-2 py-0.5 text-note font-medium text-role-user">
+              <span className="text-note font-medium text-role-user">
                 Select all that apply
               </span>
             )}
             {checkKind === 'spot_the_bug' && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-role-hook/40 bg-role-hook/14 px-2 py-0.5 text-note font-medium text-role-hook">
+              <span className="inline-flex items-center gap-1 text-note font-medium text-role-hook">
                 <Bug className="size-3.5" aria-hidden="true" />
                 Spot the bug
               </span>
@@ -284,7 +284,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
           {!isLessonQuiz && !grading && (
             <span
               data-testid="concept-check-ungraded-badge"
-              className="inline-flex items-center rounded-md border border-line bg-raised px-2 py-0.5 text-note text-ink-faint"
+              className="text-note text-ink-faint"
             >
               Doesn&apos;t count towards your score
             </span>

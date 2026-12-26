@@ -438,7 +438,9 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
 
     await assertNoSidewaysScrollOutsideCodeBlocks(archWidget, 'ArchitectureDiagram (6-box)');
     await assertNoBannedVisibleText(archWidget, 'ArchitectureDiagram (6-box)');
-    await expect(archWidget.locator('.btn-primary')).toHaveCount(1);
+    await expect(archWidget.locator('.btn-primary')).toHaveCount(0);
+    await expect(archWidget.getByTestId('architecture-inspector')).toHaveCount(0);
+    await expect(archWidget.getByTestId('architecture-inspect-hint')).toBeVisible();
     await expect(archWidget.locator('[data-testid^="ask-tutor-node-"]')).toHaveCount(0);
     await expect(archWidget.locator('[data-testid^="ask-tutor-edge-"]')).toHaveCount(0);
 
@@ -475,7 +477,7 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
     expect(edgeStyles.backBorder).toBe('dashed');
     expect(edgeStyles.backText).toContain('Returns to Agentic Loop Harness');
 
-    // Select a different box (Tool Executor) and click the ONE "Ask about this" main button!
+    // Select a box (Tool Executor), read what it does, and press the one "Ask about this" button
     await archWidget.getByTestId('arch-node-tool_runner').click();
     await expect(archWidget.getByTestId('architecture-inspector')).toContainText('Tool Executor');
     await expect(archWidget.getByTestId('architecture-ask-about-selected')).toHaveText(
