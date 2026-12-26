@@ -1749,4 +1749,229 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     );
     expect(overflow).toBeLessThanOrEqual(1);
   });
+
+  test('folds suggested questions after the first ask on a step, keeps focus and <=150px desktop footer height, expands/re-folds, unfolds on new step, and preserves starters on 503/429 rollback (#98)', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    const learnerKey = `wos_e2e_t98_${testInfo.project.name}_${Date.now()}`;
+    await authenticateLearner(page, learnerKey);
+
+    const adapterStatus = await page.evaluate(async (namespace) => {
+      const res = await fetch('/api/tutor/test-adapter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reset: true,
+          namespace,
+          chunks: [
+            {
+              id: 'agent-sdk/agent-loop#overview#000',
+              chunkText:
+                'An agentic loop sends messages and tool schemas to Claude until stop_reason is end_turn.',
+              headingPath: 'Agent SDK > The Agent Loop',
+              sectionKey: 'agent-sdk/agent-loop#overview',
+              docSlug: 'agent-sdk/agent-loop',
+              docTitle: 'Agent loop',
+              citationUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop#overview',
+              docVersion: '2026-12-23',
+            },
+          ],
+          replies: [
+            {
+              matchUserText: 'What does the harness do?',
+              content:
+                'Your harness sends messages to Claude, executes requested tools, and returns tool results [1].',
+              finishReason: 'stop',
+              delayMs: 30,
+            },
+            {
+              matchUserText: 'Show me a real example',
+              content:
+                'For example, your harness runs a file search tool and passes the results back to Claude [1].',
+              finishReason: 'stop',
+              delayMs: 30,
+            },
+          ],
+        }),
+      });
+      return res.status;
+    }, E2E_NAMESPACE);
+    expect(adapterStatus).toBe(200);
+
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+
+    await openTutorIfMobile(page, isMobile);
+
+    // 1. Fresh step shows all 3 suggested questions unfolded, no toggle button, and Show me another way visible
+    await expect(page.getByTestId('tutor-starters').locator('button')).toHaveCount(3);
+    await expect(page.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
+    await expect(page.getByTestId('tutor-starter-1')).toHaveText('Show me a real example');
+    await expect(page.getByTestId('tutor-starter-2')).toHaveText('Why not script the steps?');
+    await expect(page.getByTestId('tutor-starters-toggle')).toHaveCount(0);
+    await expect(page.getByTestId('show-another-way-button')).toBeVisible();
+    await expect(page.getByTestId('show-another-way-button')).toHaveText('Show me another way');
+
+    // 2. Activating a starter via keyboard folds starters and moves focus to composer (never document.body)
+    await page.getByTestId('tutor-starter-0').focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByTestId('tutor-starters')).toHaveCount(0);
+    const toggleBtn = page.getByTestId('tutor-starters-toggle');
+    const showAnotherBtn = page.getByTestId('show-another-way-button');
+    await expect(toggleBtn).toBeVisible();
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggleBtn).toHaveText('Suggested questions');
+    await expect(showAnotherBtn).toBeVisible();
+    await expect(showAnotherBtn).toHaveText('Show me another way');
+
+    const activeAfterFold = await page.evaluate(() => ({
+      id: document.activeElement?.id ?? null,
+      tag: document.activeElement?.tagName ?? null,
+    }));
+    expect(activeAfterFold).toEqual({ id: 'lesson-tutor-composer', tag: 'TEXTAREA' });
+
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'Your harness sends messages to Claude',
+      { timeout: 10_000 }
+    );
+    const activeAfterReply = await page.evaluate(() => document.activeElement?.tagName ?? null);
+    expect(activeAfterReply).not.toBe('BODY');
+
+    // 3. Folded footer height <= 150px on desktop (single row) and full labels without truncation on both viewports
+    const foldedMetrics = await page.evaluate(() => {
+      const footer = document.querySelector('[data-testid="tutor-footer"]') as HTMLElement | null;
+      const toggle = document.querySelector(
+        '[data-testid="tutor-starters-toggle"]'
+      ) as HTMLElement | null;
+      const showAnother = document.querySelector(
+        '[data-testid="show-another-way-button"]'
+      ) as HTMLElement | null;
+      if (!footer || !toggle || !showAnother) return null;
+      const fRect = footer.getBoundingClientRect();
+      const tRect = toggle.getBoundingClientRect();
+      const sRect = showAnother.getBoundingClientRect();
+      return {
+        footerHeight: fRect.height,
+        footerRight: fRect.right,
+        toggleY: tRect.y,
+        toggleRight: tRect.right,
+        toggleTruncated: toggle.scrollWidth > toggle.clientWidth + 1,
+        showAnotherY: sRect.y,
+        showAnotherRight: sRect.right,
+        showAnotherTruncated: showAnother.scrollWidth > showAnother.clientWidth + 1,
+      };
+    });
+    expect(foldedMetrics).not.toBeNull();
+    expect(foldedMetrics!.toggleTruncated).toBe(false);
+    expect(foldedMetrics!.showAnotherTruncated).toBe(false);
+    expect(foldedMetrics!.toggleRight).toBeLessThanOrEqual(foldedMetrics!.footerRight + 1);
+    expect(foldedMetrics!.showAnotherRight).toBeLessThanOrEqual(foldedMetrics!.footerRight + 1);
+    if (!isMobile) {
+      expect(foldedMetrics!.footerHeight).toBeLessThanOrEqual(150);
+      expect(Math.abs(foldedMetrics!.toggleY - foldedMetrics!.showAnotherY)).toBeLessThanOrEqual(4);
+    }
+
+    // 4. Expand and re-fold via toggle, then expand and pick a starter (re-folds + focuses composer)
+    await toggleBtn.click();
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('tutor-starters').locator('button')).toHaveCount(3);
+
+    await toggleBtn.click();
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('tutor-starters')).toHaveCount(0);
+    expect(
+      await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
+    ).toBe('tutor-starters-toggle');
+
+    await toggleBtn.click();
+    await expect(page.getByTestId('tutor-starter-1')).toBeVisible();
+    await page.getByTestId('tutor-starter-1').click();
+    await expect(page.getByTestId('tutor-starters')).toHaveCount(0);
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      await page.evaluate(() => ({
+        id: document.activeElement?.id ?? null,
+        tag: document.activeElement?.tagName ?? null,
+      }))
+    ).toEqual({ id: 'lesson-tutor-composer', tag: 'TEXTAREA' });
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'runs a file search tool',
+      { timeout: 10_000 }
+    );
+
+    // 5. Reload stays folded on the step where the learner already asked
+    await page.reload();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await openTutorIfMobile(page, isMobile);
+    await expect(page.getByTestId('tutor-starters')).toHaveCount(0);
+    await expect(page.getByTestId('tutor-starters-toggle')).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    await expect(page.getByTestId('show-another-way-button')).toBeVisible();
+    await closeTutorIfMobile(page, isMobile);
+
+    // 6. Advancing to Step 2 automatically unfolds Step 2's 3 starters
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+    await openTutorIfMobile(page, isMobile);
+    await expect(page.getByTestId('tutor-starters').locator('button')).toHaveCount(3);
+    await expect(page.getByTestId('tutor-starter-0')).toHaveText('What is max_tokens for?');
+    await expect(page.getByTestId('tutor-starters-toggle')).toHaveCount(0);
+
+    // 7. 503 and 429 optimistic rollbacks preserve all 3 starters unfolded on an unasked step
+    let mockStatus: 503 | 429 = 503;
+    await page.route('**/api/tutor', async (route) => {
+      if (mockStatus === 503) {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: 'Live Tutor is temporarily unavailable.',
+            degradationMode: 'lithosai_unavailable',
+            retryAfterSeconds: 30,
+          }),
+        });
+      } else {
+        await route.fulfill({
+          status: 429,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: 'Daily Tutor usage limit reached.',
+            degradationMode: 'quota_exceeded',
+            retryAfterSeconds: 300,
+          }),
+        });
+      }
+    });
+
+    try {
+      await page.getByTestId('tutor-starter-0').click();
+      await expect(page.getByTestId('degradation-notice')).toHaveAttribute(
+        'data-degradation-mode',
+        'lithosai_unavailable'
+      );
+      await expect(page.getByTestId('tutor-starters').locator('button')).toHaveCount(3);
+      await expect(page.getByTestId('tutor-starters-toggle')).toHaveCount(0);
+
+      mockStatus = 429;
+      await page.getByTestId('tutor-starter-1').click();
+      await expect(page.getByTestId('degradation-notice')).toHaveAttribute(
+        'data-degradation-mode',
+        'quota_exceeded'
+      );
+      await expect(page.getByTestId('tutor-starters').locator('button')).toHaveCount(3);
+      await expect(page.getByTestId('tutor-starters-toggle')).toHaveCount(0);
+    } finally {
+      await page.unroute('**/api/tutor');
+    }
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
 });
