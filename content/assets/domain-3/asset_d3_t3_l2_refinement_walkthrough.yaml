@@ -68,7 +68,7 @@ stages:
       command that removes every blank line from the 60 sample feeds in `tests/samples/`. The
       blank-line test passes now, but three tests that passed before are failing, because their
       samples need the blank lines inside quoted fields. What do you do?
-    context_note: "Status: the parser file hasn't changed since your commit. The 60 sample feeds have."
+    context_note: "Status: the parser file hasn't changed since your commit. The 60 sample feeds have. Claude never edited them with its file tools."
     choices:
       - choice_id: choice_keep_patching_regex
         label: "Paste the three failures into the chat, and ask Claude to change the parser until all of the tests pass with the new samples"
@@ -80,7 +80,7 @@ stages:
         risk_level: high
         next_stage_id: stage_3_checkpoint
       - choice_id: choice_switch_mode_same_thread
-        label: "Run `/rewind` and restore both code and conversation to the point before your request, then ask again for a fix in the parser"
+        label: "Run `/rewind` to go back to the point before your request, then ask again for a fix in the parser"
         consequence_markdown: >
           The conversation goes back, but the samples don't. `/rewind` tracks the changes that
           Claude makes with its file tools, and this one came from a shell command. The three

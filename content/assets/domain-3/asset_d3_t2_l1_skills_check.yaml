@@ -17,10 +17,11 @@ tutor_notes: >
   the team trusts, without bringing back the prompt for that command. disallowed-tools and
   disable-model-invocation solve different problems.
 prompt_markdown: >-
-  Saltmarsh Kitchen's settings make Claude ask before it runs a shell command. For this skill, the
-  team wants `npm run lint:recipes` to run without a question, and every other command to ask as
-  usual. Claude should still be able to start the skill by itself. Yesterday Claude also ran `npm
-  install` during a check, and nobody was asked. Which change to this `SKILL.md` fixes that?
+  Saltmarsh Kitchen has no permission rules for shell commands, so Claude asks before it runs
+  one such as `npm install`. For this skill, the team wants `npm run lint:recipes` to run
+  without a question, and every other command to ask as usual. Claude should still be able to
+  start the skill by itself. Yesterday Claude also ran `npm install` during a check, and nobody
+  was asked. Which change to this `SKILL.md` fixes that?
 code_language: markdown
 code_snippet: |
   ---
@@ -39,15 +40,15 @@ options:
   - option_id: opt_zn899gq4
     label: "Add `disable-model-invocation: true` below the description, and leave the `allowed-tools` line as it is"
   - option_id: opt_t2sktmkp
-    label: "Delete the `allowed-tools` line, so that the team's own settings decide about each command in the run"
+    label: "Delete the `allowed-tools` line, so that Claude's usual defaults decide about each command in the run"
 server_only:
   correct_option_ids:
     - opt_xbg4xvnf
   per_option_rationales:
     opt_3f9mf7r6: "`disallowed-tools` blocks what it lists. With `Bash` blocked, `npm install` can't run, but the lint command can't run either."
-    opt_xbg4xvnf: "`allowed-tools` approves tools in advance, and plain `Bash` approves every shell command. With the command in brackets, only the lint runs without a question. `npm install` isn't listed, so the team's settings apply and Claude asks."
+    opt_xbg4xvnf: "`allowed-tools` approves tools in advance, and plain `Bash` approves every shell command. With the command in brackets, only the lint runs without a question. `npm install` isn't listed, so the default applies and Claude asks."
     opt_zn899gq4: "Now only a person can start the skill, which the team didn't want. Once it runs, `Bash` is still approved in full, so `npm install` still runs without a question."
-    opt_t2sktmkp: "This stops the surprise, but the team's settings ask before each shell command. The lint command would ask every time, too."
+    opt_t2sktmkp: "This stops the surprise, but without a rule Claude asks before each such command. The lint command would ask every time, too."
   explanation_summary: >
     `allowed-tools` lets the listed tools run without a question, so list no more than the skill
     needs. For a shell command, name it: `Bash(npm run lint:recipes)`. Tools that aren't listed

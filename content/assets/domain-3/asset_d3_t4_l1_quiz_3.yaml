@@ -36,7 +36,7 @@ server_only:
   correct_option_ids:
     - opt_r6b2j8c4
   per_option_rationales:
-    opt_r6b2j8c4: "The cap on rounds ended these runs, and they were doing useful work. A busy week needs up to 15 rounds, so 20 leaves some room and still stops a run that goes in circles. The budget covers a different risk, so it stays."
+    opt_r6b2j8c4: "The cap on rounds ended these runs, and they were doing useful work. A busy week needs about 16 rounds: up to 15 pull requests, and one to write the changelog. 20 leaves some room and still stops a run that goes in circles. The budget covers a different risk, so it stays."
     opt_t3x8p5n6: "The runs spent $1.10 of $4.00, so the budget didn't stop them. With more money and the same eight rounds, they would stop at the same place."
     opt_w9k4m2v7: "Busy weeks would finish. But if a run got stuck on cheap rounds one night, it could go on for a very long time before it had spent $4.00."
     opt_q7h5f3d9: "The same command starts from the first pull request again, so it stops at eight rounds again. The job pays twice and still doesn't finish."

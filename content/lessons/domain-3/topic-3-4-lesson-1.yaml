@@ -103,7 +103,7 @@ teaching_beats:
 
         `{"is_error": false, "structured_output": {"blocking_count": 2}}`
 
-        Your own fields, such as severity counts and `file:line` locations, sit inside `structured_output`. Check `is_error` first, so an API or sign-in failure isn't mistaken for a clean run, and confirm that `structured_output` is there. A script can then read `.structured_output.blocking_count` with **`jq`**, a command-line tool that picks fields out of JSON.
+        Your own fields, such as severity counts and `file:line` locations, sit inside `structured_output`. Check `is_error` first, because a failed run has nothing to count, and confirm that `structured_output` is there. A script can then read `.structured_output.blocking_count` with **`jq`**, a command-line tool that picks fields out of JSON.
       try_it: "Go on to Decision 2 in the Harborline Docs walkthrough below, pick what the team should change in its merge gate, and click Choose. Stop there: Decision 3 belongs to Step 3. If you've already finished it, click Start over."
       opener: "In Decision 2, which two situations look the same to the script?"
       starters:

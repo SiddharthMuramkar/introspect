@@ -13,7 +13,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Checks the YAML side of a path rule: a pattern that starts with * needs quotes, or the header
-  doesn't parse and the rule loads in every session. Another key or another place on the line
+  doesn't parse and the rule loads in every session. Another key or a deeper indent
   doesn't help.
 prompt_markdown: >-
   Harborline Freight's `.claude/rules/customs-schemas.md` has a header with `paths:` on one line
@@ -23,7 +23,7 @@ options:
   - option_id: opt_v3k8p6m2
     label: "Rename the key from `paths:` to `globs:`, which accepts a pattern that starts with a star"
   - option_id: opt_x7r2c9t4
-    label: "Move the pattern up to the same line as the key, so that it reads `paths: **/customs/*.json`"
+    label: "Indent the pattern by two more spaces, so that YAML reads the second line as part of `paths:`"
   - option_id: opt_n5w4j8b6
     label: "Put quotes around the pattern, so that the second line reads `- \"**/customs/*.json\"`"
   - option_id: opt_h9f6d3q2
@@ -33,7 +33,7 @@ server_only:
     - opt_n5w4j8b6
   per_option_rationales:
     opt_v3k8p6m2: "`paths` is the only key that Claude Code reads in a rule. With `globs:`, the rule has no paths and still loads in every session."
-    opt_x7r2c9t4: "The star still has no quotes, so the header still isn't valid YAML. The place on the line isn't the problem."
+    opt_x7r2c9t4: "The star still has no quotes, so the header still isn't valid YAML. The indent isn't the problem."
     opt_n5w4j8b6: "In YAML, a star at the start of a value has a special meaning, so the header can't be read. Claude Code then treats the rule as if it had no `paths`, and loads it every time. Quotes turn the pattern into plain text."
     opt_h9f6d3q2: "Claude Code ignores keys other than `paths`, and it gives no error. The header would still fail to parse as well."
   explanation_summary: >
