@@ -47,6 +47,8 @@ import {
   GUEST_SESSION_COOKIE_NAME,
   claimGuestProgressForLearner,
 } from '@/lib/auth/guest';
+import { computeLessonBundleSha256 } from '@/lib/content/hash';
+import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import type {
   ConceptCheckGradingResult,
@@ -128,6 +130,25 @@ async function buildLesson111FixtureDir(): Promise<string> {
   manifest.lessons.unshift('lessons/topic-1-1-lesson-1.yaml');
   manifest.widget_assets.unshift(...assetsToCopy.map((f) => `assets/${f}`));
   await fs.writeFile(manifestPath, stringifyYaml(manifest), 'utf8');
+
+  const loaded = await loadContentRelease({ dir, requireApprovals: false });
+  const approvalsPath = path.join(dir, 'approvals.yaml');
+  const approvals = parseYaml(await fs.readFile(approvalsPath, 'utf8')) as {
+    approvals: Array<Record<string, unknown>>;
+  };
+  const bundle = loaded.lessons.find((l) => l.lesson.lesson_id === 'topic-1-1-lesson-1')!;
+  approvals.approvals.push({
+    target_type: 'lesson',
+    target_id: 'topic-1-1-lesson-1',
+    content_sha256: computeLessonBundleSha256(
+      bundle.lesson as unknown as Record<string, unknown>,
+      bundle.assets.map((a) => a.asset)
+    ),
+    approved_by: 'test-reviewer@introspect.test',
+    approved_at: '2026-12-25T00:00:00Z',
+    adjudications: [],
+  });
+  await fs.writeFile(approvalsPath, stringifyYaml(approvals), 'utf8');
 
   return dir;
 }
@@ -950,7 +971,6 @@ describe('Issue #105 Postgres integration: persisted order across reload, 2nd ta
       namespace: 'ns-t105-v1',
       actor: 'test',
       databaseUrl: db.connectionString,
-      skipApprovalGate: true,
     });
     await activateRelease({
       releaseId: 'rel-t105-v1',
