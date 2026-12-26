@@ -15,43 +15,37 @@ source_refs:
     ref_value: "platform/structured-outputs"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce modeling repeating multi-field records as a typed array of objects (`type: "array"`
-  with an `items` object schema) instead of packing values into a delimited string or fixed
-  numbered fields.
+  Reinforce two ideas. Repeating multi-field records belong in a typed array of objects
+  (`type: "array"` with an `items` object schema), not in a delimited string. A number field
+  fixes the type but not the unit, so the prompt needs a rule for sheets that write the same
+  amount in different ways.
 prompt_markdown: >-
-  Your delivery-van maintenance extractor defines a single `"type": "string"` field
-  `parts_line` inside `input_schema` where Claude packs semicolon-separated part codes,
-  counts, and costs. Inventory imports break whenever notes include extra punctuation or
-  varied unit text. What schema change resolves this cleanly?
+  Your delivery-van maintenance extractor has one `"type": "string"` field, `parts_line`,
+  where Claude packs the code, amount and cost of every item used. Inventory imports break
+  when a note has extra punctuation. They also mix up amounts, because one job sheet says
+  `2 L` of oil and another says `2000 ml`. Which change fixes both?
 options:
   - option_id: opt_c6p9r2w5
-    label: "Keep `parts_line` as `\"type\": \"string\"` and document a strict pipe-delimited format in its `description` text."
+    label: "Keep `parts_line` as one string with `|` between values, and add a prompt rule to write each amount in ml."
   - option_id: opt_v3h7m4x8
-    label: "Replace `parts_line` with an `\"array\"` whose `items` object defines typed properties for each replaced part."
+    label: "Use an array of objects with a number field for the amount, and add a prompt rule to write each amount in ml."
   - option_id: opt_k8q4n7t3
-    label: "Change `parts_line` to an `\"array\"` whose `items` holds plain strings so each entry stays on its own line."
+    label: "Use an array of plain strings, with one string for each item, and add a prompt rule to write each amount in ml."
   - option_id: opt_z2f5b9j6
-    label: "Split `parts_line` into fixed `part_1` through `part_3` string fields to avoid nested array structures."
+    label: "Use an array of objects with a text field for the amount, and add a prompt rule to copy each amount as written."
 server_only:
   correct_option_ids:
     - opt_v3h7m4x8
   per_option_rationales:
-    opt_c6p9r2w5: >
-      Switching delimiters inside a single string still relies on prose formatting and breaks
-      whenever part notes contain pipe characters or inconsistent unit labels.
-    opt_v3h7m4x8: >
-      Modeling repeating records as an array of typed objects gives each part its own validated
-      code, count, and cost fields so downstream imports read clean structured data directly.
-    opt_k8q4n7t3: >
-      An array of plain strings separates entries onto list items, yet each string still packs
-      code, count, and cost together and forces custom text parsing downstream.
-    opt_z2f5b9j6: >
-      Fixed numbered columns break whenever a work order lists more than three replaced parts
-      and still leave each part's attributes packed inside an unstructured string.
+    opt_c6p9r2w5: "The rule settles the units, but a note can contain `|` too, so one packed string still breaks the import."
+    opt_v3h7m4x8: "Each item gets its own typed fields, so punctuation in a note can't break the import. The rule turns `2 L` and `2000 ml` into the same number."
+    opt_k8q4n7t3: "Items are now apart and the units match, but each string still packs a code, an amount and a cost together, so your code has to split it."
+    opt_z2f5b9j6: "The objects fix the import, but `2 L` and `2000 ml` still arrive as two different amounts."
   explanation_summary: >
-    Model repeating multi-field records as a typed JSON Schema array of objects (`"type": "array"`
-    with an `items` object schema) rather than packing multiple attributes into one delimited
-    string or fixed numbered fields.
+    Model repeating multi-field records as an array of objects (`"type": "array"` with an
+    `items` object schema), not as one packed string or fixed fields such as `part_1` to
+    `part_3`, which run out on a longer job. The schema fixes types. A format rule in the
+    prompt makes different ways of writing a value come out the same.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

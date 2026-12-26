@@ -53,18 +53,23 @@ teaching_beats:
     target_concept: >
       Why 2–4 realistic examples illustrating tricky boundary distinctions (such as
       acceptable exceptions vs. genuine violations) outperform dozens of obvious
-      happy-path examples that waste context tokens without clarifying gray areas.
+      happy-path examples that waste context tokens without clarifying gray areas; each
+      example says in one line why its answer beats the closest alternative, and the set
+      covers each document layout Claude will meet (such as sources named mid-sentence vs.
+      listed at the end).
     exam_traps:
       - "Adding 20 easy positive examples while omitting the ambiguous edge cases actually failing in production"
-    check_goal: "Learner chooses high-leverage borderline examples matched to observed production errors."
+    check_goal: "Learner chooses high-leverage borderline examples matched to observed production errors, each with a one-line reason for its answer."
     asset_ids:
       - asset_d4_t1_l2_fewshot_walkthrough
     learner:
       title: "Show Claude the gray areas"
       explain: |
-        Written rules handle clear-cut cases well, yet close calls stay open to more than one reading. Showing Claude a handful of worked input-and-output pairs—called **few-shot examples**—demonstrates exactly where your boundary sits and what the output format looks like.
+        Written rules handle clear-cut cases, but close calls can be read two ways. A few worked input-and-output pairs, called **few-shot examples**, show Claude where your boundary sits and what the output looks like.
 
-        Aim for three to five realistic borderline examples (the exam guide says two to four), drawn from the tricky cases failing in practice. For an airline refund desk, pick gray-area bookings instead of routine full refunds: a weather delay versus an airline cancellation, or a fare split between a voucher and a credit card. Each example settles a real close call without crowding the prompt.
+        Aim for three to five realistic borderline examples (the exam guide says two to four), drawn from cases failing in practice. An airline refund desk needs weather delays and airline cancellations, not routine refunds. Each example settles its close call with one answer, plus a line on why that beats the closest alternative: "Voucher, not cash: a storm caused the delay."
+
+        If your documents' layouts vary, show one of each, such as a report that names sources mid-sentence and one that lists them at the end.
       try_it: "Read Decision 1 below, pick the strongest prompt update for Verve Insurance, click Choose, and stop before Decision 2."
       opener: "Verve Insurance already has clear written definitions, yet mixed water-damage claims still split across runs. Look at Decision 1 — how do the three prompt updates compare?"
       starters:
@@ -77,18 +82,22 @@ teaching_beats:
     target_concept: >
       Including explicit negative examples—where the expected output is an empty findings
       list or an 'insufficient_evidence' label—teaches Claude when to abstain instead of
-      forcing a match on benign or incomplete inputs.
+      forcing a match on benign or incomplete inputs. The reverse fault, a required field
+      left empty although the fact is in the document, needs an example that finds the value
+      in an unusual place or format.
     exam_traps:
       - "Providing only positive defect examples, which biases the model to report defects even on clean inputs"
-    check_goal: "Learner adds balanced abstention examples to suppress fabricated classifications."
+    check_goal: "Learner adds balanced abstention examples to suppress fabricated classifications, and examples that find a value Claude missed."
     asset_ids:
       - asset_d4_t1_l2_fewshot_check
     learner:
-      title: "Show Claude when to say nothing"
+      title: "Show Claude when to say nothing, and where to look"
       explain: |
-        Examples teach the output pattern Claude expects to produce. When every demonstration in your prompt flags a problem, Claude picks up that bias and invents findings on clean files or incomplete forms just to stay consistent with your pattern.
+        When every example in your prompt flags a problem, Claude picks up that bias and invents findings on clean files or incomplete forms to match the pattern.
 
-        Balance your set with at least one **abstention example**—a realistic case whose right answer is to hold back. For a hotel complaint sorter, pair real complaint examples with a polite receipt request that outputs an empty array (list) and an incomplete report that outputs `insufficient_evidence`. That way Claude sees both when to flag an issue and when to report nothing.
+        Balance your set with at least one **abstention example**, a realistic case whose right answer is to hold back. For a hotel complaint sorter, pair real complaints with a polite receipt request that outputs an empty array (list) and an incomplete report that outputs `insufficient_evidence`.
+
+        The opposite fault needs the opposite example. If Claude leaves a required field empty although the fact is there, add an example that finds it in an unusual place, such as a room number halfway through a guest's story.
       try_it: "Read the kitchen-inspection check below and pick the change that stops false alerts on clean reports."
       opener: "The kitchen-inspection prompt in this quick check keeps flagging clean sites, even though its written rules allow an empty array. Compare the four changes. After each one, what would Claude do with a clean report?"
       starters:
@@ -101,7 +110,8 @@ teaching_beats:
     target_concept: >
       Wrapping each demonstration in <examples><example><input>...</input><output>...</output></example></examples>
       clarifies input/output correspondence and ensures the target production document
-      is never mistaken for another demonstration.
+      is never mistaken for another demonstration. Every output shows the same parts in the
+      same order (such as location, issue, severity, suggested fix) so live output does too.
     exam_traps:
       - "Using realistic internal customer IDs or stale policy values inside examples that leak verbatim into live outputs"
     check_goal: "Learner structures isolated XML examples with clearly synthetic placeholder data."
@@ -113,6 +123,8 @@ teaching_beats:
         When worked examples sit in plain text right beside a real customer message, Claude can blur the boundary—or borrow a realistic number from an example when a live field is blank.
 
         Wrap each demonstration in nested **XML tags** such as `<examples><example><input>...</input><output>...</output></example></examples>`, and place the live case in its own tag like `<order_input>`. Inside every example, use unmistakable fake placeholders like `EXAMPLE-ORDER-001` instead of real-looking IDs, and show `null` (an explicit missing value) when a field is absent so Claude reports gaps cleanly.
+
+        Give every example's output the same parts in the same order, because Claude copies the pattern. A code reviewer's examples might each show a location (`cart.ts:42`), an issue, a severity, and a suggested fix.
       try_it: "Continue the walkthrough below to Decision 2 and choose how Verve Insurance should update its prompt."
       opener: "Verve Insurance's triage prompt is copying sample policy numbers into live reports. Look at Decision 2 — what tradeoff does each prompt fix make?"
       starters:

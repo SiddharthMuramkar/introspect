@@ -17,7 +17,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Walk the learner through two step-matched decisions at Verve Insurance: curating
-  high-leverage borderline examples in Step 1, and isolating demonstrations in nested XML
+  high-leverage borderline examples, each with a line on why its label wins, in Step 1, and isolating demonstrations in nested XML
   tags with synthetic placeholders and null missing-field handling in Step 3.
 stages:
   - stage_id: stage_1_example_selection
@@ -41,12 +41,13 @@ stages:
         risk_level: medium
         next_stage_id: stage_2_xml_isolation
       - choice_id: ch_targeted_edge_cases
-        label: "Add four mixed-cause water claims contrasting sudden-burst, gradual-seepage, and dual-clause rulings"
-        summary: "Add four worked water claims that involve more than one cause."
+        label: "Add four mixed-cause water claims, each with its label and a line on why the next-best label loses"
+        summary: "Add four worked water claims that involve more than one cause, with a short reason for each label."
         consequence_markdown: >
           Consistency on mixed-cause endorsements jumps from 71% to 94%. Because each example
-          shows how the rule applies at a tricky boundary, Claude maps ambiguous clauses cleanly
-          onto `manual_review` instead of guessing between `covered` and `excluded`.
+          shows how the rule applies at a tricky boundary and why the closest label loses, Claude
+          maps ambiguous clauses cleanly onto `manual_review` instead of guessing between
+          `covered` and `excluded`.
         tradeoff_note: "A handful of targeted borderline examples outperform bulk trivial examples."
         risk_level: low
         next_stage_id: stage_2_xml_isolation

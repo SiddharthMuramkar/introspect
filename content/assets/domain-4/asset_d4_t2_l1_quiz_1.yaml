@@ -15,12 +15,13 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  The schema already has the "other" option and the nullable detail field. The learner works
+  The schema already has "other", "unclear" and the nullable detail field. "unclear" is for an
+  order that could fit two tiers; order B names a tier that isn't listed. The learner works
   out what each order should produce: a usual order keeps the detail key with null, and an
   unusual one uses "other" with the source wording. Ask which keys are required, and which
   values the enum allows, before discussing options.
 prompt_markdown: >
-  In an order schema, `shipping_tier` allows `"standard"`, `"express"`, or `"other"`, and
+  In an order schema, `shipping_tier` allows `"standard"`, `"express"`, `"other"`, or `"unclear"`, and
   `shipping_tier_detail` can be text or `null`. Both are in `required`. Order A says
   "standard delivery is fine." Order B says "send by refrigerated courier." Which output is
   right?
@@ -32,7 +33,7 @@ options:
   - option_id: opt_x5t2h8c4
     label: "A: `standard`, detail `null`. B: `refrigerated`, detail `\"refrigerated courier\"`."
   - option_id: opt_j7b4z3f9
-    label: "A: `standard`, detail `null`. B: `express`, detail `\"refrigerated courier\"`."
+    label: "A: `standard`, detail `null`. B: `unclear`, detail `\"refrigerated courier\"`."
 server_only:
   correct_option_ids:
     - opt_w9m3p6q2
@@ -40,10 +41,11 @@ server_only:
     opt_n4k8v2r7: "Order B is right. For order A, `shipping_tier_detail` is in `required`, so the key has to appear, with `null` as its value."
     opt_w9m3p6q2: "Order A fits a listed tier, so the detail is `null`. Order B fits none, so `other` keeps the label honest and the detail keeps the wording."
     opt_x5t2h8c4: "`refrigerated` is not in the enum, and a strict schema does not let Claude add new labels to it."
-    opt_j7b4z3f9: "This sends order B down the express route, although it never asks for express. That is the wrong label `other` is there to prevent."
+    opt_j7b4z3f9: "Order B says exactly what it wants, so nothing is unclear. `unclear` fits an order that could mean two listed tiers, such as \"the usual, but quicker if you can.\""
   explanation_summary: >
     `other` plus a nullable detail field gives an unusual case an honest place to go, and your
-    code can still route the usual ones. Dropping the enum would lose that routing. A required
+    code can still route the usual ones. `unclear` does the same for an order that could fit
+    two tiers. Forcing either one into `express` would send it the wrong way, and dropping the enum would lose that routing. A required
     field that may be `null` still has to appear in each reply.
   grading_source_refs:
     - ref_type: doc_slug

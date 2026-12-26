@@ -17,7 +17,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Guide the learner through three stages at Larkspur Pay: (1) replacing vague review wording
-  with observable severity definitions, non-overlapping label boundaries with a tie-breaking
+  with observable severity definitions, a short code example for each level, non-overlapping label boundaries with a tie-breaking
   order, and explicit style exclusions (Step 1); (2) wrapping diff payloads inside named XML
   tags to lower the risk of instruction confusion (Step 3); and (3) tagging multiple attached
   settlement specs separately with explicit status attributes so archived rules do not trigger
@@ -46,13 +46,15 @@ stages:
         risk_level: high
         next_stage_id: stage_2_xml_delimiters
       - choice_id: ch_explicit_rubric
-        label: "Define observable rules per severity tier, set label boundaries with a tie order, and list style skips"
-        summary: "Specify concrete defect rules per tier, add a tie-breaking order for overlapping labels, and list skips."
+        label: "Give each severity level a rule and a code example, set a tie order for labels, and list style skips"
+        summary: "Write a concrete rule and a code example per level, add a tie-breaking order for labels, and list skips."
         consequence_markdown: >
           False alarms drop from 62% to 19% immediately. Claude stops posting variable-naming
           or formatting comments, files one consistent `security` alert on the missing refund
-          auth check, and still catches a duplicate-charge bug in the settlement handler.
-        tradeoff_note: "Observable criteria, non-overlapping label precedence, and explicit exclusions outperform vague adjectives."
+          auth check, and still catches a duplicate-charge bug in the settlement handler. The
+          code example beside each rule shows Claude what that level looks like, so similar
+          flaws get the same severity from one run to the next.
+        tradeoff_note: "Observable criteria with a code example per level, non-overlapping label precedence, and explicit exclusions outperform vague adjectives."
         risk_level: low
         next_stage_id: stage_2_xml_delimiters
       - choice_id: ch_disable_categories

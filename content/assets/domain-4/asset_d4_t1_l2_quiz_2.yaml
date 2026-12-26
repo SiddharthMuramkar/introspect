@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l2_quiz_2
 lesson_id: topic-4-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: A Badge Code From Nowhere"
+title: "Quiz 2: Two Badge Code Mistakes"
 check_id: chk_d4_t1_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_xml_example_structure
@@ -18,13 +18,14 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  The tags are already right in this prompt, so adding more tags or moving blocks does not
-  help. The leak comes from a realistic code in the only example, and from never showing
-  what a missing code looks like. Ask the learner what Claude has seen it do when a bio has
-  no badge code.
+  The tags are already right in this prompt. There are two faults with two causes. The leak
+  comes from a realistic code and from never showing what a missing code looks like. The
+  missed code comes from showing only one layout, with the code inside the bio's text. Ask
+  the learner what Claude has seen it do in each of the two cases.
 prompt_markdown: >
-  A conference app uses the prompt below. A new speaker bio has no badge code, and Claude
-  returns `SPK-73104` for it. Which change deals with the cause?
+  A conference app uses the prompt below. When a speaker bio has no badge code, Claude
+  returns `SPK-73104`. When a bio has its code in a small table at the end, Claude returns
+  `null`. Which change deals with both mistakes?
 code_language: xml
 code_snippet: |
   <examples>
@@ -36,25 +37,25 @@ code_snippet: |
   <speaker_bio>{{new_bio}}</speaker_bio>
 options:
   - option_id: opt_q3w7b9h5
-    label: "Change the code to `EXAMPLE-SPK-001`, and add an example with no code that returns `null`."
+    label: "Use clearly fake codes, and add two examples: a bio with no code, and a bio with its code in a table."
   - option_id: opt_v5r9k3p7
-    label: "Remove the `<examples>` block, and describe each field in a written rule instead."
+    label: "Use clearly fake codes, and add two examples: a bio with no code, and a bio with its code after the job title."
   - option_id: opt_m8x2n6t4
-    label: "Move `<speaker_bio>` above `<examples>`, so that Claude reads the new bio first."
+    label: "Use clearly fake codes, and add two examples: a bio with its code first, and a bio with its code in a table."
   - option_id: opt_c4j6z2v8
-    label: "Put the code in its own `<badge_code>` tag inside the `<input>` of the example."
+    label: "Remove the `<examples>` block, and add a written rule that says what a badge code is and where to look."
 server_only:
   correct_option_ids:
     - opt_q3w7b9h5
   per_option_rationales:
-    opt_q3w7b9h5: "The tags are fine. The trouble is a code that looks real, and no example of a bio without one. A clearly fake code and a `null` example fix both."
-    opt_v5r9k3p7: "This stops the leak, but it also throws away what the example teaches about reading a bio. The example needs repair, not removal."
-    opt_m8x2n6t4: "The order changes, but Claude still sees a realistic code and still has not been shown what to return when a code is missing."
-    opt_c4j6z2v8: "The example is already kept apart from the live bio. Another tag around a realistic code still leaves it there to copy."
+    opt_q3w7b9h5: "The fake codes and the bio that returns `null` stop the copied code. The bio with a table shows Claude a second place to find a code, so it stops leaving the field empty."
+    opt_v5r9k3p7: "This stops the copied code. But the prompt already shows a code after the job title, so Claude still hasn't seen one in a table."
+    opt_m8x2n6t4: "This helps Claude find codes in more places. But no example shows a bio without a code, so Claude still hasn't seen when to return `null`."
+    opt_c4j6z2v8: "This stops the copied code, but it also throws away what the example teaches about reading a bio. The examples need repair, not removal."
   explanation_summary: >
     Tags keep examples apart from live input, but a realistic value inside an example can
-    still leak. Use values that are clearly fake, and include an example that returns `null`
-    when a field is missing.
+    still leak. Use values that are clearly fake, include an example that returns `null` when
+    the value is missing, and show the value in each layout your documents use.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/multishot-prompting"

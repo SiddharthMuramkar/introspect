@@ -51,21 +51,25 @@ teaching_beats:
     target_concept: >
       Why subjective phrases like "flag serious bugs" or "be conservative" cause
       inconsistent recall and noisy false positives compared with explicit categorical
-      definitions tied to observable failure conditions, non-overlapping boundaries
-      between defect labels, and an explicit precedence order for ties.
+      definitions tied to observable failure conditions, a short code example for each
+      severity level, non-overlapping boundaries between defect labels, and an explicit
+      precedence order for ties.
     exam_traps:
       - "Assuming adding stronger adverbs ('only flag VERY critical issues') replaces explicit severity criteria or resolves overlapping category labels"
-    check_goal: "Learner defines observable inclusion rules, non-overlapping label boundaries, and a tie-breaking order."
+    check_goal: "Learner defines observable inclusion rules with a code example per severity level, non-overlapping label boundaries, and a tie-breaking order."
     asset_ids:
       - asset_d4_t1_l1_criteria_walkthrough
     learner:
       title: "Spell out what counts as a problem"
       explain: |
-        Think of Claude like a sharp new teammate who does not know your rules yet. Asking it to "flag serious bugs" on a booking service leaves it guessing, which lowers the share of alerts that are genuine (the exam says **precision**).
+        Claude is like a sharp new teammate who doesn't know your rules yet. Asking it to "flag serious bugs" on a booking service leaves it guessing, which lowers the share of alerts that are genuine (the exam says **precision**).
 
-        Write a **rubric** instead: observable pass-or-fail criteria for each level. For example, mark a double-booked room or a skipped login check as high priority, and treat naming tweaks as minor nits.
+        Write a **rubric** instead: observable pass-or-fail criteria for each level, with a short code example of each.
 
-        When categories overlap—like a room-booking error that also leaks guest notes—define clear boundaries between labels and state a tie-breaking order so one flaw gets one consistent label.
+        - **High**: double-books a room or skips the login check, such as `saveBooking(room, night)` with no test that the room is free.
+        - **Nit**: only a naming tweak, such as `let x = roomCount`.
+
+        When categories overlap, like a booking error that also leaks guest notes, define clear boundaries between labels and state a tie-breaking order so one flaw gets one consistent label.
       try_it: "Read Decision 1 below, pick the strongest first prompt update for Larkspur Pay's review bot, click Choose, and stop before Decision 2."
       opener: "Larkspur Pay's pull-request (PR) review bot gets ignored because 62% of its comments are noise and mixed defects get double-labeled. What is your first move in Decision 1?"
       starters:
