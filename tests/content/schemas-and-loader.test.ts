@@ -645,4 +645,69 @@ describe('Canonical hashing & typed YAML content schemas', () => {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('Issue #112: validates TopicTestSchema after_lesson_id and loader cross-references (same topic only)', async () => {
+    const baseTest = {
+      form_id: 'tt-1-2-mid',
+      stable_form_id: 'tt-1-2-mid',
+      form_kind: 'topic_test' as const,
+      form_role: 'mid_topic' as const,
+      topic_id: 'topic-1-2',
+      title: 'Mid-topic check',
+      slug: 'tt-1-2-mid',
+      display_order: 1,
+      description: 'Mid-topic checkpoint',
+      items: [makeValidTopicTestItem()],
+    };
+
+    // Valid on mid_topic with after_lesson_id
+    expect(
+      TopicTestSchema.safeParse({ ...baseTest, after_lesson_id: 'topic-1-2-lesson-2' }).success
+    ).toBe(true);
+
+    // Rejected on end_of_topic
+    const endWithAfter = TopicTestSchema.safeParse({
+      ...baseTest,
+      form_id: 'tt-1-2-end',
+      stable_form_id: 'tt-1-2-end',
+      form_role: 'end_of_topic',
+      after_lesson_id: 'topic-1-2-lesson-2',
+    });
+    expect(endWithAfter.success).toBe(false);
+
+    // Loader rejects unknown after_lesson_id
+    const tmpUnknown = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-112-unknown-'));
+    try {
+      await fs.cp(MILESTONE_1_DIR, tmpUnknown, { recursive: true });
+      const ttPath = path.join(tmpUnknown, 'topic-tests/tt-1-3-end.yaml');
+      const raw = await fs.readFile(ttPath, 'utf8');
+      const mutated = raw
+        .replace('form_role: end_of_topic', 'form_role: mid_topic\nafter_lesson_id: topic-1-3-lesson-999');
+      await fs.writeFile(ttPath, mutated, 'utf8');
+      await expect(
+        loadContentRelease({ dir: tmpUnknown, requireApprovals: false })
+      ).rejects.toThrow(/unknown after_lesson_id/i);
+    } finally {
+      await fs.rm(tmpUnknown, { recursive: true, force: true });
+    }
+
+    // Loader accepts valid after_lesson_id in same Topic and includes it in manifestHash
+    const tmpValid = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-112-valid-'));
+    try {
+      await fs.cp(MILESTONE_1_DIR, tmpValid, { recursive: true });
+      const ttPath = path.join(tmpValid, 'topic-tests/tt-1-3-end.yaml');
+      const raw = await fs.readFile(ttPath, 'utf8');
+      const withoutAfter = await loadContentRelease({ dir: tmpValid, requireApprovals: false });
+      const mutated = raw.replace(
+        'form_role: end_of_topic',
+        'form_role: mid_topic\nafter_lesson_id: topic-1-3-lesson-3'
+      );
+      await fs.writeFile(ttPath, mutated, 'utf8');
+      const withAfter = await loadContentRelease({ dir: tmpValid, requireApprovals: false });
+      expect(withAfter.topicTests[0].after_lesson_id).toBe('topic-1-3-lesson-3');
+      expect(withAfter.manifestHash).not.toBe(withoutAfter.manifestHash);
+    } finally {
+      await fs.rm(tmpValid, { recursive: true, force: true });
+    }
+  });
 });
