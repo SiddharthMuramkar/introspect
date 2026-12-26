@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l2_quiz_1
 lesson_id: topic-4-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Choosing High-Impact Examples"
+title: "Quiz 1: Room for One More Example"
 check_id: chk_d4_t1_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_boundary_examples
@@ -12,33 +12,34 @@ source_refs:
     ref_value: "platform/multishot-prompting"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce selecting 3–5 targeted borderline examples over large volumes of obvious happy-path
-  examples that waste space without clarifying gray areas.
-prompt_markdown: >-
-  An app-store review classifier handles clear bug reports and pure feature requests well, yet
-  labels drift whenever a review praises a new feature while describing a dark-mode crash.
-  Which few-shot update helps most?
+  The learner picks an example instead of describing the idea. It has to come from the gray
+  area (praise plus a fault) and it has to settle the close call with one label. The
+  dark-mode-and-sorting request looks mixed, but both parts are feature requests. Ask what
+  each candidate would teach Claude that it does not already do well.
+prompt_markdown: >
+  An app-store classifier labels each review `bug` or `feature_request`. It gets clear
+  reviews right, but its labels drift when a review praises one thing and reports a fault in
+  another. You have room for one more example. Which one should you add?
 options:
   - option_id: opt_n6p3x9r2
-    label: "Add twenty clear single-topic reviews covering login crashes, pricing feedback, and wishlist ideas to broaden coverage."
+    label: "\"The app crashes each time I try to log in with my work account.\" Label: `bug`"
   - option_id: opt_b9h5q4w7
-    label: "Insert a bold caution reminding Claude to weigh crash reports carefully, avoid guessing, and double-check mixed reviews."
+    label: "\"Love dark mode, but it crashes in settings.\" Label: `bug` or `feature_request`"
   - option_id: opt_j2z7c5f8
-    label: "Expand the written definitions for pure bug reports and pure feature requests while keeping the prompt zero-shot."
+    label: "\"Please add a dark mode, and let me sort my lists.\" Label: `feature_request`"
   - option_id: opt_t4v8m2k6
-    label: "Add three to five realistic borderline reviews that mix feature praise with crash details and show their exact expected labels."
+    label: "\"Love dark mode, but it crashes when I open settings.\" Label: `bug`"
 server_only:
   correct_option_ids:
     - opt_t4v8m2k6
   per_option_rationales:
-    opt_n6p3x9r2: "Dozens of obvious single-topic examples crowd the prompt without demonstrating how to resolve mixed bug-and-feature close calls."
-    opt_b9h5q4w7: "Stronger prose cautions never show which label applies when feature praise and a crash symptom appear in the same review."
-    opt_j2z7c5f8: "Rewriting definitions for clear-cut reviews leaves the borderline mixed-feedback boundary open to multiple readings."
-    opt_t4v8m2k6: "A small set of targeted borderline examples directly demonstrates how to judge the exact gray area failing in practice."
+    opt_n6p3x9r2: "This is a clear bug report, which the classifier already gets right. It teaches nothing about mixed reviews."
+    opt_b9h5q4w7: "This is the right kind of review, but the example leaves the close call open. Claude needs to see the one label you want."
+    opt_j2z7c5f8: "It has two parts, but both are feature requests, so this is another easy case."
+    opt_t4v8m2k6: "It mixes praise with a fault, which is where the labels drift, and it shows which label wins."
   explanation_summary: >
-    Curate three to five realistic borderline examples targeting the exact gray areas where
-    written rules leave room for interpretation, rather than padding the prompt with dozens of
-    obvious easy cases.
+    Spend your examples on the cases that fail in practice, and let each one settle a close
+    call. Three to five borderline examples do more than dozens of easy ones.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/multishot-prompting"

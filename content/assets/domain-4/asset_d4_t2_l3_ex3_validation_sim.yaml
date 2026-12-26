@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l3_ex3_validation_sim
 lesson_id: topic-4-2-lesson-3
 widget_kind: simulation_lab
-title: "Helios Freight Manifest Validation & Bounded Self-Repair"
+title: "Helios Freight Manifest Checks"
 archetype: validation_retry
 task_statement_ids:
   - "4.3"

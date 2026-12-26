@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l2_scope_check
 lesson_id: topic-4-1-lesson-2
 widget_kind: concept_check
-title: "Quick check: Examples vs. Hard Locks"
+title: "Quick check: Two Faults in a Fleet Router"
 check_id: chk_d4_t1_l2_scope
 check_kind: single_choice
 covers_beat_id: beat_4_few_shot_scope_fit

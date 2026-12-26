@@ -64,9 +64,9 @@ teaching_beats:
 
         Claude runs into the same trap. When you ask the same conversation that drafted code or prose to check its own work, all its earlier turns defending those choices stay in view. It keeps justifying its assumptions instead of spotting subtle edge-case flaws (the exam says **confirmation bias**).
 
-        Because the problem is shared history rather than effort, separating drafting from judging requires starting the check in a fresh call with no prior turns.
+        So the problem is shared history, not a lack of effort.
       try_it: "Read Decision 1 below, weigh the three options for Beacon Commerce's review workflow, click Choose, and stop before Decision 2."
-      opener: "Beacon Commerce's coding agent keeps missing checkout bugs it wrote moments earlier. Look at Decision 1: why do those blind spots survive inside the same thread?"
+      opener: "Beacon Commerce's coding agent missed checkout bugs that it wrote minutes earlier. Look at Decision 1. What would each option change about that review?"
       starters:
         - "Does clearing self-review bias require a different model?"
         - "When is a quick self-check inside one chat still fine?"
@@ -94,8 +94,8 @@ teaching_beats:
         Give the reviewer the material to judge directly. For a booking API patch, pass the raw git diff (the exact lines changed), the shared interface contracts (the data shapes other code relies on), and `REVIEW.md` (the repository's review rules). Read `REVIEW.md` from the default or base branch, so a pull request cannot weaken its own rules.
 
         The same principle applies outside code. When auditing structured data pulled from commercial leases, give the fresh reviewer the original source lease, the extracted output, and the written review rules.
-      try_it: "Read the insurance-claim check below and pick the input package that supports a fair independent audit."
-      opener: "Starting a separate Claude call is half the setup—what you hand it matters just as much. In this claim-audit check, what does a fresh reviewer need in front of it?"
+      try_it: "Read the insurance-claim check below and pick the change that would let this reviewer catch the wrong date."
+      opener: "This reviewer started fresh and still approved a wrong loss date. What was it given, and what would each of the four changes add or take away?"
       starters:
         - "How is REVIEW.md different from CLAUDE.md?"
         - "What if a code reviewer needs untouched helper files?"
@@ -146,7 +146,7 @@ teaching_beats:
     asset_ids:
       - asset_d4_t4_l1_multipass_walkthrough
     learner:
-      title: "Verify, merge, and tag findings first"
+      title: "Turn raw findings into a useful report"
       explain: |
         When parallel passes audit a search-indexing refactor, several calls flag the same bug in different words and a few guess about untouched code.
 

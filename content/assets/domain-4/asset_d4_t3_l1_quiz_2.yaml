@@ -1,7 +1,7 @@
 asset_id: asset_d4_t3_l1_quiz_2
 lesson_id: topic-4-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Handling Partial Failures and Cut-Off Replies"
+title: "Quiz 2: Recovering a Zoning Batch"
 check_id: chk_d4_t3_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_partial_failure_resubmission
