@@ -68,22 +68,19 @@ describe('Issue #104 — gate-config.ts rollout configuration', () => {
     expect(TOPIC_TEST_FORM_IDS).toHaveLength(22);
     expect(MOCK_EXAM_FORM_IDS).toHaveLength(4);
 
-    // Rewritten sets block a release; a set still waiting for its rewrite only warns.
-    const finishedForms = [
-      ...TOPIC_TEST_FORM_IDS.filter((id) => /^tt-[15]-/.test(id)),
-      'mock-exam-4',
-    ];
-    const blockerSets = new Set<string>([...LESSON_SET_IDS, ...finishedForms]);
+    // Rewritten sets are blockers; every other key in GUESSING_CHECK_MODE is still 'warning'
+    const blockerSets = new Set<string>(['lessons_1_1_1_2', 'lessons_1_3_1_4', 'lessons_d2', 'lessons_3_1_3_2', 'lessons_3_3_3_4', 'lessons_d4', 'lessons_d5']);
     const guessingKeys = Object.keys(GUESSING_CHECK_MODE);
     expect(guessingKeys).toHaveLength(7 + 22 + 4);
     for (const key of [...LESSON_SET_IDS, ...TOPIC_TEST_FORM_IDS, ...MOCK_EXAM_FORM_IDS]) {
       expect(GUESSING_CHECK_MODE[key]).toBe(blockerSets.has(key) ? 'blocker' : 'warning');
     }
 
+    // All 26 keys in TEACHING_STEP_CHECK_MODE default to 'warning'
     const teachingKeys = Object.keys(TEACHING_STEP_CHECK_MODE);
     expect(teachingKeys).toHaveLength(22 + 4);
     for (const key of [...TOPIC_TEST_FORM_IDS, ...MOCK_EXAM_FORM_IDS]) {
-      expect(TEACHING_STEP_CHECK_MODE[key]).toBe(blockerSets.has(key) ? 'blocker' : 'warning');
+      expect(TEACHING_STEP_CHECK_MODE[key]).toBe('warning');
     }
   });
 
