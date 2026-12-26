@@ -1809,15 +1809,30 @@ export function ProductionLessonWorkspace({
   );
 
   const handleSubmitConceptCheck = useCallback(
-    async (surfaceId: string, selected: string | string[]) => {
+    async (surfaceId: string, selected: string | string[], submissionId?: string) => {
       await invokeSurfaceRpc(
         {
           surfaceId,
-          submissionId: makeClientId('cc_sub'),
+          submissionId: submissionId ?? makeClientId('cc_sub'),
           fn: 'checkConceptAnswer',
           args: Array.isArray(selected)
             ? { selectedOptionIds: selected }
             : { selectedOptionId: selected },
+        },
+        { usesDraft: true }
+      );
+    },
+    [invokeSurfaceRpc]
+  );
+
+  const handleRevealConceptAnswer = useCallback(
+    async (surfaceId: string, submissionId?: string) => {
+      await invokeSurfaceRpc(
+        {
+          surfaceId,
+          submissionId: submissionId ?? makeClientId('cc_rev'),
+          fn: 'checkConceptAnswer',
+          args: { action: 'reveal_answer' },
         },
         { usesDraft: true }
       );
@@ -2490,6 +2505,7 @@ export function ProductionLessonWorkspace({
       onRunSimulation: handleRunSimulation,
       onStepSimulation: handleStepSimulation,
       onSubmitConceptCheck: handleSubmitConceptCheck,
+      onRevealConceptAnswer: handleRevealConceptAnswer,
       onValidateConfig: handleValidateConfig,
       onCommitScenarioStage: handleCommitScenarioStage,
       onResetScenarioWalkthrough: handleResetScenarioWalkthrough,
@@ -2506,6 +2522,7 @@ export function ProductionLessonWorkspace({
       handleRunSimulation,
       handleStepSimulation,
       handleSubmitConceptCheck,
+      handleRevealConceptAnswer,
       handleValidateConfig,
       handleCommitScenarioStage,
       handleResetScenarioWalkthrough,

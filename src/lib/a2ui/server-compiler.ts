@@ -38,6 +38,7 @@ import {
 } from './simulations';
 import type {
   ArchitectureLayout,
+  ConceptCheckFirstAttempt,
   ConceptCheckGradingResult,
   ConceptCheckKind,
   ConceptCheckOption,
@@ -71,6 +72,7 @@ export interface ConceptCheckServerSecrets {
   perOptionRationales: Record<string, string>;
   flawTypes?: Record<string, string>;
   citationIndices: number[];
+  maxAttempts?: 1 | 2;
 }
 
 export interface ConfigInspectorTab {
@@ -469,6 +471,7 @@ export function compileConceptCheckSurface(params: {
   useInlinePrefix?: boolean;
   checkId: string;
   checkKind?: ConceptCheckKind;
+  maxAttempts?: 1 | 2;
   prompt: string;
   codeSnippet?: string;
   codeLanguage?: string;
@@ -544,6 +547,8 @@ export function compileConceptCheckSurface(params: {
     throw new Error('spot_the_bug ConceptCheck requires a non-empty codeSnippet.');
   }
 
+  const maxAttempts: 1 | 2 = params.maxAttempts === 2 ? 2 : 1;
+
   // Extract ALL secrets strictly into serverSecrets before constructing public surface!
   const serverSecrets: ConceptCheckServerSecrets = {
     checkKind,
@@ -553,6 +558,7 @@ export function compileConceptCheckSurface(params: {
     perOptionRationales: params.perOptionRationales ?? {},
     ...(params.flawTypes ? { flawTypes: params.flawTypes } : {}),
     citationIndices: params.citationIndices,
+    ...(maxAttempts === 2 ? { maxAttempts: 2 } : {}),
   };
 
   const shuffledOptions = cryptoShuffle(params.options);
@@ -565,6 +571,7 @@ export function compileConceptCheckSurface(params: {
     checkId: cleanCheckId,
     checkKind,
     excludedFromMastery: true,
+    ...(maxAttempts === 2 ? { maxAttempts: 2, firstAttempt: null } : {}),
     ...(params.codeSnippet ? { codeSnippet: params.codeSnippet } : {}),
     ...(params.codeLanguage ? { codeLanguage: params.codeLanguage } : {}),
     options: sanitizedOptions,
@@ -1478,6 +1485,7 @@ export function applyRpcResultToSurface(
     | SimulationRunResult
     | SimulationMachineState
     | ConceptCheckGradingResult
+    | ConceptCheckFirstAttempt
     | ConfigValidationResult
     | ScenarioCommitResult
     | Record<string, unknown>,
@@ -1514,10 +1522,29 @@ export function applyRpcResultToSurface(
       stateObj.lastRun = result as SimulationRunResult;
     }
   } else if (kind === 'concept_check') {
-    const grading = result as ConceptCheckGradingResult;
-    stateObj.selectedOptionId = grading.selectedOptionId;
-    stateObj.selectedOptionIds = grading.selectedOptionIds ?? [grading.selectedOptionId];
-    stateObj.grading = grading;
+    const rawResult = result as Record<string, unknown>;
+    const isRetryableFirstAttempt =
+      typeof rawResult.attemptsRemaining === 'number' &&
+      rawResult.attemptsRemaining > 0 &&
+      !('correctOptionId' in rawResult) &&
+      !('rationale' in rawResult);
+    if (isRetryableFirstAttempt) {
+      const firstAttempt = result as ConceptCheckFirstAttempt;
+      stateObj.firstAttempt = firstAttempt;
+      stateObj.grading = null;
+      if (firstAttempt.checkKind === 'multi_select') {
+        stateObj.selectedOptionId = firstAttempt.selectedOptionId;
+        stateObj.selectedOptionIds = [...firstAttempt.selectedOptionIds];
+      } else {
+        stateObj.selectedOptionId = null;
+        stateObj.selectedOptionIds = [];
+      }
+    } else {
+      const grading = result as ConceptCheckGradingResult;
+      stateObj.selectedOptionId = grading.selectedOptionId;
+      stateObj.selectedOptionIds = grading.selectedOptionIds ?? [grading.selectedOptionId];
+      stateObj.grading = grading;
+    }
   } else if (kind === 'config_inspector') {
     const r = result as Record<string, unknown>;
     if (Array.isArray(r.diagnostics)) {

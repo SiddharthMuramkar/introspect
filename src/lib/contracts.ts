@@ -387,6 +387,20 @@ export interface ConceptCheckOption {
   detail?: string;
 }
 
+export interface ConceptCheckFirstAttempt {
+  submissionId: string;
+  checkKind: ConceptCheckKind;
+  selectedOptionId: string;
+  selectedOptionIds: string[];
+  isCorrect: false;
+  feedback: string;
+  attemptNumber: 1;
+  maxAttempts: 2;
+  attemptsRemaining: 1;
+  excludedFromMastery: true;
+  scoredAt: string;
+}
+
 export interface ConceptCheckGradingResult {
   submissionId: string;
   checkKind?: ConceptCheckKind;
@@ -399,8 +413,14 @@ export interface ConceptCheckGradingResult {
   perOptionRationales?: Record<string, string>;
   citationIndices: number[];
   excludedFromMastery?: true;
+  attemptNumber?: number;
+  revealedAnswer?: boolean;
   scoredAt: string;
 }
+
+export type ConceptCheckRpcResult =
+  | ConceptCheckGradingResult
+  | ConceptCheckFirstAttempt;
 
 export interface SurfaceProjection {
   surfaceId: string;
@@ -517,6 +537,7 @@ export interface RpcResponse {
     | SimulationRunResult
     | SimulationMachineState
     | ConceptCheckGradingResult
+    | ConceptCheckFirstAttempt
     | ConfigValidationResult
     | ScenarioCommitResult
     | Record<string, unknown>;

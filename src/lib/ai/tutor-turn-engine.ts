@@ -2422,6 +2422,7 @@ async function runProductionTutorTurnRegistered(
                   useInlinePrefix: true,
                   checkId,
                   checkKind: input.checkKind,
+                  maxAttempts: !isDebrief && loadedSession.lessonView !== 'quiz' ? 2 : 1,
                   prompt: input.prompt,
                   codeSnippet: input.codeSnippet,
                   codeLanguage: input.codeLanguage,

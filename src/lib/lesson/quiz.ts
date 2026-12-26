@@ -216,6 +216,7 @@ export async function ensureQuizSurfacesOpened(params: {
         sessionId: params.sessionId,
         citationIndices,
         fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
+        maxAttempts: 1,
       });
 
       await upsertProductionSurface({
@@ -367,6 +368,7 @@ export async function compileQuizSurfacesForRetake(params: {
         sessionId: params.sessionId,
         citationIndices,
         fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
+        maxAttempts: 1,
       });
       if (priorOrder && asset.options.length > 1) {
         for (let attempt = 1; attempt < MAX_RETAKE_RESHUFFLE_ATTEMPTS; attempt++) {
