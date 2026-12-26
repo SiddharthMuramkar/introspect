@@ -43,7 +43,7 @@ export interface CourseExclusionItem {
 
 export const CCAR_F_EXAM_FORMAT = {
   examName: 'Claude Certified Architect – Foundations',
-  examCode: 'CCA-F',
+  examCode: 'CCAR-F',
   examReferenceCode: 'CCAR-F',
   examGuideVersion: '1.2',
   scoredQuestions: 60,
@@ -226,31 +226,47 @@ export const CCAR_F_SECTION_17_EXCLUSIONS: readonly CourseExclusionItem[] = [
     title: 'Third-party cloud hosts (Amazon Bedrock, Google Vertex AI, Microsoft Foundry)',
     reference: 'Not on the exam',
     summary:
-      'Cloud-provider IAM, VPC networking, region quotas, and deployment configuration for Bedrock, Vertex AI, and Microsoft Foundry / Azure are excluded from the exam.',
+      'Cloud-provider IAM, VPC networking, region quotas, and deployment configuration for Amazon Bedrock, Google Vertex AI, and Microsoft Foundry / Azure are excluded from the exam.',
   },
   {
-    id: 'sec17_enterprise_admin_sso_oauth',
+    id: 'sec17_api_auth_billing_admin',
     category: 'exam_guide_sec17',
-    title: 'Enterprise administration, SSO/SAML/SCIM & OAuth server implementation',
+    title: 'API auth, billing, quotas, rate limits & enterprise admin (SSO/SAML/SCIM, OAuth)',
     reference: 'Not on the exam',
     summary:
-      'Organization RBAC, SAML/SSO, SCIM directory sync, OAuth server flows, and billing or rate-limit arithmetic are out of scope for both the exam and this course.',
+      'Claude API authentication, API key rotation, account management, billing, API pricing calculations, rate limiting, quotas, organization RBAC, SSO/SAML/SCIM directory sync, and OAuth server implementation are out of scope.',
+  },
+  {
+    id: 'sec17_model_internals_training_benchmarks',
+    category: 'exam_guide_sec17',
+    title: 'Model internals, fine-tuning, safety training & benchmarking',
+    reference: 'Not on the exam',
+    summary:
+      "Fine-tuning and custom model training, Claude's internal architecture, training process, model weights, Constitutional AI, RLHF, safety training methodologies, and performance benchmarking or model comparison metrics are excluded.",
   },
   {
     id: 'sec17_voice_vision_computer_use',
     category: 'exam_guide_sec17',
-    title: 'Voice features, vision/multimodal uploads & GUI computer use',
+    title: 'Vision/image analysis, GUI computer use & voice features',
     reference: 'Not on the exam',
     summary:
-      'Voice dictation/real-time audio tutoring, image or PDF pixel vision pipelines, Files API multimodal uploads, and GUI computer-use coordinates are excluded.',
+      'Computer use (GUI computer use coordinates), vision and image analysis pipelines, Files API multimodal uploads, and voice features or real-time audio are excluded.',
   },
   {
-    id: 'sec17_streaming_embeddings_finetuning_mcp_hosting',
+    id: 'sec17_streaming_caching_tokens_embeddings',
     category: 'exam_guide_sec17',
-    title: 'Streaming/SSE protocols, embeddings, vector databases, fine-tuning & remote MCP hosting',
+    title: 'Streaming/SSE, prompt caching internals, tokenization, embeddings & vector databases',
     reference: 'Not on the exam',
     summary:
-      'Low-level Messages API SSE chunk framing, custom embedding models, vector database tuning, model fine-tuning, and production remote MCP server hosting infrastructure are excluded.',
+      'Streaming API / SSE chunk framing, prompt caching implementation details (beyond knowing it exists), token counting algorithms or tokenization specifics, embedding models, and vector databases are excluded.',
+  },
+  {
+    id: 'sec17_frameworks_and_mcp_hosting',
+    category: 'exam_guide_sec17',
+    title: 'Language/framework implementation details & deploying/hosting MCP servers',
+    reference: 'Not on the exam',
+    summary:
+      'Detailed implementation of specific programming languages or frameworks (beyond tool and schema configuration) and deploying or hosting MCP servers in production are excluded.',
   },
   {
     id: 'scope_ccar_p_and_non_v1',
@@ -286,7 +302,7 @@ export const CPN_AND_PEARSON_VUE_LOGISTICS = {
   registrationAndRetakes: {
     heading: 'Rescheduling, cancellations and retakes',
     details:
-      'You can reschedule or cancel an in-person test center appointment up to 48 hours before it starts, or an online proctored (OnVUE) appointment up to 1 hour before it starts. Late cancellations or no-shows forfeit the non-refundable exam fee. Retake waiting periods are 14 days after the 1st failed attempt, 30 days after the 2nd, and 90 days after the 3rd, with a maximum of 4 attempts in any rolling 12-month period and a separate exam fee per attempt.',
+      'You can reschedule or cancel an in-person test center appointment up to 48 hours before it starts, or an online proctored (OnVUE) appointment up to 1 hour before it starts. Canceling on time starts an automatic refund (7–10 business days); late changes, late cancellations, or no-shows forfeit the exam fee. Retake waiting periods are 14 days after the 1st failed attempt, 30 days after the 2nd, and 90 days after the 3rd, with a maximum of 4 attempts in any rolling 12-month period and a separate exam fee per attempt.',
   },
 } as const;
 

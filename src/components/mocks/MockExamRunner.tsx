@@ -19,6 +19,10 @@ import {
   writeAttemptOfflineEntry,
   type AttemptOfflineBuffer,
 } from '@/lib/assessments/offline-buffer';
+import {
+  formatScenarioHeading,
+  stripScenarioPrefix,
+} from '@/lib/assessments/scenario-labels';
 import type {
   ActiveAttemptDetailDTO,
   AttemptItemDTO,
@@ -138,7 +142,7 @@ function computeRemainingFromClock(expiresAtMs: number, serverOffsetMs: number):
 function renderScenarioArtifact(
   artifact: Record<string, unknown>,
   index: number
-): { title: string; content: string } | null {
+): { title: string; content: string; kind: string | null } | null {
   const rawContent =
     typeof artifact.content === 'string'
       ? artifact.content
@@ -156,7 +160,14 @@ function renderScenarioArtifact(
         : typeof artifact.name === 'string'
           ? artifact.name
           : `Artifact ${index + 1}`;
-  return { title, content: rawContent };
+  const rawKind =
+    typeof artifact.kind === 'string'
+      ? artifact.kind
+      : typeof artifact.format === 'string'
+        ? artifact.format
+        : null;
+  const kind = rawKind ? rawKind.trim().toLowerCase() : null;
+  return { title, content: rawContent, kind };
 }
 
 export interface MockExamTimerProps {
@@ -342,7 +353,22 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const [navFilter, setNavFilter] = useState<NavFilter>('all');
   const [mode, setMode] = useState<RunnerMode>('question');
   const [mobileTab, setMobileTab] = useState<MobileTab>('question');
+  const [isDesktopSplit, setIsDesktopSplit] = useState<boolean>(false);
   const [questionScrollResetKey, setQuestionScrollResetKey] = useState<number>(0);
+  const [questionAnnouncement, setQuestionAnnouncement] = useState<string>('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const update = () => setIsDesktopSplit(mql.matches);
+    update();
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', update);
+      return () => mql.removeEventListener('change', update);
+    }
+    mql.addListener(update);
+    return () => mql.removeListener(update);
+  }, []);
 
   // Strict server-synced deadline parameters (passed into isolated <MockExamTimer>)
   const initialExpiresMs = initialAttempt.expiresAt
@@ -409,8 +435,13 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   // Per-tab scroll preservation refs (Scenario scroll preserved per scenarioId across all 15 items)
   const scenarioPaneRef = useRef<HTMLElement | null>(null);
   const questionPaneRef = useRef<HTMLElement | null>(null);
+  const questionHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const pendingQuestionFocusRef = useRef<boolean>(false);
+  const pendingMobileTabScrollRef = useRef<boolean>(false);
   const scenarioScrollByIdRef = useRef<Record<string, number>>({});
+  const scenarioWindowScrollByIdRef = useRef<Record<string, number>>({});
   const questionScrollRef = useRef<number>(0);
+  const questionWindowScrollRef = useRef<number>(0);
 
   // Build ordered Scenario groups preserving Scenario order (1..4) and within-Scenario item order (1..15)
   const scenarioGroups = useMemo<ScenarioGroup[]>(() => {
@@ -499,25 +530,88 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   // Restore saved scroll position synchronously whenever switching mobile tabs, Scenario, or jumping questions
   useLayoutEffect(() => {
     if (mode !== 'question') return;
-    if (mobileTab === 'scenario' && scenarioPaneRef.current) {
-      scenarioPaneRef.current.scrollTop =
-        scenarioScrollByIdRef.current[currentScenarioId] ?? 0;
-    } else if (mobileTab === 'question' && questionPaneRef.current) {
-      questionPaneRef.current.scrollTop = questionScrollRef.current;
+    const shouldRestoreMobileWindow = pendingMobileTabScrollRef.current;
+    pendingMobileTabScrollRef.current = false;
+
+    if (mobileTab === 'scenario') {
+      if (scenarioPaneRef.current) {
+        scenarioPaneRef.current.scrollTop =
+          scenarioScrollByIdRef.current[currentScenarioId] ?? 0;
+      }
+      if (
+        shouldRestoreMobileWindow &&
+        !isDesktopSplit &&
+        typeof window !== 'undefined' &&
+        typeof window.scrollTo === 'function'
+      ) {
+        window.scrollTo({
+          top: scenarioWindowScrollByIdRef.current[currentScenarioId] ?? 0,
+          behavior: 'auto',
+        });
+      }
+    } else if (mobileTab === 'question') {
+      if (questionPaneRef.current) {
+        questionPaneRef.current.scrollTop = questionScrollRef.current;
+      }
+      if (
+        shouldRestoreMobileWindow &&
+        !isDesktopSplit &&
+        typeof window !== 'undefined' &&
+        typeof window.scrollTo === 'function'
+      ) {
+        window.scrollTo({
+          top: questionWindowScrollRef.current,
+          behavior: 'auto',
+        });
+      }
     }
-  }, [mode, mobileTab, currentScenarioId, questionScrollResetKey]);
+  }, [mode, mobileTab, currentScenarioId, questionScrollResetKey, isDesktopSplit]);
+
+  // On question navigation, scroll back to top of the question and move keyboard focus to the heading
+  useEffect(() => {
+    if (mode !== 'question' || !pendingQuestionFocusRef.current) return;
+    pendingQuestionFocusRef.current = false;
+    if (questionPaneRef.current) {
+      if (typeof questionPaneRef.current.scrollTo === 'function') {
+        questionPaneRef.current.scrollTo({ top: 0, behavior: 'auto' });
+      } else {
+        questionPaneRef.current.scrollTop = 0;
+      }
+    }
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    if (typeof questionHeadingRef.current?.focus === 'function') {
+      questionHeadingRef.current.focus({ preventScroll: true });
+    }
+  }, [currentPosition, mode, questionScrollResetKey]);
 
   const handleSelectMobileTab = useCallback(
     (nextTab: MobileTab) => {
       if (nextTab === mobileTab) return;
-      if (mobileTab === 'scenario' && scenarioPaneRef.current) {
-        scenarioScrollByIdRef.current[currentScenarioId] = scenarioPaneRef.current.scrollTop;
-      } else if (mobileTab === 'question' && questionPaneRef.current) {
-        questionScrollRef.current = questionPaneRef.current.scrollTop;
+      const currentWindowY =
+        typeof window !== 'undefined' && typeof window.scrollY === 'number'
+          ? window.scrollY
+          : 0;
+      if (mobileTab === 'scenario') {
+        if (scenarioPaneRef.current) {
+          scenarioScrollByIdRef.current[currentScenarioId] = scenarioPaneRef.current.scrollTop;
+        }
+        if (!isDesktopSplit) {
+          scenarioWindowScrollByIdRef.current[currentScenarioId] = currentWindowY;
+        }
+      } else if (mobileTab === 'question') {
+        if (questionPaneRef.current) {
+          questionScrollRef.current = questionPaneRef.current.scrollTop;
+        }
+        if (!isDesktopSplit) {
+          questionWindowScrollRef.current = currentWindowY;
+        }
       }
+      pendingMobileTabScrollRef.current = true;
       setMobileTab(nextTab);
     },
-    [mobileTab, currentScenarioId]
+    [mobileTab, currentScenarioId, isDesktopSplit]
   );
 
   const handleMobileTabKeyDown = useCallback(
@@ -544,16 +638,21 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const jumpToQuestion = useCallback(
     (nextPos: number) => {
       const clamped = Math.max(0, Math.min(Math.max(0, totalQuestions - 1), nextPos));
+      const targetItem = items[clamped];
+      const questionNum = (targetItem?.itemPosition ?? clamped) + 1;
       questionScrollRef.current = 0;
+      questionWindowScrollRef.current = 0;
+      pendingQuestionFocusRef.current = true;
       if (questionPaneRef.current) {
         questionPaneRef.current.scrollTop = 0;
       }
       setCurrentPosition(clamped);
       setMode('question');
       setMobileTab('question');
+      setQuestionAnnouncement(`Question ${questionNum} of ${totalQuestions}`);
       setQuestionScrollResetKey((k) => k + 1);
     },
-    [totalQuestions]
+    [items, totalQuestions]
   );
 
   const clearExpiryRetryTimer = useCallback(() => {
@@ -1256,9 +1355,19 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     unansweredCount > 0
       ? `Submit with ${unansweredCount} unanswered`
       : 'Submit mock exam';
+  const isNextDisabled = currentPosition >= totalQuestions - 1 || expiredLock;
 
   return (
     <div data-testid="mock-exam-runner" className="min-h-dvh bg-canvas text-ink">
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-testid="question-nav-announcement"
+        className="sr-only"
+      >
+        {questionAnnouncement}
+      </div>
       <div inert={abandonDialogOpen} aria-hidden={abandonDialogOpen || undefined}>
         {/* Single sticky header container prevents header/sub-bar growth from overlapping mobile tabs */}
         <div className="sticky top-0 z-30 bg-canvas">
@@ -1486,15 +1595,17 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             <section
               ref={scenarioPaneRef}
               id="mock-scenario-pane"
-              role="tabpanel"
-              aria-labelledby="mock-mobile-tab-scenario"
+              role={isDesktopSplit ? undefined : 'tabpanel'}
+              aria-labelledby={
+                isDesktopSplit ? 'scenario-brief-heading' : 'mock-mobile-tab-scenario'
+              }
               tabIndex={0}
               data-testid="mock-scenario-pane"
               data-scenario-id={currentScenarioId}
               onScroll={(e) => {
                 scenarioScrollByIdRef.current[currentScenarioId] = e.currentTarget.scrollTop;
               }}
-              className={`panel max-h-[calc(100dvh-8.5rem)] overflow-y-auto p-5 sm:p-6 lg:sticky lg:top-20 lg:col-span-5 lg:block lg:max-h-[calc(100dvh-6.5rem)] ${
+              className={`panel max-h-[calc(100dvh-9rem)] overflow-y-auto p-5 sm:p-6 lg:sticky lg:top-20 lg:col-span-5 lg:block lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto ${
                 mobileTab === 'scenario' ? 'block' : 'hidden'
               }`}
             >
@@ -1508,12 +1619,14 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 id="scenario-brief-heading"
                 className="mt-4 text-lead font-medium text-ink"
               >
-                {currentScenarioGroup?.title ?? 'Enterprise Scenario'}
+                {currentScenarioGroup
+                  ? stripScenarioPrefix(currentScenarioGroup.title)
+                  : 'Enterprise Scenario'}
               </h2>
 
               {currentScenarioGroup?.bodyMarkdown && (
-                <div className="mt-4 text-ui text-ink-muted">
-                  <PlainMarkdown text={currentScenarioGroup.bodyMarkdown} />
+                <div className="mt-4 text-body text-ink-body">
+                  <PlainMarkdown text={currentScenarioGroup.bodyMarkdown} allowLinks={false} />
                 </div>
               )}
 
@@ -1528,9 +1641,15 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                         <p className="text-note font-medium text-accent">
                           {rendered.title}
                         </p>
-                        <pre tabIndex={0} className="code-block">
-                          <code>{rendered.content}</code>
-                        </pre>
+                        {rendered.kind === 'markdown' ? (
+                          <div className="rounded-xl border border-line bg-canvas/70 px-4 py-3.5 text-ui text-ink-body">
+                            <PlainMarkdown text={rendered.content} allowLinks={false} />
+                          </div>
+                        ) : (
+                          <pre tabIndex={0} className="code-block">
+                            <code>{rendered.content}</code>
+                          </pre>
+                        )}
                       </div>
                     );
                   })}
@@ -1542,13 +1661,15 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             <section
               ref={questionPaneRef}
               id="mock-question-pane"
-              role="tabpanel"
-              aria-labelledby="mock-mobile-tab-question"
+              role={isDesktopSplit ? undefined : 'tabpanel'}
+              aria-labelledby={
+                isDesktopSplit ? 'question-heading' : 'mock-mobile-tab-question'
+              }
               data-testid="mock-question-pane"
               onScroll={(e) => {
                 questionScrollRef.current = e.currentTarget.scrollTop;
               }}
-              className={`max-h-[calc(100dvh-8.5rem)] overflow-y-auto lg:col-span-7 lg:block lg:max-h-none lg:overflow-visible ${
+              className={`lg:col-span-7 lg:block ${
                 mobileTab === 'question' ? 'block' : 'hidden'
               }`}
             >
@@ -1565,9 +1686,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                       {withinScenarioIndex + 1} of {currentScenarioGroup?.items.length ?? 15}
                     </p>
                     <h2
+                      ref={questionHeadingRef}
                       id="question-heading"
+                      tabIndex={-1}
                       data-testid="question-counter"
-                      className="mt-1 font-display text-display text-ink tabular-nums"
+                      className="mt-1 font-display text-title text-ink tabular-nums focus:outline-none"
                     >
                       Question {currentItem.itemPosition + 1} of {totalQuestions}
                     </h2>
@@ -1583,7 +1706,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     }
                     className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-1.5 text-ui font-medium transition-colors disabled:opacity-50 ${
                       currentResponse.flagged
-                        ? 'border-warn bg-raised text-warn'
+                        ? 'border-warn/60 bg-warn/10 text-warn'
                         : 'border-line text-ink-muted hover:border-ink-faint hover:text-ink'
                     }`}
                   >
@@ -1593,7 +1716,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 </div>
 
                 <div data-testid="question-stem" className="mt-5 text-body text-ink">
-                  <PlainMarkdown text={currentItem.stemMarkdown} />
+                  <PlainMarkdown text={currentItem.stemMarkdown} allowLinks={false} />
                 </div>
 
                 <fieldset className="mt-6" disabled={expiredLock}>
@@ -1626,9 +1749,9 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                           <span className="text-ui font-semibold text-accent">
                             {opt.displayLetter}.
                           </span>
-                          <span className="min-w-0 flex-1 text-ui text-ink">
-                            <PlainMarkdown text={opt.textMarkdown} />
-                          </span>
+                          <div className="min-w-0 flex-1 text-ui text-ink">
+                            <PlainMarkdown text={opt.textMarkdown} allowLinks={false} />
+                          </div>
                         </label>
                       );
                     })}
@@ -1649,10 +1772,10 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     </button>
                     <button
                       type="button"
-                      disabled={currentPosition >= totalQuestions - 1 || expiredLock}
+                      disabled={isNextDisabled}
                       data-testid="next-question-button"
                       onClick={() => jumpToQuestion(currentPosition + 1)}
-                      className="btn-secondary"
+                      className={isNextDisabled ? 'btn-secondary' : 'btn-primary'}
                     >
                       Next
                     </button>
@@ -1663,7 +1786,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     disabled={expiredLock}
                     data-testid="review-submit-button"
                     onClick={() => setMode('review')}
-                    className="btn-primary"
+                    className={isNextDisabled ? 'btn-primary' : 'btn-secondary'}
                   >
                     Review &amp; submit
                   </button>
@@ -1731,7 +1854,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                         >
                           <div className="flex items-baseline justify-between gap-2">
                             <p className="text-note font-medium text-ink-muted tabular-nums">
-                              Scenario {group.scenarioNumber}: {group.title}
+                              {formatScenarioHeading(group.scenarioNumber, group.title)}
                             </p>
                             <span className="shrink-0 text-note text-ink-faint tabular-nums">
                               {group.answeredInGroup}/{group.items.length}
@@ -1759,10 +1882,16 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                                   onClick={() => jumpToQuestion(item.itemPosition)}
                                   className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-2 text-note font-medium tabular-nums transition-colors ${
                                     isCurrent
-                                      ? 'border-accent bg-raised text-accent'
-                                      : isAnswered
-                                        ? 'border-ink-faint/60 bg-raised text-ink hover:border-ink-faint'
-                                        : 'border-dashed border-line bg-canvas text-ink-muted hover:border-ink-faint hover:text-ink'
+                                      ? isFlagged
+                                        ? 'border-accent bg-warn/[0.08] text-accent'
+                                        : 'border-accent bg-raised text-accent'
+                                      : isFlagged
+                                        ? isAnswered
+                                          ? 'border-warn/60 bg-warn/[0.08] text-ink hover:border-warn'
+                                          : 'border-dashed border-warn/60 bg-warn/[0.08] text-ink-muted hover:border-warn hover:text-ink'
+                                        : isAnswered
+                                          ? 'border-ink-faint/60 bg-raised text-ink hover:border-ink-faint'
+                                          : 'border-dashed border-line bg-canvas text-ink-muted hover:border-ink-faint hover:text-ink'
                                   }`}
                                 >
                                   <span>{item.itemPosition + 1}</span>
@@ -1847,7 +1976,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 <div
                   role="alert"
                   data-testid="pre-submit-flush-guard"
-                  className="panel mt-6 border-warn p-5"
+                  className="panel mt-6 border-warn/50 bg-warn/[0.04] p-5"
                 >
                   <h3 className="text-body font-medium text-ink">
                     Some answers are saved on this device only
@@ -1885,7 +2014,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 <div
                   role="alert"
                   data-testid="submit-error"
-                  className="panel mt-6 border-bad p-4 text-ui text-bad"
+                  className="panel mt-6 border-bad/50 bg-bad/[0.05] p-4 text-ui text-bad"
                 >
                   {submitError}
                 </div>
@@ -1895,7 +2024,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 {scenarioGroups.map((group) => (
                   <div key={group.scenarioId} className="panel p-4">
                     <p className="text-note font-medium text-ink-muted tabular-nums">
-                      Scenario {group.scenarioNumber}: {group.title}
+                      {formatScenarioHeading(group.scenarioNumber, group.title)}
                     </p>
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
                       {group.items.map((item) => {
@@ -1913,10 +2042,14 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                             data-testid={`review-jump-${item.itemPosition}`}
                             aria-label={itemAriaLabel}
                             onClick={() => jumpToQuestion(item.itemPosition)}
-                            className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-2 text-note font-medium tabular-nums ${
-                              isAnswered
-                                ? 'border-ink-faint/60 bg-raised text-ink hover:border-ink-faint'
-                                : 'border-dashed border-warn bg-canvas text-warn hover:bg-raised'
+                            className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-2 text-note font-medium tabular-nums transition-colors ${
+                              isFlagged
+                                ? isAnswered
+                                  ? 'border-warn/60 bg-warn/[0.08] text-ink hover:border-warn'
+                                  : 'border-dashed border-warn/60 bg-warn/[0.08] text-warn hover:border-warn'
+                                : isAnswered
+                                  ? 'border-ink-faint/60 bg-raised text-ink hover:border-ink-faint'
+                                  : 'border-dashed border-warn bg-canvas text-warn hover:bg-raised'
                             }`}
                           >
                             <span>{item.itemPosition + 1}</span>
@@ -1972,7 +2105,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           data-testid="runner-abandon-dialog"
           className="fixed inset-0 z-50 grid place-items-center bg-canvas/85 p-4"
         >
-          <div className="panel w-full max-w-md border-warn p-6">
+          <div className="panel w-full max-w-md border-warn/50 bg-surface p-6">
             <h2 id="abandon-dialog-title" className="text-body font-medium text-ink">
               Abandon this mock exam?
             </h2>
@@ -1991,7 +2124,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 disabled={abandonBusy || expiredLock}
                 data-testid="runner-abandon-confirm"
                 onClick={() => void handleConfirmAbandon()}
-                className="btn-secondary text-bad"
+                className="btn-secondary border border-bad/50 text-bad"
               >
                 {abandonBusy ? 'Abandoning…' : 'Confirm abandon attempt'}
               </button>

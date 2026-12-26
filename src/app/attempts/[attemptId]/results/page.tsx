@@ -83,9 +83,9 @@ export default async function AttemptResultsPage(props: {
     const returnUrl = abandoned?.returnUrl ?? '/course';
     const isMock = abandoned?.formKind === 'mock_exam';
     return (
-      <div className="min-h-dvh bg-canvas text-ink">
+      <div className="flex min-h-dvh flex-col bg-canvas text-ink">
         <TopNav learnerEmail={learner.email} />
-        <main id="main-content" tabIndex={-1} className="page py-12 *:max-w-2xl sm:py-16 focus:outline-none">
+        <main id="main-content" tabIndex={-1} className="page flex-1 py-12 *:max-w-2xl sm:py-16 focus:outline-none">
           <p className="text-note text-ink-faint">Abandoned attempt</p>
           <h1 className="mt-3 font-display text-display text-ink">No results recorded</h1>
           <p className="mt-4 text-lead text-ink-muted">
@@ -100,7 +100,7 @@ export default async function AttemptResultsPage(props: {
             </Link>
           </div>
         </main>
-      <SiteFooter />
+        <SiteFooter />
       </div>
     );
   }

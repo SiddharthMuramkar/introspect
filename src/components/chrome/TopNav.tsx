@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { User } from 'lucide-react';
+import { ChevronDown, User } from 'lucide-react';
 import { signOutAndPurgeDrafts } from '@/lib/auth/client-storage';
 import { Logo } from './Logo';
 
@@ -43,10 +43,10 @@ export function TopNav({ learnerEmail }: TopNavProps) {
 
   return (
     <header className="sticky top-0 z-30 h-14 border-b border-line bg-canvas">
-      <div className="page flex h-full items-center gap-5 sm:gap-8">
+      <div className="page flex h-full items-center gap-3 sm:gap-8">
         <Logo />
 
-        <nav aria-label="Primary" className="flex h-full items-center gap-4 sm:gap-6">
+        <nav aria-label="Primary" className="flex h-full items-center gap-3 sm:gap-6">
           {LINKS.map(({ href, label, sections, onPhone }) => {
             const active =
               pathname === href || sections.some((section) => pathname.startsWith(section));
@@ -55,7 +55,7 @@ export function TopNav({ learnerEmail }: TopNavProps) {
                 key={href}
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                className={`h-full items-center border-b-2 text-ui font-medium whitespace-nowrap ${
+                className={`h-full items-center border-b-2 text-ui font-medium whitespace-nowrap transition-colors ${
                   onPhone ? 'inline-flex' : 'hidden sm:inline-flex'
                 } ${
                   active
@@ -72,10 +72,12 @@ export function TopNav({ learnerEmail }: TopNavProps) {
         <button
           type="button"
           popoverTarget="account-menu"
-          aria-label="Account"
-          className="ml-auto grid size-9 shrink-0 place-items-center rounded-full border border-line bg-raised text-ui font-semibold text-accent uppercase hover:border-ink-faint"
+          aria-label="Account menu"
+          title={learnerEmail ?? undefined}
+          className="ml-auto inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-raised px-2.5 text-ui font-semibold text-accent uppercase transition-colors hover:border-ink-faint/50"
         >
           {learnerEmail?.[0] ?? <User aria-hidden="true" className="size-4" />}
+          <ChevronDown aria-hidden="true" className="size-3.5 text-ink-faint" />
         </button>
 
         <div id="account-menu" ref={menuRef} popover="auto" className="account-menu">

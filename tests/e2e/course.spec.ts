@@ -393,7 +393,7 @@ test.describe('Ticket #29 — Course Home, Course Overview & Topic Detail (Deskt
     await page.getByText('Booking, fees and retakes').click();
     await expect(page.getByTestId('overview-cpn-pearson')).toContainText(/Claude Partner Network/i);
     await expect(page.getByTestId('overview-cpn-pearson')).toContainText(/Pearson VUE/i);
-    await expect(page.getByTestId('overview-cpn-pearson')).toContainText(/non-refundable/i);
+    await expect(page.getByTestId('overview-cpn-pearson')).toContainText(/automatic refund/i);
 
     // 3. Seed live learner lesson_progress -> verify Course Home opens ONLY Domain 3 & updates progress bar + counts
     await upsertTestLessonProgress({

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
+import { formatAccuracyPct } from '@/lib/mastery/types';
 import type {
   ActiveAssessmentAttemptSummary,
   ActiveTutorTurnHint,
@@ -17,16 +18,26 @@ export interface TopicTestBriefingViewProps {
   topicId: string;
 }
 
+function getAccuracyColor(pct: number): string {
+  if (pct >= 80) return 'text-ok';
+  if (pct >= 65) return 'text-accent';
+  return 'text-bad';
+}
+
 function formatTimestamp(iso: string | null): string {
   if (!iso) return '—';
   try {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso;
     return new Intl.DateTimeFormat('en-US', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
-    }).format(new Date(iso));
+      timeZone: 'UTC',
+      timeZoneName: 'short',
+    }).format(date);
   } catch {
     return iso;
   }
@@ -213,7 +224,11 @@ export function TopicTestBriefingView({
   });
 
   return (
-    <main id="main-content" tabIndex={-1} className="page py-10 sm:py-14 focus:outline-none">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="page flex-1 py-10 sm:py-14 focus:outline-none"
+    >
       <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
         <ol className="flex flex-wrap items-center gap-2">
           <li>
@@ -253,15 +268,38 @@ export function TopicTestBriefingView({
           {initialBriefing.title}
         </h1>
 
-        <p
-          data-testid="briefing-policy-summary"
-          className="mt-4 max-w-[62ch] text-lead text-ink-muted"
-        >
-          {initialBriefing.unassistedPolicySummary}
-        </p>
+        <div className="panel mt-7 p-5">
+          <dl className="grid grid-cols-3 gap-3 tabular-nums sm:gap-4">
+            <div>
+              <dt className="text-note text-ink-faint">Questions</dt>
+              <dd className="mt-1 text-ui font-medium text-ink sm:text-body">
+                {initialBriefing.questionCount}{' '}
+                {initialBriefing.questionCount === 1 ? 'question' : 'questions'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-note text-ink-faint">Timing</dt>
+              <dd className="mt-1 text-ui font-medium text-ink sm:text-body">Untimed</dd>
+            </div>
+            <div>
+              <dt className="text-note text-ink-faint">Target</dt>
+              <dd className="mt-1 text-ui font-medium text-ink sm:text-body">80% target</dd>
+            </div>
+          </dl>
+          <p
+            data-testid="briefing-policy-summary"
+            className="mt-4 border-t border-line pt-4 text-ui text-ink-muted"
+          >
+            {initialBriefing.unassistedPolicySummary}
+          </p>
+        </div>
 
         {errorMessage && (
-          <div role="alert" data-testid="briefing-error" className="panel mt-6 border-bad p-4 text-ui text-bad">
+          <div
+            role="alert"
+            data-testid="briefing-error"
+            className="panel mt-6 border-bad/50 bg-bad/[0.05] p-4 text-ui text-bad"
+          >
             {errorMessage}
           </div>
         )}
@@ -271,7 +309,7 @@ export function TopicTestBriefingView({
           <section
             aria-label="Active assessment conflict"
             data-testid="attempt-active-gate"
-            className="panel mt-8 border-warn p-6"
+            className="panel mt-8 border-warn/50 bg-warn/[0.04] p-6"
           >
             <h2 className="text-body font-medium text-ink">
               Another test is already in progress
@@ -317,7 +355,7 @@ export function TopicTestBriefingView({
                     disabled={abandonBusy}
                     onClick={() => void handleConfirmAbandonActive()}
                     data-testid="gate-abandon-confirm"
-                    className="btn-secondary text-bad"
+                    className="btn-secondary border border-bad/50 text-bad"
                   >
                     {abandonBusy ? 'Abandoning…' : 'Confirm abandon attempt'}
                   </button>
@@ -341,7 +379,7 @@ export function TopicTestBriefingView({
           <section
             aria-label="Active Tutor reply gate"
             data-testid="tutor-active-gate"
-            className="panel mt-8 border-warn p-6"
+            className="panel mt-8 border-warn/50 bg-warn/[0.04] p-6"
           >
             <h2 className="text-body font-medium text-ink">
               A Tutor reply is currently in progress
@@ -410,7 +448,7 @@ export function TopicTestBriefingView({
           <section
             aria-label="Ready to start"
             data-testid="gate-ready-panel"
-            className="panel mt-8 border-ok p-6"
+            className="panel mt-8 border-ok/45 bg-ok/[0.04] p-6"
           >
             <h2 className="text-body font-medium text-ink">Tutor reply finished</h2>
             <p className="mt-2 text-ui text-ink-muted">
@@ -457,7 +495,7 @@ export function TopicTestBriefingView({
       <section
         aria-labelledby="past-attempts-heading"
         data-testid="briefing-history-section"
-        className="mt-14 border-t border-line pt-10"
+        className="mt-14 max-w-3xl border-t border-line pt-10"
       >
         <h2 id="past-attempts-heading" className="text-title text-ink">
           Past attempts
@@ -478,15 +516,37 @@ export function TopicTestBriefingView({
                 data-testid={`history-attempt-${item.attemptId}`}
                 className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div>
-                  <p className="text-ui font-medium text-ink">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 tabular-nums">
+                    {item.accuracyPct !== null && item.correctCount !== null ? (
+                      <>
+                        <span
+                          className={`text-body font-semibold ${getAccuracyColor(
+                            item.accuracyPct
+                          )}`}
+                        >
+                          {formatAccuracyPct(item.accuracyPct)}
+                        </span>
+                        <span className="text-ui text-ink-muted">
+                          ({item.correctCount} / {item.questionCount} correct)
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-body font-semibold text-ink">
+                        {item.answeredCount} / {item.questionCount} answered
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-note text-ink-faint">
                     Submitted {formatTimestamp(item.submittedAt || item.startedAt)}
-                  </p>
-                  <p className="mt-0.5 text-note text-ink-faint tabular-nums">
-                    {item.answeredCount} / {item.questionCount} answered
+                    {item.answeredCount < item.questionCount && (
+                      <span className="ml-2 text-warn tabular-nums">
+                        · {item.questionCount - item.answeredCount} unanswered
+                      </span>
+                    )}
                   </p>
                 </div>
-                <Link href={item.resultsUrl} className="btn-quiet">
+                <Link href={item.resultsUrl} className="btn-quiet shrink-0">
                   View results
                 </Link>
               </li>

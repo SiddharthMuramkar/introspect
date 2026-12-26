@@ -5,13 +5,19 @@ import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import {
   AlertCircle,
   AlertTriangle,
+  Check,
   CheckCircle2,
   Copy,
+  FileCode2,
   FileDiff,
+  FileJson,
+  FileText,
   Info,
   MessageSquare,
   Play,
   RotateCcw,
+  ShieldAlert,
+  Wrench,
 } from 'lucide-react';
 import type {
   ConfigDiagnostic,
@@ -21,11 +27,14 @@ import type {
 } from '@/lib/contracts';
 import { sanitizeForA2uiDataModel } from '@/lib/a2ui/client-surface-utils';
 import {
+  getFileKindMeta,
+  highlightCodeLine,
   InlineText,
   isRecord,
   makeSubmissionId,
   resolveStatePath,
   resolveTextProp,
+  SEVERITY_META,
   Sources,
   TutorNote,
   useDataModelSlice,
@@ -46,6 +55,51 @@ const FORMAT_BADGES: Record<string, string> = {
   markdown: 'Markdown',
   yaml: 'YAML',
 };
+
+const SEVERITY_PRIORITY: Record<'info' | 'warning' | 'error', number> = {
+  info: 1,
+  warning: 2,
+  error: 3,
+};
+
+const LANGUAGE_LABELS: Record<'json' | 'markdown' | 'typescript', string> = {
+  json: 'JSON',
+  markdown: 'Markdown',
+  typescript: 'TypeScript',
+};
+
+function getFileKindIcon(
+  format: string,
+  filePath?: string
+): { Icon: typeof FileText; colorClass: string } {
+  const key = format.trim().toLowerCase();
+  if (key === 'settings_json' || key === 'hooks_json') {
+    return { Icon: ShieldAlert, colorClass: 'text-role-hook' };
+  }
+  if (key === 'mcp_json' || key === 'tool_schema_json') {
+    return { Icon: Wrench, colorClass: 'text-role-tool' };
+  }
+  if (key === 'claude_json') {
+    return { Icon: FileJson, colorClass: 'text-role-human' };
+  }
+  if (key === 'rules_md') {
+    return { Icon: FileText, colorClass: 'text-role-user' };
+  }
+  if (key === 'review_md') {
+    return { Icon: FileText, colorClass: 'text-role-policy' };
+  }
+  if (key === 'claude_md') {
+    return { Icon: FileText, colorClass: 'text-role-agent' };
+  }
+  const lowerPath = (filePath ?? '').toLowerCase();
+  if (lowerPath.endsWith('.json') || key === 'json') {
+    return { Icon: FileJson, colorClass: 'text-role-tool' };
+  }
+  if (lowerPath.endsWith('.ts') || lowerPath.endsWith('.tsx') || lowerPath.endsWith('.js')) {
+    return { Icon: FileCode2, colorClass: 'text-role-user' };
+  }
+  return { Icon: FileText, colorClass: 'text-role-agent' };
+}
 
 interface NormalizedInspectorTab {
   id: string;
@@ -291,14 +345,21 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   const configFormat = typeof props.configFormat === 'string' ? props.configFormat : 'json';
 
   const [copied, setCopied] = useState(false);
+  const [copyAnnouncement, setCopyAnnouncement] = useState('');
   const [validating, setValidating] = useState(false);
   const [rpcError, setRpcError] = useState<string | null>(null);
   const [showDiff, setShowDiff] = useState(false);
   const [focusedLine, setFocusedLine] = useState<number | null>(null);
+  const [editorOverflowX, setEditorOverflowX] = useState(false);
+  const [editorScrolledRightEnd, setEditorScrolledRightEnd] = useState(false);
 
   const cachedSessionIdRef = useRef<string>('');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
+  const backdropRef = useRef<HTMLPreElement | null>(null);
+  const diffSectionRef = useRef<HTMLElement | null>(null);
+  const diffJustOpenedRef = useRef(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const prevActiveTabIdRef = useRef<string>('');
   const editorScrollMapRef = useRef<
@@ -414,27 +475,60 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       .filter((d): d is NormalizedDiagnostic => d !== null);
   }, [cfgState?.diagnostics, activeTab?.id, activeTab?.filePath]);
 
-  const activeFileHighlightSet = useMemo(() => {
-    const set = new Set<number>();
-    if (!activeTab) return set;
+  const activeLineSeverityMap = useMemo(() => {
+    const map = new Map<number, 'error' | 'warning' | 'info'>();
+    if (!activeTab) return map;
+    const setSeverity = (line: number, severity: 'error' | 'warning' | 'info') => {
+      const current = map.get(line);
+      if (!current || SEVERITY_PRIORITY[severity] > SEVERITY_PRIORITY[current]) {
+        map.set(line, severity);
+      }
+    };
     const hl = cfgState?.highlightLines;
     if (Array.isArray(hl)) {
       for (const n of hl) {
-        if (typeof n === 'number' && n >= 1) set.add(Math.floor(n));
+        if (typeof n === 'number' && n >= 1) setSeverity(Math.floor(n), 'info');
       }
     } else if (isRecord(hl) && Array.isArray(hl[activeTab.id])) {
       for (const n of hl[activeTab.id] as unknown[]) {
-        if (typeof n === 'number' && n >= 1) set.add(Math.floor(n));
+        if (typeof n === 'number' && n >= 1) setSeverity(Math.floor(n), 'info');
       }
     }
     for (const d of diagnostics) {
-      if (d.fileId === activeTab.id && (d.severity === 'error' || d.severity === 'warning')) {
-        set.add(d.line);
+      if (d.fileId === activeTab.id) {
+        setSeverity(d.line, d.severity);
       }
     }
-    if (focusedLine !== null) set.add(focusedLine);
-    return set;
-  }, [cfgState?.highlightLines, activeTab, diagnostics, focusedLine]);
+    return map;
+  }, [cfgState?.highlightLines, activeTab, diagnostics]);
+
+  const activeFileMeta = useMemo(
+    () => (activeTab ? getFileKindMeta(activeTab.format, activeTab.filePath) : null),
+    [activeTab]
+  );
+
+  const inFrontmatter = useMemo<boolean[]>(() => {
+    const flags = new Array<boolean>(activeLines.length).fill(false);
+    if (activeFileMeta?.language !== 'markdown' || activeLines.length === 0) {
+      return flags;
+    }
+    if (!/^\s*---\s*$/.test(activeLines[0])) {
+      return flags;
+    }
+    const closingIdx = activeLines.findIndex(
+      (line, idx) => idx > 0 && /^\s*---\s*$/.test(line)
+    );
+    const endIdx = closingIdx === -1 ? activeLines.length : closingIdx;
+    for (let i = 1; i < endIdx; i += 1) {
+      flags[i] = true;
+    }
+    return flags;
+  }, [activeLines, activeFileMeta?.language]);
+
+  const activeFileIcon = useMemo(
+    () => (activeTab ? getFileKindIcon(activeTab.format, activeTab.filePath) : null),
+    [activeTab]
+  );
 
   const lastValidation = isRecord(cfgState?.lastValidation)
     ? (cfgState.lastValidation as Record<string, unknown>)
@@ -462,6 +556,19 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   }, [parsedDiff.structured, activeTab]);
   const hasAnyDiff = parsedDiff.structured.length > 0 || Boolean(parsedDiff.rawText);
 
+  const updateEditorOverflow = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el) {
+      setEditorOverflowX(false);
+      setEditorScrolledRightEnd(false);
+      return;
+    }
+    const hasOverflow = el.scrollWidth - el.clientWidth > 2;
+    const atRightEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+    setEditorOverflowX(hasOverflow);
+    setEditorScrolledRightEnd(atRightEnd);
+  }, []);
+
   // Restore editor scroll position across file tab switches, surface updates, and page reloads
   useLayoutEffect(() => {
     const el = textareaRef.current;
@@ -473,11 +580,43 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     prevActiveTabIdRef.current = activeTab.id;
     if (tabChanged || (targetScroll > 0 && el.scrollTop === 0)) {
       el.scrollTop = targetScroll;
+      const clampedScrollTop = el.scrollTop;
       if (gutterRef.current) {
-        gutterRef.current.scrollTop = targetScroll;
+        gutterRef.current.scrollTop = clampedScrollTop;
+      }
+      if (backdropRef.current) {
+        backdropRef.current.scrollTop = clampedScrollTop;
+        backdropRef.current.scrollLeft = el.scrollLeft;
       }
     }
-  }, [surfaceId, activeTab?.id, cfgState]);
+    updateEditorOverflow();
+  }, [surfaceId, activeTab?.id, activeCode, cfgState, updateEditorOverflow]);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    updateEditorOverflow();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => updateEditorOverflow());
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', updateEditorOverflow);
+    return () => window.removeEventListener('resize', updateEditorOverflow);
+  }, [activeTab?.id, updateEditorOverflow]);
+
+  useEffect(() => {
+    if (showDiff && diffJustOpenedRef.current) {
+      diffJustOpenedRef.current = false;
+      diffSectionRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [showDiff]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   // Cache sessionId when provided in dataModel
   useEffect(() => {
@@ -562,17 +701,23 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     if (gutterRef.current) {
       gutterRef.current.scrollTop = el.scrollTop;
     }
+    if (backdropRef.current) {
+      backdropRef.current.scrollTop = el.scrollTop;
+      backdropRef.current.scrollLeft = el.scrollLeft;
+    }
     editorScrollMapRef.current.set(activeTab.id, {
       scrollTop: el.scrollTop,
       selectionStart: el.selectionStart ?? 0,
       selectionEnd: el.selectionEnd ?? 0,
     });
     writeEditorScrollStorage(surfaceId, activeTab.id, el.scrollTop);
+    updateEditorOverflow();
   };
 
   const handleValidateConfig = async () => {
     if (validating || tabs.length === 0) return;
     setRpcError(null);
+    setValidationAnnouncement('');
     setValidating(true);
     try {
       const validateArgs = {
@@ -609,15 +754,20 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       handleSelectTab(diag.fileId);
     }
     setFocusedLine(diag.line);
-    const targetLineHeight = 22;
+    const targetLineHeight = 24;
     const targetScroll = Math.max(0, (diag.line - 3) * targetLineHeight);
     requestAnimationFrame(() => {
-      if (textareaRef.current) {
-        textareaRef.current.scrollTop = targetScroll;
-        textareaRef.current.focus();
-      }
+      const el = textareaRef.current;
+      if (!el) return;
+      el.scrollTop = targetScroll;
+      el.focus({ preventScroll: true });
+      const clampedScrollTop = el.scrollTop;
       if (gutterRef.current) {
-        gutterRef.current.scrollTop = targetScroll;
+        gutterRef.current.scrollTop = clampedScrollTop;
+      }
+      if (backdropRef.current) {
+        backdropRef.current.scrollTop = clampedScrollTop;
+        backdropRef.current.scrollLeft = el.scrollLeft;
       }
     });
   };
@@ -666,12 +816,45 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   };
 
   const handleCopy = async () => {
+    let didCopy = false;
     try {
-      await navigator.clipboard.writeText(activeCode);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(activeCode);
+        didCopy = true;
+      }
     } catch {
-      // Ignore clipboard failures in restricted environments
+      // Fall through to execCommand fallback
+    }
+    if (!didCopy && typeof document !== 'undefined') {
+      const prevFocused =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      try {
+        const temp = document.createElement('textarea');
+        temp.value = activeCode;
+        temp.setAttribute('readonly', '');
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        temp.style.pointerEvents = 'none';
+        document.body.appendChild(temp);
+        temp.select();
+        didCopy = document.execCommand('copy');
+        document.body.removeChild(temp);
+      } catch {
+        didCopy = false;
+      } finally {
+        prevFocused?.focus();
+      }
+    }
+    if (didCopy) {
+      setCopied(true);
+      setCopyAnnouncement(
+        activeTab ? `Copied ${activeTab.filePath} to clipboard.` : 'Copied to clipboard.'
+      );
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        setCopied(false);
+        setCopyAnnouncement('');
+      }, 2000);
     }
   };
 
@@ -687,6 +870,31 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
 
   const errorCount = diagnostics.filter((d) => d.severity === 'error').length;
   const warningCount = diagnostics.filter((d) => d.severity === 'warning').length;
+  const effectiveValidationSummary =
+    validationSummary ??
+    (diagnostics.length > 0
+      ? `${errorCount} ${errorCount === 1 ? 'error' : 'errors'}, ${warningCount} ${warningCount === 1 ? 'warning' : 'warnings'}`
+      : null);
+  const validationStamp =
+    typeof lastValidation?.checkedAt === 'string'
+      ? lastValidation.checkedAt
+      : typeof lastValidation?.validatedAt === 'string'
+        ? lastValidation.validatedAt
+        : '';
+  const diagnosticsSignature = useMemo(
+    () => diagnostics.map((d) => `${d.fileId}:${d.line}:${d.severity}:${d.code}`).join('|'),
+    [diagnostics]
+  );
+  const [validationAnnouncement, setValidationAnnouncement] = useState<string>(
+    () => effectiveValidationSummary ?? ''
+  );
+
+  useEffect(() => {
+    if (validating || rpcError) return;
+    if (effectiveValidationSummary) {
+      setValidationAnnouncement(effectiveValidationSummary);
+    }
+  }, [validating, rpcError, effectiveValidationSummary, validationStamp, diagnosticsSignature]);
 
   return (
     <div
@@ -695,10 +903,29 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       data-surface-id={surfaceId}
       {...(hideHeader ? { role: 'region', 'aria-label': 'Configuration files' } : {})}
     >
+      {/* Persistent polite live regions for validation summaries & copy confirmation */}
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="config-validation-live"
+        className="sr-only"
+      >
+        {validationAnnouncement}
+      </div>
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="config-copy-live"
+        className="sr-only"
+      >
+        {copyAnnouncement}
+      </div>
       {/* Header */}
       {!hideHeader && (
         <div className="min-w-0 max-w-[68ch] break-words">
-          <h3 className="text-lead leading-snug font-medium text-ink">{title}</h3>
+          <h3 className="text-lead leading-snug font-medium text-ink">
+            <InlineText text={title} />
+          </h3>
           {subtitle && (
             <p className="mt-1 text-ui text-ink-muted">
               <InlineText text={subtitle} />
@@ -725,7 +952,13 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               const tabErrors = tabDiags.filter((d) => d.severity === 'error').length;
               const tabWarnings = tabDiags.filter((d) => d.severity === 'warning').length;
               const tabDirty = (fileContents[tab.id] ?? tab.originalContent) !== tab.originalContent;
-              const formatLabel = FORMAT_BADGES[tab.format] ?? tab.format;
+              const tabMeta = getFileKindMeta(tab.format, tab.filePath);
+              const { Icon: TabIcon, colorClass: tabIconColor } = getFileKindIcon(
+                tab.format,
+                tab.filePath
+              );
+              const hasTabDiff =
+                showDiff && activeStructuredDiff?.fileId === tab.id;
               const tabDomId = `${surfaceId}-tab-${tab.id}`;
               const panelDomId = `${surfaceId}-panel-${tab.id}`;
 
@@ -769,30 +1002,53 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                   onKeyDown={handleTabKeyDown}
                   className="tab inline-flex max-w-full min-w-0 items-center gap-2 -outline-offset-2"
                 >
+                  <TabIcon className={`size-3.5 shrink-0 ${tabIconColor}`} aria-hidden="true" />
                   <span className="truncate font-mono text-[0.875rem]">{tab.label}</span>
-                  <span className="tag shrink-0 font-normal text-ink-faint">
-                    {formatLabel}
+                  <span
+                    className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-note leading-none font-medium ${tabMeta.badgeClass}`}
+                  >
+                    {tabMeta.scopeLabel}
                   </span>
-                  {tabErrors > 0 ? (
-                    <span
-                      aria-label={`${tabErrors} errors`}
-                      className="rounded-full bg-bad/20 px-1.5 py-0.5 text-[0.72rem] text-bad tabular-nums"
-                    >
-                      {tabErrors}
-                    </span>
-                  ) : tabWarnings > 0 ? (
-                    <span
-                      aria-label={`${tabWarnings} warnings`}
-                      className="rounded-full bg-warn/20 px-1.5 py-0.5 text-[0.72rem] text-warn tabular-nums"
-                    >
-                      {tabWarnings}
-                    </span>
-                  ) : tabDirty ? (
-                    <span
-                      aria-label="Edited"
-                      className="size-1.5 rounded-full bg-accent"
-                    />
-                  ) : null}
+                  {tabErrors > 0 && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-bad/40 bg-bad/15 px-1.5 py-0.5 text-note leading-none font-semibold text-bad tabular-nums"
+                      >
+                        <span className="size-1.5 rounded-full bg-bad" />
+                        {tabErrors}
+                      </span>
+                      <span className="sr-only">
+                        {`, ${tabErrors} ${tabErrors === 1 ? 'error' : 'errors'}`}
+                      </span>
+                    </>
+                  )}
+                  {tabWarnings > 0 && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-warn/40 bg-warn/15 px-1.5 py-0.5 text-note leading-none font-semibold text-warn tabular-nums"
+                      >
+                        <span className="size-1.5 rounded-full bg-warn" />
+                        {tabWarnings}
+                      </span>
+                      <span className="sr-only">
+                        {`, ${tabWarnings} ${tabWarnings === 1 ? 'warning' : 'warnings'}`}
+                      </span>
+                    </>
+                  )}
+                  {tabErrors === 0 && tabWarnings === 0 && tabDirty && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 shrink-0 rounded-full bg-accent"
+                      />
+                      <span className="sr-only">, edited</span>
+                    </>
+                  )}
+                  {hasTabDiff && (
+                    <span className="sr-only">(reference diff open)</span>
+                  )}
                 </button>
               );
             })}
@@ -805,7 +1061,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
           )}
 
           {/* Editor Toolbar */}
-          {activeTab && (
+          {activeTab && activeFileMeta && activeFileIcon && (
             <div
               role="tabpanel"
               id={`${surfaceId}-panel-${activeTab.id}`}
@@ -814,69 +1070,118 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-3.5 py-2">
                 <div className="flex min-w-0 items-center gap-2">
+                  <activeFileIcon.Icon
+                    className={`size-3.5 shrink-0 ${activeFileIcon.colorClass}`}
+                    aria-hidden="true"
+                  />
                   <span
                     data-testid="config-active-file-path"
                     className="truncate font-mono text-note text-ink"
                   >
                     {activeTab.filePath}
                   </span>
-                  <span className="shrink-0 rounded bg-surface px-1.5 py-0.5 text-[0.75rem] text-ink-faint">
-                    {FORMAT_BADGES[activeTab.format] ?? activeTab.format}
+                  <span
+                    data-testid="config-active-file-language"
+                    className="inline-flex shrink-0 items-center rounded border border-line bg-surface px-1.5 py-0.5 text-note leading-none font-medium text-ink-muted"
+                  >
+                    {LANGUAGE_LABELS[activeFileMeta.language]}
                   </span>
                   {isActiveFileModified && (
                     <span
                       data-testid="config-active-file-edited"
-                      className="shrink-0 text-[0.75rem] text-accent"
+                      className="inline-flex shrink-0 items-center gap-1 rounded border border-accent/35 bg-accent/10 px-1.5 py-0.5 text-note leading-none font-medium text-accent"
                     >
+                      <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
                       Edited
                     </span>
                   )}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-3">
-                  {isActiveFileModified && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <div
+                    role="group"
+                    data-testid="config-editor-legend"
+                    aria-label="Editor gutter legend"
+                    className="flex flex-wrap items-center gap-2.5 text-note text-ink-faint"
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <span aria-hidden="true" className="size-2 rounded-full bg-bad" />
+                      Error
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span aria-hidden="true" className="size-2 rounded-full bg-warn" />
+                      Warning
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span aria-hidden="true" className="size-2 rounded-full bg-accent" />
+                      Focus
+                    </span>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3">
+                    {isActiveFileModified && (
+                      <button
+                        type="button"
+                        onClick={handleResetActiveFile}
+                        data-testid="config-reset-file"
+                        className="btn-quiet inline-flex items-center gap-1 text-note"
+                      >
+                        <RotateCcw className="size-3.5" aria-hidden="true" />
+                        Reset
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={handleResetActiveFile}
-                      data-testid="config-reset-file"
-                      className="btn-quiet inline-flex items-center gap-1 text-note"
+                      onClick={() => void handleCopy()}
+                      data-testid="config-copy-file"
+                      className={`btn-quiet inline-flex items-center gap-1 text-note ${copied ? 'text-ok' : ''}`}
                     >
-                      <RotateCcw className="size-3.5" aria-hidden="true" />
-                      Reset
+                      {copied ? (
+                        <Check className="size-3.5 text-ok" aria-hidden="true" />
+                      ) : (
+                        <Copy className="size-3.5" aria-hidden="true" />
+                      )}
+                      <span>{copied ? 'Copied' : 'Copy'}</span>
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void handleCopy()}
-                    className="btn-quiet inline-flex items-center gap-1 text-note"
-                  >
-                    <Copy className="size-3.5" aria-hidden="true" />
-                    <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
-                  </button>
+                  </div>
                 </div>
               </div>
 
-              {/* Line-numbered Scrollable Code Editor */}
-              <div className="relative flex max-h-80 min-h-52 bg-canvas" data-code-block="true">
+              {/* Line-numbered Scrollable Code Editor with Scroll-Synced Syntax Backdrop */}
+              <div
+                className="relative flex h-72 rounded-b-[inherit] border border-transparent bg-canvas transition-[border-color,box-shadow] focus-within:border-accent/70 focus-within:ring-2 focus-within:ring-inset focus-within:ring-accent"
+                data-code-block="true"
+              >
                 <div
                   ref={gutterRef}
                   aria-hidden="true"
                   data-testid="config-editor-gutter"
-                  className="w-11 shrink-0 select-none overflow-hidden border-r border-line bg-surface py-3 pr-2 text-right font-mono text-[0.8125rem] leading-[1.375rem] text-ink-faint tabular-nums"
+                  className="h-full w-8 shrink-0 select-none overflow-hidden border-r border-line bg-surface py-3 font-mono text-[0.75rem] leading-6 text-ink-faint tabular-nums sm:w-11 sm:text-note sm:leading-6"
                 >
                   {activeLines.map((_, idx) => {
                     const lineNum = idx + 1;
-                    const isHighlighted = activeFileHighlightSet.has(lineNum);
+                    const sev = activeLineSeverityMap.get(lineNum);
+                    const isFocused = focusedLine === lineNum;
+                    const isHighlighted = Boolean(sev) || isFocused;
+                    const sevClass =
+                      sev === 'error'
+                        ? 'bg-bad/25 text-bad font-semibold'
+                        : sev === 'warning'
+                          ? 'bg-warn/25 text-warn font-semibold'
+                          : sev === 'info'
+                            ? 'bg-role-user/25 text-role-user font-semibold'
+                            : isFocused
+                              ? 'bg-accent/15 text-accent font-semibold'
+                              : '';
                     return (
                       <div
                         key={lineNum}
                         data-line={lineNum}
                         data-highlighted={isHighlighted ? 'true' : undefined}
-                        className={
-                          isHighlighted
-                            ? 'bg-warn/20 pr-1 font-semibold text-accent'
-                            : 'pr-1'
-                        }
+                        data-severity={sev}
+                        className={`h-6 pr-1.5 text-right sm:pr-2 ${sevClass} ${
+                          isFocused ? 'ring-1 ring-inset ring-accent' : ''
+                        }`}
                       >
                         {lineNum}
                       </div>
@@ -884,23 +1189,74 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                   })}
                 </div>
 
-                <label htmlFor={`${surfaceId}-editor`} className="sr-only">
-                  Edit {activeTab.filePath}
-                </label>
-                <textarea
-                  ref={textareaRef}
-                  id={`${surfaceId}-editor`}
-                  data-testid="config-inspector-editor"
-                  data-active-file-id={activeTab.id}
-                  spellCheck={false}
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  value={activeCode}
-                  onChange={(e) => handleEditorChange(e.target.value)}
-                  onScroll={handleEditorScroll}
-                  rows={Math.max(10, Math.min(18, activeLines.length + 1))}
-                  className="min-w-0 flex-1 resize-y overflow-auto bg-transparent p-3 font-mono text-[0.875rem] leading-[1.375rem] whitespace-pre text-ink outline-none focus-visible:outline-none"
-                />
+                <div className="relative h-full min-w-0 flex-1 overflow-hidden">
+                  <pre
+                    ref={backdropRef}
+                    aria-hidden="true"
+                    data-testid="config-editor-backdrop"
+                    style={{ tabSize: 2 }}
+                    className="pointer-events-none absolute inset-0 m-0 h-full overflow-hidden bg-transparent py-3 font-mono text-[0.75rem] leading-6 whitespace-pre text-ink sm:text-note sm:leading-6"
+                  >
+                    <div className="min-w-full w-max">
+                      {activeLines.map((line, idx) => {
+                        const lineNum = idx + 1;
+                        const sev = activeLineSeverityMap.get(lineNum);
+                        const isFocused = focusedLine === lineNum;
+                        const rowTint =
+                          sev === 'error'
+                            ? 'bg-bad/[0.11]'
+                            : sev === 'warning'
+                              ? 'bg-warn/[0.10]'
+                              : sev === 'info'
+                                ? 'bg-role-user/[0.09]'
+                                : isFocused
+                                  ? 'bg-accent/[0.09]'
+                                  : '';
+                        return (
+                          <div key={lineNum} className={`h-6 px-2 sm:px-3 ${rowTint}`}>
+                            {highlightCodeLine(line, activeFileMeta.language, inFrontmatter[idx])}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </pre>
+
+                  <label htmlFor={`${surfaceId}-editor`} className="sr-only">
+                    Edit {activeTab.filePath}
+                  </label>
+                  <textarea
+                    ref={textareaRef}
+                    id={`${surfaceId}-editor`}
+                    data-testid="config-inspector-editor"
+                    data-active-file-id={activeTab.id}
+                    spellCheck={false}
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    wrap="off"
+                    value={activeCode}
+                    onChange={(e) => handleEditorChange(e.target.value)}
+                    onScroll={handleEditorScroll}
+                    style={{ tabSize: 2 }}
+                    className="relative z-10 block h-full w-full resize-none overflow-auto border-0 bg-transparent px-2 py-3 font-mono text-[0.75rem] leading-6 whitespace-pre text-transparent caret-ink selection:bg-accent/25 -outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 sm:px-3 sm:text-note sm:leading-6"
+                  />
+
+                  {editorOverflowX && !editorScrolledRightEnd && (
+                    <>
+                      <div
+                        aria-hidden="true"
+                        data-testid="config-editor-overflow-fade"
+                        className="pointer-events-none absolute inset-y-0 right-0 z-20 w-8 bg-gradient-to-l from-canvas via-canvas/75 to-transparent sm:w-6"
+                      />
+                      <span
+                        aria-hidden="true"
+                        data-testid="config-editor-scroll-hint"
+                        className="pointer-events-none absolute right-2 bottom-2 z-20 inline-flex items-center rounded-md border border-line bg-surface/90 px-1.5 py-0.5 text-[0.6875rem] leading-none font-medium text-ink-muted shadow-sm backdrop-blur-xs sm:hidden"
+                      >
+                        Scroll →
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -922,7 +1278,13 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               <button
                 type="button"
                 aria-expanded={showDiff}
-                onClick={() => setShowDiff((prev) => !prev)}
+                onClick={() => {
+                  setShowDiff((prev) => {
+                    const next = !prev;
+                    if (next) diffJustOpenedRef.current = true;
+                    return next;
+                  });
+                }}
                 data-testid="config-inspector-diff-toggle"
                 className="btn-quiet inline-flex items-center gap-2"
               >
@@ -958,9 +1320,17 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         <section
           aria-label="Configuration validation results"
           data-testid="config-inspector-diagnostics"
-          className="panel divide-y divide-line"
+          className="panel overflow-hidden divide-y divide-line"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 ${
+              validationValid === true && warningCount === 0
+                ? 'bg-ok/[0.06]'
+                : errorCount > 0
+                  ? 'bg-bad/[0.06]'
+                  : 'bg-warn/[0.06]'
+            }`}
+          >
             <div className="flex items-center gap-2 text-ui">
               {validationValid === true && warningCount === 0 ? (
                 <CheckCircle2 className="size-4 shrink-0 text-ok" aria-hidden="true" />
@@ -983,57 +1353,87 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                   `${errorCount} ${errorCount === 1 ? 'error' : 'errors'}, ${warningCount} ${warningCount === 1 ? 'warning' : 'warnings'}`}
               </span>
             </div>
+            {(errorCount > 0 || warningCount > 0) && (
+              <div className="flex items-center gap-1.5 text-note tabular-nums">
+                {errorCount > 0 && (
+                  <span className={`inline-flex items-center rounded border px-1.5 py-0.5 leading-none font-semibold ${SEVERITY_META.error.badgeClass}`}>
+                    {errorCount} {errorCount === 1 ? 'error' : 'errors'}
+                  </span>
+                )}
+                {warningCount > 0 && (
+                  <span className={`inline-flex items-center rounded border px-1.5 py-0.5 leading-none font-semibold ${SEVERITY_META.warning.badgeClass}`}>
+                    {warningCount} {warningCount === 1 ? 'warning' : 'warnings'}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           {diagnostics.length > 0 && (
             <ul className="divide-y divide-line">
-              {diagnostics.map((diag, idx) => (
-                <li
-                  key={`${diag.fileId}-${diag.line}-${diag.code}-${idx}`}
-                  data-testid={`config-diagnostic-${idx}`}
-                  data-code={diag.code}
-                  data-severity={diag.severity}
-                  data-line={diag.line}
-                  className="flex flex-col gap-2 px-4 py-3 text-ui sm:flex-row sm:items-start sm:justify-between"
-                >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {diag.severity === 'error' ? (
-                        <AlertCircle className="size-4 shrink-0 text-bad" aria-hidden="true" />
-                      ) : diag.severity === 'warning' ? (
-                        <AlertTriangle className="size-4 shrink-0 text-warn" aria-hidden="true" />
-                      ) : (
-                        <Info className="size-4 shrink-0 text-accent" aria-hidden="true" />
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleJumpToDiagnostic(diag)}
-                        className="font-mono text-note break-all text-accent underline-offset-2 hover:underline"
-                      >
-                        {diag.filePath}:{diag.line}
-                      </button>
-                    </div>
-                    <p className="text-ui break-words text-ink">
-                      <InlineText text={diag.message} />
-                    </p>
-                    {diag.suggestion && (
-                      <p className="text-note break-words text-ink-muted">
-                        <InlineText text={diag.suggestion} />
-                      </p>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={callbacks.isTutorStreaming}
-                    onClick={() => handleAskTutor(diag)}
-                    data-testid={`ask-tutor-diagnostic-${idx}`}
-                    className="btn-quiet shrink-0 self-start text-note text-accent"
+              {diagnostics.map((diag, idx) => {
+                const sevMeta = SEVERITY_META[diag.severity];
+                return (
+                  <li
+                    key={`${diag.fileId}-${diag.line}-${diag.code}-${idx}`}
+                    data-testid={`config-diagnostic-${idx}`}
+                    data-code={diag.code}
+                    data-severity={diag.severity}
+                    data-line={diag.line}
+                    className={`flex flex-col gap-2.5 border-l-[3px] px-4 py-3 text-ui sm:flex-row sm:items-start sm:justify-between ${sevMeta.borderClass}`}
                   >
-                    Ask Tutor
-                  </button>
-                </li>
-              ))}
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-note leading-none font-semibold ${sevMeta.badgeClass}`}
+                        >
+                          {diag.severity === 'error' ? (
+                            <AlertCircle className="size-3 shrink-0" aria-hidden="true" />
+                          ) : diag.severity === 'warning' ? (
+                            <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <Info className="size-3 shrink-0" aria-hidden="true" />
+                          )}
+                          {sevMeta.label}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleJumpToDiagnostic(diag)}
+                          className="inline-flex max-w-full items-center gap-1.5 rounded border border-code-line bg-code-bg px-2 py-0.5 font-mono text-note text-code-ink transition-colors hover:border-accent/50 hover:text-accent"
+                        >
+                          <span className="truncate">{diag.filePath}</span>
+                          <span aria-hidden="true" className="text-ink-faint">
+                            ·
+                          </span>
+                          <span className="shrink-0 font-semibold tabular-nums">
+                            Line {diag.line}
+                          </span>
+                        </button>
+                      </div>
+                      <p className="text-ui break-words text-ink">
+                        <InlineText text={diag.message} />
+                      </p>
+                      {diag.suggestion && (
+                        <div className="rounded-md border border-ok/25 bg-ok/[0.06] px-2.5 py-1.5 text-note break-words text-ink-muted">
+                          <span className="font-semibold text-ok">How to fix:</span>{' '}
+                          <InlineText text={diag.suggestion} />
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={callbacks.isTutorStreaming}
+                      onClick={() => handleAskTutor(diag)}
+                      data-testid={`ask-tutor-diagnostic-${idx}`}
+                      className="btn-quiet inline-flex shrink-0 items-center gap-1.5 self-start text-note text-accent"
+                    >
+                      <MessageSquare className="size-3.5" aria-hidden="true" />
+                      Ask Tutor
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
@@ -1042,24 +1442,41 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       {/* Toggleable Reference Diff Panel */}
       {showDiff && hasAnyDiff && (
         <section
+          ref={diffSectionRef}
           aria-label="Reference diff"
           data-testid="config-inspector-reference-diff"
           className="panel overflow-hidden"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-4 py-2.5 text-note">
-            <span className="font-medium text-ink">
-              Reference diff
-              {activeStructuredDiff ? ` · ${activeStructuredDiff.filePath}` : ''}
-            </span>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <FileDiff className="size-4 shrink-0 text-accent" aria-hidden="true" />
+              <span className="font-medium text-ink">Reference diff</span>
+              {(activeStructuredDiff?.filePath ?? activeTab?.filePath) && (
+                <code className="truncate rounded border border-code-line bg-code-bg px-1.5 py-0.5 font-mono text-[0.78rem] text-code-ink">
+                  {activeStructuredDiff?.filePath ?? activeTab?.filePath}
+                </code>
+              )}
+              {activeStructuredDiff && activeTab && activeStructuredDiff.fileId !== activeTab.id && (
+                <span className="text-[0.75rem] text-ink-faint">
+                  (no reference diff for {activeTab.label})
+                </span>
+              )}
+            </div>
             {activeStructuredDiff && (
-              <span className="tabular-nums text-ink-faint">
+              <span className="shrink-0 tabular-nums text-ink-faint">
                 {activeStructuredDiff.hasChanges ? (
-                  <>
-                    <span className="text-ok">+{activeStructuredDiff.addedCount}</span>{' '}
-                    <span className="text-bad">-{activeStructuredDiff.removedCount}</span>
-                  </>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="rounded border border-ok/35 bg-ok/12 px-1.5 py-0.5 text-note leading-none font-semibold text-ok">
+                      +{activeStructuredDiff.addedCount}
+                    </span>
+                    <span className="rounded border border-bad/40 bg-bad/12 px-1.5 py-0.5 text-note leading-none font-semibold text-bad">
+                      -{activeStructuredDiff.removedCount}
+                    </span>
+                  </span>
                 ) : (
-                  <span className="text-ok">Matches reference</span>
+                  <span className="rounded border border-ok/35 bg-ok/12 px-1.5 py-0.5 text-note leading-none font-semibold text-ok">
+                    Matches reference
+                  </span>
                 )}
               </span>
             )}
@@ -1068,40 +1485,61 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
           {activeStructuredDiff && activeStructuredDiff.hunks.length > 0 ? (
             <div
               data-code-block="true"
-              className="max-h-72 overflow-auto bg-canvas py-2 font-mono text-[0.8125rem] leading-6"
+              className="max-h-72 overflow-auto bg-canvas py-2 font-mono text-note leading-6"
             >
-              {activeStructuredDiff.hunks.map((hunk, i) => (
-                <div
-                  key={i}
-                  data-diff-type={hunk.type}
-                  className={`flex gap-3 px-3 whitespace-pre ${
-                    hunk.type === 'added'
-                      ? 'bg-ok/10 text-ok'
-                      : hunk.type === 'removed'
-                        ? 'bg-bad/10 text-bad'
-                        : 'text-ink-muted'
-                  }`}
-                >
-                  <span className="w-6 shrink-0 select-none text-right text-ink-faint tabular-nums">
-                    {hunk.oldLineNumber ?? ''}
-                  </span>
-                  <span className="w-6 shrink-0 select-none text-right text-ink-faint tabular-nums">
-                    {hunk.newLineNumber ?? ''}
-                  </span>
-                  <span className="w-3 shrink-0 select-none">
-                    {hunk.type === 'added' ? '+' : hunk.type === 'removed' ? '-' : ' '}
-                  </span>
-                  <span className="min-w-0 flex-1">{hunk.line}</span>
-                </div>
-              ))}
+              <div className="min-w-full w-max">
+                {activeStructuredDiff.hunks.map((hunk, i) => (
+                  <div
+                    key={i}
+                    data-diff-type={hunk.type}
+                    className={`flex gap-3 px-3 whitespace-pre ${
+                      hunk.type === 'added'
+                        ? 'bg-ok/[0.09] text-ok'
+                        : hunk.type === 'removed'
+                          ? 'bg-bad/[0.09] text-bad'
+                          : 'text-ink-muted'
+                    }`}
+                  >
+                    <span className="w-6 shrink-0 select-none text-right text-ink-faint tabular-nums">
+                      {hunk.oldLineNumber ?? ''}
+                    </span>
+                    <span className="w-6 shrink-0 select-none text-right text-ink-faint tabular-nums">
+                      {hunk.newLineNumber ?? ''}
+                    </span>
+                    <span className="w-3 shrink-0 select-none font-semibold">
+                      {hunk.type === 'added' ? '+' : hunk.type === 'removed' ? '-' : ' '}
+                    </span>
+                    <span className="min-w-0 flex-1">{hunk.line}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : parsedDiff.rawText ? (
-            <pre
+            <div
               data-code-block="true"
-              className="max-h-64 overflow-auto bg-canvas p-4 font-mono text-[0.8125rem] leading-6 text-ink-muted"
+              className="max-h-64 overflow-auto bg-canvas py-2 font-mono text-note leading-6"
             >
-              <code>{parsedDiff.rawText}</code>
-            </pre>
+              <div className="min-w-full w-max">
+                {parsedDiff.rawText.split('\n').map((line, i) => {
+                  const isAdded = line.startsWith('+') && !line.startsWith('+++');
+                  const isRemoved = line.startsWith('-') && !line.startsWith('---');
+                  return (
+                    <div
+                      key={i}
+                      className={`px-4 whitespace-pre ${
+                        isAdded
+                          ? 'bg-ok/[0.09] text-ok'
+                          : isRemoved
+                            ? 'bg-bad/[0.09] text-bad'
+                            : 'text-ink-muted'
+                      }`}
+                    >
+                      {line || ' '}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           ) : null}
         </section>
       )}
@@ -1118,7 +1556,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
           maxLength={2000}
           value={notes}
           onChange={(e) => handleNotesChange(e.target.value)}
-          placeholder="Notes on precedence, matchers, or scope…"
+          placeholder="Notes on what to fix or remember…"
           className="field mt-2 block min-h-16 w-full resize-y"
         />
       </div>

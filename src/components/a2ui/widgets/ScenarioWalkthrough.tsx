@@ -2,7 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
-import { CheckCircle2, MessageSquare, RotateCcw, ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react';
+import {
+  CheckCircle2,
+  MessageSquare,
+  RotateCcw,
+  Scale,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldQuestion,
+} from 'lucide-react';
 import type { RpcResponse, ScenarioCommitResult, ScenarioRiskLevel } from '@/lib/contracts';
 import { computeRemainingStageRange } from '@/lib/a2ui/scenario-walkthrough';
 import {
@@ -11,6 +19,7 @@ import {
   makeSubmissionId,
   resolveStatePath,
   resolveTextProp,
+  RISK_META,
   Sources,
   TutorNote,
   useDataModelSlice,
@@ -98,25 +107,10 @@ function parseWalkthroughStage(raw: unknown, idx: number): WalkthroughStageView 
   };
 }
 
-const RISK_STYLES: Record<
-  ScenarioRiskLevel,
-  { label: string; badgeClass: string; Icon: typeof ShieldCheck }
-> = {
-  low: {
-    label: 'Low risk',
-    badgeClass: 'border-ok/40 bg-ok/10 text-ok',
-    Icon: ShieldCheck,
-  },
-  medium: {
-    label: 'Medium risk',
-    badgeClass: 'border-warn/40 bg-warn/10 text-warn',
-    Icon: ShieldQuestion,
-  },
-  high: {
-    label: 'High risk',
-    badgeClass: 'border-bad/40 bg-bad/10 text-bad',
-    Icon: ShieldAlert,
-  },
+const RISK_ICONS: Record<ScenarioRiskLevel, typeof ShieldCheck> = {
+  low: ShieldCheck,
+  medium: ShieldQuestion,
+  high: ShieldAlert,
 };
 
 export function buildScenarioDiscussTradeoffsPrompt(params: {
@@ -151,8 +145,12 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
   const [submitting, setSubmitting] = useState(false);
   const [rpcError, setRpcError] = useState<string | null>(null);
   const [lastCommittedKey, setLastCommittedKey] = useState<string | null>(null);
+  const [statusAnnouncement, setStatusAnnouncement] = useState('');
   const cachedSessionIdRef = useRef<string>('');
   const submittingRef = useRef(false);
+  const latestOutcomeRef = useRef<HTMLElement | null>(null);
+  const completionHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const committedHereRef = useRef(false);
 
   useEffect(() => {
     if (typeof swState?.sessionId === 'string' && swState.sessionId) {
@@ -273,6 +271,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
   const handleCommit = async () => {
     if (!currentStage || !selectedChoiceId || submittingRef.current || submitting || completed) return;
     submittingRef.current = true;
+    committedHereRef.current = true;
     setRpcError(null);
     setSubmitting(true);
     const stageId = currentStage.stageId;
@@ -338,6 +337,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       setLastCommittedKey(`${stageId}:${choiceId}`);
       context.dataContext.dataModel.set(`${statePath}/selectedChoiceId`, null);
     } catch (err) {
+      committedHereRef.current = false;
       setRpcError(err instanceof Error ? err.message : 'Failed to commit scenario choice');
     } finally {
       submittingRef.current = false;
@@ -473,6 +473,113 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       ? `Decision ${decisionNumber} of ${history.length + remainingRange.max}`
       : `Decision ${decisionNumber} of ${history.length + remainingRange.min}–${history.length + remainingRange.max}`;
 
+  const totalDots = Math.min(
+    8,
+    completed ? Math.max(1, history.length) : Math.max(1, history.length + remainingRange.max)
+  );
+
+  const riskTally = useMemo(() => {
+    let low = 0;
+    let medium = 0;
+    let high = 0;
+    for (const entry of history) {
+      if (entry.riskLevel === 'low') low += 1;
+      else if (entry.riskLevel === 'medium') medium += 1;
+      else if (entry.riskLevel === 'high') high += 1;
+    }
+    return { low, medium, high, total: low + medium + high };
+  }, [history]);
+
+  const latestOutcome = history.length > 0 ? history[history.length - 1] : null;
+  const prevCommitMetaRef = useRef({ historyLen: history.length, completed });
+
+  useEffect(() => {
+    const prev = prevCommitMetaRef.current;
+    const historyGrew = history.length > prev.historyLen;
+    const justCompleted = completed && !prev.completed;
+    const wasReset = prev.historyLen > 0 && history.length === 0 && !completed;
+    prevCommitMetaRef.current = { historyLen: history.length, completed };
+
+    if (wasReset) {
+      committedHereRef.current = false;
+      setStatusAnnouncement('Scenario walkthrough reset.');
+      return;
+    }
+
+    if (historyGrew || justCompleted) {
+      const latest = history[history.length - 1];
+      const parts: string[] = [];
+      if (latest) {
+        const riskLabel = latest.riskLevel ? RISK_META[latest.riskLevel].label : '';
+        parts.push(
+          `${latest.stageTitle}: ${latest.choiceLabel}.${riskLabel ? ` ${riskLabel}.` : ''}${latest.consequence ? ` ${latest.consequence}` : ''}`
+        );
+      }
+      if (completed) {
+        const tallyParts: string[] = [];
+        if (riskTally.low > 0) tallyParts.push(`${riskTally.low} low-risk`);
+        if (riskTally.medium > 0) tallyParts.push(`${riskTally.medium} moderate-risk`);
+        if (riskTally.high > 0) tallyParts.push(`${riskTally.high} high-risk`);
+        const tallyText = tallyParts.length > 0 ? ` (${tallyParts.join(', ')})` : '';
+        parts.push(
+          `Scenario walkthrough complete after ${history.length} ${history.length === 1 ? 'decision' : 'decisions'}${tallyText}.`
+        );
+      }
+      if (parts.length > 0) {
+        setStatusAnnouncement(parts.join(' '));
+      }
+
+      if (committedHereRef.current) {
+        committedHereRef.current = false;
+        if (completed) {
+          completionHeadingRef.current?.focus();
+        } else {
+          latestOutcomeRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+        }
+      }
+    }
+  }, [history, completed, riskTally]);
+
+  const CompletionHeadingTag = hideHeader ? 'h3' : 'h4';
+
+  const progressCluster = (
+    <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex items-center gap-1.5" aria-hidden="true">
+        {Array.from({ length: totalDots }).map((_, dotIdx) => {
+          const isDone = dotIdx < history.length;
+          const isActive = !completed && dotIdx === history.length;
+          const doneRisk = isDone ? history[dotIdx]?.riskLevel : undefined;
+          const dotColor = isDone
+            ? doneRisk === 'high'
+              ? 'bg-bad'
+              : doneRisk === 'medium'
+                ? 'bg-warn'
+                : 'bg-ok'
+            : isActive
+              ? 'bg-accent ring-2 ring-accent/30'
+              : 'bg-line';
+          return (
+            <span
+              key={dotIdx}
+              className={`size-2 rounded-full transition-colors ${dotColor}`}
+            />
+          );
+        })}
+      </div>
+      <span
+        data-testid="scenario-stage-progress"
+        className={`tag shrink-0 gap-1.5 ${
+          completed
+            ? 'border-ok/40 bg-ok/12 text-ok'
+            : 'border-accent/35 bg-accent/12 text-accent'
+        }`}
+      >
+        {completed && <CheckCircle2 className="size-3.5" aria-hidden="true" />}
+        {progressLabel}
+      </span>
+    </div>
+  );
+
   return (
     <div
       className="min-w-0 space-y-5"
@@ -484,14 +591,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     >
       {/* Header */}
       {hideHeader ? (
-        <div className="flex items-center">
-          <span
-            data-testid="scenario-stage-progress"
-            className="tag shrink-0 bg-surface"
-          >
-            {progressLabel}
-          </span>
-        </div>
+        <div className="flex items-center">{progressCluster}</div>
       ) : (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 max-w-[68ch] break-words">
@@ -504,17 +604,83 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
               </p>
             )}
           </div>
-          <span
-            data-testid="scenario-stage-progress"
-            className="tag shrink-0 bg-surface"
-          >
-            {progressLabel}
-          </span>
+          {progressCluster}
         </div>
       )}
 
+      {/* Persistent live region announcing committed decision outcomes & completion */}
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="scenario-status-live"
+        className="sr-only"
+      >
+        {statusAnnouncement}
+      </div>
+
       {/* Calm Tutor Feedback (patched via allowlisted patch_widget fields) */}
       <TutorNote state={swState} />
+
+      {/* Immediate Latest Decision Outcome directly above active stage */}
+      {latestOutcome && !completed && (() => {
+        const riskMeta = latestOutcome.riskLevel ? RISK_META[latestOutcome.riskLevel] : null;
+        const RiskIcon = latestOutcome.riskLevel ? RISK_ICONS[latestOutcome.riskLevel] : null;
+        const borderTone =
+          latestOutcome.riskLevel === 'high'
+            ? 'border-bad/40 bg-bad/[0.06]'
+            : latestOutcome.riskLevel === 'medium'
+              ? 'border-warn/40 bg-warn/[0.06]'
+              : latestOutcome.riskLevel === 'low'
+                ? 'border-ok/40 bg-ok/[0.06]'
+                : 'border-accent/35 bg-surface';
+        return (
+          <section
+            ref={latestOutcomeRef}
+            aria-label="Latest decision outcome"
+            data-testid="scenario-latest-outcome"
+            className={`min-w-0 space-y-2 rounded-xl border p-4 text-ui ${borderTone}`}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="text-note font-semibold tracking-wide text-accent uppercase">
+                  Latest decision outcome
+                </p>
+                <p className="text-note font-medium text-ink-faint">
+                  <InlineText text={latestOutcome.stageTitle} />
+                </p>
+                <p className="text-ui leading-snug font-semibold break-words text-ink">
+                  <InlineText text={latestOutcome.choiceLabel} />
+                </p>
+              </div>
+              {riskMeta && RiskIcon && (
+                <span
+                  data-testid="scenario-latest-risk-badge"
+                  data-risk-level={latestOutcome.riskLevel}
+                  className={`tag shrink-0 gap-1 ${riskMeta.badgeClass}`}
+                >
+                  <RiskIcon className="size-3.5" aria-hidden="true" />
+                  {riskMeta.label}
+                </span>
+              )}
+            </div>
+            <p className="text-ui break-words text-ink">
+              <InlineText text={latestOutcome.consequence} />
+            </p>
+            {latestOutcome.tradeoffNote && (
+              <div
+                data-testid="scenario-latest-tradeoff-note"
+                className="rounded-md border border-warn/30 bg-warn/[0.07] px-3 py-1.5 text-note break-words text-ink-muted"
+              >
+                <span className="inline-flex items-center gap-1 font-semibold text-warn">
+                  <Scale className="size-3.5 shrink-0" aria-hidden="true" />
+                  Trade-off:
+                </span>{' '}
+                <InlineText text={latestOutcome.tradeoffNote} />
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {/* Active Branching Decision */}
       {currentStage && !completed && (
@@ -523,14 +689,19 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           data-testid="scenario-active-stage"
           className="panel min-w-0 space-y-4 p-4 sm:p-5"
         >
-          <div className="space-y-2">
-            <p className="text-note font-medium text-accent">
+          <div className="space-y-2.5">
+            <p className="text-note font-semibold text-accent">
               <InlineText text={currentStage.title} />
             </p>
             {currentStage.contextNote && (
-              <p className="border-l-2 border-line pl-3 text-note text-ink-muted">
-                <InlineText text={currentStage.contextNote} />
-              </p>
+              <div className="rounded-lg border border-role-user/30 bg-role-user/[0.06] px-3.5 py-2.5">
+                <p className="text-note font-semibold tracking-wide text-role-user uppercase">
+                  Situation
+                </p>
+                <p className="mt-1 text-note break-words text-ink-muted">
+                  <InlineText text={currentStage.contextNote} />
+                </p>
+              </div>
             )}
             <p className="text-body break-words text-ink">
               <InlineText text={currentStage.prompt} />
@@ -542,31 +713,47 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             aria-label={currentStage.title}
             className="grid gap-2.5"
           >
-            {currentStage.choices.map((choice) => (
-              <label
-                key={choice.choiceId}
-                data-testid={`scenario-choice-${choice.choiceId}`}
-                className="choice"
-              >
-                <input
-                  type="radio"
-                  name={`${surfaceId}-${currentStage.stageId}`}
-                  value={choice.choiceId}
-                  checked={selectedChoiceId === choice.choiceId}
-                  onChange={() => handleSelectChoice(choice.choiceId)}
-                />
-                <span className="min-w-0 flex-1 space-y-0.5 break-words">
-                  <span className="block text-ui font-medium text-ink">
-                    <InlineText text={choice.label} />
+            {currentStage.choices.map((choice, cIdx) => {
+              const isSelected = selectedChoiceId === choice.choiceId;
+              const letter = String.fromCharCode(65 + cIdx);
+              return (
+                <label
+                  key={choice.choiceId}
+                  data-testid={`scenario-choice-${choice.choiceId}`}
+                  className={`choice transition-colors ${
+                    isSelected ? '' : 'hover:border-accent/45'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name={`${surfaceId}-${currentStage.stageId}`}
+                    value={choice.choiceId}
+                    checked={isSelected}
+                    onChange={() => handleSelectChoice(choice.choiceId)}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md border text-note font-semibold transition-colors ${
+                      isSelected
+                        ? 'border-accent/60 bg-accent/20 text-accent'
+                        : 'border-line bg-raised text-ink-faint'
+                    }`}
+                  >
+                    {letter}
                   </span>
-                  {choice.summary && (
-                    <span className="block text-note text-ink-muted">
-                      <InlineText text={choice.summary} />
+                  <span className="min-w-0 flex-1 space-y-0.5 break-words">
+                    <span className="block text-ui font-semibold text-ink">
+                      <InlineText text={choice.label} />
                     </span>
-                  )}
-                </span>
-              </label>
-            ))}
+                    {choice.summary && (
+                      <span className="block text-note text-ink-muted">
+                        <InlineText text={choice.summary} />
+                      </span>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
           </div>
 
           <div className="action-row pt-1">
@@ -612,15 +799,42 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         <section
           aria-label="Scenario walkthrough complete"
           data-testid="scenario-completed-banner"
-          className="panel flex flex-wrap items-center justify-between gap-4 border-ok/40 p-5"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-ok/40 bg-ok/[0.07] p-5"
         >
           <div className="flex min-w-0 items-start gap-3">
             <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-ok" aria-hidden="true" />
-            <div className="min-w-0 space-y-1">
-              <p className="text-ui font-medium text-ink">Scenario walkthrough complete</p>
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <CompletionHeadingTag
+                  ref={completionHeadingRef}
+                  tabIndex={-1}
+                  className="rounded-sm text-ui font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  Scenario walkthrough complete
+                </CompletionHeadingTag>
+                {riskTally.total > 0 && (
+                  <span className="inline-flex flex-wrap items-center gap-1.5 text-note tabular-nums">
+                    {riskTally.low > 0 && (
+                      <span className={`rounded border px-1.5 py-0.5 text-[0.75rem] font-medium ${RISK_META.low.badgeClass}`}>
+                        {riskTally.low} low-risk
+                      </span>
+                    )}
+                    {riskTally.medium > 0 && (
+                      <span className={`rounded border px-1.5 py-0.5 text-[0.75rem] font-medium ${RISK_META.medium.badgeClass}`}>
+                        {riskTally.medium} moderate-risk
+                      </span>
+                    )}
+                    {riskTally.high > 0 && (
+                      <span className={`rounded border px-1.5 py-0.5 text-[0.75rem] font-medium ${RISK_META.high.badgeClass}`}>
+                        {riskTally.high} high-risk
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
               <p className="text-note text-ink-muted">
-                Review your decision timeline below, start over to compare another path, or unpack
-                the trade-offs with your Tutor.
+                Review your decision timeline below, choose Start over to explore alternate paths,
+                or unpack the trade-offs with your Tutor.
               </p>
             </div>
           </div>
@@ -651,76 +865,124 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
 
       {rpcError && <WidgetError detail={rpcError}>Could not commit your choice.</WidgetError>}
 
-      {/* Ordered Committed Decision Timeline */}
+      {/* Ordered Connected Decision Timeline */}
       {history.length > 0 && (
-        <section aria-label="Decision timeline" className="space-y-2">
-          <p className="text-note font-medium text-ink-faint">Committed decision timeline</p>
+        <section aria-label="Decision timeline" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-note font-medium text-ink-faint">Committed decision timeline</p>
+            <div
+              role="group"
+              data-testid="scenario-risk-legend"
+              aria-label="Risk level legend"
+              className="flex flex-wrap items-center gap-3 text-note text-ink-faint"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className="size-2 rounded-full bg-ok" />
+                {RISK_META.low.label}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className="size-2 rounded-full bg-warn" />
+                {RISK_META.medium.label}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className="size-2 rounded-full bg-bad" />
+                {RISK_META.high.label}
+              </span>
+            </div>
+          </div>
           <ol
             data-testid="scenario-decision-history"
-            className="panel divide-y divide-line"
+            className={`relative space-y-3 pl-7 ${
+              history.length > 1
+                ? 'before:absolute before:top-6 before:bottom-6 before:left-[0.75rem] before:w-px before:bg-line'
+                : ''
+            }`}
           >
             {history.map((entry, idx) => {
-              const riskMeta = entry.riskLevel ? RISK_STYLES[entry.riskLevel] : null;
-              const RiskIcon = riskMeta?.Icon;
+              const riskMeta = entry.riskLevel ? RISK_META[entry.riskLevel] : null;
+              const RiskIcon = entry.riskLevel ? RISK_ICONS[entry.riskLevel] : null;
+              const isLatest = idx === history.length - 1;
               return (
                 <li
                   key={`${entry.stageId}-${entry.choiceId}-${idx}`}
                   data-testid={`scenario-history-entry-${idx}`}
-                  className="space-y-2 p-4 text-ui"
+                  className="relative"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="text-note text-ink-faint">
-                        {idx + 1}. <InlineText text={entry.stageTitle} />
-                      </span>
-                      <p className="font-medium break-words text-ink">
-                        <InlineText text={entry.choiceLabel} />
-                      </p>
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-4 -left-7 flex size-6 items-center justify-center rounded-full text-[0.75rem] font-semibold tabular-nums ring-4 ring-canvas ${
+                      riskMeta ? riskMeta.className : 'bg-accent text-canvas'
+                    }`}
+                  >
+                    {idx + 1}
+                  </span>
+
+                  <div
+                    className={`space-y-2.5 rounded-xl border bg-surface p-4 text-ui ${
+                      isLatest ? 'border-accent/40' : 'border-line'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-note font-medium text-ink-faint">
+                          <InlineText text={entry.stageTitle} />
+                        </p>
+                        <p className="text-body leading-snug font-semibold break-words text-ink">
+                          <InlineText text={entry.choiceLabel} />
+                        </p>
+                      </div>
+                      {riskMeta && RiskIcon && (
+                        <span
+                          data-testid={`scenario-risk-badge-${idx}`}
+                          data-risk-level={entry.riskLevel}
+                          className={`tag shrink-0 gap-1 ${riskMeta.badgeClass}`}
+                        >
+                          <RiskIcon className="size-3.5" aria-hidden="true" />
+                          {riskMeta.label}
+                        </span>
+                      )}
                     </div>
-                    {riskMeta && RiskIcon && (
-                      <span
-                        data-testid={`scenario-risk-badge-${idx}`}
-                        data-risk-level={entry.riskLevel}
-                        className={`tag shrink-0 gap-1 ${riskMeta.badgeClass}`}
+
+                    {entry.contextNote && (
+                      <div
+                        data-testid={`scenario-history-context-${idx}`}
+                        className="rounded-r-md border-l-2 border-role-user/50 bg-role-user/[0.05] px-3 py-1.5 text-note break-words text-ink-muted"
                       >
-                        <RiskIcon className="size-3.5" aria-hidden="true" />
-                        {riskMeta.label}
-                      </span>
+                        <span className="font-semibold text-role-user">Situation:</span>{' '}
+                        <InlineText text={entry.contextNote} />
+                      </div>
                     )}
-                  </div>
 
-                  {entry.contextNote && (
-                    <p
-                      data-testid={`scenario-history-context-${idx}`}
-                      className="border-l-2 border-line pl-3 text-note break-words text-ink-faint"
-                    >
-                      <InlineText text={entry.contextNote} />
+                    <p className="break-words text-ink">
+                      <InlineText text={entry.consequence} />
                     </p>
-                  )}
 
-                  <p className="break-words text-ink-muted">
-                    <InlineText text={entry.consequence} />
-                  </p>
+                    {entry.tradeoffNote && (
+                      <div
+                        data-testid={`scenario-tradeoff-note-${idx}`}
+                        className="rounded-md border border-warn/30 bg-warn/[0.07] px-3 py-2 text-note break-words text-ink-muted"
+                      >
+                        <p className="inline-flex items-center gap-1.5 font-semibold text-warn">
+                          <Scale className="size-3.5 shrink-0" aria-hidden="true" />
+                          Trade-off
+                        </p>
+                        <p className="mt-1">
+                          <InlineText text={entry.tradeoffNote} />
+                        </p>
+                      </div>
+                    )}
 
-                  {entry.tradeoffNote && (
-                    <p
-                      data-testid={`scenario-tradeoff-note-${idx}`}
-                      className="border-l-2 border-line pl-3 text-note break-words text-ink-muted"
-                    >
-                      <span className="font-medium text-ink">Trade-off:</span>{' '}
-                      <InlineText text={entry.tradeoffNote} />
-                    </p>
-                  )}
-
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      disabled={callbacks.isTutorStreaming}
-                      onClick={() => handleDiscussTradeoffs(entry)}
-                      className="btn-quiet text-note text-accent"
-                    >
-                      Ask Tutor about this decision
-                    </button>
+                    <div className="pt-0.5">
+                      <button
+                        type="button"
+                        disabled={callbacks.isTutorStreaming}
+                        onClick={() => handleDiscussTradeoffs(entry)}
+                        className="btn-quiet inline-flex items-center gap-1.5 text-note text-accent"
+                      >
+                        <MessageSquare className="size-3.5" aria-hidden="true" />
+                        Ask Tutor about this decision
+                      </button>
+                    </div>
                   </div>
                 </li>
               );

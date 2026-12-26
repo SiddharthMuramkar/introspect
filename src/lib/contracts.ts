@@ -334,7 +334,17 @@ export interface SimulationMachineTraceEntry {
   fromState: string;
   event: string;
   toState: string;
-  outcome: 'allow' | 'deny' | 'normalize' | 'escalate' | 'retry' | 'compact' | 'complete' | 'violation';
+  outcome:
+    | 'allow'
+    | 'deny'
+    | 'normalize'
+    | 'escalate'
+    | 'retry'
+    | 'tool_error'
+    | 'over_budget'
+    | 'compact'
+    | 'complete'
+    | 'violation';
   summary: string;
   detail: string;
   passed: boolean;

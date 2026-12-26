@@ -3,12 +3,15 @@
 import React, { useMemo } from 'react';
 import type { CitationRecord } from '@/lib/contracts';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import { tokenizeInline, type InlineToken } from '@/lib/text/inline-tokens';
 import { SOURCE_CARD_ID } from './SourceCard';
 
 export interface CitationTextProps {
   text: string;
   citations: CitationRecord[];
   onOpenCitation: (index: number, pill: HTMLElement) => void;
+  /** Compact 15px scale for Tutor & Debrief sidebar threads so replies match user bubble scale. */
+  compact?: boolean;
 }
 
 type BlockNode =
@@ -118,101 +121,150 @@ function parseBlocks(raw: string): BlockNode[] {
 
 /**
  * Renders inline untrusted text safely as React children:
- * - Supports `inline code`, **bold**, and server-verified [n] citation pills ONLY.
+ * - Supports `inline code`, **bold**, *italic*, balanced prose "quoted phrases", and server-verified [n] citation pills ONLY.
  * - Markdown links [label](url) render strictly as plain untrusted text (never clickable <a> tags).
  * - Raw HTML tags (<script>, <img>, etc.) and bare URLs render strictly as escaped literal text.
  */
-function renderInlineUntrusted(
-  text: string,
+function renderInlineTokens(
+  tokens: InlineToken[],
   verifiedCitationsByIndex: Map<number, CitationRecord>,
   onOpenCitation: (index: number, pill: HTMLElement) => void,
   keyPrefix: string
 ): React.ReactNode[] {
-  // Neutralize markdown links [label](url) to plain untrusted label text before tokenization
-  const neutralized = text.replace(/\[([^\]]+)\]\(\s*[^)\s][^)]*\)/g, '$1');
-
-  const nodes: React.ReactNode[] = [];
-  // Match inline code (`...`), bounded bold (**...**) or italic (*...*) that may wrap inline code spans
-  // (including `*` inside backticks) while preserving un-backticked globs/math/wildcards, or citation handle ([12])
-  const tokenRegex =
-    /(`[^`]+`|(?<![/*A-Za-z0-9])\*\*(?:`[^`]+`|[^\s*/`)\]}])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`]))?\*\*(?![/*A-Za-z0-9])|(?<![/*A-Za-z0-9.])\*(?:`[^`]+`|[^\s*/`)\]}.,;:"'!?])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`(\[{]))?\*(?![/*A-Za-z0-9])|\[(\d{1,3})\])/g;
-  let lastIdx = 0;
-  let match: RegExpExecArray | null;
-  let partIdx = 0;
-
-  while ((match = tokenRegex.exec(neutralized)) !== null) {
-    if (match.index > lastIdx) {
-      nodes.push(neutralized.slice(lastIdx, match.index));
-    }
-    const token = match[0];
-    const citNumStr = match[2];
-
-    if (token.startsWith('`') && token.endsWith('`') && token.length >= 2) {
-      nodes.push(<code key={`${keyPrefix}-c-${partIdx}`}>{token.slice(1, -1)}</code>);
-    } else if (token.startsWith('**') && token.endsWith('**') && token.length >= 5) {
-      nodes.push(
-        <strong key={`${keyPrefix}-b-${partIdx}`}>
-          {renderInlineUntrusted(
-            token.slice(2, -2),
-            verifiedCitationsByIndex,
-            onOpenCitation,
-            `${keyPrefix}-bi-${partIdx}`
-          )}
-        </strong>
-      );
-    } else if (
-      token.startsWith('*') &&
-      token.endsWith('*') &&
-      !token.startsWith('**') &&
-      token.length >= 3
-    ) {
-      nodes.push(
-        <em key={`${keyPrefix}-i-${partIdx}`}>
-          {renderInlineUntrusted(
-            token.slice(1, -1),
-            verifiedCitationsByIndex,
-            onOpenCitation,
-            `${keyPrefix}-em-${partIdx}`
-          )}
-        </em>
-      );
-    } else if (citNumStr) {
-      const citIndex = Number(citNumStr);
-      const cit = verifiedCitationsByIndex.get(citIndex);
-      if (cit) {
-        nodes.push(
-          <button
-            key={`${keyPrefix}-cit-${partIdx}`}
-            type="button"
-            className="citation-pill"
-            popoverTarget={SOURCE_CARD_ID}
-            data-citation-index={citIndex}
-            aria-label={`Source ${citIndex}: ${cit.docTitle}`}
-            onClick={(e) => onOpenCitation(citIndex, e.currentTarget)}
-          >
-            {citIndex}
-          </button>
+  return tokens.map((token, partIdx) => {
+    switch (token.kind) {
+      case 'text':
+        return token.value;
+      case 'code':
+        return <code key={`${keyPrefix}-c-${partIdx}`}>{token.value}</code>;
+      case 'bold':
+        return (
+          <strong key={`${keyPrefix}-b-${partIdx}`}>
+            {renderInlineTokens(
+              token.children,
+              verifiedCitationsByIndex,
+              onOpenCitation,
+              `${keyPrefix}-bi-${partIdx}`
+            )}
+          </strong>
         );
-      } else {
+      case 'italic':
+        return (
+          <em key={`${keyPrefix}-i-${partIdx}`}>
+            {renderInlineTokens(
+              token.children,
+              verifiedCitationsByIndex,
+              onOpenCitation,
+              `${keyPrefix}-em-${partIdx}`
+            )}
+          </em>
+        );
+      case 'quote':
+        return (
+          <span key={`${keyPrefix}-q-${partIdx}`} className="prose-quote">
+            &quot;
+            {renderInlineTokens(
+              token.children,
+              verifiedCitationsByIndex,
+              onOpenCitation,
+              `${keyPrefix}-qi-${partIdx}`
+            )}
+            &quot;
+          </span>
+        );
+      case 'link':
+        // Defensive fallback: links are neutralized by tokenizeInline(linkMode: 'neutralize').
+        return (
+          <React.Fragment key={`${keyPrefix}-l-${partIdx}`}>
+            {renderInlineTokens(
+              token.children,
+              verifiedCitationsByIndex,
+              onOpenCitation,
+              `${keyPrefix}-li-${partIdx}`
+            )}
+          </React.Fragment>
+        );
+      case 'citation': {
+        const cit = verifiedCitationsByIndex.get(token.index);
+        if (cit) {
+          return (
+            <button
+              key={`${keyPrefix}-cit-${partIdx}`}
+              type="button"
+              className="citation-pill"
+              popoverTarget={SOURCE_CARD_ID}
+              data-citation-index={token.index}
+              aria-label={`Source ${token.index}: ${cit.docTitle}`}
+              onClick={(e) => onOpenCitation(token.index, e.currentTarget)}
+            >
+              {token.index}
+            </button>
+          );
+        }
         // Unverified citation number renders as inert plain text
-        nodes.push(token);
+        return token.raw;
       }
-    } else {
-      nodes.push(token);
     }
-
-    lastIdx = match.index + token.length;
-    partIdx += 1;
-  }
-
-  if (lastIdx < neutralized.length) {
-    nodes.push(neutralized.slice(lastIdx));
-  }
-
-  return nodes;
+  });
 }
 
-export function CitationText({ text, citations, onOpenCitation }: CitationTextProps) {
+type TokenizedBlockNode =
+  | { kind: 'code'; content: string }
+  | { kind: 'heading'; level: number; tokens: InlineToken[] }
+  | { kind: 'blockquote'; tokens: InlineToken[] }
+  | { kind: 'ul'; items: InlineToken[][] }
+  | { kind: 'ol'; items: InlineToken[][] }
+  | { kind: 'p'; tokens: InlineToken[] };
+
+function tokenizeUntrustedInline(text: string): InlineToken[] {
+  return tokenizeInline(text, {
+    quoteMode: 'prose',
+    linkMode: 'neutralize',
+    citations: true,
+  });
+}
+
+function tokenizeBlocks(raw: string): TokenizedBlockNode[] {
+  return parseBlocks(raw).map((block): TokenizedBlockNode => {
+    switch (block.kind) {
+      case 'code':
+        return block;
+      case 'heading':
+        return {
+          kind: 'heading',
+          level: block.level,
+          tokens: tokenizeUntrustedInline(block.content),
+        };
+      case 'blockquote':
+        return {
+          kind: 'blockquote',
+          tokens: tokenizeUntrustedInline(block.content),
+        };
+      case 'ul':
+        return {
+          kind: 'ul',
+          items: block.items.map(tokenizeUntrustedInline),
+        };
+      case 'ol':
+        return {
+          kind: 'ol',
+          items: block.items.map(tokenizeUntrustedInline),
+        };
+      case 'p':
+        return {
+          kind: 'p',
+          tokens: tokenizeUntrustedInline(block.content),
+        };
+    }
+  });
+}
+
+function CitationTextImpl({
+  text,
+  citations,
+  onOpenCitation,
+  compact = false,
+}: CitationTextProps) {
   const verifiedCitationsByIndex = useMemo(() => {
     const map = new Map<number, CitationRecord>();
     for (const c of citations) {
@@ -223,11 +275,11 @@ export function CitationText({ text, citations, onOpenCitation }: CitationTextPr
     return map;
   }, [citations]);
 
-  const blocks = useMemo(() => parseBlocks(text), [text]);
+  const tokenizedBlocks = useMemo(() => tokenizeBlocks(text), [text]);
 
-  return (
-    <div className="prose-tutor">
-      {blocks.map((block, idx) => {
+  const renderedBlocks = useMemo(
+    () =>
+      tokenizedBlocks.map((block, idx) => {
         const key = `blk-${idx}`;
         if (block.kind === 'code') {
           return (
@@ -237,8 +289,8 @@ export function CitationText({ text, citations, onOpenCitation }: CitationTextPr
           );
         }
         if (block.kind === 'heading') {
-          const children = renderInlineUntrusted(
-            block.content,
+          const children = renderInlineTokens(
+            block.tokens,
             verifiedCitationsByIndex,
             onOpenCitation,
             key
@@ -249,17 +301,17 @@ export function CitationText({ text, citations, onOpenCitation }: CitationTextPr
         if (block.kind === 'blockquote') {
           return (
             <blockquote key={key}>
-              {renderInlineUntrusted(block.content, verifiedCitationsByIndex, onOpenCitation, key)}
+              {renderInlineTokens(block.tokens, verifiedCitationsByIndex, onOpenCitation, key)}
             </blockquote>
           );
         }
         if (block.kind === 'ul') {
           return (
             <ul key={key}>
-              {block.items.map((item, j) => (
+              {block.items.map((itemTokens, j) => (
                 <li key={`${key}-li-${j}`}>
-                  {renderInlineUntrusted(
-                    item,
+                  {renderInlineTokens(
+                    itemTokens,
                     verifiedCitationsByIndex,
                     onOpenCitation,
                     `${key}-li-${j}`
@@ -272,10 +324,10 @@ export function CitationText({ text, citations, onOpenCitation }: CitationTextPr
         if (block.kind === 'ol') {
           return (
             <ol key={key}>
-              {block.items.map((item, j) => (
+              {block.items.map((itemTokens, j) => (
                 <li key={`${key}-oli-${j}`}>
-                  {renderInlineUntrusted(
-                    item,
+                  {renderInlineTokens(
+                    itemTokens,
                     verifiedCitationsByIndex,
                     onOpenCitation,
                     `${key}-oli-${j}`
@@ -287,10 +339,18 @@ export function CitationText({ text, citations, onOpenCitation }: CitationTextPr
         }
         return (
           <p key={key}>
-            {renderInlineUntrusted(block.content, verifiedCitationsByIndex, onOpenCitation, key)}
+            {renderInlineTokens(block.tokens, verifiedCitationsByIndex, onOpenCitation, key)}
           </p>
         );
-      })}
+      }),
+    [tokenizedBlocks, verifiedCitationsByIndex, onOpenCitation]
+  );
+
+  return (
+    <div className={compact ? 'prose-tutor prose-tutor-compact' : 'prose-tutor'}>
+      {renderedBlocks}
     </div>
   );
 }
+
+export const CitationText = React.memo(CitationTextImpl);

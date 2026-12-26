@@ -1,8 +1,17 @@
 'use client';
 
-import type React from 'react';
+import { useMemo, type ReactNode, type RefObject } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, X } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  X,
+} from 'lucide-react';
 import type {
   ConceptCheckGradingResult,
   LessonNextStepDTO,
@@ -11,7 +20,11 @@ import type {
   StepWidgetLoadErrorDTO,
 } from '@/lib/contracts';
 import { DynamicA2uiSurface } from '@/components/a2ui/DynamicA2uiSurface';
-import { InlineText } from '@/components/a2ui/widgets/shared';
+import {
+  InlineText,
+  useWidgetCallbacks,
+  WidgetCallbacksContext,
+} from '@/components/a2ui/widgets/shared';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -108,7 +121,7 @@ export interface LessonQuizNavButtonsProps {
   onGoToStep: (beatIndex: number) => void;
   onFinishQuiz: () => void;
   /** Optional mobile-only control (e.g., Ask the Tutor) placed inside the same persistent bottom bar. */
-  mobileSlot?: React.ReactNode;
+  mobileSlot?: ReactNode;
 }
 
 export function LessonQuizNavButtons({
@@ -133,9 +146,10 @@ export function LessonQuizNavButtons({
           disabled={busy}
           onClick={() => onSelectQuestion(safeIndex - 1)}
           data-testid="quiz-prev-button"
-          className="btn-quiet"
+          className="btn-quiet gap-1.5"
         >
-          Previous question
+          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span>Previous question</span>
         </button>
       ) : (
         <button
@@ -143,9 +157,10 @@ export function LessonQuizNavButtons({
           disabled={busy}
           onClick={() => onGoToStep(Math.max(0, totalBeats - 1))}
           data-testid="quiz-back-to-step-button"
-          className="btn-quiet"
+          className="btn-quiet gap-1.5"
         >
-          Back to Step {totalBeats}
+          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span>Back to Step {totalBeats}</span>
         </button>
       )}
 
@@ -159,9 +174,10 @@ export function LessonQuizNavButtons({
               disabled={busy}
               onClick={() => onSelectQuestion(safeIndex + 1)}
               data-testid="quiz-next-button"
-              className="btn-primary"
+              className="btn-primary gap-1.5"
             >
-              Next question
+              <span>Next question</span>
+              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
             </button>
           ) : allGraded ? (
             <button
@@ -169,9 +185,10 @@ export function LessonQuizNavButtons({
               disabled={busy}
               onClick={onFinishQuiz}
               data-testid="quiz-finish-button"
-              className="btn-primary"
+              className="btn-primary gap-1.5"
             >
-              Finish quiz
+              <span>Finish quiz</span>
+              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
             </button>
           ) : (
             <button
@@ -181,9 +198,10 @@ export function LessonQuizNavButtons({
                 onSelectQuestion(firstUnansweredIndex >= 0 ? firstUnansweredIndex : 0)
               }
               data-testid="quiz-next-button"
-              className="btn-primary"
+              className="btn-primary gap-1.5"
             >
-              Answer remaining question
+              <span>Answer remaining question</span>
+              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
             </button>
           ))}
       </div>
@@ -199,12 +217,12 @@ export interface LessonQuizPanelProps {
   busy: boolean;
   widgetErrors: StepWidgetLoadErrorDTO[];
   faultedSurfaceIds: Record<string, boolean>;
-  headingRef?: React.RefObject<HTMLHeadingElement | null>;
+  headingRef?: RefObject<HTMLHeadingElement | null>;
   onSelectQuestion: (questionIndex: number) => void;
   onGoToStep: (beatIndex: number) => void;
   onRetryLoad: () => void;
   onContinueInChat: () => void;
-  renderConflictBanner: (surfaceId: string) => React.ReactNode;
+  renderConflictBanner: (surfaceId: string) => ReactNode;
 }
 
 export function LessonQuizPanel({
@@ -222,6 +240,12 @@ export function LessonQuizPanel({
   onContinueInChat,
   renderConflictBanner,
 }: LessonQuizPanelProps) {
+  const parentCallbacks = useWidgetCallbacks();
+  const quizCallbacks = useMemo(
+    () => ({ ...parentCallbacks, isLessonQuiz: true }),
+    [parentCallbacks]
+  );
+
   const {
     safeIndex,
     currentQuestion,
@@ -240,7 +264,7 @@ export function LessonQuizPanel({
       className="flex min-w-0 flex-col gap-6"
     >
       <div className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2
             ref={headingRef}
             tabIndex={-1}
@@ -251,7 +275,7 @@ export function LessonQuizPanel({
           </h2>
           <p
             data-testid="quiz-progress-indicator"
-            className="text-note text-ink-faint tabular-nums"
+            className="tag bg-surface text-ink-muted tabular-nums"
           >
             Question {safeIndex + 1} of {quizQuestions.length}
             {gradedCount > 0 ? ` · ${correctCount} of ${quizQuestions.length} right` : ''}
@@ -267,24 +291,39 @@ export function LessonQuizPanel({
             const g = extractSurfaceGrading(surfaceById.get(q.surfaceId));
             const isCurrent = idx === safeIndex;
             const canJump = Boolean(g) || idx === safeIndex || idx === firstUnansweredIndex;
+            const statusText = g ? (g.isCorrect ? 'Correct' : 'Incorrect') : 'Unanswered';
             const barClass = isCurrent
               ? 'bg-accent'
               : g?.isCorrect
-                ? 'bg-ok/70'
+                ? 'bg-ok/80 group-hover:bg-ok'
                 : g
-                  ? 'bg-warn/70'
-                  : 'bg-line';
+                  ? 'bg-bad/80 group-hover:bg-bad'
+                  : 'bg-[#5a667d] group-hover:bg-[#707e99]';
             return (
               <button
                 key={q.assetId}
                 type="button"
                 disabled={busy || !canJump}
                 aria-current={isCurrent ? 'step' : undefined}
-                aria-label={`Question ${idx + 1} of ${quizQuestions.length}`}
+                aria-label={`Question ${idx + 1} of ${quizQuestions.length}: ${statusText}${isCurrent ? ' (current)' : ''}`}
                 data-testid={`quiz-dot-${idx}`}
                 onClick={() => onSelectQuestion(idx)}
-                className="flex min-w-0 flex-1 items-center py-1.5 disabled:cursor-default"
+                className="group flex min-h-10 min-w-0 flex-1 items-center gap-1.5 py-3 disabled:cursor-default sm:min-h-7 sm:py-1.5"
               >
+                <span className="sr-only">{statusText}</span>
+                <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center">
+                  {g?.isCorrect ? (
+                    <Check className={`h-3 w-3 ${isCurrent ? 'text-accent' : 'text-ok'}`} />
+                  ) : g ? (
+                    <X className={`h-3 w-3 ${isCurrent ? 'text-accent' : 'text-bad'}`} />
+                  ) : (
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                        isCurrent ? 'bg-accent' : 'bg-[#7d8aa3] group-hover:bg-ink-muted'
+                      }`}
+                    />
+                  )}
+                </span>
                 <span className={`block h-1.5 w-full rounded-full transition-colors ${barClass}`} />
               </button>
             );
@@ -317,12 +356,14 @@ export function LessonQuizPanel({
           className="min-w-0"
         >
           {renderConflictBanner(currentSurface.surfaceId)}
-          <DynamicA2uiSurface
-            surface={currentSurface}
-            hideHeader
-            simulateRenderError={Boolean(faultedSurfaceIds[currentSurface.surfaceId])}
-            onContinueInChat={onContinueInChat}
-          />
+          <WidgetCallbacksContext.Provider value={quizCallbacks}>
+            <DynamicA2uiSurface
+              surface={currentSurface}
+              hideHeader
+              simulateRenderError={Boolean(faultedSurfaceIds[currentSurface.surfaceId])}
+              onContinueInChat={onContinueInChat}
+            />
+          </WidgetCallbacksContext.Provider>
         </div>
       ) : (
         <div className="panel p-5 text-ui text-ink-muted">
@@ -333,10 +374,13 @@ export function LessonQuizPanel({
       {currentQuestion && currentGrading && !currentGrading.isCorrect && (
         <div
           data-testid="quiz-missed-step-callout"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-ui"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/30 border-l-2 border-l-warn bg-warn/[0.06] px-4 py-3 text-ui"
         >
-          <p className="min-w-0 text-ink-muted">
-            Need a quick refresher? This question covers Step {currentQuestion.coversBeatIndex + 1}.
+          <p className="inline-flex min-w-0 items-start gap-2 text-ink-muted">
+            <RotateCcw aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+            <span>
+              Need a quick refresher? This question covers Step {currentQuestion.coversBeatIndex + 1}.
+            </span>
           </p>
           <button
             type="button"
@@ -360,7 +404,7 @@ export interface LessonEndScreenProps {
   nextStep: LessonNextStepDTO | null;
   busy: boolean;
   isGuest?: boolean;
-  headingRef?: React.RefObject<HTMLHeadingElement | null>;
+  headingRef?: RefObject<HTMLHeadingElement | null>;
   onGoToStep: (beatIndex: number) => void;
   onRetakeQuiz: () => void;
 }
@@ -412,6 +456,31 @@ export function LessonEndScreen({
       ? effectiveNextStep.title
       : null;
 
+  const scorePct = totalQuestions > 0 ? (correctCount / totalQuestions) * 100 : 100;
+  const scoreTier = scorePct >= 80 ? 'ok' : scorePct >= 65 ? 'accent' : 'bad';
+  const scoreBanner =
+    scoreTier === 'ok'
+      ? {
+          container: 'border-ok/35 border-l-2 border-l-ok bg-ok/[0.06]',
+          eyebrow: 'text-ok',
+          badge: 'border-ok/35 bg-ok/15 text-ok',
+          Icon: CheckCircle2,
+        }
+      : scoreTier === 'accent'
+        ? {
+            container: 'border-accent/35 border-l-2 border-l-accent bg-accent/[0.06]',
+            eyebrow: 'text-accent',
+            badge: 'border-accent/35 bg-accent/15 text-accent',
+            Icon: RotateCcw,
+          }
+        : {
+            container: 'border-bad/40 border-l-2 border-l-bad bg-bad/[0.06]',
+            eyebrow: 'text-bad',
+            badge: 'border-bad/40 bg-bad/15 text-bad',
+            Icon: AlertCircle,
+          };
+  const ScoreIcon = scoreBanner.Icon;
+
   const scoreSummaryText =
     correctCount === totalQuestions
       ? 'Nice work. Everything from this lesson stuck.'
@@ -426,8 +495,20 @@ export function LessonEndScreen({
       className="flex min-w-0 flex-col gap-6"
     >
       <div className="space-y-4">
-        <div className="space-y-2">
-          <p className="text-note font-medium text-ok">Lesson complete</p>
+        <div className={`space-y-2 rounded-xl border px-5 py-4 ${scoreBanner.container}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className={`inline-flex items-center gap-1.5 text-note font-semibold ${scoreBanner.eyebrow}`}>
+              <ScoreIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <span>Lesson complete</span>
+            </p>
+            {totalQuestions > 0 && (
+              <span
+                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-note font-semibold tabular-nums ${scoreBanner.badge}`}
+              >
+                {Math.round(scorePct)}%
+              </span>
+            )}
+          </div>
           <h2
             ref={headingRef}
             tabIndex={-1}
@@ -495,9 +576,10 @@ export function LessonEndScreen({
               disabled={busy}
               onClick={onRetakeQuiz}
               data-testid="lesson-quiz-retake-button"
-              className="btn-quiet"
+              className="btn-quiet gap-1.5"
             >
-              Take the quiz again
+              <RotateCcw aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+              <span>Take the quiz again</span>
             </button>
           </div>
         </div>
@@ -516,12 +598,16 @@ export function LessonEndScreen({
                 data-testid={`end-quiz-item-${meta.questionIndex}`}
                 className="flex flex-col gap-2 py-4"
               >
-                <div className="flex items-start gap-2.5">
+                <div className="flex items-start gap-3">
                   <span
                     aria-hidden="true"
-                    className={`mt-0.5 shrink-0 ${isCorrect ? 'text-ok' : 'text-warn'}`}
+                    className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                      isCorrect
+                        ? 'border-ok/35 bg-ok/15 text-ok'
+                        : 'border-bad/40 bg-bad/15 text-bad'
+                    }`}
                   >
-                    {isCorrect ? <Check className="size-4" /> : <X className="size-4" />}
+                    {isCorrect ? <Check className="size-3.5" /> : <X className="size-3.5" />}
                   </span>
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <p className="text-ui font-medium break-words text-ink">
@@ -530,7 +616,7 @@ export function LessonEndScreen({
                       </span>
                       <InlineText text={prompt || `Question ${meta.questionIndex + 1}`} />
                     </p>
-                    <p className={`text-note font-medium ${isCorrect ? 'text-ok' : 'text-warn'}`}>
+                    <p className={`text-note font-medium ${isCorrect ? 'text-ok' : 'text-bad'}`}>
                       {isCorrect ? 'Correct' : 'Missed'}
                     </p>
                     {!isCorrect && grading?.rationale && (

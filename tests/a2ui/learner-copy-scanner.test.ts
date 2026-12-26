@@ -178,7 +178,7 @@ describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
     ).toContain('deterministic');
 
     const mutatedBlueprintDetails = blueprintSrc.replace(
-      'Late cancellations or no-shows forfeit the non-refundable exam fee.',
+      'Canceling on time starts an automatic refund (7–10 business days); late changes, late cancellations, or no-shows forfeit the exam fee.',
       'Topic Tests and Mock Exams fees are non-refundable.'
     );
     expect(mutatedBlueprintDetails).not.toBe(blueprintSrc);

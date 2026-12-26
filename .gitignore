@@ -8,3 +8,4 @@ node_modules/
 next-env.d.ts
 prototype-results/
 content-private/
+.claude/worktrees/
