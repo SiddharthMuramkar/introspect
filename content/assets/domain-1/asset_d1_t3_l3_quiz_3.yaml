@@ -18,25 +18,26 @@ tutor_notes: >
   All four fields are present, so the learner has to judge quality. Ask which one would send
   the specialist back to the chat log.
 prompt_markdown: >-
-  A furniture store's agent hands over a return with these fields. `customer`: acct_2207,
-  verified. `reason`: "policy". `amount`: $940. `recommended_action`: "Refund in full; photos
-  show a cracked frame." What would help the specialist most?
+  A bike shop's agent hands over a claim with these fields. `customer`: acct_5318, verified.
+  `reason`: "Over the $400 limit for claims without approval". `amount`: $720.
+  `recommended_action`: "Replace the battery. See photos." What would help the specialist
+  most?
 options:
   - option_id: opt_p4j7z2c8
-    label: "Name the rule in `reason`, such as the $500 limit on returns without approval"
+    label: "Say in `recommended_action` what the photos show, and add a link to each of them"
   - option_id: opt_r3m8c4f7
-    label: "Replace `amount` with a range, to give the specialist room to choose"
+    label: "Replace the figure in `amount` with a range, so that there's room to choose"
   - option_id: opt_q9k2b6d5
-    label: "Add a phone number and address to `customer`, to verify the buyer again"
+    label: "Add a phone number and an address to `customer`, to verify the buyer again"
   - option_id: opt_t6n5d9g2
-    label: "Leave `recommended_action` empty, to let the specialist form their own view"
+    label: "Leave `recommended_action` empty, so that the specialist forms their own view"
 server_only:
   correct_option_ids:
     - opt_p4j7z2c8
   per_option_rationales:
     opt_p4j7z2c8: >
-      "Policy" could mean any rule. Naming it tells the specialist what they're being
-      asked to approve, without searching the chat.
+      The specialist can't see the chat, so "see photos" sends them looking. "The case is
+      swollen on one side", with a link, lets them judge the advice right away.
     opt_r3m8c4f7: >
       The specialist needs the real figure to judge the claim. They can still decide on a
       different amount.
@@ -48,7 +49,7 @@ server_only:
       disagree.
   explanation_summary: >
     Each of the four handoff fields has to be specific: a verified customer, the exact rule
-    that stopped the agent, the real amount, and a next step someone can act on.
+    that stopped the agent, the real amount, and a next step with the evidence behind it.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"

@@ -334,7 +334,7 @@ describe('Ticket #63 Slice 1 — Lesson quiz schema, loader/QA validation & Less
       expect(q1.prompt_markdown).toContain('stop_reason: "max_tokens"');
       const q1Correct = q1.options.find((o) => o.option_id === q1.server_only.correct_option_ids[0]);
       expect(q1Correct?.label).toBe(
-        'Drop the cut-off reply, then send the same request again with a higher limit'
+        'Run neither of them, and send the same request again with a higher `max_tokens`'
       );
 
       expect(q2.covers_beat_id).toBe('beat_3_tool_result_feedback');
@@ -345,10 +345,10 @@ describe('Ticket #63 Slice 1 — Lesson quiz schema, loader/QA validation & Less
       );
 
       expect(q3.covers_beat_id).toBe('beat_1_loop_structure');
-      expect(q3.prompt_markdown).toContain('decide which tools to run');
+      expect(q3.prompt_markdown).toContain('decide which tool runs next');
       const q3Correct = q3.options.find((o) => o.option_id === q3.server_only.correct_option_ids[0]);
       expect(q3Correct?.label).toBe(
-        'Send each tool result back to Claude so it chooses the next tool or finishes the reply'
+        'Claude, by reading each result and then asking for a tool or answering'
       );
     }
 

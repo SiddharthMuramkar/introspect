@@ -8,7 +8,7 @@ is_lab: true
 learning_goal: >
   Diagnose and repair four deterministic policy gaps in a multi-tool customer support
   agent: session-scoped prerequisite verification, PostToolUse payload normalization,
-  PreToolUse financial cap denial (including running-total checks against split refunds),
+  PreToolUse financial cap denial (including running-total checks across several calls),
   and structured four-field human escalation handoffs.
 summary: >
   Hands-on Exercise 1 A2UI Lab set at Kestrel Outdoors: customer Devon Alvarez (cust_7319)
@@ -125,16 +125,16 @@ teaching_beats:
         - "Why write dates with the year first?"
 
   - beat_id: beat_3_kestrel_pre_deny
-    title: "Blocking Over-Cap and Split Refunds Deterministically in PreToolUse"
+    title: "Blocking Over-Limit Calls Deterministically in PreToolUse"
     target_concept: >
       Enforcing financial ceilings via PreToolUse hookSpecificOutput permissionDecision:
       'deny' with an actionable permissionDecisionReason, and checking the cumulative
-      running total per order or session so a blocked refund cannot be split into smaller
-      partial payouts under the cap.
+      running total or count (per order, member or session) so that several small calls
+      can't pass a limit that one large call would hit.
     exam_traps:
       - "Using prompt_only or warn-and-allow enforcement on financial ceilings"
       - "Omitting permissionDecisionReason so the agent loops on malformed refund retries"
-      - "Checking only a single call's amount instead of the running total, allowing split refunds past the cap"
+      - "Checking each call by itself instead of the running total, so several small calls go past the limit together"
     check_goal: >
       Learner picks the denial reason that names the limit and sends Claude to the handoff
       tool, and can say what each of the others would lead Claude to do.
@@ -143,11 +143,11 @@ teaching_beats:
     learner:
       title: "When the answer is no"
       explain: |
-        A limit on money needs a hook that stops the call. A reminder in the prompt can be missed, and a warning in a log is written while the money leaves.
+        A limit needs a hook that stops the call. A reminder in the prompt can be missed, and a warning in a log is written while the money leaves.
 
-        When a `PreToolUse` hook returns `permissionDecision: "deny"`, it can add a `permissionDecisionReason`. Claude reads that text and plans its next move from it. With no reason, it may try the same refund again and again.
+        When a `PreToolUse` hook returns `permissionDecision: "deny"`, it can add a `permissionDecisionReason`. Claude plans its next move from that text. With no reason, it may try the same call again and again.
 
-        Here's a risk that the lab's four checks don't cover. If the hook looks at one call at a time, a blocked $680 refund can become two of $340, each under the $500 limit. So have it check the **running total**: what this order has been refunded so far, plus the new amount.
+        Here's a risk that the lab's four checks don't cover. A gym gives each member three guest passes a month, and its agent books them one by one. Seen alone, each booking looks fine. So have the hook check the **running total**: what has been used so far, plus the new request. Limits on money work the same way.
       try_it: "Read the home-audio case below. Four versions of the reason are on offer. Choose the one you'd want Claude to read, and click Check answer."
       opener: "Read each reason as if you were Claude, holding a customer who wants $460 back. What would you do next?"
       starters:

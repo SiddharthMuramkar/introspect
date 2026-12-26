@@ -147,8 +147,8 @@ teaching_beats:
       - "Having subagents dump raw multi-megabyte logs back into the coordinator context window"
       - "Returning bare pass/fail replies without findings or source references"
     check_goal: >
-      Learner selects concise attributed summaries over raw logs or bare pass/fail in
-      Walkthrough Decision 3.
+      Learner selects concise summaries with shared fields and sources over raw output or a
+      bare score in Walkthrough Decision 3.
     asset_ids:
       - asset_d1_t2_l1_delegation_walkthrough
     learner:
@@ -159,8 +159,8 @@ teaching_beats:
         The coordinator then combines the reports into one answer (the exam calls this *synthesis*). It looks for places where specialists disagree and for gaps that nobody covered. If one area is incomplete, it can send a worker back out.
 
         So the format of a report is a design choice, and you make it in the brief. Say what the goal is and what should come back. Before you pick a format, think about two things: what the coordinator has to do with the report, and how much room it has.
-      try_it: "Work on Decision 3 below: decide what each specialist should send back, then click Choose. If you've already made this choice, tell the Tutor what the coordinator could no longer check under each of the other two."
-      opener: "In Decision 3, be the coordinator for a moment. Take each kind of report and try to write the release report from three of them. Where do you get stuck?"
+      try_it: "Work on Decision 3 below: decide what the briefs should ask each specialist to send back, then click Choose. If you've already made this choice, tell the Tutor what the coordinator could no longer check under each of the other two."
+      opener: "In Decision 3, be the coordinator for a moment. Put the three summaries from the trial run side by side and try to say which problem comes first. Where do you get stuck?"
       starters:
         - "How much should one report hold?"
         - "Can the coordinator ask a worker a follow-up question?"

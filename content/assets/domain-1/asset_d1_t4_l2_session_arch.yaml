@@ -13,47 +13,48 @@ source_refs:
     ref_value: "agent-sdk/overview"
     scope_constraint: standard
 tutor_notes: >
-  Two decisions, split over steps 1 and 3. Decision 1: on a shared server, save each person's
-  session_id and pass it to resume; continue opens whichever session ran last. Decision 2:
-  fork Nadia's session so the trainee can ask questions with the full history and add nothing
-  to it. A fork copies the conversation, not files, so the trainee's notes need a file of
-  their own.
+  Two decisions, split over steps 1 and 3. Decision 1: a menu of three sessions needs each
+  session's session_id plus a readable name; pass the chosen ID to resume. continue opens
+  whichever session ran last, whatever was clicked. Decision 2: fork Nadia's session so the
+  trainee can ask questions with the full history and add nothing to it. A fork copies the
+  conversation, not files, so the trainee's notes need a file of their own.
 stages:
   - stage_id: stage_1_multi_user_resume
-    title: "Decision 1: Nadia Comes Back in the Morning"
+    title: "Decision 1: Nadia's Three Cases"
     prompt_markdown: >
-      Northstar Legal has an app built on the Agent SDK, and 12 paralegals use it on one
-      server. Nadia finishes checking a lease and goes home. Others keep working. The
-      lease doesn't change overnight. How should the app bring back her work?
+      Northstar Legal has an app built on the Agent SDK. Nadia, a paralegal, has three saved
+      sessions: a lease, a will and a boundary dispute. Her start screen should list the
+      three, and a click should bring back the conversation she picked. The documents
+      haven't changed. What should the app do?
     context_note: "The app is the only way into these sessions."
     choices:
       - choice_id: choice_continue_latest
-        label: "Call the SDK with `continue: true` when she opens the app, so her last session loads"
-        summary: "No IDs to store."
+        label: "Save the time of her last visit to each case, and call the SDK with `continue: true` on a click"
+        summary: "The list can show the latest case first."
         consequence_markdown: >
-          `continue` opens the latest session in the folder, whoever it belongs to.
-          Nadia could find herself in a colleague's conversation about another client.
-          It suits one person working on their own computer.
-        tradeoff_note: "Simple for one user, and a privacy problem for twelve."
+          The list looks right, but `continue` doesn't know what she clicked. It opens the
+          latest session in the folder, so she lands in the same conversation each time. On a
+          server that several people share, it could even be a colleague's.
+        tradeoff_note: "Suits one person with one conversation, and a menu needs more."
         risk_level: high
         next_stage_id: stage_2_parallel_redlines
       - choice_id: choice_resume_saved_id
-        label: "Save her `session_id` while she works, and pass it to `resume` when she's back"
-        summary: "One ID to store for each piece of work."
+        label: "Save each session's `session_id` with a readable name, and pass the one she clicks to `resume`"
+        summary: "One ID and one name to store for each case."
         consequence_markdown: >
-          Nadia gets her own conversation back, with the clauses she looked up and the
-          results. Nobody else's session gets in the way. A name set with
-          `rename_session()` or `renameSession()` makes it easier to find in a list.
-        tradeoff_note: "A little storage, and each person gets their own work back."
+          She gets the conversation she picked, with the clauses she looked up and the results.
+          A name set with `rename_session()` or `renameSession()` tells her which is which, and
+          the ID opens the right one.
+        tradeoff_note: "A little storage, and each click opens the right case."
         risk_level: low
         next_stage_id: stage_2_parallel_redlines
       - choice_id: choice_paste_notes_blank
-        label: "Start a new session, and put a summary of yesterday's findings in the first message"
-        summary: "A clean start each morning."
+        label: "Save a summary of each case, and start a new session with the summary of the case she clicks"
+        summary: "Each click gives her a clean start."
         consequence_markdown: >
-          The summary keeps the conclusions and loses the clauses and lookups behind
-          them. The lease hasn't changed, so there was no reason to give those up.
-          Save this for when a lot has changed.
+          The summary keeps the conclusions and loses the clauses and lookups behind them. The
+          documents haven't changed, so there was no reason to give those up. Save this for when
+          a lot has changed.
         tradeoff_note: "Works, but throws away details that are still good."
         risk_level: medium
         next_stage_id: stage_2_parallel_redlines

@@ -73,8 +73,8 @@ teaching_beats:
       - "Manually re-concatenating old prose into a brand-new session when native resume applies"
       - "Using continue: true in a multi-user service where it reopens whoever ran last locally"
     check_goal: >
-      Learner picks resuming by Nadia's saved session_id, and explains what continue would
-      open on a server that 12 people share.
+      Learner has the app store each session's session_id with a readable name and pass the
+      chosen one to resume, and explains what continue would open whatever Nadia clicks.
     asset_ids:
       - asset_d1_t4_l2_session_arch
     learner:
@@ -85,8 +85,8 @@ teaching_beats:
         In Claude Code, `/rename <name>` gives a session a name. Later, `claude --resume <session-name>` opens it from the terminal, or you can type `/resume` in Claude Code and pick one.
 
         In the Agent SDK, a session has a `session_id`. You'll find it in the first message (`init`) and in the final result. Pass it to `resume` to reopen that session. `rename_session()` in Python, or `renameSession()` in TypeScript, adds a readable name. There's also `continue`, which opens the latest session in the folder.
-      try_it: "Make Decision 1 below: how should the app bring back Nadia's work? Then stop. Decision 2 belongs to step 3."
-      opener: "For each option in Decision 1, follow what happens from the moment Nadia opens the app. Which conversation does she see, and how did the app find it?"
+      try_it: "Make Decision 1 below: how should the app bring back the case that Nadia picks? Then stop. Decision 2 belongs to step 3."
+      opener: "For each option in Decision 1, follow what happens from the moment Nadia clicks on the will. Which conversation does she see, and how did the app find it?"
       starters:
         - "Where in my code do I read the init message?"
         - "How long are saved sessions kept?"
@@ -104,8 +104,9 @@ teaching_beats:
       - "Blindly resuming a multi-day-old session after heavy edits rewrote target modules"
       - "Assuming resume automatically refreshes live external API records or modified files"
     check_goal: >
-      Learner keeps the finished routing analysis by resuming, and has Claude fetch the
-      two values that changed during lunch.
+      Learner keeps the morning's reading by resuming, has Claude fetch the facts that
+      changed during lunch, and sees that the depot choice resting on them has to be made
+      again.
     asset_ids:
       - asset_d1_t4_l2_session_check
     learner:

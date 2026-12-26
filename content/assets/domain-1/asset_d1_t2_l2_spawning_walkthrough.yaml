@@ -14,62 +14,62 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Two decisions, on steps 1 and 3. Decision 1: a new subagent has a clean context window, so
-  the brief must carry goal, limits, output format, when to stop, and room to follow leads.
-  Decision 2: Oregon and Nevada are independent and can start from one coordinator reply
-  (several Task calls); Arizona needs Nevada's fee, so it starts afterwards with that number
-  in its brief. A lighter model is an option for narrow workers.
+  Two decisions, on steps 1 and 3. Decision 1: the analyst withdrew her 50 kW limit, and the
+  brief still has it. A new subagent has a clean context window, so the brief must carry the
+  goal, the limits as they stand now, the output format, when to stop, and room to follow
+  leads. Decision 2: Oregon and Nevada are independent and can start from one coordinator
+  reply (several Task calls); Arizona needs Nevada's fee, so it starts afterwards with that
+  number in its brief. A lighter model is an option for narrow workers.
 stages:
   - stage_id: stage_1_context_loss
-    title: "Decision 1: Unfiltered Results From a Subagent"
+    title: "Decision 1: Solar Sites in Two States"
     prompt_markdown: >
-      Early in a long session, a Solara Energy analyst tells the coordinator: "Compare the
-      rules for connecting commercial solar in Oregon and Nevada. Leave out home rooftop
-      programs under 50 kW. Give me a table, and stop once both states' filings are
-      covered." An hour later, the coordinator sends `tariff_researcher` this brief:
-      "Compare solar connection rules in Oregon and Nevada." The worker returns mostly
-      home rooftop rules and drifts into unrelated power rebates. How should you fix it?
+      Early in a long session, a Solara Energy analyst says: "Compare the rules for
+      connecting commercial solar in Oregon and Nevada, for sites over 50 kW. Give me a
+      table, and stop once both states' filings are covered." Half an hour later, she adds:
+      "We have buyers for small sites now, so drop the 50 kW limit." The coordinator then
+      sends `state_researcher` this brief: "Compare the rules for commercial solar sites
+      over 50 kW in Oregon and Nevada. Return a table." How should you fix it?
     context_note: "Some state filings link to updated rates that the analyst doesn't know about yet."
     choices:
       - choice_id: choice_enable_inherit_flag
-        label: "Set `inheritParentConversation` on `tariff_researcher`, so it reads the analyst's request itself"
-        summary: "The brief can stay short, and later requests will carry over as well."
+        label: "Set `inheritParentConversation` on `state_researcher`, so it reads both of the analyst's messages"
+        summary: "The brief can stay short, and later changes will carry over as well."
         consequence_markdown: >
-          `AgentDefinition` has no `inheritParentConversation` setting. A new subagent
-          starts with a clean context window on purpose, so it can focus on its brief.
-          The rooftop limit still wouldn't reach it.
-        tradeoff_note: "Relies on a configuration flag that does not exist and leaves the defect unresolved."
+          `AgentDefinition` has no `inheritParentConversation` setting. A new subagent starts
+          with a clean context window on purpose, so it can focus on its brief. It would still
+          work with the old 50 kW limit.
+        tradeoff_note: "Relies on a setting that doesn't exist, so the old limit stays in place."
         risk_level: high
         next_stage_id: stage_2_parallelism
       - choice_id: choice_explicit_payload
-        label: "Rewrite the brief: commercial sites over 50 kW, a table, done after both states, linked rates allowed"
-        summary: "The coordinator pulls the relevant parts out of the analyst's request."
+        label: "Rewrite the brief: commercial sites of any size, a table, done after both states, linked rates allowed"
+        summary: "The coordinator writes down what the analyst wants now."
         consequence_markdown: >
-          The brief now says what the job is, what to leave out, what to return and
-          when to stop, and it lets the worker open a linked rate update if one turns
+          The brief now matches the analyst's latest wishes. It says what the job is, what to
+          return and when to stop, and it lets the worker open a linked rate update if one turns
           up. The worker gets it right without seeing the rest of the session.
-        tradeoff_note: "Keeps context lean, avoids implicit-history assumptions, and preserves specialist adaptability."
+        tradeoff_note: "The coordinator has to keep track of changes, and the worker gets one clear version."
         risk_level: low
         next_stage_id: stage_2_parallelism
       - choice_id: choice_rigid_query_script
-        label: "Replace the brief with three exact searches, and tell the worker not to open linked filings"
-        summary: "The worker can no longer drift into rebates or rooftop programs."
+        label: "Replace the brief with three exact searches for small sites, and tell the worker not to open links"
+        summary: "The worker finds small sites and can't drift into other topics."
         consequence_markdown: >
-          The drifting stops, but so does useful digging. The updated rates sit behind
-          links that the worker isn't allowed to open, so the table comes back out of
-          date. Set limits and a stopping point, and still leave room to follow a
-          lead.
+          Small sites are covered now, but the updated rates sit behind links that the worker
+          isn't allowed to open, so the table comes back out of date. Set limits and a stopping
+          point, and still leave room to follow a lead.
         tradeoff_note: "Predictable, but it can only find what you already knew to search for."
         risk_level: medium
         next_stage_id: stage_2_parallelism
       - choice_id: choice_paste_entire_transcript
-        label: "Paste the whole session into the brief, so the worker has what the coordinator has"
-        summary: "The analyst's exact words reach the worker, so no rule gets lost."
+        label: "Paste the whole session into the brief, so the worker sees each thing that the analyst asked for"
+        summary: "Both of her messages reach the worker, in her own words."
         consequence_markdown: >
-          The rule is in there, buried under an hour of unrelated messages and tool
-          output. That fills the worker's context window and pulls its attention away
-          from the comparison.
-        tradeoff_note: "Curating a concise explicit brief works far better than forwarding raw noise."
+          Both messages are in there, half an hour apart, with lots of unrelated output around
+          them. The worker has to work out which one counts, and it may well follow the first.
+          The rest fills its context window and pulls its attention away from the comparison.
+        tradeoff_note: "The worker gets everything, including the request that no longer holds."
         risk_level: medium
         next_stage_id: stage_2_parallelism
   - stage_id: stage_2_parallelism

@@ -13,60 +13,60 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
     scope_constraint: standard
 tutor_notes: >
-  Two decisions, split over steps 2 and 4. Decision 1: keep each chat's verified status under
-  its own session_id, not in one shared variable or file, and not in a list of serial numbers
-  that any chat can name. Decision 2: a structured handoff needs all four parts: the verified
-  IDs, the policy rule that stopped the agent, the amount and a recommended next step. A
-  transcript can be linked but can't replace a missing part.
+  Two decisions, split over steps 2 and 4. Decision 1: records are already kept per chat
+  under session_id; the flaw is that one passed value stands for two different checks, so
+  the owner check opened the repair. Store each check by name (and what it covered), and let
+  the hook look for the one the tool needs. Decision 2: a structured handoff needs all four
+  parts: the verified IDs, the policy rule that stopped the agent, the amount and a
+  recommended next step. A transcript can be linked but can't replace a missing part.
 stages:
   - stage_id: stage_2_prereq_state
-    title: "Decision 1: Remembering Who Was Verified"
+    title: "Decision 1: What the Record Says"
     prompt_markdown: >
-      Harborline Appliances runs one server program for 200 warranty chats at once. A
-      `PreToolUse` hook must let `ship_replacement` run once that chat's customer has
-      passed `verify_serial_owner`. Where should the program record that a customer
-      passed?
-    context_note: "The check itself, `verify_serial_owner`, already works."
+      Harborline Appliances has two checks. `ship_replacement` needs a passed
+      `verify_serial_owner`. `guide_repair`, which talks a customer through a repair at
+      home, needs a passed `confirm_gas_off`. The program keeps one record for each chat,
+      and it turns to `passed: true` when a check succeeds. A customer proves that she owns
+      her oven. The agent then starts the repair, and nobody has asked about the gas. What
+      should change?
+    context_note: "Each chat's record is stored under its own `session_id`, and that part works."
     choices:
       - choice_id: choice_global_cache
-        label: "In a `serialVerified` variable that the program sets to true after a successful check"
-        summary: "Fast to read, and simple to write."
+        label: "Keep `passed: true`, and have the program set it back to false once a tool has used it"
+        summary: "Each pass is good for one call."
         consequence_markdown: >
-          The program has one `serialVerified`, and all 200 chats read it. Once
-          Customer A passes, the hook lets Customer B through too, with no check at
-          all.
-        tradeoff_note: "Works in a test with one chat, then leaks between customers."
+          The owner check still sets `passed` to true, and the next call uses it up. If that
+          call is `guide_repair`, the repair starts with the gas on, as before.
+        tradeoff_note: "Limits how often a pass is used, and not what it's used for."
         risk_level: high
         next_stage_id: stage_3_escalation_packet
       - choice_id: choice_shared_file
-        label: "In a small `verified` file on the server that the hook opens before each shipment"
-        summary: "It survives a restart of the program."
+        label: "Keep `passed: true`, and have the program set it when both of the checks have succeeded"
+        summary: "No tool runs before everything is checked."
         consequence_markdown: >
-          It does survive a restart, but it has the same flaw as one shared variable.
-          Customer A's check writes the file, and Customer B's call reads it and gets
-          through.
-        tradeoff_note: "The record lasts longer, and so does the leak."
-        risk_level: high
+          The oven is safe now. But a customer with a broken fridge has no gas to turn off, so
+          that check never passes and the replacement never ships.
+        tradeoff_note: "Very safe, and it blocks customers who did all that was asked."
+        risk_level: medium
         next_stage_id: stage_3_escalation_packet
       - choice_id: choice_serial_list
-        label: "In a list of serial numbers that passed, which the hook compares with the shipment"
-        summary: "It ties the record to the product being replaced."
+        label: "Replace `passed` with a count of the checks that have succeeded so far in this chat"
+        summary: "The hook can see how far the customer has got."
         consequence_markdown: >
-          This is closer, but it records the product and not the person. Customer A
-          verifies serial SN-8841. If someone in another chat types SN-8841, it's on
-          the list, and the hook lets them through.
-        tradeoff_note: "Stops most mistakes, and not a stranger who knows a serial number."
+          A count of 1 says that a check passed, but not which one. If the owner check runs
+          twice, for two products, the count is 2 and the repair starts.
+        tradeoff_note: "More detail than yes or no, and still not the detail that the hook needs."
         risk_level: high
         next_stage_id: stage_3_escalation_packet
       - choice_id: choice_session_gate
-        label: "In a table with one row for each chat, which the hook looks up by that chat's ID"
-        summary: "The program adds a row when a chat's check succeeds."
+        label: "Record each check by its name, and have the hook look for the one that the tool needs"
+        summary: "The hook has a short list of which tool needs which check."
         consequence_markdown: >
-          Each chat has its own `session_id`, and the SDK gives it to the hook along
-          with the tool's name and inputs. Customer A's row unlocks Customer A's
-          shipment, and Customer B stays locked until their own check passes. Your app
-          might use a ticket ID the same way.
-        tradeoff_note: "Slightly more to manage, and customers stay separate."
+          The SDK gives the hook the chat's `session_id` along with the tool's name and inputs.
+          The hook opens that chat's record, looks for `confirm_gas_off`, and doesn't find it,
+          so the repair waits. The record can also hold the serial number, so a pass for one
+          product doesn't ship another.
+        tradeoff_note: "Slightly more to store, and each pass opens what it was meant for."
         risk_level: low
         next_stage_id: stage_3_escalation_packet
   - stage_id: stage_3_escalation_packet

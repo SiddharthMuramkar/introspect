@@ -15,44 +15,44 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
     scope_constraint: standard
 tutor_notes: >
-  Separate what still holds (the routing analysis) from what changed (two live values). Then
-  ask which option keeps the first and replaces the second.
+  Separate what still holds (the rules, the need for cold) from what changed (which cold
+  store has space). Then ask which decision rested on the part that changed, and which
+  option deals with both.
 prompt_markdown: >-
-  In the morning, an app's session `sess_k74` read Kestrel Fleet's 40 pages of routing rules.
-  It chose the north depot for a late truck, because the cargo has to stay cold and no other
-  depot has a cold store. Over lunch, the truck's arrival moved from 14:10 to 14:50, and its
-  dock from 4 to 9. The app now has to write the driver's instructions. What's the best way to
-  carry on?
+  In the morning, an app's session `sess_k74` read Kestrel Fleet's 40 pages of routing
+  rules. A late truck was carrying food that has to stay cold, so Claude picked the north
+  depot, which had space in its cold store. Over lunch, that cold store filled up, and one
+  at another depot was emptied. The rules are the same. The app now has to write the
+  driver's instructions. What's the best way to carry on?
 options:
   - option_id: opt_6qyb48z7
-    label: "Resume `sess_k74`, and ask Claude to repeat the arrival time and dock from its results"
+    label: "Resume `sess_k74`, and ask Claude to write the instructions for the depot that it chose"
   - option_id: opt_2thkzgg9
-    label: "Start a new session, and have it work out the routing again from the current records"
+    label: "Start a new session, and have it read the rules again and work out the routing"
   - option_id: opt_j3r25vvk
-    label: "Resume `sess_k74`, and have Claude look up the arrival time and dock once more"
+    label: "Resume `sess_k74`, and have Claude look up the cold stores and pick the depot again"
   - option_id: opt_zp8wvtnq
-    label: "Fork `sess_k74`, so that the new branch starts with the current time and dock number"
+    label: "Fork `sess_k74`, so that the new branch starts with the cold stores as they are now"
 server_only:
   correct_option_ids:
     - opt_j3r25vvk
   per_option_rationales:
     opt_6qyb48z7: >
-      Claude would repeat what it read before lunch. A resumed session holds the old
-      values until a tool is called again.
+      Claude would send the truck to a full cold store. A resumed session holds what it read
+      before lunch until a tool is called again.
     opt_2thkzgg9: >
-      The new session would have the right values, but it redoes a morning of analysis
-      that is still correct.
+      It would find the right depot, but it repeats a morning of reading, and the rules
+      haven't changed.
     opt_j3r25vvk: >
-      The choice of depot rests on the cold store, and that hasn't changed. So the
-      reasoning carries over, and a new call to the dispatch system brings in the two
-      values that did change.
+      The rules and the need for a cold store still hold, so that work carries over. The
+      choice rested on a fact that changed, so Claude has to fetch it and choose again.
     opt_zp8wvtnq: >
-      A fork copies the conversation as it was, with the old time and dock number in it.
-      Copying doesn't fetch anything.
+      A fork copies the conversation as it was, with the old answer about the cold stores in
+      it. Copying doesn't fetch anything.
   explanation_summary: >
-    Resuming brings back Claude's reasoning, not live data. When the reasoning still holds
-    and a few values have changed, resume the session and have Claude fetch those values
-    again.
+    Resuming brings back Claude's reasoning, not live data. When most of what it read still
+    holds, resume the session and have Claude fetch what changed. If a decision rested on
+    that, it has to be made again.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/sessions"

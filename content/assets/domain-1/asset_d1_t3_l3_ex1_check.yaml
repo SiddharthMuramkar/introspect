@@ -17,7 +17,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   For each reason, ask what Claude would do next. The vague one leads to a retry, the per-call
-  one invites splitting, and the last one turns away a claim that a person could approve.
+  one misstates the limit, and the last one turns away a claim that a person could approve.
 prompt_markdown: >-
   A home-audio store's agent can refund up to `$300` per order with `issue_store_refund`.
   Larger claims go to a person through `handoff_to_specialist`. A customer wants `$460` back
@@ -39,8 +39,8 @@ server_only:
       Claude can't tell which policy, or what to do about it. It may check the order, find
       nothing wrong and send the same refund again.
     opt_tmbxq7ty: >
-      This reads like advice to send two smaller refunds. The limit is for the order, so
-      the reason should say so, and the hook should check the running total.
+      This gets the rule wrong. The limit is for the order, not for each call, so Claude may
+      go on to make a call that breaks it. The reason should name the real limit.
     opt_4q632p9t: >
       Claude learns which limit it hit and what it's allowed to do instead. It has no
       cause to retry, and the customer's claim keeps moving.
@@ -49,8 +49,8 @@ server_only:
       person has approved them, so this customer would be turned away wrongly.
   explanation_summary: >
     A useful `permissionDecisionReason` says which limit was hit and what Claude may do
-    instead. A vague reason leads to retries, and a careless one can suggest splitting the
-    refund.
+    instead. A vague reason leads to retries, and a wrong one sends Claude into the next
+    blocked call.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

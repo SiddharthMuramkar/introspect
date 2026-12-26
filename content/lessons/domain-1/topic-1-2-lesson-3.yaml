@@ -135,8 +135,8 @@ teaching_beats:
       - "Assuming the synthesis or verification worker can see raw search URLs gathered by earlier subagents"
       - "Forwarding plain prose summaries without source URLs, docket IDs, or effective dates"
     check_goal: >
-      Learner resolves the missing provenance and citation-passing bug in a new maritime
-      compliance scenario.
+      Learner finds the weak link in a new podcast fact-checking case: records whose source
+      is too vague for the next worker to check.
     asset_ids:
       - asset_d1_t2_l3_ex4_check
     learner:
@@ -144,11 +144,11 @@ teaching_beats:
       explain: |
         Every fact in a report needs **provenance**: a record of where it came from. A useful record keeps four things together: the claim, a short excerpt as evidence, the source's URL or docket name, and the date it took effect.
 
-        Provenance is easy to lose between agents. `coverage_verifier` starts with a clean context window, so it has never seen the pages that `filing_extractor` opened. It knows what its brief says and what its own tools can find.
+        Provenance is easy to lose between agents. `coverage_verifier` starts with a clean context window, so it has never seen the pages that `filing_extractor` opened. It knows what its brief says and what its own tools can find. So the coordinator has to pass each record on whole.
 
         A follow-up on a gap has the same problem. The new worker needs the region, the cutoff date and any records you already have.
-      try_it: "Read the port-compliance case below, choose the change that lets the checker do its job, and click Check answer."
-      opener: "Here's a case from shipping. `port_researcher` found good sources, yet `audit_checker` can't confirm a single claim. Follow one source link from the first worker to the second. Where does it disappear?"
+      try_it: "Read the podcast case below, choose the change that lets the checker do its job, and click Check answer."
+      opener: "Here's a case from a podcast. `story_researcher` read good sources, yet `fact_checker` can't confirm a single fact. Pick one fact and follow its link from the first worker to the second. What does the checker see when it opens it?"
       starters:
         - "Why keep an excerpt as well as the link?"
         - "What can a new subagent see before its first tool call?"
@@ -165,9 +165,9 @@ teaching_beats:
       - "Silently averaging conflicting regulatory figures into a single unattributed number"
       - "Silently dropping an older credible figure or an unverified region from the final brief"
     check_goal: >
-      Learner completes Decisions 2 and 3 of Meridian Grid's walkthrough: gap-annotated
-      end_turn synthesis and conflict-preserving attribution across March ($80/kWh) and
-      October ($110/kWh) CAISO sources.
+      Learner completes Decisions 2 and 3 of Meridian Grid's walkthrough: use PJM's 2025
+      filing with its year and a note on the missing 2026 one, and report two equal CAISO
+      sources ($72/kWh and $96/kWh, same day) as an open question.
     asset_ids:
       - asset_d1_t2_l3_ex4_loop_sim
     learner:
@@ -175,9 +175,9 @@ teaching_beats:
       explain: |
         Once the checks are done, `Research Coordinator` writes the report and finishes with `stop_reason: "end_turn"`.
 
-        Real research rarely arrives tidy. Two problems come up again and again: a source never answers, or two sources give different numbers. The coordinator still has to put something in the table.
+        Real research rarely arrives tidy. If a source never answers, keep its row and say that it wasn't checked. Without that note, readers may think there was nothing to find. Other results are harder to place: an answer that isn't quite what you asked for, or two sources with different numbers.
 
-        The analyst's readers will compare three regions and set budgets from that table. They won't see the workers' reports, the errors or the retries. They only see what the coordinator writes. So before you fill a cell, picture someone reading it a month from now, with nobody around to ask.
+        The analyst's readers will compare three regions and set budgets from that table. They won't see the workers' reports, the errors or the retries. So before you fill a cell, picture someone reading it a month from now, with nobody around to ask.
       try_it: "Work through Decisions 2 and 3 below to finish the report (do Decision 1 first if it's still open). If you've already made these choices, tell the Tutor how you'd word PJM's row in the final table."
       opener: "Start with Decision 2. Write PJM's row three times, once for each option, and read each one as if you'd never seen the workers' reports. What does it tell you about PJM?"
       starters:

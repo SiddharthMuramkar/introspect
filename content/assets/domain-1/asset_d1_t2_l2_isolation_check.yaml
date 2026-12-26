@@ -17,50 +17,48 @@ source_refs:
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
-  Multi-select check (2 correct answers). Confirm the learner links each symptom to its cause:
-  under Exam Guide v1.2 the coordinator lists 'Task' ('Agent' in current SDK releases) in
-  allowedTools, noting that live SDK allowedTools only auto-approves tools; and subagents
-  start in isolated context windows, so the brief must carry the country.
+  Multi-select check (2 correct answers). Confirm the learner links each symptom to its
+  cause: a subagent uses what its own tools list gives it, and it starts in an isolated
+  context window, so finished work has to be named in the brief. Don't name the two before
+  the learner answers. The Task wiring from the exam guide comes back in Quiz 2.
 prompt_markdown: >-
-  Answer this one by the exam guide's rules. A billing team defines two subagents,
-  `invoice_reader` and `tax_lookup`. The coordinator's `allowedTools` holds `Read` and `Grep`.
-  First problem: it does all the work itself and never starts either subagent. Once that's
-  fixed, `tax_lookup` uses the wrong country's rates, although the customer named their
-  country earlier in the chat. Select the **two** changes that fix these problems.
+  A wildlife park is tagging its old photos. The coordinator starts two `photo_tagger`
+  subagents. In `AgentDefinition`, `photo_tagger` has `Glob` and `Write` in its `tools`.
+  First problem: it finds the files but can't open a photo. Once that's fixed, one of them
+  tags the otter album, which another worker had finished the day before. Its brief said:
+  "Tag the otter, seal and heron albums." Select the **two** changes that fix these
+  problems.
 options:
   - option_id: opt_hdrgr9cb
-    label: "Have `invoice_reader` save the country in memory that it shares with `tax_lookup`"
+    label: "Have `photo_tagger` look in the coordinator's chat for the albums that are finished"
   - option_id: opt_wcctcntg
-    label: "Add `Task` to the `allowedTools` list on the coordinator"
+    label: "Add `Read` to the `tools` list in the definition of `photo_tagger`"
   - option_id: opt_2w79cs9f
-    label: "Give both subagents the same broad `description`, so either one can take a request"
+    label: "Add `Read` to the `allowedTools` list of the coordinator, for its subagents to use"
   - option_id: opt_y3wcvf95
-    label: "Put the customer's country in the brief that the coordinator sends to `tax_lookup`"
+    label: "Name the finished albums in the brief that the coordinator sends to `photo_tagger`"
 server_only:
   correct_option_ids:
     - opt_wcctcntg
     - opt_y3wcvf95
   per_option_rationales:
     opt_hdrgr9cb: >
-      Subagents don't share live memory. Each one runs in its own context window, and
-      findings travel back through the coordinator.
+      A new subagent can't read the coordinator's chat. It starts with a clean context
+      window and knows what its brief says.
     opt_wcctcntg: >
-      The exam guide says the coordinator's `allowedTools` must include `Task`, the tool
-      that starts subagents. In today's code, this list wouldn't be the cause: the tool is
-      called `Agent`, it works without being listed, and `allowedTools` only skips
-      approval prompts. There you'd check the descriptions, and whether `tools` or
-      `disallowedTools` takes `Agent` away.
+      A subagent can use what its own `tools` list gives it. `Glob` finds files and `Write`
+      saves them, but it takes `Read` to open one.
     opt_2w79cs9f: >
-      The coordinator picks a subagent by its `description`. If two match, it can't tell
-      which one fits the job, so each needs a distinct one.
+      `allowedTools` says which tools run without asking a person first. It doesn't add a
+      tool to a subagent that has its own `tools` list.
     opt_y3wcvf95: >
-      `tax_lookup` starts with a clean context window and never saw the chat. Anything it
-      needs from there has to be in its brief.
+      The coordinator knows what was finished, and the new worker doesn't. With that in the
+      brief, the worker starts on the seals.
   explanation_summary: >
-    The exam guide expects `Task` in the coordinator's `allowedTools`. In current SDK code
-    the tool is called `Agent`, `allowedTools` only skips approval prompts, and `tools` or
-    `disallowedTools` controls what an agent can use. Either way, each subagent needs a
-    distinct `description` and a brief that carries every fact its job depends on.
+    A subagent's own `tools` list sets what it can use, and its brief carries each fact that
+    its job depends on, including what other workers have finished. The coordinator's
+    `allowedTools` is a separate list. On the exam it must include `Task`, so that the
+    coordinator can start subagents.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

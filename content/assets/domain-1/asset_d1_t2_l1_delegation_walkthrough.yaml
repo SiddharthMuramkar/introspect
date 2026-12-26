@@ -18,10 +18,11 @@ source_refs:
 tutor_notes: >
   Guide the learner through three decisions, one per step: (1) dividing a broad release
   question into full-coverage, non-overlapping lanes without splitting too narrowly or
-  overloading one agent, (2) giving the security specialist the three read tools its question
-  needs, without a tool that changes packages and without cutting away the tools that link an
-  advisory to this release, and (3) returning concise summaries with sources for the
-  coordinator's synthesis instead of raw logs or bare pass/fail flags.
+  overloading one agent, (2) giving the security specialist the three read tools its
+  question needs, without a tool that changes packages and without cutting away the tools
+  that link an advisory to this release, and (3) asking for the same fields from each
+  specialist, with sources and gaps, so that short summaries can be compared. Raw output or
+  a bare score wouldn't fix the mismatch.
 stages:
   - stage_id: stage_1_role_split
     title: "Decision 1: Dividing the Release Audit"
@@ -122,42 +123,43 @@ stages:
         risk_level: high
         next_stage_id: stage_3_return_payloads
   - stage_id: stage_3_return_payloads
-    title: "Decision 3: Return Format & Final Report"
+    title: "Decision 3: Three Summaries, Three Styles"
     prompt_markdown: >
-      Each specialist has now read thousands of lines of database changes, test output or
-      security advisories. The coordinator has to turn their work into one release report.
-      What should each specialist send back?
+      In a trial run, each specialist sends back a short summary in its own style. The
+      database one scores risks from 1 to 5. The API one writes two paragraphs. The security
+      one lists packages with dates like 03/04/26. The coordinator can't tell which of these
+      problems is the most serious, or whether they concern the same version. What should
+      the briefs ask for?
     context_note: "The three specialists finish at different times."
     choices:
       - choice_id: choice_structured_summary
-        label: "What it found, what failed and where to look it up, in a format that the three share"
+        label: "The same named fields from each: finding, severity on one scale, version, source, and what wasn't checked"
         summary: "About a page from each specialist."
         consequence_markdown: >
-          Filtering happens inside each specialist, so the coordinator's context
-          window stays clear for combining the reports. Reports in one format are easy
-          to compare. Because every finding names its source, the coordinator can
-          settle disagreements, flag gaps, explain the verdict, and send one worker
-          back out if needed.
+          Now the reports line up. The coordinator can compare severities, see that two findings
+          concern the same version, and name the gaps. Because each finding has its source, it
+          can settle a disagreement, explain the verdict, and send one worker back out if
+          needed. The long output stays in the specialists' own context windows.
         tradeoff_note: "The specialist decides what to leave out, so the brief has to say what matters."
         risk_level: low
         next_stage_id: null
       - choice_id: choice_raw_log_return
-        label: "The full output it read, so the coordinator can judge the evidence for itself"
+        label: "The full output behind each summary, so that the coordinator can put it into one format itself"
         summary: "Nothing is lost between the specialist and the coordinator."
         consequence_markdown: >
-          Tens of thousands of raw lines from three specialists flood the
-          coordinator's context window. That undoes the main benefit of separate runs
-          and makes the final report less accurate.
-        tradeoff_note: "Keeps every raw line available, yet overwhelms the coordinator before synthesis begins."
+          Tens of thousands of raw lines from three specialists flood the coordinator's context
+          window. That undoes the main benefit of separate runs, and the final report gets less
+          accurate.
+        tradeoff_note: "Keeps each raw line available, yet overwhelms the coordinator before it starts on the report."
         risk_level: medium
         next_stage_id: null
       - choice_id: choice_bare_status
-        label: "A pass or fail for its area, so the coordinator can reach a verdict quickly"
-        summary: "Three one-word replies are easy to combine."
+        label: "One risk score from 1 to 10 from each, so that the coordinator can compare three plain numbers"
+        summary: "Three numbers are easy to combine."
         consequence_markdown: >
-          A bare pass or fail drops the evidence, errors and sources. The coordinator
-          can't settle a disagreement, see what was never checked, or explain a hold
-          to the person reading the report.
-        tradeoff_note: "Saves context space, yet drops the evidence needed for conflict and gap checks."
+          The numbers look alike, but a 6 for a database change and a 6 for a package don't mean
+          the same thing. The evidence, errors and sources are gone too. The coordinator can't
+          settle a disagreement, see what was never checked, or explain a hold.
+        tradeoff_note: "Saves context space, yet drops the evidence that the verdict rests on."
         risk_level: high
         next_stage_id: null

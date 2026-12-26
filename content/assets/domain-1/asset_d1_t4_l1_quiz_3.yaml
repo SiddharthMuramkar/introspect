@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l1_quiz_3
 lesson_id: topic-1-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: The Test That Fails Now and Then"
+title: "Quiz 3: A Letter From 1911"
 check_id: chk_d1_t4_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_dynamic_decomposition
@@ -18,36 +18,38 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
     scope_constraint: standard
 tutor_notes: >
-  Ask the learner to write the steps of the investigation down in advance. Not being able to
-  is the sign that this calls for dynamic decomposition, not a chain.
+  Ask the learner to write the steps of the search down in advance. Not being able to is the
+  sign that this calls for dynamic decomposition, not a chain.
 prompt_markdown: >-
-  A warehouse app has a nightly test that fails about one night in five. The code came from
-  another company, and nobody knows why the test fails. How should an agent look into it?
+  A woman asks a family-history agent where her great-grandfather came from. She has one
+  letter from 1911 that names a ship. The ship's list may name a town, and the town's
+  records may name a parish or another country. Dozens of archives can be searched online.
+  How should the agent work?
 options:
   - option_id: opt_g5b9q4t2
-    label: "In a loop that starts with a failed night's log and picks each next step from what it finds"
+    label: "In a loop that starts with the letter and picks the next archive from what it has found so far"
   - option_id: opt_h8c3r7v6
-    label: "In a chain that reads the test, then the scheduler's code, and then writes a fix for the test"
+    label: "In a chain that reads the ship's list, then the town's records, and then writes a report"
   - option_id: opt_j2d6t9w4
-    label: "In one prompt with the logs of the last thirty nights, asking for the most likely cause"
+    label: "In one prompt with the letter and a list of the archives, asking for the likely town"
   - option_id: opt_k6f4v2x9
-    label: "In three subagents that each read a third of the code and then report what looks wrong"
+    label: "In three subagents that each search a third of the archives and report similar names"
 server_only:
   correct_option_ids:
     - opt_g5b9q4t2
   per_option_rationales:
     opt_g5b9q4t2: >
-      The log might point to a clock, a shared file or something nobody thought of. Each
-      finding decides what to open next, within a turn limit.
+      Each record decides where to look next. If the ship's list names a port nobody
+      expected, the agent can change direction, within a turn limit.
     opt_h8c3r7v6: >
-      This plan assumes that the scheduler is to blame. If the cause is somewhere else,
-      the chain writes a fix for the wrong thing.
+      This plan assumes that the list names a town. If it names a parish or a regiment, the
+      chain searches the wrong records and still writes its report.
     opt_j2d6t9w4: >
-      Claude may offer a good guess, but it can't open the code to test it. Most of those
-      logs are from nights when nothing went wrong.
+      Claude may offer a good guess, but it can't open an archive to test it. The letter by
+      itself names a ship and not a town.
     opt_k6f4v2x9: >
-      Without a lead, each one reads a lot and knows a third of the story. If the cause
-      lies between two parts, all three can miss it.
+      Without a lead, each one finds many people with that name. What tells them apart is in
+      the letter and in the record that comes after it.
   explanation_summary: >
     When you can't name the steps in advance, let the agent choose each one from what it has
     just learned. Keep it safe with the right tools and a turn limit.

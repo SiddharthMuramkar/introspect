@@ -18,44 +18,45 @@ source_refs:
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Ask which requests are in doubt: the whole group, because the five ran side by side. Sending
-  all 30 again, or trusting the transcript, are the usual mistakes. A saved key would have
-  made resending safe.
+  Ask which requests are in doubt: the whole group, because the six ran side by side. Then
+  ask what makes it safe to send one twice. Trusting the transcript and making new keys are
+  the usual mistakes.
 prompt_markdown: >-
-  Redwood HR's program enrolls 30 new employees in an outside payroll system. It sends five
-  requests at the same time and saves its list when all five have answered. The list says that
-  #1 to #15 are done. The program crashed while #16 to #20 were running. Each request had an
-  idempotency key, but the keys weren't saved. How should the restart begin?
+  A bakery chain's program enrolls 30 seasonal bakers in an outside payroll system, six at a
+  time. It saves an idempotency key for each request before sending it, and it ticks off a
+  group when all six have answered. #1 to #12 are ticked. The program crashed while #13 to
+  #18 were running. The payroll system won't list new names until tomorrow, and enrollment
+  closes tonight. How should the restart begin?
 options:
   - option_id: opt_g2w6p9b4
-    label: "Resume the session, and have Claude read in its history which of the five went through"
+    label: "Resume the session, and have Claude read in its history which of the six went through"
   - option_id: opt_z9c4t7q6
-    label: "Look up #16, the first one that isn't on the list, and send the rest from there"
+    label: "Send #13 to #18 again with a new idempotency key for each, and then go on with #19"
   - option_id: opt_v5k8m3r2
-    label: "Look up #16 to #20 in the payroll system, send the missing ones, and save the list"
+    label: "Send #13 to #18 again with the key that was saved for each, and then go on with #19"
   - option_id: opt_j8f3x5n7
-    label: "Send #16 to #20 again with a new idempotency key for each, and save the list"
+    label: "Wait for tomorrow's list, send those of #13 to #18 that are missing, and go on with #19"
 server_only:
   correct_option_ids:
     - opt_v5k8m3r2
   per_option_rationales:
     opt_g2w6p9b4: >
-      A request can go through before its answer is written down. The history would look
-      the same either way.
+      A request can go through before its answer is written down. The history would look the
+      same either way.
     opt_z9c4t7q6: >
-      The five ran side by side, so they didn't finish in order. #16 may have failed while
-      #19 went through.
+      A new key looks like a new request, so a baker who was already enrolled gets enrolled
+      twice.
     opt_v5k8m3r2: >
-      Any of the five could have gone through. The payroll system knows which did. Once
-      the list is right, the program can resume the session and go on with #21.
+      Any of the six could have gone through. With the same key, the payroll system knows a
+      repeat when it sees one, so those who were enrolled stay enrolled once and the others
+      get in.
     opt_j8f3x5n7: >
-      A new key looks like a new request, so anyone who was already enrolled gets enrolled
-      twice. The old keys would have been safe, if they had been saved.
+      The list would show who is missing, but enrollment closes tonight. The saved keys make
+      it safe to send the six now.
   explanation_summary: >
-    After a crash, the outside system knows what went through. Look up each request that is
-    in doubt before you send it again, and save idempotency keys with your progress list so
-    a retry can use the same one. Resuming or forking a session doesn't undo a request that
-    already went out.
+    After a crash, look up each request that is in doubt, or send it again with the
+    idempotency key that you saved for it. A new key would make it a new request. Resuming
+    or forking a session doesn't undo a request that already went out.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/sessions"
