@@ -1,0 +1,68 @@
+asset_id: asset_d5_t1_l2_window_check
+lesson_id: topic-5-1-lesson-2
+widget_kind: concept_check
+title: "Quick check: The Kitchen Planner on Turn 8"
+check_id: chk_d5_t1_l2_window
+check_kind: single_choice
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  The learner applies a four-turn sliding window to a real chat and works out exactly what is
+  left. Afterwards, ask when they would have compacted and what the summary should hold.
+prompt_markdown: >
+  This planning chat uses a sliding window that keeps the latest four turns, with no summary.
+  What does Claude still know when it draws up the final plan?
+code_language: markdown
+code_snippet: |
+  Turn 1  Owner:  My budget is $18,000, and that's firm.
+  Turn 2  Owner:  My son uses a wheelchair. Leave 42 inches around the island.
+  Turn 3  Claude: Looks up 14 cabinets
+  Turn 4  Owner:  I like the oak doors.
+  Turn 5  Claude: Looks up 11 worktops
+  Turn 6  Owner:  Go with the quartz at $3,100.
+  Turn 7  Claude: Looks up 9 tiles
+  Turn 8  Owner:  Blue tiles, please. Now draw up the final plan.
+options:
+  - option_id: opt_b6xtm9qe
+    label: "The budget and the wheelchair space, since a window keeps firm rules and drops long lookup results before them"
+  - option_id: opt_r3vhk8zp
+    label: "The quartz, the tiles and the oak doors, while the budget and the wheelchair space from the start are gone"
+  - option_id: opt_m8dcw4yj
+    label: "The quartz and the tiles, while the budget, the wheelchair space and the oak doors have dropped out of the chat"
+  - option_id: opt_z5pgn2ht
+    label: "The full list of choices, since Claude saw each one earlier and the window leaves out the lookup results alone"
+server_only:
+  correct_option_ids:
+    - opt_m8dcw4yj
+  per_option_rationales:
+    opt_b6xtm9qe: >
+      A sliding window goes by age, not importance. Turns 1 and 2 are the oldest, so they
+      go first, and the lookup on turn 5 stays.
+    opt_r3vhk8zp: >
+      Count back from turn 8: the window holds turns 5 to 8. The oak doors came up on turn
+      4, so they are gone too.
+    opt_m8dcw4yj: >
+      The window holds turns 5 to 8, so three things the owner asked for are missing.
+      Claude can draw a plan that is over budget and too narrow, with no sign that
+      anything is wrong.
+    opt_z5pgn2ht: >
+      Claude sees what is in the current prompt. Once a turn drops out of the window, it
+      is gone, even though Claude replied to it earlier.
+  explanation_summary: >
+    A sliding window drops the oldest turns, however important they are. On a long task like
+    this one, compact early instead: a short summary carries the budget, the space and the
+    doors forward while recent turns stay as they are.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/compaction"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard

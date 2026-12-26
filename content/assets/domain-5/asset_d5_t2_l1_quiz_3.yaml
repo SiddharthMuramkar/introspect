@@ -42,9 +42,10 @@ server_only:
     opt_4gc98wmf: "Allowing the call deletes all 2,400 rows immediately, and prompt reminders alone do not enforce hard runtime limits."
     opt_dkf85c9g: "Pre-approving purge_archive_records in allowedTools skips canUseTool altogether, and auditing afterward cannot restore deleted rows."
   explanation_summary: >
-    Use `canUseTool` to pause unapproved tools for human review before execution, and return a
-    clear denial message when a reviewer rejects the call so Claude understands the rule and
-    adjusts cleanly instead of looping.
+    Use `canUseTool` to pause unapproved tools for human review before execution, and return
+    a clear denial message when a reviewer rejects the call so Claude understands the rule
+    and adjusts cleanly instead of looping. The callback can also deny a call by a rule in
+    your code, without asking anyone.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/user-input"

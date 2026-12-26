@@ -110,7 +110,7 @@ teaching_beats:
       starters:
         - "What if ten records match instead of three?"
         - "What if the user gives another vague reply?"
-        - "Should I confirm when only one record matches?"
+        - "What if the right record isn't in the list?"
 
   - beat_id: beat_3_can_use_tool_gates
     title: "Interactive Approval Gates via Agent SDK canUseTool"
@@ -131,9 +131,9 @@ teaching_beats:
       explain: |
         Some tool calls need a person's yes before they run. In an app built with the Claude Agent SDK (the toolkit for running your own Claude agents), you can supply a function called `canUseTool` for this.
 
-        When Claude proposes a tool that isn't approved yet, the call pauses. Your function shows a person the tool and its exact inputs, then waits. They can allow it, allow it with edited inputs, or deny it with a message that goes back to Claude.
+        When Claude proposes a tool that isn't approved yet, the call pauses. Your function shows a person the tool and its exact inputs, then waits. They can allow it, allow it with edited inputs, or deny it with a message to Claude.
 
-        Calls approved in advance by `allowedTools` or `bypassPermissions`, and unattended `dontAsk` runs, skip `canUseTool`, so put a limit that must hold everywhere in a `PreToolUse` hook, code that runs before each tool call.
+        Tools listed in `allowedTools` skip this function, as do two permission modes: `bypassPermissions` (run without asking) and `dontAsk` (refuse instead of asking). A limit that must always hold belongs in a `PreToolUse` hook, code that runs before each tool call.
       try_it: "Continue to Decision 2 in the walkthrough below, pick how your app should govern the table removal, click Choose, and stop after Decision 2."
       opener: "Continue to Decision 2. An urgent message arrives and Claude wants to run `drop_migration_table`. Under each of the three setups, what happens next?"
       starters:
@@ -160,7 +160,7 @@ teaching_beats:
 
         For example, when escalating a $900 freight-damage claim above a $300 cap, include the verified shipment ID, the $300 limit versus the $900 claim, confirmation that carrier photos were already checked, and clear approve, partial-credit, or deny choices.
       try_it: "Continue to Decision 3 in the walkthrough below, choose what the assistant should send to the database engineering queue, and click Choose."
-      opener: "Move to Decision 3 in the walkthrough. The database reviewer cannot see this chat — what do they need to decide quickly without redoing work?"
+      opener: "Look at Decision 3. Imagine you're the database reviewer and this message is all you get. What would you do first with each version?"
       starters:
         - "Should the packet link to the full transcript too?"
         - "How should the packet note a failed lookup?"

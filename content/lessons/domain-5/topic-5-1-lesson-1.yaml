@@ -75,7 +75,7 @@ teaching_beats:
 
         Give each agent only the small set of tools its job needs.
       try_it: "Read the clinic request file below. Pick the change that repairs its `tools` list, then click Check answer. You'll repair the rest of this file in the next two steps."
-      opener: "Look at the `tools` list in the clinic request. This assistant handles clinic visits, so what does Claude have to read and sort through on every turn?"
+      opener: "Look at the `tools` list in the clinic request. What do you notice, and what might it have to do with the wrong picks?"
       starters:
         - "How should I split tools across two agent roles?"
         - "How short is too short for a tool description?"
@@ -102,7 +102,7 @@ teaching_beats:
 
         Stuffing unrelated manuals into startup wastes working space and clouds the active request. Keep required core rules loaded from turn one, and leave rare guides on the shelf until needed.
       try_it: "Go back to the same clinic request file below. Pick the change that repairs its system prompt, then click Check answer."
-      opener: "Look at what `system` loads in the clinic request. Which of these pages does every visit need, and which ones matter just now and then?"
+      opener: "Look at what `system` loads in the clinic request. What does Claude read before it answers a patient who wants to confirm a time?"
       starters:
         - "How detailed should each line in a guide index be?"
         - "Should a fetched guide stay loaded for later turns?"
@@ -161,7 +161,7 @@ teaching_beats:
 
         Put the pieces that never change first, such as fixed rules and stable reference text. Put values that change each turn at the end, such as today's date, the user's location, a retry count and the user's latest message.
       try_it: "Inspect the lease-review request builder snippet below, pick the edit that restores prefix reuse across turns, and click Check answer."
-      opener: "Read the lease-review request builder in this step. Which parts of the request change from turn to turn, and what happens because of where they sit?"
+      opener: "Read the lease-review request builder in this step. Which parts change from turn to turn, and why might every reply be slow?"
       starters:
         - "Does adding each new user message break earlier reuse?"
         - "Where should an on-demand guide be placed once fetched?"

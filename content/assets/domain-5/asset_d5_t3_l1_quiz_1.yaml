@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l1_quiz_1
 lesson_id: topic-5-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Checking a Confidence Cutoff With Real Data"
+title: "Quiz 1: The Registrar's Score Table"
 check_id: chk_d5_t3_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_uncalibrated_confidence_trap
@@ -18,35 +18,48 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that raw self-reported confidence numbers are uncalibrated (here 124 of 160 =
-  77.5% right at score 85+) and must be calibrated per field against a human-labeled
-  validation set rather than adjusted by raising raw cutoffs, rescaling, or self-checking.
-prompt_markdown: >-
-  A university registrar extracts transfer-credit equivalencies from student transcripts and
-  auto-approves any field with a model score of 85 or higher. When staff checked 160
-  prerequisite matches scored 85 or higher, 124 were right (77.5%). What should the office
-  do next?
+  The learner reads a calibration table and picks the lowest cutoff at which every band above
+  it meets the target.
+prompt_markdown: >
+  A university registrar extracts transfer credits from student transcripts. Staff checked a
+  labeled sample and grouped it by the model's confidence score. The office will auto-approve
+  a score band if at least 95% of it was right. Where should the cutoff go?
+code_language: markdown
+code_snippet: |
+  | Score     | Checked | Right | Accuracy |
+  | --------- | ------- | ----- | -------- |
+  | 95 to 100 | 150     | 147   | 98%      |
+  | 90 to 94  | 100     | 96    | 96%      |
+  | 85 to 89  | 110     | 88    | 80%      |
+  | 80 to 84  | 100     | 64    | 64%      |
 options:
   - option_id: opt_zvgvbjwc
-    label: "Raise the auto-approval cutoff from 85 to 96 and send lower-scored transcript matches to staff reviewers"
+    label: "At 95, since the cutoff score should match the 95% accuracy that the office wants to see"
   - option_id: opt_cvddufth
-    label: "Score confidence per field and calibrate new cutoffs against actual accuracy on human-labeled transcripts"
+    label: "At 90, since the two bands from there upward each met the target when staff checked them"
   - option_id: opt_q2fnb73u
-    label: "Ask the same chat session to double-check each match above 85 and lower its score when uncertain"
+    label: "At 85, since fields scored 85 or higher were right 92% of the time when added together"
   - option_id: opt_3jjbbhdc
-    label: "Switch the prompt from a 0 to 100 scale to a 1 to 10 scale and set auto-approval at 9 or higher"
+    label: "Nowhere yet, since a model's own scores can't be trusted even after people have checked them"
 server_only:
   correct_option_ids:
     - opt_cvddufth
   per_option_rationales:
-    opt_zvgvbjwc: "Raising an uncalibrated cutoff does not fix overconfidence; wrong credit matches still cluster near the top of the scale."
-    opt_cvddufth: "Checking field-level score bands against human-verified transcripts maps each cutoff to real accuracy so unsafe thresholds like 85 (77.5% right) are replaced."
-    opt_q2fnb73u: "Asking the same chat session to re-rate its own match leads it to defend its first answer instead of testing against human-verified examples."
-    opt_3jjbbhdc: "Changing from 0 to 100 to 1 to 10 changes formatting, not how closely the scores track real accuracy."
+    opt_zvgvbjwc: >
+      The score is a label from the model, not a percentage right. The 90 to 94 band was
+      96% right, so a cutoff of 95 sends good work to staff for no reason.
+    opt_cvddufth: >
+      The 90 to 94 band was right 96% of the time and the top band 98%. The next band down
+      falls to 80%, so the cutoff belongs at 90.
+    opt_q2fnb73u: >
+      92% misses the target, and adding the bands together hides the weak one: from 85 to
+      89, one field in five was wrong.
+    opt_3jjbbhdc: >
+      Untested scores can't be trusted. Once people have measured how often each band is
+      right, the scores become useful for routing work.
   explanation_summary: >
-    Raw self-reported scores often stay high even on wrong extractions—here 85+ delivered only
-    77.5% accuracy (124 of 160). Output field-level confidence scores and calibrate review
-    thresholds on a human-labeled validation set before auto-approving.
+    Calibration means finding out how often each score band is really right. Then set the
+    cutoff from those measurements, not from the score itself.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"

@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_budget_concept_check
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Spot the Bug: Prefix Reuse in a Lease-Review Request"
+title: "Spot the Bug: A Slow Lease-Review Request"
 check_id: chk_d5_t1_l1_budget
 check_kind: spot_the_bug
 task_statement_ids:

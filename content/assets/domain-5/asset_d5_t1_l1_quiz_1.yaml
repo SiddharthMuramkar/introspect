@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_quiz_1
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Tool Definitions and Working Space"
+title: "Quiz 1: A Third Full Before Hello"
 check_id: chk_d5_t1_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_tool_definition_overhead
@@ -18,43 +18,41 @@ source_refs:
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that every registered tool schema consumes working space on every turn before the
-  user sends a message, and that role-scoped tools with clear, concise schemas outperform bloated
-  catalogs or description-less stubs.
-prompt_markdown: >-
-  A boutique hotel booking assistant checks room availability, creates reservations, and sends
-  confirmations, yet the app registers 44 resort tools — including housekeeping, spa payroll, and
-  kitchen inventory — with long sample responses on every turn. Which change best frees up
-  working space and helps Claude pick the right tool?
+  Checks that the learner knows registered definitions take up room on every request, whether
+  or not Claude calls the tools.
+prompt_markdown: >
+  A hotel booking assistant has a half-page system prompt and no preloaded files. Even so, a
+  third of the context window is full before the guest types a word. The logs show that Claude
+  has called two of its 44 tools this week. What explains the full window?
 options:
   - option_id: opt_hcx5js5k
-    label: "Keep the 44 resort schemas attached on each turn, and add an opening rule telling Claude to skip non-booking tools"
+    label: "Claude loads a definition when it first calls a tool, so the two tools in use must have very long descriptions"
   - option_id: opt_fc2jz6tc
-    label: "Keep the 44 resort tool names registered for flexibility, and delete parameter descriptions so the catalog uses less space"
+    label: "Results from last week's tool calls carry over between chats, so each new conversation starts out partly full"
   - option_id: opt_ppfvsybx
-    label: "Pass the 44 resort schemas through the API tools parameter rather than the system text, so they do not use working space"
+    label: "Definitions sent in the `tools` parameter sit outside the window, so the system prompt must be longer than it looks"
   - option_id: opt_fphsgd5t
-    label: "Register the three booking tools this role needs, and trim verbose schema examples while keeping clear descriptions"
+    label: "The 44 tool definitions load on each request, so tools that Claude hasn't called take up room from the start"
 server_only:
   correct_option_ids:
     - opt_fphsgd5t
   per_option_rationales:
     opt_hcx5js5k: >
-      Leaving 44 schemas attached still uses working space on every turn, and a reminder
-      does not stop overlapping resort tool names from causing wrong picks.
+      Definitions don't wait for a first call. Every tool registered in the request is
+      loaded before the guest's first message.
     opt_fc2jz6tc: >
-      Deleting parameter descriptions leaves Claude guessing what each input should look
-      like, so calls fail, while 41 unrelated tools still crowd the list.
+      A new conversation doesn't bring back results from other chats. What it does load
+      every time is the system prompt, any preloaded files and the tool definitions.
     opt_ppfvsybx: >
-      Tool schemas sent through the API tools parameter are not free background metadata; they
-      enter the context window on every turn before the user writes a message.
+      Tool definitions do count, even when they are sent in the `tools` parameter. They
+      aren't free background settings.
     opt_fphsgd5t: >
-      Scoping the catalog to the three booking tools the role actually uses and tightening
-      verbose examples reclaims working headroom while clear descriptions preserve accurate calls.
+      All 44 definitions are read on every turn, used or not. Registering the few tools
+      this role needs would give most of that room back.
   explanation_summary: >
-    Registered tool definitions count toward the context window on every turn, even when passed
-    in the tools parameter. Give each agent the small role-scoped set of tools its job needs,
-    with concise schemas and clear parameter descriptions.
+    Every registered tool definition takes up room on every turn, even if the tool is not
+    used. Claude can still call tools from a long list, but it picks wrong more often. Give
+    each agent the small set its job needs, with clear parameter descriptions.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/context-window"

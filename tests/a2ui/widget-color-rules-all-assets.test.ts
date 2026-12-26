@@ -89,7 +89,7 @@ function renderArchitectureHtml(compiled: {
   }
 }
 
-describe('Widget color rules & diagnostics across all 213 real YAML assets', () => {
+describe('Widget color rules & diagnostics across all 215 real YAML assets', () => {
   let allAssets: WidgetAssetDocument[] = [];
 
   beforeAll(async () => {
@@ -106,10 +106,10 @@ describe('Widget color rules & diagnostics across all 213 real YAML assets', () 
     allAssets = Array.from(byId.values()).sort((a, b) => a.asset_id.localeCompare(b.asset_id));
   });
 
-  it('loads all 213 real YAML widget assets under content/assets/ via loadContentRelease', () => {
+  it('loads all 215 real YAML widget assets under content/assets/ via loadContentRelease', () => {
     const onDiskCount = countYamlFiles(path.join(REPO_ROOT, 'content/assets'));
-    expect(onDiskCount).toBe(213);
-    expect(allAssets).toHaveLength(213);
+    expect(onDiskCount).toBe(215);
+    expect(allAssets).toHaveLength(215);
   });
 
   it('verifies every architecture_diagram asset passes computeDagLayers, resolves valid display roles, and classifies schema_gate -> merge_check as forward on asset_d3_t4_l1_ci_pipeline_diagram', () => {

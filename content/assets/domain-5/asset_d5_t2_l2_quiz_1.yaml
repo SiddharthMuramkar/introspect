@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l2_quiz_1
 lesson_id: topic-5-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Three Floors Out of Five"
+title: "Quiz 1: A Reply From the Alarm Check"
 check_id: chk_d5_t2_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_typed_failure_envelopes
@@ -15,32 +15,53 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that a failing subagent must return a structured error envelope carrying status,
-  errorCategory, isRetryable, attempted scope, and any partial findings already collected.
-prompt_markdown: >-
-  A hotel-safety subagent inspects fire-alarm panels across 5 building floors. After recording
-  verified test readings for floors 1 through 3, the building control interface disconnects
-  before floors 4 and 5 can be checked. What should the subagent send back to the coordinator?
+  The learner inspects a returned envelope and spots the missing attempted scope.
+prompt_markdown: >
+  A subagent was asked to test the fire-alarm panels on all 5 floors of a hotel. The building
+  system disconnected partway through, and the subagent sent this back. The coordinator writes
+  its report from this reply alone. What is wrong with the reply?
+code_language: json
+code_snippet: |
+  {
+    "status": "error",
+    "errorCategory": "connection_lost",
+    "isRetryable": true,
+    "partialFindings": [
+      { "floor": 1, "result": "pass" },
+      { "floor": 2, "result": "pass" },
+      { "floor": 3, "result": "panel 3B silent" }
+    ]
+  }
 options:
   - option_id: opt_pmk64fb7
-    label: "A status ok envelope with an empty inspection list, letting the coordinator close out the report without failing"
+    label: "It reports an error, though three floors were tested and their results are good enough to count as `ok`"
   - option_id: opt_btftgg4h
-    label: "A status error envelope with errorCategory, isRetryable and the 3 readings that lists floors 4 and 5 as unchecked"
+    label: "It doesn't say what the job was meant to cover, so the coordinator can't tell that two floors are untested"
   - option_id: opt_6tc7amjz
-    label: "A plain-text note with the 3 floor readings, explaining that the control interface dropped before floors 4 and 5"
+    label: "It includes results from an unfinished check, which the coordinator should discard and ask for again"
   - option_id: opt_c3mcgwzg
-    label: "A status ok envelope with the 3 completed floor readings, omitting floors 4 and 5 until a later check"
+    label: "It uses `errorCategory` in place of `isError`, so the coordinator can't tell that anything went wrong"
 server_only:
   correct_option_ids:
     - opt_btftgg4h
   per_option_rationales:
-    opt_pmk64fb7: "Returning an empty list with `status: \"ok\"` hides the disconnect and discards the 3 verified floor readings already collected."
-    opt_btftgg4h: "A fixed-shape status envelope preserves the 3 verified floor readings while giving the coordinator machine-readable `errorCategory`, `isRetryable`, and unchecked scope."
-    opt_6tc7amjz: "A person could follow the note, but the coordinator's code gets no reliable fields showing that the check failed, whether to retry, or what is still unchecked."
-    opt_c3mcgwzg: "Marking partial readings as `status: \"ok\"` without naming floors 4 and 5 makes the coordinator assume the full 5-floor check succeeded."
+    opt_pmk64fb7: >
+      Two floors were not tested, so the job didn't finish. An `ok` status would tell the
+      coordinator that the whole hotel was covered.
+    opt_btftgg4h: >
+      The reply has the status, the category, the retry flag and the partial findings.
+      Without the scope it attempted, floors 4 and 5 drop out of the report and nobody
+      notices.
+    opt_6tc7amjz: >
+      The three results are real and still useful. Partial findings belong in an error
+      report, so that finished work isn't lost.
+    opt_c3mcgwzg: >
+      `isError` is MCP's own flag, and your app chooses the other field names. Here
+      `status` already says that the check failed.
   explanation_summary: >
-    When a subagent hits an error partway through its work, return a fixed-shape status envelope
-    carrying `status: "error"`, `errorCategory`, `isRetryable`, attempted scope, and partial findings.
+    An error report needs five things: the error status, the kind of failure, whether to
+    retry, what the subagent tried to cover, and any partial findings. Leave out the scope,
+    and the gap becomes invisible.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"
