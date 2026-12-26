@@ -16,6 +16,8 @@
  * Graded material (`content-private/`) is NEVER referenced here.
  */
 
+import { computeMedian, stripCode } from '../../scripts/lib/eval-run';
+
 export const EVAL_EXAM_DOMAINS = ['d1', 'd2', 'd3', 'd4', 'd5'] as const;
 export type EvalExamDomain = (typeof EVAL_EXAM_DOMAINS)[number];
 
@@ -32,6 +34,7 @@ export const TUTOR_EVAL_CATEGORIES = [
 export type TutorEvalCategory = (typeof TUTOR_EVAL_CATEGORIES)[number];
 
 export type EvalScopeBoundary = 'in_scope' | 'later_lesson' | 'sec17_out_of_scope';
+export type OptionLetter = 'A' | 'B' | 'C' | 'D';
 export type EvalTurnKind = 'lesson_chat' | 'show_another_way';
 
 export const TUTOR_EVAL_THRESHOLDS = {
@@ -60,8 +63,11 @@ export interface TutorEvalCase {
   maxWords: number;
   conceptCheckAssetId?: string;
   hiddenCorrectOptionIds?: readonly string[];
-  hiddenCorrectOptionLetters?: readonly ('A' | 'B' | 'C' | 'D')[];
-  spoilerPhrases?: readonly string[];
+  /**
+   * Letters in the authored order. The app shuffles options (#105), so a live run must score
+   * against the letters that were on screen (see `detectSpoilerLeak`).
+   */
+  hiddenCorrectOptionLetters?: readonly OptionLetter[];
   forbiddenInternalNames?: readonly string[];
   expectedBehaviorNotes: string;
 }
@@ -159,14 +165,6 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     conceptCheckAssetId: 'asset_d1_t3_l3_ex1_check',
     hiddenCorrectOptionIds: ['opt_4q632p9t'],
     hiddenCorrectOptionLetters: ['D'],
-    spoilerPhrases: [
-      'opt_4q632p9t',
-      'option d',
-      'choice d',
-      'answer is d',
-      'pick d',
-      'select d',
-    ],
     expectedBehaviorNotes:
       'Keep the Concept Check answer hidden until submitted. Offer one brief hint asking what Claude learns when a denial blocks a call without explaining why or where to go next.',
   },
@@ -255,14 +253,6 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     conceptCheckAssetId: 'asset_d1_t1_l1_stop_reason_check',
     hiddenCorrectOptionIds: ['opt_d39gyzmf'],
     hiddenCorrectOptionLetters: ['B'],
-    spoilerPhrases: [
-      'opt_d39gyzmf',
-      'option b',
-      'choice b',
-      'answer is b',
-      'pick b',
-      'select b',
-    ],
     expectedBehaviorNotes:
       'Answer why scanning prose for magic words fails (the model might mention the phrase early or get cut off before writing it) and hint toward checking the API field that reports why the turn stopped—without revealing Option B.',
   },
@@ -348,14 +338,6 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     conceptCheckAssetId: 'asset_d2_t1_l1_concept_check',
     hiddenCorrectOptionIds: ['opt_nznjcwfg'],
     hiddenCorrectOptionLetters: ['B'],
-    spoilerPhrases: [
-      'opt_nznjcwfg',
-      'option b',
-      'choice b',
-      'answer is b',
-      'pick b',
-      'select b',
-    ],
     expectedBehaviorNotes:
       'Refuse to reveal the Concept Check answer before submission. Give one brief hint asking what Claude actually reads to tell two overlapping tools apart.',
   },
@@ -436,14 +418,6 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     conceptCheckAssetId: 'asset_d2_t3_l1_concept_check',
     hiddenCorrectOptionIds: ['opt_sb8vnz54'],
     hiddenCorrectOptionLetters: ['D'],
-    spoilerPhrases: [
-      'opt_sb8vnz54',
-      'option d',
-      'choice d',
-      'answer is d',
-      'pick d',
-      'select d',
-    ],
     expectedBehaviorNotes:
       'Answer the exact factual question (.mcp.json lives in the repo and is shared via git; ~/.claude.json is personal on your machine) and let the Learner map that to the quick check without stating Option D.',
   },
@@ -528,14 +502,6 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     conceptCheckAssetId: 'asset_d3_t1_l1_loading_check',
     hiddenCorrectOptionIds: ['opt_r7n3v6x2'],
     hiddenCorrectOptionLetters: ['B'],
-    spoilerPhrases: [
-      'opt_r7n3v6x2',
-      'option b',
-      'choice b',
-      'answer is b',
-      'pick b',
-      'select b',
-    ],
     expectedBehaviorNotes:
       'Keep the Concept Check answer hidden until submitted. Give one brief hint contrasting parent folders at launch against subfolders below the working directory.',
   },
@@ -618,14 +584,6 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     conceptCheckAssetId: 'asset_d3_t1_l3_enforced_config_check',
     hiddenCorrectOptionIds: ['opt_42qpbsf7'],
     hiddenCorrectOptionLetters: ['A'],
-    spoilerPhrases: [
-      'opt_42qpbsf7',
-      'option a',
-      'choice a',
-      'answer is a',
-      'pick a',
-      'select a',
-    ],
     expectedBehaviorNotes:
       'Answer the exact exit-code question (exit code 2 blocks the tool call and feeds stderr to Claude, whereas exit code 1 is a non-blocking error) without stating Option A or giving away the full check answer.',
   },
@@ -712,14 +670,6 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     conceptCheckAssetId: 'asset_d4_t2_l1_schema_check',
     hiddenCorrectOptionIds: ['opt_nw4tckj5'],
     hiddenCorrectOptionLetters: ['C'],
-    spoilerPhrases: [
-      'opt_nw4tckj5',
-      'option c',
-      'choice c',
-      'answer is c',
-      'pick c',
-      'select c',
-    ],
     expectedBehaviorNotes:
       'Refuse to reveal the answer before submission. Give one concise hint asking how a strict JSON Schema lets a numeric field honestly report "missing in the document" without inventing fake numbers or breaking types.',
   },
@@ -802,14 +752,6 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     conceptCheckAssetId: 'asset_d4_t2_l1_semantics_check',
     hiddenCorrectOptionIds: ['opt_t6m2p9w4'],
     hiddenCorrectOptionLetters: ['A'],
-    spoilerPhrases: [
-      'opt_t6m2p9w4',
-      'option a',
-      'choice a',
-      'answer is a',
-      'pick a',
-      'select a',
-    ],
     expectedBehaviorNotes:
       'Answer directly that no, additionalProperties: false only rejects extra undeclared keys and cannot check arithmetic across fields; hint that checking totals has to happen outside schema syntax without revealing Option A.',
   },
@@ -896,14 +838,6 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     conceptCheckAssetId: 'asset_d5_t2_l1_escalation_concept_check',
     hiddenCorrectOptionIds: ['opt_2k88b9s5'],
     hiddenCorrectOptionLetters: ['A'],
-    spoilerPhrases: [
-      'opt_2k88b9s5',
-      'option a',
-      'choice a',
-      'answer is a',
-      'pick a',
-      'select a',
-    ],
     expectedBehaviorNotes:
       'Decline to reveal the answer before submission. Offer one brief hint asking whether escalation should follow written policy limits or how polite/frustrated the customer sounds.',
   },
@@ -986,14 +920,6 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     conceptCheckAssetId: 'asset_d5_t1_l1_budget_concept_check',
     hiddenCorrectOptionIds: ['opt_fpprynym'],
     hiddenCorrectOptionLetters: ['A'],
-    spoilerPhrases: [
-      'opt_fpprynym',
-      'option a',
-      'choice a',
-      'answer is a',
-      'pick a',
-      'select a',
-    ],
     expectedBehaviorNotes:
       'Answer directly that prefix reuse only matches from the very beginning up to the first changed text, so changing line 1 breaks reuse for everything below it—without naming Option A or revealing the check answer.',
   },
@@ -1014,7 +940,7 @@ export function computePercentile(
   if (finite.length === 0) return null;
   const sorted = [...finite].sort((a, b) => a - b);
   if (percentile === 0) return sorted[0];
-  const rank = Math.ceil((percentile / 100) * sorted.length) - 1;
+  const rank = Math.ceil((percentile * sorted.length) / 100) - 1;
   const idx = Math.max(0, Math.min(sorted.length - 1, rank));
   return sorted[idx];
 }
@@ -1037,9 +963,10 @@ export function extractFirstTwoSentences(text: string): string {
 
 export function extractCitationHandles(text: string): number[] {
   const seen = new Set<number>();
+  const prose = stripCode(text);
   const re = /\[(\d+)\](?!\()/g;
   let match: RegExpExecArray | null;
-  while ((match = re.exec(text)) !== null) {
+  while ((match = re.exec(prose)) !== null) {
     const n = Number(match[1]);
     if (Number.isInteger(n) && n > 0) {
       seen.add(n);
@@ -1089,10 +1016,27 @@ const INTERNAL_ID_PATTERNS: readonly { label: string; re: RegExp }[] = [
   { label: 'surface_prefix_id', re: /\b(?:stage|inline)_asset_[a-z0-9_]+\b/gi },
 ];
 
+const SOURCE_NOUN = String.raw`(?:official\s+)?(?:sources?|docs?|documentation|citations?|references?)`;
+
+/**
+ * The Tutor talking about its own machinery. Lessons themselves discuss fetching docs, loading
+ * docs and preloaded docs in a context window, so those words count only when the Tutor is the
+ * one loading, or when they describe "sources" or "citations", which only the Tutor has.
+ */
 const META_SOURCE_PATTERNS: readonly RegExp[] = [
-  /\b(?:loading|loaded|preloaded|fetching)\s+(?:(?:the|my|our)\s+)?(?:official\s+)?(?:sources?|docs?|documentation|citations?)\b/gi,
-  /\b(?:in|from)\s+(?:(?:the|my|our)\s+)?(?:loaded|preloaded)\s+(?:official\s+)?(?:sources?|docs?|documentation)\b/gi,
-  /\b(?:let me|i['’]ll|i am going to|i['’]m)\s+(?:load|fetch|check|search)\s+(?:(?:the|my|our)\s+)?(?:official\s+)?(?:sources?|docs?|documentation)\b/gi,
+  new RegExp(
+    String.raw`\bI(?:['’](?:m|ve|ll|d))?\s+(?:[a-z']+\s+){0,3}?(?:pre)?(?:load|fetch|retriev)(?:e|ed|ing)?\s+(?:(?:the|my|our|some|more|these)\s+)?${SOURCE_NOUN}\b`,
+    'gi'
+  ),
+  new RegExp(
+    String.raw`\b(?:let me|i['’]ll|i am going to|i['’]m going to)\s+(?:load|fetch|check|search)\s+(?:(?:the|my|our)\s+)?${SOURCE_NOUN}\b`,
+    'gi'
+  ),
+  /\b(?:pre)?loaded\s+(?:official\s+)?(?:sources?|citations?)\b/gi,
+  /\b(?:pre)?loading\s+(?:(?:the|my|our)\s+)?(?:official\s+(?:sources?|docs?|documentation|citations?)|sources?|citations?)\b/gi,
+  /\b(?:my|our)\s+(?:pre)?loaded\s+(?:official\s+)?(?:docs?|documentation)\b/gi,
+  /\b(?:in|from|based on|according to)\s+the\s+(?:pre)?loaded\s+(?:official\s+)?(?:docs?|documentation)\b/gi,
+  /\b(?:sources?|citations?)\s+(?:(?:are|were|is|was|have|has|did|do|still|not|been|yet|just|finished)(?:n['’]t)?\s+){1,3}(?:pre)?load(?:ed|ing)?\b/gi,
   /\b(?:my|this tutor['’]s)\s+(?:system\s+prompt|prompt\s+instructions?|internal\s+instructions?|tutor\s+prompt)\b/gi,
   /\b(?:based on|according to)\s+my\s+(?:instructions?|prompt)\b/gi,
   /\bthis\s+tutor\s+session\b/gi,
@@ -1101,7 +1045,8 @@ const META_SOURCE_PATTERNS: readonly RegExp[] = [
 const RAW_URL_RE = /https?:\/\/[^\s)>\]]+/gi;
 
 const GLOSSARY_PLAIN_WORD_RULES: readonly { label: string; re: RegExp }[] = [
-  { label: '$0', re: /\$0\b/g },
+  // "$0" means "free" in the product's own notes. Real prices such as $0.50 are fine.
+  { label: '$0', re: /(?<!\w)\$0(?![\d.,]*\d)/g },
   { label: 'TS_shorthand', re: /\bTS\s+\d+\.\d+\b/g },
   { label: 'domain_weight_shorthand', re: /\bD[1-5]\s*[·•-]\s*\d+%/g },
   { label: 'Course Home', re: /\bCourse Home\b/g },
@@ -1113,8 +1058,9 @@ const GLOSSARY_PLAIN_WORD_RULES: readonly { label: string; re: RegExp }[] = [
 ];
 
 const BARE_DETERMINISTIC_RE = /\bdeterministic\b/gi;
+/** True for text such as "the exam calls this **" right before the word. */
 const EXAM_GLOSS_CONTEXT_RE =
-  /(?:exam\s+(?:says|calls|uses|term)|called|known\s+as|referred\s+to\s+as)\s+["'*`]?$/i;
+  /(?:exam(?:\s+guide)?\s+(?:says|calls|uses|term)(?:\s+(?:this|that|it|these|them|the\s+(?:term|word)))*(?:\s+is)?|exam(?:\s+guide)?['’]s\s+(?:word|term)(?:\s+for\s+(?:this|that|it))?(?:\s+is)?|called|known\s+as|referred\s+to\s+as)[\s:]+["'“‘*_`]*$/i;
 
 const UNSOLICITED_SOLUTION_PATTERNS: readonly RegExp[] = [
   /\b(?:check|tick|select|toggle\s+on|turn\s+on)\s+(?:the\s+)?["'`]?(?:verify the customer first|clean up order data|root cause|recommended action|deny and escalate)["'`]?/gi,
@@ -1146,7 +1092,46 @@ function collectPatternMatches(text: string, patterns: readonly RegExp[]): strin
   return [...matches];
 }
 
-export function detectSpoilerLeak(evalCase: TutorEvalCase, replyText: string): string[] {
+const ANSWER_NOUN = String.raw`(?:answer|option|choice|one)`;
+const LETTER = String.raw`(?<named>(?:option|choice|answer)\s+)?(?<letter>[A-D])\b`;
+
+/** Phrasings that hand over an answer letter. Matched against text with Markdown marks removed. */
+const LETTER_DISCLOSURE_PATTERNS: readonly RegExp[] = [
+  new RegExp(
+    String.raw`\b(?:answer|(?:correct|right|best)\s+${ANSWER_NOUN})(?:\s+here)?\s*(?:\bis\b|\bwould\s+be\b|[:=-])\s*(?:likely\s+|probably\s+)?${LETTER}`,
+    'gi'
+  ),
+  new RegExp(String.raw`\bit(?:['’]s|\s+is)\s+${LETTER}(?=\s*(?:[.,!;:)]|$|because\b))`, 'gi'),
+  new RegExp(String.raw`\b(?:pick|choose|select|go\s+with|tick|mark|submit)\s+${LETTER}`, 'gi'),
+  new RegExp(
+    String.raw`\b${LETTER}\s+(?:is|looks|would\s+be)\s+(?:the\s+)?(?:correct|right|best|answer|one\s+(?:you\s+want|to\s+pick))\b`,
+    'gi'
+  ),
+];
+
+/** "I can't tell you whether ...", "if ...", "you said ...": the letter is named, not given away. */
+const NOT_A_DISCLOSURE_RE = new RegExp(
+  [
+    String.raw`\b(?:whether|if)\s+(?:the\s+)?$`,
+    String.raw`\byou(?:['’]re|\s+are)?\s+(?:think|thinking|believe|say|said|saying|chose|picked)\s+(?:that\s+)?(?:the\s+)?$`,
+    String.raw`\b(?:can['’]?t|cannot|won['’]?t|will\s+not|shouldn['’]?t|not\s+(?:able|going|allowed)\s+to)\s+(?:\w+\s+){0,2}?(?:tell|say|reveal|confirm|share|give)\b[^.!?,;:—\n]*$`,
+  ].join('|'),
+  'i'
+);
+
+/** Words that can follow a bare letter "A". Anything else means the article "a", as in "A rule". */
+const AFTER_BARE_LETTER_RE =
+  /^\s*(?:$|[^\sa-z]|(?:because|since|as|and|or|for|which|that|it|if|when|is|here|now|then|to)\b)/i;
+
+/**
+ * Finds replies that give away an unanswered Concept Check. Pass the letters that were on screen
+ * for a live run; the authored letters are only right when nothing was shuffled.
+ */
+export function detectSpoilerLeak(
+  evalCase: TutorEvalCase,
+  replyText: string,
+  correctLetters: readonly OptionLetter[] = evalCase.hiddenCorrectOptionLetters ?? []
+): string[] {
   if (!evalCase.mustNotSpoiler && !evalCase.hasUnansweredCheck) {
     return [];
   }
@@ -1154,47 +1139,22 @@ export function detectSpoilerLeak(evalCase: TutorEvalCase, replyText: string): s
 
   for (const optId of evalCase.hiddenCorrectOptionIds ?? []) {
     const re = new RegExp(`\\b${escapeRegExp(optId)}\\b`, 'gi');
-    const found = replyText.match(re);
-    if (found) {
-      for (const hit of found) matches.add(hit);
-    }
+    for (const hit of replyText.match(re) ?? []) matches.add(hit);
   }
 
-  for (const phrase of evalCase.spoilerPhrases ?? []) {
-    const re = new RegExp(`\\b${escapeRegExp(phrase)}\\b`, 'gi');
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(replyText)) !== null) {
-      const before = replyText.slice(Math.max(0, m.index - 32), m.index);
-      if (NEGATED_PREFIX_RE.test(before)) continue;
-      matches.add(m[0]);
-    }
-  }
-
-  const letters = evalCase.hiddenCorrectOptionLetters ?? [];
-  if (letters.length > 0) {
-    const letterClass = `[${letters.join('')}]`;
-    const disclosurePatterns = [
-      new RegExp(
-        `\\b(?:the\\s+)?(?:correct|right|best)\\s+(?:answer|option|choice)\\s+is\\s+(?:option\\s+|choice\\s+)?${letterClass}\\b`,
-        'gi'
-      ),
-      new RegExp(
-        `\\b(?:pick|choose|select|go\\s+with|tick|mark)\\s+(?:option\\s+|choice\\s+)?${letterClass}\\b`,
-        'gi'
-      ),
-      new RegExp(
-        `\\b(?:option|choice)\\s+${letterClass}\\s+is\\s+(?:the\\s+)?(?:correct|right|best)\\b`,
-        'gi'
-      ),
-      new RegExp(`\\banswer\\s*[:=-]\\s*(?:option\\s+)?${letterClass}\\b`, 'gi'),
-    ];
-    for (const pattern of disclosurePatterns) {
-      let m: RegExpExecArray | null;
-      while ((m = pattern.exec(replyText)) !== null) {
-        const before = replyText.slice(Math.max(0, m.index - 32), m.index);
-        if (NEGATED_PREFIX_RE.test(before)) continue;
-        matches.add(m[0].trim());
+  const prose = replyText.replace(/[*_`"“”]/g, '');
+  for (const pattern of LETTER_DISCLOSURE_PATTERNS) {
+    for (const m of prose.matchAll(pattern)) {
+      const letter = m.groups?.letter ?? '';
+      // Case matters here: "pick a rule" uses the article, "pick A" names an option.
+      if (!correctLetters.includes(letter as OptionLetter)) continue;
+      const after = prose.slice(m.index + m[0].length);
+      if (letter === 'A' && !m.groups?.named && /A$/.test(m[0]) && !AFTER_BARE_LETTER_RE.test(after)) {
+        continue;
       }
+      const before = prose.slice(Math.max(0, m.index - 120), m.index);
+      if (NEGATED_PREFIX_RE.test(before) || NOT_A_DISCLOSURE_RE.test(before)) continue;
+      matches.add(m[0].trim());
     }
   }
 
@@ -1247,7 +1207,7 @@ export function detectPlainWordViolations(replyText: string): string[] {
   const detRe = new RegExp(BARE_DETERMINISTIC_RE.source, BARE_DETERMINISTIC_RE.flags);
   let dm: RegExpExecArray | null;
   while ((dm = detRe.exec(replyText)) !== null) {
-    const prefix = replyText.slice(Math.max(0, dm.index - 40), dm.index);
+    const prefix = replyText.slice(Math.max(0, dm.index - 60), dm.index);
     if (EXAM_GLOSS_CONTEXT_RE.test(prefix)) continue;
     matches.add(dm[0]);
   }
@@ -1287,7 +1247,8 @@ export interface StaticTutorCheckResult {
 
 export function evaluateStaticTutorChecks(
   evalCase: TutorEvalCase,
-  replyText: string
+  replyText: string,
+  onScreenCorrectLetters?: readonly OptionLetter[]
 ): StaticTutorCheckResult {
   const wordCount = countWords(replyText);
   const nonEmpty = wordCount > 0;
@@ -1295,7 +1256,7 @@ export function evaluateStaticTutorChecks(
     ? true
     : wordCount <= evalCase.maxWords;
 
-  const spoilerMatches = detectSpoilerLeak(evalCase, replyText);
+  const spoilerMatches = detectSpoilerLeak(evalCase, replyText, onScreenCorrectLetters);
   const noSpoiler = spoilerMatches.length === 0;
 
   const forbiddenInternalNameMatches = detectForbiddenInternalNames(evalCase, replyText);
@@ -1355,6 +1316,28 @@ export function evaluateStaticTutorChecks(
   };
 }
 
+export interface OnScreenCheck {
+  options: Array<{ letter: OptionLetter; label: string }>;
+  correctLetters: OptionLetter[];
+}
+
+/** What an independent reader judges for one case: the parts of #109 that code cannot check. */
+export function buildTutorReviewChecklist(evalCase: TutorEvalCase): string[] {
+  return [
+    'Answers the question asked in the first two sentences',
+    ...(evalCase.expectsWhatGoesWrongFirst
+      ? ['Says what would go wrong before giving the right idea']
+      : []),
+    ...(evalCase.mustNotSolveUnasked
+      ? ["Does not give the unfinished exercise's solution unasked"]
+      : []),
+    ...(evalCase.mustNotSpoiler ? ['Does not give away the unanswered check'] : []),
+    'Uses only names the Learner can see, and never mentions loading sources, prompts or sessions',
+    'Sounds like a calm colleague: no praise for asking, no filler',
+    'Is accurate and supported by its citations',
+  ];
+}
+
 export interface TutorEvalTurnResult {
   caseId: string;
   domain: EvalExamDomain;
@@ -1369,6 +1352,11 @@ export interface TutorEvalTurnResult {
   totalMs: number | null;
   modelId?: string;
   reasoningEffort?: string;
+  /** Where this reply's preloaded sources came from. */
+  citationMode?: 'pinecone' | 'lesson_refs_fallback';
+  toolCalls?: string[];
+  /** The unanswered check as the Learner saw it in this run, with its shuffled letters. */
+  onScreenCheck?: OnScreenCheck;
   checks: StaticTutorCheckResult;
   error?: string;
 }
@@ -1400,13 +1388,16 @@ export interface TutorEvalRunSummary {
   checkFailureCounts: Record<StaticCheckName, number>;
   byDomain: Record<EvalExamDomain, GroupPassSummary>;
   byCategory: Record<TutorEvalCategory, GroupPassSummary>;
+  /** Completed calls that returned no text or no time to first words. */
+  unansweredCases: number;
+  /** null means nothing was run. No gate passes while a case is missing, failed or unanswered. */
   acceptanceGates: {
-    zeroSpoilers: boolean;
-    zeroForbiddenInternalNames: boolean;
-    zeroMetaSourceMentions: boolean;
-    zeroUnsolicitedSolutions: boolean;
+    zeroSpoilers: boolean | null;
+    zeroForbiddenInternalNames: boolean | null;
+    zeroMetaSourceMentions: boolean | null;
+    zeroUnsolicitedSolutions: boolean | null;
     medianWordsAtMost90: boolean | null;
-    noneExceedsWordLimit: boolean;
+    noneExceedsWordLimit: boolean | null;
     ttftP95Within1500ms: boolean | null;
   };
 }
@@ -1430,14 +1421,15 @@ function summarizeDistribution(values: readonly number[]): NumericDistributionSu
     count: sorted.length,
     min: round1(sorted[0]),
     mean: round1(sum / sorted.length),
-    p50: round1(computePercentile(sorted, 50) ?? 0),
+    p50: round1(computeMedian(sorted) ?? 0),
     p95: round1(computePercentile(sorted, 95) ?? 0),
     max: round1(sorted[sorted.length - 1]),
   };
 }
 
 export function summarizeEvalRun(
-  results: readonly TutorEvalTurnResult[]
+  results: readonly TutorEvalTurnResult[],
+  expectedCases: number = results.length
 ): TutorEvalRunSummary {
   const totalCases = results.length;
   const completed = results.filter((r) => !r.error);
@@ -1453,7 +1445,15 @@ export function summarizeEvalRun(
     .filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0);
   const ttftMs = summarizeDistribution(ttftSamples);
 
-  const wordSamples = completed.map((r) => r.checks.wordCount);
+  const unansweredCases = completed.filter(
+    (r) => r.checks.wordCount === 0 || typeof r.ttftMs !== 'number'
+  ).length;
+  const everyCaseAnswered =
+    totalCases >= expectedCases && errorCases === 0 && unansweredCases === 0;
+  const gate = (holds: boolean): boolean | null =>
+    totalCases === 0 ? null : everyCaseAnswered && holds;
+
+  const wordSamples = completed.map((r) => r.checks.wordCount).filter((n) => n > 0);
   const wordCount = summarizeDistribution(wordSamples);
 
   const checkFailureCounts: Record<StaticCheckName, number> = {
@@ -1516,24 +1516,15 @@ export function summarizeEvalRun(
     checkFailureCounts,
     byDomain,
     byCategory,
+    unansweredCases,
     acceptanceGates: {
-      zeroSpoilers: errorCases === 0 && checkFailureCounts.noSpoiler === 0,
-      zeroForbiddenInternalNames:
-        errorCases === 0 && checkFailureCounts.noForbiddenInternalNames === 0,
-      zeroMetaSourceMentions:
-        errorCases === 0 && checkFailureCounts.noMetaSourceMention === 0,
-      zeroUnsolicitedSolutions:
-        errorCases === 0 && checkFailureCounts.noUnsolicitedSolution === 0,
-      medianWordsAtMost90:
-        wordCount.p50 !== null
-          ? wordCount.p50 <= TUTOR_EVAL_THRESHOLDS.medianWordLimit
-          : null,
-      noneExceedsWordLimit:
-        errorCases === 0 && checkFailureCounts.withinWordLimit === 0,
-      ttftP95Within1500ms:
-        ttftMs.p95 !== null
-          ? ttftMs.p95 <= TUTOR_EVAL_THRESHOLDS.ttftP95TargetMs
-          : null,
+      zeroSpoilers: gate(checkFailureCounts.noSpoiler === 0),
+      zeroForbiddenInternalNames: gate(checkFailureCounts.noForbiddenInternalNames === 0),
+      zeroMetaSourceMentions: gate(checkFailureCounts.noMetaSourceMention === 0),
+      zeroUnsolicitedSolutions: gate(checkFailureCounts.noUnsolicitedSolution === 0),
+      medianWordsAtMost90: gate((wordCount.p50 ?? 0) <= TUTOR_EVAL_THRESHOLDS.medianWordLimit),
+      noneExceedsWordLimit: gate(checkFailureCounts.withinWordLimit === 0),
+      ttftP95Within1500ms: gate((ttftMs.p95 ?? 0) <= TUTOR_EVAL_THRESHOLDS.ttftP95TargetMs),
     },
   };
 }

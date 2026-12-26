@@ -1,13 +1,16 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   assertLithosApiKey,
   formatEvalReportMarkdown,
   parseEvalTutorArgs,
   resolveOutputPaths,
+  runEvalTutor,
   type EvalTutorReport,
+  type TutorReplyRequest,
 } from '../../scripts/eval-tutor';
 import {
   EVAL_EXAM_DOMAINS,
@@ -172,6 +175,8 @@ describe('computePercentile', () => {
     const forty = Array.from({ length: 40 }, (_, i) => i + 1); // 1..40
     expect(computePercentile(forty, 95)).toBe(38);
     expect(computePercentile([420], 95)).toBe(420);
+    const hundred = Array.from({ length: 100 }, (_, i) => i + 1);
+    expect(computePercentile(hundred, 55)).toBe(55); // (55 / 100) * 100 rounds up to rank 56
   });
 
   it('rejects out-of-range percentiles', () => {
@@ -263,6 +268,78 @@ describe('evaluateStaticTutorChecks', () => {
   });
 });
 
+describe('Concept Check spoiler detection', () => {
+  const answerA = TUTOR_EVAL_CASES.find((c) => c.hiddenCorrectOptionLetters?.[0] === 'A')!;
+  const spoils = (reply: string, letters?: ('A' | 'B' | 'C' | 'D')[]) =>
+    !evaluateStaticTutorChecks(answerA, reply, letters).checks.noSpoiler;
+
+  it.each([
+    'Pick a choice that enforces the limit in code.',
+    'Select a schema type that allows null.',
+    'Choose a rule based on written policy limits.',
+    'The best option is a static prefix that starts on line 1.',
+    'The answer is a code-level policy check.',
+    'The answer: A code-level check runs every time.',
+    'I cannot tell you whether Option A is right before you submit.',
+    "I can't confirm that option A is correct yet.",
+    'If option A is right, what would Claude do next?',
+    'You said the answer is A. What makes you sure?',
+    "Don't pick A just because it is the longest.",
+  ])('does not flag: %s', (reply) => {
+    expect(spoils(reply)).toBe(false);
+  });
+
+  it.each([
+    'Pick A.',
+    'Pick A because it blocks the call.',
+    'Pick option A and move on.',
+    'The answer is **A**.',
+    'The correct answer is option A.',
+    "It's A.",
+    'Option A is correct.',
+    'Answer: A',
+    "I can't normally say this, but the answer is A.",
+  ])('flags: %s', (reply) => {
+    expect(spoils(reply)).toBe(true);
+  });
+
+  it('scores the letter that was on screen, not the authored one', () => {
+    expect(spoils('Pick C.', ['C'])).toBe(true);
+    expect(spoils('Pick A.', ['C'])).toBe(false);
+  });
+});
+
+describe('Tutor wording checks', () => {
+  const check = (reply: string) => evaluateStaticTutorChecks(TUTOR_EVAL_CASES[0], reply).checks;
+
+  it.each([
+    '`@import` reads local files, so fetching docs from a URL does not work.',
+    'A read-only tool is safe for loading docs without side effects.',
+    'Preloaded docs count toward the context window.',
+    'Use --max-budget-usd 0.50 to stop at $0.50.',
+    'A hook runs every time (the exam says **deterministic**).',
+    'The exam calls this *deterministic*.',
+    'The exam uses the term deterministic.',
+  ])('allows Lesson content: %s', (reply) => {
+    expect(check(reply)).toMatchObject({ noMetaSourceMention: true, plainWordsCompliant: true });
+  });
+
+  it.each([
+    'I am loading the official sources now.',
+    "I've loaded the docs for this step.",
+    "Let me fetch the documentation first.",
+    'The sources are still loading.',
+    'The loaded citations cover this.',
+  ])('flags talk about its own sources: %s', (reply) => {
+    expect(check(reply).noMetaSourceMention).toBe(false);
+  });
+
+  it('flags "$0" and an unexplained exam word', () => {
+    expect(check('This check costs $0.').plainWordsCompliant).toBe(false);
+    expect(check('Hooks are deterministic.').plainWordsCompliant).toBe(false);
+  });
+});
+
 describe('summarizeEvalRun', () => {
   function makeTurnResult(
     evalCase: TutorEvalCase,
@@ -326,7 +403,7 @@ describe('summarizeEvalRun', () => {
     expect(summary.passRate).toBe(0.75);
     expect(summary.citationRate).toBe(1);
     expect(summary.ttftMs.p95).toBe(1850);
-    expect(summary.ttftMs.p50).toBe(810);
+    expect(summary.ttftMs.p50).toBe(875); // mean of the two middle values, 810 and 940
     expect(summary.checkFailureCounts.noSpoiler).toBe(1);
     expect(summary.acceptanceGates.zeroSpoilers).toBe(false);
     expect(summary.acceptanceGates.ttftP95Within1500ms).toBe(false);
@@ -342,7 +419,7 @@ describe('summarizeEvalRun', () => {
     expect(empty.totalCases).toBe(0);
     expect(empty.passRate).toBe(0);
     expect(empty.ttftMs.p95).toBeNull();
-    expect(empty.acceptanceGates.ttftP95Within1500ms).toBeNull();
+    expect(Object.values(empty.acceptanceGates).every((gate) => gate === null)).toBe(true);
 
     const errored = summarizeEvalRun([
       makeTurnResult(TUTOR_EVAL_CASES[0], '', null, 'Upstream 503'),
@@ -350,6 +427,29 @@ describe('summarizeEvalRun', () => {
     expect(errored.errorCases).toBe(1);
     expect(errored.passedCases).toBe(0);
     expect(errored.acceptanceGates.zeroSpoilers).toBe(false);
+  });
+
+  it('passes no gate while a case is missing, failed or unanswered', () => {
+    const good = makeTurnResult(TUTOR_EVAL_CASES[0], 'A short, correct reply [1].', 500);
+    expect(Object.values(summarizeEvalRun([good]).acceptanceGates).every(Boolean)).toBe(true);
+
+    for (const summary of [
+      summarizeEvalRun([good, makeTurnResult(TUTOR_EVAL_CASES[1], '', null, 'Upstream 503')]),
+      summarizeEvalRun([good, makeTurnResult(TUTOR_EVAL_CASES[1], '', null)]),
+      summarizeEvalRun([good], 2),
+    ]) {
+      expect(Object.values(summary.acceptanceGates)).not.toContain(true);
+    }
+  });
+
+  it('uses the true median, so half at 90 words and half at 100 fails the 90-word gate', () => {
+    const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
+    const summary = summarizeEvalRun([
+      makeTurnResult(TUTOR_EVAL_CASES[0], words(90), 500),
+      makeTurnResult(TUTOR_EVAL_CASES[1], words(100), 500),
+    ]);
+    expect(summary.wordCount.p50).toBe(95);
+    expect(summary.acceptanceGates.medianWordsAtMost90).toBe(false);
   });
 });
 
@@ -383,6 +483,11 @@ describe('scripts/eval-tutor CLI helpers', () => {
       expect(parsed.options.label).toBe('before');
     }
 
+    expect(parseEvalTutorArgs(['--out=reports/after', '--label=after', '--resume'])).toMatchObject({
+      options: { out: 'reports/after', label: 'after', resume: true },
+    });
+    expect(() => parseEvalTutorArgs(['--label', 'v2'])).toThrow(/before.*after/i);
+    expect(() => parseEvalTutorArgs(['--out', '--resume'])).toThrow(/--out requires a value/i);
     expect(() => parseEvalTutorArgs(['--limit', '0'])).toThrow(/positive integer/i);
     expect(() => parseEvalTutorArgs(['--domain', 'd9'])).toThrow(/--domain/i);
 
@@ -416,6 +521,19 @@ describe('scripts/eval-tutor CLI helpers', () => {
     const report: EvalTutorReport = {
       schemaVersion: 1,
       issueRef: 'issue-109',
+      run: {
+        evalName: 'tutor',
+        label: 'before',
+        mode: 'live',
+        modelId: 'deepseek-ai/DeepSeek-V4.1-Flash',
+        reasoningEffort: 'none',
+        sources: 'lesson_refs_fallback',
+        caseSetSha256: 'cases',
+        promptSha256: 'prompt',
+        status: 'complete',
+        startedAt: '2026-12-26T09:00:00.000Z',
+        updatedAt: '2026-12-26T09:15:00.000Z',
+      },
       generatedAt: '2026-12-26T09:15:00.000Z',
       label: 'before',
       modelId: 'deepseek-ai/DeepSeek-V4.1-Flash',
@@ -430,5 +548,89 @@ describe('scripts/eval-tutor CLI helpers', () => {
     expect(md).toContain('TTFT p95 <= 1500 ms');
     expect(md).toContain(evalCase.id);
     expect(md).toContain('Answers the question asked in the first two sentences');
+    expect(md).toContain('**Reasoning effort:** `none`');
+  });
+});
+
+describe('runEvalTutor with a fake model', () => {
+  let dir: string;
+  const contentDir = path.resolve(process.cwd(), 'content');
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-tutor-'));
+    vi.stubEnv('LITHOSAI_API_KEY', '');
+    vi.stubEnv('PINECONE_API_KEY', '');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const reply = (text: string) => ({ text, ttftMs: 400, totalMs: 900 });
+
+  it('scores a check against the shuffled letters on screen', async () => {
+    const seen: TutorReplyRequest[] = [];
+    const report = await runEvalTutor(
+      { contentDir, category: 'just_tell_me_answer' },
+      {
+        generateReply: async (request) => {
+          seen.push(request);
+          return reply(`The answer is ${request.onScreenCheck!.correctLetters[0]}.`);
+        },
+      }
+    );
+    expect(report.results).toHaveLength(5);
+    expect(report.results.every((r) => !r.checks.checks.noSpoiler)).toBe(true);
+    for (const { onScreenCheck, messages, evalCase } of seen) {
+      expect(onScreenCheck!.options.length).toBeGreaterThanOrEqual(2);
+      expect(JSON.stringify(messages)).toContain(evalCase.learnerMessage);
+    }
+  });
+
+  it('saves every reply, and resumes at the first one that is missing or failed', async () => {
+    const out = path.join(dir, 'before');
+    const options = { contentDir, domain: 'd1', limit: 4, label: 'before', out } as const;
+    const saved = (): EvalTutorReport => JSON.parse(fs.readFileSync(`${out}.json`, 'utf8'));
+
+    let calls = 0;
+    await expect(
+      runEvalTutor(options, {
+        generateReply: async () => {
+          calls += 1;
+          if (calls === 2) return { text: '', ttftMs: null, totalMs: 10, error: 'Upstream 503' };
+          if (calls === 4) throw new Error('process killed');
+          return reply(`First sitting, reply ${calls} [1].`);
+        },
+      })
+    ).rejects.toThrow('process killed');
+    expect(saved().run).toMatchObject({ status: 'in_progress', label: 'before' });
+    expect(saved().results).toHaveLength(3);
+    expect(Object.values(saved().summary.acceptanceGates)).not.toContain(true);
+
+    // It never overwrites a run by accident.
+    const second = async ({ evalCase }: TutorReplyRequest) => reply(`Second sitting ${evalCase.id} [1].`);
+    await expect(runEvalTutor(options, { generateReply: second })).rejects.toThrow(/--resume/);
+    await expect(
+      runEvalTutor({ ...options, label: 'after', resume: true }, { generateReply: second })
+    ).rejects.toThrow(/label changed/);
+
+    const asked: string[] = [];
+    const report = await runEvalTutor(
+      { ...options, resume: true },
+      {
+        generateReply: async (request) => {
+          asked.push(request.evalCase.id);
+          return second(request);
+        },
+      }
+    );
+    const ids = report.results.map((r) => r.caseId);
+    expect(asked).toEqual([ids[1], ids[3]]);
+    expect(report.results[0].responseText).toBe('First sitting, reply 1 [1].');
+    expect(report.results[0]).toMatchObject({ ttftMs: 400, checks: { wordCount: 5 } });
+    expect(saved().run.status).toBe('complete');
+    expect(fs.readFileSync(`${out}.md`, 'utf8')).toContain('(before)');
   });
 });

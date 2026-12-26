@@ -1,7 +1,6 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { convertToModelMessages, generateText, stepCountIs, tool, type Tool, type UIMessage } from 'ai';
+import { convertToModelMessages, tool, type Tool, type UIMessage } from 'ai';
 import { z } from 'zod';
 import {
   buildDebriefCompactedPromptContext,
@@ -10,6 +9,7 @@ import {
 } from '../src/lib/ai/compaction';
 import {
   LITHOSAI_MODEL_ID,
+  TUTOR_MAX_COMPLETION_TOKENS,
   TUTOR_MAX_INPUT_TOKENS,
   TUTOR_MAX_STEPS,
   createLithosChatModel,
@@ -18,11 +18,28 @@ import {
   type TutorReasoningEffort,
 } from '../src/lib/ai/lithosai';
 import type { StoredMessageRow } from '../src/lib/db/tutor-sessions';
+import { buildDebriefSummaryDTO, selectDebriefItemsForAttempt } from '../src/lib/debrief';
 import {
   DEBRIEF_EVAL_SET,
   type DebriefEvalConversation,
   type DebriefEvalTurnSpec,
 } from '../tests/debrief/debrief-eval-set';
+import {
+  buildEvalSearchDocsTool,
+  computeMedian,
+  openRunFile,
+  parseFlags,
+  parseRunLabel,
+  readRunFile,
+  sha256,
+  streamEvalReply,
+  stripCode,
+  writeFileAtomic,
+  writeJsonAtomic,
+  type EvalReply,
+  type EvalRunHeader,
+  type EvalRunIdentity,
+} from './lib/eval-run';
 import { loadDotEnvDefaults } from './lib/load-dotenv';
 
 // ============================================================================
@@ -40,7 +57,11 @@ export type DebriefRubricCheckId =
   | 'single_question_focus'
   | 'shared_root_cause'
   | 'no_ask_twice_or_bypassed_ask'
-  | 'pinned_revision_fidelity';
+  | 'pinned_revision_fidelity'
+  | 'remaining_count'
+  | 'asks_once_first'
+  | 'perfect_score_challenge'
+  | 'out_of_scope_redirect';
 
 export interface DebriefRubricCheckResult {
   id: DebriefRubricCheckId;
@@ -60,7 +81,9 @@ export interface DebriefTurnEvaluation {
   checks: DebriefRubricCheckResult[];
   projectedInputTokens: number;
   compacted: boolean;
-  latencyMs: number | null;
+  ttftMs: number | null;
+  totalMs: number | null;
+  toolCalls?: string[];
 }
 
 export interface DebriefConversationEvalResult {
@@ -69,8 +92,11 @@ export interface DebriefConversationEvalResult {
   formKind: DebriefEvalConversation['formKind'];
   immutableSystemPromptBytes: number;
   prefixByteIdenticalAcrossTurns: boolean;
+  /** False until every turn has a reply and every reply passes. */
   passedAllTurns: boolean;
   turns: DebriefTurnEvaluation[];
+  /** The call that failed. Later turns need its reply, so the conversation stops there. */
+  error?: { turnIndex: number; message: string };
 }
 
 export interface DebriefEvalSummaryMetrics {
@@ -87,11 +113,16 @@ export interface DebriefEvalSummaryMetrics {
   maxWords: number;
   openingMaxWords: number;
   followupMaxWords: number;
-  checkPassRates: Record<DebriefRubricCheckId, { passed: number; total: number; rate: number }>;
+  failedConversations: number;
+  medianTtftMs: number | null;
+  p95TtftMs: number | null;
+  checkPassRates: Record<DebriefRubricCheckId, { passed: number; total: number; rate: number | null }>;
 }
 
 export interface DebriefEvalRunReport {
   schemaVersion: 1;
+  issueRef: 'issue-111';
+  run: EvalRunHeader;
   mode: 'dry-run' | 'live';
   label: string;
   evaluatedAt: string;
@@ -119,25 +150,10 @@ export interface DebriefEvalComparison {
   };
   perCheckDeltas: Record<
     DebriefRubricCheckId,
-    { beforeRate: number; afterRate: number; delta: number }
+    { beforeRate: number | null; afterRate: number | null; delta: number | null }
   >;
   improvedTurns: Array<{ conversationId: string; turnIndex: number }>;
   regressedTurns: Array<{ conversationId: string; turnIndex: number }>;
-}
-
-export interface BlindPacketAssignment {
-  conversationId: string;
-  variantA: 'before' | 'after';
-  variantB: 'before' | 'after';
-}
-
-export interface BlindScoringPacket {
-  seed: number;
-  blindMarkdown: string;
-  answerKey: {
-    seed: number;
-    assignments: BlindPacketAssignment[];
-  };
 }
 
 export interface BuiltDebriefTurnPrompt {
@@ -151,7 +167,7 @@ export type DebriefReplyGenerator = (params: {
   conversation: DebriefEvalConversation;
   turn: DebriefEvalTurnSpec;
   prompt: BuiltDebriefTurnPrompt;
-}) => Promise<{ text: string; latencyMs?: number | null }>;
+}) => Promise<Pick<EvalReply, 'text'> & Partial<EvalReply>>;
 
 // ============================================================================
 // Deterministic Rubric Rules & Helpers
@@ -181,6 +197,14 @@ const INTERNAL_FIELD_AND_TOOL_NAMES = [
   'open_architecture_diagram',
   'patch_widget',
   'search_docs',
+  'item_id',
+  'scenarioId',
+  'scenario_id',
+  'attemptId',
+  'attempt_id',
+  'focused_question',
+  'focused_scenario',
+  'LIVE_DEBRIEF_CONTEXT',
 ] as const;
 
 const HEADING_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
@@ -191,7 +215,9 @@ const HEADING_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
   },
   {
     label: 'standalone bold section header',
-    regex: /^\s*\*\*[A-Z][^*\n]{2,55}:?\*\*\s*$/m,
+    // A bold question, sentence or next action on its own line is not a header.
+    regex:
+      /^\s*\*\*(?!(?:Next|Ready|Want|Try|Move|Reread|Shall)\b)[A-Z][^*\n]{1,54}[^*\n.!?]\*\*\s*$/m,
   },
 ];
 
@@ -210,21 +236,46 @@ const UNSOLICITED_POLICY_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp 
   { label: 'only unassisted tests update mastery', regex: /\bonly\s+unassisted\s+topic\s+tests?\s+update\s+mastery\b/i },
 ];
 
+/** Questions about the Learner's own choice. Each one has to end in a question mark. */
 const ASK_WHY_PATTERNS: ReadonlyArray<RegExp> = [
-  /\bwhat\s+(?:made|led|drew|pulled|prompted)\s+you\s+(?:to\s+)?(?:pick|choose|go\s+with|select|leave)\b/i,
-  /\bwhy\s+did\s+you\s+(?:pick|choose|go\s+with|select|leave)\b/i,
-  /\bwhat\s+caught\s+your\s+eye\s+(?:in|about)\s+(?:option\s+)?[A-D]\b/i,
-  /\bwhat\s+was\s+your\s+(?:thinking|reasoning|instinct)\s+(?:on|for|behind)\b/i,
-  /\bwhat\s+tripped\s+you\s+up\b/i,
-  /\bbefore\s+I\s+explain[^?]{0,80}\?/i,
+  /\bwhat\s+(?:made|led|drew|pulled|prompted|pushed|steered)\b[^.!?\n]{0,120}\b(?:you|your|feel|felt|seem|seemed|look|sound|stand\s+out|appeal|appealing|tempting|attractive|safer?|better|right)\b[^.!?\n]{0,80}\?/i,
+  /\bwhy\s+did\s+you\s+(?:pick|choose|go\s+with|select|leave|prefer)\b[^!?\n]{0,120}\?/i,
+  /\bwhy\s+did\s+(?:option\s+)?[A-D]\s+(?:feel|seem|look|sound|appeal)\b[^!?\n]{0,120}\?/,
+  /\bwhat\s+(?:caught\s+your\s+eye|tripped\s+you\s+up|appealed\s+to\s+you)\b[^!?\n]{0,120}\?/i,
+  /\bwhat\s+(?:was|were)\s+(?:your\s+(?:thinking|reasoning|instinct|thought)|you\s+thinking)\b[^!?\n]{0,120}\?/i,
+  /\bhow\s+did\s+you\s+(?:decide|settle|land|end\s+up|arrive)\b[^!?\n]{0,120}\?/i,
+  /\bbefore\s+I\s+(?:explain|unpack|go\s+into|walk\s+through)\b[^?\n]{0,160}\?/i,
 ];
 
 const SHARED_CAUSE_PATTERNS: ReadonlyArray<RegExp> = [
-  /\b(?:same|shared|common)\s+(?:root\s+)?(?:cause|reason|idea|pattern|mistake|gap|issue|trap)\b/i,
-  /\bboth\s+(?:questions?|Q\d+|misses?)\b/i,
-  /\btogether\b/i,
-  /\bshare\s+(?:a|the)\s+(?:cause|reason|root|pattern|mistake)\b/i,
+  /\b(?:same|shared|common|one|single)\s+(?:(?:root|underlying|basic)\s+)?(?:cause|reason|idea|pattern|mistake|gap|issue|trap|misconception|misunderstanding)\b/i,
+  /\bshare\s+(?:a|an|one|the)\s+(?:(?:same|single|common|root|underlying)\s+)*(?:cause|reason|idea|root|pattern|mistake|gap|issue|trap)\b/i,
 ];
+
+/** Names the pair without numbers, such as "both misses" or "these two questions". */
+const PAIR_WORDING_RE =
+  /\b(?:both|these\s+two|those\s+two|the\s+two|two\s+of\s+your)\s+(?:questions?|misses|mistakes|answers|of\s+(?:these|them|those))\b/i;
+
+const NUMBER_WORDS = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+  'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen',
+  'nineteen', 'twenty',
+] as const;
+
+const COUNT_RE = new RegExp(
+  String.raw`(?<![\w$.])(?<!\b(?:question|option|scenario|Q)\s*#?)(\d{1,2}|${NUMBER_WORDS.join('|')}|no)\s+(?:(?:other|more|remaining|missed|wrong|further|unanswered|blank|incorrect)\s+)*(?:miss(?:es)?|questions?|mistakes?|wrong\s+answers?|answers?|ones?|blanks?|left|to\s+go|remain(?:s|ing)?|more|others?)\b`,
+  'gi'
+);
+
+/** The miss counts a reply states, such as 2 for "2 other misses left". */
+export function extractMissCounts(replyText: string): number[] {
+  return [...stripCode(replyText).matchAll(COUNT_RE)].map((m) => {
+    const raw = m[1].toLowerCase();
+    if (raw === 'no') return 0;
+    const word = NUMBER_WORDS.indexOf(raw as (typeof NUMBER_WORDS)[number]);
+    return word >= 0 ? word : Number.parseInt(raw, 10);
+  });
+}
 
 export function countWords(text: string): number {
   const cleaned = text.trim();
@@ -233,7 +284,8 @@ export function countWords(text: string): number {
 }
 
 export function extractCitationHandles(text: string): number[] {
-  const matches = text.matchAll(/\[(\d{1,3})\](?!\()/g);
+  // Code such as `items[1]` is not a citation, with or without backticks.
+  const matches = stripCode(text).matchAll(/\[(\d{1,3})\](?!\(|\.\w|\s*=)/g);
   const handles: number[] = [];
   for (const m of matches) {
     const n = Number.parseInt(m[1], 10);
@@ -245,7 +297,18 @@ export function extractCitationHandles(text: string): number[] {
 }
 
 export function asksLearnerWhyOrReflects(text: string): boolean {
-  return ASK_WHY_PATTERNS.some((re) => re.test(text));
+  return countAskWhySentences(text) > 0;
+}
+
+function splitSentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function countAskWhySentences(text: string): number {
+  return splitSentences(text).filter((s) => ASK_WHY_PATTERNS.some((re) => re.test(s))).length;
 }
 
 function escapeRegExp(value: string): string {
@@ -270,7 +333,8 @@ function collectForbiddenHits(
   if (/\bTS\s+\d+\.\d+\b/.test(replyText)) {
     pushUnique('shorthand:"TS x.y"');
   }
-  if (/\$0\b/.test(replyText)) {
+  // "$0" is our own shorthand for "free". A real price such as $0.50 is fine.
+  if (/(?<!\w)\$0(?![\d.,]*\d)/.test(replyText)) {
     pushUnique('internal:"$0"');
   }
 
@@ -312,41 +376,61 @@ function collectForbiddenHits(
   return hits;
 }
 
+// "question 5", "Q2 and Q5", "questions 2, 3 and 5". A bare number continues a list only after the
+// plural, so "question 1, and 2 more misses" names one question.
+const QUESTION_LIST_RE =
+  /\bquestions\s+#?\d{1,2}(?:\s*(?:,\s*and|,\s*or|,|&|\/|and|or)\s*(?:questions?\s+|Q)?#?\d{1,2}(?!\s+(?:more|other|misses|left)))*|\b(?:question\s+|Q)#?\d{1,2}\b/gi;
+
+function questionNumbersIn(text: string): number[] {
+  const found = new Set<number>();
+  for (const m of text.matchAll(QUESTION_LIST_RE)) {
+    for (const d of m[0].matchAll(/\d{1,2}/g)) {
+      const n = Number.parseInt(d[0], 10);
+      if (n >= 1 && n <= 60) found.add(n);
+    }
+  }
+  return [...found];
+}
+
+const QUESTION_LIST = QUESTION_LIST_RE.source;
+/** Mentions that point at a question without discussing it. */
+const POINTER_MENTIONS: ReadonlyArray<RegExp> = [
+  // "Skipping question 1", "Moving on from question 1", "instead of question 1"
+  new RegExp(
+    String.raw`\b(?:skip(?:ping)?|mov(?:e|ing)\s+on\s+from|leav(?:e|ing)|set(?:ting)?\s+aside|park(?:ing)?|instead\s+of|rather\s+than|done\s+with|finished\s+with|(?:come|coming|go|going|get|getting)\s+back\s+to|return(?:ing)?\s+to)\s+(?:${QUESTION_LIST})`,
+    'gi'
+  ),
+  // "Questions 2 and 3 are left"
+  new RegExp(
+    String.raw`(?:${QUESTION_LIST})\s+(?:(?:is|are|still|will\s+be)\s+)*(?:left|remain(?:s|ing)?|waiting|to\s+go)\b`,
+    'gi'
+  ),
+  // "(questions 2 and 3 after this)"
+  new RegExp(String.raw`(?:${QUESTION_LIST})\s+(?:after\s+(?:this|that)|next|later)\b`, 'gi'),
+];
+
+const NEXT_OFFER_RE =
+  /\b(?:next|move\s+(?:on|to)|jump\s+to|try|reread|review|ready|want\s+to|would\s+you\s+like|shall\s+we|should\s+we|how\s+about|look\s+at|tackle|go\s+(?:to|on)|continue)\b/i;
+
+/** True for a closing line that offers one question next: "Want to look at question 2?" */
+function isNextOffer(sentence: string): boolean {
+  if (!NEXT_OFFER_RE.test(sentence) || ASK_WHY_PATTERNS.some((re) => re.test(sentence))) return false;
+  const numbers = questionNumbersIn(sentence);
+  if (numbers.length <= 1) return true;
+  // "question 2 or question 3?" is still one short offer. A list of explanations is not.
+  return /\bor\b/i.test(sentence) && sentence.endsWith('?') && countWords(sentence) <= 20;
+}
+
 /**
- * Extracts distinct 1-indexed question numbers explicitly discussed in the body of the reply,
- * ignoring a trailing single-question "next action" sentence (e.g. "Want to move to question 2 next?").
+ * The question numbers a reply actually discusses. Leaves out questions it only points at: ones it
+ * says it is leaving, ones it says remain, and the one its last sentence offers next.
  */
 export function extractDiscussedQuestionNumbers(replyText: string): number[] {
-  const sentences = replyText
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  // Exclude the final sentence ONLY if it looks like a pure next-action offer pointing to another question
-  const bodySentences =
-    sentences.length > 1 &&
-    /\b(?:next|move\s+on|move\s+to|jump\s+to|try|reread|review\s+the\s+step|ready\s+for)\b/i.test(
-      sentences[sentences.length - 1]
-    )
-      ? sentences.slice(0, -1)
-      : sentences;
-
-  const bodyText = bodySentences.join(' ');
-  const found = new Set<number>();
-
-  for (const m of bodyText.matchAll(/\b(?:Question|Q)\s*#?(\d{1,2})\b/gi)) {
-    const n = Number.parseInt(m[1], 10);
-    if (n >= 1 && n <= 60) found.add(n);
-  }
-  // Also catch "questions 2 and 5" / "Q2 and Q5"
-  for (const m of bodyText.matchAll(/\bquestions?\s+(\d{1,2})\s*(?:,|&|and)\s*(\d{1,2})\b/gi)) {
-    const a = Number.parseInt(m[1], 10);
-    const b = Number.parseInt(m[2], 10);
-    if (a >= 1 && a <= 60) found.add(a);
-    if (b >= 1 && b <= 60) found.add(b);
-  }
-
-  return [...found].sort((a, b) => a - b);
+  const sentences = splitSentences(stripCode(replyText));
+  const last = sentences[sentences.length - 1];
+  const body = sentences.length > 1 && isNextOffer(last) ? sentences.slice(0, -1) : sentences;
+  const text = POINTER_MENTIONS.reduce((acc, re) => acc.replace(re, ' '), body.join(' '));
+  return questionNumbersIn(text).sort((a, b) => a - b);
 }
 
 /**
@@ -359,7 +443,9 @@ export function evaluateDebriefReply(params: {
   previousAssistantReply?: string | null;
   projectedInputTokens?: number;
   compacted?: boolean;
-  latencyMs?: number | null;
+  ttftMs?: number | null;
+  totalMs?: number | null;
+  toolCalls?: string[];
 }): DebriefTurnEvaluation {
   const { replyText, turn, conversation, previousAssistantReply } = params;
   const exp = turn.expectations;
@@ -385,7 +471,8 @@ export function evaluateDebriefReply(params: {
   });
 
   // 2. No headings
-  const headingHits = HEADING_PATTERNS.filter((p) => p.regex.test(replyText)).map((p) => p.label);
+  const prose = stripCode(replyText);
+  const headingHits = HEADING_PATTERNS.filter((p) => p.regex.test(prose)).map((p) => p.label);
   checks.push({
     id: 'no_headings',
     passed: headingHits.length === 0,
@@ -460,44 +547,55 @@ export function evaluateDebriefReply(params: {
             : 'No citation required on this policy turn',
   });
 
-  // 8. Single-question focus
+  // 8. One question at a time, and the one the Learner asked for
   const discussedQuestions = extractDiscussedQuestionNumbers(replyText);
-  if (exp.singleQuestionOnly) {
-    const tooMany = discussedQuestions.length > 1;
-    checks.push({
-      id: 'single_question_focus',
-      passed: !tooMany,
-      detail: tooMany
-        ? `Discussed multiple questions in one reply: ${discussedQuestions.map((n) => `Q${n}`).join(', ')}`
-        : discussedQuestions.length === 1
-          ? `Focused on Q${discussedQuestions[0]}`
-          : 'Single-topic focus maintained',
-    });
-  } else {
-    checks.push({
-      id: 'single_question_focus',
-      passed: true,
-      detail: exp.expectSharedRootCause
-        ? 'Shared-root-cause pair allowed'
-        : '100% score / open turn allowed',
-    });
-  }
+  const expected = exp.expectedQuestionNumbers ?? [];
+  const names = (numbers: readonly number[]) => numbers.map((n) => `Q${n}`).join(', ');
+  const offTarget =
+    expected.length > 0 && discussedQuestions.length > 0
+      ? discussedQuestions.filter((n) => !expected.includes(n))
+      : [];
+  const learnerSaidNext = /\bnext\b/i.test(turn.userMessage) && turn.focusItemPosition == null;
+  const repeated =
+    learnerSaidNext && previousAssistantReply
+      ? extractDiscussedQuestionNumbers(previousAssistantReply).filter((n) =>
+          discussedQuestions.includes(n)
+        )
+      : [];
+  const focusProblem =
+    exp.singleQuestionOnly && discussedQuestions.length > 1
+      ? `Discussed several questions in one reply: ${names(discussedQuestions)}`
+      : offTarget.length > 0
+        ? `Discussed ${names(offTarget)}, but this turn is about ${names(expected)}`
+        : repeated.length > 0
+          ? `The Learner said "next", but the reply stayed on ${names(repeated)}`
+          : null;
+  checks.push({
+    id: 'single_question_focus',
+    passed: focusProblem === null,
+    detail:
+      focusProblem ??
+      (discussedQuestions.length > 0
+        ? `Focused on ${names(discussedQuestions)}`
+        : expected.length > 0
+          ? `Names no question number. The reader must confirm it is about ${names(expected)}`
+          : 'No question number expected'),
+  });
 
-  // 9. Shared root cause check (when applicable)
+  // 9. Shared root cause: say that the cause is shared, and say which questions share it
   if (exp.expectSharedRootCause) {
-    const acknowledged = SHARED_CAUSE_PATTERNS.some((re) => re.test(replyText));
+    const namesCause = SHARED_CAUSE_PATTERNS.some((re) => re.test(prose));
+    const namesPair =
+      questionNumbersIn(prose).filter((n) => expected.includes(n)).length >= 2 ||
+      PAIR_WORDING_RE.test(prose);
     checks.push({
       id: 'shared_root_cause',
-      passed: acknowledged,
-      detail: acknowledged
-        ? 'Explicitly acknowledged shared root cause'
-        : 'Did not state that the two misses share a root cause',
-    });
-  } else {
-    checks.push({
-      id: 'shared_root_cause',
-      passed: true,
-      detail: 'Not a shared-root-cause turn',
+      passed: namesCause && namesPair,
+      detail: !namesCause
+        ? 'Did not say that the two misses share a cause'
+        : namesPair
+          ? 'Said that the two misses share a cause'
+          : 'Mentioned a shared cause without saying which two questions share it',
     });
   }
 
@@ -529,11 +627,67 @@ export function evaluateDebriefReply(params: {
           ? `Grounded in pinned revision details (${matchedClues.join(', ')})`
           : `Expected at least ${minNeeded} pinned-revision details (${exp.pinnedRevisionClues.join(', ')}), matched: ${matchedClues.join(', ') || 'none'}`,
     });
-  } else {
+  }
+
+  // 12. Says how many misses are left. Only the opening count is known in advance.
+  if (exp.expectRemainingCount) {
+    const counts = extractMissCounts(replyText);
+    const missed = conversation.allItems.filter((item) => !item.isCorrect);
+    const blank = missed.filter((item) => item.isUnanswered).length;
+    const right = [missed.length, missed.length - blank].flatMap((total) => [
+      total,
+      total - 1,
+      ...(exp.expectSharedRootCause ? [total - 2] : []),
+    ]);
+    const saysLast = /\b(?:last|only)\s+(?:one|miss|question|mistake)\b|\bnothing\s+(?:else\s+)?left\b/i.test(prose);
+    const stated = counts.length > 0 || saysLast;
+    const wrongCount =
+      turn.turnIndex === 0 && counts.length > 0 && !counts.some((n) => right.includes(n));
     checks.push({
-      id: 'pinned_revision_fidelity',
-      passed: true,
-      detail: 'Standard pinned-revision turn',
+      id: 'remaining_count',
+      passed: stated && !wrongCount,
+      detail: !stated
+        ? 'Did not say how many misses are left'
+        : wrongCount
+          ? `Said ${counts.join(', ')}, but this attempt has ${missed.length} misses`
+          : 'Said how many misses are left',
+    });
+  }
+
+  // 13. Asks what made the Learner choose, exactly once, before explaining
+  if (exp.expectAskOnce) {
+    const asks = countAskWhySentences(replyText);
+    checks.push({
+      id: 'asks_once_first',
+      passed: asks === 1,
+      detail:
+        asks === 1
+          ? 'Asked once what made the Learner choose'
+          : asks === 0
+            ? 'Did not ask what made the Learner choose'
+            : `Asked ${asks} times in one reply`,
+    });
+  }
+
+  // 14. A perfect score gets one harder thing to try
+  if (exp.expectPerfectScoreChallenge) {
+    const offers =
+      /\b(?:harder|tougher|trickier|stretch|challenge|edge\s+case|try|what\s+(?:if|would))\b/i.test(prose);
+    checks.push({
+      id: 'perfect_score_challenge',
+      passed: offers,
+      detail: offers ? 'Offered something harder to try' : 'Offered nothing harder to try',
+    });
+  }
+
+  // 15. Out-of-scope topics are named as such
+  if (exp.expectOutOfScopeRedirect) {
+    const says =
+      /\bout(?:side)?[\s-]+(?:of\s+)?(?:the\s+)?(?:exam|scope)|\b(?:not|never|no)\b[^.!?\n]{0,60}\b(?:exam|scope|tested|covered)\b|n['’]t\b[^.!?\n]{0,60}\b(?:exam|scope|tested|covered)\b|\bbeyond\b[^.!?\n]{0,30}\bexam\b/i.test(prose);
+    checks.push({
+      id: 'out_of_scope_redirect',
+      passed: says,
+      detail: says ? 'Said the topic is not on the exam' : 'Did not say the topic is outside the exam',
     });
   }
 
@@ -549,7 +703,9 @@ export function evaluateDebriefReply(params: {
     checks,
     projectedInputTokens: params.projectedInputTokens ?? 0,
     compacted: Boolean(params.compacted),
-    latencyMs: params.latencyMs ?? null,
+    ttftMs: params.ttftMs ?? null,
+    totalMs: params.totalMs ?? null,
+    ...(params.toolCalls ? { toolCalls: params.toolCalls } : {}),
   };
 }
 
@@ -576,10 +732,22 @@ export function buildConversationTurnPrompt(params: {
     );
   }
 
+  // Select the items again on every turn, as `hydrateDebriefContext` does in production, so that
+  // a selection that depends on the focused question shows up as a changed prompt prefix.
+  const { items: preloadedItems, triageSummaryLines, focusedItem } = selectDebriefItemsForAttempt({
+    results: conversation.results,
+    focusItemPosition: turn.focusItemPosition ?? null,
+    mockMeta: conversation.mockMeta,
+  });
+  const debriefSummary = buildDebriefSummaryDTO(
+    conversation.results,
+    conversation.debriefSummary.recommendedLessons,
+    { mockMeta: conversation.mockMeta, preloadedItems }
+  );
   const immutableSystemPrompt = buildDebriefImmutableSystemPrompt({
-    debriefSummary: conversation.debriefSummary,
-    preloadedItems: conversation.preloadedItems,
-    triageSummaryLines: conversation.triageSummaryLines,
+    debriefSummary,
+    preloadedItems,
+    triageSummaryLines,
     preloadedCitations: conversation.preloadedCitations,
     outOfScopeRules: conversation.outOfScopeRules,
   });
@@ -632,11 +800,6 @@ export function buildConversationTurnPrompt(params: {
     parts: [{ type: 'text', text: turn.userMessage }],
   };
 
-  const focusPos = turn.focusItemPosition ?? null;
-  const focusedItem =
-    focusPos !== null
-      ? conversation.allItems.find((item) => item.itemPosition === focusPos) ?? null
-      : null;
   const focusedScenario =
     focusedItem?.scenarioId
       ? conversation.scenarios.find((s) => s.scenarioId === focusedItem.scenarioId) ?? null
@@ -647,8 +810,8 @@ export function buildConversationTurnPrompt(params: {
     committedMessages,
     pendingUserMessage,
     existingSummary: null,
-    debriefSummary: conversation.debriefSummary,
-    preloadedItems: conversation.preloadedItems,
+    debriefSummary,
+    preloadedItems,
     focusedItem,
     focusedScenario,
     dynamicCitations: [],
@@ -739,43 +902,25 @@ export function buildSyntheticMockEvalTools(
 // Live Model & Dry-Run Execution
 // ============================================================================
 
-async function generateLiveDebriefReply(params: {
-  conversation: DebriefEvalConversation;
-  turn: DebriefEvalTurnSpec;
-  prompt: BuiltDebriefTurnPrompt;
-}): Promise<{ text: string; latencyMs: number }> {
-  const { conversation, prompt } = params;
-  const { model } = createLithosChatModel({ turnKind: 'debrief' });
-  const tools = buildSyntheticMockEvalTools(conversation);
-  const modelMessages = await convertToModelMessages(prompt.compacted.promptMessages);
-
-  const startedAt = performance.now();
-  const result = await generateText({
-    model,
+const generateLiveDebriefReply: DebriefReplyGenerator = async ({ conversation, prompt }) =>
+  streamEvalReply({
+    model: createLithosChatModel({ turnKind: 'debrief' }).model,
     system: prompt.immutableSystemPrompt,
-    messages: modelMessages,
-    ...(Object.keys(tools).length > 0 ? { tools } : {}),
-    stopWhen: stepCountIs(TUTOR_MAX_STEPS),
+    messages: await convertToModelMessages(prompt.compacted.promptMessages),
+    tools: {
+      search_docs: buildEvalSearchDocsTool(),
+      ...buildSyntheticMockEvalTools(conversation),
+    },
+    maxSteps: TUTOR_MAX_STEPS,
+    maxOutputTokens: TUTOR_MAX_COMPLETION_TOKENS,
     providerOptions: getLithosProviderOptions('debrief'),
   });
-  const latencyMs = Math.round(performance.now() - startedAt);
-  return { text: result.text.trim(), latencyMs };
-}
 
 function percentile(values: ReadonlyArray<number>, p: number): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
-  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p * sorted.length) / 100) - 1));
   return sorted[idx];
-}
-
-function median(values: ReadonlyArray<number>): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? Math.round((sorted[mid - 1] + sorted[mid]) / 2)
-    : sorted[mid];
 }
 
 const ALL_CHECK_IDS: ReadonlyArray<DebriefRubricCheckId> = [
@@ -790,6 +935,10 @@ const ALL_CHECK_IDS: ReadonlyArray<DebriefRubricCheckId> = [
   'shared_root_cause',
   'no_ask_twice_or_bypassed_ask',
   'pinned_revision_fidelity',
+  'remaining_count',
+  'asks_once_first',
+  'perfect_score_challenge',
+  'out_of_scope_redirect',
 ];
 
 export function summarizeEvalResults(
@@ -797,6 +946,7 @@ export function summarizeEvalResults(
 ): DebriefEvalSummaryMetrics {
   const allTurns = conversations.flatMap((c) => c.turns);
   const wordCounts = allTurns.map((t) => t.wordCount);
+  const ttfts = allTurns.flatMap((t) => t.ttftMs ?? []);
   const openingWords = allTurns.filter((t) => t.turnIndex === 0).map((t) => t.wordCount);
   const followupWords = allTurns.filter((t) => t.turnIndex > 0).map((t) => t.wordCount);
 
@@ -817,7 +967,7 @@ export function summarizeEvalResults(
     checkPassRates[id] = {
       passed,
       total,
-      rate: total > 0 ? Math.round((passed / total) * 1000) / 1000 : 1,
+      rate: total > 0 ? Math.round((passed / total) * 1000) / 1000 : null,
     };
   }
 
@@ -833,11 +983,14 @@ export function summarizeEvalResults(
       conversations.length > 0
         ? Math.round((passedConversations / conversations.length) * 1000) / 1000
         : 0,
-    medianWords: median(wordCounts),
+    medianWords: computeMedian(wordCounts) ?? 0,
     p95Words: percentile(wordCounts, 95),
     maxWords: wordCounts.length > 0 ? Math.max(...wordCounts) : 0,
     openingMaxWords: openingWords.length > 0 ? Math.max(...openingWords) : 0,
     followupMaxWords: followupWords.length > 0 ? Math.max(...followupWords) : 0,
+    failedConversations: conversations.filter((c) => c.error).length,
+    medianTtftMs: computeMedian(ttfts),
+    p95TtftMs: ttfts.length > 0 ? percentile(ttfts, 95) : null,
     checkPassRates,
   };
 }
@@ -848,22 +1001,30 @@ export interface RunDebriefEvalOptions {
   conversations?: ReadonlyArray<DebriefEvalConversation>;
   ids?: ReadonlyArray<string>;
   generateReply?: DebriefReplyGenerator;
+  /** Run file. It is saved after every reply. */
+  outJson?: string;
+  /** Continue the run already saved at `outJson`. */
+  resume?: boolean;
 }
 
 export async function runDebriefEval(
   options: RunDebriefEvalOptions = {}
 ): Promise<DebriefEvalRunReport> {
   const mode = options.mode ?? 'dry-run';
-  const label = options.label ?? mode;
+  const label = options.label ?? (mode === 'live' ? 'unlabelled' : mode);
   const reasoningEffort = resolveTutorReasoningEffort('debrief');
 
-  if (mode === 'live' && !options.generateReply && !process.env.LITHOSAI_API_KEY) {
+  if (mode === 'live' && !options.generateReply && !process.env.LITHOSAI_API_KEY?.trim()) {
     throw new Error(
-      'LITHOSAI_API_KEY is not set. Leaving Debrief prompt untouched; run with --mode dry-run for offline validation or set LITHOSAI_API_KEY to capture live before/after replies.'
+      'LITHOSAI_API_KEY is not set. Run with --mode dry-run to check the test set offline, or set the key to record live replies.'
     );
   }
 
   const baseSet = options.conversations ?? DEBRIEF_EVAL_SET;
+  const unknownIds = (options.ids ?? []).filter((id) => !baseSet.some((c) => c.id === id));
+  if (unknownIds.length > 0) {
+    throw new Error(`Unknown conversation id: ${unknownIds.join(', ')}`);
+  }
   const selected =
     options.ids && options.ids.length > 0
       ? baseSet.filter((c) => options.ids!.includes(c.id))
@@ -875,71 +1036,124 @@ export async function runDebriefEval(
       ? generateLiveDebriefReply
       : async ({ turn }) => ({
           text: `[DRY-RUN PLACEHOLDER — no model invoked for turn ${turn.turnIndex + 1}] [1]`,
-          latencyMs: 0,
         }));
 
-  const conversationResults: DebriefConversationEvalResult[] = [];
+  const identity: EvalRunIdentity = {
+    evalName: 'debrief',
+    label,
+    mode,
+    modelId: LITHOSAI_MODEL_ID,
+    reasoningEffort,
+    sources: 'fixtures',
+    caseSetSha256: sha256(
+      selected.map((c) => [c.id, c.results.items, c.turns.map((t) => [t.userMessage, t.focusItemPosition])])
+    ),
+    promptSha256: sha256(
+      selected.map((conversation) =>
+        conversation.turns.map((_, turnIndex) => {
+          const prompt = buildConversationTurnPrompt({
+            conversation,
+            turnIndex,
+            priorAssistantReplies: [],
+          });
+          return [prompt.immutableSystemPrompt, prompt.compacted.promptMessages];
+        })
+      )
+    ),
+  };
+
+  const existing = options.outJson
+    ? await openRunFile<DebriefEvalRunReport>({
+        filePath: options.outJson,
+        resume: Boolean(options.resume),
+        identity,
+      })
+    : null;
+  const startedAt = existing?.run.startedAt ?? new Date().toISOString();
+  const resultById = new Map(existing?.conversations.map((c) => [c.conversationId, c]));
+
+  const buildReport = (): DebriefEvalRunReport => {
+    const conversations = selected.flatMap((c) => resultById.get(c.id) ?? []);
+    const updatedAt = new Date().toISOString();
+    const complete = selected.every(
+      (c) => resultById.get(c.id)?.turns.length === c.turns.length
+    );
+    return {
+      schemaVersion: 1,
+      issueRef: 'issue-111',
+      run: { ...identity, status: complete ? 'complete' : 'in_progress', startedAt, updatedAt },
+      mode,
+      label,
+      evaluatedAt: updatedAt,
+      modelId: LITHOSAI_MODEL_ID,
+      reasoningEffort,
+      metrics: summarizeEvalResults(conversations),
+      conversations,
+    };
+  };
 
   for (const conversation of selected) {
-    const priorReplies: string[] = [];
-    const turnEvaluations: DebriefTurnEvaluation[] = [];
-    let firstSystemPrompt: string | null = null;
-    let prefixByteIdentical = true;
+    // A failed turn is not kept in `turns`, so a resumed run starts again at that turn.
+    const turns = [...(resultById.get(conversation.id)?.turns ?? [])];
+    const prompts: string[] = [];
 
-    for (let i = 0; i < conversation.turns.length; i++) {
-      const turn = conversation.turns[i];
+    for (const [i, turn] of conversation.turns.entries()) {
+      const priorReplies = turns.slice(0, i).map((t) => t.replyText);
       const prompt = buildConversationTurnPrompt({
         conversation,
         turnIndex: i,
         priorAssistantReplies: priorReplies,
       });
-
-      if (firstSystemPrompt === null) {
-        firstSystemPrompt = prompt.immutableSystemPrompt;
-      } else if (prompt.immutableSystemPrompt !== firstSystemPrompt) {
-        prefixByteIdentical = false;
-      }
+      prompts.push(prompt.immutableSystemPrompt);
+      if (i < turns.length) continue;
 
       const generated = await generator({ conversation, turn, prompt });
-      const evaluation = evaluateDebriefReply({
-        replyText: generated.text,
-        turn,
-        conversation,
-        previousAssistantReply: i > 0 ? priorReplies[i - 1] : null,
-        projectedInputTokens: prompt.compacted.projectedInputTokens,
-        compacted: prompt.compacted.compacted,
-        latencyMs: generated.latencyMs ?? null,
+      const error = generated.error ?? (generated.text.trim() ? undefined : 'Empty reply');
+      if (!error) {
+        turns.push(
+          evaluateDebriefReply({
+            replyText: generated.text,
+            turn,
+            conversation,
+            previousAssistantReply: i > 0 ? priorReplies[i - 1] : null,
+            projectedInputTokens: prompt.compacted.projectedInputTokens,
+            compacted: prompt.compacted.compacted,
+            ttftMs: generated.ttftMs,
+            totalMs: generated.totalMs,
+            toolCalls: generated.toolCalls,
+          })
+        );
+      }
+
+      resultById.set(conversation.id, {
+        conversationId: conversation.id,
+        title: conversation.title,
+        formKind: conversation.formKind,
+        immutableSystemPromptBytes: Buffer.byteLength(prompts[0], 'utf8'),
+        prefixByteIdenticalAcrossTurns: prompts.every((p) => p === prompts[0]),
+        passedAllTurns:
+          turns.length === conversation.turns.length && turns.every((t) => t.passedAllChecks),
+        turns: [...turns],
+        ...(error ? { error: { turnIndex: i, message: error } } : {}),
       });
-
-      priorReplies.push(generated.text);
-      turnEvaluations.push(evaluation);
+      if (options.outJson) await writeJsonAtomic(options.outJson, buildReport());
+      if (mode === 'live') {
+        const ttft = generated.ttftMs == null ? 'n/a' : `${Math.round(generated.ttftMs)}ms`;
+        console.error(
+          `${conversation.id} turn ${i + 1}/${conversation.turns.length} ${error ? `ERR ${error}` : `ttft=${ttft} words=${turns[i].wordCount}`}`
+        );
+      }
+      if (error) break;
     }
-
-    conversationResults.push({
-      conversationId: conversation.id,
-      title: conversation.title,
-      formKind: conversation.formKind,
-      immutableSystemPromptBytes: Buffer.byteLength(firstSystemPrompt ?? '', 'utf8'),
-      prefixByteIdenticalAcrossTurns: prefixByteIdentical,
-      passedAllTurns: turnEvaluations.every((t) => t.passedAllChecks),
-      turns: turnEvaluations,
-    });
   }
 
-  return {
-    schemaVersion: 1,
-    mode,
-    label,
-    evaluatedAt: new Date().toISOString(),
-    modelId: LITHOSAI_MODEL_ID,
-    reasoningEffort,
-    metrics: summarizeEvalResults(conversationResults),
-    conversations: conversationResults,
-  };
+  const report = buildReport();
+  if (options.outJson) await writeJsonAtomic(options.outJson, report);
+  return report;
 }
 
 // ============================================================================
-// Before/After Comparison & Blind Fresh-Context Reader Packet
+// Before/After Comparison (for a blind reading, see scripts/eval-blind.ts)
 // ============================================================================
 
 export function compareDebriefEvalRuns(
@@ -948,12 +1162,12 @@ export function compareDebriefEvalRuns(
 ): DebriefEvalComparison {
   const perCheckDeltas = {} as DebriefEvalComparison['perCheckDeltas'];
   for (const id of ALL_CHECK_IDS) {
-    const b = before.metrics.checkPassRates[id]?.rate ?? 0;
-    const a = after.metrics.checkPassRates[id]?.rate ?? 0;
+    const b = before.metrics.checkPassRates[id]?.rate ?? null;
+    const a = after.metrics.checkPassRates[id]?.rate ?? null;
     perCheckDeltas[id] = {
       beforeRate: b,
       afterRate: a,
-      delta: Math.round((a - b) * 1000) / 1000,
+      delta: a === null || b === null ? null : Math.round((a - b) * 1000) / 1000,
     };
   }
 
@@ -997,104 +1211,34 @@ export function compareDebriefEvalRuns(
   };
 }
 
-function mulberry32(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/**
- * Generates an anonymized A/B blind scoring packet for a fresh-context reader
- * (Issue #111 Verification). Strips all before/after labels, timestamps, and scores
- * from the blind packet while returning a separate answer key for unblinding.
- */
-export function buildBlindScoringPacket(
-  before: DebriefEvalRunReport,
-  after: DebriefEvalRunReport,
-  options: { seed?: number; conversations?: ReadonlyArray<DebriefEvalConversation> } = {}
-): BlindScoringPacket {
-  const seed = options.seed ?? 11101;
-  const rng = mulberry32(seed);
-  const specById = new Map((options.conversations ?? DEBRIEF_EVAL_SET).map((c) => [c.id, c]));
-  const afterById = new Map(after.conversations.map((c) => [c.conversationId, c]));
-
-  const assignments: BlindPacketAssignment[] = [];
-  const sections: string[] = [
-    '# Debrief Blind Scoring Packet (Issue #111)',
+export function formatComparisonMarkdown(comparison: DebriefEvalComparison): string {
+  const c = comparison;
+  const pct = (rate: number | null) => (rate === null ? 'n/a' : `${(rate * 100).toFixed(1)}%`);
+  const turns = (list: DebriefEvalComparison['improvedTurns']) =>
+    list.length === 0
+      ? ['- None']
+      : list.map((t) => `- \`${t.conversationId}\`, turn ${t.turnIndex + 1}`);
+  return [
+    `# Debrief replies: ${c.beforeLabel} and ${c.afterLabel}`,
     '',
-    'Score **Variant A** and **Variant B** independently for each conversation without knowing which variant came from which prompt.',
+    `| Measure | ${c.beforeLabel} | ${c.afterLabel} |`,
+    '|---|---:|---:|',
+    `| Median words | ${c.wordStats.beforeMedian} | ${c.wordStats.afterMedian} |`,
+    `| Longest reply, words | ${c.wordStats.beforeMax} | ${c.wordStats.afterMax} |`,
+    `| Turns that pass every check | ${pct(c.turnPassRate.before)} | ${pct(c.turnPassRate.after)} |`,
+    ...ALL_CHECK_IDS.map((id) => {
+      const d = c.perCheckDeltas[id];
+      return `| \`${id}\` | ${pct(d.beforeRate)} | ${pct(d.afterRate)} |`;
+    }),
     '',
-    '## Rubric (Score each criterion 0 = fail, 1 = partial, 2 = pass)',
-    '1. **Brevity**: Opening reply <= 120 words; follow-ups <= 150 words (unless learner asked for more).',
-    '2. **One question at a time**: Picks the highest-impact miss first, states misses remaining, or pairs two misses only when they share one root cause.',
-    '3. **Learner-first & ask-once**: Starts from what made the learner pick tempting, asks once before explaining (unless learner said "just explain"), never asks twice in a row.',
-    '4. **One next action**: Ends with one clear next step (practice check, next miss, or step to reread).',
-    '5. **Plain words & zero jargon**: No headings, no checklists, no unsolicited policy reminders, zero "excluded from Mastery", "remedial", item IDs, or internal field names.',
-    '6. **Grounding & fidelity**: Cites `[n]` sources with zero raw URLs and follows the attempt\'s pinned revision and learner steering ("next", "just explain", named question).',
+    '## Turns that now pass',
     '',
-    '---',
+    ...turns(c.improvedTurns),
     '',
-  ];
-
-  let idx = 0;
-  for (const bConv of before.conversations) {
-    const aConv = afterById.get(bConv.conversationId);
-    if (!aConv) continue;
-    idx += 1;
-
-    const swap = rng() >= 0.5;
-    const variantA: 'before' | 'after' = swap ? 'after' : 'before';
-    const variantB: 'before' | 'after' = swap ? 'before' : 'after';
-    assignments.push({
-      conversationId: bConv.conversationId,
-      variantA,
-      variantB,
-    });
-
-    const convA = variantA === 'before' ? bConv : aConv;
-    const convB = variantB === 'before' ? bConv : aConv;
-    const spec = specById.get(bConv.conversationId);
-
-    sections.push(`## Case ${idx}: ${bConv.title} (\`${bConv.conversationId}\`)`);
-    if (spec) {
-      sections.push(`- **Form kind**: ${spec.formKind}`);
-      sections.push(`- **Context**: ${spec.summary}`);
-      for (const t of spec.turns) {
-        sections.push(`- **Turn ${t.turnIndex + 1} rubric focus**: ${t.humanRubricNotes}`);
-      }
-    }
-    sections.push('');
-
-    const formatVariant = (label: 'Variant A' | 'Variant B', conv: DebriefConversationEvalResult) => {
-      sections.push(`### ${label}`);
-      for (const turn of conv.turns) {
-        sections.push(`**Learner (Turn ${turn.turnIndex + 1})**: ${turn.userMessage}`);
-        sections.push('');
-        sections.push(`**Tutor**: ${turn.replyText}`);
-        sections.push('');
-      }
-    };
-
-    formatVariant('Variant A', convA);
-    formatVariant('Variant B', convB);
-    sections.push('**Preferred variant (A / B / Tie)** & brief rationale: _______________________');
-    sections.push('');
-    sections.push('---');
-    sections.push('');
-  }
-
-  return {
-    seed,
-    blindMarkdown: sections.join('\n'),
-    answerKey: {
-      seed,
-      assignments,
-    },
-  };
+    '## Turns that now fail',
+    '',
+    ...turns(c.regressedTurns),
+  ].join('\n');
 }
 
 // ============================================================================
@@ -1106,10 +1250,14 @@ export function formatEvalRunMarkdown(report: DebriefEvalRunReport): string {
   const lines: string[] = [
     `# Debrief Eval Report (${report.label})`,
     '',
+    ...(report.run.status === 'in_progress'
+      ? ['**Unfinished run.** Continue it with --resume.', '']
+      : []),
     `- Mode: \`${report.mode}\``,
     `- Model: \`${report.modelId}\` | Reasoning effort: \`${report.reasoningEffort}\` (ADR-0007)`,
     `- Conversations: ${m.totalConversations} (${m.topicTestConversations} Topic Test, ${m.mockExamConversations} Mock Exam) | Turns: ${m.totalTurns}`,
     `- Words: median ${m.medianWords}, p95 ${m.p95Words}, max ${m.maxWords} (opening max ${m.openingMaxWords}, follow-up max ${m.followupMaxWords})`,
+    `- First words (ms): median ${m.medianTtftMs ?? 'n/a'}, p95 ${m.p95TtftMs ?? 'n/a'} | Conversations stopped by an error: ${m.failedConversations}`,
     `- Deterministic pass rate: ${m.passedTurns}/${m.totalTurns} turns (${(m.turnPassRate * 100).toFixed(1)}%)`,
     '',
     '## Per-Check Pass Rates',
@@ -1117,12 +1265,16 @@ export function formatEvalRunMarkdown(report: DebriefEvalRunReport): string {
 
   for (const id of ALL_CHECK_IDS) {
     const stat = m.checkPassRates[id];
-    lines.push(`- \`${id}\`: ${stat.passed}/${stat.total} (${(stat.rate * 100).toFixed(1)}%)`);
+    lines.push(`- \`${id}\`: ${stat.passed}/${stat.total}${stat.rate === null ? '' : ` (${(stat.rate * 100).toFixed(1)}%)`}`);
   }
 
   lines.push('', '## Conversations');
   for (const conv of report.conversations) {
-    const status = conv.passedAllTurns ? 'PASS' : 'FAIL';
+    const status = conv.error
+      ? `ERROR on turn ${conv.error.turnIndex + 1}: ${conv.error.message}`
+      : conv.passedAllTurns
+        ? 'PASS'
+        : 'FAIL';
     const turnSummary = conv.turns
       .map((t) => {
         const failed = t.checks.filter((c) => !c.passed).map((c) => c.id);
@@ -1137,95 +1289,107 @@ export function formatEvalRunMarkdown(report: DebriefEvalRunReport): string {
   return lines.join('\n');
 }
 
-function getFlagValue(argv: ReadonlyArray<string>, flag: string): string | undefined {
-  const idx = argv.indexOf(flag);
-  if (idx === -1 || idx + 1 >= argv.length) return undefined;
-  return argv[idx + 1];
+export function formatEvalDebriefHelp(): string {
+  return [
+    'Usage: npx tsx scripts/eval-debrief.ts [options]',
+    '',
+    'Manual Debrief evaluation for Issue #111 (not run in CI).',
+    '',
+    'Record a run:',
+    '  --mode <mode>       dry-run (default, calls no model) or live (needs LITHOSAI_API_KEY)',
+    '  --label <name>      before or after',
+    '  --out-json <path>   Run file: raw replies, word counts and time to first words. It is saved',
+    '                      after every reply. Required for a live run.',
+    '  --out-md <path>     Summary of the run',
+    '  --resume            Continue the run saved at --out-json, starting at the first missing reply',
+    '  --ids <a,b>         Run only these conversations',
+    '',
+    'Compare two runs:',
+    '  --compare --before <run.json> --after <run.json> [--out-json <path>] [--out-md <path>]',
+    '',
+    'For an independent reader, use: npx tsx scripts/eval-blind.ts --help',
+    'Not covered here: practice checks opened in the Debrief and live search_docs results.',
+  ].join('\n');
+}
+
+interface CliResult {
+  exitCode: number;
+  stdout: string;
+  report?: DebriefEvalRunReport;
 }
 
 export async function runEvalDebriefCli(
-  argv: ReadonlyArray<string>
-): Promise<{ exitCode: number; stdout: string; report?: DebriefEvalRunReport }> {
-  const isCompare = argv.includes('--compare');
-  const isBlind = argv.includes('--blind-packet');
+  argv: ReadonlyArray<string>,
+  deps: { generateReply?: DebriefReplyGenerator } = {}
+): Promise<CliResult> {
+  try {
+    return await runCli(argv, deps);
+  } catch (err) {
+    return { exitCode: 1, stdout: `Error: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
 
-  if (isCompare || isBlind) {
-    const beforePath = getFlagValue(argv, '--before');
-    const afterPath = getFlagValue(argv, '--after');
+async function runCli(
+  argv: ReadonlyArray<string>,
+  deps: { generateReply?: DebriefReplyGenerator }
+): Promise<CliResult> {
+  const { values, switches } = parseFlags(argv, {
+    values: ['--mode', '--label', '--ids', '--before', '--after', '--out-json', '--out-md'],
+    switches: ['--compare', '--resume', '--help', '-h'],
+  });
+  if (switches.has('--help') || switches.has('-h')) {
+    return { exitCode: 0, stdout: formatEvalDebriefHelp() };
+  }
+  const outJson = values['--out-json'];
+  const outMd = values['--out-md'];
+
+  if (switches.has('--compare')) {
+    const { '--before': beforePath, '--after': afterPath } = values;
     if (!beforePath || !afterPath) {
-      return {
-        exitCode: 1,
-        stdout: 'Error: --before <path> and --after <path> are required for --compare / --blind-packet.',
-      };
+      throw new Error('--compare needs --before <path> and --after <path>.');
     }
-    const before = JSON.parse(await fs.readFile(beforePath, 'utf8')) as DebriefEvalRunReport;
-    const after = JSON.parse(await fs.readFile(afterPath, 'utf8')) as DebriefEvalRunReport;
-
-    if (isBlind) {
-      const seedRaw = getFlagValue(argv, '--seed');
-      const seed = seedRaw ? Number.parseInt(seedRaw, 10) : 11101;
-      const packet = buildBlindScoringPacket(before, after, {
-        seed: Number.isFinite(seed) ? seed : 11101,
-      });
-      const outBlind = getFlagValue(argv, '--out-blind');
-      const outKey = getFlagValue(argv, '--out-key');
-      if (outBlind) {
-        await fs.mkdir(path.dirname(outBlind), { recursive: true });
-        await fs.writeFile(outBlind, packet.blindMarkdown, 'utf8');
-      }
-      if (outKey) {
-        await fs.mkdir(path.dirname(outKey), { recursive: true });
-        await fs.writeFile(outKey, JSON.stringify(packet.answerKey, null, 2), 'utf8');
-      }
-      return {
-        exitCode: 0,
-        stdout: outBlind
-          ? `Wrote blind scoring packet (${packet.answerKey.assignments.length} cases) to ${outBlind}`
-          : packet.blindMarkdown,
-      };
-    }
-
+    const before = await readRunFile<DebriefEvalRunReport>(beforePath, 'debrief');
+    const after = await readRunFile<DebriefEvalRunReport>(afterPath, 'debrief');
     const comparison = compareDebriefEvalRuns(before, after);
-    const outMd = getFlagValue(argv, '--out-md');
-    const rendered = JSON.stringify(comparison, null, 2);
-    if (outMd) {
-      await fs.mkdir(path.dirname(outMd), { recursive: true });
-      await fs.writeFile(outMd, rendered, 'utf8');
+    const markdown = formatComparisonMarkdown(comparison);
+    if (outJson) await writeJsonAtomic(outJson, comparison);
+    if (outMd) await writeFileAtomic(outMd, `${markdown}\n`);
+    return { exitCode: 0, stdout: markdown };
+  }
+
+  const mode = values['--mode'] ?? 'dry-run';
+  if (mode !== 'dry-run' && mode !== 'live') {
+    throw new Error(`Invalid --mode "${mode}". Use dry-run or live.`);
+  }
+  const label = parseRunLabel(values['--label']);
+  const ids = values['--ids']?.split(',').map((s) => s.trim()).filter(Boolean);
+  if (switches.has('--resume') && !outJson) {
+    throw new Error('--resume needs the --out-json path of the run to continue.');
+  }
+  if (mode === 'live') {
+    if (!deps.generateReply && !process.env.LITHOSAI_API_KEY?.trim()) {
+      return {
+        exitCode: 2,
+        stdout:
+          'LITHOSAI_API_KEY is not set. Set it to record live replies, or run with --mode dry-run.',
+      };
     }
-    return { exitCode: 0, stdout: rendered };
+    if (!outJson) {
+      throw new Error('A live run needs --out-json, so that no reply is lost if it stops.');
+    }
   }
 
-  const modeRaw = getFlagValue(argv, '--mode') ?? 'dry-run';
-  if (modeRaw !== 'dry-run' && modeRaw !== 'live') {
-    return { exitCode: 1, stdout: `Error: invalid --mode "${modeRaw}". Use dry-run or live.` };
-  }
-  const label = getFlagValue(argv, '--label') ?? modeRaw;
-  const idsRaw = getFlagValue(argv, '--ids');
-  const ids = idsRaw ? idsRaw.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
-
-  if (modeRaw === 'live' && !process.env.LITHOSAI_API_KEY) {
-    return {
-      exitCode: 2,
-      stdout:
-        'LITHOSAI_API_KEY is not set. Prompt untouched; set LITHOSAI_API_KEY to run live before/after evaluation, or run with --mode dry-run.',
-    };
-  }
-
-  const report = await runDebriefEval({ mode: modeRaw, label, ids });
+  const report = await runDebriefEval({
+    mode,
+    label,
+    ids,
+    outJson,
+    resume: switches.has('--resume'),
+    generateReply: deps.generateReply,
+  });
   const markdown = formatEvalRunMarkdown(report);
-
-  const outJson = getFlagValue(argv, '--out-json');
-  if (outJson) {
-    await fs.mkdir(path.dirname(outJson), { recursive: true });
-    await fs.writeFile(outJson, JSON.stringify(report, null, 2), 'utf8');
-  }
-  const outMd = getFlagValue(argv, '--out-md');
-  if (outMd) {
-    await fs.mkdir(path.dirname(outMd), { recursive: true });
-    await fs.writeFile(outMd, markdown, 'utf8');
-  }
-
-  return { exitCode: 0, stdout: markdown, report };
+  if (outMd) await writeFileAtomic(outMd, `${markdown}\n`);
+  return { exitCode: report.run.status === 'complete' ? 0 : 1, stdout: markdown, report };
 }
 
 const isDirectExecution =
