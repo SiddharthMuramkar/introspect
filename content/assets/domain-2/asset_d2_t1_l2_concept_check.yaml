@@ -18,63 +18,60 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded spot-the-bug check confirming the learner can force a specific middle or late turn
-  with tool_choice: { type: "tool", name } and then reset back to { type: "auto" } on the
-  next iteration so the agent does not loop endlessly on the forced tool.
+  Ungraded spot-the-bug check. The loop forces a named tool on the first request, before the
+  lookup that supplies its required input has run, so Claude invents the input. The learner
+  moves the forced turn to after the lookup and leaves the other turns on
+  tool_choice: { type: "auto" }. Don't say which request is wrong before they answer.
 prompt_markdown: >
-  Inspect the release-readiness loop above (running without manual extended thinking, covered
-  in Step 4, on a model that supports forced tool use). Claude should explore freely with
-  `read_changelog` and `check_open_bugs`, then—once checks pass—it must invoke
-  `record_release_signoff` on the signoff turn, and afterward decide freely whether to call
-  `notify_release_channel` or finish in text. What breaks in this loop, and how should you
+  Inspect the van-booking loop above, for a workshop that restores pianos. It runs without
+  manual extended thinking (covered in Step 4), on a model that supports forced tool use. A
+  customer gives a name and asks for a pickup. `find_repair_job` turns a name into a job number,
+  and `book_van_pickup` needs that number. Each chat should end with a booked van. Instead, vans
+  are booked under job numbers that don't exist. What is wrong in this loop, and how should you
   fix it?
 code_language: typescript
 code_snippet: |
-  // Release-readiness loop (without manual extended thinking)
-  let toolChoice = { type: "auto" };
-
+  // Van-booking loop (without manual extended thinking)
   for (let step = 0; step < maxSteps; step++) {
-    if (checksPassed(state) && !state.signedOff) {
-      toolChoice = { type: "tool", name: "record_release_signoff" };
-    }
+    const toolChoice =
+      step === 0 ? { type: "tool", name: "book_van_pickup" } : { type: "auto" };
+
     const res = await client.messages.create({
       model, tools, messages, tool_choice: toolChoice,
     });
     if (res.stop_reason === "end_turn") break;
-    state = appendToolResults(messages, res);
+    await appendToolResults(messages, res);
   }
 options:
   - option_id: opt_fnqw322c
-    label: "`tool_choice` cannot change from `{ type: \"auto\" }` mid-loop; force `record_release_signoff` on step 0 and use `auto` on later turns"
+    label: "A forced tool hides the other tools from Claude; send `{ type: \"any\" }` on each request so that it can look up the job number first"
   - option_id: opt_6x2qqpb2
-    label: "Named tool forcing blocks follow-up tools in a loop; pass `{ type: \"any\" }` on the signoff turn so Claude logs signoff and finishes"
+    label: "The booking tool can't tell real job numbers from invented ones; add a `pattern` to its schema so that invented numbers are rejected"
   - option_id: opt_z3pjqnq4
-    label: "`toolChoice` stays pinned after signoff completes; reset `toolChoice` to `{ type: \"auto\" }` afterward so Claude can notify or finish"
+    label: "The booking is forced before any lookup has run; send `{ type: \"auto\" }` until the job number is known, then force `book_van_pickup`"
   - option_id: opt_x3gnr4p5
-    label: "`toolChoice` remains active after signoff completes; switch `toolChoice` to `{ type: \"none\" }` afterward so the loop exits without extra calls"
+    label: "The booking is forced on only one request; keep forcing `book_van_pickup` on later requests until it gets a job number that exists"
 server_only:
   correct_option_ids:
     - opt_z3pjqnq4
   per_option_rationales:
     opt_fnqw322c: >
-      `tool_choice` is sent on each request, so you can force a specific tool on whichever turn
-      needs it—first, middle, or last; forcing `record_release_signoff` on step 0 would run
-      signoff before checks even happen.
+      Forcing doesn't hide tools. It decides which one Claude must call. With `any` on each
+      request, Claude could still book first, and it could never finish with a plain reply.
     opt_6x2qqpb2: >
-      `{ type: "any" }` guarantees some tool runs rather than `record_release_signoff`
-      specifically, and leaving `any` active also stops Claude from finishing with `end_turn`.
+      A `pattern` checks the shape of a number, not whether the job exists. Claude would still
+      have to invent one, because its first turn has to be the booking.
     opt_z3pjqnq4: >
-      Because `toolChoice` is declared outside the loop and never cleared, leaving
-      `{ type: "tool", name: "record_release_signoff" }` pinned traps Claude into calling
-      signoff repeatedly; resetting it to `{ type: "auto" }` on the next turn lets Claude call
-      `notify_release_channel` or finish cleanly with `stop_reason: "end_turn"`.
+      On the first request Claude has only a name, and the forced call leaves no room to look
+      anything up or to ask. So it fills in a number. After a lookup, the same forced call gets a
+      real job number.
     opt_x3gnr4p5: >
-      Setting `{ type: "none" }` after signoff prevents Claude from choosing
-      `notify_release_channel`, which the workflow still permits before finishing.
+      Each forced request repeats the problem. Claude can only book, so it never gets to call
+      `find_repair_job`, and the loop can't end with a plain reply.
   explanation_summary: >
-    Set `tool_choice: { type: "tool", name: "<tool>" }` on the exact turn that requires that
-    tool—first, middle, or last—and reset to `{ type: "auto" }` on the following turn so the
-    loop does not stay trapped repeating the forced tool.
+    A forced tool runs with what Claude knows at that moment. Keep `tool_choice` on
+    `{ type: "auto" }` until the inputs are in the conversation, force the named tool on the one
+    turn that needs it, and then go back to `auto` so that the loop doesn't repeat the call.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

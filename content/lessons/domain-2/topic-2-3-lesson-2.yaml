@@ -57,7 +57,7 @@ teaching_beats:
     exam_traps:
       - "Wrapping every static schema or reference table as a separate zero-argument MCP Tool"
       - "Attempting to perform state-changing mutations inside a `resources/read` handler"
-    check_goal: "Learner classifies read-only clinical reference guides as Resources and state-changing room reservations as Tools in Decision 1 of the walkthrough."
+    check_goal: "Learner offers trail-guide pages as Resources and a keyword search as a Tool, although both only read, in Decision 1 of the walkthrough."
     asset_ids:
       - asset_d2_t3_l2_mcp_primitives_diagram
     learner:
@@ -67,8 +67,8 @@ teaching_beats:
 
         - **MCP Resources** share read-only information. Each has an address, a **URI** (Uniform Resource Identifier), like `docs://policies/returns`. They are **application-driven**: the app decides how they reach Claude. In Claude Code, you attach one with `@`, or Claude opens one itself. Reading changes nothing.
         - **MCP Tools** run searches, calculations, or changes, like `issue_store_credit`. They are **model-controlled**: Claude decides when to call them. `tools/list` returns each tool with its JSON Schema. `tools/call` runs one and returns a result or an `isError: true` message.
-      try_it: "In Decision 1 below, choose how a hospital's server should offer its drug-interaction sheets and its operating-room booking. Click Choose and compare the three outcomes. Then stop and go to Step 2 before you answer Decision 2."
-      opener: "In Decision 1, the hospital wants to share drug sheets and book operating rooms. What is different afterwards when someone reads a sheet, and when someone books a room?"
+      try_it: "In Decision 1 below, choose how a hiking club's server should offer the pages of its trail guide and a search through them. Click Choose and compare the three outcomes. Then stop and go to Step 2 before you answer Decision 2."
+      opener: "In Decision 1, leaders attach pages of a trail guide, and Claude searches it. Nothing is changed in either job. How do the two jobs differ?"
       starters:
         - "What are MCP Prompts used for?"
         - "Do Resources work over both stdio and HTTP?"
@@ -83,7 +83,7 @@ teaching_beats:
       without burning multiple exploratory tool-call turns.
     exam_traps:
       - "Dumping every full document body inside `resources/list` instead of returning lightweight URI metadata for on-demand `resources/read`"
-    check_goal: "Learner chooses lightweight metadata in `resources/list` paired with on-demand `resources/read` for the 25 lab guides in Decision 2 of the walkthrough."
+    check_goal: "Learner chooses lightweight metadata in `resources/list` paired with on-demand `resources/read` for the 25 hut guides in Decision 2 of the walkthrough."
     asset_ids:
       - asset_d2_t3_l2_mcp_primitives_diagram
     learner:
@@ -95,8 +95,8 @@ teaching_beats:
         2. **Direct read (`resources/read`)**: when one document is needed, like a database failover guide (`guides://db/failover`), the client requests that exact `uri`. The server returns its text, JSON, or binary content.
 
         The host then adds that content to Claude's context as read-only information. The client sends these requests whether a person picked the document or Claude did.
-      try_it: "In Decision 2 below, decide what the server sends for its 25 lab guides at each stage, click Choose, and compare the outcomes. Then go to Step 3 before Decision 3. (If you already finished, review Decision 2 in the timeline or click Start over.)"
-      opener: "In Decision 2, the server has 25 lab guides and a clinician usually needs one per patient. What would the client receive under each choice?"
+      try_it: "In Decision 2 below, decide what the server sends for its 25 hut guides at each stage, click Choose, and compare the outcomes. Then go to Step 3 before Decision 3. (If you already finished, review Decision 2 in the timeline or click Start over.)"
+      opener: "In Decision 2, the server has 25 hut guides and a leader usually needs one per trip. What would the client receive under each choice?"
       starters:
         - "What if a requested URI does not exist?"
         - "Can a client subscribe to Resource updates?"
@@ -111,7 +111,7 @@ teaching_beats:
       `resources/read` on demand.
     exam_traps:
       - "Returning 5,000 individual static resource entries in `resources/list` instead of declaring a concise URI template"
-    check_goal: "Learner selects an index Resource paired with an RFC 6570 URI template in `resources/templates/list` for 6,400 equipment manuals in Decision 3 of the walkthrough."
+    check_goal: "Learner selects an index Resource paired with an RFC 6570 URI template in `resources/templates/list` with two slots for 7,200 trail reports in Decision 3 of the walkthrough."
     asset_ids:
       - asset_d2_t3_l2_mcp_primitives_diagram
     learner:
@@ -122,11 +122,11 @@ teaching_beats:
         For a large collection, declare a **resource template** through `resources/templates/list`. It is an address with `{placeholder}` slots, written in a web standard called **RFC 6570**, such as `tickets://records/{ticket_id}/summary`. Pair it with a small **index Resource**, such as `tickets://index`, that lists the valid groups or identifiers.
 
         Suppose Claude works alone and needs one ticket. Claude asks to read the index, finds the ID, and fills in the template. The app's client sends `resources/read` for that exact URI, and the app gives the text to Claude. With a person present, they can pick the ticket instead.
-      try_it: "In Decision 3 below, choose how to offer 6,400 equipment manuals, click Choose, and compare the outcomes. Then review your decision timeline. (If you already finished, review Decision 3 there or click Start over.)"
-      opener: "In Decision 3, there are 6,400 equipment manuals and a technician needs one or two per repair. What steps would lead from the repair ticket to the right manual under each choice?"
+      try_it: "In Decision 3 below, choose how to offer 7,200 trail reports, click Choose, and compare the outcomes. Then review your decision timeline. (If you already finished, review Decision 3 there or click Start over.)"
+      opener: "In Decision 3, there are 7,200 trail reports and a leader needs one or two before a trip. What steps would lead from a trail's name to the right report under each choice?"
       starters:
         - "Can a server expose static Resources and templates together?"
-        - "Can a template include more than one placeholder?"
+        - "How often should a server update its index?"
         - "Can a server offer autocomplete for template slots?"
 
   - beat_id: beat_4_combining_resources_and_tools
@@ -137,7 +137,7 @@ teaching_beats:
       Tools for dynamic searches, calculations, or validated writes.
     exam_traps:
       - "Forcing an agent to call multiple sequential discovery tools just to learn entity names before running a single query or calculation tool"
-    check_goal: "Learner designs a hybrid Resource + Tool split for a parcel customs platform in the step Concept Check."
+    check_goal: "Learner keeps care guides as Resources for staff and adds one focused Tool for a chat where Claude has to fetch a guide itself, in the step Concept Check."
     asset_ids:
       - asset_d2_t3_l2_concept_check
     learner:
@@ -148,8 +148,8 @@ teaching_beats:
         Offer stable reference material, such as catalogs, folder trees, and schemas, as **Resources**. Add an index and a URI template when the collection is large. A person can attach what a task needs, or Claude can read one list of valid names itself. Either way, Claude skips a string of exploratory tool calls.
 
         Pair those Resources with a few focused **Tools** for filtered searches, calculations, or checked writes. For example, a compliance server shares regional rulebooks at `compliance://regions/{code}/rules` as Resources and offers one `evaluate_filing` Tool.
-      try_it: "In the quick check below, choose the simplest server design that covers both the tariff guides and the duty estimates, then click Check answer."
-      opener: "In the customs quick check, agents make several calls to find the right guide before each estimate. What is different about the two jobs, and how should that shape the server?"
+      try_it: "In the quick check below, choose the simplest change that serves both the staff app and the website chat, then click Check answer."
+      opener: "In the plant-shop quick check, two apps use the same care guides. In each app, who decides that a guide should be opened?"
       starters:
         - "Can a Tool result link back to a Resource URI?"
         - "What happens if a Resource changes mid-session?"

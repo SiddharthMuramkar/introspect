@@ -453,15 +453,35 @@ describe('Widget color rules & diagnostics across all 217 real YAML assets', () 
               codes.has('TOOL_SCHEMA_USE_INPUT_SCHEMA'),
               `${asset.asset_id}:${tab.id} must report TOOL_SCHEMA_USE_INPUT_SCHEMA`
             ).toBe(true);
+            // for every nested fault that the starter really has (no early return).
+            const schema = (parsedStarter.parameters ?? parsedStarter.inputSchema) as {
+              properties?: Record<string, { type?: unknown; items?: unknown; description?: unknown }>;
+              required?: string[];
+            };
+            const properties = schema.properties ?? {};
+            const nestedFaults = {
+              TOOL_SCHEMA_REQUIRED_NOT_IN_PROPERTIES: (schema.required ?? []).some(
+                (name) => !(name in properties)
+              ),
+              TOOL_SCHEMA_ARRAY_MISSING_ITEMS: Object.values(properties).some(
+                (prop) => prop.type === 'array' && !prop.items
+              ),
+              TOOL_SCHEMA_MISSING_PROP_DESCRIPTION: Object.values(properties).some(
+                (prop) => !prop.description
+              ),
+            };
+            // At least one of them must be an error, not only a missing description
             expect(
-              codes.has('TOOL_SCHEMA_REQUIRED_NOT_IN_PROPERTIES'),
-              `${asset.asset_id}:${tab.id} must also report nested TOOL_SCHEMA_REQUIRED_NOT_IN_PROPERTIES (no early return)`
+              nestedFaults.TOOL_SCHEMA_REQUIRED_NOT_IN_PROPERTIES ||
+                nestedFaults.TOOL_SCHEMA_ARRAY_MISSING_ITEMS,
+              `${asset.asset_id}:${tab.id} must have a nested structural fault to report`
             ).toBe(true);
-            expect(
-              codes.has('TOOL_SCHEMA_MISSING_PROP_DESCRIPTION') ||
-                codes.has('TOOL_SCHEMA_ARRAY_MISSING_ITEMS'),
-              `${asset.asset_id}:${tab.id} must also report nested property diagnostics on first run`
-            ).toBe(true);
+            for (const [code, present] of Object.entries(nestedFaults)) {
+              expect(
+                codes.has(code),
+                `${asset.asset_id}:${tab.id} must report ${code} exactly when the starter has that fault`
+              ).toBe(present);
+            }
           } else if (asset.asset_id === 'asset_d2_t1_l1_description_inspector') {
             // Step 1 of 2.1.1 (#115): the schema is valid on purpose, only the description is weak.
             // Its own validation_rules fail the starter (see config-validation-rules.test.ts).

@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l1_quiz_3
 lesson_id: topic-2-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Multi-Server Hygiene and Vague Third-Party Tools"
+title: "Quiz 3: A Tool That Claude Passes Over"
 check_id: chk_d2_t3_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_existing_vs_custom_servers
@@ -18,38 +18,35 @@ source_refs:
     ref_value: "mcp/architecture-overview"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner understands that project and user MCP servers merge into one shared
-  `mcp__<server>__<tool>` list, why unused servers should be turned off so Claude has
-  fewer tool names to search, and how to wrap or replace a vague third-party tool they do not
-  own.
+  Verify the learner fixes a vague description at its source when the team owns the server. A
+  wrapper is for a tool that you can't change. Turning off a server that is in use, or changing
+  only the name, leaves the vague description in place.
 prompt_markdown: >-
-  A mobile team has seven MCP servers enabled across `.mcp.json` and `~/.claude.json`—five
-  are for dormant projects, one is an internal `release` server (`mcp__release__check_build`),
-  and one is a third-party `telemetry` server whose crash-lookup tool
-  (`mcp__telemetry__fetch`) has a one-word description that Claude keeps passing over. Which
-  two changes address both problems?
+  A mountain-rescue team wrote its own `roster` MCP server and looks after it. The tool
+  `mcp__roster__lookup` returns who is on call, but its description is one word: "Search". Claude
+  keeps passing over it and reads an old spreadsheet in the repository instead. The team's only
+  other MCP server, a weather service from a vendor, works well. What should the team do?
 options:
   - option_id: opt_rfxzhfck
-    label: 'Disable the five dormant servers to leave fewer tools to search, and wrap `telemetry` in a small custom server with clear descriptions'
+    label: 'Rewrite the description in the code of the `roster` server, so that it says what `lookup` returns and when Claude should use it'
   - option_id: opt_cg9dm36p
-    label: 'Disable the five dormant servers to leave fewer tools to search, and move `telemetry` to the top of `.mcp.json` so it loads first'
+    label: 'Put a small custom server in front of the `roster` server, with a description that says what `lookup` returns and when to use it'
   - option_id: opt_9sqkgnnn
-    label: 'Move the five dormant servers into `~/.claude.json` out of the repo, and wrap `telemetry` in a small custom server with clear descriptions'
+    label: 'Rename the tool to `find_person` in the code of the `roster` server, and keep the description at one word so that it stays short'
   - option_id: opt_mq7trxvb
-    label: 'Keep the five dormant servers on for future work, and shorten `mcp__release__check_build` so both tools match in detail'
+    label: 'Turn off the weather server in this project, so that Claude has only the tools of the `roster` server left to search through'
 server_only:
   correct_option_ids:
     - opt_rfxzhfck
   per_option_rationales:
-    opt_rfxzhfck: "Every enabled server adds tool names to the shared `mcp__<server>__<tool>` list, so disabling dormant servers leaves fewer tools to search and confuse, while wrapping `telemetry` in a small custom server gives Claude clear boundary descriptions to pick `fetch`."
-    opt_cg9dm36p: "Disabling dormant servers leaves fewer tools to search, yet all enabled project and user MCP servers merge into one shared list regardless of JSON key order—reordering `.mcp.json` does not fix `fetch`'s one-word description."
-    opt_9sqkgnnn: "Wrapping `telemetry` in a small custom server with clear descriptions fixes `fetch`, yet moving the five dormant servers into `~/.claude.json` still adds their tools to the shared list in every session, so Claude has just as many to search."
-    opt_mq7trxvb: "Keeping dormant servers enabled leaves unused tools for Claude to search and confuse, and weakening clear descriptions on a healthy internal tool degrades selection accuracy overall."
+    opt_rfxzhfck: "The team owns the code, so it can fix the cause directly. A description that says what comes back and when to use the tool gives Claude a reason to pick it over the spreadsheet."
+    opt_cg9dm36p: "A wrapper helps when you can't change the server. Here it adds a second program to look after, and the one-word description is still there behind it."
+    opt_9sqkgnnn: "A better name helps a little. But one word still doesn't say that the tool knows who is on call now, or that it beats the spreadsheet."
+    opt_mq7trxvb: "Turn off servers that nobody uses. This one is in use, and without it `lookup` would be just as vague as before."
   explanation_summary: >
-    Claude Code loads tools from all enabled project and user MCP servers into one shared
-    `mcp__<server>__<tool>` list. Turn off unused servers so there are fewer tools to
-    search and confuse, and wrap or replace any third-party tool you do not own when a vague description
-    causes Claude to pass it over.
+    When Claude passes over a tool with a vague description, fix the description at its source if
+    you own the server. If you don't, wrap the tool in a small server with clear descriptions or
+    choose a better server. Turn off only the servers that you aren't using.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/mcp"

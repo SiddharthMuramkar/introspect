@@ -57,7 +57,7 @@ teaching_beats:
     exam_traps:
       - "Giving every subagent the full shared MCP tool catalog and relying on system prompts to tell it which tools to ignore"
       - "Attaching another role's entire toolset when a specialist only needs one narrow cross-role lookup such as verify_fact"
-    check_goal: "Learner selects a minimal role-scoped tool set plus one narrow cross-role lookup over full catalogs or prompt-only exclusions."
+    check_goal: "Learner adds the one narrow cross-role lookup that an agent needs all the time and leaves rare work as a handoff, over full catalogs or prompt-only exclusions."
     asset_ids:
       - asset_d2_t1_l2_scoped_tools_check
     learner:
@@ -68,8 +68,8 @@ teaching_beats:
         Use **role-scoped tool sets** instead: give each agent the small set—typically four or five tools—its job needs, and delegate other roles' work to specialized subagents. A hotel-booking agent gets reservation tools, not payroll tools.
 
         If a specialist occasionally needs one narrow action from another role—like a drafting agent calling `verify_fact`—grant just that single tool instead of attaching the whole catalog.
-      try_it: "Weigh how to assign the 24 shared tools in the property-management scenario below so Leasing Coordinator stops calling wrong departments, then click Check answer."
-      opener: "In the property-management check, Leasing Coordinator occasionally needs repair status before booking a tour. What changes as you give it more versus fewer tools?"
+      try_it: "In the garden-design app below, decide which tools Planting Planner should hold and which work it should pass on, then click Check answer."
+      opener: "In the garden-design check, Planting Planner gets help from two other agents. How often does it need each kind of help, and what does each one cost it today?"
       starters:
         - "Should read and write tools from another role be treated differently?"
         - "How can I tell when an agent has too many tools?"
@@ -117,7 +117,7 @@ teaching_beats:
     exam_traps:
       - "Assuming forced tool_choice can only be used on turn 1 rather than on a middle or final turn"
       - "Leaving `tool_choice: { type: \"tool\", name: ... }` pinned across later loop iterations, trapping the agent in an endless call loop"
-    check_goal: "Learner traces a multi-turn loop forcing a middle/late signoff tool and diagnoses the pinned tool_choice bug."
+    check_goal: "Learner traces a loop that forces a named tool before its input is known and moves the forced turn to after the lookup."
     asset_ids:
       - asset_d2_t1_l2_concept_check
     learner:
@@ -132,8 +132,8 @@ teaching_beats:
         - **Last turn**: emit a structured final report once research ends.
 
         On other turns—and right after the forced tool returns—switch back to `{"type": "auto"}` so Claude picks follow-ups freely and finishes with `stop_reason: "end_turn"`.
-      try_it: "Trace how `toolChoice` changes across iterations in the release-readiness loop below, find what breaks, and click Check answer."
-      opener: "Trace the release-readiness loop in this step across three moments: before checks pass, on the signoff turn, and on the iteration right after signoff. Does each turn behave as required?"
+      try_it: "Trace what `tool_choice` each request sends in the van-booking loop below, find what goes wrong, and click Check answer."
+      opener: "Follow the van-booking loop in this step from its first request to its last. On each turn, what is Claude allowed to do, and what does it know by then?"
       starters:
         - "Can I force two different tools on consecutive turns?"
         - "What happens if a forced tool returns an error?"

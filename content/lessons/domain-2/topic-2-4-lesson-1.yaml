@@ -59,8 +59,8 @@ teaching_beats:
         - **`Grep`** searches inside files for text such as a function name (`parseWebhookHeader`), an import, or an error message. It skips `.gitignore` files.
 
         Windows has both on by default. On macOS, Linux, and WSL (Linux inside Windows), Claude searches with `find` and `grep` through **`Bash`**, its shell command tool, unless you turn `Glob` and `Grep` on, for example with `--allowedTools`. This lesson assumes they are on.
-      try_it: "In Decision 1 below, pick the first tool call for finding the function in the billing package, click Choose, and compare all three outcomes. Then stop and go to Step 2 before you answer Decision 2."
-      opener: "In Decision 1, you know a function's name but not its file. Which kind of search fits what you know, and what would change if you only knew part of a file name?"
+      try_it: "In Decision 1 below, pick the first tool call for finding the code behind an error message, click Choose, and compare all three outcomes. Then stop and go to Step 2 before you answer Decision 2."
+      opener: "In Decision 1, all you have is a message that customers see. What does it tell you about the file you are looking for, and what doesn't it tell you?"
       starters:
         - "What output modes does Grep support?"
         - "Can Glob filter results by directory depth or extension?"
@@ -77,7 +77,7 @@ teaching_beats:
       thousands of unrelated lines.
     exam_traps:
       - "Loading every file in a module or dumping an entire 2,500-line file before checking `Grep` match line numbers"
-    check_goal: "Learner chooses targeted `Grep` + sliced `Read` over full-directory dumps in the walkthrough."
+    check_goal: "Learner matches the amount to `Read` to the length of the file and the reach of the change in the walkthrough, and picks a sliced `Read` for a long file in Quiz 2."
     asset_ids:
       - asset_d2_t4_l1_nav_walkthrough
     learner:
@@ -88,8 +88,8 @@ teaching_beats:
         Call **`Read`** with `offset` (the first line) and `limit` (how many lines) to see just lines 300 to 350. `Read` opens one file at a time, not a folder, and returns line numbers. Small slices keep working memory focused and stay within its size limit.
 
         Some code reaches its callers through a **wrapper module**: a file that passes on (re-exports) code from other files, sometimes under a new name. Searching for the original name misses those callers. So read the wrapper first, list every name it exports, and `Grep` for each one.
-      try_it: "In Decision 2 below, choose how to inspect line 184 of proration.ts and follow its helper, click Choose, and compare all three outcomes. Leave Decision 3 for Step 4. (If you already finished, review Decision 2 in the timeline or click Start over.)"
-      opener: "In Decision 2, `Grep` gave you line 184 of a 1,400-line file, plus a helper name on line 212. What do you want Claude to find out next?"
+      try_it: "In Decision 2 below, choose how Claude should look at holdSeat.ts before it changes the code, click Choose, and compare all three outcomes. Leave Decision 3 for Step 4. (If you already finished, review Decision 2 in the timeline or click Start over.)"
+      opener: "In Decision 2, you know the file, its length, and where the changes go. What does Claude need to see before it edits anything?"
       starters:
         - "What happens if a file exceeds Read's size limit?"
         - "How many lines should I read around a Grep match?"
@@ -106,7 +106,7 @@ teaching_beats:
     exam_traps:
       - "Using `Write` to overwrite a 600-line existing file just to fix a 3-line bug"
       - "Retrying an ambiguous `Edit` with the exact same non-unique snippet"
-    check_goal: "Learner selects `Edit` with unique surrounding context over full-file `Write` for surgical bug fixes."
+    check_goal: "Learner recovers from a rejected `Edit` by copying the exact text from the file, over a full-file `Write`, a loose `replace_all`, or `sed -i`."
     asset_ids:
       - asset_d2_t4_l1_concept_check
     learner:
@@ -117,11 +117,11 @@ teaching_beats:
         Use **`Write`** for new files or deliberate full rewrites, because it overwrites the entire file.
 
         If `Edit` rejects a snippet because it appears more than once, look at the nearby lines with `Read`. Add enough of them to `old_string` to make it unique. That unique text is called an **anchor**. If a file repeats itself so much that no unique anchor exists, `Read` the full file and then `Write` it.
-      try_it: "In the quick check below, decide how to recover when `Edit` rejects a snippet that repeats elsewhere in the same file. Click Check answer, then read why each alternative fails."
+      try_it: "In the quick check below, decide how to recover when `Edit` says that the text isn't in the file. Click Check answer, then read why each alternative fails."
       opener: "Before you pick an answer in the quick check: what must stay unchanged in this file, and which options would put it at risk?"
       starters:
         - "Does Edit require calling Read on the file first?"
-        - "What counts as a whitespace mismatch in old_string?"
+        - "Can one Edit change several lines at once?"
         - "When would I use replace_all on purpose?"
 
   - beat_id: beat_4_scoped_bash

@@ -15,47 +15,46 @@ source_refs:
     ref_value: "platform/how-tool-use-works"
     scope_constraint: standard
 tutor_notes: >
-  Verify that the learner scopes each specialist to its own role tools, delegates broader
-  cross-domain tasks to dedicated specialists, and adds just one narrow cross-role lookup
-  rather than attaching an entire second department's toolset or relying on prompt rules.
+  Verify that the learner gives an agent its own small tool set plus the one narrow lookup that
+  it needs all the time, and leaves rare work from another role as a handoff to the agent that
+  owns it. Ask how often each kind of help is needed and what it costs. Don't name the split
+  before they answer.
 prompt_markdown: >-
-  A property-management app runs three specialist agents—Leasing Coordinator, Maintenance
-  Dispatcher, and Rent Accountant—backed by 24 shared company tools. Right now each
-  specialist receives all 24 tools. Leasing Coordinator needs its 4 leasing tools plus an
-  occasional read-only check on whether a unit has an open repair before booking a tour,
-  yet it keeps calling accounting and work-order write tools by mistake. Which tool setup
-  fixes this cleanly?
+  A garden-design app has three agents. Planting Planner has 4 planting tools. Climate Watcher
+  has 9 weather tools, including `get_frost_date`. Tree Care has 11 tools, and felling a tree
+  takes several of them. Planting Planner needs a frost date in almost every job. Each time, it
+  asks Climate Watcher and waits for the reply. About once a month a customer wants a tree
+  felled, and Planting Planner passes that job to Tree Care. How should the team set up Planting
+  Planner?
 options:
   - option_id: opt_c99vs669
-    label: "Keep the 24 shared tools on Leasing Coordinator, and add a system prompt section listing which department owns each tool before turns"
+    label: "Give it all 24 tools from the three agents, and list in its system prompt which of them are only meant for rare jobs"
   - option_id: opt_3zzbksw7
-    label: "Give Leasing Coordinator its 4 leasing tools plus a single `check_open_repair` lookup, and route full repair or rent work to specialists"
+    label: "Add `get_frost_date` to its 4 planting tools, and keep passing each felling job on to the Tree Care agent"
   - option_id: opt_nw9vhx7f
-    label: "Attach Leasing Coordinator's 4 tools plus the full Maintenance Dispatcher toolset so it checks repairs directly, leaving out accounting"
+    label: "Add the tools for felling to its 4 planting tools, and keep asking the Climate Watcher agent for each frost date"
   - option_id: opt_9vfpk8mw
-    label: "Combine the 24 company actions into four department wrapper tools so Leasing Coordinator sees four compact schemas, avoiding agent handoffs"
+    label: "Keep only its 4 planting tools, and keep asking the other two agents for frost dates and for felling jobs"
 server_only:
   correct_option_ids:
     - opt_3zzbksw7
   per_option_rationales:
     opt_c99vs669: >
-      Handing every specialist the full shared catalog and writing prompt rules telling it
-      which tools to ignore is a common mistake: prompt reminders do not clear schema clutter
-      from the request or block out-of-role calls.
+      The definitions of all 24 tools fill the prompt on each turn, and a list of rare ones
+      doesn't stop Claude from calling them. Planting Planner could file a felling job by mistake.
     opt_3zzbksw7: >
-      Scoping Leasing Coordinator to its 4 core tools plus one narrow read-only lookup
-      (`check_open_repair`) keeps its tool list small, prevents accounting and work-order
-      mutations, and delegates full maintenance or rent work to the right specialists.
+      One small read-only lookup removes a wait from almost every job. Felling is rare, takes
+      several steps, and changes things, so it stays with the agent that owns those tools.
     opt_nw9vhx7f: >
-      Attaching the entire Maintenance Dispatcher toolset still exposes work-order write tools
-      and adds selection noise when Leasing Coordinator needs a single narrow lookup.
+      This is the wrong way round. The tools it needs once a month would crowd the prompt on each
+      turn, and the wait for a frost date would stay in almost every job.
     opt_9vfpk8mw: >
-      Collapsing 24 distinct operations into generic wrapper tools weakens per-action parameter
-      schemas and still leaves accounting and maintenance mutations callable from leasing.
+      The tool list stays short, but a full handoff for one date slows down almost every job. One
+      narrow lookup is a small price for removing that wait.
   explanation_summary: >
-    Give each specialist its small role-scoped tool set, add one narrow cross-role tool when
-    it occasionally needs a single lookup from another domain, and delegate broader cross-role
-    work to dedicated specialists instead of sharing the whole catalog with prompt rules.
+    Give each agent the small tool set that its role needs. When it keeps needing one lookup from
+    another role, add that single tool. Leave rare or many-step work with the agent that owns it,
+    and don't share the whole catalog with prompt rules on top.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

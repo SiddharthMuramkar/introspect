@@ -1,7 +1,7 @@
 asset_id: asset_d2_t2_l1_quiz_3
 lesson_id: topic-2-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Partial Success and Bad Input on a Studio Server"
+title: "Quiz 3: Stall Invitations That Bounced"
 check_id: chk_d2_t2_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_actionable_recovery_and_escalation
@@ -15,37 +15,35 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Two-linked-decisions quiz checking both partial-success reporting (listing saved items,
-  naming the failed transient step, and scoping retry to the failed part) and actionable
-  non-retryable validation feedback (naming the exact field and required format).
+  Two-linked-decisions quiz on a call that finishes part of its work. The learner reports which
+  items are done, and marks the failed ones as non-retryable validation errors with the exact
+  fault, so that only corrected items are sent again.
 prompt_markdown: >-
-  Two issues hit a podcast-studio MCP server during one booking session:
-  (1) `reserve_studio_package`, which can run selected `steps`, saves `BOOTH-4` and assigns engineer `ENG-12`, then fails on
-  step 3 when the livestream host returns a brief HTTP 503 temporary outage;
-  (2) `set_broadcast_date` rejects `"next Friday"` because the scheduler requires `YYYY-MM-DD`.
-  Which pair of responses lets Claude recover from both?
+  A craft market's MCP server has a tool, `send_stall_invites(emails)`, that sends one email to
+  each address. Claude calls it with 40 addresses. The tool sends 37 emails, and it rejects 3
+  addresses because they have no `@` sign. What should it return?
 options:
   - option_id: opt_q6n95dpq
-    label: "(1) Return `isError: false` with saved `BOOTH-4` and `ENG-12` plus a stream-outage warning; (2) return `isError: true`, `errorCategory: \"validation\"`, `isRetryable: false`, and the `YYYY-MM-DD` rule"
+    label: "`isError: false`, the 37 addresses that got an email, and a note that the other 3 were skipped because they have no `@` sign"
   - option_id: opt_9p9jc756
-    label: "(1) Return `isError: true` naming saved `BOOTH-4` and `ENG-12`, with `isRetryable: true` on the stream step and `steps: [\"stream\"]` to retry; (2) return `isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`, and a wait hint"
+    label: "`isError: true`, the 37 addresses that got an email, and the other 3 marked `transient` and `isRetryable: true`, to be sent again alone"
   - option_id: opt_ndpx46cz
-    label: "(1) Return `isError: true` listing saved `BOOTH-4` and `ENG-12`, with `isRetryable: true` on the stream step and `steps: [\"stream\"]` to retry; (2) return `isError: true` with `validation` and `isRetryable: false` for `YYYY-MM-DD`"
+    label: "`isError: true`, the 37 addresses that got an email, and the other 3 marked `validation` and `isRetryable: false`, to be corrected and sent alone"
   - option_id: opt_vvgff2sp
-    label: "(1) Return `isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`, and `\"Package failed\"` to rerun the full bundle; (2) raise JSON-RPC `-32602` with `\"Invalid date\"` and the submitted date string"
+    label: "`isError: true`, `validation`, `isRetryable: false`, and a message that 3 of the 40 addresses have no `@` sign and must be corrected first"
 server_only:
   correct_option_ids:
     - opt_ndpx46cz
   per_option_rationales:
-    opt_q6n95dpq: "Part 2 handles the date error well, yet returning `isError: false` on part 1 masks the missing livestream setup as a finished booking and risks dropping step 3."
-    opt_9p9jc756: "Part 1 reports partial progress safely, yet marking the malformed date string `transient` and `isRetryable: true` causes Claude to resend `\"next Friday\"` instead of converting it to `YYYY-MM-DD`."
-    opt_ndpx46cz: "Part 1 preserves `BOOTH-4` and `ENG-12` and `steps: [\"stream\"]` repeats only the failed step, so nothing is double-booked; part 2 flags `validation` with `isRetryable: false` and states `YYYY-MM-DD` so Claude fixes the date on its next turn."
-    opt_vvgff2sp: "Rerunning the whole package without reporting saved items risks double-booking `BOOTH-4` and `ENG-12`, and a terse JSON-RPC `-32602` error lacks the `YYYY-MM-DD` format rule Claude needs."
+    opt_q6n95dpq: "The details are all there, but `isError: false` says that the job is done. Claude can easily report 40 invitations and leave 3 people out."
+    opt_9p9jc756: "The list of sent emails is right. But an address without an `@` sign fails each time, so `isRetryable: true` makes Claude repeat a call that can't work."
+    opt_ndpx46cz: "Claude can see what is done, what isn't, and why. It asks for 3 correct addresses and sends only those, so nobody gets two emails."
+    opt_vvgff2sp: "Claude learns the rule, but not that 37 emails went out. It may correct the 3 addresses and send all 40 again, and 37 people get a second email."
   explanation_summary: >
-    On partial multi-step failures, return `isError: true` listing saved items alongside the
-    failed transient step and a narrow retry scope; on invalid inputs, return `isError: true`
-    with `errorCategory: "validation"`, `isRetryable: false`, and the exact required format.
-    Never swap in a default value silently; that hides the error.
+    When a call finishes part of its work, return `isError: true`, list what is done, and limit
+    the next call to what failed. Mark a bad input `validation` and `isRetryable: false`, with the
+    exact fault, so that Claude corrects it. Never swap in a default value silently; that hides
+    the error.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-tools"
