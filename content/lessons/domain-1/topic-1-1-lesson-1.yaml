@@ -104,11 +104,11 @@ teaching_beats:
     learner:
       title: "One field says what to do next"
       explain: |
-        Every reply from Claude carries a `stop_reason` field saying why Claude stopped writing. The reply itself is a list of **blocks**. Each block is some text or one tool request. Three `stop_reason` values drive your loop:
+        Every reply from Claude carries a `stop_reason` field saying why Claude stopped writing. The reply is a list of **blocks**, each some text or one tool request. Three `stop_reason` values drive your loop:
 
         - `tool_use`: Claude asked for one or more tools (often alongside brief text). Run them, send results back, and continue.
         - `end_turn`: Claude finished the job. Return the final answer.
-        - `max_tokens`: Claude hit the output limit mid-reply. For cut-off text, raise `max_tokens` or ask Claude to continue. Never run a cut-off tool call: raise `max_tokens` and send the request again, or stop with a clear error.
+        - `max_tokens`: Claude hit the output limit mid-reply. Raise `max_tokens`, or ask for a smaller part at a time. Cut-off text can also be continued. Never run a cut-off tool call. If you can't get it whole, stop with a clear error.
 
         Branching on `stop_reason` keeps loop control enforced in code every time (the exam says *deterministic*).
       try_it: "Inspect the billing triage loop in the quick check below, pick the change that fixes how it decides when to loop or stop, and click Check answer."

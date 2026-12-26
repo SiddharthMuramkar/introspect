@@ -101,7 +101,7 @@ teaching_beats:
 
         1. Ask for tests first. Cover expected behavior, edge cases (such as an empty order or `null` values in migration scripts), and performance limits.
         2. Run them and confirm they fail for the right reason.
-        3. Share the real failures while Claude codes until every test passes, often called "green". Ask for the command output as evidence.
+        3. Share the real failures while Claude codes until every test passes, often called "green". After a change to shared code, run the whole suite. Ask for the command output as evidence.
       try_it: "Read the search-filter parser scenario below, decide what the test output proves so far, pick your next move, and click Check answer."
       opener: "Look at the test output in the scenario below. In your own words, what does the error message say?"
       starters:
