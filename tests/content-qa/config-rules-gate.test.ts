@@ -16,14 +16,21 @@ describe('Config exercise rules in the full validator (#107)', () => {
   });
 
   /** Runs the validator on the public Course after `change` edits its config exercises. */
-  function codesAfter(change: (exercises: ConfigInspectorAsset[]) => void) {
+  function codesAfter(
+    change: (exercises: ConfigInspectorAsset[]) => void,
+    release: { scope?: 'full' | 'subset'; publishedBeforeChecks?: boolean } = {}
+  ) {
     const loaded = structuredClone(content);
+    loaded.syllabus.syllabus_scope = release.scope ?? 'full';
     change(
       loaded.lessons.flatMap((l) =>
         l.assets.flatMap(({ asset }) => (asset.widget_kind === 'config_inspector' ? [asset] : []))
       )
     );
-    const report = runDraftPrQaOnLoadedRelease(loaded, { publicOnly: true });
+    const report = runDraftPrQaOnLoadedRelease(loaded, {
+      publicOnly: true,
+      publishedBeforeChecks: release.publishedBeforeChecks,
+    });
     const rulesOnly = (codes: { code: string; targetId?: string }[]) =>
       codes.filter((f) => f.code.startsWith('CONFIG_VALIDATION_RULES')).map((f) => f.targetId);
     return {
@@ -54,13 +61,29 @@ describe('Config exercise rules in the full validator (#107)', () => {
     expect(starterPasses).toEqual({ ok: false, blockers: [id], warnings: [] });
   });
 
-  it('only warns when no exercise has rules, so content from before #107 still validates', () => {
-    const result = codesAfter((exercises) => {
+  it('blocks a full course in which no exercise has rules', () => {
+    const removeAllRules = (exercises: ConfigInspectorAsset[]) => {
       for (const exercise of exercises) exercise.validation_rules = [];
+    };
+    const full = codesAfter(removeAllRules);
+    expect(full.ok).toBe(false);
+    expect(full.blockers).toHaveLength(12);
+
+    // A subset fixture, or a release published before #107, only warns
+    for (const release of [{ scope: 'subset' as const }, { publishedBeforeChecks: true }]) {
+      const result = codesAfter(removeAllRules, release);
+      expect(result.ok).toBe(true);
+      expect(result.blockers).toEqual([]);
+      expect(result.warnings).toHaveLength(12);
+    }
+  });
+
+  it('still blocks one broken exercise in an old release whose other exercises have rules', () => {
+    const result = codesAfter(([first]) => (first.validation_rules = []), {
+      publishedBeforeChecks: true,
     });
-    expect(result.ok).toBe(true);
-    expect(result.blockers).toEqual([]);
-    expect(result.warnings).toHaveLength(12);
+    expect(result.ok).toBe(false);
+    expect(result.blockers).toHaveLength(1);
   });
 
   it('rejects a rule with a broken pattern, or one that can never fail', () => {

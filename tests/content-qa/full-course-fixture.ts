@@ -189,7 +189,8 @@ const UNIQUE_QUESTIONS = [
 ];
 
 /** The step of the first fixture Lesson (two per Topic) that covers a Task Statement. */
-function teachingStepFor(taskStatementId: string): TeachingStepRef {
+/** The Lesson step in this fixture that teaches a Task Statement. */
+export function teachingStepFor(taskStatementId: string): TeachingStepRef {
   const topicIdx = TOPIC_BLUEPRINT.findIndex((t) => t.taskStatements.includes(taskStatementId));
   return {
     lesson_id: `${TOPIC_BLUEPRINT[topicIdx].topicId}-lesson-1`,

@@ -98,7 +98,7 @@ validation_rules:
       - Read
     require_command: true
     disallow_echo_only: false
-    message: "Register a PreToolUse hook narrowly scoped to the account-credit tool so unrelated tools are left alone."
+    message: "Nothing runs before an account credit goes out, or it also runs for tools that have nothing to do with credits."
   - id: pretooluse_credit_cap_enforced
     type: hook_exists
     file_id: hooks_config
@@ -113,7 +113,7 @@ validation_rules:
       - Read
     require_command: true
     disallow_echo_only: true
-    message: "Configure a PreToolUse command hook scoped to the account-credit tool using an enforcement command instead of a logging-only command."
+    message: "Nothing stops a credit over the limit before it goes out. A check that only writes a message doesn't count."
   - id: posttooluse_ledger_normalization
     type: hook_exists
     file_id: hooks_config
@@ -126,7 +126,7 @@ validation_rules:
       - mcp__billing__issue_account_credit
       - Read
     require_command: true
-    message: "Configure a PostToolUse command hook scoped to the ledger-entry tool with a non-empty normalization command."
+    message: "Nothing cleans up the ledger entry after Claude reads it."
 reference_solution:
   hooks_config: |
     {

@@ -150,13 +150,13 @@ validation_rules:
     file_id: shipment_manifest_schema
     path: input_schema.type
     equals: object
-    message: "Define the shipment manifest schema inside a top-level input schema object."
+    message: "The API can't find the manifest schema where it expects it."
   - id: manifest_broker_nullable
     type: value_present
     file_id: shipment_manifest_schema
     path: input_schema.properties.customs_broker_id
     nullable: true
-    message: "Allow null for the optional customs broker field so domestic shipments do not fabricate an ID."
+    message: "The customs broker can't be left empty, so Claude has to invent one for a domestic shipment."
   - id: manifest_required_fields_kept
     type: value_present
     file_id: shipment_manifest_schema
@@ -167,19 +167,19 @@ validation_rules:
       - customs_broker_id
       - declared_total_usd
       - line_items
-    message: "Keep core and nullable manifest fields required so absent facts are returned explicitly."
+    message: "A field is missing from the ones Claude must always return. That includes fields that may have no value."
   - id: manifest_line_items_object
     type: value_present
     file_id: shipment_manifest_schema
     path: input_schema.properties.line_items.items.type
     equals: object
-    message: "Model line items as an array of structured objects."
+    message: "A line item isn't a separate, structured record yet."
   - id: manifest_line_items_properties
     type: value_present
     file_id: shipment_manifest_schema
     path: input_schema.properties.line_items.items.properties
     min_length: 1
-    message: "Declare typed properties inside each line item object schema."
+    message: "Nothing says which details each line item holds."
   - id: manifest_source_section
     type: value_present
     file_id: shipment_manifest_schema
@@ -188,7 +188,7 @@ validation_rules:
       - input_schema.properties.source_section.anyOf
       - input_schema.properties.line_items.items.properties.source_section.type
       - input_schema.properties.line_items.items.properties.source_section.anyOf
-    message: "Add a typed field that records which manifest section a figure came from."
+    message: "Nothing records which part of the manifest a figure came from."
   - id: manifest_source_quote
     type: value_present
     file_id: shipment_manifest_schema
@@ -197,13 +197,13 @@ validation_rules:
       - input_schema.properties.source_quote.anyOf
       - input_schema.properties.line_items.items.properties.source_quote.type
       - input_schema.properties.line_items.items.properties.source_quote.anyOf
-    message: "Add a typed field that holds the exact manifest line supporting a figure."
+    message: "Nothing keeps the exact manifest line that backs up a figure."
   - id: manifest_no_additional_properties
     type: value_present
     file_id: shipment_manifest_schema
     path: input_schema.additionalProperties
     equals: false
-    message: "Disallow unexpected extra properties on the top-level manifest schema object."
+    message: "Claude can still add fields that aren't in this schema."
 reference_solution:
   shipment_manifest_schema: |
     {

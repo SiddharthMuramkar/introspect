@@ -542,7 +542,7 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     expect(overflow).toBeLessThanOrEqual(1);
   });
 
-  test('Issue #100: SimulationLab omits choice-type legend on single-choice and multi-choice states, labels each choice with accessible Step/Branch/Fault type, and preserves Run event, Reset, readings, Why, timeline, Notes, and Review with tutor (Desktop 1280px + Mobile 390px)', async ({
+  test('Issue #100: SimulationLab omits choice-type legend on single-choice and multi-choice states, labels each choice with an accessible Step/Branch type that never marks a fault, and preserves Run event, Reset, readings, Why, timeline, Notes, and Review with tutor (Desktop 1280px + Mobile 390px)', async ({
     page,
   }, testInfo) => {
     const isMobileProject = testInfo.project.name.includes('mobile');
@@ -690,7 +690,7 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     await expect(simPanel.getByTestId('sim-step-button')).toHaveText('Run event');
     await expect(simPanel.getByTestId('sim-reset-button')).toBeDisabled();
 
-    // 2. Step into multi-choice state (`awaiting_model`): zero legend, all 4 choices carry Step / Branch / Fault + accessible names
+    // 2. Step into multi-choice state (`awaiting_model`): zero legend, all 4 choices carry Step / Branch + accessible names, and the fault reads as a Step (#108)
     await simPanel.getByTestId('sim-step-button').click();
     await expect(simPanel.getByTestId('simulation-current-state')).toHaveAttribute(
       'data-state-id',
@@ -706,8 +706,8 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
 
     const expectedMultiChoices: Array<{
       id: string;
-      kind: 'normal' | 'branch' | 'fault';
-      typeLabel: 'Step' | 'Branch' | 'Fault';
+      kind: 'normal' | 'branch';
+      typeLabel: 'Step' | 'Branch';
       accessibleName: string;
     }> = [
       {
@@ -730,9 +730,9 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
       },
       {
         id: 'inject_parse_text_antipattern',
-        kind: 'fault',
-        typeLabel: 'Fault',
-        accessibleName: 'Stop loop by scanning reply text for "DONE" Fault',
+        kind: 'normal',
+        typeLabel: 'Step',
+        accessibleName: 'Stop loop by scanning reply text for "DONE" Step',
       },
     ];
 
@@ -747,6 +747,10 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
       const radio = choiceLabel.locator('input[type="radio"]');
       await expect(radio).toHaveAccessibleName(choice.accessibleName);
     }
+
+    // The first listed choice starts selected
+    await expect(simPanel.getByRole('radio').first()).toBeChecked();
+    await expect(simPanel.locator('fieldset')).not.toContainText('Fault');
 
     // 3. Timeline & "Why" disclosure remain intact
     await expect(simPanel.getByTestId('simulation-trace-timeline')).toBeVisible();
@@ -786,10 +790,10 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
         r.status() === 200
     );
     const notesBox = simPanel.getByTestId('learner-notes');
-    await notesBox.fill('Verified per-choice Step, Branch, and Fault labels without legend');
+    await notesBox.fill('Verified per-choice Step and Branch labels without legend');
     await notesSaved;
     await expect(notesBox).toHaveValue(
-      'Verified per-choice Step, Branch, and Fault labels without legend'
+      'Verified per-choice Step and Branch labels without legend'
     );
 
     await simPanel.getByTestId('sim-review-with-tutor').click();

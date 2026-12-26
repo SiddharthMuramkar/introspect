@@ -116,7 +116,7 @@ validation_rules:
       - beat_3_transport_declarations
     path: mcpServers.issue-tracker.env.TRACKER_API_TOKEN
     pattern: '^\$\{[A-Z0-9_]+(?::-)?\}$'
-    message: "Read the issue-tracker credential from an environment variable instead of embedding a literal token or deleting it."
+    message: "The issue-tracker credential doesn't come from the environment. It's either written in this file or gone."
   - id: project_no_hardcoded_secrets
     type: value_absent
     file_id: project_mcp_json
@@ -136,7 +136,7 @@ validation_rules:
       - streamable-http
       - sse
       - ws
-    message: "Declare an explicit remote transport type on the service-catalog server."
+    message: "Nothing says how to talk to the remote service-catalog server."
   - id: remote_server_url_present
     type: value_present
     file_id: project_mcp_json
@@ -156,7 +156,7 @@ validation_rules:
       - mcpServers.personal-scratchpad.headers.Authorization
       - mcpServers.personal-scratchpad.headers.X-API-Key
     pattern: '^(?:Bearer\s+)?\$\{[A-Z0-9_]+(?::-)?\}$'
-    message: "Read the personal-scratchpad API key from an environment variable instead of embedding a literal secret or dropping it."
+    message: "The personal-scratchpad key doesn't come from the environment. It's either written in this file or gone."
   - id: user_server_transport_kept
     type: value_present
     file_id: user_claude_mcp
