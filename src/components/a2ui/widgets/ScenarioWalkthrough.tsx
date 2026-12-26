@@ -559,8 +559,12 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       const parts: string[] = [];
       if (latest) {
         const riskLabel = latest.riskLevel ? RISK_META[latest.riskLevel].label : '';
+        const allOptionsNote =
+          latest.choiceOutcomes && latest.choiceOutcomes.length > 1
+            ? ` Outcomes for all ${latest.choiceOutcomes.length} options are now shown.`
+            : '';
         parts.push(
-          `${latest.stageTitle}: ${latest.choiceLabel}.${riskLabel ? ` ${riskLabel}.` : ''}${latest.consequence ? ` ${latest.consequence}` : ''}`
+          `${latest.stageTitle}: ${latest.choiceLabel}.${riskLabel ? ` ${riskLabel}.` : ''}${latest.consequence ? ` ${latest.consequence}` : ''}${allOptionsNote}`
         );
       }
       if (completed) {

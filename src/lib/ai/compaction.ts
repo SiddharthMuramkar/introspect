@@ -590,7 +590,14 @@ function buildDynamicContextTail(params: {
 
   if (params.surfaceProjections && params.surfaceProjections.length > 0) {
     lines.push('surface_projections:');
-    for (const p of params.surfaceProjections.slice(0, 6)) {
+    const orderedForView =
+      lessonView === 'quiz'
+        ? [...params.surfaceProjections].sort(
+            (a, b) =>
+              Number(b.widgetKind === 'concept_check') - Number(a.widgetKind === 'concept_check')
+          )
+        : params.surfaceProjections;
+    for (const p of orderedForView.slice(0, 12)) {
       lines.push(formatSurfaceProjectionLine(p, 1200));
     }
   }
