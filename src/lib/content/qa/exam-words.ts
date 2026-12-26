@@ -1,0 +1,440 @@
+/**
+ * Exam-word rule (#104 / #101):
+ * Technical exam words that appear in graded questions (`deterministic`, `probabilistic`,
+ * `orthogonal`, `brittle`, `DAG`) are allowed in Lesson learner text AT MOST ONCE per
+ * Lesson, and ONLY when introduced next to a plain-English explanation (e.g.,
+ * "enforced in code, every time (the exam says *deterministic*)").
+ *
+ * Used alone (without an adjacent plain explanation) or used twice or more in the same
+ * Lesson, the check fails. Outside Lesson prose (UI chrome, lib DTO copy, widgets),
+ * bare exam words remain banned.
+ */
+
+export const EXAM_WORDS = [
+  'deterministic',
+  'probabilistic',
+  'orthogonal',
+  'brittle',
+  'DAG',
+] as const;
+
+export type ExamWord = (typeof EXAM_WORDS)[number];
+
+const EXAM_WORD_SET: ReadonlySet<string> = new Set(EXAM_WORDS);
+
+export interface ExamWordPatternSpec {
+  readonly word: ExamWord;
+  readonly pattern: RegExp;
+}
+
+export const EXAM_WORD_PATTERNS: readonly ExamWordPatternSpec[] = [
+  { word: 'deterministic', pattern: /\bdeterministic(?:ally)?\b/gi },
+  { word: 'probabilistic', pattern: /\bprobabilistic(?:ally)?\b/gi },
+  { word: 'orthogonal', pattern: /\borthogonal(?:ly)?\b/gi },
+  { word: 'brittle', pattern: /\bbrittle(?:ness)?\b/gi },
+  { word: 'DAG', pattern: /\bDAGs?\b/g },
+];
+
+export interface ExamWordTextSlice {
+  field: string;
+  text: string;
+}
+
+export interface ExamWordOccurrence {
+  word: ExamWord;
+  matchedText: string;
+  field: string;
+  hasPlainExplanation: boolean;
+  sentence: string;
+}
+
+export interface ExamWordViolation {
+  word: ExamWord;
+  reason: 'missing_plain_explanation' | 'used_more_than_once';
+  count: number;
+  field: string;
+  matchedText: string;
+  message: string;
+}
+
+export interface LessonExamWordEvaluation {
+  ok: boolean;
+  occurrences: ExamWordOccurrence[];
+  countsByWord: Record<ExamWord, number>;
+  violations: ExamWordViolation[];
+}
+
+export function isExamWordRule(rule: string): rule is ExamWord {
+  return EXAM_WORD_SET.has(rule);
+}
+
+/**
+ * Framing / function words excluded when verifying that an accompanying plain explanation
+ * carries real explanatory content rather than boilerplate like "the exam says" or "Left -> Right".
+ */
+const EXPLANATION_NON_CONTENT_WORDS = new Set([
+  'a',
+  'an',
+  'and',
+  'are',
+  'as',
+  'at',
+  'be',
+  'by',
+  'call',
+  'called',
+  'calling',
+  'calls',
+  'course',
+  'described',
+  'describes',
+  'exam',
+  'for',
+  'from',
+  'in',
+  'is',
+  'it',
+  'its',
+  'known',
+  'mean',
+  'meaning',
+  'means',
+  'name',
+  'named',
+  'names',
+  'of',
+  'on',
+  'or',
+  'plain',
+  'refer',
+  'referred',
+  'refers',
+  'said',
+  'say',
+  'saying',
+  'says',
+  'term',
+  'terms',
+  'test',
+  'that',
+  'the',
+  'these',
+  'this',
+  'those',
+  'to',
+  'use',
+  'used',
+  'uses',
+  'what',
+  'which',
+  'with',
+  'word',
+  'words',
+]);
+
+const ASIDE_FRAMING_CUE_RE =
+  /\b(?:the\s+exam\s+(?:says|calls|uses)|on\s+the\s+exam|exam\s+(?:says|calls|term|word|uses)|also\s+called|known\s+as|called)\b/i;
+
+const INLINE_DEFINITION_AFTER_RE =
+  /^\s*(?:(?:is|are)\s+(?:a\s+|an\s+|the\s+)?(?:term|word)\s+(?:for|meaning)\s+|(?:means|to\s+mean|refers\s+to|describes)\s+)(.+)$/i;
+
+const INLINE_FRAMING_BEFORE_RE =
+  /^(.+?)(?:,?\s+(?:which|that)\s+(?:the\s+exam|the\s+test|this\s+course|engineers|people)\s+(?:calls?|says?|names?|terms?)|,?\s+(?:is|are)\s+what\s+(?:the\s+exam|the\s+test)\s+(?:calls?|says?)|,?\s+called\s+on\s+the\s+exam)\s*$/i;
+
+function stripMarkdownFormatting(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[*_`~]/g, '');
+}
+
+function tokenizeWords(fragment: string): string[] {
+  return fragment
+    .toLowerCase()
+    .replace(/[^a-z0-9'-]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 0 && /[a-z0-9]/.test(w));
+}
+
+function containsExamWord(fragment: string, word: ExamWord): boolean {
+  const spec = EXAM_WORD_PATTERNS.find((p) => p.word === word);
+  if (!spec) return false;
+  const fresh = new RegExp(spec.pattern.source, spec.pattern.flags.replace('g', ''));
+  return fresh.test(fragment);
+}
+
+/**
+ * Checks whether a candidate plain-explanation fragment contains genuine plain-English
+ * explanation rather than boilerplate framing, circular reuse of the exam word, or a
+ * tiny non-explanatory label like "Left -> Right".
+ */
+function isSubstantivePlainExplanation(
+  fragment: string,
+  word: ExamWord,
+  minTotalWords: number,
+  minContentWords: number
+): boolean {
+  const cleaned = fragment.trim();
+  if (!cleaned) return false;
+  if (containsExamWord(cleaned, word)) return false;
+
+  const words = tokenizeWords(cleaned);
+  if (words.length < minTotalWords) return false;
+
+  let contentCount = 0;
+  for (const w of words) {
+    if (!EXPLANATION_NON_CONTENT_WORDS.has(w)) {
+      contentCount += 1;
+    }
+  }
+  return contentCount >= minContentWords;
+}
+
+function extractContainingSentence(cleanText: string, matchStart: number, matchEnd: number): {
+  sentence: string;
+  offsetStart: number;
+  offsetEnd: number;
+} {
+  // Walk backwards to previous sentence delimiter or newline
+  let start = 0;
+  for (let i = matchStart - 1; i >= 0; i--) {
+    const ch = cleanText[i];
+    if (ch === '\n' || ch === '\r') {
+      start = i + 1;
+      break;
+    }
+    if ((ch === '.' || ch === '!' || ch === '?') && i + 1 < cleanText.length && /\s/.test(cleanText[i + 1])) {
+      start = i + 1;
+      break;
+    }
+  }
+
+  // Walk forwards to next sentence delimiter or newline
+  let end = cleanText.length;
+  for (let i = matchEnd; i < cleanText.length; i++) {
+    const ch = cleanText[i];
+    if (ch === '\n' || ch === '\r') {
+      end = i;
+      break;
+    }
+    if ((ch === '.' || ch === '!' || ch === '?') && (i + 1 === cleanText.length || /\s/.test(cleanText[i + 1]))) {
+      end = i + 1;
+      break;
+    }
+  }
+
+  const rawSlice = cleanText.slice(start, end);
+  const leadingTrim = rawSlice.length - rawSlice.trimStart().length;
+  const sentence = rawSlice.trim();
+  const adjustedStart = Math.max(0, matchStart - start - leadingTrim);
+  const adjustedEnd = Math.max(adjustedStart, matchEnd - start - leadingTrim);
+
+  return {
+    sentence,
+    offsetStart: adjustedStart,
+    offsetEnd: adjustedEnd,
+  };
+}
+
+/**
+ * Determines whether a single occurrence of an exam word at `[offsetStart, offsetEnd)`
+ * inside `sentence` (already stripped of Markdown emphasis) is immediately paired with
+ * a plain-English explanation.
+ */
+function hasAdjacentPlainExplanation(
+  sentence: string,
+  offsetStart: number,
+  offsetEnd: number,
+  word: ExamWord
+): boolean {
+  const before = sentence.slice(0, offsetStart);
+  const after = sentence.slice(offsetEnd);
+
+  // Pattern 1a: Exam word introduced inside parentheses following plain explanation:
+  // e.g. "enforced in code, every time (the exam says deterministic)"
+  const openParenIdx = before.lastIndexOf('(');
+  const closeParenBeforeIdx = before.lastIndexOf(')');
+  if (openParenIdx !== -1 && openParenIdx > closeParenBeforeIdx) {
+    const closeParenAfterRel = after.indexOf(')');
+    if (closeParenAfterRel !== -1) {
+      const asideContent = `${before.slice(openParenIdx + 1)}${sentence.slice(offsetStart, offsetEnd)}${after.slice(0, closeParenAfterRel)}`;
+      const precedingPlain = before.slice(0, openParenIdx).replace(/[,;:\s—–-]+$/, '');
+      if (
+        ASIDE_FRAMING_CUE_RE.test(asideContent) &&
+        isSubstantivePlainExplanation(precedingPlain, word, 4, 3)
+      ) {
+        return true;
+      }
+      // Also allow "(deterministic: enforced in code, every time)" inside parens
+      const afterInParen = after.slice(0, closeParenAfterRel).replace(/^[\s,;—–:-]+/, '');
+      if (isSubstantivePlainExplanation(afterInParen, word, 4, 3)) {
+        return true;
+      }
+    }
+  }
+
+  // Pattern 1b: Exam word introduced inside a dash aside following plain explanation:
+  // e.g. "prompts can vary from run to run — the exam calls this probabilistic — so put hard rules in code"
+  const dashAsideBefore = before.match(/^(.+?)\s*(?:—|–|--)\s*([^—–]+)$/);
+  if (dashAsideBefore) {
+    const precedingPlain = dashAsideBefore[1].trim();
+    const asideFragment = `${dashAsideBefore[2]}${sentence.slice(offsetStart, offsetEnd)}${after.split(/[—–]/)[0] ?? ''}`;
+    if (
+      ASIDE_FRAMING_CUE_RE.test(asideFragment) &&
+      isSubstantivePlainExplanation(precedingPlain, word, 4, 3)
+    ) {
+      return true;
+    }
+  }
+
+  // Pattern 2a: Parenthetical plain explanation immediately after the exam word
+  // (allowing up to 2 noun modifiers like "deterministic check (...)" or "brittle rule (...)"):
+  // e.g. "The exam calls this deterministic (enforced in code, every time)."
+  // Rejects short labels like "DAG (Left -> Right)" via minTotalWords=4, minContentWords=3.
+  const parenAfterMatch = after.match(/^(?:[\s,]+(?:\w+)){0,2}\s*\(([^)]+)\)/);
+  if (parenAfterMatch) {
+    const gloss = parenAfterMatch[1];
+    if (isSubstantivePlainExplanation(gloss, word, 4, 3)) {
+      return true;
+    }
+  }
+
+  // Pattern 2b: Em-dash, en-dash, or colon plain explanation immediately after the exam word:
+  // e.g. "The exam calls this deterministic: enforced in code, every single time."
+  // e.g. "A brittle check — one that breaks on small wording changes — fails in production."
+  const delimAfterMatch = after.match(
+    /^(?:[\s]+(?:\w+)){0,2}\s*(?::|—|–|--)\s*([^—–.!?;]+?)(?:\s*(?:—|–|--|[.!?;])|$)/
+  );
+  if (delimAfterMatch) {
+    const gloss = delimAfterMatch[1];
+    if (isSubstantivePlainExplanation(gloss, word, 4, 3)) {
+      return true;
+    }
+  }
+
+  // Pattern 3a: Inline definition after exam word:
+  // e.g. "In plain words, deterministic means enforced in code every single time."
+  // e.g. "The exam uses the word deterministic to mean enforced in code, every time."
+  const defAfterMatch = after.match(INLINE_DEFINITION_AFTER_RE);
+  if (defAfterMatch) {
+    const gloss = defAfterMatch[1].replace(/[.!?]+$/, '');
+    if (isSubstantivePlainExplanation(gloss, word, 4, 3)) {
+      return true;
+    }
+  }
+
+  // Pattern 3b: Plain explanation clause followed by "which the exam calls <word>" / "is what the exam calls <word>":
+  // e.g. "Code checks run the same rule every time, which the exam calls deterministic."
+  const defBeforeMatch = before.match(INLINE_FRAMING_BEFORE_RE);
+  if (defBeforeMatch) {
+    const plainClause = defBeforeMatch[1];
+    if (isSubstantivePlainExplanation(plainClause, word, 4, 3)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Finds all exam-word occurrences in a single text slice and annotates whether each
+ * occurrence has an adjacent plain-English explanation.
+ */
+export function findExamWordOccurrencesInText(
+  text: string,
+  field = 'text'
+): ExamWordOccurrence[] {
+  const cleanText = stripMarkdownFormatting(text);
+  const occurrences: ExamWordOccurrence[] = [];
+
+  for (const spec of EXAM_WORD_PATTERNS) {
+    const re = new RegExp(spec.pattern.source, spec.pattern.flags);
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(cleanText)) !== null) {
+      const start = match.index;
+      const end = start + match[0].length;
+      const { sentence, offsetStart, offsetEnd } = extractContainingSentence(
+        cleanText,
+        start,
+        end
+      );
+      occurrences.push({
+        word: spec.word,
+        matchedText: match[0],
+        field,
+        hasPlainExplanation: hasAdjacentPlainExplanation(
+          sentence,
+          offsetStart,
+          offsetEnd,
+          spec.word
+        ),
+        sentence,
+      });
+    }
+  }
+
+  return occurrences;
+}
+
+/**
+ * Evaluates all learner-facing text slices of a single Lesson against #104's exam-word rule:
+ * each exam word may appear AT MOST ONCE per Lesson, and ONLY next to a plain explanation.
+ */
+export function evaluateLessonExamWords(
+  slices: ReadonlyArray<ExamWordTextSlice>
+): LessonExamWordEvaluation {
+  const occurrences: ExamWordOccurrence[] = [];
+  const countsByWord: Record<ExamWord, number> = {
+    deterministic: 0,
+    probabilistic: 0,
+    orthogonal: 0,
+    brittle: 0,
+    DAG: 0,
+  };
+
+  for (const slice of slices) {
+    if (!slice.text || !slice.text.trim()) continue;
+    const found = findExamWordOccurrencesInText(slice.text, slice.field);
+    for (const occ of found) {
+      occurrences.push(occ);
+      countsByWord[occ.word] += 1;
+    }
+  }
+
+  const violations: ExamWordViolation[] = [];
+
+  for (const occ of occurrences) {
+    if (!occ.hasPlainExplanation) {
+      violations.push({
+        word: occ.word,
+        reason: 'missing_plain_explanation',
+        count: countsByWord[occ.word],
+        field: occ.field,
+        matchedText: occ.matchedText,
+        message: `Exam word "${occ.word}" in ${occ.field} must appear next to a plain-English explanation (for example: "enforced in code, every time (the exam says *${occ.word}*)").`,
+      });
+    }
+  }
+
+  for (const word of EXAM_WORDS) {
+    const count = countsByWord[word];
+    if (count > 1) {
+      const secondOcc = occurrences.filter((o) => o.word === word)[1] ?? occurrences.find((o) => o.word === word)!;
+      violations.push({
+        word,
+        reason: 'used_more_than_once',
+        count,
+        field: secondOcc.field,
+        matchedText: secondOcc.matchedText,
+        message: `Exam word "${word}" appears ${count} times in the same Lesson (allowed at most once per Lesson, next to a plain-English explanation).`,
+      });
+    }
+  }
+
+  return {
+    ok: violations.length === 0,
+    occurrences,
+    countsByWord,
+    violations,
+  };
+}

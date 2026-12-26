@@ -1,4 +1,5 @@
 import type { RetrievalEvalReport } from '@/lib/pinecone/eval';
+import type { GuessingCheckReport, GuessingSetScore } from './guessing-check';
 
 export type QaFindingSeverity = 'blocker' | 'warning';
 
@@ -15,6 +16,8 @@ export interface QaFinding {
     | 'duplicate'
     | 'exam_guide_sample'
     | 'editorial'
+    | 'guessing'
+    | 'exam_words'
     | 'private_prerequisites'
     | 'release_inventory'
     | 'approvals'
@@ -74,6 +77,7 @@ export interface DraftPrQaReport {
     nearDuplicates: NearDuplicatePairFlag[];
     section17BoundaryFlags: Section17BoundaryFlag[];
   };
+  guessingCheck?: GuessingCheckReport;
 }
 
 export interface ReleaseGatesReport {
@@ -111,6 +115,58 @@ export interface ReleaseGatesReport {
   retrievalEvalReport?: RetrievalEvalReport;
 }
 
+function formatGuessingRuleCells(setScore: GuessingSetScore): string {
+  const byStrategy = new Map(setScore.rules.map((r) => [r.strategy, r]));
+  const fmt = (strategy: GuessingSetScore['rules'][number]['strategy']): string => {
+    const r = byStrategy.get(strategy);
+    if (!r || !r.applicable) return 'n/a';
+    const pct = (r.rate * 100).toFixed(1);
+    return `${r.correctCount}/${r.totalCount} (${pct}%)${r.exceeded ? ' !' : ''}`;
+  };
+  return [
+    fmt('longest_option'),
+    fmt('shortest_option'),
+    fmt('most_joining_punctuation'),
+    fmt('fewest_absolute_words'),
+    fmt('authored_position'),
+  ].join(' | ');
+}
+
+function appendGuessingMarkdownSection(
+  lines: string[],
+  guessing: GuessingCheckReport | undefined
+): void {
+  if (!guessing) return;
+  const rows: GuessingSetScore[] = [
+    ...guessing.topicTests,
+    ...guessing.mockExams,
+    ...guessing.lessonSets,
+    ...(guessing.bankTotals.allTopicTests.itemCount > 0 ? [guessing.bankTotals.allTopicTests] : []),
+    ...(guessing.bankTotals.allMockExams.itemCount > 0 ? [guessing.bankTotals.allMockExams] : []),
+    ...(guessing.bankTotals.allLessonQuestions.itemCount > 0
+      ? [
+          guessing.bankTotals.allLessonQuestions,
+          guessing.bankTotals.lessonStepChecks,
+          guessing.bankTotals.lessonQuizQuestions,
+        ]
+      : []),
+  ];
+  if (rows.length === 0) return;
+
+  lines.push(
+    '',
+    '## Blind Guessing Check Scores',
+    '',
+    '| Set | Items | Mode | Status | Longest | Shortest | Punctuation | Fewest Absolutes | Position |',
+    '| --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |'
+  );
+  for (const row of rows) {
+    lines.push(
+      `| \`${row.setId}\` | ${row.itemCount} | \`${row.gateMode}\` | ${row.status.toUpperCase()} | ${formatGuessingRuleCells(row)} |`
+    );
+  }
+}
+
 export function formatDraftPrQaMarkdown(report: DraftPrQaReport): string {
   const lines: string[] = [
     '# Content QA Validation Report (Draft PR)',
@@ -135,6 +191,8 @@ export function formatDraftPrQaMarkdown(report: DraftPrQaReport): string {
     `| Mock Exams / Scenarios / Items | ${report.summary.mockExams} / ${report.summary.scenarios} / ${report.summary.mockExamItems} |`,
     `| Exam Guide v1.2 Sample Fingerprints Checked | ${report.summary.sampleFingerprintsChecked} |`,
   ];
+
+  appendGuessingMarkdownSection(lines, report.guessingCheck);
 
   if (report.blockers.length > 0) {
     lines.push('', '## Hard Blockers', '');
@@ -173,6 +231,8 @@ export function formatReleaseGatesMarkdown(report: ReleaseGatesReport): string {
     `| Gate 2: Exact-Revision Approvals & Adjudications | ${report.gates.approvalsAndAdjudications.passed ? 'PASS' : 'FAIL'} | ${report.gates.approvalsAndAdjudications.blockerCount} |`,
     `| Gate 3: Pinecone Anchors & Golden Retrieval Eval | ${report.gates.pineconeAnchorsAndEval.passed ? 'PASS' : 'FAIL'} | ${report.gates.pineconeAnchorsAndEval.blockerCount} |`,
   ];
+
+  appendGuessingMarkdownSection(lines, report.guessingCheck);
 
   if (report.blockers.length > 0) {
     lines.push('', '## Release Blockers', '');
