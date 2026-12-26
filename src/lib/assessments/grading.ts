@@ -1234,6 +1234,8 @@ export async function getAttemptResultsForLearner(
       pinned_options_json: ResultsOptionDTO[];
       pinned_explanation_summary: string;
       pinned_grading_source_refs_json: ResultsVerifiedSourceRefDTO[];
+      // Read through to_jsonb so Results keep working on a database that doesn't have
+      // migration 0018 yet: deploys don't run migrations, publishing a release does.
       raw_teaching_steps_json: unknown;
       target_release_id: string | null;
     }>(
@@ -1255,7 +1257,7 @@ export async function getAttemptResultsForLearner(
          aoi.pinned_options_json,
          aoi.pinned_explanation_summary,
          aoi.pinned_grading_source_refs_json,
-         COALESCE(i.teaching_steps_json, '[]'::jsonb) AS raw_teaching_steps_json,
+         COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
          COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id
        FROM attempt_outcome_items aoi
        JOIN attempts a
