@@ -141,7 +141,7 @@ validation_rules:
       - beat_3_format_and_units
     path: input_schema.type
     equals: object
-    message: "Define the freight-credit parameters inside a valid top-level input schema object."
+    message: "The API can't find the freight-credit tool's inputs where it expects them."
   - id: credit_required_fields
     type: value_present
     file_id: issue_freight_credit
@@ -185,7 +185,7 @@ validation_rules:
       - beat_3_format_and_units
     path: input_schema.properties.reason_code.enum
     min_length: 2
-    message: "Constrain the credit reason code parameter to a closed list of allowed values."
+    message: "The credit reason code still accepts any value."
   - id: holds_description_purpose_and_boundary
     type: value_present
     file_id: query_customs_holds
@@ -228,7 +228,7 @@ validation_rules:
       - input_schema.properties.status_filters.items.type
       - input_schema.properties.status_filters.items.enum
       - input_schema.properties.status_filters.items.anyOf
-    message: "Specify the element schema for the status filters array parameter."
+    message: "The status filters never say what kind of value they hold."
   - id: holds_status_filters_values
     type: value_present
     file_id: query_customs_holds
@@ -238,7 +238,7 @@ validation_rules:
       - input_schema.properties.status_filters.items.enum
       - input_schema.properties.status_filters.items.anyOf
     min_length: 2
-    message: "Limit each hold status to the ones listed in the data rules."
+    message: "The status filters accept hold statuses that don't exist."
 reference_solution:
   issue_freight_credit: |
     {

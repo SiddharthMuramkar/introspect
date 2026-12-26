@@ -10,7 +10,7 @@ import {
   runDraftPrQaOnLoadedRelease,
   validateContentRelease,
 } from '@/lib/content/qa/validator';
-import { createFullCourseFixture } from './full-course-fixture';
+import { createFullCourseFixture, teachingStepFor } from './full-course-fixture';
 
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
 
@@ -284,7 +284,7 @@ describe('Draft PR Deterministic QA Validator (validateContentRelease)', () => {
           for (const item of scen.items) {
             if (item.primary_task_statement_id === '1.7') {
               item.primary_task_statement_id = '1.1';
-              delete item.teaching_steps; // pointed at a Lesson that covers 1.7 only
+              item.teaching_steps = [teachingStepFor('1.1')];
               changed = true;
             }
           }

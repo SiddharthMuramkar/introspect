@@ -14,9 +14,16 @@ import {
   ReleaseGateError,
   activateRelease,
   publishRelease,
+  rollbackRelease,
   runContentCli,
   runContentCliDetailed,
 } from '@/lib/content/release-cli';
+import {
+  GUESSING_CHECK_MODE,
+  TEACHING_STEP_CHECK_MODE,
+  type QaGateMode,
+} from '@/lib/content/qa/gate-config';
+import { runConfigRulesQaCheck } from '@/lib/content/qa/config-rules-check';
 import { evaluateReleaseGates } from '@/lib/content/qa/release-gates';
 import { toSafeAggregateReleaseGatesReport } from '@/lib/content/qa/safe-aggregate';
 import { formatReleaseGatesMarkdown } from '@/lib/content/qa/types';
@@ -41,6 +48,12 @@ import {
   createFullCourseFixture,
   type FullCourseFixtureHandle,
 } from './full-course-fixture';
+
+// The real check, wrapped so one test can publish a release as it was before the check existed
+vi.mock('@/lib/content/qa/config-rules-check', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/content/qa/config-rules-check')>();
+  return { ...actual, runConfigRulesQaCheck: vi.fn(actual.runConfigRulesQaCheck) };
+});
 
 const execFileAsync = promisify(execFile);
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -1947,6 +1960,157 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     }
   });
 
+  it('going back to a full course published before the guessing, teaching-step and config-rule checks is never blocked by them', async () => {
+    const oldDb = await createIsolatedTestDatabase('pre_content_checks');
+    const oldPool = new Pool({ connectionString: oldDb.connectionString });
+    const old = await cloneFullFixture(full);
+    const modes = [GUESSING_CHECK_MODE, TEACHING_STEP_CHECK_MODE] as Array<Record<string, QaGateMode>>;
+    const configured = modes.map((mode) => ({ ...mode }));
+    const release = {
+      databaseUrl: oldDb.connectionString,
+      releaseProfile: 'full_course' as const,
+      namespace: full.namespace,
+      pineconeAdapter: full.pineconeAdapter,
+    };
+    const publishOld = (releaseId: string) =>
+      publishRelease({ ...release, dir: old.dir, releaseId });
+    const newCheckCodes = (findings: ReadonlyArray<{ code: string }>) => [
+      ...new Set(
+        findings
+          .map((f) => f.code)
+          .filter(
+            (c) =>
+              c === 'MISSING_TEACHING_STEPS' ||
+              c === 'CONFIG_VALIDATION_RULES_MISSING' ||
+              c.startsWith('GUESSING_CHECK_')
+          )
+      ),
+    ];
+    const allNewChecks = [
+      'MISSING_TEACHING_STEPS',
+      'CONFIG_VALIDATION_RULES_MISSING',
+      'GUESSING_CHECK_TOPIC_TEST_EXCEEDED',
+    ];
+    try {
+      await runMigrations({ connectionString: oldDb.connectionString });
+
+      // One Topic Test as it was before #104 and #110: no teaching steps, longest option right
+      const ttPath = path.join(old.dir, 'topic-tests/tt-1-1-end.yaml');
+      const tt = parseYaml(await fs.readFile(ttPath, 'utf8')) as {
+        items: Array<{
+          teaching_steps?: unknown;
+          options: Array<{ option_id: string; text_markdown: string }>;
+          answer_key: { correct_option_id: string };
+        }>;
+      };
+      for (const item of tt.items) {
+        delete item.teaching_steps;
+        for (const option of item.options) {
+          if (option.option_id === item.answer_key.correct_option_id) {
+            option.text_markdown += ' and then some more words';
+          }
+        }
+      }
+      await fs.writeFile(ttPath, stringifyYaml(tt), 'utf8');
+      // Config exercises as they were before #107: no rules
+      const assetsDir = path.join(old.dir, 'assets');
+      for (const name of await fs.readdir(assetsDir)) {
+        const assetPath = path.join(assetsDir, name);
+        const asset = parseYaml(await fs.readFile(assetPath, 'utf8')) as Record<string, unknown>;
+        if (asset.widget_kind !== 'config_inspector') continue;
+        await fs.writeFile(assetPath, stringifyYaml({ ...asset, validation_rules: [] }), 'utf8');
+      }
+      const { itemHashes, lessons } = await loadContentRelease({
+        dir: old.dir,
+        requireApprovals: false,
+      });
+      const lessonHashes = new Map(
+        lessons.map(({ lesson, assets }) => [
+          lesson.lesson_id,
+          computeLessonBundleSha256(
+            lesson as unknown as Record<string, unknown>,
+            assets.map((a) => a.asset)
+          ),
+        ])
+      );
+      const ledgerPath = path.join(old.dir, 'approvals.yaml');
+      const ledger = parseYaml(await fs.readFile(ledgerPath, 'utf8')) as {
+        approvals: Array<Record<string, unknown>>;
+      };
+      for (const approval of ledger.approvals) {
+        if (approval.target_type === 'item') {
+          approval.content_sha256 = itemHashes.get(String(approval.target_id));
+        } else if (approval.target_type === 'lesson') {
+          approval.content_sha256 = lessonHashes.get(String(approval.target_id));
+        }
+      }
+      await fs.writeFile(ledgerPath, stringifyYaml(ledger), 'utf8');
+
+      // Published today, all three checks block it
+      const refused = await publishOld('rel-refused').catch((e: unknown) => e);
+      expect(refused).toBeInstanceOf(ReleaseGateError);
+      expect(newCheckCodes((refused as ReleaseGateError).report.blockers)).toEqual(
+        expect.arrayContaining(allNewChecks)
+      );
+
+      // Rebuild the old state: published while the checks could not block, without the stamp
+      for (const mode of modes) for (const key of Object.keys(mode)) mode[key] = 'warning';
+      vi.mocked(runConfigRulesQaCheck).mockReturnValue([]);
+      await publishOld('rel-old');
+      vi.mocked(runConfigRulesQaCheck).mockReset();
+      modes.forEach((mode, i) => Object.assign(mode, configured[i]));
+
+      // While stamped as published under the checks, activation applies them
+      const stamped = await activateRelease({ ...release, releaseId: 'rel-old' }).catch(
+        (e: unknown) => e
+      );
+      expect(stamped).toBeInstanceOf(ReleaseGateError);
+
+      await oldPool.query(
+        `UPDATE content_releases SET manifest_json = manifest_json #- '{qa_metadata,content_checks_v1}'
+          WHERE id = 'rel-old'`
+      );
+      const activated = await activateRelease({ ...release, releaseId: 'rel-old' });
+      expect(activated.ok).toBe(true);
+      expect(newCheckCodes(activated.gateReport!.blockers)).toEqual([]);
+      expect(newCheckCodes(activated.gateReport!.warnings)).toEqual(
+        expect.arrayContaining(allNewChecks)
+      );
+
+      // Move to a finished course, then roll back and also re-activate the old one
+      await publishRelease({ ...release, dir: full.dir, releaseId: 'rel-new' });
+      await activateRelease({ ...release, releaseId: 'rel-new' });
+      const back = await rollbackRelease({
+        databaseUrl: oldDb.connectionString,
+        toReleaseId: 'rel-old',
+        namespace: full.namespace,
+      });
+      expect(back.active.contentReleaseId).toBe('rel-old');
+      await activateRelease({ ...release, releaseId: 'rel-new' });
+      expect((await activateRelease({ ...release, releaseId: 'rel-old' })).ok).toBe(true);
+
+      // A broken teaching-step link still blocks, even in an old release
+      await oldPool.query(
+        `UPDATE items SET teaching_steps_json = '[{"lesson_id":"nope","beat_id":"nope"}]'::jsonb
+          WHERE content_release_id = 'rel-old' AND item_id = (
+            SELECT min(item_id) FROM items WHERE content_release_id = 'rel-old')`
+      );
+      const broken = await activateRelease({ ...release, releaseId: 'rel-old' }).catch(
+        (e: unknown) => e
+      );
+      expect(broken).toBeInstanceOf(ReleaseGateError);
+      expect((broken as ReleaseGateError).report.blockers.map((b) => b.code)).toContain(
+        'TEACHING_STEP_UNKNOWN_LESSON'
+      );
+    } finally {
+      vi.mocked(runConfigRulesQaCheck).mockReset();
+      modes.forEach((mode, i) => Object.assign(mode, configured[i]));
+      await old.cleanup();
+      await oldPool.end();
+      await oldDb.drop();
+    }
+  });
+
   it('pre-0016 release compatibility: activates legacy releases (hash_fidelity_json=NULL, slot_id: null, omitted distractor_flaw_type, Z confirmed_at) while catching real stem/option/key tampering and safely upgrading non-object qa_metadata', async () => {
     const legacyDb = await createIsolatedTestDatabase('pre_0016_compat');
     const legacyPool = new Pool({ connectionString: legacyDb.connectionString });
@@ -2026,7 +2190,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
             SET manifest_json = jsonb_set(
                   manifest_json,
                   '{qa_metadata}',
-                  (manifest_json->'qa_metadata') - 'canonical_manifest_check_v1' - 'approval_approved_at_raw',
+                  (manifest_json->'qa_metadata') - 'canonical_manifest_check_v1' - 'approval_approved_at_raw' - 'content_checks_v1',
                   true
                 )
           WHERE id = 'rel-pre-0016'`
