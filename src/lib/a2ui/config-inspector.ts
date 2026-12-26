@@ -1994,14 +1994,17 @@ function validateToolSchemaJson(file: ConfigFileInput, format: ConfigFileFormat)
     });
   }
 
-  // Validate `input_schema`
+  // Validate `input_schema` (also inspect `inputSchema` / `parameters` when used so nested schema issues surface on first check)
+  let schema: Record<string, unknown>;
+  let schemaLine: number;
   if (!('input_schema' in root)) {
     const altKey = 'inputSchema' in root ? 'inputSchema' : 'parameters' in root ? 'parameters' : null;
+    const altLine = altKey ? findJsonKeyLine(lines, altKey, 1) : 1;
     diagnostics.push({
       fileId: file.fileId,
       path: file.path,
       format,
-      line: altKey ? findJsonKeyLine(lines, altKey, 1) : 1,
+      line: altLine,
       severity: 'error',
       code: altKey ? 'TOOL_SCHEMA_USE_INPUT_SCHEMA' : 'TOOL_SCHEMA_MISSING_INPUT_SCHEMA',
       message: altKey
@@ -2009,24 +2012,27 @@ function validateToolSchemaJson(file: ConfigFileInput, format: ConfigFileFormat)
         : 'Missing required `input_schema` object.',
       suggestion: 'Define `"input_schema": { "type": "object", "properties": { ... }, "required": [...] }`.',
     });
-    return diagnostics;
+    if (!altKey || !isPlainObject(root[altKey])) {
+      return diagnostics;
+    }
+    schema = root[altKey];
+    schemaLine = altLine;
+  } else {
+    schemaLine = findJsonKeyLine(lines, 'input_schema', 1);
+    if (!isPlainObject(root.input_schema)) {
+      diagnostics.push({
+        fileId: file.fileId,
+        path: file.path,
+        format,
+        line: schemaLine,
+        severity: 'error',
+        code: 'TOOL_SCHEMA_INVALID_INPUT_SCHEMA_TYPE',
+        message: '`input_schema` must be a JSON Schema object with `"type": "object"`.',
+      });
+      return diagnostics;
+    }
+    schema = root.input_schema;
   }
-
-  const schemaLine = findJsonKeyLine(lines, 'input_schema', 1);
-  if (!isPlainObject(root.input_schema)) {
-    diagnostics.push({
-      fileId: file.fileId,
-      path: file.path,
-      format,
-      line: schemaLine,
-      severity: 'error',
-      code: 'TOOL_SCHEMA_INVALID_INPUT_SCHEMA_TYPE',
-      message: '`input_schema` must be a JSON Schema object with `"type": "object"`.',
-    });
-    return diagnostics;
-  }
-
-  const schema = root.input_schema;
   if (schema.type !== 'object') {
     diagnostics.push({
       fileId: file.fileId,

@@ -469,7 +469,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             kind: 'fault',
             description: 'Tool fails transiently; return structured is_error: true tool_result.',
             toState: 'tool_error_reported',
-            outcome: 'retry',
+            outcome: 'tool_error',
             summary: 'Returned structured tool_result with is_error: true.',
             detail:
               'Returning structured error metadata via is_error: true lets Claude recover or ask for help instead of crashing the harness.',
@@ -904,7 +904,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             kind: 'normal',
             description: 'Large logs and multi-turn outputs push projected prompt above budget.',
             toState: 'threshold_exceeded',
-            outcome: 'compact',
+            outcome: 'over_budget',
             summary: 'Projected input reached 34,400 tokens (> 32,768 ceiling).',
             detail:
               'Verbose raw tool outputs bloat the prompt window and increase lost-in-the-middle risk unless trimmed/compacted.',
@@ -1083,7 +1083,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
           {
             event: 'inject_semantic_mismatch',
             label: 'Inject fault: schema-valid JSON with wrong math (sum != total)',
-            kind: 'branch',
+            kind: 'fault',
             description: 'JSON Schema passes syntactically, but cross-field total disagrees with line items.',
             toState: 'semantic_violation',
             outcome: 'violation',

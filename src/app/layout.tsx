@@ -5,11 +5,11 @@ import { getSiteUrl } from '@/lib/site-url';
 import './globals.css';
 
 const hankenGrotesk = Hanken_Grotesk({ subsets: ['latin'], variable: '--font-hanken-grotesk' });
-// Only code uses this face, and code is never the first thing on a page.
+// Inline code chips appear above the fold in lessons and assessments, so preload JetBrains Mono.
 const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   variable: '--font-jetbrains-mono',
-  preload: false,
+  preload: true,
 });
 
 const TITLE = `${PRODUCT_NAME} · Claude Certified Architect exam prep`;

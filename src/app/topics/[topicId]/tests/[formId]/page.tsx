@@ -26,7 +26,7 @@ export default async function TopicTestBriefingPage(props: {
   }
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink">
+    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <TopNav learnerEmail={learner.email} />
       <TopicTestBriefingView initialBriefing={briefing} topicId={topicId} />
       <SiteFooter />

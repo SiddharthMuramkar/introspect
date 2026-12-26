@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronDown } from 'lucide-react';
+import { Award, ChevronDown, Clock, FileText, Users } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { VisitorHeader } from '@/components/chrome/VisitorHeader';
@@ -14,6 +14,7 @@ import {
   CPN_AND_PEARSON_VUE_LOGISTICS,
   type CanonicalExamDomainBlueprint,
 } from '@/lib/course/blueprint';
+import { getDomainTheme } from '@/lib/course/domain-theme';
 import { formatExamDomainWeight, formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 
 export interface CourseOverviewObjective {
@@ -53,19 +54,23 @@ const EXAM_QA = [
   {
     question: "What's in it?",
     answer: '60 multiple-choice questions across four scenarios',
+    icon: FileText,
   },
   {
     question: 'How long is it?',
     answer: '120 minutes',
+    icon: Clock,
   },
   {
     question: 'What score passes?',
     answer: '720 out of 1000',
+    icon: Award,
   },
   {
     question: 'Who can take it?',
     answer:
       'People who work at a company in the Claude Partner Network, using their work email. Anyone can take this course.',
+    icon: Users,
   },
 ] as const;
 
@@ -78,7 +83,7 @@ const LOGISTICS_ITEMS = [
 ] as const;
 
 const SUMMARY_CLASS =
-  'flex min-h-12 items-center justify-between gap-4 py-3 text-ui sm:text-body font-medium text-ink select-none list-none [&::-webkit-details-marker]:hidden';
+  'flex min-h-12 items-center justify-between gap-4 rounded-xl px-4 py-3 sm:px-5 text-ui sm:text-body font-medium text-ink select-none list-none transition-colors hover:bg-raised/60 group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent [&::-webkit-details-marker]:hidden';
 
 export function CourseOverviewView({
   learnerEmail = null,
@@ -111,16 +116,17 @@ export function CourseOverviewView({
   const topicTestCountLabel =
     topicTestCount === 1 ? '1 topic test' : `${topicTestCount} topic tests`;
   const mockExamCountLabel = mockExamCount === 1 ? '1 mock exam' : `${mockExamCount} mock exams`;
+  const totalWeight = domains.reduce((sum, d) => sum + Math.max(0, d.weightPercent), 0) || 100;
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink">
+    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       {isSignedIn ? (
         <TopNav learnerEmail={learnerEmail} />
       ) : (
         <VisitorHeader currentPath="/course/overview" />
       )}
 
-      <main id="main-content" tabIndex={-1} className="page py-8 sm:py-10 focus:outline-none">
+      <main id="main-content" tabIndex={-1} className="page flex-1 py-5 sm:py-8 focus:outline-none">
         <section
           aria-labelledby="course-overview-headline"
           data-testid="course-overview-hero"
@@ -139,17 +145,31 @@ export function CourseOverviewView({
 
           <dl
             data-testid="overview-exam-qa"
-            className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2"
+            className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2"
           >
-            {EXAM_QA.map((item) => (
-              <div key={item.question} className="panel px-4 py-3.5">
-                <dt className="text-note font-medium text-ink-faint">{item.question}</dt>
-                <dd className="mt-1 text-ui font-medium text-ink">{item.answer}</dd>
-              </div>
-            ))}
+            {EXAM_QA.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.question}
+                  className="panel flex items-start gap-3 px-4 py-3.5 transition-colors hover:border-ink-faint/35"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-accent/25 bg-accent/[0.08] text-accent"
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <dt className="text-note font-medium text-ink-faint">{item.question}</dt>
+                    <dd className="mt-0.5 text-ui font-medium text-ink">{item.answer}</dd>
+                  </div>
+                </div>
+              );
+            })}
           </dl>
 
-          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
             <Link
               href={cta.href}
               data-testid="overview-primary-cta"
@@ -171,9 +191,12 @@ export function CourseOverviewView({
         <section
           aria-label="Exam details"
           data-testid="overview-details-list"
-          className="mt-8 max-w-3xl divide-y divide-line border-y border-line"
+          className="mt-7 max-w-3xl space-y-2.5"
         >
-          <details className="group" data-testid="overview-section-areas">
+          <details
+            className="group panel overflow-hidden transition-colors hover:border-ink-faint/35"
+            data-testid="overview-section-areas"
+          >
             <summary className={SUMMARY_CLASS}>
               <span>The five areas and how much each counts</span>
               <ChevronDown
@@ -181,15 +204,34 @@ export function CourseOverviewView({
                 className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
               />
             </summary>
-            <div className="pt-1 pb-5" data-testid="overview-exam-format">
-              <p className="mb-3 text-note text-ink-muted">
+            <div className="border-t border-line/70 px-4 pt-3.5 pb-5 sm:px-5" data-testid="overview-exam-format">
+              <p className="text-note text-ink-muted">
                 Each exam draws {CCAR_F_EXAM_FORMAT.scenariosPerExam} of{' '}
                 {CCAR_F_EXAM_FORMAT.totalScenarioArchetypes} enterprise scenarios across these five
                 exam areas. This course includes {lessonCountLabel}, {topicTestCountLabel}, and{' '}
                 {mockExamCountLabel}.
               </p>
-              <ul className="divide-y divide-line border-t border-line">
-                {domains.map((domain) => {
+
+              <div
+                aria-hidden="true"
+                className="mt-3.5 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-raised"
+              >
+                {domains.map((domain, index) => {
+                  const accent = getDomainTheme(domain.domainId, domain.displayOrder, index);
+                  const widthPct = (Math.max(0, domain.weightPercent) / totalWeight) * 100;
+                  return (
+                    <div
+                      key={domain.domainId}
+                      className={`h-full ${accent.barBg} opacity-85`}
+                      style={{ width: `${widthPct}%` }}
+                    />
+                  );
+                })}
+              </div>
+
+              <ul className="mt-3.5 space-y-2.5">
+                {domains.map((domain, index) => {
+                  const accent = getDomainTheme(domain.domainId, domain.displayOrder, index);
                   const topics =
                     domainTopics?.[domain.domainId] ??
                     CANONICAL_EXAM_TOPICS.filter((t) => t.domainId === domain.domainId).map(
@@ -199,19 +241,40 @@ export function CourseOverviewView({
                         href: `/topics/${t.topicId}`,
                       })
                     );
+                  const widthPct = (Math.max(0, domain.weightPercent) / totalWeight) * 100;
                   return (
-                    <li key={domain.domainId} className="py-3.5 first:pt-3 last:pb-0">
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                        <div className="min-w-0">
-                          <p className="text-ui font-medium text-ink">{domain.plainLine}</p>
-                          <p className="text-note text-ink-muted">{domain.title}</p>
+                    <li
+                      key={domain.domainId}
+                      className={`relative overflow-hidden rounded-lg border border-line/80 bg-canvas/55 p-3.5 pl-4 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] ${accent.railBg}`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          <span
+                            className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded border text-note font-semibold tabular-nums ${accent.badgeClass}`}
+                          >
+                            {accent.number}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-ui font-medium text-ink">{domain.plainLine}</p>
+                            <p className="text-note text-ink-muted">{domain.title}</p>
+                          </div>
                         </div>
                         <span
                           data-testid={`overview-domain-weight-${domain.domainId}`}
-                          className="shrink-0 text-note font-medium text-accent tabular-nums"
+                          className={`inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-note font-medium tabular-nums ${accent.pillClass}`}
                         >
                           {formatExamDomainWeight(domain.weightPercent)}
                         </span>
+                      </div>
+
+                      <div
+                        aria-hidden="true"
+                        className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-raised"
+                      >
+                        <div
+                          className={`h-full rounded-full ${accent.barBg} opacity-75`}
+                          style={{ width: `${widthPct}%` }}
+                        />
                       </div>
 
                       {topics.length > 0 && (
@@ -239,7 +302,10 @@ export function CourseOverviewView({
             </div>
           </details>
 
-          <details className="group" data-testid="overview-section-objectives">
+          <details
+            className="group panel overflow-hidden transition-colors hover:border-ink-faint/35"
+            data-testid="overview-section-objectives"
+          >
             <summary className={SUMMARY_CLASS}>
               <span>All 30 exam objectives</span>
               <ChevronDown
@@ -247,19 +313,29 @@ export function CourseOverviewView({
                 className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
               />
             </summary>
-            <div className="space-y-5 pt-1 pb-5">
-              {domains.map((domain) => {
+            <div className="space-y-5 border-t border-line/70 px-4 pt-3.5 pb-5 sm:px-5">
+              {domains.map((domain, index) => {
+                const accent = getDomainTheme(domain.domainId, domain.displayOrder, index);
                 const objectives = domainObjectives?.[domain.domainId] ?? [];
                 return (
                   <div key={domain.domainId}>
-                    <h2 className="text-ui font-medium text-ink">
-                      {domain.title}{' '}
-                      <span className="font-normal text-ink-faint">
-                        ({formatExamDomainWeight(domain.weightPercent)})
+                    <h2 className="flex flex-wrap items-center gap-2 text-ui font-medium text-ink">
+                      <span
+                        className={`inline-flex size-6 shrink-0 items-center justify-center rounded border text-note font-semibold tabular-nums ${accent.badgeClass}`}
+                      >
+                        {accent.number}
+                      </span>
+                      <span>
+                        {domain.title}{' '}
+                        <span className="font-normal text-ink-faint">
+                          ({formatExamDomainWeight(domain.weightPercent)})
+                        </span>
                       </span>
                     </h2>
                     {objectives.length > 0 ? (
-                      <ul className="mt-2 space-y-1.5 border-l border-line pl-4">
+                      <ul
+                        className={`mt-2.5 space-y-1.5 border-l-2 pl-4 ${accent.borderLeftClass}`}
+                      >
                         {objectives.map((obj) => (
                           <li key={obj.taskStatementId} className="text-note text-ink-muted">
                             <span className="font-medium text-ink tabular-nums">
@@ -270,7 +346,7 @@ export function CourseOverviewView({
                         ))}
                       </ul>
                     ) : (
-                      <p className="mt-1 text-note text-ink-muted">
+                      <p className="mt-1.5 text-note text-ink-muted">
                         Exam objectives {domain.taskStatementRange}
                       </p>
                     )}
@@ -280,7 +356,10 @@ export function CourseOverviewView({
             </div>
           </details>
 
-          <details className="group" data-testid="overview-section-exclusions">
+          <details
+            className="group panel overflow-hidden transition-colors hover:border-ink-faint/35"
+            data-testid="overview-section-exclusions"
+          >
             <summary className={SUMMARY_CLASS}>
               <span>What isn&apos;t on the exam</span>
               <ChevronDown
@@ -288,7 +367,7 @@ export function CourseOverviewView({
                 className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
               />
             </summary>
-            <div className="pt-1 pb-5" data-testid="overview-exclusions">
+            <div className="border-t border-line/70 px-4 pt-3.5 pb-5 sm:px-5" data-testid="overview-exclusions">
               <p className="text-note text-ink-muted">
                 These subjects are outside the exam scope. If you ask the Tutor about them during a
                 lesson, it notes the boundary and points you to the closest exam concept.
@@ -307,7 +386,10 @@ export function CourseOverviewView({
             </div>
           </details>
 
-          <details className="group" data-testid="overview-section-scoring">
+          <details
+            className="group panel overflow-hidden transition-colors hover:border-ink-faint/35"
+            data-testid="overview-section-scoring"
+          >
             <summary className={SUMMARY_CLASS}>
               <span>How we score your practice</span>
               <ChevronDown
@@ -316,30 +398,30 @@ export function CourseOverviewView({
               />
             </summary>
             <div
-              className="space-y-4 pt-1 pb-5 text-ui text-ink-muted"
+              className="space-y-4 border-t border-line/70 px-4 pt-3.5 pb-5 text-ui text-ink-muted sm:px-5"
               data-testid="overview-scoring-vs-mastery"
             >
               <p>
-                {PRODUCT_NAME}’s 80% practice target is separate from Anthropic’s confidential
-                scaled passing score. Never equate raw practice percentages directly with official
-                scaled certification outcomes.
+                {PRODUCT_NAME}’s 80% practice target is separate from Anthropic’s official scaled
+                passing score (720/1000). Never equate raw practice percentages directly with
+                official scaled certification outcomes.
               </p>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="panel p-4">
-                  <p className="text-note text-accent">Official exam passing score</p>
+                <div className="rounded-lg border border-line/80 bg-canvas/55 p-4">
+                  <p className="text-note font-medium text-accent">Official exam passing score</p>
                   <h2 className="mt-1 text-ui font-medium text-ink">
                     720 out of 1000 (scaled 100–1,000)
                   </h2>
                   <p className="mt-1.5 text-note text-ink-muted">
-                    Anthropic sets the official pass mark at 720/1000 on a confidential psychometric
-                    scale calibrated across exam forms. Official item weights and scaling curves are
-                    maintained privately by Anthropic.
+                    Anthropic sets the official pass mark at 720/1000 on a 100–1,000 scaled score
+                    calibrated across exam forms; raw-to-scaled equating formulas are maintained
+                    privately by Anthropic.
                   </p>
                 </div>
 
-                <div className="panel p-4">
-                  <p className="text-note text-ok">{PRODUCT_NAME} practice bar</p>
+                <div className="rounded-lg border border-line/80 bg-canvas/55 p-4">
+                  <p className="text-note font-medium text-ok">{PRODUCT_NAME} practice bar</p>
                   <h2 className="mt-1 text-ui font-medium text-ink">
                     {PRODUCT_NAME}’s 80% target on topic tests
                   </h2>
@@ -359,7 +441,10 @@ export function CourseOverviewView({
             </div>
           </details>
 
-          <details className="group" data-testid="overview-section-logistics">
+          <details
+            className="group panel overflow-hidden transition-colors hover:border-ink-faint/35"
+            data-testid="overview-section-logistics"
+          >
             <summary className={SUMMARY_CLASS}>
               <span>Booking, fees and retakes</span>
               <ChevronDown
@@ -367,10 +452,13 @@ export function CourseOverviewView({
                 className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
               />
             </summary>
-            <div className="space-y-4 pt-1 pb-5" data-testid="overview-cpn-pearson">
-              <dl className="divide-y divide-line border-t border-line">
+            <div
+              className="space-y-4 border-t border-line/70 px-4 pt-3.5 pb-5 sm:px-5"
+              data-testid="overview-cpn-pearson"
+            >
+              <dl className="divide-y divide-line">
                 {LOGISTICS_ITEMS.map((item) => (
-                  <div key={item.heading} className="py-3 last:pb-0">
+                  <div key={item.heading} className="py-3 first:pt-0 last:pb-0">
                     <dt className="text-ui font-medium text-ink">{item.heading}</dt>
                     <dd className="mt-1 text-note text-ink-muted">{item.details}</dd>
                   </div>

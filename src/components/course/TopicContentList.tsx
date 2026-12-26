@@ -1,13 +1,14 @@
 import Link from 'next/link';
-import { Check } from 'lucide-react';
+import { BookOpen, Check, CheckCircle2, ClipboardCheck, FlaskConical, Play } from 'lucide-react';
 import type { LessonCompletionStatus } from '@/lib/course/home-service';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 
 export interface TopicContentLessonItem {
   lessonId: string;
   title: string;
-  status: LessonCompletionStatus;
+  status: LessonCompletionStatus | 'upcoming';
   href?: string;
+  isLab?: boolean;
 }
 
 export interface TopicContentTestItem {
@@ -17,6 +18,7 @@ export interface TopicContentTestItem {
   href?: string;
   completed?: boolean;
   latestAccuracyPct?: number | null;
+  itemCount?: number;
 }
 
 export interface TopicContentListProps {
@@ -38,9 +40,16 @@ function getTestScoreClass(pct: number): string {
   return 'text-bad';
 }
 
+function formatLessonListTitle(title: string, isLab: boolean): string {
+  if (!isLab || !/^Lab:\s*/i.test(title)) return title;
+  const stripped = title.replace(/^Lab:\s*/i, '').trim();
+  if (!stripped) return title;
+  return stripped.charAt(0).toUpperCase() + stripped.slice(1);
+}
+
 /**
- * Shared plain list of a Topic's Lessons followed by its Topic Test(s).
- * Reused inside open Exam Domain rows on `/course` (#82) and on `/topics/[topicId]` (#83).
+ * Shared list of a Topic's Lessons followed by its Topic Test(s).
+ * Reused inside open Exam Area cards on `/course` and on `/topics/[topicId]`.
  */
 export function TopicContentList({
   topicId,
@@ -60,8 +69,8 @@ export function TopicContentList({
 
   const rowSpacingClass =
     density === 'comfortable'
-      ? 'min-h-11 py-2.5 sm:py-2.5'
-      : 'min-h-10 py-1.5 sm:min-h-0 sm:py-1.5';
+      ? 'min-h-11 py-2 sm:py-2'
+      : 'min-h-10 py-1 leading-snug sm:min-h-0 sm:py-1.5';
 
   const listLabel = topicTitle ? `${topicTitle} lessons and topic tests` : 'Lessons and topic tests';
 
@@ -69,14 +78,16 @@ export function TopicContentList({
     <ul
       aria-label={listLabel}
       data-testid={`topic-content-list-${topicId}`}
-      className="mt-1.5 space-y-0.5"
+      className={density === 'comfortable' ? 'space-y-0.5' : 'mt-1.5 space-y-0.5'}
     >
       {lessons.map((lesson) => {
         const href = lesson.href ?? `/lessons/${encodeURIComponent(lesson.lessonId)}`;
         const isNext = Boolean(nextLessonId && lesson.lessonId === nextLessonId);
         const isInProgress = lesson.status === 'in_progress';
         const isCompleted = lesson.status === 'completed';
+        const isLab = Boolean(lesson.isLab);
         const hasStatus = isNext || isInProgress || isCompleted;
+        const displayTitle = formatLessonListTitle(lesson.title, isLab);
 
         return (
           <li
@@ -88,36 +99,67 @@ export function TopicContentList({
               href={href}
               data-testid={`${lessonLinkTestIdPrefix}${lesson.lessonId}`}
               aria-current={isNext ? 'step' : undefined}
-              className={`group/row flex items-center justify-between gap-3 rounded-md px-2.5 ${rowSpacingClass} text-ui transition-colors ${
+              className={`group/row flex items-center justify-between gap-2.5 rounded-md px-2.5 ${rowSpacingClass} text-ui transition-colors ${
                 isNext
                   ? 'border-l-2 border-accent bg-raised text-ink font-medium'
                   : 'text-ink-muted hover:bg-raised hover:text-ink'
               }`}
             >
-              <span className="min-w-0 flex-1 break-words group-hover/row:underline underline-offset-4">
-                {lesson.title}
+              <span className="flex min-w-0 flex-1 items-start gap-2">
+                {isLab ? (
+                  <FlaskConical
+                    aria-hidden="true"
+                    className={`mt-[3px] size-3.5 shrink-0 ${
+                      isNext ? 'text-role-tool' : 'text-role-tool/85'
+                    }`}
+                  />
+                ) : isNext ? (
+                  <Play
+                    aria-hidden="true"
+                    className="mt-[3px] size-3.5 shrink-0 fill-accent/25 text-accent"
+                  />
+                ) : (
+                  <BookOpen
+                    aria-hidden="true"
+                    className={`mt-[3px] size-3.5 shrink-0 ${
+                      isCompleted ? 'text-ok/85' : 'text-ink-faint'
+                    }`}
+                  />
+                )}
+                <span className="min-w-0 break-words group-hover/row:underline underline-offset-4">
+                  {displayTitle}
+                </span>
               </span>
-              {hasStatus && (
+              {(isLab || hasStatus) && (
                 <>
                   {' '}
-                  <span
-                    data-testid={`lesson-status-${lesson.lessonId}`}
-                    className="inline-flex shrink-0 items-center gap-1.5 text-note"
-                  >
-                    {isNext && <span className="font-medium text-accent">Next</span>}
-                    {isNext && isInProgress && (
-                      <>
-                        {' '}
-                        <span aria-hidden="true" className="text-ink-faint">
-                          ·
-                        </span>{' '}
-                      </>
+                  <span className="inline-flex shrink-0 items-center gap-2">
+                    {isLab && (
+                      <span className="inline-flex shrink-0 items-center rounded border border-role-tool/35 bg-role-tool/12 px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-role-tool">
+                        Lab
+                      </span>
                     )}
-                    {isInProgress && <span className="font-medium text-warn">In progress</span>}
-                    {isCompleted && (
-                      <span className="inline-flex items-center text-ok">
-                        <Check aria-hidden="true" className="size-4" />
-                        <span className="sr-only">Completed</span>
+                    {hasStatus && (
+                      <span
+                        data-testid={`lesson-status-${lesson.lessonId}`}
+                        className="inline-flex shrink-0 items-center gap-1.5 text-note"
+                      >
+                        {isNext && <span className="font-medium text-accent">Next</span>}
+                        {isNext && isInProgress && (
+                          <>
+                            {' '}
+                            <span aria-hidden="true" className="text-ink-faint">
+                              ·
+                            </span>{' '}
+                          </>
+                        )}
+                        {isInProgress && <span className="font-medium text-warn">In progress</span>}
+                        {isCompleted && (
+                          <span className="inline-flex items-center text-ok">
+                            <CheckCircle2 aria-hidden="true" className="size-4" />
+                            <span className="sr-only">Completed</span>
+                          </span>
+                        )}
                       </span>
                     )}
                   </span>
@@ -128,7 +170,7 @@ export function TopicContentList({
         );
       })}
 
-      {topicTests.map((test) => {
+      {topicTests.map((test, index) => {
         const href =
           test.href ??
           `/topics/${encodeURIComponent(topicId)}/tests/${encodeURIComponent(test.formId)}`;
@@ -143,57 +185,84 @@ export function TopicContentList({
           typeof test.latestAccuracyPct === 'number' &&
           Number.isFinite(test.latestAccuracyPct);
         const hasStatus = isActive || isNext || isCompleted;
+        const hasQuestionCount =
+          typeof test.itemCount === 'number' && Number.isFinite(test.itemCount) && test.itemCount > 0;
+        const isFirstTestAfterLessons = index === 0 && lessons.length > 0;
 
         return (
           <li
             key={test.formId}
             data-testid={`topic-content-test-${test.formId}`}
             data-next-step={isHighlighted ? 'true' : undefined}
+            className={
+              isFirstTestAfterLessons ? 'mt-1.5 border-t border-dashed border-line/80 pt-1.5' : undefined
+            }
           >
             <Link
               href={href}
               data-testid={`${testLinkTestIdPrefix}${test.formId}`}
               aria-current={isHighlighted ? 'step' : undefined}
-              className={`group/row flex items-center justify-between gap-3 rounded-md px-2.5 ${rowSpacingClass} text-ui transition-colors ${
+              className={`group/row flex items-center justify-between gap-2.5 rounded-md px-2.5 ${rowSpacingClass} text-ui transition-colors ${
                 isHighlighted
                   ? 'border-l-2 border-accent bg-raised text-ink font-medium'
                   : 'text-ink-muted hover:bg-raised hover:text-ink'
               }`}
             >
-              <span className="min-w-0 flex-1 break-words group-hover/row:underline underline-offset-4">
-                {test.title}
+              <span className="flex min-w-0 flex-1 items-start gap-2">
+                <ClipboardCheck
+                  aria-hidden="true"
+                  className={`mt-[3px] size-3.5 shrink-0 ${
+                    isHighlighted
+                      ? 'text-accent'
+                      : isCompleted
+                        ? 'text-ok/85'
+                        : 'text-ink-faint'
+                  }`}
+                />
+                <span className="min-w-0 break-words group-hover/row:underline underline-offset-4">
+                  {test.title}
+                </span>
               </span>
-              {hasStatus && (
+              {(hasQuestionCount || hasStatus) && (
                 <>
                   {' '}
-                  <span
-                    data-testid={`topic-test-status-${test.formId}`}
-                    className="inline-flex shrink-0 items-center gap-1.5 text-note"
-                  >
-                    {isActive && <span className="font-medium text-warn">In progress</span>}
-                    {isNext && <span className="font-medium text-accent">Next</span>}
-                    {isNext && hasScore && (
-                      <>
-                        {' '}
-                        <span aria-hidden="true" className="text-ink-faint">
-                          ·
-                        </span>{' '}
-                      </>
-                    )}
-                    {!isActive && hasScore && (
-                      <span
-                        className={`inline-flex items-center font-medium tabular-nums ${getTestScoreClass(
-                          test.latestAccuracyPct!
-                        )}`}
-                      >
-                        <span className="sr-only">Completed, </span>
-                        {formatAccuracyPct(test.latestAccuracyPct)}
+                  <span className="inline-flex shrink-0 items-center gap-2">
+                    {hasQuestionCount && (
+                      <span className="shrink-0 text-note text-ink-faint tabular-nums">
+                        {test.itemCount} {test.itemCount === 1 ? 'question' : 'questions'}
                       </span>
                     )}
-                    {!isActive && !isNext && isCompleted && !hasScore && (
-                      <span className="inline-flex items-center text-ok">
-                        <Check aria-hidden="true" className="size-4" />
-                        <span className="sr-only">Completed</span>
+                    {hasStatus && (
+                      <span
+                        data-testid={`topic-test-status-${test.formId}`}
+                        className="inline-flex shrink-0 items-center gap-1.5 text-note"
+                      >
+                        {isActive && <span className="font-medium text-warn">In progress</span>}
+                        {isNext && <span className="font-medium text-accent">Next</span>}
+                        {isNext && hasScore && (
+                          <>
+                            {' '}
+                            <span aria-hidden="true" className="text-ink-faint">
+                              ·
+                            </span>{' '}
+                          </>
+                        )}
+                        {!isActive && hasScore && (
+                          <span
+                            className={`inline-flex items-center font-medium tabular-nums ${getTestScoreClass(
+                              test.latestAccuracyPct!
+                            )}`}
+                          >
+                            <span className="sr-only">Completed, </span>
+                            {formatAccuracyPct(test.latestAccuracyPct)}
+                          </span>
+                        )}
+                        {!isActive && !isNext && isCompleted && !hasScore && (
+                          <span className="inline-flex items-center text-ok">
+                            <Check aria-hidden="true" className="size-4" />
+                            <span className="sr-only">Completed</span>
+                          </span>
+                        )}
                       </span>
                     )}
                   </span>

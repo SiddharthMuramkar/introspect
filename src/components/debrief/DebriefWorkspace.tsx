@@ -23,6 +23,7 @@ import type {
   TurnSummaryDTO,
   WidgetActionEvent,
 } from '@/lib/contracts';
+import { formatScenarioHeading } from '@/lib/assessments/scenario-labels';
 import type {
   ActiveAssessmentAttemptSummary,
   AssessmentGateStatusDTO,
@@ -67,6 +68,7 @@ import {
   WidgetCallbacksContext,
   type WidgetCallbacksValue,
 } from '@/components/a2ui/ccaf-catalog-react';
+import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import { TopNav } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
 import { CitationText } from '@/components/lesson/CitationText';
@@ -253,6 +255,9 @@ export function DebriefWorkspace({
     surfaces,
     dirtyDraftOverlay,
     focusItemPosition,
+    composerInput,
+    isStreaming,
+    assessmentLock,
   });
   stateRef.current = {
     sessionId,
@@ -263,6 +268,9 @@ export function DebriefWorkspace({
     surfaces,
     dirtyDraftOverlay,
     focusItemPosition,
+    composerInput,
+    isStreaming,
+    assessmentLock,
   };
 
   const stageSurfaces = useMemo(
@@ -548,10 +556,20 @@ export function DebriefWorkspace({
   }, [activeStageSurfaceId, mobilePane]);
 
   useEffect(() => {
-    if (!hasStage || mobilePane === 'tutor') {
+    if ((messages.length > 0 || isStreaming) && (!hasStage || mobilePane === 'tutor')) {
       chatEndRef.current?.scrollIntoView({ block: 'nearest' });
     }
   }, [messages.length, streamingAssistantText, isStreaming, hasStage, mobilePane]);
+
+  // Auto-grow Debrief Tutor composer height so multi-line & prefilled prompts expand without clipping
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    if (el.scrollHeight > 0) {
+      el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+    }
+  }, [composerInput, loading, mobilePane, isDesktop]);
 
   const clearDraft = useCallback((surfaceId: string) => {
     const { sessionId: sid, learnerId: lid } = stateRef.current;
@@ -1098,8 +1116,8 @@ export function DebriefWorkspace({
       submissionId?: string;
       widgetEvent?: WidgetActionEvent;
     }) => {
-      const sid = stateRef.current.sessionId;
-      if (!sid || isStreaming) return;
+      const { sessionId: sid, isStreaming: curStreaming } = stateRef.current;
+      if (!sid || curStreaming) return;
 
       setTurnError(null);
       setStatusNotice(null);
@@ -1195,7 +1213,24 @@ export function DebriefWorkspace({
             }
           }
           if (res.status === 429 || res.status === 503) {
-            const notice = extractDegradationNotice(errJson);
+            const extracted = extractDegradationNotice(errJson);
+            const notice: DegradationNoticeState | null =
+              extracted ??
+              (res.status === 503
+                ? {
+                    mode: 'lithosai_unavailable',
+                    message: describeRequestError(
+                      errJson,
+                      'The Tutor is temporarily unavailable. Your summary, results, and saved work remain available.',
+                      res.status
+                    ),
+                    retryAfterSeconds:
+                      typeof errJson?.retryAfterSeconds === 'number' &&
+                      Number.isFinite(errJson.retryAfterSeconds)
+                        ? errJson.retryAfterSeconds
+                        : null,
+                  }
+                : null);
             if (notice) {
               setDegradationNotice(notice);
               rollBack();
@@ -1308,7 +1343,6 @@ export function DebriefWorkspace({
       }
     },
     [
-      isStreaming,
       stillWorkingDelayMs,
       clearStillWorkingTimer,
       refreshExistingDebrief,
@@ -1317,8 +1351,14 @@ export function DebriefWorkspace({
 
   const handleSendMessage = useCallback(
     (overrideText?: string, extra?: { submissionId?: string; widgetEvent?: WidgetActionEvent }) => {
-      const trimmed = (overrideText ?? composerInput).trim();
-      if (!trimmed || isStreaming || !sessionId || assessmentLock) return;
+      const {
+        composerInput: curInput,
+        isStreaming: curStreaming,
+        sessionId: curSessionId,
+        assessmentLock: curLock,
+      } = stateRef.current;
+      const trimmed = (overrideText ?? curInput).trim();
+      if (!trimmed || curStreaming || !curSessionId || curLock) return;
       if (!overrideText) setComposerInput('');
       void executeTutorTurn({
         userText: trimmed,
@@ -1328,7 +1368,7 @@ export function DebriefWorkspace({
         widgetEvent: extra?.widgetEvent,
       });
     },
-    [composerInput, isStreaming, sessionId, assessmentLock, executeTutorTurn]
+    [executeTutorTurn]
   );
 
   const handleFocusItemFromChip = useCallback(
@@ -1357,7 +1397,8 @@ export function DebriefWorkspace({
         showTutorPane('composer');
         return;
       }
-      if (isStreaming || !sessionId) return;
+      const { isStreaming: curStreaming, sessionId: curSessionId } = stateRef.current;
+      if (curStreaming || !curSessionId) return;
       showTutorPane('tab');
       const surfaceId =
         typeof context.surfaceId === 'string' ? context.surfaceId : 'stage_diagram';
@@ -1371,17 +1412,18 @@ export function DebriefWorkspace({
         },
       });
     },
-    [isStreaming, sessionId, handleSendMessage, handleFocusItemFromChip, showTutorPane]
+    [handleSendMessage, handleFocusItemFromChip, showTutorPane]
   );
 
   const handleTriggerCheckpoint = useCallback(
     (event: WidgetActionEvent) => {
-      if (isStreaming || !sessionId) return;
+      const { isStreaming: curStreaming, sessionId: curSessionId } = stateRef.current;
+      if (curStreaming || !curSessionId) return;
       showTutorPane('tab');
       const { text, extra } = buildCheckpointMessage(event);
       handleSendMessage(text, extra);
     },
-    [isStreaming, sessionId, handleSendMessage, showTutorPane]
+    [handleSendMessage, showTutorPane]
   );
 
   const handleStopTurn = async () => {
@@ -1487,25 +1529,47 @@ export function DebriefWorkspace({
   const isMockExamDebrief = debriefSummary?.formKind === 'mock_exam';
 
   const starterPrompts = useMemo(() => {
+    if (focusedItem) {
+      return [
+        `Walk me through why the right answer works on Question ${focusedItem.questionNumber}.`,
+        `What rule should I remember for ${formatExamObjectiveLabel(focusedItem.primaryTaskStatementId)}?`,
+        `Give me a similar practice question for Question ${focusedItem.questionNumber}.`,
+      ];
+    }
     if (debriefSummary?.overallScore.isPerfectScore) {
       return [
-        'Give me an extra practice quick check to test edge cases on this topic.',
-        'Walk me through any subtle exam traps I should still watch for.',
+        'What rule should I remember for edge cases here?',
+        'Give me a similar practice question to stretch my understanding.',
       ];
     }
     if (isMockExamDebrief) {
+      const firstWeakScenario = debriefSummary?.mockSummary?.scenarioBreakdown.find(
+        (sc) => sc.missed > 0
+      );
+      const scenarioPrompt = firstWeakScenario
+        ? `Walk me through what I missed in ${formatScenarioHeading(firstWeakScenario.scenarioNumber, firstWeakScenario.title)}.`
+        : 'Walk me through why the right answers work on my missed questions.';
       return [
-        'Walk me through my top recurring mistakes using the explanations and official rules.',
-        'Load my missed questions in Scenario 1 and explain the key patterns.',
-        'Give me an extra practice quick check on my weakest exam objective.',
+        'Walk me through my biggest area to review first.',
+        scenarioPrompt,
+        'Give me a similar practice question on my weakest exam objective.',
       ];
     }
+    const topicSubject = debriefSummary?.topicTitle;
     return [
-      'Unpack my missed questions using the explanations and official rules.',
-      'Give me an extra practice quick check on my weakest exam objective.',
-      'Open an interactive practice activity on the hook configuration pattern.',
+      'Walk me through why the right answer works on my missed questions.',
+      topicSubject
+        ? `What rules should I remember for ${topicSubject}?`
+        : 'What rule should I remember for this?',
+      'Give me a similar practice question on what I missed.',
     ];
-  }, [debriefSummary?.overallScore.isPerfectScore, isMockExamDebrief]);
+  }, [
+    focusedItem,
+    debriefSummary?.overallScore.isPerfectScore,
+    debriefSummary?.mockSummary?.scenarioBreakdown,
+    debriefSummary?.topicTitle,
+    isMockExamDebrief,
+  ]);
 
   const renderConflictBanner = (surfaceId: string) => {
     const conflict = draftConflicts[surfaceId];
@@ -1596,7 +1660,7 @@ export function DebriefWorkspace({
         className="min-h-0 flex-1 overflow-y-auto"
       >
         <div
-          className={`mx-auto flex w-full flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8 ${
+          className={`mx-auto flex w-full flex-col gap-4 px-5 py-4 sm:px-7 sm:py-5 ${
             hasStage ? 'max-w-2xl' : 'max-w-4xl'
           }`}
         >
@@ -1629,7 +1693,7 @@ export function DebriefWorkspace({
                           href={debriefSummary.topicUrl}
                           className="hover:text-ink hover:underline underline-offset-4"
                         >
-                          {debriefSummary.topicTitle || debriefSummary.topicId}
+                          {debriefSummary.topicTitle?.trim() || 'Topic'}
                         </Link>
                       </li>
                     </>
@@ -1662,7 +1726,7 @@ export function DebriefWorkspace({
                 {debriefSummary?.ungradedDrillsNote ?? 'Extra practice'}
               </span>
             </p>
-            <h1 className="font-display text-display text-balance text-ink">
+            <h1 className="font-display text-title text-balance text-ink">
               {debriefSummary?.formTitle ||
                 (isMockExamDebrief ? 'Mock exam review' : 'Topic test review')}
             </h1>
@@ -1688,7 +1752,8 @@ export function DebriefWorkspace({
                   popoverTarget={SOURCE_CARD_ID}
                   data-citation-index={c.index}
                   onClick={(e) => handleOpenCitation(c.index, e.currentTarget)}
-                  className="citation-pill"
+                  title={c.docTitle}
+                  className="rounded-md border border-line bg-raised px-2.5 py-1 text-note tabular-nums text-ink-muted transition-colors hover:border-accent/50 hover:text-ink"
                   aria-label={`Source ${c.index}: ${c.docTitle}`}
                 >
                   {c.index}
@@ -1711,7 +1776,7 @@ export function DebriefWorkspace({
                       type="button"
                       disabled={Boolean(assessmentLock) || isStreaming}
                       onClick={() => handleSendMessage(prompt)}
-                      className="btn-secondary max-w-full shrink whitespace-normal text-left"
+                      className="rounded-xl border border-line bg-raised px-3.5 py-2.5 text-left text-ui text-ink transition-colors hover:border-accent/50 hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {prompt}
                     </button>
@@ -1735,13 +1800,14 @@ export function DebriefWorkspace({
                 >
                   <span className="sr-only">{isUser ? 'You said' : 'Tutor said'}</span>
                   {isUser ? (
-                    <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-body leading-normal break-words whitespace-pre-wrap text-ink">
+                    <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
                       {text}
                     </p>
                   ) : (
                     <>
                       {text && (
                         <CitationText
+                          compact
                           text={text}
                           citations={citations}
                           onOpenCitation={handleOpenCitation}
@@ -1782,6 +1848,7 @@ export function DebriefWorkspace({
             {isStreaming && streamingAssistantText && (
               <div data-testid="message-assistant-streaming" className="flex flex-col gap-2">
                 <CitationText
+                  compact
                   text={streamingAssistantText}
                   citations={citations}
                   onOpenCitation={handleOpenCitation}
@@ -1794,9 +1861,13 @@ export function DebriefWorkspace({
                 <p
                   role="status"
                   data-testid="tutor-reasoning-status"
-                  className="text-ui text-ink-muted"
+                  className="inline-flex items-center gap-2 text-ui text-ink-muted"
                 >
-                  Tutor is reasoning…
+                  <span
+                    aria-hidden="true"
+                    className="size-2 shrink-0 animate-pulse rounded-full bg-accent"
+                  />
+                  <span>Tutor is thinking…</span>
                 </p>
                 {stillWorking && (
                   <p
@@ -1887,40 +1958,48 @@ export function DebriefWorkspace({
       </div>
 
       {/* Focused Question Context Strip + Bottom Composer */}
-      <div className="shrink-0 border-t border-line bg-canvas px-4 py-3 sm:px-6">
-        <div className={`mx-auto w-full space-y-2.5 ${hasStage ? 'max-w-2xl' : 'max-w-4xl'}`}>
+      <div className="shrink-0 border-t border-line bg-canvas px-4 py-2.5 sm:px-6">
+        <div className={`mx-auto w-full space-y-2 ${hasStage ? 'max-w-2xl' : 'max-w-4xl'}`}>
           {focusedItem && (
             <div
+              tabIndex={0}
+              role="region"
+              aria-label={`Focused Question ${focusedItem.questionNumber}`}
               data-testid="debrief-focused-item-card"
               data-focus-position={focusedItem.itemPosition}
-              className="max-h-[30dvh] overflow-y-auto rounded-xl border border-line bg-surface px-3.5 py-2.5 text-note"
+              className="max-h-[36vh] overflow-y-auto rounded-xl border border-line bg-surface px-3.5 py-2.5 text-note"
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-1">
-                  <p className="text-accent tabular-nums">
+                <div className="min-w-0 space-y-1.5">
+                  <p className="font-medium text-accent tabular-nums">
                     Focused · Question {focusedItem.questionNumber}
                     {focusedItem.scenarioNumber ? ` · Scenario ${focusedItem.scenarioNumber}` : ''} ·{' '}
                     {formatExamObjectiveLabel(focusedItem.primaryTaskStatementId)}
                   </p>
-                  <p className="text-ink break-words line-clamp-2">
-                    {focusedItem.stemMarkdown}
-                  </p>
+                  <PlainMarkdown
+                    text={focusedItem.stemMarkdown}
+                    className="space-y-1.5 text-ui text-ink"
+                  />
                   <p className="text-ink-muted">
                     Your pick:{' '}
-                    <span className={focusedItem.isCorrect ? 'text-ok' : 'text-bad'}>
+                    <span className={focusedItem.isCorrect ? 'font-medium text-ok' : 'font-medium text-bad'}>
                       {focusedItem.selectedDisplayLetter ?? 'Blank'}
                     </span>{' '}
-                    · Correct: <span className="text-ok">{focusedItem.correctDisplayLetter}</span>
+                    · Correct:{' '}
+                    <span className="font-medium text-ok">{focusedItem.correctDisplayLetter}</span>
                   </p>
 
                   {focusedItem.explanationSummary && (
-                    <p
+                    <div
                       data-testid="debrief-focused-item-rationale"
-                      className="text-ink-muted break-words line-clamp-2"
+                      className="space-y-1 text-note text-ink-muted"
                     >
-                      <span className="text-ink-faint">Explanation: </span>
-                      {focusedItem.explanationSummary}
-                    </p>
+                      <p className="font-medium text-ink-faint">Explanation</p>
+                      <PlainMarkdown
+                        text={focusedItem.explanationSummary}
+                        className="space-y-1.5 text-note text-ink-muted"
+                      />
+                    </div>
                   )}
 
                   {focusedScenario && (
@@ -1929,16 +2008,19 @@ export function DebriefWorkspace({
                       className="rounded-lg border border-line bg-raised px-2.5 py-1.5"
                     >
                       <summary className="text-note text-accent">
-                        Scenario {focusedScenario.scenarioNumber}: {focusedScenario.title}
+                        {formatScenarioHeading(focusedScenario.scenarioNumber, focusedScenario.title)}
                       </summary>
-                      <p
+                      <div
                         role="region"
                         aria-label="Scenario text"
                         tabIndex={0}
-                        className="mt-1.5 max-h-28 overflow-y-auto whitespace-pre-wrap text-note text-ink-muted break-words"
+                        className="mt-1.5 max-h-32 overflow-y-auto text-note text-ink-muted"
                       >
-                        {focusedScenario.bodyMarkdown}
-                      </p>
+                        <PlainMarkdown
+                          text={focusedScenario.bodyMarkdown}
+                          className="space-y-1.5"
+                        />
+                      </div>
                     </details>
                   )}
 
@@ -1959,7 +2041,7 @@ export function DebriefWorkspace({
                             href={ref.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-medium text-accent underline underline-offset-4 hover:text-accent-hover break-all"
+                            className="inline-flex items-center gap-1 font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover break-all"
                           >
                             <span>{ref.label}</span>
                             <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
@@ -1978,7 +2060,7 @@ export function DebriefWorkspace({
                     setFocusedItem(null);
                     setFocusedScenario(null);
                   }}
-                  className="shrink-0 rounded p-1 text-ink-faint hover:bg-raised hover:text-ink"
+                  className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-ink-faint transition-colors hover:bg-raised hover:text-ink"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>
@@ -1991,7 +2073,7 @@ export function DebriefWorkspace({
               e.preventDefault();
               handleSendMessage();
             }}
-            className="flex w-full items-end gap-2 rounded-3xl border border-line bg-surface p-1.5 focus-within:border-ink-faint"
+            className="flex w-full items-end gap-2 rounded-3xl border border-[#5e6b84] bg-surface p-1.5 transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-accent"
           >
             <label htmlFor="debrief-tutor-composer" className="sr-only">
               Message the Tutor
@@ -2010,7 +2092,7 @@ export function DebriefWorkspace({
                 }
               }}
               placeholder="Ask about a question"
-              className="max-h-36 min-h-10 sm:min-h-[4.5rem] min-w-0 flex-1 resize-none bg-transparent px-3.5 py-2 text-body leading-normal text-ink outline-none placeholder:text-ink-faint"
+              className="max-h-36 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-3.5 py-2 text-body leading-normal text-ink outline-none placeholder:text-ink-faint"
             />
             {isStreaming ? (
               <button
@@ -2162,6 +2244,13 @@ export function DebriefWorkspace({
             mode={degradationNotice.mode}
             message={degradationNotice.message}
             retryAfterSeconds={degradationNotice.retryAfterSeconds}
+            onRetry={
+              degradationNotice.mode === 'lithosai_unavailable' &&
+              composerInput.trim() &&
+              !isStreaming
+                ? () => handleSendMessage()
+                : undefined
+            }
             onDismiss={() => setDegradationNotice(null)}
           />
         )}
@@ -2205,7 +2294,11 @@ export function DebriefWorkspace({
           </div>
         )}
 
-        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="relative flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
+        >
           {loading ? (
             <div className="mx-auto w-full max-w-4xl px-5 py-12 sm:px-8">
               <p role="status" className="text-ui text-ink-muted">

@@ -9,6 +9,14 @@ import React, {
   useState,
 } from 'react';
 import Link from 'next/link';
+import {
+  ArrowUpRight,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Layers,
+} from 'lucide-react';
 import type { UIMessage } from 'ai';
 import type {
   CitationRecord,
@@ -113,6 +121,20 @@ function fetchLessonSessionOnce(lessonId: string, isGuest: boolean): Promise<Ses
 const CONTENT_REPLACED_NOTICE =
   'This activity was updated, so your unsaved changes to the old version were cleared.';
 
+const GUEST_MESSAGE_LIMIT_COPY =
+  "You've used all free guest Tutor messages for this lesson. Sign in or create a free account to keep asking the Tutor.";
+
+const MACHINE_CODE_RE = /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+$/;
+
+function isGuestMessageLimitPayload(payload: unknown): boolean {
+  if (!isRecord(payload)) return false;
+  return (
+    payload.code === 'GUEST_MESSAGE_LIMIT_REACHED' ||
+    payload.error === 'GUEST_MESSAGE_LIMIT_REACHED' ||
+    payload.degradationMode === 'guest_limit_reached'
+  );
+}
+
 interface DegradationNoticeState {
   mode: DependencyDegradationMode;
   message: string | null;
@@ -127,9 +149,16 @@ function extractDegradationNotice(
   if (typeof mode !== 'string' || !VALID_DEGRADATION_MODES.has(mode as DependencyDegradationMode)) {
     return null;
   }
+  const rawError = typeof payload.error === 'string' ? payload.error.trim() : '';
+  const message =
+    rawError === 'GUEST_MESSAGE_LIMIT_REACHED' || mode === 'guest_limit_reached'
+      ? GUEST_MESSAGE_LIMIT_COPY
+      : rawError && !MACHINE_CODE_RE.test(rawError)
+        ? rawError
+        : null;
   return {
     mode: mode as DependencyDegradationMode,
-    message: typeof payload.error === 'string' ? payload.error : null,
+    message,
     retryAfterSeconds:
       typeof payload.retryAfterSeconds === 'number' && Number.isFinite(payload.retryAfterSeconds)
         ? payload.retryAfterSeconds
@@ -143,6 +172,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isOpenerMessage(msg: UIMessage): boolean {
   return typeof msg.id === 'string' && msg.id.startsWith('step_opener_');
+}
+
+function extractOpenerBeatId(msg: UIMessage): string | null {
+  if (typeof msg.id !== 'string' || !msg.id.startsWith('step_opener_')) return null;
+  const rest = msg.id.slice('step_opener_'.length);
+  const lastUnderscore = rest.lastIndexOf('_');
+  if (lastUnderscore <= 0) return rest || null;
+  return rest.slice(0, lastUnderscore);
 }
 
 function makeClientId(prefix: string): string {
@@ -400,19 +437,29 @@ export function LessonWorkspaceHeader({
     lessonPositionInTopic !== null &&
     lessonPositionInTopic >= 1;
 
+  const stepStatusLabel =
+    lessonView === 'quiz'
+      ? 'Quiz'
+      : lessonView === 'complete'
+        ? 'Complete'
+        : `Step ${currentBeatIndex + 1} of ${totalBeats}`;
+
   return (
-    <header className="space-y-2.5" data-release-id={pinnedReleaseId || undefined}>
-      <div className="space-y-1">
+    <header
+      className="space-y-2 border-b border-line/65 pb-2.5"
+      data-release-id={pinnedReleaseId || undefined}
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-0.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-0.5">
         {topicTitle && (
           <p
             data-testid="lesson-topic-context"
-            className="flex flex-wrap items-baseline gap-x-1.5 text-note text-ink-faint"
+            className="order-1 flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-note leading-snug text-ink-faint sm:order-none"
           >
             {!isGuest && topicId ? (
               <Link
                 href={`/topics/${encodeURIComponent(topicId)}`}
                 data-testid="lesson-topic-link"
-                className="text-ink-muted underline-offset-4 hover:text-ink hover:underline"
+                className="text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
               >
                 {topicTitle}
               </Link>
@@ -432,60 +479,73 @@ export function LessonWorkspaceHeader({
           </p>
         )}
 
-        <h1 className="text-ui font-medium text-ink-muted">{displayLessonTitle}</h1>
-      </div>
+        {topicTitle && (
+          <span aria-hidden="true" className="hidden text-note text-ink-faint/45 sm:inline">
+            /
+          </span>
+        )}
 
-      <div className="flex items-center gap-4">
-        <div
-          role="group"
-          aria-label="Lesson steps"
-          data-testid="step-progress-segments"
-          className="flex min-w-0 flex-1 items-center gap-2"
+        <h1
+          className={`${
+            topicTitle ? 'order-3 col-span-2 sm:order-none sm:col-span-1' : 'order-1'
+          } min-w-0 text-ui leading-snug font-medium text-ink-muted`}
         >
-          {Array.from({ length: totalBeats }, (_, idx) => {
-            const beat = beats[idx];
-            const isCurrent = lessonView === 'step' && idx === currentBeatIndex;
-            const isVisited =
-              lessonView !== 'step' ||
-              idx < currentBeatIndex ||
-              completedBeats.includes(idx);
-            const labelText = beat?.learner?.title || beat?.title || `Step ${idx + 1}`;
-            return (
-              <button
-                key={beat?.beatId ?? idx}
-                type="button"
-                disabled={progressBusy}
-                aria-current={isCurrent ? 'step' : undefined}
-                aria-label={`Step ${idx + 1} of ${totalBeats}: ${labelText}`}
-                data-testid={`step-segment-${idx}`}
-                data-active={isCurrent ? 'true' : 'false'}
-                onClick={() => onGoToStep(idx)}
-                className="group flex min-w-0 flex-1 items-center py-1.5"
-              >
-                <span
-                  className={`block h-1.5 w-full rounded-full transition-colors ${
-                    isCurrent
-                      ? 'bg-accent'
-                      : isVisited
-                        ? 'bg-accent/60 group-hover:bg-accent'
-                        : 'bg-line group-hover:bg-ink-faint'
-                  }`}
-                />
-              </button>
-            );
-          })}
-        </div>
+          {displayLessonTitle}
+        </h1>
 
         <p
-          className="shrink-0 text-note text-ink-faint tabular-nums"
+          className="order-2 shrink-0 justify-self-end rounded-full border border-line/90 bg-surface px-2 py-0.5 text-xs leading-tight font-medium text-ink-muted tabular-nums sm:order-none sm:ml-auto"
           data-testid="step-indicator"
         >
-          {lessonView === 'quiz'
-            ? 'Quiz'
-            : lessonView === 'complete'
-              ? 'Complete'
-              : `Step ${currentBeatIndex + 1} of ${totalBeats}`}
+          {stepStatusLabel}
         </p>
+      </div>
+
+      <div
+        role="group"
+        aria-label="Lesson steps"
+        data-testid="step-progress-segments"
+        className="flex min-w-0 items-center gap-1.5"
+      >
+        {Array.from({ length: totalBeats }, (_, idx) => {
+          const beat = beats[idx];
+          const isCurrent = lessonView === 'step' && idx === currentBeatIndex;
+          const isVisited =
+            lessonView !== 'step' ||
+            idx < currentBeatIndex ||
+            completedBeats.includes(idx);
+          const statusLabel = isCurrent ? 'Current step' : isVisited ? 'Visited' : 'Upcoming';
+          const rawStepTitle = beat?.learner?.title || beat?.title;
+          const labelText = rawStepTitle || `Step ${idx + 1}`;
+          const tooltipTitle = rawStepTitle
+            ? `Step ${idx + 1}: ${rawStepTitle} (${statusLabel})`
+            : `Step ${idx + 1} (${statusLabel})`;
+          return (
+            <button
+              key={beat?.beatId ?? idx}
+              type="button"
+              disabled={progressBusy}
+              title={tooltipTitle}
+              aria-current={isCurrent ? 'step' : undefined}
+              aria-label={`Step ${idx + 1} of ${totalBeats}: ${labelText} (${statusLabel})`}
+              data-testid={`step-segment-${idx}`}
+              data-active={isCurrent ? 'true' : 'false'}
+              onClick={() => onGoToStep(idx)}
+              className="group -my-1.5 flex min-h-10 min-w-0 flex-1 items-center py-3 sm:-my-1.5 sm:min-h-6 sm:py-1.5"
+            >
+              <span className="sr-only">{statusLabel}</span>
+              <span
+                className={`block h-1.5 w-full rounded-full transition-colors ${
+                  isCurrent
+                    ? 'bg-accent shadow-[0_0_8px_rgb(252_224_177/0.35)]'
+                    : isVisited
+                      ? 'bg-accent/60 group-hover:bg-accent'
+                      : 'bg-[#5a667d] group-hover:bg-[#707e99]'
+                }`}
+              />
+            </button>
+          );
+        })}
       </div>
     </header>
   );
@@ -500,6 +560,7 @@ export interface LessonPersistentBottomBarProps {
   totalBeats: number;
   progressBusy: boolean;
   progressError: string | null;
+  assessmentLocked?: boolean;
   openTutorSheetBtnRef?: React.RefObject<HTMLButtonElement | null>;
   onOpenTutorSheet: () => void;
   onGoToStep: (beatIndex: number) => void;
@@ -518,6 +579,7 @@ export function LessonPersistentBottomBar({
   totalBeats,
   progressBusy,
   progressError,
+  assessmentLocked = false,
   openTutorSheetBtnRef,
   onOpenTutorSheet,
   onGoToStep,
@@ -528,6 +590,8 @@ export function LessonPersistentBottomBar({
 }: LessonPersistentBottomBarProps) {
   const isQuizView = lessonView === 'quiz' && quizQuestions.length > 0;
   const isCompleteView = lessonView === 'complete';
+  const bottomBarShellClass =
+    'shrink-0 border-t border-line bg-surface/95 shadow-[inset_0_1px_0_rgb(252_224_177/0.09),0_-10px_24px_-12px_rgba(0,0,0,0.85)] backdrop-blur-sm';
 
   const errorBanner = progressError ? (
     <p role="alert" data-testid="step-navigation-error" className="text-note text-bad">
@@ -541,7 +605,7 @@ export function LessonPersistentBottomBar({
       type="button"
       onClick={onOpenTutorSheet}
       data-testid="open-tutor-sheet-button"
-      className="btn-secondary px-3.5 lg:hidden"
+      className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full border border-accent/35 bg-raised px-3 py-2 text-ui leading-tight font-medium whitespace-nowrap text-ink transition-colors hover:border-accent/65 hover:bg-[#232c3b] lg:hidden"
     >
       Ask the Tutor
     </button>
@@ -551,12 +615,12 @@ export function LessonPersistentBottomBar({
     return (
       <div
         data-testid="lesson-bottom-bar"
-        className="shrink-0 border-t border-line bg-canvas"
+        className={bottomBarShellClass}
       >
         <nav
           aria-label="Quiz navigation"
           data-testid="quiz-navigation"
-          className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 py-3 sm:px-8"
+          className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3.5 py-2.5 sm:px-7"
         >
           {errorBanner}
           <LessonQuizNavButtons
@@ -579,9 +643,9 @@ export function LessonPersistentBottomBar({
     return (
       <div
         data-testid="lesson-bottom-bar"
-        className={`shrink-0 border-t border-line bg-canvas ${progressError ? '' : 'lg:hidden'}`}
+        className={`${bottomBarShellClass} ${progressError ? '' : 'lg:hidden'}`}
       >
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 py-3 sm:px-8">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3.5 py-2.5 sm:px-7">
           {errorBanner}
           <div className="flex items-center justify-end lg:hidden">
             <button
@@ -589,7 +653,7 @@ export function LessonPersistentBottomBar({
               type="button"
               onClick={onOpenTutorSheet}
               data-testid="open-tutor-sheet-button"
-              className="btn-secondary w-full"
+              className="inline-flex min-h-10 w-full items-center justify-center rounded-full border border-accent/35 bg-raised px-4 py-2 text-ui leading-tight font-medium text-ink transition-colors hover:border-accent/65 hover:bg-[#232c3b]"
             >
               Ask the Tutor
             </button>
@@ -599,29 +663,36 @@ export function LessonPersistentBottomBar({
     );
   }
 
+  const backDisabled = progressBusy || currentBeatIndex <= 0;
+
   return (
     <div
       data-testid="lesson-bottom-bar"
-      className="shrink-0 border-t border-line bg-canvas"
+      className={bottomBarShellClass}
     >
       <nav
         aria-label="Step navigation"
         data-testid="step-navigation"
-        className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 py-3 sm:px-8"
+        className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3.5 py-2.5 sm:px-7"
       >
         {errorBanner}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-x-3">
           <button
             type="button"
-            disabled={progressBusy || currentBeatIndex <= 0}
+            disabled={backDisabled}
             onClick={() => onGoToStep(currentBeatIndex - 1)}
             data-testid="step-back-button"
-            className="btn-quiet"
+            className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-full border px-3 py-2 text-ui leading-tight font-medium transition-colors sm:px-4 ${
+              backDisabled
+                ? 'cursor-not-allowed border-line/80 bg-canvas/55 text-ink-faint'
+                : 'border-[#3b475c] bg-raised text-ink hover:border-ink-faint hover:bg-[#232c3b]'
+            }`}
           >
-            Back
+            <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span>Back</span>
           </button>
 
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-3">
             {mobileAskTutorButton}
 
             {currentBeatIndex < totalBeats - 1 ? (
@@ -630,23 +701,40 @@ export function LessonPersistentBottomBar({
                 disabled={progressBusy}
                 onClick={() => onAdvanceStep(currentBeatIndex)}
                 data-testid="step-next-button"
-                className="btn-primary"
+                className="btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5"
               >
-                Next step
+                <span>Next step</span>
+                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
               </button>
             ) : (
               <button
                 type="button"
-                disabled={progressBusy}
+                disabled={progressBusy || assessmentLocked}
+                title={
+                  assessmentLocked
+                    ? 'Finish your active assessment to take the quiz'
+                    : undefined
+                }
+                aria-describedby={assessmentLocked ? 'take-quiz-lock-helper' : undefined}
                 onClick={onStartQuiz}
                 data-testid="take-quiz-button"
-                className="btn-primary"
+                className="btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5"
               >
-                Take the quiz
+                <span>Take the quiz</span>
+                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
               </button>
             )}
           </div>
         </div>
+        {assessmentLocked && currentBeatIndex >= totalBeats - 1 && (
+          <p
+            id="take-quiz-lock-helper"
+            data-testid="take-quiz-lock-helper"
+            className="text-right text-note text-ink-muted"
+          >
+            Finish your active assessment to take the quiz
+          </p>
+        )}
       </nav>
     </div>
   );
@@ -661,6 +749,7 @@ export interface LessonStepContentProps {
   faultedSurfaceIds: Record<string, boolean>;
   namedStepSources: CitationRecord[];
   draftSyncNotice: string | null;
+  assessmentLocked?: boolean;
   stepHeadingRef?: React.RefObject<HTMLHeadingElement | null>;
   onOpenCitation: (index: number, pill: HTMLElement) => void;
   onRetryLoad: () => void;
@@ -677,6 +766,7 @@ export function LessonStepContent({
   faultedSurfaceIds,
   namedStepSources,
   draftSyncNotice,
+  assessmentLocked = false,
   stepHeadingRef,
   onOpenCitation,
   onRetryLoad,
@@ -687,7 +777,7 @@ export function LessonStepContent({
     <>
       {/* Step Teaching Text */}
       {currentBeat?.learner && (
-        <section aria-label="Step explanation" className="space-y-3">
+        <section aria-label="Step explanation" className="space-y-2">
           <h2
             ref={stepHeadingRef}
             tabIndex={-1}
@@ -704,10 +794,16 @@ export function LessonStepContent({
             />
           </div>
           {currentBeat.learner.tryIt && (
-            <p className="pt-1 text-body text-ink-muted" data-testid="step-try-it">
-              <strong className="font-semibold text-ink">Try it.</strong>{' '}
-              <InlineText text={currentBeat.learner.tryIt} />
-            </p>
+            <div
+              data-testid="step-try-it"
+              className="relative flex items-start gap-2.5 overflow-hidden rounded-lg border border-accent/30 bg-surface px-3 py-2 text-ui leading-snug text-ink before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-accent sm:px-3.5 sm:py-2.5"
+            >
+              <Compass aria-hidden="true" className="mt-[3px] h-4 w-4 shrink-0 text-accent" />
+              <p className="min-w-0 leading-snug">
+                <span className="font-semibold text-accent">Try it.</span>{' '}
+                <InlineText text={currentBeat.learner.tryIt} />
+              </p>
+            </div>
           )}
         </section>
       )}
@@ -716,7 +812,7 @@ export function LessonStepContent({
       <section
         aria-label="Step activity"
         data-testid="step-widget-region"
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-4"
       >
         {widgetErrors.length > 0 && (
           <div
@@ -735,6 +831,19 @@ export function LessonStepContent({
             </button>
           </div>
         )}
+
+        {assessmentLocked &&
+          stepSurfaces.length === 0 &&
+          (currentBeat?.assetIds?.length ?? 0) > 0 &&
+          widgetErrors.length === 0 && (
+            <div
+              data-testid="step-widget-locked-note"
+              className="rounded-xl border border-line bg-surface/80 px-4 py-3 text-ui text-ink-muted"
+            >
+              This step&apos;s interactive activity is paused while your active assessment is in
+              progress.
+            </div>
+          )}
 
         {stepSurfaces.map((surface) => (
           <div
@@ -788,9 +897,12 @@ export function LessonStepContent({
         <section
           aria-label="Step sources"
           data-testid="lesson-sources"
-          className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-note text-ink-faint"
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line/55 pt-2.5 text-note text-ink-faint"
         >
-          <span className="shrink-0 font-medium text-ink-faint">Sources:</span>
+          <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-ink-faint">
+            <BookOpen aria-hidden="true" className="h-3.5 w-3.5 text-accent/75" />
+            Sources:
+          </span>
           {namedStepSources.map((source, idx) => (
             <React.Fragment key={`${source.docSlug}-${source.index}`}>
               {idx > 0 && <span aria-hidden="true">·</span>}
@@ -801,7 +913,7 @@ export function LessonStepContent({
                 data-citation-index={source.index}
                 data-doc-slug={source.docSlug}
                 onClick={(e) => onOpenCitation(source.index, e.currentTarget)}
-                className="text-left text-ink-muted underline decoration-line underline-offset-4 hover:text-ink"
+                className="text-left text-ink-muted underline decoration-accent/40 underline-offset-4 transition-colors hover:text-ink hover:decoration-accent"
               >
                 {source.docTitle}
               </button>
@@ -928,6 +1040,10 @@ export function ProductionLessonWorkspace({
   const hasHydratedRef = useRef<boolean>(false);
   const lastAnnouncedMessageIdRef = useRef<string | null>(null);
 
+  // Also true while the server is still writing a reply that was started before a reload
+  const tutorBusy = isStreaming || runningTurn !== null;
+  const guestTutorLimitReached = guestMode && guestMessagesUsed >= guestMessageLimit;
+
   const draftBaseStateRef = useRef<Record<string, DraftBase>>({});
   const draftDebounceTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const draftVersionCounterRef = useRef<Record<string, number>>({});
@@ -942,6 +1058,10 @@ export function ProductionLessonWorkspace({
     incompleteTurn,
     runningTurn,
     isDesktop,
+    composerInput,
+    assessmentLock,
+    tutorBusy,
+    guestTutorLimitReached,
   };
   const stateRef = useRef(latestState);
   stateRef.current = latestState;
@@ -1295,6 +1415,16 @@ export function ProductionLessonWorkspace({
       chatEndRef.current?.scrollIntoView({ block: 'nearest' });
     }
   }, [messages.length, streamingAssistantText, isStreaming, isDesktop, tutorSheetOpen]);
+
+  // Auto-grow Tutor composer height so multi-line questions expand cleanly without clipping
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    if (el.scrollHeight > 0) {
+      el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+    }
+  }, [composerInput, isDesktop, tutorSheetOpen, guestTutorLimitReached, loading]);
 
   // Optimistic Draft Synchronization (PATCH + 409 3-way merge / conflict UI)
   const syncSurfaceDraft = useCallback(
@@ -1840,9 +1970,13 @@ export function ProductionLessonWorkspace({
           } else if (lockInfo) {
             setAssessmentLock(lockInfo);
             refresh = false;
-          } else if (errJson?.code === 'GUEST_MESSAGE_LIMIT_REACHED') {
+          } else if (
+            isGuestMessageLimitPayload(errJson) ||
+            notice?.mode === 'guest_limit_reached'
+          ) {
             setGuestMode(true);
             setGuestMessagesUsed((prev) => Math.max(prev, guestMessageLimit));
+            setDegradationNotice(null);
             refresh = false;
           } else if (notice) {
             setDegradationNotice(notice);
@@ -1871,7 +2005,15 @@ export function ProductionLessonWorkspace({
             });
             turnStatus = result.turnStatus;
             saved = turnStatus !== null;
-            failure = result.errorText ?? (saved ? null : TUTOR_REPLY_INTERRUPTED_MESSAGE);
+            if (result.errorText?.includes('GUEST_MESSAGE_LIMIT_REACHED')) {
+              setGuestMode(true);
+              setGuestMessagesUsed((prev) => Math.max(prev, guestMessageLimit));
+              setDegradationNotice(null);
+              failure = null;
+              refresh = false;
+            } else {
+              failure = result.errorText ?? (saved ? null : TUTOR_REPLY_INTERRUPTED_MESSAGE);
+            }
           } else {
             failure = TUTOR_REPLY_INTERRUPTED_MESSAGE;
           }
@@ -1949,16 +2091,20 @@ export function ProductionLessonWorkspace({
     ]
   );
 
-  // Also true while the server is still writing a reply that was started before a reload
-  const tutorBusy = isStreaming || runningTurn !== null;
-  const guestTutorLimitReached = guestMode && guestMessagesUsed >= guestMessageLimit;
   const guestReturnTo =
     lessonView === 'complete' && nextStep?.href ? nextStep.href : `/lessons/${lessonId}`;
 
   const handleSendMessage = useCallback(
     (overrideText?: string, extra?: { widgetEvent?: WidgetActionEvent }) => {
-      const trimmed = (overrideText ?? composerInput).trim();
-      if (!trimmed || tutorBusy || !sessionId || assessmentLock || guestTutorLimitReached) return;
+      const {
+        composerInput: curInput,
+        tutorBusy: curTutorBusy,
+        sessionId: curSessionId,
+        assessmentLock: curLock,
+        guestTutorLimitReached: curGuestLimit,
+      } = stateRef.current;
+      const trimmed = (overrideText ?? curInput).trim();
+      if (!trimmed || curTutorBusy || !curSessionId || curLock || curGuestLimit) return;
       if (activeTurnRef.current) return;
       if (!overrideText) setComposerInput('');
       void executeTutorTurn({
@@ -1969,23 +2115,31 @@ export function ProductionLessonWorkspace({
         widgetEvent: extra?.widgetEvent,
       });
     },
-    [composerInput, tutorBusy, sessionId, assessmentLock, guestTutorLimitReached, executeTutorTurn]
+    [executeTutorTurn]
   );
 
   const handleShowAnotherWay = useCallback(() => {
-    if (tutorBusy || !sessionId || assessmentLock || guestTutorLimitReached) return;
+    const {
+      tutorBusy: curTutorBusy,
+      sessionId: curSessionId,
+      assessmentLock: curLock,
+      guestTutorLimitReached: curGuestLimit,
+    } = stateRef.current;
+    if (curTutorBusy || !curSessionId || curLock || curGuestLimit) return;
     void executeTutorTurn({
       userText: 'Show me another way',
       logicalTurnId: makeClientId('lt'),
       retry: false,
       showAnotherWay: true,
     });
-  }, [tutorBusy, sessionId, assessmentLock, guestTutorLimitReached, executeTutorTurn]);
+  }, [executeTutorTurn]);
 
   const handleAskTutorAboutElement = useCallback(
     (prompt: string, context: Record<string, unknown>) => {
-      if (tutorBusy || !sessionId) return;
-      if (!stateRef.current.isDesktop) {
+      const { tutorBusy: curTutorBusy, sessionId: curSessionId, isDesktop: curIsDesktop } =
+        stateRef.current;
+      if (curTutorBusy || !curSessionId) return;
+      if (!curIsDesktop) {
         openTutorSheet();
       }
       const surfaceId =
@@ -2000,13 +2154,15 @@ export function ProductionLessonWorkspace({
         },
       });
     },
-    [tutorBusy, sessionId, openTutorSheet, handleSendMessage]
+    [openTutorSheet, handleSendMessage]
   );
 
   const handleTriggerCheckpoint = useCallback(
     (event: WidgetActionEvent) => {
-      if (tutorBusy || !sessionId) return;
-      if (!stateRef.current.isDesktop) {
+      const { tutorBusy: curTutorBusy, sessionId: curSessionId, isDesktop: curIsDesktop } =
+        stateRef.current;
+      if (curTutorBusy || !curSessionId) return;
+      if (!curIsDesktop) {
         openTutorSheet();
       }
       const promptText =
@@ -2018,8 +2174,12 @@ export function ProductionLessonWorkspace({
         widgetEvent: event,
       });
     },
-    [tutorBusy, sessionId, openTutorSheet, handleSendMessage]
+    [openTutorSheet, handleSendMessage]
   );
+
+  const handleContinueInChat = useCallback(() => {
+    if (!stateRef.current.isDesktop) openTutorSheet();
+  }, [openTutorSheet]);
 
   /** Stops the reply in progress, if any. Resolves once the server has answered. */
   const stopRunningReply = useCallback(async (): Promise<boolean> => {
@@ -2095,14 +2255,53 @@ export function ProductionLessonWorkspace({
     [applyServerSurfaces, fetchSession]
   );
 
+  const applyLocalReadOnlyStep = useCallback(
+    (targetBeatIndex: number) => {
+      const safeTotal = Math.max(1, beats.length);
+      const clamped = Math.max(0, Math.min(targetBeatIndex, safeTotal - 1));
+      navigationEpochRef.current += 1;
+      setProgressError(null);
+      setLessonView('step');
+      setProgress((prev) => {
+        if (prev) {
+          return { ...prev, currentBeatIndex: clamped };
+        }
+        return {
+          learnerId: stateRef.current.learnerId,
+          lessonId,
+          status: 'in_progress',
+          currentBeatIndex: clamped,
+          totalBeats: safeTotal,
+          completedBeats: [],
+          completedAt: null,
+          updatedAt: new Date().toISOString(),
+        };
+      });
+      pendingHeadingFocusRef.current = true;
+      setFocusRequestSeq((n) => n + 1);
+    },
+    [beats.length, lessonId]
+  );
+
   const runStepNavigationAction = useCallback(
     async (
       payload:
         | { action: 'go_to_beat'; beatIndex: number }
         | { action: 'advance_beat'; beatIndex: number }
     ) => {
-      if (!sessionId || progressBusy) return;
-      if (payload.beatIndex < 0 || payload.beatIndex >= Math.max(1, beats.length)) return;
+      if (progressBusy) return;
+      const safeTotal = Math.max(1, beats.length);
+      if (payload.beatIndex < 0 || payload.beatIndex >= safeTotal) return;
+      const targetBeatIndex =
+        payload.action === 'advance_beat'
+          ? Math.min(safeTotal - 1, payload.beatIndex + 1)
+          : payload.beatIndex;
+      // Keep the lesson genuinely readable while an assessment lock is active without firing 403 mutations
+      if (stateRef.current.assessmentLock) {
+        applyLocalReadOnlyStep(targetBeatIndex);
+        return;
+      }
+      if (!sessionId) return;
       setProgressBusy(true);
       setProgressError(null);
       try {
@@ -2132,6 +2331,7 @@ export function ProductionLessonWorkspace({
           const lockInfo = extractAssessmentLockFrom403(body);
           if (lockInfo) {
             setAssessmentLock(lockInfo);
+            applyLocalReadOnlyStep(targetBeatIndex);
             return;
           }
         }
@@ -2163,6 +2363,7 @@ export function ProductionLessonWorkspace({
       sessionId,
       progressBusy,
       beats.length,
+      applyLocalReadOnlyStep,
       extractAssessmentLockFrom403,
       stopRunningReply,
       applyNavigation,
@@ -2189,7 +2390,7 @@ export function ProductionLessonWorkspace({
         | { action: 'complete_lesson' }
         | { action: 'retake_quiz' }
     ) => {
-      if (!sessionId || progressBusy) return;
+      if (!sessionId || progressBusy || stateRef.current.assessmentLock) return;
       setProgressBusy(true);
       setProgressError(null);
 
@@ -2493,7 +2694,7 @@ export function ProductionLessonWorkspace({
         data-testid="lesson-teaching-pane"
         className="min-h-0 min-w-0 flex-1 overflow-y-auto"
       >
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-6 sm:px-8 sm:py-7">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 pt-2.5 pb-8 sm:px-7 sm:pt-3 sm:pb-8">
           <LessonWorkspaceHeader
             topicId={topicId}
             topicTitle={topicTitle}
@@ -2524,9 +2725,7 @@ export function ProductionLessonWorkspace({
               onSelectQuestion={handleSelectQuizQuestion}
               onGoToStep={(beatIndex) => void handleGoToStep(beatIndex)}
               onRetryLoad={() => void fetchSession(true)}
-              onContinueInChat={() => {
-                if (!isDesktop) openTutorSheet();
-              }}
+              onContinueInChat={handleContinueInChat}
               renderConflictBanner={renderConflictBanner}
             />
           ) : lessonView === 'complete' ? (
@@ -2550,12 +2749,11 @@ export function ProductionLessonWorkspace({
               faultedSurfaceIds={faultedSurfaceIds}
               namedStepSources={namedStepSources}
               draftSyncNotice={draftSyncNotice}
+              assessmentLocked={Boolean(assessmentLock)}
               stepHeadingRef={stepHeadingRef}
               onOpenCitation={handleOpenCitation}
               onRetryLoad={() => void fetchSession(true)}
-              onContinueInChat={() => {
-                if (!isDesktop) openTutorSheet();
-              }}
+              onContinueInChat={handleContinueInChat}
               renderConflictBanner={renderConflictBanner}
             />
           )}
@@ -2572,6 +2770,7 @@ export function ProductionLessonWorkspace({
         totalBeats={totalBeats}
         progressBusy={progressBusy}
         progressError={progressError}
+        assessmentLocked={Boolean(assessmentLock)}
         openTutorSheetBtnRef={openTutorSheetBtnRef}
         onOpenTutorSheet={openTutorSheet}
         onGoToStep={(beatIndex) => void handleGoToStep(beatIndex)}
@@ -2583,16 +2782,47 @@ export function ProductionLessonWorkspace({
     </div>
   );
 
+  const canSendTutorMessage = Boolean(
+    composerInput.trim() && sessionId && !assessmentLock && !tutorBusy && !guestTutorLimitReached
+  );
+
+  const beatById = useMemo(() => {
+    const map = new Map<string, { index: number; title: string }>();
+    beats.forEach((beat, idx) => {
+      map.set(beat.beatId, {
+        index: idx,
+        title: beat.learner?.title || beat.title || '',
+      });
+    });
+    return map;
+  }, [beats]);
+
   // RIGHT COLUMN (>= 1024px, ~400px) / MODAL SHEET (< 1024px): Tutor
+  const hasLearnerMessages = messages.some((m) => m.role === 'user');
   const tutorInner = (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <div className="flex items-baseline gap-2">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-pane">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span
+            aria-hidden="true"
+            data-testid="tutor-status-dot"
+            className={`h-2 w-2 shrink-0 rounded-full ${
+              assessmentLock ? 'bg-warn' : 'bg-ok'
+            }`}
+          />
           <h2 className="text-body font-semibold text-ink">Tutor</h2>
+          {assessmentLock && (
+            <span
+              data-testid="tutor-paused-badge"
+              className="tag border-warn/40 bg-warn/10 text-warn"
+            >
+              Paused
+            </span>
+          )}
           {guestMode && (
             <span
               data-testid="guest-tutor-remaining"
-              className="text-note text-ink-faint tabular-nums"
+              className="tag border-accent/30 bg-surface text-ink-muted"
             >
               {Math.max(0, guestMessageLimit - guestMessagesUsed)} of {guestMessageLimit} free left
             </span>
@@ -2603,7 +2833,7 @@ export function ProductionLessonWorkspace({
             type="button"
             onClick={closeTutorSheet}
             data-testid="tutor-sheet-close"
-            className="btn-quiet"
+            className="btn-quiet shrink-0"
           >
             Close
           </button>
@@ -2633,42 +2863,112 @@ export function ProductionLessonWorkspace({
         data-testid="tutor-scroll-container"
         className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
       >
-        <div aria-label="Tutor conversation" className="flex flex-col gap-5">
-          {messages.map((msg) => {
-            const isUser = msg.role === 'user';
-            const text = getMessagePlainText(msg);
-            if (!text) return null;
-            const opener = !isUser && isOpenerMessage(msg);
+        <div aria-label="Tutor conversation" className="flex flex-col gap-4">
+          {(() => {
+            let lastStepBeatId: string | null = null;
+            let renderedCount = 0;
 
-            return (
-              <div
-                key={msg.id}
-                data-testid={isUser ? 'message-user' : 'message-assistant'}
-                data-message-kind={isUser ? 'user' : opener ? 'opener' : 'reply'}
-                className={isUser ? 'flex justify-end' : 'flex flex-col gap-3'}
-              >
-                <span className="sr-only">{isUser ? 'You said' : 'Tutor said'}</span>
-                {isUser ? (
-                  <p className="max-w-[85%] rounded-2xl bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
-                    {text}
-                  </p>
-                ) : (
-                  <CitationText
-                    text={text}
-                    citations={citations}
-                    onOpenCitation={handleOpenCitation}
-                  />
-                )}
-              </div>
-            );
-          })}
+            return messages.map((msg) => {
+              const isUser = msg.role === 'user';
+              const text = getMessagePlainText(msg);
+              if (!text) return null;
+
+              const opener = !isUser && isOpenerMessage(msg);
+              const openerBeatId = opener ? extractOpenerBeatId(msg) : null;
+              const matchedBeat = openerBeatId ? beatById.get(openerBeatId) : undefined;
+              const showStepDivider =
+                renderedCount > 0 &&
+                Boolean(openerBeatId && matchedBeat && openerBeatId !== lastStepBeatId);
+
+              if (openerBeatId) {
+                lastStepBeatId = openerBeatId;
+              }
+              renderedCount += 1;
+
+              return (
+                <React.Fragment key={msg.id}>
+                  {showStepDivider && matchedBeat && (
+                    <div
+                      data-testid="tutor-step-divider"
+                      className="flex items-center gap-2.5 py-0.5"
+                    >
+                      <span aria-hidden="true" className="h-px flex-1 bg-line" />
+                      <span className="max-w-[78%] truncate rounded-full border border-line bg-surface px-2.5 py-0.5 text-note text-ink-faint tabular-nums">
+                        Step {matchedBeat.index + 1}
+                        {matchedBeat.title ? (
+                          <>
+                            {' '}
+                            · <InlineText text={matchedBeat.title} />
+                          </>
+                        ) : null}
+                      </span>
+                      <span aria-hidden="true" className="h-px flex-1 bg-line" />
+                    </div>
+                  )}
+
+                  {isUser ? (
+                    <div
+                      data-testid="message-user"
+                      data-message-kind="user"
+                      className="flex justify-end"
+                    >
+                      <span className="sr-only">You said</span>
+                      <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                        {text}
+                      </p>
+                    </div>
+                  ) : opener ? (
+                    <div
+                      data-testid="message-assistant"
+                      data-message-kind="opener"
+                      className="relative overflow-hidden rounded-xl border border-[#2a3446] bg-gradient-to-b from-[#161c28] to-[#121722] px-4 py-3.5 shadow-[0_10px_26px_-14px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.05)] before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-accent/75"
+                    >
+                      <span className="sr-only">Tutor said</span>
+                      {hasLearnerMessages && (
+                        <p aria-hidden="true" className="mb-1.5 text-note font-semibold text-accent/90">
+                          Tutor
+                        </p>
+                      )}
+                      <CitationText
+                        text={text}
+                        citations={citations}
+                        onOpenCitation={handleOpenCitation}
+                        compact
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      data-testid="message-assistant"
+                      data-message-kind="reply"
+                      className="flex flex-col gap-1"
+                    >
+                      <span className="sr-only">Tutor said</span>
+                      <p aria-hidden="true" className="text-note font-medium text-accent/80">
+                        Tutor
+                      </p>
+                      <CitationText
+                        text={text}
+                        citations={citations}
+                        onOpenCitation={handleOpenCitation}
+                        compact
+                      />
+                    </div>
+                  )}
+                </React.Fragment>
+              );
+            });
+          })()}
 
           {isStreaming && streamingAssistantText && (
-            <div data-testid="message-assistant-streaming" className="flex flex-col gap-2">
+            <div data-testid="message-assistant-streaming" className="flex flex-col gap-1">
+              <p aria-hidden="true" className="text-note font-medium text-accent/80">
+                Tutor
+              </p>
               <CitationText
                 text={streamingAssistantText}
                 citations={citations}
                 onOpenCitation={handleOpenCitation}
+                compact
               />
             </div>
           )}
@@ -2729,7 +3029,27 @@ export function ProductionLessonWorkspace({
 
           {turnError && !tutorBusy && (
             <div role="alert" data-testid="tutor-turn-error" className="panel border-bad p-4 text-ui text-bad">
-              {turnError}
+              {turnError.includes('GUEST_MESSAGE_LIMIT_REACHED') ? (
+                <div className="space-y-3 text-ink">
+                  <p>{GUEST_MESSAGE_LIMIT_COPY}</p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Link
+                      href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                      className="btn-primary"
+                    >
+                      Create a free account
+                    </Link>
+                    <Link
+                      href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                      className="btn-quiet"
+                    >
+                      Sign in
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                turnError
+              )}
             </div>
           )}
 
@@ -2738,7 +3058,7 @@ export function ProductionLessonWorkspace({
       </div>
 
       {/* Per-Step Suggested Questions + "Show me another way" + Composer (or Guest Free-Account Prompt after 5 messages) */}
-      <div className="shrink-0 border-t border-line bg-canvas px-4 py-3">
+      <div className="shrink-0 border-t border-line bg-surface-pane px-4 py-2.5">
         {guestTutorLimitReached ? (
           <div
             role="status"
@@ -2746,11 +3066,11 @@ export function ProductionLessonWorkspace({
             className="panel space-y-3 border-line p-4 text-ui"
           >
             <p className="font-medium text-ink">
-              You&apos;ve used your {guestMessageLimit} free Tutor messages.
+              You&apos;ve used all free guest Tutor messages for this lesson.
             </p>
             <p className="text-note text-ink-muted">
-              Create a free account to keep asking the Tutor and save your progress. You can still
-              finish this lesson, its activities, and the quiz right here.
+              Sign in or create a free account to keep asking the Tutor and save your progress. You
+              can still finish this lesson, its activities, and the quiz right here.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
@@ -2772,37 +3092,47 @@ export function ProductionLessonWorkspace({
         ) : (
           <>
             {lessonView === 'step' && (
-              <div className="mb-3 flex flex-wrap items-center gap-2">
+              <div className="mb-3">
                 {stepStarters.length > 0 && (
-                  <div
-                    aria-label="Suggested questions"
-                    data-testid="tutor-starters"
-                    className="inline-flex flex-wrap gap-2"
-                  >
-                    {stepStarters.map((prompt, idx) => (
-                      <button
-                        key={`${currentBeat?.beatId ?? currentBeatIndex}-${idx}`}
-                        type="button"
-                        disabled={Boolean(assessmentLock) || tutorBusy}
-                        onClick={() => handleSendMessage(prompt)}
-                        data-testid={`tutor-starter-${idx}`}
-                        className="rounded-2xl border border-line bg-surface px-3 py-1.5 text-left text-note text-ink-muted hover:border-ink-faint hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {prompt}
-                      </button>
-                    ))}
+                  <div>
+                    <p className="mb-1.5 text-note text-ink-faint">Try asking</p>
+                    <div
+                      aria-label="Suggested questions"
+                      data-testid="tutor-starters"
+                      className="flex flex-col gap-1.5"
+                    >
+                      {stepStarters.map((prompt, idx) => (
+                        <button
+                          key={`${currentBeat?.beatId ?? currentBeatIndex}-${idx}`}
+                          type="button"
+                          disabled={Boolean(assessmentLock) || tutorBusy}
+                          onClick={() => handleSendMessage(prompt)}
+                          data-testid={`tutor-starter-${idx}`}
+                          className="group flex w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-left text-ui font-medium text-ink/90 transition-colors hover:border-accent/50 hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <span className="min-w-0 flex-1 break-words">{prompt}</span>
+                          <ArrowUpRight
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-ink-faint transition-colors group-hover:text-accent"
+                          />
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  disabled={Boolean(assessmentLock) || tutorBusy || !sessionId}
-                  onClick={handleShowAnotherWay}
-                  data-testid="show-another-way-button"
-                  className="rounded-2xl border border-line bg-surface px-3 py-1.5 text-left text-note text-ink-muted hover:border-ink-faint hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Show me another way
-                </button>
+                <div className={stepStarters.length > 0 ? 'mt-2.5 border-t border-line/70 pt-2.5' : ''}>
+                  <button
+                    type="button"
+                    disabled={Boolean(assessmentLock) || tutorBusy || !sessionId}
+                    onClick={handleShowAnotherWay}
+                    data-testid="show-another-way-button"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-accent/30 bg-accent/[0.06] px-3.5 py-2.5 text-ui font-medium text-accent transition-colors hover:border-accent/55 hover:bg-accent/[0.12] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Layers aria-hidden="true" className="size-4 shrink-0 text-accent/90" />
+                    <span>Show me another way</span>
+                  </button>
+                </div>
               </div>
             )}
 
@@ -2812,7 +3142,7 @@ export function ProductionLessonWorkspace({
                 handleSendMessage();
               }}
             >
-              <div className="flex items-end gap-2 rounded-3xl border border-line bg-surface p-1.5 focus-within:border-ink-faint">
+              <div className="flex items-end gap-2 rounded-3xl border border-[#5e6b84] bg-canvas p-1.5 transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-accent">
                 <label htmlFor="lesson-tutor-composer" className="sr-only">
                   Ask about this step
                 </label>
@@ -2829,8 +3159,12 @@ export function ProductionLessonWorkspace({
                       handleSendMessage();
                     }
                   }}
-                  placeholder="Ask about this step"
-                  className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-[16px] leading-normal text-ink outline-none lg:text-ui placeholder:text-ink-faint"
+                  placeholder={
+                    assessmentLock
+                      ? 'Tutor paused until your active test ends'
+                      : 'Ask about this step'
+                  }
+                  className="max-h-32 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-3 py-2 text-[16px] leading-normal text-ink outline-none lg:text-ui placeholder:text-ink-faint"
                 />
                 {tutorBusy ? (
                   <button
@@ -2844,8 +3178,12 @@ export function ProductionLessonWorkspace({
                 ) : (
                   <button
                     type="submit"
-                    disabled={!composerInput.trim() || !sessionId || Boolean(assessmentLock)}
-                    className="btn-secondary"
+                    disabled={!canSendTutorMessage}
+                    className={
+                      canSendTutorMessage
+                        ? 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-accent px-5 py-2 text-ui leading-tight font-semibold text-canvas transition-colors hover:bg-accent-hover sm:min-h-10'
+                        : 'btn-secondary'
+                    }
                     data-testid="tutor-send-button"
                   >
                     Send
@@ -2866,11 +3204,11 @@ export function ProductionLessonWorkspace({
           {guestMode ? (
             <header
               data-testid="guest-lesson-header"
-              className="sticky top-0 z-30 h-14 border-b border-line bg-canvas"
+              className="sticky top-0 z-30 h-12 border-b border-line bg-canvas/95 backdrop-blur-sm sm:h-[3.25rem]"
             >
               <div className="page flex h-full items-center gap-3 sm:gap-6">
                 <Logo />
-                <div className="ml-auto flex items-center gap-3 sm:gap-4">
+                <div className="ml-auto flex items-center gap-2.5 sm:gap-4">
                   <Link
                     href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
                     className="btn-quiet whitespace-nowrap"
@@ -2880,7 +3218,7 @@ export function ProductionLessonWorkspace({
                   <Link
                     href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
                     data-testid="guest-header-signup-link"
-                    className="btn-secondary px-3 text-note whitespace-nowrap sm:px-4 sm:text-ui"
+                    className="btn-secondary !min-h-9 px-3 text-note whitespace-nowrap sm:!min-h-9 sm:px-4 sm:text-ui"
                   >
                     Create a free account
                   </Link>
@@ -2933,7 +3271,11 @@ export function ProductionLessonWorkspace({
           {liveAnnouncement}
         </div>
 
-        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="relative flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
+        >
           {loading ? (
             <div className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8">
               <p role="status" className="text-ui text-ink-muted">
@@ -3002,7 +3344,7 @@ export function ProductionLessonWorkspace({
                     aria-modal="true"
                     aria-label="Tutor"
                     data-testid="tutor-sheet"
-                    className="flex h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line bg-canvas"
+                    className="flex h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line bg-surface-pane"
                   >
                     {tutorInner}
                   </div>

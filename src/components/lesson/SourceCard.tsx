@@ -1,5 +1,6 @@
 'use client';
 
+import { BookOpen, ExternalLink } from 'lucide-react';
 import type { CitationRecord } from '@/lib/contracts';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 
@@ -21,16 +22,22 @@ export function SourceCard({ citation }: { citation: CitationRecord | undefined 
       aria-labelledby="source-card-title"
       className="source-card"
     >
-      <div className="flex items-start justify-between gap-3">
-        <p id="source-card-title" className="font-medium text-ink">
+      <div className="border-b border-line pb-2.5">
+        <p className="inline-flex items-center gap-1.5 text-note font-medium text-accent">
+          <BookOpen aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          <span>Verified source</span>
+        </p>
+        <p id="source-card-title" className="mt-1 font-semibold text-ink">
           {citation ? citation.docTitle : 'Source not available'}
         </p>
+        {citation && (
+          <p className="mt-0.5 text-note text-ink-faint">{citation.headingPath}</p>
+        )}
       </div>
       {citation && (
         <>
-          <p className="mt-1 text-note text-ink-faint">{citation.headingPath}</p>
           <p
-            className="mt-3 max-h-56 overflow-y-auto text-ink-muted whitespace-pre-wrap break-words"
+            className="mt-3 max-h-56 overflow-y-auto rounded-r-md border-l-2 border-accent/40 bg-surface/70 py-2 pr-2.5 pl-3 text-ui leading-relaxed text-ink-muted whitespace-pre-wrap break-words"
             tabIndex={0}
             data-testid="source-card-excerpt"
           >
@@ -38,7 +45,7 @@ export function SourceCard({ citation }: { citation: CitationRecord | undefined 
           </p>
           {verifiedUrl && (
             <p
-              className="mt-2 truncate text-note text-ink-faint"
+              className="mt-2.5 truncate text-note text-ink-faint"
               data-testid="source-card-url"
             >
               {verifiedUrl}
@@ -46,15 +53,16 @@ export function SourceCard({ citation }: { citation: CitationRecord | undefined 
           )}
         </>
       )}
-      <div className="mt-3 flex items-center justify-between gap-5">
+      <div className="mt-3 flex items-center justify-between gap-5 border-t border-line pt-2.5">
         {verifiedUrl ? (
           <a
             href={verifiedUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-accent underline underline-offset-4 hover:text-accent-hover"
+            className="inline-flex items-center gap-1.5 font-medium text-accent underline decoration-accent/50 underline-offset-4 transition-colors hover:text-accent-hover hover:decoration-accent"
           >
-            Read official docs
+            <span>Read official docs</span>
+            <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
           </a>
         ) : (
           <span className="text-note text-ink-faint">Unverified URL withheld</span>

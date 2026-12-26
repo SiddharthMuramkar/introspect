@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ExternalLink, Flag, MessageSquare } from 'lucide-react';
+import { ChevronDown, ExternalLink, Flag, MessageSquare } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
@@ -11,7 +11,13 @@ import type {
   ResultsFilterTab,
   ResultsItemDTO,
 } from '@/lib/assessments/types';
-import { formatExamDomainWeight, formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import {
+  formatExamDomainWeight,
+  formatExamObjectiveLabel,
+  formatMockExamName,
+  getExamDomainPlainLine,
+  sanitizeHumanTitle,
+} from '@/lib/course/learner-copy';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
@@ -28,6 +34,10 @@ export interface MockExamResultsViewProps {
   renderItemActions?: (item: ResultsItemDTO) => React.ReactNode;
 }
 
+const RESULTS_LARGE_LIST_THRESHOLD = 10;
+const RESULTS_PAGE_SIZE = 15;
+const DEFAULT_EXPANDED_ON_LARGE = 3;
+
 function formatElapsedTime(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(safe / 3600);
@@ -42,13 +52,17 @@ function formatElapsedTime(totalSeconds: number): string {
 function formatTimestamp(iso: string | null): string {
   if (!iso) return 'Just now';
   try {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso;
     return new Intl.DateTimeFormat('en-US', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
-    }).format(new Date(iso));
+      timeZone: 'UTC',
+      timeZoneName: 'short',
+    }).format(date);
   } catch {
     return iso;
   }
@@ -56,9 +70,323 @@ function formatTimestamp(iso: string | null): string {
 
 function getAccuracyTextClass(pct: number): string {
   if (pct >= 80) return 'text-ok';
-  if (pct >= 65) return 'text-warn';
+  if (pct >= 65) return 'text-accent';
   return 'text-bad';
 }
+
+function getAccuracyBarClass(pct: number): string {
+  if (pct >= 80) return 'bg-ok';
+  if (pct >= 65) return 'bg-accent';
+  return 'bg-bad';
+}
+
+function getBelowThresholdRowClass(pct: number): string {
+  return pct < 65
+    ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
+    : 'border-accent/35 border-l-2 border-l-accent bg-surface';
+}
+
+function getBelowThresholdTagClass(pct: number): string {
+  return pct < 65
+    ? 'border-bad/45 bg-bad/[0.08] text-bad'
+    : 'border-accent/40 bg-accent/[0.08] text-accent';
+}
+
+function getDomainStatusMeta(pct: number): { label: string; badgeClass: string } {
+  if (pct >= 80) {
+    return {
+      label: 'Strong',
+      badgeClass: 'border-ok/45 bg-ok/10 text-ok',
+    };
+  }
+  if (pct >= 65) {
+    return {
+      label: 'Almost there',
+      badgeClass: 'border-accent/45 bg-accent/10 text-accent',
+    };
+  }
+  return {
+    label: 'Needs review',
+    badgeClass: 'border-bad/45 bg-bad/10 text-bad',
+  };
+}
+
+interface MockQuestionReviewCardProps {
+  item: ResultsItemDTO;
+  scenarioId: string | null;
+  scenarioNumber: number | null;
+  debriefUrl: string;
+  renderItemActions?: (item: ResultsItemDTO) => React.ReactNode;
+  collapsible: boolean;
+  isExpanded: boolean;
+  onToggleExpand: (itemPosition: number, currentlyExpanded: boolean) => void;
+}
+
+function MockQuestionReviewCardImpl({
+  item,
+  scenarioId,
+  scenarioNumber,
+  debriefUrl,
+  renderItemActions,
+  collapsible,
+  isExpanded,
+  onToggleExpand,
+}: MockQuestionReviewCardProps) {
+  const verifiedRefs = useMemo(
+    () => item.sourceRefs.filter((ref) => isAllowedOfficialUrl(ref.url)),
+    [item.sourceRefs]
+  );
+  const statusLabel = item.isCorrect
+    ? 'Correct'
+    : item.isUnanswered
+      ? 'Unanswered'
+      : 'Missed';
+  const statusBadgeClass = item.isCorrect
+    ? 'border-ok/45 bg-ok/10 text-ok'
+    : item.isUnanswered
+      ? 'border-warn/45 bg-warn/10 text-warn'
+      : 'border-bad/45 bg-bad/10 text-bad';
+  const pickTextClass = item.isCorrect
+    ? 'font-semibold text-ok'
+    : item.isUnanswered
+      ? 'font-semibold text-warn'
+      : 'font-semibold text-bad';
+  const showBody = !collapsible || isExpanded;
+
+  return (
+    <li
+      data-testid={`results-item-${item.itemPosition}`}
+      data-scenario-id={scenarioId ?? ''}
+      data-result={
+        item.isCorrect ? 'correct' : item.isUnanswered ? 'unanswered' : 'incorrect'
+      }
+      className={collapsible ? 'panel overflow-hidden' : 'panel p-5 sm:p-6'}
+    >
+      {collapsible ? (
+        <button
+          type="button"
+          aria-expanded={isExpanded}
+          aria-controls={`results-item-body-${item.itemPosition}`}
+          data-testid={`results-item-toggle-${item.itemPosition}`}
+          onClick={() => onToggleExpand(item.itemPosition, isExpanded)}
+          className="flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors hover:bg-raised/60 sm:px-6"
+        >
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-note">
+              <span className="font-semibold text-ink tabular-nums">
+                Question {item.itemPosition + 1}
+              </span>
+              {scenarioNumber !== null && (
+                <>
+                  <span className="text-ink-faint">·</span>
+                  <span className="text-ink-muted">Scenario {scenarioNumber}</span>
+                </>
+              )}
+              <span className="text-ink-faint">·</span>
+              <span className="text-accent">
+                {formatExamObjectiveLabel(item.primaryTaskStatementId)}
+              </span>
+              {item.flagged && (
+                <span className="tag gap-1 border-warn/45 bg-warn/10 text-warn">
+                  <Flag aria-hidden="true" className="size-3" />
+                  Flagged
+                </span>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <span className={`tag ${statusBadgeClass}`}>{statusLabel}</span>
+              <ChevronDown
+                aria-hidden="true"
+                className={`size-4 text-ink-faint transition-transform ${
+                  isExpanded ? 'rotate-180' : ''
+                }`}
+              />
+            </div>
+          </div>
+
+          <p
+            data-testid={`results-item-pick-summary-${item.itemPosition}`}
+            className="text-note text-ink-muted"
+          >
+            Your pick:{' '}
+            <span className={pickTextClass}>
+              {item.selectedDisplayLetter ?? 'Unanswered'}
+            </span>{' '}
+            · Correct answer:{' '}
+            <span className="font-semibold text-ok">{item.correctDisplayLetter}</span>
+          </p>
+        </button>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+          <div className="flex flex-wrap items-center gap-2 text-note">
+            <span className="font-semibold text-ink tabular-nums">
+              Question {item.itemPosition + 1}
+            </span>
+            {scenarioNumber !== null && (
+              <>
+                <span className="text-ink-faint">·</span>
+                <span className="text-ink-muted">Scenario {scenarioNumber}</span>
+              </>
+            )}
+            <span className="text-ink-faint">·</span>
+            <span className="text-accent">
+              {formatExamObjectiveLabel(item.primaryTaskStatementId)}
+            </span>
+            {item.flagged && (
+              <span className="tag gap-1 border-warn/45 bg-warn/10 text-warn">
+                <Flag aria-hidden="true" className="size-3" />
+                Flagged
+              </span>
+            )}
+          </div>
+
+          <span className={`tag ${statusBadgeClass}`}>{statusLabel}</span>
+        </div>
+      )}
+
+      {showBody && (
+        <div
+          id={`results-item-body-${item.itemPosition}`}
+          className={collapsible ? 'border-t border-line px-5 pb-5 pt-4 sm:px-6 sm:pb-6' : ''}
+        >
+          <div className={collapsible ? 'text-body text-ink' : 'mt-4 text-body text-ink'}>
+            <PlainMarkdown text={item.stemMarkdown} />
+          </div>
+
+          {!collapsible && (
+            <p
+              data-testid={`results-item-pick-summary-${item.itemPosition}`}
+              className="mt-4 text-ui text-ink-muted"
+            >
+              Your answer:{' '}
+              <span className={pickTextClass}>
+                {item.selectedDisplayLetter ?? 'Unanswered (graded incorrect)'}
+              </span>{' '}
+              · Correct answer:{' '}
+              <span className="font-semibold text-ok">{item.correctDisplayLetter}</span>
+            </p>
+          )}
+
+          <ul className="mt-4 space-y-3">
+            {item.options.map((opt) => {
+              const borderClass = opt.isCorrect
+                ? 'border-ok/50 bg-ok/[0.06]'
+                : opt.isSelected
+                  ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
+                  : 'border-line bg-canvas';
+
+              return (
+                <li
+                  key={opt.optionId}
+                  data-testid={`results-option-${item.itemPosition}-${opt.displayLetter}`}
+                  data-is-correct={opt.isCorrect ? 'true' : 'false'}
+                  data-is-selected={opt.isSelected ? 'true' : 'false'}
+                  className={`rounded-lg border p-3.5 ${borderClass}`}
+                >
+                  <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                    <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
+                      <span className="text-ui font-semibold text-accent">
+                        {opt.displayLetter}.
+                      </span>
+                      <div className="min-w-0 flex-1 text-ui text-ink">
+                        <PlainMarkdown text={opt.textMarkdown} />
+                      </div>
+                    </div>
+
+                    {(opt.isSelected || opt.isCorrect) && (
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-note">
+                        {opt.isSelected && (
+                          <span
+                            className={`tag ${
+                              opt.isCorrect
+                                ? 'border-ok/45 bg-ok/10 text-ok'
+                                : 'border-bad/45 bg-bad/10 text-bad'
+                            }`}
+                          >
+                            Your pick
+                          </span>
+                        )}
+                        {opt.isCorrect && (
+                          <span className="tag border-ok/45 bg-ok/10 text-ok">
+                            Correct answer
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {opt.rationale && (
+                    <div
+                      data-testid={`option-rationale-${item.itemPosition}-${opt.displayLetter}`}
+                      className="mt-2.5 border-t border-line pt-2.5 text-ui text-ink-muted"
+                    >
+                      <p className="text-note font-medium text-ink-faint">Rationale</p>
+                      <PlainMarkdown text={opt.rationale} className="mt-1" />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+
+          {item.explanationSummary && (
+            <div className="mt-4 rounded-lg border border-line bg-raised p-4">
+              <p className="text-note font-medium text-ink-faint">Summary</p>
+              <div className="mt-1.5 text-ui text-ink">
+                <PlainMarkdown text={item.explanationSummary} />
+              </div>
+            </div>
+          )}
+
+          {verifiedRefs.length > 0 && (
+            <div
+              data-testid={`results-item-sources-${item.itemPosition}`}
+              className="mt-4 border-t border-line pt-3.5"
+            >
+              <p className="text-note text-ink-faint">
+                Verified official documentation
+              </p>
+              <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+                {verifiedRefs.map((ref) => (
+                  <li key={ref.url}>
+                    <a
+                      href={ref.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid={`results-source-link-${item.itemPosition}`}
+                      className="inline-flex items-center gap-1.5 text-note font-medium text-accent underline underline-offset-4 hover:text-accent-hover break-all"
+                    >
+                      <span>{ref.label}</span>
+                      <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="mt-4 border-t border-line pt-3.5">
+            {renderItemActions ? (
+              renderItemActions(item)
+            ) : (
+              <Link
+                href={`${debriefUrl}?focusItem=${item.itemPosition}`}
+                data-testid={`ask-tutor-debrief-${item.itemPosition}`}
+                className={item.isCorrect ? 'btn-quiet gap-2' : 'btn-secondary gap-2'}
+              >
+                <MessageSquare aria-hidden="true" className="size-4 shrink-0" />
+                <span>Go over this with the Tutor</span>
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+const MockQuestionReviewCard = React.memo(MockQuestionReviewCardImpl);
 
 /**
  * Deterministic $0 Mock Exam Results view.
@@ -74,8 +402,46 @@ export function MockExamResultsView({
 }: MockExamResultsViewProps) {
   const [activeFilter, setActiveFilter] = useState<ResultsFilterTab>(results.defaultFilter);
   const [selectedScenarioId, setSelectedScenarioId] = useState<string>('all');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [showAllItems, setShowAllItems] = useState<boolean>(false);
+  const [bulkExpandMode, setBulkExpandMode] = useState<'default' | 'expanded' | 'collapsed'>(
+    'default'
+  );
+  const [expandOverrides, setExpandOverrides] = useState<Record<number, boolean>>({});
   const [hasExistingDebrief, setHasExistingDebrief] = useState<boolean>(
     initialHasExistingDebrief ?? false
+  );
+
+  const handleSelectScenario = useCallback((scenarioId: string) => {
+    setSelectedScenarioId(scenarioId);
+    setCurrentPage(1);
+    setShowAllItems(false);
+    setBulkExpandMode('default');
+    setExpandOverrides({});
+  }, []);
+
+  const handleSelectFilter = useCallback((filter: ResultsFilterTab) => {
+    setActiveFilter(filter);
+    setCurrentPage(1);
+    setShowAllItems(false);
+    setBulkExpandMode('default');
+    setExpandOverrides({});
+  }, []);
+
+  const handlePageChange = useCallback((nextPage: number) => {
+    setCurrentPage(nextPage);
+    setBulkExpandMode('default');
+    setExpandOverrides({});
+  }, []);
+
+  const handleToggleItemExpand = useCallback(
+    (itemPosition: number, currentlyExpanded: boolean) => {
+      setExpandOverrides((prev) => ({
+        ...prev,
+        [itemPosition]: !currentlyExpanded,
+      }));
+    },
+    []
   );
 
   // Lightweight read-only $0 check to update CTA label ("Resume Debrief") when a Debrief exists
@@ -144,11 +510,66 @@ export function MockExamResultsView({
     return scenarioScopedItems;
   }, [activeFilter, scenarioScopedItems]);
 
+  const isLargeList = visibleItems.length > RESULTS_LARGE_LIST_THRESHOLD;
+  const totalPages = isLargeList
+    ? Math.max(1, Math.ceil(visibleItems.length / RESULTS_PAGE_SIZE))
+    : 1;
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStartIndex =
+    !isLargeList || showAllItems ? 0 : (safePage - 1) * RESULTS_PAGE_SIZE;
+  const displayedItems = useMemo(() => {
+    if (!isLargeList || showAllItems) return visibleItems;
+    return visibleItems.slice(pageStartIndex, pageStartIndex + RESULTS_PAGE_SIZE);
+  }, [isLargeList, showAllItems, visibleItems, pageStartIndex]);
+
+  const allDisplayedExpanded = useMemo(() => {
+    if (!isLargeList) return true;
+    return displayedItems.every((item, idx) => {
+      if (Object.prototype.hasOwnProperty.call(expandOverrides, item.itemPosition)) {
+        return expandOverrides[item.itemPosition];
+      }
+      if (bulkExpandMode === 'expanded') return true;
+      if (bulkExpandMode === 'collapsed') return false;
+      return idx < DEFAULT_EXPANDED_ON_LARGE;
+    });
+  }, [displayedItems, isLargeList, expandOverrides, bulkExpandMode]);
+
+  const debriefCtaLabel = hasExistingDebrief
+    ? 'Continue going over mistakes'
+    : 'Go over your mistakes';
+  const prioritizeDebrief = results.missedCount > 0 && !debriefActionSlot;
+  const primaryAction = prioritizeDebrief
+    ? {
+        href: results.debriefUrl,
+        testId: 'results-open-debrief-cta',
+        label: debriefCtaLabel,
+      }
+    : {
+        href: '/course',
+        testId: 'results-course-home-link',
+        label: 'Back to course',
+      };
+
   const isExpiredAutoSubmit =
     mockMeta.autoSubmittedOnExpiry || results.status === 'expired';
+  const breadcrumbMockTitle =
+    sanitizeHumanTitle(results.title, '', { forbiddenIds: [results.formId] }) ||
+    formatMockExamName({ formId: results.formId, rawTitle: results.title });
+  const belowThresholdObjectiveCount = useMemo(
+    () => results.taskStatementBreakdown.filter((row) => row.belowThreshold).length,
+    [results.taskStatementBreakdown]
+  );
+  const hasBadBelowThresholdObjective = useMemo(
+    () => results.taskStatementBreakdown.some((row) => row.belowThreshold && row.accuracyPct < 65),
+    [results.taskStatementBreakdown]
+  );
+  const hasBadRaisedFlag = useMemo(
+    () => mockMeta.reviewSuggestionsRaised.some((ev) => ev.accuracyPct < 65),
+    [mockMeta.reviewSuggestionsRaised]
+  );
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink">
+    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <TopNav learnerEmail={learnerEmail} />
 
       <main
@@ -159,7 +580,7 @@ export function MockExamResultsView({
         data-auto-submitted={isExpiredAutoSubmit ? 'true' : 'false'}
         data-debrief-url={results.debriefUrl}
         data-default-filter={results.defaultFilter}
-        className="page py-10 sm:py-14 focus:outline-none"
+        className="page flex-1 py-10 sm:py-14 focus:outline-none"
       >
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
@@ -180,7 +601,7 @@ export function MockExamResultsView({
                 href={results.returnUrl}
                 className="hover:text-ink hover:underline underline-offset-4"
               >
-                {results.title}
+                {breadcrumbMockTitle}
               </Link>
             </li>
             <li aria-hidden="true">/</li>
@@ -234,7 +655,7 @@ export function MockExamResultsView({
             <div
               role="status"
               data-testid="mock-results-expiry-notice"
-              className="panel mt-6 border-warn p-5"
+              className="panel mt-6 border-warn/50 bg-warn/[0.04] p-5"
             >
               <p className="text-ui font-medium text-warn">
                 Auto-submitted when the 120-minute timer expired
@@ -249,13 +670,15 @@ export function MockExamResultsView({
 
           <dl
             data-testid="results-score-summary"
-            className="panel mt-8 grid grid-cols-2 gap-5 p-5 sm:grid-cols-4"
+            className={`panel mt-8 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-3 sm:p-6 lg:grid-cols-12 lg:items-center ${
+              results.accuracyPct < 65 ? 'border-bad/40 border-l-2 border-l-bad' : ''
+            }`}
           >
-            <div>
+            <div className="col-span-2 border-b border-line pb-4 sm:col-span-3 lg:col-span-3 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
               <dt className="text-note text-ink-faint">Overall score</dt>
               <dd
                 data-testid="results-accuracy-pct"
-                className={`mt-1 text-lead font-semibold tabular-nums ${getAccuracyTextClass(
+                className={`mt-1.5 font-display text-display leading-none tabular-nums ${getAccuracyTextClass(
                   results.accuracyPct
                 )}`}
               >
@@ -263,13 +686,13 @@ export function MockExamResultsView({
               </dd>
               <p
                 data-testid="results-correct-summary"
-                className="mt-0.5 text-note text-ink-muted tabular-nums"
+                className="mt-1.5 text-note text-ink-muted tabular-nums"
               >
                 {results.correctCount} / {results.totalItems} correct
               </p>
             </div>
 
-            <div>
+            <div className="lg:col-span-3">
               <dt className="text-note text-ink-faint">Elapsed time</dt>
               <dd
                 data-testid="results-elapsed-time"
@@ -280,7 +703,7 @@ export function MockExamResultsView({
               <p className="mt-0.5 text-note text-ink-faint">120:00 limit</p>
             </div>
 
-            <div>
+            <div className="lg:col-span-3">
               <dt className="text-note text-ink-faint">Answered</dt>
               <dd
                 data-testid="results-answered-summary"
@@ -300,7 +723,7 @@ export function MockExamResultsView({
               )}
             </div>
 
-            <div>
+            <div className="col-span-2 border-t border-line pt-4 sm:col-span-1 sm:border-t-0 sm:pt-0 lg:col-span-3">
               <dt className="text-note text-ink-faint">Topic tests</dt>
               <dd className="mt-1 text-lead font-medium text-ink">Separate</dd>
               <p className="mt-0.5 text-note text-ink-faint">Topic progress unchanged</p>
@@ -310,21 +733,31 @@ export function MockExamResultsView({
           {/* Actions Bar — strictly ONE .btn-primary */}
           <div className="action-row mt-7">
             <Link
-              href="/course"
-              data-testid="results-course-home-link"
-              className="btn-primary btn-lg"
+              href={primaryAction.href}
+              data-testid={primaryAction.testId}
+              className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
             >
-              Back to course
+              {primaryAction.label}
             </Link>
 
-            {debriefActionSlot ?? (
+            {prioritizeDebrief ? (
               <Link
-                href={results.debriefUrl}
-                data-testid="results-open-debrief-cta"
+                href="/course"
+                data-testid="results-course-home-link"
                 className="btn-secondary max-w-full shrink whitespace-normal text-center"
               >
-                {hasExistingDebrief ? 'Continue going over mistakes' : 'Go over your mistakes'}
+                Back to course
               </Link>
+            ) : (
+              debriefActionSlot ?? (
+                <Link
+                  href={results.debriefUrl}
+                  data-testid="results-open-debrief-cta"
+                  className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                >
+                  {debriefCtaLabel}
+                </Link>
+              )
             )}
 
             <Link
@@ -361,33 +794,66 @@ export function MockExamResultsView({
             </div>
 
             <ul className="mt-5 space-y-2.5">
-              {mockMeta.domainBreakdown.map((row) => (
-                <li
-                  key={row.domainId}
-                  data-testid={`domain-breakdown-${row.domainId}`}
-                  data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                  className={`panel flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 ${
-                    row.belowThreshold ? 'border-warn' : ''
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="text-ui font-medium text-ink break-words">{row.title}</span>
-                      <span className="text-note font-medium text-accent">
-                        {formatExamDomainWeight(row.weightPercent)}
+              {mockMeta.domainBreakdown.map((row) => {
+                const plainLine = getExamDomainPlainLine(row.domainId);
+                const statusMeta = getDomainStatusMeta(row.accuracyPct);
+                const clampedPct = Math.max(0, Math.min(100, row.accuracyPct));
+                const rowToneClass = row.belowThreshold
+                  ? getBelowThresholdRowClass(row.accuracyPct)
+                  : '';
+
+                return (
+                  <li
+                    key={row.domainId}
+                    data-testid={`domain-breakdown-${row.domainId}`}
+                    data-below-threshold={row.belowThreshold ? 'true' : 'false'}
+                    className={`panel flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5 ${rowToneClass}`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="text-ui font-medium text-ink break-words">
+                          {row.title}
+                        </span>
+                        <span className="text-note font-medium text-accent">
+                          {formatExamDomainWeight(row.weightPercent)}
+                        </span>
+                      </div>
+                      {plainLine && (
+                        <p className="mt-0.5 text-note text-ink-faint">{plainLine}</p>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
+                      <div className="flex items-center gap-2.5">
+                        <div
+                          aria-hidden="true"
+                          className="h-1.5 w-20 overflow-hidden rounded-full bg-raised"
+                        >
+                          <div
+                            className={`h-full rounded-full ${getAccuracyBarClass(
+                              row.accuracyPct
+                            )}`}
+                            style={{ width: `${clampedPct}%` }}
+                          />
+                        </div>
+                        <span className="text-ink-muted">
+                          {row.correct} / {row.total}
+                        </span>
+                        <span
+                          className={`min-w-[3.25rem] text-right font-semibold ${getAccuracyTextClass(
+                            row.accuracyPct
+                          )}`}
+                        >
+                          {formatAccuracyPct(row.accuracyPct)}
+                        </span>
+                      </div>
+                      <span className={`tag ${statusMeta.badgeClass}`}>
+                        {statusMeta.label}
                       </span>
                     </div>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
-                    <span className="text-ink">
-                      {row.correct} / {row.total}
-                    </span>
-                    <span className={`font-semibold ${getAccuracyTextClass(row.accuracyPct)}`}>
-                      {formatAccuracyPct(row.accuracyPct)}
-                    </span>
-                  </div>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}
@@ -416,9 +882,17 @@ export function MockExamResultsView({
               {mockMeta.reviewSuggestionsRaised.length > 0 && (
                 <div
                   data-testid="mock-results-raised-flags"
-                  className="panel border-warn p-5"
+                  className={`panel p-5 ${
+                    hasBadRaisedFlag
+                      ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
+                      : 'border-accent/35 border-l-2 border-l-accent bg-surface'
+                  }`}
                 >
-                  <p className="text-ui font-medium text-warn">
+                  <p
+                    className={`text-ui font-medium ${
+                      hasBadRaisedFlag ? 'text-bad' : 'text-accent'
+                    }`}
+                  >
                     Added or refreshed ({mockMeta.reviewSuggestionsRaised.length}{' '}
                     {mockMeta.reviewSuggestionsRaised.length === 1
                       ? 'exam objective'
@@ -442,7 +916,9 @@ export function MockExamResultsView({
                           <p className="text-note text-ink-muted">{ev.topicTitle}</p>
                         </div>
                         <div className="flex shrink-0 items-center gap-4 text-note tabular-nums">
-                          <span className="font-semibold text-warn">
+                          <span
+                            className={`font-semibold ${getAccuracyTextClass(ev.accuracyPct)}`}
+                          >
                             {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
                           </span>
                           <Link
@@ -461,7 +937,7 @@ export function MockExamResultsView({
               {mockMeta.reviewSuggestionsCleared.length > 0 && (
                 <div
                   data-testid="mock-results-cleared-flags"
-                  className="panel border-ok p-5"
+                  className="panel border-ok/45 bg-ok/[0.04] p-5"
                 >
                   <p className="text-ui font-medium text-ok">
                     Cleared ({mockMeta.reviewSuggestionsCleared.length} prior review{' '}
@@ -510,36 +986,69 @@ export function MockExamResultsView({
             data-testid="results-breakdown"
             className="mt-14 border-t border-line pt-10"
           >
-            <h2 id="mock-ts-breakdown-heading" className="text-title text-ink">
-              Breakdown by exam objective
-            </h2>
-            <ul className="mt-4 space-y-2">
-              {results.taskStatementBreakdown.map((row) => (
-                <li
-                  key={row.taskStatementId}
-                  data-testid={`ts-breakdown-${row.taskStatementId}`}
-                  data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                  className={`panel flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 ${
-                    row.belowThreshold ? 'border-warn' : ''
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <span className="text-note font-medium text-accent">
-                      {formatExamObjectiveLabel(row.taskStatementId)}
-                    </span>{' '}
-                    <span className="text-ui text-ink break-words">{row.title}</span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-3 text-note tabular-nums">
-                    <span className="text-ink">
-                      {row.correct} / {row.total}
+            <details className="group panel px-5 py-4">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 select-none">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 id="mock-ts-breakdown-heading" className="text-body font-medium text-ink">
+                    Breakdown by exam objective
+                  </h2>
+                  <span className="tag tabular-nums">
+                    {results.taskStatementBreakdown.length}{' '}
+                    {results.taskStatementBreakdown.length === 1 ? 'objective' : 'objectives'}
+                  </span>
+                  {belowThresholdObjectiveCount > 0 && (
+                    <span
+                      className={`tag tabular-nums ${
+                        hasBadBelowThresholdObjective
+                          ? 'border-bad/45 bg-bad/[0.08] text-bad'
+                          : 'border-accent/40 bg-accent/[0.08] text-accent'
+                      }`}
+                    >
+                      {belowThresholdObjectiveCount} below 80%
                     </span>
-                    <span className={`font-semibold ${getAccuracyTextClass(row.accuracyPct)}`}>
-                      {formatAccuracyPct(row.accuracyPct)}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  )}
+                </div>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                />
+              </summary>
+
+              <ul className="mt-4 space-y-2 border-t border-line pt-4">
+                {results.taskStatementBreakdown.map((row) => (
+                  <li
+                    key={row.taskStatementId}
+                    data-testid={`ts-breakdown-${row.taskStatementId}`}
+                    data-below-threshold={row.belowThreshold ? 'true' : 'false'}
+                    className={`flex flex-col gap-1.5 rounded-lg border px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 ${
+                      row.belowThreshold
+                        ? getBelowThresholdRowClass(row.accuracyPct)
+                        : 'border-line bg-canvas/50'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <span className="text-note font-medium text-accent">
+                        {formatExamObjectiveLabel(row.taskStatementId)}
+                      </span>{' '}
+                      <span className="text-ui text-ink break-words">{row.title}</span>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
+                      <span className="text-ink-muted">
+                        {row.correct} / {row.total}
+                      </span>
+                      <span className={`font-semibold ${getAccuracyTextClass(row.accuracyPct)}`}>
+                        {formatAccuracyPct(row.accuracyPct)}
+                      </span>
+                      {row.belowThreshold && (
+                        <span className={`tag ${getBelowThresholdTagClass(row.accuracyPct)}`}>
+                          Below 80%
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
           </section>
         )}
 
@@ -555,7 +1064,7 @@ export function MockExamResultsView({
             </h2>
             <p className="mt-1 text-note text-ink-faint">
               Filter by Scenario and outcome. All option rationales and official documentation links
-              are frozen to your attempt revision.
+              are from your attempt.
             </p>
           </div>
 
@@ -571,7 +1080,7 @@ export function MockExamResultsView({
                 type="button"
                 aria-pressed={selectedScenarioId === 'all'}
                 data-testid="results-scenario-all"
-                onClick={() => setSelectedScenarioId('all')}
+                onClick={() => handleSelectScenario('all')}
                 className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-note font-medium transition-colors sm:min-h-10 sm:py-1.5 ${
                   selectedScenarioId === 'all'
                     ? 'border-accent bg-raised text-accent'
@@ -590,7 +1099,7 @@ export function MockExamResultsView({
                     type="button"
                     aria-pressed={isSelected}
                     data-testid={`results-scenario-${sc.scenarioId}`}
-                    onClick={() => setSelectedScenarioId(sc.scenarioId)}
+                    onClick={() => handleSelectScenario(sc.scenarioId)}
                     className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-note font-medium tabular-nums transition-colors sm:min-h-10 sm:py-1.5 ${
                       isSelected
                         ? 'border-accent bg-raised text-accent'
@@ -615,7 +1124,7 @@ export function MockExamResultsView({
               type="button"
               aria-pressed={activeFilter === 'missed'}
               data-testid="results-filter-missed"
-              onClick={() => setActiveFilter('missed')}
+              onClick={() => handleSelectFilter('missed')}
               className="tab"
             >
               Missed ({scopedMissedCount})
@@ -624,7 +1133,7 @@ export function MockExamResultsView({
               type="button"
               aria-pressed={activeFilter === 'all'}
               data-testid="results-filter-all"
-              onClick={() => setActiveFilter('all')}
+              onClick={() => handleSelectFilter('all')}
               className="tab"
             >
               All ({scenarioScopedItems.length})
@@ -633,7 +1142,7 @@ export function MockExamResultsView({
               type="button"
               aria-pressed={activeFilter === 'flagged'}
               data-testid="results-filter-flagged"
-              onClick={() => setActiveFilter('flagged')}
+              onClick={() => handleSelectFilter('flagged')}
               className="tab"
             >
               Flagged ({scopedFlaggedCount})
@@ -652,198 +1161,128 @@ export function MockExamResultsView({
                   : 'No questions available in this selection.'}
             </div>
           ) : (
-            <ol className="mt-6 space-y-6">
-              {visibleItems.map((item) => {
-                const verifiedRefs = item.sourceRefs.filter((ref) =>
-                  isAllowedOfficialUrl(ref.url)
-                );
-                const scenarioId = mockMeta.itemScenarioByPosition[item.itemPosition] ?? null;
-                const scenarioInfo = scenarioId ? scenarioLabelById.get(scenarioId) : null;
-                const statusLabel = item.isCorrect
-                  ? 'Correct'
-                  : item.isUnanswered
-                    ? 'Unanswered'
-                    : 'Incorrect';
-                const statusClass = item.isCorrect
-                  ? 'text-ok'
-                  : item.isUnanswered
-                    ? 'text-warn'
-                    : 'text-bad';
+            <>
+              {isLargeList && (
+                <div
+                  data-testid="results-list-controls"
+                  className="mt-5 flex flex-wrap items-center justify-between gap-3 text-note"
+                >
+                  <p className="text-ink-muted tabular-nums">
+                    {showAllItems
+                      ? `Showing all ${visibleItems.length} questions`
+                      : `Showing ${pageStartIndex + 1}–${pageStartIndex + displayedItems.length} of ${visibleItems.length} questions`}
+                  </p>
 
-                return (
-                  <li
-                    key={item.itemPosition}
-                    data-testid={`results-item-${item.itemPosition}`}
-                    data-scenario-id={scenarioId ?? ''}
-                    data-result={
-                      item.isCorrect ? 'correct' : item.isUnanswered ? 'unanswered' : 'incorrect'
-                    }
-                    className="panel p-5 sm:p-6"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-                      <div className="flex flex-wrap items-center gap-2 text-note">
-                        <span className="font-semibold text-ink tabular-nums">
-                          Question {item.itemPosition + 1}
-                        </span>
-                        {scenarioInfo && (
-                          <>
-                            <span className="text-ink-faint">·</span>
-                            <span className="text-ink-muted">
-                              Scenario {scenarioInfo.number}
-                            </span>
-                          </>
-                        )}
-                        <span className="text-ink-faint">·</span>
-                        <span className="text-accent">
-                          {formatExamObjectiveLabel(item.primaryTaskStatementId)}
-                        </span>
-                        {item.flagged && (
-                          <span className="tag gap-1 border-warn text-warn">
-                            <Flag aria-hidden="true" className="size-3" />
-                            Flagged
-                          </span>
-                        )}
-                      </div>
-
-                      <span className={`text-note font-semibold ${statusClass}`}>
-                        {statusLabel}
-                      </span>
-                    </div>
-
-                    <div className="mt-4 text-body text-ink">
-                      <PlainMarkdown text={item.stemMarkdown} />
-                    </div>
-
-                    <p
-                      data-testid={`results-item-pick-summary-${item.itemPosition}`}
-                      className="mt-4 text-ui text-ink-muted"
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="results-toggle-expand-all"
+                      onClick={() => {
+                        setBulkExpandMode(allDisplayedExpanded ? 'collapsed' : 'expanded');
+                        setExpandOverrides({});
+                      }}
+                      className="btn-secondary"
                     >
-                      Your answer:{' '}
-                      <span
-                        className={
-                          item.isCorrect ? 'font-semibold text-ok' : 'font-semibold text-bad'
-                        }
+                      {allDisplayedExpanded ? 'Collapse all' : 'Expand all'}
+                    </button>
+
+                    {visibleItems.length > RESULTS_PAGE_SIZE && (
+                      <button
+                        type="button"
+                        data-testid="results-toggle-show-all"
+                        onClick={() => {
+                          setShowAllItems((prev) => !prev);
+                          setCurrentPage(1);
+                          setBulkExpandMode('default');
+                          setExpandOverrides({});
+                        }}
+                        className="btn-quiet"
                       >
-                        {item.selectedDisplayLetter ?? 'Unanswered (graded incorrect)'}
-                      </span>{' '}
-                      · Correct answer:{' '}
-                      <span className="font-semibold text-ok">{item.correctDisplayLetter}</span>
-                    </p>
-
-                    <ul className="mt-4 space-y-3">
-                      {item.options.map((opt) => {
-                        const borderClass = opt.isCorrect
-                          ? 'border-ok bg-raised'
-                          : opt.isSelected
-                            ? 'border-bad bg-raised'
-                            : 'border-line bg-canvas';
-
-                        return (
-                          <li
-                            key={opt.optionId}
-                            data-testid={`results-option-${item.itemPosition}-${opt.displayLetter}`}
-                            data-is-correct={opt.isCorrect ? 'true' : 'false'}
-                            data-is-selected={opt.isSelected ? 'true' : 'false'}
-                            className={`rounded-lg border p-3.5 ${borderClass}`}
-                          >
-                            <div className="flex flex-wrap items-baseline justify-between gap-2">
-                              <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-                                <span className="text-ui font-semibold text-accent">
-                                  {opt.displayLetter}.
-                                </span>
-                                <div className="min-w-0 flex-1 text-ui text-ink">
-                                  <PlainMarkdown text={opt.textMarkdown} />
-                                </div>
-                              </div>
-
-                              <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-note">
-                                {opt.isSelected && (
-                                  <span
-                                    className={`tag ${
-                                      opt.isCorrect
-                                        ? 'border-ok bg-surface text-ok'
-                                        : 'border-bad bg-surface text-bad'
-                                    }`}
-                                  >
-                                    Your pick
-                                  </span>
-                                )}
-                                {opt.isCorrect && (
-                                  <span className="tag border-ok bg-surface text-ok">
-                                    Correct answer
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-
-                            {opt.rationale && (
-                              <p
-                                data-testid={`option-rationale-${item.itemPosition}-${opt.displayLetter}`}
-                                className="mt-2.5 border-t border-line pt-2 text-ui text-ink-muted break-words"
-                              >
-                                <span className="text-ink-faint">Rationale: </span>
-                                {opt.rationale}
-                              </p>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-
-                    {item.explanationSummary && (
-                      <div className="mt-4 rounded-lg border border-line bg-raised p-4">
-                        <p className="text-note text-ink-muted">Summary</p>
-                        <p className="mt-1 text-ui text-ink break-words">
-                          {item.explanationSummary}
-                        </p>
-                      </div>
+                        {showAllItems ? `Show ${RESULTS_PAGE_SIZE} per page` : 'Show all'}
+                      </button>
                     )}
+                  </div>
+                </div>
+              )}
 
-                    {verifiedRefs.length > 0 && (
-                      <div
-                        data-testid={`results-item-sources-${item.itemPosition}`}
-                        className="mt-4 border-t border-line pt-3.5"
-                      >
-                        <p className="text-note text-ink-faint">
-                          Verified official documentation
-                        </p>
-                        <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
-                          {verifiedRefs.map((ref) => (
-                            <li key={ref.url}>
-                              <a
-                                href={ref.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                data-testid={`results-source-link-${item.itemPosition}`}
-                                className="inline-flex items-center gap-1.5 text-note font-medium text-accent underline underline-offset-4 hover:text-accent-hover break-all"
-                              >
-                                <span>{ref.label}</span>
-                                <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
+              <ol className="mt-5 space-y-4">
+                {displayedItems.map((item, idx) => {
+                  const scenarioId = mockMeta.itemScenarioByPosition[item.itemPosition] ?? null;
+                  const scenarioInfo = scenarioId ? scenarioLabelById.get(scenarioId) : null;
+                  const expanded = !isLargeList
+                    ? true
+                    : Object.prototype.hasOwnProperty.call(expandOverrides, item.itemPosition)
+                      ? expandOverrides[item.itemPosition]
+                      : bulkExpandMode === 'expanded'
+                        ? true
+                        : bulkExpandMode === 'collapsed'
+                          ? false
+                          : idx < DEFAULT_EXPANDED_ON_LARGE;
 
-                    <div className="mt-4 border-t border-line pt-3.5">
-                      {renderItemActions ? (
-                        renderItemActions(item)
-                      ) : (
-                        <Link
-                          href={`${results.debriefUrl}?focusItem=${item.itemPosition}`}
-                          data-testid={`ask-tutor-debrief-${item.itemPosition}`}
-                          className="btn-secondary gap-2"
-                        >
-                          <MessageSquare aria-hidden="true" className="size-4 shrink-0" />
-                          <span>Go over this with the Tutor</span>
-                        </Link>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+                  return (
+                    <MockQuestionReviewCard
+                      key={item.itemPosition}
+                      item={item}
+                      scenarioId={scenarioId}
+                      scenarioNumber={scenarioInfo?.number ?? null}
+                      debriefUrl={results.debriefUrl}
+                      renderItemActions={renderItemActions}
+                      collapsible={isLargeList}
+                      isExpanded={expanded}
+                      onToggleExpand={handleToggleItemExpand}
+                    />
+                  );
+                })}
+              </ol>
+
+              {isLargeList && totalPages > 1 && !showAllItems && (
+                <nav
+                  aria-label="Question review pagination"
+                  data-testid="results-pagination"
+                  className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5"
+                >
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      data-testid="results-page-prev"
+                      onClick={() => handlePageChange(Math.max(1, safePage - 1))}
+                      className="btn-secondary"
+                    >
+                      Previous
+                    </button>
+                    <span
+                      data-testid="results-page-indicator"
+                      className="px-2 text-note text-ink-muted tabular-nums"
+                    >
+                      Page {safePage} of {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      data-testid="results-page-next"
+                      onClick={() => handlePageChange(Math.min(totalPages, safePage + 1))}
+                      className="btn-secondary"
+                    >
+                      Next
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="results-pagination-show-all"
+                    onClick={() => {
+                      setShowAllItems(true);
+                      setBulkExpandMode('default');
+                      setExpandOverrides({});
+                    }}
+                    className="btn-quiet"
+                  >
+                    Show all ({visibleItems.length})
+                  </button>
+                </nav>
+              )}
+            </>
           )}
         </section>
       </main>

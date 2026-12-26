@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
-import { ArrowUpRight, BookOpen, Flag, MessageSquare } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Check, Flag, Minus, X } from 'lucide-react';
 import { MockTriagePanel } from '@/components/debrief/MockTriagePanel';
+import { stripScenarioPrefix } from '@/lib/assessments/scenario-labels';
 import type {
   DebriefMockScenarioOverviewDTO,
   DebriefMockSummaryDTO,
@@ -24,6 +25,7 @@ import {
   type MasterySummaryDTO,
 } from '@/lib/mastery/types';
 import {
+  InlineText,
   isRecord,
   resolveStatePath,
   resolveTextProp,
@@ -46,8 +48,30 @@ function formatElapsedShort(totalSeconds: number): string {
 
 function getAccuracyClass(pct: number): string {
   if (pct >= 80) return 'text-ok';
-  if (pct >= 65) return 'text-warn';
+  if (pct >= 65) return 'text-accent';
   return 'text-bad';
+}
+
+function getAccuracyBarClass(pct: number): string {
+  if (pct >= 80) return 'bg-ok';
+  if (pct >= 65) return 'bg-accent';
+  return 'bg-bad';
+}
+
+function getAccuracySurfaceClass(pct: number): string {
+  if (pct >= 80) return 'border-ok/35 bg-ok/[0.06]';
+  if (pct >= 65) return 'border-accent/40 bg-accent/[0.06]';
+  return 'border-bad/40 border-l-2 border-l-bad bg-surface';
+}
+
+function getBelowThresholdTagClass(pct: number): string {
+  return pct < 65
+    ? 'border-bad/45 bg-bad/[0.08] text-bad'
+    : 'border-accent/40 bg-accent/[0.08] text-accent';
+}
+
+function clampPct(pct: number): number {
+  return Math.max(0, Math.min(100, pct));
 }
 
 function getBandClass(band: MasteryBand): string {
@@ -160,6 +184,9 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
       : null;
 
   const [selectedScenarioFilter, setSelectedScenarioFilter] = useState<string>('all');
+  const mockTriageRendersScoreLegend = Boolean(
+    mockSummary && mockSummary.domainBreakdown.length > 0
+  );
 
   const priorityChips = allChips.filter((c) => !c.isCorrect || c.flagged);
   const baseDisplayChips = priorityChips.length > 0 ? priorityChips : allChips;
@@ -193,7 +220,10 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
   };
 
   const handleAskScenarioMisses = (scenario: DebriefMockScenarioOverviewDTO) => {
-    const prompt = `Load my missed questions in Scenario ${scenario.scenarioNumber} (${scenario.scenarioId}: ${scenario.title}) and walk me through the recurring gaps using pinned rationales and official rules.`;
+    const cleanTitle = stripScenarioPrefix(scenario.title);
+    const titleSuffix =
+      cleanTitle && !/^Scenario\s+\d+$/i.test(cleanTitle) ? ` (${cleanTitle})` : '';
+    const prompt = `Walk me through my missed questions in Scenario ${scenario.scenarioNumber}${titleSuffix} and the key rules behind them.`;
     if (callbacks.onAskTutorAboutElement) {
       callbacks.onAskTutorAboutElement(prompt, {
         action: 'ask_scenario_misses',
@@ -247,7 +277,11 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           data-testid="debrief-summary-score"
           className="grid grid-cols-2 gap-3 sm:grid-cols-3"
         >
-          <div className="rounded-lg border border-line bg-raised p-3.5">
+          <div
+            className={`rounded-lg border p-3.5 ${getAccuracySurfaceClass(
+              overallScore.accuracyPct
+            )}`}
+          >
             <dt className="text-note text-ink-faint">Score</dt>
             <dd
               data-testid="debrief-summary-accuracy"
@@ -310,7 +344,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           data-testid="debrief-summary-mastery-delta"
           className="space-y-2.5"
         >
-          <h3 className="text-note font-medium text-ink-muted">Progress update (from topic test)</h3>
+          <h3 className="text-ui font-medium text-ink">Progress update (from topic test)</h3>
           <div className="space-y-2">
             {masteryDelta.topic && (
               <DeltaRow
@@ -338,10 +372,28 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           className="space-y-3 border-t border-line pt-4"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-note font-medium text-ink-muted">
+            <h3 className="text-ui font-medium text-ink">
               Topic &amp; exam objective breakdown
             </h3>
-            <span className="text-note text-ink-faint tabular-nums">Below 80% highlighted</span>
+            {!mockTriageRendersScoreLegend && (
+              <div
+                aria-label="Score band legend"
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 text-note text-ink-faint tabular-nums"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-ok" />
+                  <span>≥ 80% Target</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />
+                  <span>65–79% Almost there</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-bad" />
+                  <span>&lt; 65% Needs review</span>
+                </span>
+              </div>
+            )}
           </div>
 
           {topicBreakdown.length > 0 && (
@@ -354,37 +406,48 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                     data-testid={`debrief-topic-breakdown-${row.topicId}`}
                     data-below-threshold={row.belowThreshold ? 'true' : 'false'}
                     data-highlighted={isHighlighted ? 'true' : 'false'}
-                    className={`flex flex-col gap-1.5 rounded-lg border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between ${
+                    className={`rounded-lg border px-3.5 py-2.5 ${
                       isHighlighted
-                        ? 'border-accent bg-raised'
-                        : row.belowThreshold
-                          ? 'border-warn bg-raised'
-                          : 'border-line bg-canvas'
+                        ? 'border-role-agent/60 bg-role-agent/[0.08]'
+                        : getAccuracySurfaceClass(row.accuracyPct)
                     }`}
                   >
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="text-ui font-medium text-ink break-words">{row.title}</span>
-                      {isHighlighted && (
-                        <span
-                          data-testid={`debrief-topic-highlighted-badge-${row.topicId}`}
-                          className="tag border-accent bg-surface text-accent"
-                        >
-                          Tutor focus
+                    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="text-ui font-medium text-ink break-words">
+                          {row.title}
                         </span>
-                      )}
+                        {isHighlighted && (
+                          <span
+                            data-testid={`debrief-topic-highlighted-badge-${row.topicId}`}
+                            className="tag border-role-agent/50 bg-role-agent/[0.12] text-role-agent"
+                          >
+                            Tutor focus
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
+                        <span className="text-ink">
+                          {row.correct}/{row.total}
+                        </span>
+                        <span className={`font-semibold ${getAccuracyClass(row.accuracyPct)}`}>
+                          {formatAccuracyPct(row.accuracyPct)}
+                        </span>
+                        {row.belowThreshold && (
+                          <span className={`tag ${getBelowThresholdTagClass(row.accuracyPct)}`}>
+                            Below 80%
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
-                      <span className="text-ink">
-                        {row.correct}/{row.total}
-                      </span>
-                      <span className={`font-semibold ${getAccuracyClass(row.accuracyPct)}`}>
-                        {formatAccuracyPct(row.accuracyPct)}
-                      </span>
-                      {row.belowThreshold && (
-                        <span className="tag border-warn bg-surface text-warn">
-                          Below 80%
-                        </span>
-                      )}
+                    <div
+                      aria-hidden="true"
+                      className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-raised"
+                    >
+                      <div
+                        className={`h-full rounded-full ${getAccuracyBarClass(row.accuracyPct)}`}
+                        style={{ width: `${clampPct(row.accuracyPct)}%` }}
+                      />
                     </div>
                   </li>
                 );
@@ -399,28 +462,39 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                   key={row.taskStatementId}
                   data-testid={`debrief-ts-breakdown-${row.taskStatementId}`}
                   data-below-threshold={row.belowThreshold ? 'true' : 'false'}
-                  className={`flex flex-col gap-1.5 rounded-lg border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between ${
-                    row.belowThreshold ? 'border-warn bg-raised' : 'border-line bg-canvas'
-                  }`}
+                  className={`rounded-lg border px-3.5 py-2.5 ${getAccuracySurfaceClass(
+                    row.accuracyPct
+                  )}`}
                 >
-                  <div className="min-w-0">
-                    <span className="text-note font-medium text-accent tabular-nums">
-                      Exam objective {row.taskStatementId}
-                    </span>{' '}
-                    <span className="text-note text-ink break-words">{row.title}</span>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
-                    <span className="text-ink">
-                      {row.correct}/{row.total}
-                    </span>
-                    <span className={`font-semibold ${getAccuracyClass(row.accuracyPct)}`}>
-                      {formatAccuracyPct(row.accuracyPct)}
-                    </span>
-                    {row.belowThreshold && (
-                      <span className="tag border-warn bg-surface text-warn">
-                        Below 80%
+                  <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <span className="text-note font-medium text-accent tabular-nums">
+                        Exam objective {row.taskStatementId}
+                      </span>{' '}
+                      <span className="text-ui text-ink break-words">{row.title}</span>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2.5 text-note tabular-nums">
+                      <span className="text-ink">
+                        {row.correct}/{row.total}
                       </span>
-                    )}
+                      <span className={`font-semibold ${getAccuracyClass(row.accuracyPct)}`}>
+                        {formatAccuracyPct(row.accuracyPct)}
+                      </span>
+                      {row.belowThreshold && (
+                        <span className={`tag ${getBelowThresholdTagClass(row.accuracyPct)}`}>
+                          Below 80%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-raised"
+                  >
+                    <div
+                      className={`h-full rounded-full ${getAccuracyBarClass(row.accuracyPct)}`}
+                      style={{ width: `${clampPct(row.accuracyPct)}%` }}
+                    />
                   </div>
                 </li>
               ))}
@@ -437,22 +511,22 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           className="space-y-3 border-t border-line pt-4"
         >
           <div>
-            <h3 className="text-note font-medium text-ink-muted">
+            <h3 className="text-ui font-medium text-ink">
               {showingAllForPerfect
                 ? 'All questions — pick any item for a closer look or extra practice'
                 : 'Missed & flagged items — jump into Tutor review'}
             </h3>
             <p className="mt-0.5 text-note text-ink-faint">
               {mockSummary
-                ? 'Select any question to focus its pinned revision and Scenario in the Tutor composer (items outside the preloaded cluster load on demand).'
-                : 'Select a chip to focus that pinned question in the Tutor composer.'}
+                ? 'Select any question to focus it and its scenario in the Tutor.'
+                : 'Select a question to focus it in the Tutor.'}
             </p>
           </div>
 
           {mockSummary && mockSummary.scenarioBreakdown.length > 0 && (
             <div
               role="group"
-              aria-label="Filter quick-jump chips by Scenario"
+              aria-label="Filter questions by scenario"
               className="flex flex-wrap gap-1.5"
             >
               <button
@@ -489,18 +563,41 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
             </div>
           )}
 
+          {/* Quick-Jump Item Chip Legend */}
+          <div
+            aria-label="Question status legend"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-note text-ink-muted"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Check aria-hidden="true" className="size-3.5 text-ok" />
+              <span>Correct</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <X aria-hidden="true" className="size-3.5 text-bad" />
+              <span>Missed</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Minus aria-hidden="true" className="size-3.5 text-warn" />
+              <span>Unanswered</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Flag aria-hidden="true" className="size-3 text-warn" />
+              <span>Flagged</span>
+            </span>
+          </div>
+
           {displayChips.length === 0 ? (
             <p className="text-note text-ink-faint">
-              Zero missed or flagged items in this Scenario.
+              No missed or flagged items in this scenario.
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {displayChips.map((chip) => {
                 const statusTone = chip.isCorrect
-                  ? 'border-line bg-canvas text-ink hover:border-ink-faint'
+                  ? 'border-ok/35 bg-ok/[0.09] text-ok hover:border-ok/60'
                   : chip.isUnanswered
-                    ? 'border-warn bg-raised text-ink hover:border-accent'
-                    : 'border-bad bg-raised text-ink hover:border-accent';
+                    ? 'border-warn/45 bg-warn/[0.08] text-ink hover:border-accent'
+                    : 'border-bad/45 bg-bad/[0.08] text-ink hover:border-accent';
 
                 return (
                   <button
@@ -510,7 +607,13 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                     onClick={() => handleJumpToItem(chip)}
                     className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-note transition-colors ${statusTone}`}
                   >
-                    <MessageSquare aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
+                    {chip.isCorrect ? (
+                      <Check aria-hidden="true" className="size-3.5 shrink-0 text-ok" />
+                    ) : chip.isUnanswered ? (
+                      <Minus aria-hidden="true" className="size-3.5 shrink-0 text-warn" />
+                    ) : (
+                      <X aria-hidden="true" className="size-3.5 shrink-0 text-bad" />
+                    )}
                     <span className="font-semibold tabular-nums">
                       Q{chip.questionNumber}
                     </span>
@@ -547,7 +650,7 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
           className="space-y-3 border-t border-line pt-4"
         >
           <div>
-            <h3 className="text-note font-medium text-ink-muted">Recommended lessons</h3>
+            <h3 className="text-ui font-medium text-ink">Recommended lessons</h3>
             <p className="mt-0.5 text-note text-ink-faint">
               Following a lesson keeps this review saved so you can come back anytime.
             </p>
@@ -571,7 +674,9 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-note text-ink-muted">{lesson.reason}</p>
+                    <p className="mt-1 text-note text-ink-muted">
+                      <InlineText text={lesson.reason} />
+                    </p>
                   </div>
                   <ArrowUpRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
                 </Link>

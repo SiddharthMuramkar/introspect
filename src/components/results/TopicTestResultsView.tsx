@@ -11,7 +11,10 @@ import type {
   ResultsFilterTab,
   ResultsItemDTO,
 } from '@/lib/assessments/types';
-import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import {
+  formatExamObjectiveLabel,
+  sanitizeHumanTitle,
+} from '@/lib/course/learner-copy';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import {
   MASTERY_BAND_LABELS,
@@ -46,13 +49,17 @@ export function formatElapsedTime(totalSeconds: number): string {
 function formatTimestamp(iso: string | null): string {
   if (!iso) return 'Just now';
   try {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso;
     return new Intl.DateTimeFormat('en-US', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
-    }).format(new Date(iso));
+      timeZone: 'UTC',
+      timeZoneName: 'short',
+    }).format(date);
   } catch {
     return iso;
   }
@@ -74,8 +81,20 @@ function getBandTextClass(band: MasteryBand): string {
 
 function getAccuracyTextClass(pct: number): string {
   if (pct >= 80) return 'text-ok';
-  if (pct >= 65) return 'text-warn';
+  if (pct >= 65) return 'text-accent';
   return 'text-bad';
+}
+
+function getBelowThresholdRowClass(pct: number): string {
+  return pct < 65
+    ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
+    : 'border-accent/35 border-l-2 border-l-accent bg-surface';
+}
+
+function getBelowThresholdTagClass(pct: number): string {
+  return pct < 65
+    ? 'border-bad/45 bg-bad/[0.08] text-bad'
+    : 'border-accent/40 bg-accent/[0.08] text-accent';
 }
 
 function formatMasterySnapshotInline(snap: MasterySummaryDTO): string {
@@ -170,9 +189,32 @@ export function TopicTestResultsView({
 
   const primaryCtaHref = results.topicUrl ?? results.returnUrl;
   const primaryCtaLabel = results.topicUrl ? 'Back to topic' : 'Retake topic test';
+  const debriefCtaLabel = hasExistingDebrief
+    ? 'Continue going over mistakes'
+    : 'Go over your mistakes';
+  const prioritizeDebrief = results.missedCount > 0 && !debriefActionSlot;
+  const primaryAction = prioritizeDebrief
+    ? {
+        href: results.debriefUrl,
+        testId: 'results-open-debrief-cta',
+        label: debriefCtaLabel,
+      }
+    : {
+        href: primaryCtaHref,
+        testId: 'results-primary-cta',
+        label: primaryCtaLabel,
+      };
+  const sanitizedTopicTitle = sanitizeHumanTitle(results.topicTitle, '', {
+    forbiddenIds: [results.topicId],
+  });
+  const breadcrumbTopicTitle =
+    sanitizedTopicTitle ||
+    sanitizeHumanTitle(results.topicBreakdown[0]?.title, 'Topic', {
+      forbiddenIds: [results.topicId],
+    });
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink">
+    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <TopNav learnerEmail={learnerEmail} />
 
       <main
@@ -181,7 +223,7 @@ export function TopicTestResultsView({
         data-testid="attempt-results-view"
         data-debrief-url={results.debriefUrl}
         data-default-filter={results.defaultFilter}
-        className="page py-10 sm:py-14 focus:outline-none"
+        className="page flex-1 py-10 sm:py-14 focus:outline-none"
       >
         <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
           <ol className="flex flex-wrap items-center gap-2">
@@ -198,7 +240,7 @@ export function TopicTestResultsView({
                     href={results.topicUrl}
                     className="hover:text-ink hover:underline underline-offset-4"
                   >
-                    {results.topicTitle || results.topicId}
+                    {breadcrumbTopicTitle}
                   </Link>
                 </li>
               </>
@@ -238,13 +280,15 @@ export function TopicTestResultsView({
 
           <dl
             data-testid="results-score-summary"
-            className="panel mt-8 grid grid-cols-2 gap-5 p-5 sm:grid-cols-4"
+            className={`panel mt-8 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-3 sm:p-6 lg:grid-cols-12 lg:items-center ${
+              results.accuracyPct < 65 ? 'border-bad/40 border-l-2 border-l-bad' : ''
+            }`}
           >
-            <div>
+            <div className="col-span-2 border-b border-line pb-4 sm:col-span-3 lg:col-span-3 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
               <dt className="text-note text-ink-faint">Overall score</dt>
               <dd
                 data-testid="results-accuracy-pct"
-                className={`mt-1 text-lead font-semibold tabular-nums ${getAccuracyTextClass(
+                className={`mt-1.5 font-display text-display leading-none tabular-nums ${getAccuracyTextClass(
                   results.accuracyPct
                 )}`}
               >
@@ -252,13 +296,13 @@ export function TopicTestResultsView({
               </dd>
               <p
                 data-testid="results-correct-summary"
-                className="mt-0.5 text-note text-ink-muted tabular-nums"
+                className="mt-1.5 text-note text-ink-muted tabular-nums"
               >
                 {results.correctCount} / {results.totalItems} correct
               </p>
             </div>
 
-            <div>
+            <div className="lg:col-span-3">
               <dt className="text-note text-ink-faint">Elapsed time</dt>
               <dd
                 data-testid="results-elapsed-time"
@@ -269,7 +313,7 @@ export function TopicTestResultsView({
               <p className="mt-0.5 text-note text-ink-faint">No time limit</p>
             </div>
 
-            <div>
+            <div className="lg:col-span-3">
               <dt className="text-note text-ink-faint">Answered</dt>
               <dd
                 data-testid="results-answered-summary"
@@ -289,7 +333,7 @@ export function TopicTestResultsView({
               )}
             </div>
 
-            <div>
+            <div className="col-span-2 border-t border-line pt-4 sm:col-span-1 sm:border-t-0 sm:pt-0 lg:col-span-3">
               <dt className="text-note text-ink-faint">Tutor access</dt>
               <dd className="mt-1 text-lead font-medium text-ok">Unlocked</dd>
               <p className="mt-0.5 text-note text-ink-faint">Lessons and Tutor ready</p>
@@ -299,21 +343,31 @@ export function TopicTestResultsView({
           {/* Actions Bar — strictly ONE filled .btn-primary */}
           <div className="action-row mt-7">
             <Link
-              href={primaryCtaHref}
-              data-testid="results-primary-cta"
+              href={primaryAction.href}
+              data-testid={primaryAction.testId}
               className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
             >
-              {primaryCtaLabel}
+              {primaryAction.label}
             </Link>
 
-            {debriefActionSlot ?? (
+            {prioritizeDebrief ? (
               <Link
-                href={results.debriefUrl}
-                data-testid="results-open-debrief-cta"
+                href={primaryCtaHref}
+                data-testid="results-primary-cta"
                 className="btn-secondary max-w-full shrink whitespace-normal text-center"
               >
-                {hasExistingDebrief ? 'Continue going over mistakes' : 'Go over your mistakes'}
+                {primaryCtaLabel}
               </Link>
+            ) : (
+              debriefActionSlot ?? (
+                <Link
+                  href={results.debriefUrl}
+                  data-testid="results-open-debrief-cta"
+                  className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                >
+                  {debriefCtaLabel}
+                </Link>
+              )
             )}
 
             <Link
@@ -395,7 +449,7 @@ export function TopicTestResultsView({
                       data-testid={`topic-breakdown-${row.topicId}`}
                       data-below-threshold={row.belowThreshold ? 'true' : 'false'}
                       className={`panel flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 ${
-                        row.belowThreshold ? 'border-warn' : ''
+                        row.belowThreshold ? getBelowThresholdRowClass(row.accuracyPct) : ''
                       }`}
                     >
                       <div className="min-w-0">
@@ -409,11 +463,11 @@ export function TopicTestResultsView({
                           {formatAccuracyPct(row.accuracyPct)}
                         </span>
                         {row.belowThreshold ? (
-                          <span className="tag border-warn text-warn">
+                          <span className={`tag ${getBelowThresholdTagClass(row.accuracyPct)}`}>
                             Below 80%
                           </span>
                         ) : (
-                          <span className="tag text-ok">
+                          <span className="tag border-ok/40 bg-ok/10 text-ok">
                             On target
                           </span>
                         )}
@@ -434,7 +488,7 @@ export function TopicTestResultsView({
                       data-testid={`ts-breakdown-${row.taskStatementId}`}
                       data-below-threshold={row.belowThreshold ? 'true' : 'false'}
                       className={`panel flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 ${
-                        row.belowThreshold ? 'border-warn' : ''
+                        row.belowThreshold ? getBelowThresholdRowClass(row.accuracyPct) : ''
                       }`}
                     >
                       <div className="min-w-0">
@@ -453,11 +507,11 @@ export function TopicTestResultsView({
                           {formatAccuracyPct(row.accuracyPct)}
                         </span>
                         {row.belowThreshold ? (
-                          <span className="tag border-warn text-warn">
+                          <span className={`tag ${getBelowThresholdTagClass(row.accuracyPct)}`}>
                             Below 80%
                           </span>
                         ) : (
-                          <span className="tag text-ok">
+                          <span className="tag border-ok/40 bg-ok/10 text-ok">
                             On target
                           </span>
                         )}
@@ -569,7 +623,7 @@ export function TopicTestResultsView({
                           {formatExamObjectiveLabel(item.primaryTaskStatementId)}
                         </span>
                         {item.flagged && (
-                          <span className="tag gap-1 border-warn text-warn">
+                          <span className="tag gap-1 border-warn/45 bg-warn/10 text-warn">
                             <Flag aria-hidden="true" className="size-3" />
                             Flagged
                           </span>
@@ -590,7 +644,15 @@ export function TopicTestResultsView({
                       className="mt-4 text-ui text-ink-muted"
                     >
                       Your answer:{' '}
-                      <span className={item.isCorrect ? 'text-ok font-semibold' : 'text-bad font-semibold'}>
+                      <span
+                        className={
+                          item.isCorrect
+                            ? 'font-semibold text-ok'
+                            : item.isUnanswered
+                              ? 'font-semibold text-warn'
+                              : 'font-semibold text-bad'
+                        }
+                      >
                         {item.selectedDisplayLetter ?? 'Unanswered (graded incorrect)'}
                       </span>{' '}
                       · Correct answer:{' '}
@@ -601,9 +663,9 @@ export function TopicTestResultsView({
                     <ul className="mt-4 space-y-3">
                       {item.options.map((opt) => {
                         const borderClass = opt.isCorrect
-                          ? 'border-ok bg-raised'
+                          ? 'border-ok/50 bg-ok/[0.06]'
                           : opt.isSelected
-                            ? 'border-bad bg-raised'
+                            ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
                             : 'border-line bg-canvas';
 
                         return (
@@ -614,7 +676,7 @@ export function TopicTestResultsView({
                             data-is-selected={opt.isSelected ? 'true' : 'false'}
                             className={`rounded-lg border p-3.5 ${borderClass}`}
                           >
-                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                               <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
                                 <span className="text-ui font-semibold text-accent">
                                   {opt.displayLetter}.
@@ -624,34 +686,36 @@ export function TopicTestResultsView({
                                 </div>
                               </div>
 
-                              <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-note">
-                                {opt.isSelected && (
-                                  <span
-                                    className={`tag ${
-                                      opt.isCorrect
-                                        ? 'border-ok bg-surface text-ok'
-                                        : 'border-bad bg-surface text-bad'
-                                    }`}
-                                  >
-                                    Your pick
-                                  </span>
-                                )}
-                                {opt.isCorrect && (
-                                  <span className="tag border-ok bg-surface text-ok">
-                                    Correct answer
-                                  </span>
-                                )}
-                              </div>
+                              {(opt.isSelected || opt.isCorrect) && (
+                                <div className="flex shrink-0 flex-wrap items-center gap-1.5 text-note">
+                                  {opt.isSelected && (
+                                    <span
+                                      className={`tag ${
+                                        opt.isCorrect
+                                          ? 'border-ok/45 bg-ok/10 text-ok'
+                                          : 'border-bad/45 bg-bad/10 text-bad'
+                                      }`}
+                                    >
+                                      Your pick
+                                    </span>
+                                  )}
+                                  {opt.isCorrect && (
+                                    <span className="tag border-ok/45 bg-ok/10 text-ok">
+                                      Correct answer
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </div>
 
                             {opt.rationale && (
-                              <p
+                              <div
                                 data-testid={`option-rationale-${item.itemPosition}-${opt.displayLetter}`}
-                                className="mt-2.5 border-t border-line pt-2 text-ui text-ink-muted break-words"
+                                className="mt-2.5 border-t border-line pt-2.5 text-ui text-ink-muted"
                               >
-                                <span className="text-ink-faint">Rationale: </span>
-                                {opt.rationale}
-                              </p>
+                                <p className="text-note font-medium text-ink-faint">Rationale</p>
+                                <PlainMarkdown text={opt.rationale} className="mt-1" />
+                              </div>
                             )}
                           </li>
                         );
@@ -661,10 +725,10 @@ export function TopicTestResultsView({
                     {/* Explanation Summary */}
                     {item.explanationSummary && (
                       <div className="mt-4 rounded-lg border border-line bg-raised p-4">
-                        <p className="text-note text-ink-faint">Summary</p>
-                        <p className="mt-1 text-ui text-ink break-words">
-                          {item.explanationSummary}
-                        </p>
+                        <p className="text-note font-medium text-ink-faint">Summary</p>
+                        <div className="mt-1.5 text-ui text-ink">
+                          <PlainMarkdown text={item.explanationSummary} />
+                        </div>
                       </div>
                     )}
 
@@ -703,7 +767,7 @@ export function TopicTestResultsView({
                         <Link
                           href={`${results.debriefUrl}?focusItem=${item.itemPosition}`}
                           data-testid={`ask-tutor-debrief-${item.itemPosition}`}
-                          className="btn-secondary gap-2"
+                          className={item.isCorrect ? 'btn-quiet gap-2' : 'btn-secondary gap-2'}
                         >
                           <MessageSquare aria-hidden="true" className="size-4 shrink-0" />
                           <span>Go over this with the Tutor</span>

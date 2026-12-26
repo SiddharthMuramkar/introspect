@@ -57,7 +57,11 @@ export default async function AttemptDebriefPage(props: {
       return (
         <div className="min-h-dvh bg-canvas text-ink">
           <TopNav learnerEmail={learner.email} />
-          <main className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-3xl px-5 py-12 outline-none sm:px-8 sm:py-16"
+          >
             <p className="text-note text-ink-faint">Abandoned attempt</p>
             <h1 className="mt-3 font-display text-display text-ink">No review available</h1>
             <p className="mt-4 text-lead text-ink-muted">

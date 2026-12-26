@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
+import { Sparkles } from 'lucide-react';
 import { SOURCE_CARD_ID } from '@/components/lesson/SourceCard';
 import type {
   CitationRecord,
@@ -9,6 +10,7 @@ import type {
   SimulationConfigDraft,
   WidgetActionEvent,
 } from '@/lib/contracts';
+import { tokenizeInline, type InlineToken } from '@/lib/text/inline-tokens';
 
 export interface WidgetCallbacksValue {
   onDraftChange: (surfaceId: string, draftPatch: Record<string, unknown>) => void;
@@ -48,6 +50,8 @@ export interface WidgetCallbacksValue {
   hideInlineSources?: boolean;
   /** When true, widgets hide their built-in title/subtitle header (e.g. authored step widgets whose step already renders a heading). */
   hideHeader?: boolean;
+  /** When true, ConceptCheck renders as a scored end-of-lesson quiz item rather than an ungraded practice check. */
+  isLessonQuiz?: boolean;
 }
 
 const noopCallbacks: WidgetCallbacksValue = {
@@ -118,63 +122,608 @@ export function makeSubmissionId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function renderInlineNodes(segment: string, keyPrefix: string): ReactNode[] {
-  const nodes: ReactNode[] = [];
-  // Match atomic inline code spans first, then bounded bold/italic that may wrap inline code spans (including `*` inside backticks)
-  // while preserving un-backticked globs/math/wildcards like **/*, db/migrations/**/*.sql, services/*/routes/*.ts, 2 * 3 * 4, Bash(*), ".*".
-  const tokenRegex =
-    /(`[^`]+`|(?<![/*A-Za-z0-9])\*\*(?:`[^`]+`|[^\s*/`)\]}])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`]))?\*\*(?![/*A-Za-z0-9])|(?<![/*A-Za-z0-9.])\*(?:`[^`]+`|[^\s*/`)\]}.,;:"'!?])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`(\[{]))?\*(?![/*A-Za-z0-9]))/g;
-  let lastIdx = 0;
-  let partIdx = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = tokenRegex.exec(segment)) !== null) {
-    if (match.index > lastIdx) {
-      nodes.push(segment.slice(lastIdx, match.index));
+function renderInlineTokens(tokens: InlineToken[], keyPrefix: string): ReactNode[] {
+  return tokens.map((token, partIdx) => {
+    switch (token.kind) {
+      case 'text':
+        return token.value;
+      case 'code':
+        return (
+          <code key={`${keyPrefix}-c-${partIdx}`} className="prose-code">
+            {token.value}
+          </code>
+        );
+      case 'bold':
+        return (
+          <strong key={`${keyPrefix}-b-${partIdx}`}>
+            {renderInlineTokens(token.children, `${keyPrefix}-bi-${partIdx}`)}
+          </strong>
+        );
+      case 'italic':
+        return (
+          <em key={`${keyPrefix}-i-${partIdx}`}>
+            {renderInlineTokens(token.children, `${keyPrefix}-em-${partIdx}`)}
+          </em>
+        );
+      case 'quote':
+        return (
+          <span key={`${keyPrefix}-q-${partIdx}`} className="prose-quote">
+            &quot;{renderInlineTokens(token.children, `${keyPrefix}-qi-${partIdx}`)}&quot;
+          </span>
+        );
+      case 'link':
+        return (
+          <span key={`${keyPrefix}-l-${partIdx}`}>
+            {renderInlineTokens(token.children, `${keyPrefix}-li-${partIdx}`)}
+          </span>
+        );
+      case 'citation':
+        return token.raw;
     }
-    const token = match[0];
-    if (token.startsWith('`') && token.endsWith('`') && token.length >= 2) {
-      nodes.push(
-        <code
-          key={`${keyPrefix}-c-${partIdx}`}
-          className="rounded bg-raised px-1 py-0.5 font-mono text-[0.9em]"
-        >
-          {token.slice(1, -1)}
-        </code>
-      );
-    } else if (token.startsWith('**') && token.endsWith('**') && token.length >= 5) {
-      nodes.push(
-        <strong key={`${keyPrefix}-b-${partIdx}`}>
-          {renderInlineNodes(token.slice(2, -2), `${keyPrefix}-bi-${partIdx}`)}
-        </strong>
-      );
-    } else if (
-      token.startsWith('*') &&
-      token.endsWith('*') &&
-      !token.startsWith('**') &&
-      token.length >= 3
-    ) {
-      nodes.push(
-        <em key={`${keyPrefix}-i-${partIdx}`}>
-          {renderInlineNodes(token.slice(1, -1), `${keyPrefix}-em-${partIdx}`)}
-        </em>
-      );
-    } else {
-      nodes.push(token);
-    }
-    lastIdx = match.index + token.length;
-    partIdx += 1;
-  }
-
-  if (lastIdx < segment.length) {
-    nodes.push(segment.slice(lastIdx));
-  }
-  return nodes;
+  });
 }
 
-/** Tutor text often marks code with backticks and emphasis with bold or italic. Parses code spans atomically so emphasis can wrap code containing `*` while protecting literal globs and wildcards. */
+/** Tutor text often marks code with backticks, quoted phrases with double quotes, and emphasis with bold or italic. Parses code spans atomically so emphasis can wrap code containing `*` while protecting literal globs and wildcards. */
 export function InlineText({ text }: { text: string }) {
-  return <>{renderInlineNodes(text, 'it')}</>;
+  const tokens = tokenizeInline(text, {
+    quoteMode: 'multiword_prose',
+    linkMode: 'neutralize',
+  });
+  return <>{renderInlineTokens(tokens, 'it')}</>;
+}
+
+export type WidgetRoleKey = 'user' | 'agent' | 'policy' | 'tool' | 'hook' | 'human';
+
+export interface WidgetRoleStyle {
+  key: WidgetRoleKey;
+  label: string;
+  badgeClass: string;
+  borderClass: string;
+  className: string;
+  dotClass: string;
+  textClass: string;
+}
+
+export const WIDGET_ROLE_META: Record<WidgetRoleKey, WidgetRoleStyle> = {
+  user: {
+    key: 'user',
+    label: 'User',
+    badgeClass: 'border-role-user/35 bg-role-user/15 text-role-user',
+    borderClass: 'border-l-role-user',
+    className: 'bg-role-user/[0.05] hover:bg-role-user/[0.09]',
+    dotClass: 'bg-role-user',
+    textClass: 'text-role-user',
+  },
+  agent: {
+    key: 'agent',
+    label: 'Agent',
+    badgeClass: 'border-role-agent/35 bg-role-agent/15 text-role-agent',
+    borderClass: 'border-l-role-agent',
+    className: 'bg-role-agent/[0.05] hover:bg-role-agent/[0.09]',
+    dotClass: 'bg-role-agent',
+    textClass: 'text-role-agent',
+  },
+  policy: {
+    key: 'policy',
+    label: 'Policy',
+    badgeClass: 'border-role-policy/35 bg-role-policy/15 text-role-policy',
+    borderClass: 'border-l-role-policy',
+    className: 'bg-role-policy/[0.05] hover:bg-role-policy/[0.09]',
+    dotClass: 'bg-role-policy',
+    textClass: 'text-role-policy',
+  },
+  tool: {
+    key: 'tool',
+    label: 'Tool',
+    badgeClass: 'border-role-tool/35 bg-role-tool/15 text-role-tool',
+    borderClass: 'border-l-role-tool',
+    className: 'bg-role-tool/[0.05] hover:bg-role-tool/[0.09]',
+    dotClass: 'bg-role-tool',
+    textClass: 'text-role-tool',
+  },
+  hook: {
+    key: 'hook',
+    label: 'Hook',
+    badgeClass: 'border-role-hook/35 bg-role-hook/15 text-role-hook',
+    borderClass: 'border-l-role-hook',
+    className: 'bg-role-hook/[0.05] hover:bg-role-hook/[0.09]',
+    dotClass: 'bg-role-hook',
+    textClass: 'text-role-hook',
+  },
+  human: {
+    key: 'human',
+    label: 'Human reviewer',
+    badgeClass: 'border-role-human/35 bg-role-human/15 text-role-human',
+    borderClass: 'border-l-role-human',
+    className: 'bg-role-human/[0.05] hover:bg-role-human/[0.09]',
+    dotClass: 'bg-role-human',
+    textClass: 'text-role-human',
+  },
+};
+
+export function normalizeWidgetRole(raw: string): WidgetRoleKey {
+  const k = raw.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (
+    k === 'human' ||
+    k === 'human_reviewer' ||
+    k === 'reviewer' ||
+    k === 'escalation' ||
+    k === 'operator' ||
+    k === 'approver'
+  ) {
+    return 'human';
+  }
+  if (
+    k === 'hook' ||
+    k === 'interceptor' ||
+    k === 'pretooluse' ||
+    k === 'posttooluse' ||
+    k === 'middleware'
+  ) {
+    return 'hook';
+  }
+  if (
+    k === 'policy' ||
+    k === 'gate' ||
+    k === 'router' ||
+    k === 'validator' ||
+    k === 'decision' ||
+    k === 'guard' ||
+    k === 'evaluator' ||
+    k === 'checker' ||
+    k === 'rule'
+  ) {
+    return 'policy';
+  }
+  if (
+    k === 'tool' ||
+    k === 'mcp' ||
+    k === 'executor' ||
+    k === 'runtime' ||
+    k === 'api' ||
+    k === 'service' ||
+    k === 'storage' ||
+    k === 'database' ||
+    k === 'file' ||
+    k === 'system' ||
+    k === 'handler'
+  ) {
+    return 'tool';
+  }
+  if (
+    k === 'user' ||
+    k === 'caller' ||
+    k === 'input' ||
+    k === 'client' ||
+    k === 'output' ||
+    k === 'requester'
+  ) {
+    return 'user';
+  }
+  return 'agent';
+}
+
+export type EdgeKindKey = 'data' | 'allow' | 'deny' | 'escalate' | 'normalize';
+
+export const EDGE_KIND_META: Record<
+  EdgeKindKey,
+  { label: string; badgeClass: string; borderClass: string; className: string }
+> = {
+  data: {
+    label: 'Data',
+    badgeClass: 'border-line bg-surface text-ink-muted',
+    borderClass: 'border-line',
+    className: 'text-ink-faint',
+  },
+  allow: {
+    label: 'Allow',
+    badgeClass: 'border-ok/40 bg-ok/[0.1] text-ok',
+    borderClass: 'border-ok/50',
+    className: 'text-ok',
+  },
+  deny: {
+    label: 'Deny',
+    badgeClass: 'border-bad/45 bg-bad/[0.1] text-bad',
+    borderClass: 'border-bad/55',
+    className: 'text-bad',
+  },
+  escalate: {
+    label: 'Escalate',
+    badgeClass: 'border-warn/45 bg-warn/[0.1] text-warn',
+    borderClass: 'border-warn/55',
+    className: 'text-warn',
+  },
+  normalize: {
+    label: 'Normalize',
+    badgeClass: 'border-role-tool/45 bg-role-tool/[0.1] text-role-tool',
+    borderClass: 'border-role-tool/55',
+    className: 'text-role-tool',
+  },
+};
+
+export function getEdgeKindMeta(kind: string) {
+  const k = kind.trim().toLowerCase() as EdgeKindKey;
+  return EDGE_KIND_META[k] ?? EDGE_KIND_META.data;
+}
+
+export type OutcomeKey =
+  | 'allow'
+  | 'deny'
+  | 'normalize'
+  | 'escalate'
+  | 'retry'
+  | 'tool_error'
+  | 'over_budget'
+  | 'compact'
+  | 'complete'
+  | 'violation'
+  | 'policy_violation';
+
+export const OUTCOME_META: Record<
+  OutcomeKey,
+  { label: string; badgeClass: string; borderClass: string; className: string }
+> = {
+  allow: {
+    label: 'Allowed',
+    badgeClass: 'border-ok/35 bg-ok/12 text-ok',
+    borderClass: 'border-l-ok',
+    className: 'text-ok',
+  },
+  complete: {
+    label: 'Complete',
+    badgeClass: 'border-ok/40 bg-ok/15 text-ok',
+    borderClass: 'border-l-ok',
+    className: 'text-ok',
+  },
+  deny: {
+    label: 'Blocked',
+    badgeClass: 'border-role-hook/45 bg-role-hook/14 text-role-hook',
+    borderClass: 'border-l-role-hook',
+    className: 'text-role-hook',
+  },
+  normalize: {
+    label: 'Normalized',
+    badgeClass: 'border-role-tool/40 bg-role-tool/14 text-role-tool',
+    borderClass: 'border-l-role-tool',
+    className: 'text-role-tool',
+  },
+  compact: {
+    label: 'Compacted',
+    badgeClass: 'border-role-tool/40 bg-role-tool/14 text-role-tool',
+    borderClass: 'border-l-role-tool',
+    className: 'text-role-tool',
+  },
+  escalate: {
+    label: 'Escalated',
+    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    borderClass: 'border-l-warn',
+    className: 'text-warn',
+  },
+  retry: {
+    label: 'Retried',
+    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    borderClass: 'border-l-warn',
+    className: 'text-warn',
+  },
+  tool_error: {
+    label: 'Error reported',
+    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    borderClass: 'border-l-warn',
+    className: 'text-warn',
+  },
+  over_budget: {
+    label: 'Over budget',
+    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    borderClass: 'border-l-warn',
+    className: 'text-warn',
+  },
+  violation: {
+    label: 'Policy violation',
+    badgeClass: 'border-bad/45 bg-bad/15 text-bad',
+    borderClass: 'border-l-bad',
+    className: 'text-bad',
+  },
+  policy_violation: {
+    label: 'Policy violation',
+    badgeClass: 'border-bad/45 bg-bad/15 text-bad',
+    borderClass: 'border-l-bad',
+    className: 'text-bad',
+  },
+};
+
+export function getOutcomeMeta(outcome: string) {
+  const k = outcome.trim().toLowerCase() as OutcomeKey;
+  return (
+    OUTCOME_META[k] ?? {
+      label: outcome.replace(/_/g, ' '),
+      badgeClass: 'border-line bg-raised text-ink-muted',
+      borderClass: 'border-l-line',
+      className: 'text-ink-muted',
+    }
+  );
+}
+
+export type RiskLevelKey = 'low' | 'medium' | 'high';
+
+export const RISK_META: Record<
+  RiskLevelKey,
+  { label: string; badgeClass: string; borderClass: string; className: string }
+> = {
+  low: {
+    label: 'Low risk',
+    badgeClass: 'border-ok/35 bg-ok/12 text-ok',
+    borderClass: 'border-ok',
+    className: 'bg-ok text-canvas',
+  },
+  medium: {
+    label: 'Moderate risk',
+    badgeClass: 'border-warn/40 bg-warn/12 text-warn',
+    borderClass: 'border-warn',
+    className: 'bg-warn text-canvas',
+  },
+  high: {
+    label: 'High risk',
+    badgeClass: 'border-bad/45 bg-bad/14 text-bad',
+    borderClass: 'border-bad',
+    className: 'bg-bad text-canvas',
+  },
+};
+
+export type SeverityKey = 'error' | 'warning' | 'info';
+
+export const SEVERITY_META: Record<
+  SeverityKey,
+  { label: string; badgeClass: string; borderClass: string; className: string }
+> = {
+  error: {
+    label: 'Error',
+    badgeClass: 'border-bad/45 bg-bad/15 text-bad',
+    borderClass: 'border-l-bad',
+    className: 'bg-bad/[0.11]',
+  },
+  warning: {
+    label: 'Warning',
+    badgeClass: 'border-warn/45 bg-warn/15 text-warn',
+    borderClass: 'border-l-warn',
+    className: 'bg-warn/[0.10]',
+  },
+  info: {
+    label: 'Info',
+    badgeClass: 'border-role-user/40 bg-role-user/14 text-role-user',
+    borderClass: 'border-l-role-user',
+    className: 'bg-role-user/[0.09]',
+  },
+};
+
+export interface FileKindStyle {
+  label: string;
+  scopeLabel: string;
+  badgeClass: string;
+  borderClass: string;
+  language: 'json' | 'markdown' | 'typescript';
+}
+
+export const FILE_KIND_META: Record<string, FileKindStyle> = {
+  claude_md: {
+    label: 'Instructions',
+    scopeLabel: 'Project',
+    badgeClass: 'border-role-agent/40 bg-role-agent/14 text-role-agent',
+    borderClass: 'border-role-agent/50',
+    language: 'markdown',
+  },
+  rules_md: {
+    label: 'Rules',
+    scopeLabel: 'Path rule',
+    badgeClass: 'border-role-user/40 bg-role-user/14 text-role-user',
+    borderClass: 'border-role-user/50',
+    language: 'markdown',
+  },
+  review_md: {
+    label: 'Review',
+    scopeLabel: 'Checklist',
+    badgeClass: 'border-role-policy/40 bg-role-policy/14 text-role-policy',
+    borderClass: 'border-role-policy/50',
+    language: 'markdown',
+  },
+  settings_json: {
+    label: 'Settings',
+    scopeLabel: 'Policy',
+    badgeClass: 'border-role-hook/40 bg-role-hook/14 text-role-hook',
+    borderClass: 'border-role-hook/50',
+    language: 'json',
+  },
+  hooks_json: {
+    label: 'Hooks',
+    scopeLabel: 'Policy',
+    badgeClass: 'border-role-hook/40 bg-role-hook/14 text-role-hook',
+    borderClass: 'border-role-hook/50',
+    language: 'json',
+  },
+  mcp_json: {
+    label: 'Tools',
+    scopeLabel: 'Project',
+    badgeClass: 'border-role-tool/40 bg-role-tool/14 text-role-tool',
+    borderClass: 'border-role-tool/50',
+    language: 'json',
+  },
+  claude_json: {
+    label: 'User config',
+    scopeLabel: 'User',
+    badgeClass: 'border-role-human/40 bg-role-human/14 text-role-human',
+    borderClass: 'border-role-human/50',
+    language: 'json',
+  },
+  tool_schema_json: {
+    label: 'Schema',
+    scopeLabel: 'Tool',
+    badgeClass: 'border-role-tool/40 bg-role-tool/14 text-role-tool',
+    borderClass: 'border-role-tool/50',
+    language: 'json',
+  },
+};
+
+export function getFileKindMeta(format: string, filePath?: string): FileKindStyle {
+  const key = format.trim().toLowerCase();
+  if (FILE_KIND_META[key]) return FILE_KIND_META[key];
+  const lowerPath = (filePath ?? '').toLowerCase();
+  if (lowerPath.endsWith('.json')) {
+    return {
+      label: 'JSON',
+      scopeLabel: 'Config',
+      badgeClass: 'border-role-tool/40 bg-role-tool/14 text-role-tool',
+      borderClass: 'border-role-tool/50',
+      language: 'json',
+    };
+  }
+  if (lowerPath.endsWith('.ts') || lowerPath.endsWith('.tsx') || lowerPath.endsWith('.js')) {
+    return {
+      label: 'Code',
+      scopeLabel: 'Script',
+      badgeClass: 'border-role-user/40 bg-role-user/14 text-role-user',
+      borderClass: 'border-role-user/50',
+      language: 'typescript',
+    };
+  }
+  return {
+    label: 'Markdown',
+    scopeLabel: 'Doc',
+    badgeClass: 'border-role-agent/40 bg-role-agent/14 text-role-agent',
+    borderClass: 'border-role-agent/50',
+    language: 'markdown',
+  };
+}
+
+export type HighlightLanguage = 'json' | 'ts' | 'typescript' | 'markdown' | 'plain';
+
+/**
+ * Lightweight, zero-dependency line syntax highlighter.
+ * Uses color-only spans (no bold/italic width changes) so backdrop overlays stay
+ * pixel-aligned with native `<textarea>` carets across all browsers.
+ */
+export function highlightCodeLine(
+  line: string,
+  language: HighlightLanguage | (string & {}) = 'json',
+  inFrontmatter = false
+): ReactNode {
+  if (!line) return ' ';
+  const lang = language.toLowerCase();
+
+  if (lang === 'plain') {
+    return line;
+  }
+
+  if (lang === 'markdown' || lang === 'md' || lang === 'yaml') {
+    if (/^\s*---\s*$/.test(line)) {
+      return <span className="text-role-hook">{line}</span>;
+    }
+    if (!inFrontmatter && lang !== 'yaml' && /^\s*#{1,6}\s/.test(line)) {
+      return <span className="text-accent">{line}</span>;
+    }
+    if (inFrontmatter || lang === 'yaml') {
+      if (/^\s*#/.test(line)) {
+        return <span className="text-ink-faint">{line}</span>;
+      }
+      const yamlKeyMatch = line.match(/^(\s*)([A-Za-z0-9_.-]+)(:)(\s*)(.*)$/);
+      if (yamlKeyMatch && !line.trimStart().startsWith('- ')) {
+        const [, indent, key, colon, space, rest] = yamlKeyMatch;
+        return (
+          <>
+            {indent}
+            <span className="text-role-user">{key}</span>
+            <span className="text-ink-faint">{colon}</span>
+            {space}
+            <span className="text-ok">{rest}</span>
+          </>
+        );
+      }
+    }
+    const listMatch = line.match(/^(\s*)([-*]|\d+\.)(\s+)(.*)$/);
+    if (listMatch) {
+      const [, indent, marker, space, rest] = listMatch;
+      return (
+        <>
+          {indent}
+          <span className="text-role-policy">{marker}</span>
+          {space}
+          {highlightInlineBackticks(rest)}
+        </>
+      );
+    }
+    return highlightInlineBackticks(line);
+  }
+
+  // JSON and TypeScript/JavaScript tokenizer (color-only, exact character fidelity)
+  const tokenRegex =
+    /(\/\/.*$|"(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:true|false|null|undefined|const|let|var|function|return|async|await|export|import|from|if|else|switch|case|break|type|interface|new|throw|try|catch|for|while|of|in)\b|\b-?\d+(?:\.\d+)?\b|[{}[\],:])/g;
+  const parts: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let idx = 0;
+
+  while ((match = tokenRegex.exec(line)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(line.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith('//')) {
+      parts.push(
+        <span key={idx} className="text-ink-faint">
+          {token}
+        </span>
+      );
+    } else if (token.startsWith('"') && /^\s*:/.test(line.slice(match.index + token.length))) {
+      parts.push(
+        <span key={idx} className="text-role-user">
+          {token}
+        </span>
+      );
+    } else if (token.startsWith('"') || token.startsWith("'") || token.startsWith('`')) {
+      parts.push(
+        <span key={idx} className="text-ok">
+          {token}
+        </span>
+      );
+    } else if (/^-?\d/.test(token)) {
+      parts.push(
+        <span key={idx} className="text-role-policy">
+          {token}
+        </span>
+      );
+    } else if (/^[{}[\],:]$/.test(token)) {
+      parts.push(
+        <span key={idx} className="text-ink-faint">
+          {token}
+        </span>
+      );
+    } else {
+      parts.push(
+        <span key={idx} className="text-role-agent">
+          {token}
+        </span>
+      );
+    }
+    lastIndex = match.index + token.length;
+    idx += 1;
+  }
+
+  if (lastIndex < line.length) {
+    parts.push(line.slice(lastIndex));
+  }
+  return parts;
+}
+
+function highlightInlineBackticks(text: string): ReactNode {
+  const pieces = text.split(/(`[^`]+`)/g);
+  if (pieces.length === 1) return text;
+  return pieces.map((piece, i) =>
+    piece.startsWith('`') && piece.endsWith('`') ? (
+      <span key={i} className="text-code-ink">
+        {piece}
+      </span>
+    ) : (
+      <span key={i}>{piece}</span>
+    )
+  );
 }
 
 /** Named links for the verified official documents a widget references. */
@@ -234,21 +783,24 @@ export function TutorNote({ state }: { state: Record<string, unknown> | undefine
     <section
       aria-label="Note from your tutor"
       data-testid="tutor-widget-note"
-      className="border-l-2 border-accent pl-4 text-ui"
+      className="rounded-lg border border-accent/25 border-l-2 border-l-accent bg-accent/[0.06] px-4 py-3 text-ui"
     >
-      <p className="font-medium text-ink">From your tutor</p>
+      <p className="inline-flex items-center gap-1.5 font-semibold text-accent">
+        <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        From your tutor
+      </p>
       {annotation && (
-        <p className="mt-1 text-ink-muted">
+        <p className="mt-1.5 text-ink">
           <InlineText text={annotation} />
         </p>
       )}
       {explanationNote && (
-        <p className="mt-1 text-ink-muted">
+        <p className="mt-1.5 text-ink-muted">
           <InlineText text={explanationNote} />
         </p>
       )}
       {diagnostics.length > 0 && (
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-muted marker:text-ink-faint">
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-muted marker:text-accent/70">
           {diagnostics.map((item, i) => (
             <li key={i}>
               <InlineText text={diagnosticText(item)} />
@@ -258,7 +810,7 @@ export function TutorNote({ state }: { state: Record<string, unknown> | undefine
       )}
       {hint && (
         <p className="mt-2 text-ink-muted">
-          <span className="font-medium text-ink">Hint:</span> <InlineText text={hint} />
+          <span className="font-semibold text-ink">Hint:</span> <InlineText text={hint} />
         </p>
       )}
     </section>

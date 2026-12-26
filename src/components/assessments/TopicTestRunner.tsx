@@ -62,6 +62,8 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   const [currentPosition, setCurrentPosition] = useState<number>(0);
   const [navFilter, setNavFilter] = useState<NavFilter>('all');
   const [mode, setMode] = useState<RunnerMode>('question');
+  const [questionScrollResetKey, setQuestionScrollResetKey] = useState<number>(0);
+  const [questionAnnouncement, setQuestionAnnouncement] = useState<string>('');
 
   const [inFlightCount, setInFlightCount] = useState<number>(0);
   const [unconfirmedPositions, setUnconfirmedPositions] = useState<number[]>([]);
@@ -80,6 +82,8 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const abandonDialogRef = useRef<HTMLDivElement | null>(null);
   const abandonCancelButtonRef = useRef<HTMLButtonElement | null>(null);
+  const questionHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const pendingQuestionFocusRef = useRef<boolean>(false);
   const responsesRef = useRef<LocalResponseMap>(responses);
   responsesRef.current = responses;
   const redirectedRef = useRef<boolean>(false);
@@ -565,6 +569,32 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   };
 
   const totalQuestions = items.length;
+
+  const jumpToQuestion = useCallback(
+    (nextPos: number) => {
+      const clamped = Math.max(0, Math.min(Math.max(0, totalQuestions - 1), nextPos));
+      const targetItem = items[clamped];
+      const questionNum = (targetItem?.itemPosition ?? clamped) + 1;
+      pendingQuestionFocusRef.current = true;
+      setCurrentPosition(clamped);
+      setMode('question');
+      setQuestionAnnouncement(`Question ${questionNum} of ${totalQuestions}`);
+      setQuestionScrollResetKey((k) => k + 1);
+    },
+    [items, totalQuestions]
+  );
+
+  // On question navigation, scroll back to top and move keyboard focus to the question heading
+  useEffect(() => {
+    if (mode !== 'question' || !pendingQuestionFocusRef.current) return;
+    pendingQuestionFocusRef.current = false;
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    if (typeof questionHeadingRef.current?.focus === 'function') {
+      questionHeadingRef.current.focus({ preventScroll: true });
+    }
+  }, [currentPosition, mode, questionScrollResetKey]);
   const answeredCount = useMemo(
     () => items.filter((item) => Boolean(responses[item.itemPosition]?.selectedOptionId)).length,
     [items, responses]
@@ -605,6 +635,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     unansweredCount > 0
       ? `Submit with ${unansweredCount} unanswered`
       : 'Submit topic test';
+  const isNextDisabled = currentPosition >= totalQuestions - 1;
 
   const signInHref = `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}`)}`;
 
@@ -613,6 +644,15 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       data-testid="topic-test-runner"
       className="min-h-dvh bg-canvas text-ink"
     >
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-testid="question-nav-announcement"
+        className="sr-only"
+      >
+        {questionAnnouncement}
+      </div>
       <div inert={abandonDialogOpen} aria-hidden={abandonDialogOpen || undefined}>
         {/* Distraction-free Runner Bar — strictly NO TopNav or Course links */}
         <header className="sticky top-0 z-30 min-h-14 border-b border-line bg-canvas py-1.5">
@@ -722,221 +762,226 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           tabIndex={-1}
           className="mx-auto w-full max-w-3xl px-5 py-6 sm:px-8 sm:py-10 focus:outline-none"
         >
-          {/* Question Navigator */}
-          <section
-            aria-label="Question navigator"
-            data-testid="question-navigator"
-            className="panel p-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-              <div
-                className="flex flex-wrap items-center gap-4"
-                role="group"
-                aria-label="Filter questions"
-              >
-                <button
-                  type="button"
-                  aria-pressed={navFilter === 'all'}
-                  data-testid="nav-filter-all"
-                  onClick={() => setNavFilter('all')}
-                  className="tab"
-                >
-                  All ({totalQuestions})
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={navFilter === 'unanswered'}
-                  data-testid="nav-filter-unanswered"
-                  onClick={() => setNavFilter('unanswered')}
-                  className="tab"
-                >
-                  Unanswered ({unansweredCount})
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={navFilter === 'flagged'}
-                  data-testid="nav-filter-flagged"
-                  onClick={() => setNavFilter('flagged')}
-                  className="tab"
-                >
-                  Flagged ({flaggedCount})
-                </button>
-              </div>
-
-              <span className="text-note text-ink-faint tabular-nums">
-                {answeredCount}/{totalQuestions} answered
-              </span>
-            </div>
-
-            {filteredItems.length === 0 ? (
-              <p data-testid="nav-filter-empty" className="mt-3 text-note text-ink-faint">
-                No questions match this filter.
-              </p>
-            ) : (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {filteredItems.map((item) => {
-                  const resp = responses[item.itemPosition];
-                  const isAnswered = Boolean(resp?.selectedOptionId);
-                  const isFlagged = Boolean(resp?.flagged);
-                  const isCurrent = mode === 'question' && item.itemPosition === currentPosition;
-                  const itemAriaLabel = `Question ${item.itemPosition + 1}, ${
-                    isAnswered ? 'answered' : 'unanswered'
-                  }${isFlagged ? ', flagged' : ''}`;
-                  return (
-                    <button
-                      key={item.itemPosition}
-                      type="button"
-                      data-testid={`nav-item-${item.itemPosition}`}
-                      data-answered={isAnswered ? 'true' : 'false'}
-                      data-flagged={isFlagged ? 'true' : 'false'}
-                      aria-label={itemAriaLabel}
-                      aria-current={isCurrent ? 'step' : undefined}
-                      onClick={() => {
-                        setCurrentPosition(item.itemPosition);
-                        setMode('question');
-                      }}
-                      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-2.5 text-note font-medium tabular-nums transition-colors ${
-                        isCurrent
-                          ? 'border-accent bg-raised text-accent'
-                          : isAnswered
-                            ? 'border-ink-faint/60 bg-raised text-ink hover:border-ink-faint'
-                            : 'border-dashed border-line bg-canvas text-ink-muted hover:border-ink-faint hover:text-ink'
-                      }`}
-                    >
-                      <span>{item.itemPosition + 1}</span>
-                      {isAnswered && (
-                        <span
-                          aria-hidden="true"
-                          className="size-1.5 rounded-full bg-ok"
-                        />
-                      )}
-                      {isFlagged && (
-                        <Flag
-                          aria-hidden="true"
-                          className="size-3.5 text-warn"
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* Active Question View */}
+          {/* Active Question View — Question 1 starts above the fold on mobile, navigator below */}
           {mode === 'question' && currentItem && (
-            <section
-              aria-labelledby="question-heading"
-              data-testid="active-question-panel"
-              className="mt-8"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1
-                  id="question-heading"
-                  data-testid="question-counter"
-                  className="font-display text-display text-ink tabular-nums"
-                >
-                  Question {currentItem.itemPosition + 1} of {totalQuestions}
-                </h1>
-
-                <button
-                  type="button"
-                  aria-pressed={currentResponse.flagged}
-                  data-testid="flag-toggle-button"
-                  onClick={() =>
-                    applyLocalResponseMutation(currentItem.itemPosition, { kind: 'toggle_flag' })
-                  }
-                  className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-1.5 text-ui font-medium transition-colors ${
-                    currentResponse.flagged
-                      ? 'border-warn bg-raised text-warn'
-                      : 'border-line text-ink-muted hover:border-ink-faint hover:text-ink'
-                  }`}
-                >
-                  <Flag aria-hidden="true" className="size-4" />
-                  <span>{currentResponse.flagged ? 'Flagged for review' : 'Flag for review'}</span>
-                </button>
-              </div>
-
-              <div
-                data-testid="question-stem"
-                className="mt-6 text-body text-ink"
+            <>
+              <section
+                aria-labelledby="question-heading"
+                data-testid="active-question-panel"
+                className="panel p-5 sm:p-6"
               >
-                <PlainMarkdown text={currentItem.stemMarkdown} />
-              </div>
-
-              <fieldset className="mt-6">
-                <legend className="sr-only">
-                  Select one best answer for Question {currentItem.itemPosition + 1}
-                </legend>
-                <div className="space-y-3">
-                  {currentItem.options.map((opt) => {
-                    const isSelected = currentResponse.selectedOptionId === opt.optionId;
-                    return (
-                      <label
-                        key={opt.optionId}
-                        data-testid={`option-${opt.displayLetter}`}
-                        data-option-id={opt.optionId}
-                        className="choice"
-                      >
-                        <input
-                          type="radio"
-                          name={`question-${currentItem.itemPosition}`}
-                          value={opt.optionId}
-                          checked={isSelected}
-                          onChange={() =>
-                            applyLocalResponseMutation(currentItem.itemPosition, {
-                              kind: 'select_option',
-                              optionId: opt.optionId,
-                            })
-                          }
-                        />
-                        <span className="text-ui font-semibold text-accent">
-                          {opt.displayLetter}.
-                        </span>
-                        <span className="min-w-0 flex-1 text-ui text-ink">
-                          <PlainMarkdown text={opt.textMarkdown} />
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-
-              {/* Footer Controls */}
-              <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    disabled={currentPosition === 0}
-                    data-testid="prev-question-button"
-                    onClick={() => setCurrentPosition((p) => Math.max(0, p - 1))}
-                    className="btn-secondary"
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h1
+                    ref={questionHeadingRef}
+                    id="question-heading"
+                    tabIndex={-1}
+                    data-testid="question-counter"
+                    className="font-display text-title sm:text-display text-ink tabular-nums focus:outline-none"
                   >
-                    Previous
-                  </button>
+                    Question {currentItem.itemPosition + 1} of {totalQuestions}
+                  </h1>
+
                   <button
                     type="button"
-                    disabled={currentPosition >= totalQuestions - 1}
-                    data-testid="next-question-button"
+                    aria-pressed={currentResponse.flagged}
+                    data-testid="flag-toggle-button"
                     onClick={() =>
-                      setCurrentPosition((p) => Math.min(totalQuestions - 1, p + 1))
+                      applyLocalResponseMutation(currentItem.itemPosition, { kind: 'toggle_flag' })
                     }
-                    className="btn-secondary"
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-1.5 text-ui font-medium transition-colors ${
+                      currentResponse.flagged
+                        ? 'border-warn/60 bg-warn/10 text-warn'
+                        : 'border-line text-ink-muted hover:border-ink-faint hover:text-ink'
+                    }`}
                   >
-                    Next
+                    <Flag aria-hidden="true" className="size-4" />
+                    <span>{currentResponse.flagged ? 'Flagged' : 'Flag for review'}</span>
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  data-testid="review-submit-button"
-                  onClick={() => setMode('review')}
-                  className="btn-primary"
+                <div
+                  data-testid="question-stem"
+                  className="mt-5 text-body text-ink"
                 >
-                  Review &amp; submit
-                </button>
-              </div>
-            </section>
+                  <PlainMarkdown text={currentItem.stemMarkdown} allowLinks={false} />
+                </div>
+
+                <fieldset className="mt-6">
+                  <legend className="sr-only">
+                    Select one best answer for Question {currentItem.itemPosition + 1}
+                  </legend>
+                  <div className="space-y-3">
+                    {currentItem.options.map((opt) => {
+                      const isSelected = currentResponse.selectedOptionId === opt.optionId;
+                      return (
+                        <label
+                          key={opt.optionId}
+                          data-testid={`option-${opt.displayLetter}`}
+                          data-option-id={opt.optionId}
+                          className="choice"
+                        >
+                          <input
+                            type="radio"
+                            name={`question-${currentItem.itemPosition}`}
+                            value={opt.optionId}
+                            checked={isSelected}
+                            onChange={() =>
+                              applyLocalResponseMutation(currentItem.itemPosition, {
+                                kind: 'select_option',
+                                optionId: opt.optionId,
+                              })
+                            }
+                          />
+                          <span className="text-ui font-semibold text-accent">
+                            {opt.displayLetter}.
+                          </span>
+                          <div className="min-w-0 flex-1 text-ui text-ink">
+                            <PlainMarkdown text={opt.textMarkdown} allowLinks={false} />
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                {/* Footer Controls */}
+                <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={currentPosition === 0}
+                      data-testid="prev-question-button"
+                      onClick={() => jumpToQuestion(currentPosition - 1)}
+                      className="btn-secondary"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isNextDisabled}
+                      data-testid="next-question-button"
+                      onClick={() => jumpToQuestion(currentPosition + 1)}
+                      className={isNextDisabled ? 'btn-secondary' : 'btn-primary'}
+                    >
+                      Next
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="review-submit-button"
+                    onClick={() => setMode('review')}
+                    className={isNextDisabled ? 'btn-primary' : 'btn-secondary'}
+                  >
+                    Review &amp; submit
+                  </button>
+                </div>
+              </section>
+
+              {/* Question Navigator — below active question card */}
+              <section
+                aria-label="Question navigator"
+                data-testid="question-navigator"
+                className="panel mt-6 p-4 sm:p-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                  <div
+                    className="flex flex-wrap items-center gap-4"
+                    role="group"
+                    aria-label="Filter questions"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={navFilter === 'all'}
+                      data-testid="nav-filter-all"
+                      onClick={() => setNavFilter('all')}
+                      className="tab"
+                    >
+                      All ({totalQuestions})
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={navFilter === 'unanswered'}
+                      data-testid="nav-filter-unanswered"
+                      onClick={() => setNavFilter('unanswered')}
+                      className="tab"
+                    >
+                      Unanswered ({unansweredCount})
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={navFilter === 'flagged'}
+                      data-testid="nav-filter-flagged"
+                      onClick={() => setNavFilter('flagged')}
+                      className="tab"
+                    >
+                      Flagged ({flaggedCount})
+                    </button>
+                  </div>
+
+                  <span className="text-note text-ink-faint tabular-nums">
+                    {answeredCount}/{totalQuestions} answered
+                  </span>
+                </div>
+
+                {filteredItems.length === 0 ? (
+                  <p data-testid="nav-filter-empty" className="mt-3 text-note text-ink-faint">
+                    No questions match this filter.
+                  </p>
+                ) : (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {filteredItems.map((item) => {
+                      const resp = responses[item.itemPosition];
+                      const isAnswered = Boolean(resp?.selectedOptionId);
+                      const isFlagged = Boolean(resp?.flagged);
+                      const isCurrent = item.itemPosition === currentPosition;
+                      const itemAriaLabel = `Question ${item.itemPosition + 1}, ${
+                        isAnswered ? 'answered' : 'unanswered'
+                      }${isFlagged ? ', flagged' : ''}`;
+                      return (
+                        <button
+                          key={item.itemPosition}
+                          type="button"
+                          data-testid={`nav-item-${item.itemPosition}`}
+                          data-answered={isAnswered ? 'true' : 'false'}
+                          data-flagged={isFlagged ? 'true' : 'false'}
+                          aria-label={itemAriaLabel}
+                          aria-current={isCurrent ? 'step' : undefined}
+                          onClick={() => jumpToQuestion(item.itemPosition)}
+                          className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-2.5 text-note font-medium tabular-nums transition-colors ${
+                            isCurrent
+                              ? isFlagged
+                                ? 'border-accent bg-warn/[0.08] text-accent'
+                                : 'border-accent bg-raised text-accent'
+                              : isFlagged
+                                ? isAnswered
+                                  ? 'border-warn/60 bg-warn/[0.08] text-ink hover:border-warn'
+                                  : 'border-dashed border-warn/60 bg-warn/[0.08] text-ink-muted hover:border-warn hover:text-ink'
+                                : isAnswered
+                                  ? 'border-ink-faint/60 bg-raised text-ink hover:border-ink-faint'
+                                  : 'border-dashed border-line bg-canvas text-ink-muted hover:border-ink-faint hover:text-ink'
+                          }`}
+                        >
+                          <span>{item.itemPosition + 1}</span>
+                          {isAnswered && (
+                            <span
+                              aria-hidden="true"
+                              className="size-1.5 rounded-full bg-ok"
+                            />
+                          )}
+                          {isFlagged && (
+                            <Flag
+                              aria-hidden="true"
+                              className="size-3.5 text-warn"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </>
           )}
 
           {/* Review Before Submitting Screen */}
@@ -944,7 +989,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
             <section
               aria-labelledby="review-heading"
               data-testid="review-before-submit"
-              className="mt-8"
+              className="mt-2"
             >
               <h1 id="review-heading" className="font-display text-display text-ink">
                 Review before submitting
@@ -993,7 +1038,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 <div
                   role="alert"
                   data-testid="pre-submit-flush-guard"
-                  className="panel mt-6 border-warn p-5"
+                  className="panel mt-6 border-warn/50 bg-warn/[0.04] p-5"
                 >
                   <h2 className="text-body font-medium text-ink">
                     Some answers are saved on this device only
@@ -1031,7 +1076,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 <div
                   role="alert"
                   data-testid="submit-error"
-                  className="panel mt-6 border-bad p-4 text-ui text-bad"
+                  className="panel mt-6 border-bad/50 bg-bad/[0.05] p-4 text-ui text-bad"
                 >
                   {submitError}
                 </div>
@@ -1052,24 +1097,33 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                       <button
                         type="button"
                         data-testid={`review-jump-${item.itemPosition}`}
-                        onClick={() => {
-                          setCurrentPosition(item.itemPosition);
-                          setMode('question');
-                        }}
+                        onClick={() => jumpToQuestion(item.itemPosition)}
                         className="flex w-full flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-3.5 text-left transition-colors hover:bg-raised"
                       >
                         <span className="text-ui font-medium text-ink tabular-nums">
                           Question {item.itemPosition + 1}
                         </span>
 
-                        <div className="flex flex-wrap items-center gap-3 text-note tabular-nums">
+                        <div className="flex flex-wrap items-center gap-2 text-note tabular-nums">
                           {chosenOption ? (
-                            <span className="text-ok">Selected {chosenOption.displayLetter}</span>
+                            <span className="tag border-accent/40 bg-accent/10 text-accent">
+                              Selected {chosenOption.displayLetter}
+                            </span>
                           ) : (
-                            <span className="text-warn">Unanswered</span>
+                            <span className="tag border-warn/45 bg-warn/10 text-warn">
+                              Unanswered
+                            </span>
                           )}
-                          {isFlagged && <span className="text-warn">Flagged</span>}
-                          {isPendingLocal && <span className="text-warn">Saved locally</span>}
+                          {isFlagged && (
+                            <span className="tag border-warn/45 bg-warn/10 text-warn">
+                              Flagged
+                            </span>
+                          )}
+                          {isPendingLocal && (
+                            <span className="tag border-warn/45 bg-warn/10 text-warn">
+                              Saved locally
+                            </span>
+                          )}
                         </div>
                       </button>
                     </li>
@@ -1117,7 +1171,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           data-testid="abandon-confirm-dialog"
           className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/85 p-4"
         >
-          <div className="panel w-full max-w-md border-warn p-6">
+          <div className="panel w-full max-w-md border-warn/50 bg-surface p-6">
             <h2 id="abandon-dialog-title" className="text-body font-medium text-ink">
               Abandon this topic test?
             </h2>
@@ -1130,25 +1184,25 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 {abandonError}
               </p>
             )}
-            <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                disabled={abandonBusy}
+                data-testid="abandon-confirm"
+                onClick={() => void handleConfirmAbandon()}
+                className="btn-secondary border border-bad/50 text-bad"
+              >
+                {abandonBusy ? 'Abandoning…' : 'Confirm abandon attempt'}
+              </button>
               <button
                 ref={abandonCancelButtonRef}
                 type="button"
                 disabled={abandonBusy}
                 data-testid="abandon-cancel"
                 onClick={closeAbandonDialog}
-                className="btn-secondary"
+                className="btn-quiet"
               >
-                Keep taking test
-              </button>
-              <button
-                type="button"
-                disabled={abandonBusy}
-                data-testid="abandon-confirm"
-                onClick={() => void handleConfirmAbandon()}
-                className="btn-secondary text-bad"
-              >
-                {abandonBusy ? 'Abandoning…' : 'Abandon attempt'}
+                Keep working
               </button>
             </div>
           </div>

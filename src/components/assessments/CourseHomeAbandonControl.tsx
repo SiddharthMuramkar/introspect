@@ -65,7 +65,7 @@ export function CourseHomeAbandonControl({
           disabled={abandoned || busy}
           onClick={() => setConfirmOpen(true)}
           data-testid="course-home-abandon-trigger"
-          className="btn-quiet"
+          className="btn-quiet transition-colors hover:text-bad"
         >
           {abandoned ? 'Abandoning…' : 'Abandon attempt'}
         </button>
@@ -74,7 +74,7 @@ export function CourseHomeAbandonControl({
           role="region"
           aria-label="Confirm abandon attempt"
           data-testid="course-home-abandon-confirm-panel"
-          className="panel mt-2 max-w-md border-warn p-4"
+          className="panel mt-2 max-w-md border-warn/50 bg-warn/[0.04] p-4"
         >
           <p className="text-ui text-ink-muted">
             Abandoning ends this attempt immediately and unlocks the Tutor. No answers, history, or
@@ -91,7 +91,7 @@ export function CourseHomeAbandonControl({
               disabled={busy}
               onClick={() => void handleConfirmAbandon()}
               data-testid="course-home-abandon-confirm"
-              className="btn-secondary text-bad"
+              className="btn-secondary border border-bad/50 text-bad"
             >
               {busy ? 'Abandoning…' : 'Confirm abandon'}
             </button>

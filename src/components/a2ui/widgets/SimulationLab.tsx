@@ -2,15 +2,29 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
-import { Check, RotateCcw, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  CircleDot,
+  GitBranch,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  X,
+  XCircle,
+} from 'lucide-react';
 import type {
   SimulationArchetype,
   SimulationConfigDraft,
+  SimulationMachineEventOption,
   SimulationMachineState,
   SimulationRunResult,
   SimulationTraceStep,
 } from '@/lib/contracts';
 import {
+  getOutcomeMeta,
   InlineText,
   isRecord,
   makeSubmissionId,
@@ -36,6 +50,293 @@ const DEFAULT_SIMULATION_DRAFT: SimulationConfigDraft = {
   },
   learnerNotes: '',
 };
+
+const VARIABLE_LABELS: Record<string, string> = {
+  antiPatternDetected: 'Anti-pattern detected',
+  forcedToolName: 'Forced tool',
+  promptTokens: 'Prompt size',
+  budgetTokens: 'Context ceiling',
+};
+
+const STATE_ID_LABELS: Record<string, string> = {
+  idle: 'Idle',
+  awaiting_model: 'Awaiting model',
+  tool_use_requested: 'Tool requested',
+  tool_error_reported: 'Tool error reported',
+  max_iterations_reached: 'Max iterations reached',
+  antipattern_violation: 'Policy violation',
+  completed: 'Completed',
+  request_received: 'Request received',
+  identity_verified: 'Identity verified',
+  order_normalized: 'Order normalized',
+  order_unnormalized: 'Order unnormalized',
+  refund_denied: 'Refund blocked',
+  policy_violation: 'Policy violation',
+  escalated_safely: 'Escalated safely',
+  router_ready: 'Router ready',
+  routed_auto: 'Routed (auto)',
+  routed_any: 'Routed (any)',
+  routed_forced: 'Routed (forced tool)',
+  router_violation: 'Routing violation',
+  healthy_window: 'Healthy window',
+  threshold_exceeded: 'Ceiling exceeded',
+  compacted_cleanly: 'Compacted cleanly',
+  cache_busted: 'Prefix cache missed',
+  facts_lost: 'Facts lost',
+  history_overwritten: 'History overwritten',
+  schema_ready: 'Schema ready',
+  validating: 'Validating',
+  retrying_once: 'Retrying once',
+  semantic_violation: 'Semantic violation',
+  fallback_emitted: 'Fallback emitted',
+  accepted: 'Accepted',
+};
+
+function formatVariableLabel(key: string): string {
+  const mapped = VARIABLE_LABELS[key];
+  if (mapped) return mapped;
+  const spaced = key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim();
+  if (!spaced) return key;
+  const words = spaced.split(/\s+/);
+  const formatted = words
+    .map((word, idx) => {
+      const lower = word.toLowerCase();
+      if (lower === 'usd') return '(USD)';
+      if (lower === 'id') return 'ID';
+      if (idx === 0) return lower.charAt(0).toUpperCase() + lower.slice(1);
+      return lower;
+    })
+    .join(' ');
+  return formatted;
+}
+
+function humanizeStateId(stateId: string): string {
+  const mapped = STATE_ID_LABELS[stateId];
+  if (mapped) return mapped;
+  const spaced = stateId.replace(/[_-]+/g, ' ').trim();
+  if (!spaced) return stateId;
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+const MACHINE_PHASE_STYLES = {
+  ready: {
+    label: 'Ready',
+    containerClass: 'border-line bg-canvas/70',
+    pillClass: 'border-line bg-raised text-ink-muted',
+    verdictClass: 'text-ink-muted',
+    Icon: CircleDot,
+  },
+  running: {
+    label: 'In progress',
+    containerClass: 'border-role-user/35 bg-role-user/[0.07]',
+    pillClass: 'border-role-user/35 bg-role-user/15 text-role-user',
+    verdictClass: 'text-ink',
+    Icon: Play,
+  },
+  passed: {
+    label: 'Completed safely',
+    containerClass: 'border-ok/40 bg-ok/[0.08]',
+    pillClass: 'border-ok/40 bg-ok/15 text-ok',
+    verdictClass: 'text-ok',
+    Icon: CheckCircle2,
+  },
+  violation: {
+    label: 'Policy violation',
+    containerClass: 'border-bad/45 bg-bad/[0.09]',
+    pillClass: 'border-bad/45 bg-bad/15 text-bad',
+    verdictClass: 'text-bad',
+    Icon: ShieldAlert,
+  },
+} as const;
+
+const EVENT_KIND_STYLES: Record<
+  SimulationMachineEventOption['kind'],
+  {
+    label: string;
+    railClass: string;
+    surfaceClass: string;
+    selectedClass: string;
+    badgeClass: string;
+    iconClass: string;
+    Icon: typeof Play;
+  }
+> = {
+  normal: {
+    label: 'Step',
+    railClass: 'before:bg-role-tool',
+    surfaceClass: 'bg-role-tool/[0.03] hover:bg-role-tool/[0.07]',
+    selectedClass:
+      'border-line bg-accent/[0.08] ring-1 ring-accent/70 ring-offset-1 ring-offset-surface',
+    badgeClass: 'border-role-tool/35 bg-role-tool/15 text-role-tool',
+    iconClass: 'text-role-tool',
+    Icon: Play,
+  },
+  branch: {
+    label: 'Branch',
+    railClass: 'before:bg-role-agent',
+    surfaceClass: 'bg-role-agent/[0.03] hover:bg-role-agent/[0.07]',
+    selectedClass:
+      'border-line bg-accent/[0.08] ring-1 ring-accent/70 ring-offset-1 ring-offset-surface',
+    badgeClass: 'border-role-agent/35 bg-role-agent/15 text-role-agent',
+    iconClass: 'text-role-agent',
+    Icon: GitBranch,
+  },
+  fault: {
+    label: 'Fault',
+    railClass: 'before:bg-bad',
+    surfaceClass: 'bg-bad/[0.05] hover:bg-bad/[0.09]',
+    selectedClass:
+      'border-line bg-bad/[0.1] ring-1 ring-accent/70 ring-offset-1 ring-offset-surface',
+    badgeClass: 'border-bad/40 bg-bad/15 text-bad',
+    iconClass: 'text-bad',
+    Icon: AlertTriangle,
+  },
+};
+
+function resolveEventKind(ev: SimulationMachineEventOption): SimulationMachineEventOption['kind'] {
+  if (ev.id.startsWith('inject_')) return 'fault';
+  return ev.kind in EVENT_KIND_STYLES ? ev.kind : 'normal';
+}
+
+const NEGATIVE_BOOLEAN_KEYS =
+  /anti.?pattern|violation|error|loop.?exceeded|failed|stale|overflow/i;
+const POSITIVE_BOOLEAN_KEYS =
+  /complete|passed|safe|valid|verified|resolved|succeeded|normalized|preserved|intact|cache.?hit|refund.?blocked|fallback.?emitted/i;
+
+function getBooleanBadgeClass(key: string, value: boolean): string {
+  if (NEGATIVE_BOOLEAN_KEYS.test(key)) {
+    return value
+      ? 'border-bad/35 bg-bad/15 text-bad'
+      : 'border-line bg-raised text-ink-muted';
+  }
+  if (POSITIVE_BOOLEAN_KEYS.test(key)) {
+    return value
+      ? 'border-ok/35 bg-ok/15 text-ok'
+      : 'border-line bg-raised text-ink-muted';
+  }
+  return value
+    ? 'border-line bg-raised text-ink'
+    : 'border-line bg-raised/60 text-ink-muted';
+}
+
+const CODE_LIKE_VARIABLE_KEY =
+  /^(?:stopReason|toolName|forcedToolName|toolChoiceMode|status|currentState|phase|hookEvent)$|(?:Id|Key|Code|Mode|Path|Url|Uri|Slug|Reason|Status)$/i;
+
+function isCodeLikeVariableValue(key: string, value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (CODE_LIKE_VARIABLE_KEY.test(key)) return true;
+  if (/\s/.test(trimmed)) return false;
+  return /[_/.:-]/.test(trimmed) || /^-?\d+(?:\.\d+)?$/.test(trimmed);
+}
+
+const TRACE_OUTCOME_GLOSS: Record<string, string> = {
+  allow: 'step succeeded',
+  complete: 'finished cleanly',
+  deny: 'blocked by rule',
+  normalize: 'data cleaned',
+  compact: 'prompt trimmed',
+  escalate: 'handed to human',
+  retry: 'recovered & retried',
+  tool_error: 'tool failed; model can recover',
+  over_budget: 'prompt above token ceiling',
+  violation: 'rule broken',
+  policy_violation: 'rule broken',
+};
+
+interface MeterVariableItem {
+  kind: 'meter';
+  key: string;
+  label: string;
+  value: number;
+  cap: number;
+}
+
+interface ScalarVariableItem {
+  kind: 'scalar';
+  key: string;
+  label: string;
+  value: unknown;
+}
+
+type DisplayVariableItem = MeterVariableItem | ScalarVariableItem;
+
+function buildDisplayVariables(variables: Record<string, unknown>): DisplayVariableItem[] {
+  const consumed = new Set<string>();
+  const items: DisplayVariableItem[] = [];
+
+  const capPairs: Array<{ valueKey: string; capKey: string; label: string }> = [
+    { valueKey: 'promptTokens', capKey: 'budgetTokens', label: 'Context window' },
+    { valueKey: 'iterations', capKey: 'maxIterations', label: 'Loop iterations' },
+  ];
+
+  for (const pair of capPairs) {
+    const val = variables[pair.valueKey];
+    const cap = variables[pair.capKey];
+    if (
+      typeof val === 'number' &&
+      Number.isFinite(val) &&
+      typeof cap === 'number' &&
+      Number.isFinite(cap) &&
+      cap > 0
+    ) {
+      consumed.add(pair.valueKey);
+      consumed.add(pair.capKey);
+      items.push({
+        kind: 'meter',
+        key: `${pair.valueKey}_${pair.capKey}`,
+        label: pair.label,
+        value: val,
+        cap,
+      });
+    }
+  }
+
+  // Also detect any dynamic numeric *Tokens / (budgetTokens | maxTokens) pair
+  const capKey = ['budgetTokens', 'maxTokens'].find(
+    (k) =>
+      !consumed.has(k) &&
+      typeof variables[k] === 'number' &&
+      Number.isFinite(variables[k] as number) &&
+      (variables[k] as number) > 0
+  );
+  if (capKey) {
+    const valKey = Object.keys(variables).find(
+      (k) =>
+        k !== capKey &&
+        !consumed.has(k) &&
+        /tokens$/i.test(k) &&
+        typeof variables[k] === 'number' &&
+        Number.isFinite(variables[k] as number)
+    );
+    if (valKey) {
+      consumed.add(valKey);
+      consumed.add(capKey);
+      items.push({
+        kind: 'meter',
+        key: `${valKey}_${capKey}`,
+        label: 'Context window',
+        value: variables[valKey] as number,
+        cap: variables[capKey] as number,
+      });
+    }
+  }
+
+  for (const [k, v] of Object.entries(variables)) {
+    if (consumed.has(k)) continue;
+    items.push({
+      kind: 'scalar',
+      key: k,
+      label: formatVariableLabel(k),
+      value: v,
+    });
+  }
+
+  return items;
+}
 
 function extractSimulationDraft(
   simState: Record<string, unknown> | undefined,
@@ -123,17 +424,23 @@ function usd(amount: number): string {
 }
 
 function Code({ children }: { children: string }) {
-  return <code className="font-mono wrap-anywhere">{children}</code>;
+  return <code className="prose-code wrap-anywhere">{children}</code>;
 }
 
 const REFUND_ACTIONS: {
   value: SimulationConfigDraft['preToolUseAction'];
   label: string;
+  badgeText: string;
+  badgeClass: string;
+  railClass: string;
   effect: ReactNode;
 }[] = [
   {
     value: 'deny_and_escalate',
     label: 'Deny and escalate',
+    badgeText: 'Enforced',
+    badgeClass: 'border-ok/35 bg-ok/15 text-ok',
+    railClass: 'before:bg-ok',
     effect: (
       <>
         A <Code>PreToolUse</Code> hook blocks it and a person decides.
@@ -143,11 +450,17 @@ const REFUND_ACTIONS: {
   {
     value: 'allow_warn',
     label: 'Allow with warning',
+    badgeText: 'Warning only',
+    badgeClass: 'border-warn/40 bg-warn/15 text-warn',
+    railClass: 'before:bg-warn',
     effect: 'It goes through and a warning is logged.',
   },
   {
     value: 'prompt_only',
     label: 'Prompt only',
+    badgeText: 'Prompt only',
+    badgeClass: 'border-bad/40 bg-bad/15 text-bad',
+    railClass: 'before:bg-bad',
     effect: 'No hook. The system prompt tells the model not to.',
   },
 ];
@@ -171,6 +484,8 @@ function Rule({
   type = 'checkbox',
   name,
   label,
+  badgeText,
+  badgeClass,
   effect,
   checked,
   onSelect,
@@ -179,6 +494,8 @@ function Rule({
   type?: 'checkbox' | 'radio';
   name?: string;
   label: string;
+  badgeText?: string;
+  badgeClass?: string;
   effect: ReactNode;
   checked: boolean;
   onSelect: (checked: boolean) => void;
@@ -196,9 +513,18 @@ function Rule({
         aria-describedby={`${id}-effect`}
         className="mt-0.5"
       />
-      <span className="min-w-0">
-        <span id={`${id}-label`} className="font-medium">
-          {label}
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <span id={`${id}-label`} className="font-medium text-ink">
+            {label}
+          </span>
+          {badgeText && badgeClass && (
+            <span
+              className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-note font-medium ${badgeClass}`}
+            >
+              {badgeText}
+            </span>
+          )}
         </span>
         <span id={`${id}-effect`} className="mt-0.5 block text-ink-muted">
           {effect}
@@ -239,24 +565,62 @@ function RefundLimitField({
   );
 }
 
+function TraceDetailDisclosure({
+  defaultOpen,
+  srContext,
+  detail,
+}: {
+  defaultOpen: boolean;
+  srContext: string;
+  detail: string;
+}) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+  useEffect(() => {
+    if (defaultOpen) {
+      setIsOpen(true);
+    }
+  }, [defaultOpen]);
+
+  return (
+    <details
+      open={isOpen}
+      onToggle={(e) => setIsOpen(e.currentTarget.open)}
+      className="mt-1.5"
+    >
+      <summary className="w-fit text-note text-ink-faint hover:text-ink">
+        Why<span className="sr-only">: {srContext}</span>
+      </summary>
+      <p className="mt-1 max-w-[70ch] text-note text-ink-muted wrap-anywhere">
+        <InlineText text={detail} />
+      </p>
+    </details>
+  );
+}
+
 function TraceStep({ step, isPointedAt }: { step: SimulationTraceStep; isPointedAt: boolean }) {
   const isRequest = step.phase === 'customer_request';
   const title = STEP_TITLES[step.phase] ?? step.phase;
-  let outcome: string | null = null;
-  if (!step.passed) {
-    outcome = step.phase === 'escalation_handoff' ? 'Incomplete' : 'Not enforced';
-  } else if (step.hookEvent !== 'none') {
-    outcome = `${step.hookEvent}: ${step.decision}`;
-  }
+  const outcomeMeta = getOutcomeMeta(step.decision);
+  const isViolation = !step.passed || step.decision === 'policy_violation';
+
+  const rowBorderClass = isRequest ? 'border-l-role-user' : outcomeMeta.borderClass;
+  const badgeClass = isRequest
+    ? 'border-role-user/35 bg-role-user/15 text-role-user'
+    : outcomeMeta.badgeClass;
+  const badgeLabel = isRequest ? 'Received' : outcomeMeta.label;
+  const rowTintClass = isPointedAt
+    ? 'bg-accent/[0.06]'
+    : isViolation
+      ? 'bg-bad/[0.04]'
+      : '';
 
   return (
-    <li className="relative flex gap-3 px-5 py-4 text-ui">
-      {isPointedAt && (
-        <span aria-hidden="true" className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-accent" />
-      )}
-      <span aria-hidden="true" className="mt-px grid size-5 shrink-0 place-items-center">
+    <li
+      className={`relative flex gap-3 border-l-[3px] px-4 py-4 text-ui sm:px-5 ${rowBorderClass} ${rowTintClass}`}
+    >
+      <span aria-hidden="true" className="mt-0.5 grid size-5 shrink-0 place-items-center">
         {isRequest ? (
-          <span className="size-2 rounded-full bg-ink-faint" />
+          <span className="size-2.5 rounded-full bg-role-user" />
         ) : step.passed ? (
           <Check className="size-5 text-ok" />
         ) : (
@@ -264,27 +628,49 @@ function TraceStep({ step, isPointedAt }: { step: SimulationTraceStep; isPointed
         )}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-baseline gap-x-2.5">
-          <span className="font-medium">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="font-medium text-ink">
             {!isRequest && <span className="sr-only">{step.passed ? 'Passed: ' : 'Failed: '}</span>}
             {title}
           </span>
           <span className="text-ink-muted">
             <Code>{step.toolName}</Code>
           </span>
-          {outcome && <span className="text-note text-ink-faint @md:ml-auto">{outcome}</span>}
+          <span className="flex flex-wrap items-center gap-1.5 @md:ml-auto">
+            {step.hookEvent === 'PreToolUse' && (
+              <span className="inline-flex items-center rounded-full border border-role-hook/40 bg-role-hook/15 px-2 py-0.5 font-mono text-note font-medium text-role-hook">
+                PreToolUse
+              </span>
+            )}
+            {step.hookEvent === 'PostToolUse' && (
+              <span className="inline-flex items-center rounded-full border border-role-tool/40 bg-role-tool/15 px-2 py-0.5 font-mono text-note font-medium text-role-tool">
+                PostToolUse
+              </span>
+            )}
+            <span
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-note font-medium ${badgeClass}`}
+            >
+              {badgeLabel}
+            </span>
+          </span>
+        </div>
+        <p className="mt-1 text-ink-muted wrap-anywhere">
+          <InlineText text={step.payloadSummary} />
         </p>
-        <p className="mt-0.5 text-ink-muted wrap-anywhere">{step.payloadSummary}</p>
         {isPointedAt && (
-          <p className="mt-1.5 text-note text-accent">Your tutor is pointing at this step.</p>
+          <p className="mt-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/12 px-2.5 py-0.5 text-note font-medium text-accent">
+              <Sparkles aria-hidden="true" className="size-3 shrink-0" />
+              Your tutor is pointing at this step
+            </span>
+          </p>
         )}
         {!isRequest && (
-          <details className="mt-1.5">
-            <summary className="w-fit text-ink-faint hover:text-ink">
-              Why<span className="sr-only">: {title}</span>
-            </summary>
-            <p className="mt-1 max-w-[70ch] text-ink-muted wrap-anywhere">{step.detail}</p>
-          </details>
+          <TraceDetailDisclosure
+            defaultOpen={isViolation}
+            srContext={title}
+            detail={step.detail}
+          />
         )}
       </div>
     </li>
@@ -337,7 +723,8 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
       return;
     }
     if (!availableEvents.some((ev) => ev.id === selectedEventId)) {
-      const defaultEv = availableEvents.find((ev) => ev.kind === 'normal') ?? availableEvents[0];
+      const defaultEv =
+        availableEvents.find((ev) => resolveEventKind(ev) === 'normal') ?? availableEvents[0];
       setSelectedEventId(defaultEv.id);
     }
   }, [availableEvents, selectedEventId]);
@@ -347,7 +734,11 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
     simState?.result) as SimulationRunResult | undefined;
 
   const highlightStepIndex =
-    typeof simState?.highlightStepIndex === 'number' ? simState.highlightStepIndex : null;
+    typeof simState?.highlightStepIndex === 'number'
+      ? simState.highlightStepIndex
+      : typeof simState?.highlightedTraceStep === 'number'
+        ? simState.highlightedTraceStep
+        : null;
 
   const eventGroupName = useId();
 
@@ -388,7 +779,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
     setIsStepping(true);
     try {
       const chosen = availableEvents.find((e) => e.id === selectedEventId);
-      const action = chosen?.kind === 'fault' ? 'inject' : 'step';
+      const action = chosen && resolveEventKind(chosen) === 'fault' ? 'inject' : 'step';
       if (callbacks.onStepSimulation) {
         await callbacks.onStepSimulation(surfaceId, {
           action,
@@ -455,7 +846,57 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
     });
   };
 
-  const variableEntries = machine?.variables ? Object.entries(machine.variables) : [];
+  const displayVariables = useMemo(
+    () => (machine?.variables ? buildDisplayVariables(machine.variables) : []),
+    [machine?.variables]
+  );
+
+  const presentEventKinds = useMemo(() => {
+    const seen = new Set<SimulationMachineEventOption['kind']>();
+    const ordered: SimulationMachineEventOption['kind'][] = [];
+    for (const ev of availableEvents) {
+      const k = resolveEventKind(ev);
+      if (!seen.has(k)) {
+        seen.add(k);
+        ordered.push(k);
+      }
+    }
+    return ordered;
+  }, [availableEvents]);
+
+  const presentTraceOutcomes = useMemo(() => {
+    const entries = machine?.trace ?? [];
+    const seenLabels = new Set<string>();
+    const ordered: string[] = [];
+    for (const entry of entries) {
+      const k = entry.outcome.trim().toLowerCase();
+      const label = getOutcomeMeta(k).label;
+      if (!seenLabels.has(label)) {
+        seenLabels.add(label);
+        ordered.push(k);
+      }
+    }
+    return ordered;
+  }, [machine?.trace]);
+
+  const latestMachineEntry = machine?.trace?.[machine.trace.length - 1];
+  const isMachineViolation = Boolean(
+    machine &&
+      ((machine.isTerminal && !machine.passed) ||
+        latestMachineEntry?.outcome === 'violation' ||
+        /violation|antipattern/i.test(machine.currentState))
+  );
+  const machinePhaseKey: keyof typeof MACHINE_PHASE_STYLES = !machine
+    ? 'ready'
+    : isMachineViolation
+      ? 'violation'
+      : machine.isTerminal && machine.passed
+        ? 'passed'
+        : machine.stepCount === 0
+          ? 'ready'
+          : 'running';
+  const machinePhaseStyle = MACHINE_PHASE_STYLES[machinePhaseKey];
+  const MachinePhaseIcon = machinePhaseStyle.Icon;
 
   return (
     <div
@@ -467,10 +908,14 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
       {(!hideHeader || scenarioSummary) && (
         <div className="min-w-0 space-y-2">
           {!hideHeader && (
-            <h3 className="text-lead leading-snug font-medium break-words text-ink">{title}</h3>
+            <h3 className="text-lead leading-snug font-medium break-words text-ink">
+              <InlineText text={title} />
+            </h3>
           )}
           {scenarioSummary && (
-            <p className="max-w-[65ch] text-ui text-ink-muted wrap-anywhere">{scenarioSummary}</p>
+            <p className="max-w-[65ch] text-ui text-ink-muted wrap-anywhere">
+              <InlineText text={scenarioSummary} />
+            </p>
           )}
         </div>
       )}
@@ -484,160 +929,372 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           data-testid="simulation-machine-panel"
           className="panel min-w-0 space-y-4 p-4 sm:p-5"
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <p className="text-note text-ink-faint">Current state</p>
+          {/* Semantic State Header & Verdict Banner */}
+          <div className={`rounded-lg border p-3.5 ${machinePhaseStyle.containerClass}`}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-note text-ink-faint">Current state</span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-note font-medium ${machinePhaseStyle.pillClass}`}
+                  >
+                    <MachinePhaseIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                    {machinePhaseStyle.label}
+                  </span>
+                </div>
+                <p
+                  data-testid="simulation-current-state"
+                  data-state-id={machine.currentState}
+                  className="text-body font-medium break-words text-ink"
+                >
+                  <InlineText text={machine.currentStateLabel} />
+                </p>
+              </div>
               <p
-                data-testid="simulation-current-state"
-                data-state-id={machine.currentState}
-                className="text-body font-medium text-ink"
+                className="tag shrink-0 tabular-nums"
+                data-testid="simulation-step-count"
               >
-                {machine.currentStateLabel}
+                Steps: {machine.stepCount}
               </p>
             </div>
-            <p className="text-note text-ink-faint tabular-nums" data-testid="simulation-step-count">
-              Steps: {machine.stepCount}
+
+            <p
+              role="status"
+              data-testid="simulation-verdict"
+              className={`mt-2.5 border-t border-line/50 pt-2.5 text-ui font-medium break-words ${machinePhaseStyle.verdictClass}`}
+            >
+              <InlineText text={machine.verdict} />
             </p>
           </div>
 
-          <p
-            role="status"
-            data-testid="simulation-verdict"
-            className={`text-ui ${
-              machine.isTerminal ? (machine.passed ? 'text-ok' : 'text-warn') : 'text-ink-muted'
-            }`}
-          >
-            {machine.verdict}
-          </p>
+          {/* Smart State Variables Grid */}
+          {displayVariables.length > 0 && (
+            <dl className="grid grid-cols-1 gap-2 @sm:grid-cols-2 @md:grid-cols-3">
+              {displayVariables.map((item) => {
+                if (item.kind === 'meter') {
+                  const pct = Math.round((item.value / item.cap) * 100);
+                  const fillWidth = Math.min(100, Math.max(0, pct));
+                  const barTone =
+                    pct >= 100
+                      ? {
+                          fillClass: 'bg-bad',
+                          pillClass: 'border-bad/35 bg-bad/15 text-bad',
+                        }
+                      : pct >= 75
+                        ? {
+                            fillClass: 'bg-warn',
+                            pillClass: 'border-warn/35 bg-warn/15 text-warn',
+                          }
+                        : {
+                            fillClass: 'bg-ok',
+                            pillClass: 'border-ok/35 bg-ok/15 text-ok',
+                          };
 
-          {variableEntries.length > 0 && (
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-line pt-3 @md:grid-cols-3">
-              {variableEntries.map(([k, v]) => (
-                <div key={k} className="min-w-0">
-                  <dt className="truncate font-mono text-note text-ink-faint">{k}</dt>
-                  <dd className="truncate font-mono text-ui text-ink">
-                    {v === null || v === undefined ? '—' : String(v)}
-                  </dd>
-                </div>
-              ))}
+                  return (
+                    <div
+                      key={item.key}
+                      className="min-w-0 rounded-lg border border-line/80 bg-canvas/70 px-3 py-2 @sm:col-span-2"
+                    >
+                      <dt className="text-note text-ink-faint">{item.label}</dt>
+                      <dd className="mt-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-ui font-medium text-ink tabular-nums">
+                            {item.value.toLocaleString('en-US')}{' '}
+                            <span className="text-ink-faint">
+                              / {item.cap.toLocaleString('en-US')}
+                            </span>
+                          </span>
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-note font-semibold tabular-nums ${barTone.pillClass}`}
+                          >
+                            {pct}%
+                          </span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label={item.label}
+                          aria-valuenow={item.value}
+                          aria-valuemin={0}
+                          aria-valuemax={item.cap}
+                          className="h-1.5 w-full overflow-hidden rounded-full bg-raised"
+                        >
+                          <div
+                            className={`h-full rounded-full transition-all ${barTone.fillClass}`}
+                            style={{ width: `${fillWidth}%` }}
+                          />
+                        </div>
+                      </dd>
+                    </div>
+                  );
+                }
+
+                const v = item.value;
+                const isUsdKey = /usd$/i.test(item.key);
+                const strVal =
+                  typeof v === 'string'
+                    ? v
+                    : v !== null && v !== undefined && typeof v !== 'boolean' && typeof v !== 'number'
+                      ? String(v)
+                      : '';
+                const codeLike = strVal ? isCodeLikeVariableValue(item.key, strVal) : false;
+
+                return (
+                  <div
+                    key={item.key}
+                    className="min-w-0 rounded-lg border border-line/80 bg-canvas/70 px-3 py-2"
+                  >
+                    <dt className="truncate text-note text-ink-faint">{item.label}</dt>
+                    <dd className="mt-1 min-w-0 text-ui">
+                      {typeof v === 'boolean' ? (
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-note font-medium ${getBooleanBadgeClass(
+                            item.key,
+                            v
+                          )}`}
+                        >
+                          {v ? 'true' : 'false'}
+                        </span>
+                      ) : v === null || v === undefined ? (
+                        <span className="text-ink-faint">—</span>
+                      ) : typeof v === 'number' ? (
+                        <span className="font-medium text-ink tabular-nums">
+                          {isUsdKey ? usd(v) : v.toLocaleString('en-US')}
+                        </span>
+                      ) : codeLike ? (
+                        <span
+                          title={strVal}
+                          className="block truncate font-mono text-code-ink"
+                        >
+                          {strVal}
+                        </span>
+                      ) : (
+                        <span
+                          title={strVal}
+                          className="block text-note leading-snug break-words text-ink"
+                        >
+                          {strVal}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                );
+              })}
             </dl>
           )}
 
+          {/* Semantic Event Cards */}
           {availableEvents.length > 0 && (
-            <fieldset className="min-w-0 space-y-2 border-t border-line pt-4">
+            <fieldset className="min-w-0 space-y-2.5 border-t border-line pt-4">
               <legend className="text-ui font-medium text-ink">What happens next?</legend>
+              {presentEventKinds.length > 0 && (
+                <div
+                  data-testid="simulation-event-legend"
+                  aria-label="Event types"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  {presentEventKinds.map((kind) => {
+                    const kindStyle = EVENT_KIND_STYLES[kind];
+                    const KindIcon = kindStyle.Icon;
+                    return (
+                      <span
+                        key={kind}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-note font-medium ${kindStyle.badgeClass}`}
+                      >
+                        <KindIcon
+                          aria-hidden="true"
+                          className={`size-3 shrink-0 ${kindStyle.iconClass}`}
+                        />
+                        {kindStyle.label}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
               <div className="grid gap-2">
-                {availableEvents.map((ev) => (
-                  <label
-                    key={ev.id}
-                    className="choice min-w-0"
-                    data-testid={`sim-event-${ev.id}`}
-                  >
-                    <input
-                      type="radio"
-                      name={eventGroupName}
-                      value={ev.id}
-                      checked={selectedEventId === ev.id}
-                      onChange={() => setSelectedEventId(ev.id)}
-                    />
-                    <span className="min-w-0 flex-1 text-ui">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium break-words text-ink">{ev.label}</span>
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-note ${
-                            ev.kind === 'fault'
-                              ? 'bg-raised text-bad'
-                              : ev.kind === 'branch'
-                                ? 'bg-raised text-warn'
-                                : 'bg-raised text-ok'
-                          }`}
-                        >
-                          {ev.kind === 'fault' ? 'Fault' : ev.kind === 'branch' ? 'Branch' : 'Next step'}
+                {availableEvents.map((ev) => {
+                  const kindStyle = EVENT_KIND_STYLES[resolveEventKind(ev)];
+                  const KindIcon = kindStyle.Icon;
+                  const isSelected = selectedEventId === ev.id;
+                  return (
+                    <label
+                      key={ev.id}
+                      className={`choice relative min-w-0 overflow-hidden transition-colors before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:content-[''] ${kindStyle.railClass} ${
+                        isSelected ? kindStyle.selectedClass : kindStyle.surfaceClass
+                      }`}
+                      data-testid={`sim-event-${ev.id}`}
+                    >
+                      <input
+                        type="radio"
+                        name={eventGroupName}
+                        value={ev.id}
+                        checked={isSelected}
+                        onChange={() => setSelectedEventId(ev.id)}
+                      />
+                      <span className="min-w-0 flex-1 text-ui">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium break-words text-ink">
+                            <InlineText text={ev.label} />
+                          </span>
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-note font-medium ${kindStyle.badgeClass}`}
+                          >
+                            <KindIcon
+                              aria-hidden="true"
+                              className={`size-3 shrink-0 ${kindStyle.iconClass}`}
+                            />
+                            {kindStyle.label}
+                          </span>
+                        </span>
+                        <span className="mt-1 block text-note text-ink-muted wrap-anywhere">
+                          <InlineText text={ev.description} />
                         </span>
                       </span>
-                      <span className="mt-0.5 block text-note text-ink-muted wrap-anywhere">
-                        {ev.description}
-                      </span>
-                    </span>
-                  </label>
-                ))}
+                    </label>
+                  );
+                })}
               </div>
             </fieldset>
           )}
 
-          <div className="action-row pt-1">
-            <button
-              type="button"
-              onClick={() => void handleStepMachine()}
-              disabled={isStepping || machine.isTerminal || availableEvents.length === 0}
-              data-testid="sim-step-button"
-              className="btn-primary"
-            >
-              {isStepping ? 'Running…' : 'Run event'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleResetMachine()}
-              disabled={isStepping || (machine.stepCount === 0 && machine.trace.length === 0)}
-              data-testid="sim-reset-button"
-              className="btn-quiet inline-flex items-center gap-1.5"
-            >
-              <RotateCcw aria-hidden="true" className="size-4" />
-              Reset
-            </button>
-          </div>
+          {machine.isTerminal ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+              <p data-testid="sim-terminal-cue" className="text-note text-ink-muted">
+                Trace finished — reset to try another path or fault.
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleResetMachine()}
+                disabled={isStepping}
+                data-testid="sim-reset-button"
+                className="btn-secondary inline-flex items-center gap-1.5"
+              >
+                <RotateCcw aria-hidden="true" className="size-4" />
+                Reset
+              </button>
+            </div>
+          ) : (
+            <div className="action-row pt-1">
+              <button
+                type="button"
+                onClick={() => void handleStepMachine()}
+                disabled={isStepping || availableEvents.length === 0}
+                data-testid="sim-step-button"
+                className="btn-primary"
+              >
+                {isStepping ? 'Running…' : 'Run event'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleResetMachine()}
+                disabled={isStepping || (machine.stepCount === 0 && machine.trace.length === 0)}
+                data-testid="sim-reset-button"
+                className="btn-quiet inline-flex items-center gap-1.5"
+              >
+                <RotateCcw aria-hidden="true" className="size-4" />
+                Reset
+              </button>
+            </div>
+          )}
         </section>
       )}
 
       {/* Declarative Trace Timeline (hidden when hook_lifecycle config lab renders Hook evaluation trace) */}
       {machine && !hasConfigControls && machine.trace.length > 0 && (
         <section aria-label="Simulation trace timeline" className="space-y-2">
-          <h4 className="text-ui font-medium text-ink">Trace timeline</h4>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-ui font-medium text-ink">Trace timeline</h4>
+            {presentTraceOutcomes.length > 0 && (
+              <div
+                data-testid="simulation-trace-legend"
+                aria-label="Trace outcome legend"
+                className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-note text-ink-muted"
+              >
+                {presentTraceOutcomes.map((outcomeKey) => {
+                  const meta = getOutcomeMeta(outcomeKey);
+                  const gloss = TRACE_OUTCOME_GLOSS[outcomeKey];
+                  return (
+                    <span key={outcomeKey} className="inline-flex items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-note font-medium leading-none ${meta.badgeClass}`}
+                      >
+                        {meta.label}
+                      </span>
+                      {gloss && <span className="text-ink-faint">{gloss}</span>}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           <ol
             ref={traceRef}
             data-testid="simulation-trace-timeline"
-            className="panel divide-y divide-line"
+            className="panel divide-y divide-line overflow-hidden"
           >
             {machine.trace.map((entry) => {
               const isHighlighted = highlightStepIndex === entry.stepIndex;
+              const outcomeMeta = getOutcomeMeta(entry.outcome);
+              const isViolationEntry = !entry.passed || entry.outcome === 'violation';
+              const fromLabel = humanizeStateId(entry.fromState);
+              const toLabel = humanizeStateId(entry.toState);
+
               return (
                 <li
                   key={`${entry.stepIndex}-${entry.event}`}
                   data-testid={`sim-trace-step-${entry.stepIndex}`}
-                  className="relative flex gap-3 px-5 py-4 text-ui"
+                  className={`relative flex gap-3 border-l-[3px] px-4 py-4 text-ui sm:px-5 ${outcomeMeta.borderClass} ${
+                    isHighlighted
+                      ? 'bg-accent/[0.06]'
+                      : isViolationEntry
+                        ? 'bg-bad/[0.04]'
+                        : ''
+                  }`}
                 >
-                  {isHighlighted && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-accent"
-                    />
-                  )}
-                  <span aria-hidden="true" className="mt-px grid size-5 shrink-0 place-items-center">
-                    {entry.passed ? (
-                      <Check className="size-5 text-ok" />
-                    ) : (
+                  <span aria-hidden="true" className="mt-0.5 grid size-5 shrink-0 place-items-center">
+                    {!entry.passed ? (
                       <X className="size-5 text-bad" />
+                    ) : entry.outcome === 'tool_error' || entry.outcome === 'over_budget' ? (
+                      <AlertTriangle className="size-4 text-warn" />
+                    ) : entry.outcome === 'retry' ? (
+                      <RotateCcw className="size-4 text-warn" />
+                    ) : (
+                      <Check className="size-5 text-ok" />
                     )}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="text-note text-ink-faint tabular-nums">
                         #{entry.stepIndex + 1}
                       </span>
-                      <span className="font-medium text-ink">
-                        <Code>{entry.fromState}</Code> → <Code>{entry.toState}</Code>
+                      <span className="font-medium break-words text-ink">
+                        {fromLabel}{' '}
+                        <span aria-hidden="true" className="text-ink-faint">
+                          →
+                        </span>{' '}
+                        {toLabel}
                       </span>
-                      <span className="text-note text-accent">{entry.outcome}</span>
-                    </p>
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-note font-medium @md:ml-auto ${outcomeMeta.badgeClass}`}
+                      >
+                        {outcomeMeta.label}
+                      </span>
+                    </div>
                     <p className="mt-1 text-ink-muted wrap-anywhere">
                       <InlineText text={entry.summary} />
                     </p>
-                    <details className="mt-1">
-                      <summary className="w-fit text-note text-ink-faint hover:text-ink">
-                        Details
-                      </summary>
-                      <p className="mt-1 text-note text-ink-muted wrap-anywhere">{entry.detail}</p>
-                    </details>
+                    {isHighlighted && (
+                      <p className="mt-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/12 px-2.5 py-0.5 text-note font-medium text-accent">
+                          <Sparkles aria-hidden="true" className="size-3 shrink-0" />
+                          Your tutor is pointing at this step
+                        </span>
+                      </p>
+                    )}
+                    <TraceDetailDisclosure
+                      defaultOpen={isViolationEntry}
+                      srContext={`Step ${entry.stepIndex + 1}: ${fromLabel} to ${toLabel}`}
+                      detail={entry.detail}
+                    />
                   </div>
                 </li>
               );
@@ -646,13 +1303,15 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
         </section>
       )}
 
-      {/* Exercise 1 Hook Lifecycle Policy Rules (hook_lifecycle archetype with config) */}
+      {/* Hook Lifecycle Policy Rules (hook_lifecycle with config controls) */}
       {hasConfigControls && (
         <section aria-label="Hook policy rules" className="space-y-3">
           <h4 className="text-body font-medium text-ink">Configure hook policy rules</h4>
           <div className="panel divide-y divide-line text-ui">
             <Rule
               label="Verify the customer first"
+              badgeText="PreToolUse"
+              badgeClass="border-role-hook/40 bg-role-hook/15 font-mono text-role-hook"
               effect={
                 <>
                   Blocks <Code>lookup_order</Code> and <Code>process_refund</Code> until{' '}
@@ -664,7 +1323,9 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
               className="flex cursor-pointer items-start gap-3 px-5 py-4"
             />
             <Rule
-              label="Clean up order data (PostToolUse)"
+              label="Clean up order data"
+              badgeText="PostToolUse"
+              badgeClass="border-role-tool/40 bg-role-tool/15 font-mono text-role-tool"
               effect={
                 <>
                   Normalizes raw <Code>created_at: 1766448000</Code> and <Code>status_code: 3</Code>{' '}
@@ -689,18 +1350,29 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                 aria-label={`When a refund is over ${usd(draft.refundThresholdUsd)}`}
                 className="mt-3 grid gap-2 @2xl:grid-cols-3"
               >
-                {REFUND_ACTIONS.map(({ value, label, effect }) => (
-                  <Rule
-                    key={value}
-                    type="radio"
-                    name={`${surfaceId}-action`}
-                    label={label}
-                    effect={effect}
-                    checked={draft.preToolUseAction === value}
-                    onSelect={() => applyDraftUpdate({ preToolUseAction: value })}
-                    className="choice"
-                  />
-                ))}
+                {REFUND_ACTIONS.map(
+                  ({ value, label, badgeText, badgeClass, railClass, effect }) => {
+                    const isChecked = draft.preToolUseAction === value;
+                    return (
+                      <Rule
+                        key={value}
+                        type="radio"
+                        name={`${surfaceId}-action`}
+                        label={label}
+                        badgeText={badgeText}
+                        badgeClass={badgeClass}
+                        effect={effect}
+                        checked={isChecked}
+                        onSelect={() => applyDraftUpdate({ preToolUseAction: value })}
+                        className={`choice relative overflow-hidden before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:content-[''] ${railClass} ${
+                          isChecked
+                            ? 'border-line ring-1 ring-accent/70 ring-offset-1 ring-offset-surface'
+                            : ''
+                        }`}
+                      />
+                    );
+                  }
+                )}
               </div>
             </div>
             <div className="px-5 py-4">
@@ -751,17 +1423,45 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           </div>
 
           {runResult && (
-            <p
-              role="status"
-              data-testid="simulation-verdict"
-              className={`text-ui ${runResult.passed ? 'text-ok' : 'text-warn'}`}
+            <div
+              className={`flex flex-wrap items-start gap-3 rounded-lg border px-4 py-3 text-ui ${
+                runResult.passed
+                  ? 'border-ok/40 bg-ok/[0.08]'
+                  : 'border-bad/45 bg-bad/[0.09]'
+              }`}
             >
-              {runResult.policyVerdict}
-            </p>
+              {runResult.passed ? (
+                <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ok" />
+              ) : (
+                <XCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-bad" />
+              )}
+              <p
+                role="status"
+                data-testid="simulation-verdict"
+                className={`min-w-0 flex-1 font-medium break-words ${
+                  runResult.passed ? 'text-ok' : 'text-bad'
+                }`}
+              >
+                <InlineText text={runResult.policyVerdict} />
+              </p>
+              <span
+                data-testid="simulation-score-badge"
+                className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-note font-semibold tabular-nums ${
+                  runResult.passed
+                    ? 'border-ok/40 bg-ok/15 text-ok'
+                    : 'border-bad/45 bg-bad/15 text-bad'
+                }`}
+              >
+                {runResult.score}/{runResult.maxScore} checks passed
+              </span>
+            </div>
           )}
 
           {runResult && (
-            <ol className="panel divide-y divide-line" aria-label="Hook evaluation trace">
+            <ol
+              className="panel divide-y divide-line overflow-hidden"
+              aria-label="Hook evaluation trace"
+            >
               {runResult.steps.map((step) => (
                 <TraceStep
                   key={`${runResult.runCount}-${step.stepIndex}`}

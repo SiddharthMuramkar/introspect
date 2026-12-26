@@ -28,7 +28,7 @@ export default async function MockExamBriefingPage(props: {
   }
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink">
+    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <TopNav learnerEmail={learner.email} />
       <MockExamBriefingView initialBriefing={briefing} />
       <SiteFooter />
