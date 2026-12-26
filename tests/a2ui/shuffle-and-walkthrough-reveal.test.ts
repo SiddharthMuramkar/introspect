@@ -16,7 +16,7 @@ import type { UIMessage, UIMessageChunk } from 'ai';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { POST as progressPost } from '@/app/api/lesson/progress/route';
-import { GET as sessionGet } from '@/app/api/lesson/session/route';
+import { GET as sessionGet, POST as sessionPost } from '@/app/api/lesson/session/route';
 import { getCcafReactCatalog, WidgetCallbacksContext } from '@/components/a2ui/ccaf-catalog-react';
 import { ConceptCheckView } from '@/components/a2ui/widgets/ConceptCheck';
 import { ScenarioWalkthroughView } from '@/components/a2ui/widgets/ScenarioWalkthrough';
@@ -1001,10 +1001,11 @@ describe('Issue #105 Postgres integration: persisted order across reload, 2nd ta
   it('keeps the exact shuffled option order across reload, second tab, and guest signup, and draws a fresh order on Lesson Quiz retake', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter(chunks, { namespace: 'ns-t105-v1' }));
 
-    // 1. Open Lesson 1.1.1 as a Guest (step 1 -> advance to quiz & step check)
-    const guestOpenRes = await sessionGet(
+    // 1. Open Lesson 1.1.1 as a Guest (POST mints guest session -> advance to quiz & step check)
+    const guestOpenRes = await sessionPost(
       new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-1-lesson-1`, {
-        headers: { 'x-forwarded-for': '203.0.113.105' },
+        method: 'POST',
+        headers: { Origin: APP_ORIGIN, 'x-forwarded-for': '203.0.113.105' },
       })
     );
     expect(guestOpenRes.status).toBe(200);
