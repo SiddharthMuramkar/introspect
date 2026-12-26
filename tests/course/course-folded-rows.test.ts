@@ -491,7 +491,7 @@ describe('Issue #82 — Fold the Course into five plain rows', () => {
     const { examDomains, mockExams } = buildFull38LessonCourseFixture();
     examDomains[0].topics[0].lessons[0].status = 'completed';
     examDomains[1].topics[0].lessons[0].status = 'completed';
-    examDomains[1].topics[0].lessons[1].status = 'completed';
+    examDomains[1].topics[1].lessons[0].status = 'completed';
 
     const dto = buildDto(examDomains, mockExams);
     const html = renderToStaticMarkup(
