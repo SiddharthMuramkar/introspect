@@ -133,8 +133,8 @@ teaching_beats:
         Suppose `lookup_order` returns forty database fields when a refund check needs just the status, amount and delivery date. Filter the result, or do any counting, in your code right after the tool runs, before it reaches Claude. The full record can stay in your own storage.
 
         When you send several results together, open with a short summary of the key findings, and give each result its own heading.
-      try_it: "Finish repairing the clinic request file below. Pick the change that gives the manager a total she can trust, then click Check answer. Then suppose she wants to phone those patients, and tell the Tutor which fields of each visit the tool should return."
-      opener: "Look at `runVisitReport` in the clinic request. How does Claude get from what it returns to the number the manager wants?"
+      try_it: "Finish repairing the clinic request file below. Pick the change that gives the manager totals she can trust and the right people to phone, then click Check answer."
+      opener: "Look at `runVisitReport` in the clinic request. The manager asks for two things. What does Claude have to do with these records to answer each one?"
       starters:
         - "What if Claude later needs a field my tool omitted?"
         - "Should I trim results inside the tool or in my app code?"
