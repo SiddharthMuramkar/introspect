@@ -154,7 +154,9 @@ validation_rules:
   - id: manifest_broker_nullable
     type: value_present
     file_id: shipment_manifest_schema
-    path: input_schema.properties.customs_broker_id
+    any_of_paths:
+      - input_schema.properties.customs_broker_id
+      - inputSchema.properties.customs_broker_id
     nullable: true
     message: "The customs broker can't be left empty, so Claude has to invent one for a domestic shipment."
   - id: manifest_required_fields_kept

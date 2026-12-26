@@ -26,7 +26,7 @@ options:
   - option_id: opt_p6w8b2j4
     label: "Have everyone type `/metres` at the start, so that the rule joins the session"
   - option_id: opt_d2f5h9q7
-    label: "Add `alwaysApply: true` under `paths:`, so that Claude Code stops waiting for a match"
+    label: "Add the line `alwaysApply: true` to the header, so that Claude Code stops waiting for a match"
   - option_id: opt_v7n2k5r8
     label: "Remove the `paths:` header from the file, so that the rule has no pattern to wait for"
 server_only:

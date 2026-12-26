@@ -40,7 +40,7 @@ server_only:
   per_option_rationales:
     opt_m3p7v4x8: "The new pass sees both retry loops and that one calls the other. The passes for single files still catch bugs inside each file."
     opt_w5r2n9k3: "Two calls that each read one file have the same blind spot. Three tries looks sensible in either file."
-    opt_h6t4b8q2: "There is no `cross_file_review` setting. A call sees only what your code puts in it, so each pass would still read one file."
+    opt_h6t4b8q2: "There is no `cross_file_review` setting. A call sees only what your code puts in it, and each of these would hold one file."
     opt_z9c2f5j7: "One call can see how the files connect, but with many full files in it, bugs inside single files get less attention."
   explanation_summary: >
     Use a pass for each file to find bugs inside it, and a cross-file pass to check how

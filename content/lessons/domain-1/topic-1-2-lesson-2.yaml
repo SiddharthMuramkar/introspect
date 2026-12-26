@@ -114,7 +114,7 @@ teaching_beats:
       explain: |
         The **Claude Agent SDK**, Anthropic's library for running agents in code, runs the agentic loop for you.
 
-        You describe each subagent with an `AgentDefinition`, listed under `agents`. Its `description` tells the coordinator when to pick it, its `prompt` holds its standing instructions, and its `tools` list sets what it can use. If two descriptions overlap, it may pick the wrong subagent.
+        You describe each subagent with an `AgentDefinition`, listed under `agents`. Its `description` tells the coordinator when to pick it, its `prompt` holds its standing instructions, and its `tools` list sets what it can use. If two descriptions overlap, the coordinator may pick the wrong one.
 
         The exam and today's code differ on the built-in tool that starts subagents:
 

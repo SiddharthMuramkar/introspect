@@ -86,8 +86,8 @@ teaching_beats:
       Blocking disallowed tool calls (including Bash commands) in PreToolUse either via
       exit code 2 with stderr feedback or exit code 0 with JSON hookSpecificOutput
       (hookEventName: 'PreToolUse', permissionDecision: 'deny', actionable
-      permissionDecisionReason), and rewriting a call's inputs, such as replacing an
-      ID with the signed-in user's own, via updatedInput inside hookSpecificOutput.
+      permissionDecisionReason), and rewriting a call's inputs, such as setting the
+      ID of the open project, via updatedInput inside hookSpecificOutput.
     exam_traps:
       - "Denying a tool call with an empty permissionDecisionReason, causing blind retries"
       - "Printing plain text to stdout and exiting with code 0 expecting the runtime to block execution"
@@ -113,16 +113,16 @@ teaching_beats:
 
         First way: exit 2, with the reason on `stderr`. Second: exit 0, with a JSON `deny` on `stdout`. Plain text with exit 0 blocks nothing.
 
-        A hook can also change a call before it runs. This makes `list_bookings` use the signed-in member's ID:
+        A hook can also change a call before it runs. This sets `create_ticket` to the open project:
 
         ```json
-        {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":{"member_id":"m_204","status":"open"}}}
+        {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":{"project_id":"p_31","title":"Login fails"}}}
         ```
       try_it: "Look at the first hook's command. Would it stop a credit that's over the limit? If not, have it run a script that could, such as one in a `scripts/` folder (you don't have to write the script). Click Check my work. The empty `PostToolUse` command can still wait."
       opener: "Follow the first hook's command as if you were the computer. Does it ever look at the size of the credit? What would a script have to read to do that?"
       starters:
         - "What happens if a hook exits with code 1?"
-        - "Why does updatedInput list status too?"
+        - "Why does updatedInput list title too?"
         - "What makes a good reason for a block?"
 
   - beat_id: beat_3_posttooluse_normalization

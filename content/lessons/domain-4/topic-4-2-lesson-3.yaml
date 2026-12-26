@@ -103,7 +103,7 @@ teaching_beats:
 
         - Domestic shipments have no customs broker, so keep `null` there. A filler like `"N/A"` looks like a real ID and breaks lookups.
         - Some manifests print unusual shipping terms, and staff want the original wording.
-        - Finance adds up the charges in code, so each SKU (product code) and charge needs a typed value.
+        - Finance adds up the charges in code, so each SKU (product code) and charge needs its own typed value.
         - Auditors look up the declared total on the page. Add two top-level fields beside `declared_total_usd`: `source_section` (where it is printed) and `source_quote` (the exact words).
         - `port_of_entry` is no longer collected.
 

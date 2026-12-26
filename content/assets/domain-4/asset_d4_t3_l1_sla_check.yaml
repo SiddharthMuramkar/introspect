@@ -41,8 +41,8 @@ server_only:
   explanation_summary: >
     Plan for the full 24 hours, not for the usual one. If the deadline can't hold that
     plus some time to spare, start earlier or use the standard Messages API. When
-    someone is waiting for the answer, such as in a live chat or for a check that blocks
-    a merge, always use the standard API.
+    someone is waiting for the answer, such as in a live chat or on a check that must pass
+    before a merge, always use the standard API.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"

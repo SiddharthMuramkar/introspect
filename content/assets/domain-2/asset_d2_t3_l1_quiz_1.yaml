@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l1_quiz_1
 lesson_id: topic-2-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: A Key in the Shared File"
+title: "Quiz 1: A Key on a Public Page"
 check_id: chk_d2_t3_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_env_var_expansion
@@ -15,35 +15,33 @@ source_refs:
     ref_value: "agent-sdk/mcp"
     scope_constraint: standard
 tutor_notes: >
-  Two decisions meet here: what to do about the key that was pushed, and how to write its
-  replacement. Ask who could still use the old key after each plan, and what a member who forgot
-  to set the variable would see. Only the service that issued a key can make it useless.
+  Ask who could already have a copy of the key, and which plan makes that copy useless. Cleaning up
+  the page is still worth doing, but only the service that issued a key can stop it working.
 prompt_markdown: >-
-  A sailing club shares its `.mcp.json` file in git. This morning a member pushed it with the real
-  key for the `tides` server in `headers`, and others have already pulled it. The club wants two
-  things. The pushed key should stop working, and members who haven't set up a key should get a
-  warning. Which plan does both?
+  A sailing club writes `${TIDES_API_KEY}` in its shared `.mcp.json` file, and each member sets that
+  variable on their own laptop. Last week the secretary put a setup guide on the club's public
+  website. In one example she pasted output from her terminal, with her real key in it. What
+  matters most now?
 options:
   - option_id: opt_gf7vjdpf
-    label: 'Have the tide service cancel the key and issue a new one, and write `${TIDES_API_KEY:-new-key}`, with the new key as the fallback'
+    label: 'Take the key out of the guide, and ask the members to delete any copy of the page that they saved'
   - option_id: opt_n3kfvdth
-    label: 'Have the tide service cancel the key and issue a new one, and write `${TIDES_API_KEY}`, which members set on their own laptops'
+    label: 'Have the tide service cancel her key and issue a new one, and set the new key on her laptop'
   - option_id: opt_v87kvfzd
-    label: 'Remove the commit from git and keep the key, and write `${TIDES_API_KEY:-}`, so that the server starts for members who have no key'
+    label: 'Write `${TIDES_API_KEY:-}` in the shared file, so that the server no longer depends on her key to start'
   - option_id: opt_fqf6x87s
-    label: 'Remove the commit from git and keep the key, and write `${TIDES_API_KEY}`, which members set to that key on their own laptops'
+    label: 'Move her key from the variable into `~/.claude.json`, which stays on her own machine and out of git'
 server_only:
   correct_option_ids:
     - opt_n3kfvdth
   per_option_rationales:
-    opt_gf7vjdpf: "The old key is dead, but a fallback is plain text in a shared file. This puts the new key into git too, and nobody gets a warning. Use `:-default` only for values that aren't secret."
-    opt_n3kfvdth: "Canceling the key at its source is what makes the pushed copy useless. The file now holds only a name, and `claude mcp list` warns a member whose variable isn't set."
-    opt_v87kvfzd: "The members who pulled the file still have a key that works. The empty fallback also hides the warning: the server gets an empty key and turns down the calls."
-    opt_fqf6x87s: "The warning works, but so does the old key. Anyone who pulled the file this morning has it, whatever happens to the commit."
+    opt_gf7vjdpf: "Do this as well, but it isn't enough. The page was public for a week, so strangers and search engines may hold the old text, and the key in it still works."
+    opt_n3kfvdth: "Nobody can call back every copy of a public page. Canceling the key at its source makes all of them useless, and the shared file doesn't have to change."
+    opt_v87kvfzd: "An empty fallback changes what happens when a member has no key. The key on the page works as before."
+    opt_fqf6x87s: "This changes where she keeps the key, not who has seen it. It also puts a literal key into a file, where a backup could expose it."
   explanation_summary: >
-    If a real key is committed, revoke and replace it at its source, because every copy of the
-    repository can hold it. Write the new one as `${VAR}` with no fallback, and have each person
-    set it on their own machine. Use `${VAR:-default}` only for values that aren't secret.
+    Once a real key has been seen, in git history or on a public page, revoke and replace it at its
+    source. Deleting the copy you can see doesn't stop the others from working.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/mcp"

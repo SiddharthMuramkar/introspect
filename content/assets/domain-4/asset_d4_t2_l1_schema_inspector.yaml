@@ -123,13 +123,17 @@ validation_rules:
   - id: contract_renewal_nullable
     type: value_present
     file_id: vendor_contract_schema
-    path: input_schema.properties.renewal_notice_days
+    any_of_paths:
+      - input_schema.properties.renewal_notice_days
+      - parameters.properties.renewal_notice_days
     nullable: true
     message: "The renewal notice period can't be left empty, so Claude has to make one up when the contract has none."
   - id: contract_termination_fee_nullable
     type: value_present
     file_id: vendor_contract_schema
-    path: input_schema.properties.termination_fee_usd
+    any_of_paths:
+      - input_schema.properties.termination_fee_usd
+      - parameters.properties.termination_fee_usd
     nullable: true
     message: "The termination fee can't be left empty, so Claude has to guess when the contract has none."
   - id: contract_required_fields_kept
