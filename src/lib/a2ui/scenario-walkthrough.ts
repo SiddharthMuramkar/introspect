@@ -1,4 +1,5 @@
 import type {
+  ScenarioChoiceOutcome,
   ScenarioCommitResult,
   ScenarioHistoryEntry,
   ScenarioRiskLevel,
@@ -67,7 +68,6 @@ export interface NormalizedScenarioStage {
 export interface PublicScenarioChoice {
   choiceId: string;
   label: string;
-  summary?: string;
 }
 
 export interface PublicScenarioStage {
@@ -92,7 +92,6 @@ export function projectPublicScenarioStage(stage: NormalizedScenarioStage): Publ
     choices: stage.choices.map((c) => ({
       choiceId: c.choiceId,
       label: c.label,
-      ...(c.summary ? { summary: c.summary } : {}),
     })),
   };
 }
@@ -413,6 +412,19 @@ export function commitScenarioStageDecision(
       ? state.committedHistory
       : [];
 
+  const choiceOutcomes: ScenarioChoiceOutcome[] = stage.choices.map((c, idx) => ({
+    choiceId: c.choiceId,
+    label: c.label,
+    ...(c.summary ? { summary: c.summary } : {}),
+    consequence: c.consequence,
+    consequenceMarkdown: c.consequenceMarkdown,
+    ...(c.tradeoffNote ? { tradeoffNote: c.tradeoffNote } : {}),
+    ...(c.riskLevel ? { riskLevel: c.riskLevel } : {}),
+    ...(c.citations ? { citations: c.citations } : {}),
+    isSelected: c.choiceId === choice.choiceId,
+    displayLetter: String.fromCharCode(65 + idx),
+  }));
+
   const entry: ScenarioHistoryEntry & { contextNote?: string } = {
     stageId: stage.stageId,
     stageTitle: stage.title,
@@ -424,6 +436,7 @@ export function commitScenarioStageDecision(
     ...(choice.tradeoffNote ? { tradeoffNote: choice.tradeoffNote } : {}),
     ...(choice.riskLevel ? { riskLevel: choice.riskLevel } : {}),
     ...(choice.citations ? { citations: choice.citations } : {}),
+    choiceOutcomes,
     nextStageId: choice.nextStageId,
     committedAt: nowIso,
     submissionId,
@@ -444,6 +457,7 @@ export function commitScenarioStageDecision(
     ...(choice.tradeoffNote ? { tradeoffNote: choice.tradeoffNote } : {}),
     ...(choice.riskLevel ? { riskLevel: choice.riskLevel } : {}),
     ...(choice.citations ? { citations: choice.citations } : {}),
+    choiceOutcomes,
     nextStageId: choice.nextStageId,
     currentStageId,
     completed,

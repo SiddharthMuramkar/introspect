@@ -276,8 +276,28 @@ export interface CompiledQuizRetakeItem {
   compiled: ReturnType<typeof compileAuthoredWidgetAsset>;
 }
 
+function extractConceptCheckOptionOrder(state: unknown): string[] {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return [];
+  const options = (state as Record<string, unknown>).options;
+  if (!Array.isArray(options)) return [];
+  const ids: string[] = [];
+  for (const opt of options) {
+    if (opt && typeof opt === 'object' && typeof (opt as { id?: unknown }).id === 'string') {
+      ids.push((opt as { id: string }).id);
+    }
+  }
+  return ids;
+}
+
+function sameStringOrder(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((val, i) => val === b[i]);
+}
+
+const MAX_RETAKE_RESHUFFLE_ATTEMPTS = 16;
+
 /**
  * Loads and compiles all authored quiz Concept Check surfaces before acquiring any DB lock.
+ * Draws a fresh option order distinct from each question's prior attempt whenever possible.
  * Reports `aborted: true` if ANY expected quiz asset is missing or fails schema/compilation
  * so callers can abort retakes non-destructively without deleting existing quiz surfaces.
  */
@@ -295,15 +315,35 @@ export async function compileQuizSurfacesForRetake(params: {
   aborted: boolean;
 }> {
   const pool = params.pool ?? (await getDbPool());
-  const res = await pool.query<RawLessonAssetRow>(
-    `SELECT asset_id, widget_kind, title, asset_json, content_sha256
-       FROM lesson_assets
-      WHERE content_release_id = $1
-        AND lesson_id = $2
-        AND asset_id = ANY($3::text[])`,
-    [params.pinnedContentReleaseId, params.lessonId, [...params.quizAssetIds]]
-  );
+  const quizSurfaceIds = params.quizAssetIds.map((id) => makeInlineSurfaceId(id));
+  const [res, priorRes] = await Promise.all([
+    pool.query<RawLessonAssetRow>(
+      `SELECT asset_id, widget_kind, title, asset_json, content_sha256
+         FROM lesson_assets
+        WHERE content_release_id = $1
+          AND lesson_id = $2
+          AND asset_id = ANY($3::text[])`,
+      [params.pinnedContentReleaseId, params.lessonId, [...params.quizAssetIds]]
+    ),
+    pool.query<{ surface_id: string; state_json: string }>(
+      `SELECT surface_id, state_json
+         FROM surfaces
+        WHERE session_id = $1
+          AND surface_id = ANY($2::text[])`,
+      [params.sessionId, quizSurfaceIds]
+    ),
+  ]);
   const rowByAssetId = new Map(res.rows.map((r) => [r.asset_id, r]));
+  const priorOrderBySurfaceId = new Map<string, string[]>();
+  for (const prior of priorRes.rows) {
+    try {
+      const parsedState = JSON.parse(prior.state_json) as unknown;
+      const ids = extractConceptCheckOptionOrder(parsedState);
+      if (ids.length > 0) priorOrderBySurfaceId.set(prior.surface_id, ids);
+    } catch {
+      // Ignore malformed legacy state_json; a fresh random shuffle is still drawn.
+    }
+  }
 
   const compiledItems: CompiledQuizRetakeItem[] = [];
   const widgetErrors: StepWidgetLoadErrorDTO[] = [];
@@ -320,12 +360,27 @@ export async function compileQuizSurfacesForRetake(params: {
       }
       const asset = parsed.data;
       const citationIndices = resolveAssetCitationIndices(asset, params.citations);
-      const compiled = compileAuthoredWidgetAsset({
+      const priorOrder = priorOrderBySurfaceId.get(makeInlineSurfaceId(asset.asset_id));
+
+      let compiled = compileAuthoredWidgetAsset({
         asset,
         sessionId: params.sessionId,
         citationIndices,
         fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
       });
+      if (priorOrder && asset.options.length > 1) {
+        for (let attempt = 1; attempt < MAX_RETAKE_RESHUFFLE_ATTEMPTS; attempt++) {
+          const nextOrder = extractConceptCheckOptionOrder(compiled.state);
+          if (!sameStringOrder(nextOrder, priorOrder)) break;
+          compiled = compileAuthoredWidgetAsset({
+            asset,
+            sessionId: params.sessionId,
+            citationIndices,
+            fallbackTaskStatement: params.lessonTaskStatementIds?.[0],
+          });
+        }
+      }
+
       compiledItems.push({
         assetId: asset.asset_id,
         contentSha256: row.content_sha256,

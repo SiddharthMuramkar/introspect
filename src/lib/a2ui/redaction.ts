@@ -50,11 +50,16 @@ const CONCEPT_CHECK_TOOL_NAMES = new Set([
 
 /** Choice fields the server reveals only after the Learner commits to a choice. */
 const HIDDEN_SCENARIO_CHOICE_KEYS = new Set([
+  'summary',
   'consequence',
   'consequenceMarkdown',
+  'consequence_markdown',
   'tradeoffNote',
+  'tradeoff_note',
   'riskLevel',
+  'risk_level',
   'nextStageId',
+  'next_stage_id',
 ]);
 
 const HIDDEN_CONFIG_REFERENCE_KEYS = new Set([
