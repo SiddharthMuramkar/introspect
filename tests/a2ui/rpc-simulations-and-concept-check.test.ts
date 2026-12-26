@@ -1,8 +1,22 @@
 import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  basicCatalog,
+  Catalog,
+  ComponentContext,
+  MessageProcessor,
+  type ComponentApi,
+  type ProcessableMessage,
+} from '@a2ui/web_core/v1_0';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { getCcafReactCatalog, WidgetCallbacksContext } from '@/components/a2ui/ccaf-catalog-react';
+import { SimulationLabView } from '@/components/a2ui/widgets/SimulationLab';
 import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { loadContentRelease } from '@/lib/content/loader';
+import type { WidgetAssetDocument } from '@/lib/content/schemas';
 import {
   TEST_SESSION_COOKIE_NAME,
   createFixedClock,
@@ -14,7 +28,11 @@ import {
   setServerClock,
 } from '@/lib/testing/adapters';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
-import { ALL_SIMULATION_ARCHETYPES } from '@/lib/a2ui/simulations';
+import {
+  ALL_SIMULATION_ARCHETYPES,
+  createInitialSimulationMachineState,
+  executeDeclarativeSimulationStep,
+} from '@/lib/a2ui/simulations';
 import {
   applyLearnerDraftMerge,
   compileArchitectureDiagramSurface,
@@ -24,7 +42,12 @@ import {
   extractSurfaceState,
 } from '@/lib/a2ui/server-compiler';
 import { upsertProductionSurface } from '@/lib/a2ui/surface-store';
-import type { ConceptCheckGradingResult, SimulationMachineState } from '@/lib/contracts';
+import type {
+  ConceptCheckGradingResult,
+  SimulationArchetype,
+  SimulationMachineEventOption,
+  SimulationMachineState,
+} from '@/lib/contracts';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
@@ -1687,5 +1710,512 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
     expect(valFallback.result.trace.at(-1)?.detail).toContain('quarantine');
     expect(valFallback.result.trace.at(-1)?.detail).not.toContain('grounded prose');
     expect(valFallback.result.trace.at(-1)?.detail).not.toContain('surfaces/drafts');
+  });
+});
+
+function renderSimulationLabHtml(compiled: {
+  surfaceId: string;
+  createSurfaceMessage: Record<string, unknown>;
+}): string {
+  const processor = new MessageProcessor<ComponentApi>(
+    [basicCatalog as unknown as Catalog<ComponentApi>, getCcafReactCatalog()],
+    () => {},
+    { version: '1.0', reportErrorsOnly: true }
+  );
+  try {
+    processor.processMessages([compiled.createSurfaceMessage as unknown as ProcessableMessage]);
+    const model = processor.getSurface(compiled.surfaceId);
+    expect(model, `Surface ${compiled.surfaceId} failed to load into MessageProcessor`).toBeDefined();
+    const ctx = new ComponentContext(model!, 'root');
+    return renderToStaticMarkup(
+      React.createElement(
+        WidgetCallbacksContext.Provider,
+        {
+          value: {
+            onDraftChange: () => {},
+            onRunSimulation: () => {},
+            onSubmitConceptCheck: () => {},
+            onTriggerCheckpoint: () => {},
+            isTutorStreaming: false,
+          },
+        },
+        React.createElement(SimulationLabView, { context: ctx })
+      )
+    );
+  } finally {
+    processor.dispose();
+  }
+}
+
+function escapeRegExpLiteral(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripMarkupForAccessibleText(html: string): string {
+  return html
+    .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function expectedEventKindLabel(ev: SimulationMachineEventOption): 'Step' | 'Branch' | 'Fault' {
+  if (ev.id.startsWith('inject_') || ev.kind === 'fault') return 'Fault';
+  if (ev.kind === 'branch') return 'Branch';
+  return 'Step';
+}
+
+function assertPerChoiceLabelsWithoutLegend(
+  contextLabel: string,
+  html: string,
+  expectedEvents: SimulationMachineEventOption[],
+  options?: { checkWholeMachinePanelSingleStep?: boolean }
+): void {
+  expect(html, `${contextLabel}: must not render simulation-event-legend`).not.toContain(
+    'data-testid="simulation-event-legend"'
+  );
+  expect(html, `${contextLabel}: must not render aria-label="Event types"`).not.toContain(
+    'aria-label="Event types"'
+  );
+
+  const fieldsetMatch = html.match(
+    /<fieldset\b[^>]*>\s*<legend\b[^>]*>What happens next\?<\/legend>([\s\S]*?)<\/fieldset>/
+  );
+  expect(fieldsetMatch, `${contextLabel}: expected "What happens next?" fieldset`).not.toBeNull();
+  const fieldsetBody = fieldsetMatch![1];
+
+  // Zero separate legend or row between <legend> and the choice grid
+  expect(
+    fieldsetBody,
+    `${contextLabel}: choices grid must immediately follow legend without any legend row`
+  ).toMatch(/^\s*<div class="grid gap-2">/);
+
+  const labelMatches = Array.from(
+    fieldsetBody.matchAll(/<label\b[^>]*data-testid="sim-event-([^"]+)"[^>]*>([\s\S]*?)<\/label>/g)
+  );
+  expect(
+    labelMatches.map((m) => m[1]),
+    `${contextLabel}: rendered choice testids must match availableEvents`
+  ).toEqual(expectedEvents.map((ev) => ev.id));
+
+  // Outside the choice <label> elements, no stray Step / Branch / Fault text appears in the fieldset
+  const outsideLabelsHtml = fieldsetBody.replace(/<label\b[\s\S]*?<\/label>/g, ' ');
+  const outsideLabelsText = stripMarkupForAccessibleText(outsideLabelsHtml);
+  expect(outsideLabelsText, `${contextLabel}: no stray text outside choice labels`).toBe('');
+
+  // On single-choice states, "Step" appears ONLY once inside the choice fieldset (never duplicated above)
+  if (expectedEvents.length === 1 && expectedEventKindLabel(expectedEvents[0]) === 'Step') {
+    const fieldsetText = stripMarkupForAccessibleText(fieldsetBody);
+    expect(
+      fieldsetText.match(/\bStep\b/g) ?? [],
+      `${contextLabel}: "Step" must appear exactly once in single-choice fieldset`
+    ).toHaveLength(1);
+
+    if (options?.checkWholeMachinePanelSingleStep) {
+      const panelMatch = html.match(
+        /<section\b[^>]*data-testid="simulation-machine-panel"[^>]*>([\s\S]*?)<\/section>/
+      );
+      expect(panelMatch, `${contextLabel}: expected simulation-machine-panel`).not.toBeNull();
+      const panelText = stripMarkupForAccessibleText(panelMatch![1]);
+      expect(
+        panelText.match(/\bStep\b/g) ?? [],
+        `${contextLabel}: "Step" must appear only once across step-0 single-choice machine panel`
+      ).toHaveLength(1);
+    }
+  }
+
+  for (const ev of expectedEvents) {
+    const expectedTypeLabel = expectedEventKindLabel(ev);
+    const labelMatch = labelMatches.find((m) => m[1] === ev.id);
+    expect(labelMatch, `${contextLabel}: missing choice label for ${ev.id}`).toBeDefined();
+    const labelInner = labelMatch![2];
+
+    // Radio input is wrapped directly inside <label> without aria-labelledby dropping the type label
+    const radioMatch = labelInner.match(
+      new RegExp(`<input\\b([^>]*type="radio"[^>]*value="${escapeRegExpLiteral(ev.id)}"[^>]*)>`)
+    );
+    expect(radioMatch, `${contextLabel}/${ev.id}: radio input must be wrapped inside <label>`).not.toBeNull();
+    expect(
+      radioMatch![1],
+      `${contextLabel}/${ev.id}: radio input must not override <label> text with aria-labelledby`
+    ).not.toContain('aria-labelledby=');
+
+    // Decorative icon has aria-hidden="true" and sits beside the visible non-hidden type label text
+    const typeSpanMatch = labelInner.match(
+      /<span\b([^>]*)><svg\b([^>]*)>[\s\S]*?<\/svg>([^<]+)<\/span>/
+    );
+    expect(
+      typeSpanMatch,
+      `${contextLabel}/${ev.id}: choice must render an icon SVG and its own type label`
+    ).not.toBeNull();
+    const [, typeSpanAttrs, svgAttrs, rawTypeText] = typeSpanMatch!;
+    expect(svgAttrs, `${contextLabel}/${ev.id}: KindIcon SVG must have aria-hidden="true"`).toContain(
+      'aria-hidden="true"'
+    );
+    expect(
+      typeSpanAttrs,
+      `${contextLabel}/${ev.id}: type label span must NOT have aria-hidden="true"`
+    ).not.toContain('aria-hidden="true"');
+    expect(
+      typeSpanAttrs,
+      `${contextLabel}/${ev.id}: type label span must be visibly rendered (not sr-only)`
+    ).not.toContain('sr-only');
+    expect(rawTypeText.trim(), `${contextLabel}/${ev.id}: type label text mismatch`).toBe(
+      expectedTypeLabel
+    );
+
+    // Accessible name computed from <label> contains both the choice label and the type label
+    const accessibleLabelText = stripMarkupForAccessibleText(labelInner);
+    const plainEventLabel = ev.label.replace(/`/g, '');
+    expect(accessibleLabelText, `${contextLabel}/${ev.id}: label text missing`).toContain(
+      plainEventLabel
+    );
+    expect(accessibleLabelText, `${contextLabel}/${ev.id}: type label missing`).toContain(
+      expectedTypeLabel
+    );
+  }
+}
+
+describe('Issue #100 — SimulationLab per-choice type labels without legend above choices', () => {
+  const stepSequence = (archetype: SimulationArchetype, events: string[]): SimulationMachineState => {
+    let machine = createInitialSimulationMachineState(archetype);
+    events.forEach((event, idx) => {
+      machine = executeDeclarativeSimulationStep({
+        archetype,
+        currentMachine: machine,
+        args: {
+          action: event.startsWith('inject_') ? 'inject' : 'step',
+          event,
+        },
+        submissionId: `sub_100_${archetype}_${idx}`,
+        nowIso: `2026-12-26T09:00:0${idx}Z`,
+      }).machine;
+    });
+    return machine;
+  };
+
+  it('omits simulation-event-legend and renders per-choice icon + visible type label inside each radio <label> across all 4 declarative archetypes in single-choice and multi-choice states', () => {
+    const scenarios: Array<{
+      archetype: SimulationArchetype;
+      expectedState: string;
+      eventsToReach: string[];
+      singleChoice: boolean;
+      stepZero?: boolean;
+    }> = [
+      // agentic_loop (Lesson 1.1.2)
+      { archetype: 'agentic_loop', expectedState: 'idle', eventsToReach: [], singleChoice: true, stepZero: true },
+      {
+        archetype: 'agentic_loop',
+        expectedState: 'awaiting_model',
+        eventsToReach: ['send_user_request'],
+        singleChoice: false,
+      },
+      {
+        archetype: 'agentic_loop',
+        expectedState: 'tool_use_requested',
+        eventsToReach: ['send_user_request', 'model_returns_tool_use'],
+        singleChoice: false,
+      },
+      // tool_choice_router (Lesson 2.1.2)
+      {
+        archetype: 'tool_choice_router',
+        expectedState: 'router_ready',
+        eventsToReach: [],
+        singleChoice: false,
+      },
+      {
+        archetype: 'tool_choice_router',
+        expectedState: 'routed_auto',
+        eventsToReach: ['select_auto'],
+        singleChoice: true,
+      },
+      {
+        archetype: 'tool_choice_router',
+        expectedState: 'routed_forced',
+        eventsToReach: ['select_forced_tool'],
+        singleChoice: false,
+      },
+      // validation_retry (Lesson 4.2.3)
+      {
+        archetype: 'validation_retry',
+        expectedState: 'schema_ready',
+        eventsToReach: [],
+        singleChoice: true,
+        stepZero: true,
+      },
+      {
+        archetype: 'validation_retry',
+        expectedState: 'validating',
+        eventsToReach: ['generate_candidate'],
+        singleChoice: false,
+      },
+      {
+        archetype: 'validation_retry',
+        expectedState: 'retrying_once',
+        eventsToReach: ['generate_candidate', 'inject_schema_error'],
+        singleChoice: false,
+      },
+      // context_compaction (Lesson 5.1.2)
+      {
+        archetype: 'context_compaction',
+        expectedState: 'healthy_window',
+        eventsToReach: [],
+        singleChoice: true,
+        stepZero: true,
+      },
+      {
+        archetype: 'context_compaction',
+        expectedState: 'threshold_exceeded',
+        eventsToReach: ['append_verbose_tool_outputs'],
+        singleChoice: false,
+      },
+      {
+        archetype: 'context_compaction',
+        expectedState: 'compacted_cleanly',
+        eventsToReach: ['append_verbose_tool_outputs', 'compact_preserve_prefix'],
+        singleChoice: true,
+      },
+    ];
+
+    for (const sc of scenarios) {
+      const machine = stepSequence(sc.archetype, sc.eventsToReach);
+      expect(machine.currentState).toBe(sc.expectedState);
+      if (sc.singleChoice) {
+        expect(machine.availableEvents).toHaveLength(1);
+      } else {
+        expect(machine.availableEvents.length).toBeGreaterThan(1);
+      }
+
+      const compiled = compileSimulationLabSurface({
+        surfaceId: `sim_100_${sc.archetype}_${sc.expectedState}`,
+        archetype: sc.archetype,
+        machine,
+        notes: `Saved note for ${sc.expectedState}`,
+      });
+      const html = renderSimulationLabHtml(compiled);
+
+      assertPerChoiceLabelsWithoutLegend(
+        `${sc.archetype}:${sc.expectedState}`,
+        html,
+        machine.availableEvents,
+        { checkWholeMachinePanelSingleStep: Boolean(sc.stepZero) }
+      );
+
+      // Existing controls, readings, timeline, "Why", Notes, and Review with tutor stay intact
+      expect(html).toContain('data-testid="sim-step-button"');
+      expect(html).toContain('>Run event<');
+      expect(html).toContain('data-testid="sim-reset-button"');
+      expect(html).toContain('>Reset<');
+      expect(html).toContain('<dl ');
+      expect(html).toContain('data-testid="learner-notes"');
+      expect(html).toContain(`Saved note for ${sc.expectedState}`);
+      expect(html).toContain('data-testid="sim-review-with-tutor"');
+      expect(html).toContain('>Review with tutor<');
+      if (machine.trace.length > 0) {
+        expect(html).toContain('data-testid="simulation-trace-timeline"');
+        expect(html).toContain('<details');
+        expect(html).toMatch(/<summary[^>]*>Why<span class="sr-only">/);
+      }
+    }
+  });
+
+  it('verifies authored Lesson 1.1.2, 2.1.2, 4.2.3, and 5.1.2 simulator YAML assets render without the legend row on both initial and stepped states', async () => {
+    const release = await loadContentRelease({
+      dir: path.resolve(process.cwd(), 'content'),
+      publicOnly: true,
+    });
+    const simsByLesson = new Map<
+      string,
+      Extract<WidgetAssetDocument, { widget_kind: 'simulation_lab' }>
+    >();
+    for (const bundle of release.lessons) {
+      for (const loaded of bundle.assets) {
+        if (loaded.asset.widget_kind === 'simulation_lab') {
+          simsByLesson.set(loaded.asset.lesson_id, loaded.asset);
+        }
+      }
+    }
+
+    const expectedLessons: Array<{
+      lessonId: string;
+      archetype: SimulationArchetype;
+      firstEvent: string;
+    }> = [
+      { lessonId: 'topic-1-1-lesson-2', archetype: 'agentic_loop', firstEvent: 'send_user_request' },
+      { lessonId: 'topic-2-1-lesson-2', archetype: 'tool_choice_router', firstEvent: 'select_auto' },
+      { lessonId: 'topic-4-2-lesson-3', archetype: 'validation_retry', firstEvent: 'generate_candidate' },
+      {
+        lessonId: 'topic-5-1-lesson-2',
+        archetype: 'context_compaction',
+        firstEvent: 'append_verbose_tool_outputs',
+      },
+    ];
+
+    for (const { lessonId, archetype, firstEvent } of expectedLessons) {
+      const asset = simsByLesson.get(lessonId);
+      expect(asset, `Missing simulation_lab asset for ${lessonId}`).toBeDefined();
+      expect(asset!.archetype).toBe(archetype);
+
+      const initialVars =
+        asset!.initial_state &&
+        typeof asset!.initial_state === 'object' &&
+        !Array.isArray(asset!.initial_state)
+          ? (asset!.initial_state as Record<string, unknown>)
+          : undefined;
+
+      const compiledInitial = compileSimulationLabSurface({
+        surfaceId: asset!.asset_id,
+        archetype: asset!.archetype,
+        title: asset!.title,
+        scenarioSummary: asset!.scenario_summary,
+        initialVariables: initialVars,
+      });
+      const initialMachine = compiledInitial.state.machine as SimulationMachineState;
+      const initialHtml = renderSimulationLabHtml(compiledInitial);
+      assertPerChoiceLabelsWithoutLegend(
+        `${lessonId}:initial`,
+        initialHtml,
+        initialMachine.availableEvents,
+        { checkWholeMachinePanelSingleStep: initialMachine.availableEvents.length === 1 }
+      );
+
+      const stepped = executeDeclarativeSimulationStep({
+        archetype: asset!.archetype,
+        currentMachine: initialMachine,
+        args: { action: 'step', event: firstEvent },
+        submissionId: `sub_asset_${lessonId}`,
+        nowIso: '2026-12-26T09:05:00Z',
+      }).machine;
+      const compiledStepped = compileSimulationLabSurface({
+        surfaceId: asset!.asset_id,
+        archetype: asset!.archetype,
+        title: asset!.title,
+        scenarioSummary: asset!.scenario_summary,
+        machine: stepped,
+      });
+      assertPerChoiceLabelsWithoutLegend(
+        `${lessonId}:stepped`,
+        renderSimulationLabHtml(compiledStepped),
+        stepped.availableEvents
+      );
+    }
+  });
+
+  it('applies identical per-choice labels without legend on Tutor-built dynamic simulator surfaces (single-choice and multi-choice custom events)', () => {
+    // 1. Tutor-built single-choice dynamic surface (stage_ prefixed, custom event)
+    const singleDynamicEvents: SimulationMachineEventOption[] = [
+      {
+        id: 'dispatch_initial_probe',
+        label: 'Dispatch initial health probe',
+        kind: 'normal',
+        description: 'Sends a single deterministic probe to warm up the dynamic Tutor simulator.',
+      },
+    ];
+    const singleDynamicMachine: SimulationMachineState = {
+      archetype: 'agentic_loop',
+      tableVersion: '1.0.0',
+      currentState: 'tutor_probe_ready',
+      currentStateLabel: 'Probe ready',
+      isTerminal: false,
+      stepCount: 0,
+      availableEvents: singleDynamicEvents,
+      variables: { iterations: 0, maxIterations: 3, customFlag: true },
+      verdict: 'Ready in "Probe ready". Pick the next event to continue.',
+      passed: false,
+      trace: [],
+      lastSubmissionId: null,
+    };
+    const compiledSingleDynamic = compileSimulationLabSurface({
+      surfaceId: 'sim_tutor_dynamic_single',
+      useStagePrefix: true,
+      archetype: 'agentic_loop',
+      title: 'Tutor Dynamic Probe Simulator',
+      scenarioSummary: 'Dynamic simulator created by the Tutor with a single initial event.',
+      machine: singleDynamicMachine,
+    });
+    assertPerChoiceLabelsWithoutLegend(
+      'tutor_dynamic:single',
+      renderSimulationLabHtml(compiledSingleDynamic),
+      singleDynamicEvents,
+      { checkWholeMachinePanelSingleStep: true }
+    );
+
+    // 2. Tutor-built multi-choice dynamic surface covering Step, Branch, Fault, and inject_* fallback
+    const multiDynamicEvents: SimulationMachineEventOption[] = [
+      {
+        id: 'advance_normal_turn',
+        label: 'Continue with verified tool schema',
+        kind: 'normal',
+        description: 'Advances cleanly along the primary execution path.',
+      },
+      {
+        id: 'branch_alternate_route',
+        label: 'Route to lightweight summary path',
+        kind: 'branch',
+        description: 'Takes an alternate non-error path when no tool is needed.',
+      },
+      {
+        id: 'trigger_budget_fault',
+        label: 'Exceed token ceiling',
+        kind: 'fault',
+        description: 'Simulates a deterministic fault transition.',
+      },
+      {
+        id: 'inject_unbounded_retry',
+        label: 'Inject unbounded retry loop',
+        kind: 'normal', // inject_* prefix resolves to Fault in SimulationLab
+        description: 'Verifies inject_* custom events always render as Fault.',
+      },
+    ];
+    const multiDynamicMachine: SimulationMachineState = {
+      archetype: 'validation_retry',
+      tableVersion: '1.0.0',
+      currentState: 'tutor_branch_point',
+      currentStateLabel: 'Tutor branch point',
+      isTerminal: false,
+      stepCount: 1,
+      availableEvents: multiDynamicEvents,
+      variables: { promptTokens: 8000, budgetTokens: 32768, schemaValid: true },
+      verdict: 'Step 1: Probe succeeded; inspect normal, branch, and fault outcomes.',
+      passed: false,
+      trace: [
+        {
+          stepIndex: 0,
+          fromState: 'tutor_probe_ready',
+          event: 'dispatch_initial_probe',
+          toState: 'tutor_branch_point',
+          outcome: 'allow',
+          summary: 'Probe passed and opened branching choices.',
+          detail: 'Dynamic Tutor trace detail remains accessible behind the Why disclosure.',
+          passed: true,
+          timestamp: '2026-12-26T09:10:00Z',
+        },
+      ],
+      lastSubmissionId: 'sub_tutor_dyn_1',
+    };
+    const compiledMultiDynamic = compileSimulationLabSurface({
+      surfaceId: 'sim_tutor_dynamic_multi',
+      useStagePrefix: true,
+      archetype: 'validation_retry',
+      title: 'Tutor Dynamic Branch Simulator',
+      scenarioSummary: 'Dynamic simulator created by the Tutor with Step, Branch, and Fault choices.',
+      machine: multiDynamicMachine,
+      notes: 'Tutor dynamic simulator note preserved',
+    });
+    const multiDynamicHtml = renderSimulationLabHtml(compiledMultiDynamic);
+    assertPerChoiceLabelsWithoutLegend(
+      'tutor_dynamic:multi',
+      multiDynamicHtml,
+      multiDynamicEvents
+    );
+    expect(multiDynamicHtml).toContain('data-testid="simulation-trace-timeline"');
+    expect(multiDynamicHtml).toContain('data-testid="simulation-trace-legend"');
+    expect(multiDynamicHtml).toContain('Tutor dynamic simulator note preserved');
+    expect(multiDynamicHtml).toMatch(/<summary[^>]*>Why<span class="sr-only">/);
   });
 });
