@@ -257,8 +257,9 @@ describe('TutorStartersPanel rendering', () => {
     expect(toggleMatch![0]).toContain('lucide-chevron-down');
     expect(toggleMatch![0]).not.toContain('rotate-180');
     expect(toggleMatch![0]).toContain('whitespace-nowrap');
-    expect(toggleMatch![0]).toContain('min-h-9');
-    expect(toggleMatch![0]).toContain('px-2.5');
+    expect(toggleMatch![0]).toContain('sm:min-h-9');
+    expect(toggleMatch![0]).toContain('min-h-11');
+    expect(toggleMatch![0]).toContain('px-2');
     expect(toggleMatch![0]).toContain('py-1.5');
     expect(toggleMatch![0]).toContain('text-note');
     expect(toggleMatch![0]).not.toContain('truncate');
@@ -272,14 +273,15 @@ describe('TutorStartersPanel rendering', () => {
     expect(showAnotherMatch![0]).toContain('lucide-layers');
     expect(showAnotherMatch![0]).toContain('text-accent/90');
     expect(showAnotherMatch![0]).toContain('whitespace-nowrap');
-    expect(showAnotherMatch![0]).toContain('min-h-9');
-    expect(showAnotherMatch![0]).toContain('px-2.5');
+    expect(showAnotherMatch![0]).toContain('sm:min-h-9');
+    expect(showAnotherMatch![0]).toContain('min-h-11');
+    expect(showAnotherMatch![0]).toContain('px-2');
     expect(showAnotherMatch![0]).toContain('py-1.5');
     expect(showAnotherMatch![0]).toContain('text-note');
     expect(showAnotherMatch![0]).not.toContain('truncate');
 
     // Compact action row wraps cleanly without truncation and uses compact mb-2 spacing
-    expect(html).toContain('flex flex-wrap items-center gap-2');
+    expect(html).toContain('flex flex-wrap items-center gap-1.5');
     expect(html).toContain('mb-2');
   });
 

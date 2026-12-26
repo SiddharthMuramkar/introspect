@@ -70,7 +70,7 @@ const SHOW_ANOTHER_WAY_FULL_CLASS =
   'inline-flex w-full items-center justify-center gap-2 rounded-xl border border-line px-3.5 py-2.5 text-ui font-medium text-ink-body transition-colors hover:border-accent/50 hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50';
 
 const COMPACT_ACTION_BUTTON_CLASS =
-  'inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-2.5 py-1.5 text-note font-medium text-ink-body transition-colors hover:border-accent/50 hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-line px-2 py-1.5 text-note font-medium text-ink-body transition-colors hover:border-accent/50 hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9';
 
 export function TutorStartersPanel({
   stepKey,
@@ -199,7 +199,7 @@ export function TutorStartersPanel({
   }, [hasAskedOnStep]);
 
   const actionRowClass = showToggleRow
-    ? `flex flex-wrap items-center gap-2${showStarters ? ' mt-2' : ''}`
+    ? `flex flex-wrap items-center gap-1.5${showStarters ? ' mt-2' : ''}`
     : showStarters
       ? 'mt-2'
       : undefined;
