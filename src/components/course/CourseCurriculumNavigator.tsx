@@ -200,7 +200,7 @@ export function CourseCurriculumNavigator({
     <section
       aria-labelledby="exam-domains-heading"
       data-testid="exam-domains-section"
-      className="mt-6 border-t border-line/80 pt-5 sm:mt-9 sm:pt-7"
+      className="mt-5 border-t border-line/80 pt-4 sm:mt-9 sm:pt-7"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -259,10 +259,10 @@ export function CourseCurriculumNavigator({
 
       {examDomains.length > 0 && (
         <div
-          className="mt-3.5 overflow-hidden rounded-xl border border-line bg-surface/40 sm:mt-5"
+          className="mt-2.5 overflow-hidden rounded-xl border border-line bg-surface/40 sm:mt-5"
           data-testid="course-weight-jump-strip"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-line/70 px-3.5 py-2 sm:px-5 sm:py-2.5">
+          <div className="flex items-center justify-between gap-3 border-b border-line/70 px-3.5 py-1.5 sm:px-5 sm:py-2.5">
             <p className="text-note font-medium text-ink-muted">Exam weight</p>
             <p className="text-note text-ink-faint">Jump to an area</p>
           </div>
@@ -399,7 +399,7 @@ export function CourseCurriculumNavigator({
         </div>
       )}
 
-      <div className="mt-3.5 space-y-2 sm:mt-5 sm:space-y-2.5">
+      <div className="mt-2.5 space-y-1.5 sm:mt-5 sm:space-y-2.5">
         {examDomains.map((domain, index) => {
           const isOpen = openDomainIds.has(domain.domainId);
           const meta = getDomainTheme(domain.domainId, domain.displayOrder, index);
@@ -425,7 +425,7 @@ export function CourseCurriculumNavigator({
               id={`exam-domain-card-${domain.domainId}`}
               open={isOpen}
               data-testid={`exam-domain-${domain.domainId}`}
-              data-mastery-band={domain.masteryBand ?? 'none'}
+              data-mastery-band={domain.masteryBand ?? 'not_started'}
               data-review-flag-count={domain.reviewFlagCount}
               className={`group relative scroll-mt-20 overflow-hidden rounded-xl border transition-colors before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[2px] ${meta.railBg} ${
                 isOpen
@@ -440,11 +440,11 @@ export function CourseCurriculumNavigator({
                   e.preventDefault();
                   toggleDomain(domain.domainId);
                 }}
-                className="flex min-h-11 items-center justify-between gap-2.5 rounded-xl py-2.5 pr-3.5 pl-4 select-none list-none transition-colors hover:bg-raised/45 group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:min-h-14 sm:gap-3 sm:px-5 sm:py-3.5 [&::-webkit-details-marker]:hidden"
+                className="flex min-h-11 items-center justify-between gap-2 rounded-xl py-2 pr-3 pl-3.5 select-none list-none transition-colors hover:bg-raised/45 group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:min-h-14 sm:gap-3 sm:px-5 sm:py-3.5 [&::-webkit-details-marker]:hidden"
               >
-                <span className="flex min-w-0 items-start gap-2.5 sm:gap-3.5">
+                <span className="flex min-w-0 items-start gap-2 sm:gap-3.5">
                   <span
-                    className={`mt-[3px] w-5 shrink-0 text-note font-medium tabular-nums sm:w-6 ${
+                    className={`mt-[3px] w-4 shrink-0 text-note font-medium tabular-nums sm:w-6 ${
                       isOpen ? 'text-ink-muted' : 'text-ink-faint'
                     }`}
                   >
@@ -461,12 +461,12 @@ export function CourseCurriculumNavigator({
                     {domain.title !== domain.plainLine && (
                       <span
                         data-testid={`exam-domain-official-title-${domain.domainId}`}
-                        className="mt-0.5 block text-note leading-snug text-ink-muted"
+                        className="mt-0.5 block text-note leading-tight text-ink-muted sm:leading-snug"
                       >
                         {domain.title}
                       </span>
                     )}
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-note leading-snug text-ink-faint tabular-nums sm:mt-1">
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-note leading-tight text-ink-faint tabular-nums sm:mt-1 sm:leading-snug">
                       <span>{formatExamDomainWeight(domain.weightPercent)}</span>
                       {topicCountLabel && (
                         <>
@@ -499,7 +499,7 @@ export function CourseCurriculumNavigator({
                   <span
                     data-testid={`exam-domain-status-${domain.domainId}`}
                     data-status-kind={status.kind}
-                    data-mastery-band={domain.masteryBand ?? 'none'}
+                    data-mastery-band={domain.masteryBand ?? 'not_started'}
                     className={`${
                       isNonUrgentStatus ? 'hidden sm:inline-flex' : 'inline-flex'
                     } items-center text-note font-medium tabular-nums ${getStatusPillClass(
@@ -517,7 +517,7 @@ export function CourseCurriculumNavigator({
               </summary>
 
               {domain.hasPublishedContent ? (
-                <div className="grid grid-cols-1 gap-2 border-t border-line/70 p-2.5 sm:gap-3 sm:p-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-1.5 border-t border-line/70 p-2 sm:gap-3 sm:p-4 md:grid-cols-2">
                   {domain.topics.map((topic) => {
                     const topicCounts = formatTopicCountsLine(
                       topic.lessons.length,
@@ -528,14 +528,14 @@ export function CourseCurriculumNavigator({
                       <div
                         key={topic.topicId}
                         data-testid={`course-topic-${topic.topicId}`}
-                        className="flex flex-col rounded-lg border border-line/70 bg-canvas/65 p-2.5 sm:p-3.5"
+                        className="flex flex-col rounded-lg border border-line/70 bg-canvas/65 p-2 sm:p-3.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                           <h3 className="min-w-0 text-ui font-semibold leading-snug text-ink">
                             <Link
                               href={topic.href}
                               data-testid={`topic-link-${topic.topicId}`}
-                              className="group/topic inline-flex min-h-10 items-center gap-1.5 py-0.5 transition-colors hover:text-accent sm:min-h-0"
+                              className="group/topic inline-flex min-h-9 items-center gap-1.5 py-0.5 transition-colors hover:text-accent sm:min-h-0"
                             >
                               <span className="group-hover/topic:underline underline-offset-4">
                                 {topic.title}
@@ -560,7 +560,7 @@ export function CourseCurriculumNavigator({
                               {topic.masteryLabel && (
                                 <span
                                   data-testid={`topic-mastery-${topic.topicId}`}
-                                  data-mastery-band={topic.masteryBand ?? 'none'}
+                                  data-mastery-band={topic.masteryBand ?? 'not_started'}
                                   className={`font-medium ${getMasteryTextClass(
                                     topic.masteryBand
                                   )}`}

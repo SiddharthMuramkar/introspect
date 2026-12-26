@@ -113,7 +113,7 @@ export function LandingLessonPreview() {
         />
         <div className="grid divide-y divide-line lg:grid-cols-[1.15fr_1fr] lg:divide-x lg:divide-y-0">
           <div className="min-w-0" data-testid="landing-preview-lesson">
-            <div className="flex items-center justify-between gap-2 border-b border-line bg-raised/45 px-4 py-2.5 text-note">
+            <div className="flex items-center justify-between gap-2 border-b border-line bg-raised/45 px-3.5 py-2 text-note sm:px-4 sm:py-2.5">
               <span className="inline-flex min-w-0 items-center gap-2">
                 <BookOpen aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
                 <span className="truncate">
@@ -131,8 +131,8 @@ export function LandingLessonPreview() {
               </span>
             </div>
 
-            <div className="space-y-4 p-4 sm:p-5">
-              <div className="space-y-2">
+            <div className="space-y-3 p-3.5 sm:space-y-4 sm:p-5">
+              <div className="space-y-1.5 sm:space-y-2">
                 <h2 className="text-body font-semibold text-ink sm:text-title">
                   {LANDING_PREVIEW_STEP_TITLE}
                 </h2>
@@ -148,26 +148,26 @@ export function LandingLessonPreview() {
 
               <div
                 data-testid="landing-preview-loop"
-                className="rounded-lg border border-line bg-canvas p-3 sm:p-3.5"
+                className="rounded-lg border border-line bg-canvas p-2.5 sm:p-3.5"
               >
-                <div className="mb-2.5 flex items-center justify-between gap-2">
+                <div className="mb-2 flex items-center justify-between gap-2 sm:mb-2.5">
                   <span className="text-note font-medium text-ink-muted">How one turn works</span>
                   <span className="text-note text-ink-faint tabular-nums">3-step loop</span>
                 </div>
                 <ol
                   aria-label="How the agentic loop works"
-                  className="flex flex-col gap-2 sm:flex-row sm:items-stretch sm:gap-1.5"
+                  className="flex flex-col gap-1 sm:flex-row sm:items-stretch sm:gap-1.5"
                 >
                   {LOOP_STEPS.map((step, index) => (
                     <li
                       key={step.label}
-                      className="flex flex-col items-center gap-1.5 sm:flex-1 sm:flex-row"
+                      className="flex flex-col items-center gap-1 sm:flex-1 sm:flex-row sm:gap-1.5"
                     >
                       <span
-                        className={`flex h-full w-full flex-col items-center justify-center gap-1.5 rounded-md border border-line border-t-2 px-2.5 py-2.5 text-center transition-colors ${step.borderClass} ${step.surfaceClass}`}
+                        className={`flex h-full w-full items-center justify-between gap-2 rounded-md border border-line border-t-2 px-2.5 py-1.5 text-left transition-colors sm:flex-col sm:justify-center sm:gap-1.5 sm:py-2.5 sm:text-center ${step.borderClass} ${step.surfaceClass}`}
                       >
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] leading-none font-semibold tabular-nums ${step.badgeClass}`}
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] leading-none font-semibold tabular-nums ${step.badgeClass}`}
                         >
                           <span
                             aria-hidden="true"
@@ -183,7 +183,7 @@ export function LandingLessonPreview() {
                         <>
                           <ArrowDown
                             aria-hidden="true"
-                            className="size-3.5 shrink-0 text-accent sm:hidden"
+                            className="size-3 shrink-0 text-accent sm:hidden"
                           />
                           <ArrowRight
                             aria-hidden="true"
@@ -194,7 +194,7 @@ export function LandingLessonPreview() {
                     </li>
                   ))}
                 </ol>
-                <p className="mt-2.5 flex items-center justify-center gap-1.5 border-t border-line/80 pt-2 text-note text-ink-muted">
+                <p className="mt-2 flex items-center justify-center gap-1.5 border-t border-line/80 pt-1.5 text-note text-ink-muted sm:mt-2.5 sm:pt-2">
                   <RotateCcw aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
                   <span>Loops back round until Claude finishes</span>
                 </p>
@@ -206,7 +206,7 @@ export function LandingLessonPreview() {
             className="flex min-w-0 flex-col bg-surface-pane"
             data-testid="landing-preview-tutor"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-line bg-raised/45 px-4 py-2.5 text-note">
+            <div className="flex items-center justify-between gap-2 border-b border-line bg-raised/45 px-3.5 py-2 text-note sm:px-4 sm:py-2.5">
               <span className="inline-flex items-center gap-2 font-semibold text-ink">
                 <span
                   aria-hidden="true"
@@ -220,14 +220,14 @@ export function LandingLessonPreview() {
               </span>
             </div>
 
-            <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
+            <div className="flex flex-1 flex-col justify-between gap-3 p-3.5 sm:gap-4 sm:p-5">
               <div className="space-y-2.5">
                 {!selected && (
-                  <div className="rounded-xl border border-line bg-surface/90 p-3.5 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.03)]">
+                  <div className="rounded-xl border border-line bg-surface/90 p-3 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.03)] sm:p-3.5">
                     <p className="text-ui leading-relaxed text-ink-body">
                       Ask a question about this step to see how the Tutor explains it.
                     </p>
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line/80 pt-2.5">
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line/80 pt-2 sm:mt-3 sm:pt-2.5">
                       <span className="text-[11px] font-medium text-ink-muted">Grounded in:</span>
                       {IDLE_PREVIEW_SOURCES.map((source) => (
                         <span
@@ -299,12 +299,12 @@ export function LandingLessonPreview() {
                 </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5 sm:space-y-2">
                 <p className="text-note font-medium text-ink-muted">Try asking:</p>
                 <div
                   role="group"
                   aria-label="Example Tutor questions"
-                  className="flex flex-col gap-2"
+                  className="flex flex-col gap-1.5 sm:gap-2"
                 >
                   {LANDING_PREVIEW_QUESTIONS.map((item) => {
                     const isSelected = selectedId === item.id;
@@ -342,7 +342,7 @@ export function LandingLessonPreview() {
 
       <figcaption
         data-testid="landing-preview-caption"
-        className="mt-2.5 text-note text-ink-muted"
+        className="mt-2 text-note text-ink-muted sm:mt-2.5"
       >
         {LANDING_PREVIEW_CAPTION}
       </figcaption>

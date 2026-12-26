@@ -579,7 +579,10 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
       await page.goto('/lessons/topic-1-3-lesson-3');
       // Step text still renders cleanly alongside the explicit widget error state!
       await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
-      await expect(page.getByText('Block over-cap refunds before they run')).toBeVisible();
+      await expect(page.getByTestId('step-title')).toBeVisible();
+      await expect(page.getByTestId('step-title')).toHaveText(
+        'Block over-cap refunds before they run'
+      );
       await expect(page.getByTestId('step-widget-error')).toContainText(
         "This exercise couldn't load. Try again."
       );

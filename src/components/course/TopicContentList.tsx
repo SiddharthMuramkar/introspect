@@ -67,10 +67,18 @@ export function TopicContentList({
     return null;
   }
 
+  const isCompact = density === 'compact';
+
   const rowSpacingClass =
     density === 'comfortable'
       ? 'min-h-11 py-2 sm:py-2'
       : 'min-h-10 py-1 leading-snug sm:min-h-0 sm:py-1.5';
+
+  const rowHorizontalClass = isCompact ? 'gap-2 px-2 sm:gap-2.5 sm:px-2.5' : 'gap-2.5 px-2.5';
+  const titleInnerGapClass = isCompact ? 'gap-1.5 sm:gap-2' : 'gap-2';
+  const firstTestDividerClass = isCompact
+    ? 'mt-1 border-t border-dashed border-line/80 pt-1 sm:mt-1.5 sm:pt-1.5'
+    : 'mt-1.5 border-t border-dashed border-line/80 pt-1.5';
 
   const listLabel = topicTitle ? `${topicTitle} lessons and topic tests` : 'Lessons and topic tests';
 
@@ -78,7 +86,9 @@ export function TopicContentList({
     <ul
       aria-label={listLabel}
       data-testid={`topic-content-list-${topicId}`}
-      className={density === 'comfortable' ? 'space-y-0.5' : 'mt-1.5 space-y-0.5'}
+      className={
+        density === 'comfortable' ? 'space-y-0.5' : 'mt-1 space-y-px sm:mt-1.5 sm:space-y-0.5'
+      }
     >
       {lessons.map((lesson) => {
         const href = lesson.href ?? `/lessons/${encodeURIComponent(lesson.lessonId)}`;
@@ -99,13 +109,13 @@ export function TopicContentList({
               href={href}
               data-testid={`${lessonLinkTestIdPrefix}${lesson.lessonId}`}
               aria-current={isNext ? 'step' : undefined}
-              className={`group/row flex items-center justify-between gap-2.5 rounded-md px-2.5 ${rowSpacingClass} text-ui transition-colors ${
+              className={`group/row flex items-center justify-between ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
                 isNext
                   ? 'border-l-2 border-accent bg-raised text-ink font-medium'
                   : 'text-ink-muted hover:bg-raised hover:text-ink'
               }`}
             >
-              <span className="flex min-w-0 flex-1 items-start gap-2">
+              <span className={`flex min-w-0 flex-1 items-start ${titleInnerGapClass}`}>
                 {isLab ? (
                   <FlaskConical
                     aria-hidden="true"
@@ -194,21 +204,19 @@ export function TopicContentList({
             key={test.formId}
             data-testid={`topic-content-test-${test.formId}`}
             data-next-step={isHighlighted ? 'true' : undefined}
-            className={
-              isFirstTestAfterLessons ? 'mt-1.5 border-t border-dashed border-line/80 pt-1.5' : undefined
-            }
+            className={isFirstTestAfterLessons ? firstTestDividerClass : undefined}
           >
             <Link
               href={href}
               data-testid={`${testLinkTestIdPrefix}${test.formId}`}
               aria-current={isHighlighted ? 'step' : undefined}
-              className={`group/row flex items-center justify-between gap-2.5 rounded-md px-2.5 ${rowSpacingClass} text-ui transition-colors ${
+              className={`group/row flex items-center justify-between ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
                 isHighlighted
                   ? 'border-l-2 border-accent bg-raised text-ink font-medium'
                   : 'text-ink-muted hover:bg-raised hover:text-ink'
               }`}
             >
-              <span className="flex min-w-0 flex-1 items-start gap-2">
+              <span className={`flex min-w-0 flex-1 items-start ${titleInnerGapClass}`}>
                 <ClipboardCheck
                   aria-hidden="true"
                   className={`mt-[3px] size-3.5 shrink-0 ${

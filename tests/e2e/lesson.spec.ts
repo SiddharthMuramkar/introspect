@@ -319,6 +319,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     );
     const step1Surface = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch');
     await expect(step1Surface).toBeVisible();
+    await expect(step1Surface.getByTestId('architecture-diagram-widget')).toBeVisible();
     // Issue #87: authored step widget hides its duplicate built-in header
     await expect(step1Surface.locator('h3')).toHaveCount(0);
     // Issue #87 AC #1: persistent bottom bar visible without scrolling and never covers teaching pane

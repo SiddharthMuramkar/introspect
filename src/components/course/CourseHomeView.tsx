@@ -342,12 +342,12 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <TopNav learnerEmail={learnerEmail} />
 
-      <main id="main-content" tabIndex={-1} className="page flex-1 py-5 sm:py-9 focus:outline-none">
+      <main id="main-content" tabIndex={-1} className="page flex-1 py-4 sm:py-9 focus:outline-none">
         <section
           aria-labelledby="course-home-headline"
           data-testid="course-home-primary-action"
           data-priority-kind={primaryAction.kind}
-          className="grid gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_19.5rem] lg:items-start lg:gap-10"
+          className="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_19.5rem] lg:items-start lg:gap-10"
         >
           <div className="flex min-w-0 flex-col justify-between">
             <div>
@@ -362,13 +362,13 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
               </div>
               <h1
                 id="course-home-headline"
-                className="mt-2.5 font-display text-display text-balance break-words text-ink"
+                className="mt-2 font-display text-display text-balance break-words text-ink sm:mt-2.5"
               >
                 {primaryAction.headline}
               </h1>
               <p
                 data-testid="course-home-primary-description"
-                className="mt-2.5 max-w-[52ch] text-body text-ink-muted sm:text-lead"
+                className="mt-1.5 max-w-[52ch] text-body text-ink-muted sm:mt-2.5 sm:text-lead"
               >
                 {showActiveMockCountdown && activeAttempt?.expiresAt ? (
                   <ActiveMockCountdown
@@ -381,7 +381,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
               </p>
             </div>
 
-            <div className="mt-5 sm:mt-7">
+            <div className="mt-4 sm:mt-7">
               <div>
                 <Link
                   href={primaryAction.ctaHref}
@@ -405,14 +405,14 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
 
           <div
             data-testid="course-home-overview-card"
-            className="flex flex-col gap-3 border-t border-line/80 pt-4 sm:gap-3.5 sm:pt-5 lg:border-t-0 lg:border-l lg:border-line/80 lg:pt-0.5 lg:pl-8"
+            className="flex flex-col gap-2.5 border-t border-line/80 pt-3 sm:gap-3.5 sm:pt-5 lg:border-t-0 lg:border-l lg:border-line/80 lg:pt-0.5 lg:pl-8"
           >
             <div>
               <p className="text-note font-semibold text-ink">What&apos;s in this course</p>
               {courseStatsParts.length > 0 && (
                 <ul
                   aria-label="Course contents"
-                  className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-note leading-snug text-ink-faint tabular-nums"
+                  className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-note leading-snug text-ink-faint tabular-nums sm:mt-1.5"
                 >
                   {courseStatsParts.map((part) => (
                     <li key={part} className="whitespace-nowrap">
@@ -423,7 +423,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
               )}
             </div>
 
-            <ol className="space-y-1.5 border-t border-line/70 pt-3 sm:space-y-2 sm:pt-3.5">
+            <ol className="space-y-1 border-t border-line/70 pt-2.5 sm:space-y-2 sm:pt-3.5">
               {STUDY_LOOP_STEPS.map((step) => (
                 <li
                   key={step.number}
@@ -454,34 +454,42 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
         <section
           aria-label="Mock exams"
           data-testid="mock-exams-summary"
-          className="mt-5 sm:mt-7"
+          className="mt-4 sm:mt-7"
         >
           <Link
             href="/mocks"
             data-testid="course-home-all-mocks-link"
-            className="group flex flex-col gap-2.5 rounded-xl border border-line bg-surface/40 px-4 py-3.5 transition-colors hover:border-ink-faint/40 hover:bg-surface/80 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-4"
+            className={`group flex rounded-xl border border-line bg-surface/40 px-3.5 py-3 transition-colors hover:border-ink-faint/40 hover:bg-surface/80 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-4 ${
+              startedMockChips.length > 0
+                ? 'flex-col gap-2.5'
+                : 'items-center justify-between gap-3'
+            }`}
           >
-            <span className="flex min-w-0 items-start gap-3.5 sm:items-center">
+            <span className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-3.5">
               <span
                 aria-hidden="true"
-                className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-line bg-raised/70 text-accent transition-colors group-hover:border-accent/35"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-raised/70 text-accent transition-colors group-hover:border-accent/35 sm:size-10"
               >
-                <Award className="size-5" />
+                <Award className="size-4 sm:size-5" />
               </span>
               <span className="min-w-0">
                 <span className="block text-body font-semibold leading-snug text-ink">
                   Mock exams
                 </span>
-                <span className="mt-0.5 block text-note text-ink-muted">
+                <span className="mt-0.5 block text-note leading-snug text-ink-muted sm:leading-normal">
                   Four full-length practice exams, for when you&apos;ve done the lessons
                 </span>
-                <span className="mt-0.5 block text-note text-ink-faint tabular-nums">
+                <span className="mt-0.5 block text-note leading-snug text-ink-faint tabular-nums sm:leading-normal">
                   4 exams · 60 questions · 120 min
                 </span>
               </span>
             </span>
 
-            <span className="flex shrink-0 flex-wrap items-center gap-2 pl-[54px] sm:justify-end sm:pl-0">
+            <span
+              className={`flex shrink-0 flex-wrap items-center gap-2 sm:justify-end sm:pl-0 ${
+                startedMockChips.length > 0 ? 'pl-[48px]' : ''
+              }`}
+            >
               {startedMockChips.length > 0 ? (
                 <span className="flex flex-wrap items-center gap-1.5">
                   {startedMockChips.map((mock, idx) => {
@@ -510,7 +518,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                   })}
                 </span>
               ) : (
-                <span className="text-note font-medium text-ink-muted transition-colors group-hover:text-ink">
+                <span className="hidden text-note font-medium text-ink-muted transition-colors group-hover:text-ink sm:inline">
                   Open mock exams
                 </span>
               )}
