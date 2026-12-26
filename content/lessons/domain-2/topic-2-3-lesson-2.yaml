@@ -57,24 +57,22 @@ teaching_beats:
     exam_traps:
       - "Wrapping every static schema or reference table as a separate zero-argument MCP Tool"
       - "Attempting to perform state-changing mutations inside a `resources/read` handler"
-    check_goal: "Learner classifies read-only reference catalogs as Resources and parameterized side-effecting operations as Tools."
+    check_goal: "Learner classifies read-only clinical reference guides as Resources and state-changing room reservations as Tools in Decision 1 of the walkthrough."
     asset_ids:
       - asset_d2_t3_l2_mcp_primitives_diagram
     learner:
       title: "Resources share read-only context; tools take actions"
       explain: |
-        Alongside reusable Prompts, two core MCP building blocks handle very different jobs:
+        Your app is the **host** (such as Claude Code). For each MCP server, it runs a **client** that sends JSON-RPC requests. Servers offer three building blocks: Prompts (ready-made message templates a user picks), Resources, and Tools.
 
-        - **MCP Resources** expose read-only context at a unique URI address (like `docs://policies/refunds`). They are **application-driven**: the host app or user selects what to attach (for example with `@` mentions in Claude Code).
-        - **MCP Tools** expose executable actions—parameterized queries, calculations, or state changes like creating a refund ticket. They are **model-controlled**: Claude decides when to invoke them via `tools/call`.
-
-        The common mistake is wrapping every static reference doc as a zero-argument tool, or letting a resource read modify or delete data. Keep read-only context in Resources and actions in Tools.
-      try_it: "Compare the two branches below MCP Client Session in the diagram—click MCP Resource Catalog (Read-Only) and MCP Tool Registry (Executable) to inspect how each one works."
-      opener: "Click the two boxes right below MCP Client Session in the diagram. Who decides when a Resource is read versus when a Tool runs?"
+        - **MCP Resources** share read-only information. Each has an address, a **URI** (Uniform Resource Identifier), like `docs://policies/returns`. They are **application-driven**: the app or user chooses what to attach, for example by typing `@` in Claude Code. Reading one changes nothing.
+        - **MCP Tools** run searches, calculations, or changes, like `issue_store_credit`. They are **model-controlled**: Claude decides when to call them. A `tools/list` request returns each tool with its JSON Schema. A `tools/call` request runs one and returns a result or an `isError: true` message.
+      try_it: "In Decision 1 below, choose how a hospital's server should offer its drug-interaction sheets and its operating-room booking. Click Choose and compare the three outcomes. Then stop and go to Step 2 before you answer Decision 2."
+      opener: "In Decision 1, the hospital wants to share drug sheets and book operating rooms. For each one, who should decide when it gets used, and why does that matter?"
       starters:
-        - "Can a Resource change database rows?"
-        - "How do I attach a Resource in Claude Code?"
-        - "Why not make every doc a Tool?"
+        - "What are MCP Prompts used for?"
+        - "Do Resources work over both stdio and HTTP?"
+        - "How can a host limit which Tools run?"
 
   - beat_id: beat_2_discovery_and_read_flow
     title: "Static Discovery (`resources/list`) and Direct Reads (`resources/read`)"
@@ -85,51 +83,51 @@ teaching_beats:
       without burning multiple exploratory tool-call turns.
     exam_traps:
       - "Dumping every full document body inside `resources/list` instead of returning lightweight URI metadata for on-demand `resources/read`"
-    check_goal: "Learner traces the Host -> MCP Client -> resources/list -> resources/read data path on the ArchitectureDiagram."
+    check_goal: "Learner chooses lightweight metadata in `resources/list` paired with on-demand `resources/read` for the 25 lab guides in Decision 2 of the walkthrough."
     asset_ids:
       - asset_d2_t3_l2_mcp_primitives_diagram
     learner:
       title: "List lightweight URIs first, read content on demand"
       explain: |
-        Reading a resource happens in two clean steps so you never overload context with files nobody asked for:
+        Reading an MCP Resource takes two requests, so the host loads only what a task needs:
 
-        1. **Discovery (`resources/list`)**: the client asks what is available, and the server replies with lightweight metadata—such as each item's `uri`, `name`, `description`, and `mimeType` (its content type, like `text/markdown`).
-        2. **Direct read (`resources/read`)**: when one document is needed—like a service runbook during an outage—the client sends that exact `uri` and receives its text or binary data.
+        1. **Discovery (`resources/list`)**: the client asks what exists. The server replies with a short entry for each item: its `uri`, `name`, `description`, and `mimeType` (its content format, such as `text/markdown` or `application/json`).
+        2. **Direct read (`resources/read`)**: when one document is needed, like a database failover guide (`guides://db/failover`), the client requests that exact `uri`. The server returns its text, JSON, or binary content.
 
-        The common mistake is stuffing full document bodies into `resources/list`. That wastes context on unrelated files upfront instead of fetching only the item needed on demand.
-      try_it: "Click the arrow labelled resources/list & resources/templates/list, then click the resources/read Handler box to trace how metadata turns into context."
-      opener: "Follow the Resource branch in the diagram. What information comes back from resources/list before resources/read ever runs?"
+        The host then adds that content to Claude's context as read-only information. Claude does not have to spend turns calling tools to find it.
+      try_it: "In Decision 2 below, decide what the server sends for its 25 lab guides at each stage, click Choose, and compare the outcomes. Then go to Step 3 before Decision 3. (If you already finished, review Decision 2 in the timeline or click Start over.)"
+      opener: "In Decision 2, the server has 25 lab guides and a clinician usually needs one per patient. What should the client receive first, and what can wait?"
       starters:
-        - "What fields are in resources/list?"
-        - "What if a requested URI doesn't exist?"
-        - "Can resources/read return multiple files?"
+        - "What if a requested URI does not exist?"
+        - "Can a client subscribe to Resource updates?"
+        - "Can one resources/read return multiple items?"
 
   - beat_id: beat_3_resource_templates
     title: "Parameterized Access with `resources/templates/list`"
     target_concept: >
       When an inventory is too large to enumerate statically (such as thousands of issue IDs
-      or repository tables), expose RFC 6570 URI templates via `resources/templates/list`
-      (for example `warehouse://tables/{table_name}/schema`) so clients construct exact URIs
-      for `resources/read` on demand.
+      or records), expose RFC 6570 URI templates via `resources/templates/list` (for example
+      `tickets://records/{ticket_id}/summary`) so clients construct exact URIs for
+      `resources/read` on demand.
     exam_traps:
       - "Returning 5,000 individual static resource entries in `resources/list` instead of declaring a concise URI template"
-    check_goal: "Learner identifies when URI templates beat flat static resource lists."
+    check_goal: "Learner selects an index Resource paired with an RFC 6570 URI template in `resources/templates/list` for 6,400 equipment manuals in Decision 3 of the walkthrough."
     asset_ids:
       - asset_d2_t3_l2_mcp_primitives_diagram
     learner:
       title: "Use URI templates when a catalog is huge"
       explain: |
-        Listing every single item in `resources/list` works great for 15 policy docs, not for 2,000 database tables or 50,000 customer tickets.
+        Listing every item in `resources/list` works for 12 release checklists. It does not work for 8,500 support tickets, or for thousands of issue summaries or folders.
 
-        For large collections, expose a **resource template** through `resources/templates/list`. A template is a parameterized URI pattern with placeholders—such as `warehouse://tables/{table_name}/schema`—so the client can plug in the exact table name (like `orders`) and fetch just that schema via `resources/read`.
+        For a large collection, declare a **resource template** through `resources/templates/list`. A template is an address with `{placeholder}` slots, written in a web standard called **RFC 6570**, such as `tickets://records/{ticket_id}/summary`. The client fills in an identifier and fetches just that record with `resources/read`.
 
-        The common mistake is dumping thousands of static URIs into `resources/list`, flooding discovery results and burying what matters. Pair a small index resource with a URI template so clients browse the index and read individual records on demand.
-      try_it: "Click the connector labelled resources/read (catalog://tables/{name}/schema) in the diagram and click Ask about this if you want another template example."
-      opener: "Imagine a database with 1,800 tables. Why is one URI template like warehouse://tables/{table_name}/schema better than listing 1,800 separate resources?"
+        Clients also need to know which identifiers are valid. So pair the template with a small **index Resource**, such as `tickets://index`, that lists the groups or identifiers. Clients read the index first, build the exact URI, and then read one record.
+      try_it: "In Decision 3 below, choose how to offer 6,400 equipment manuals, click Choose, and compare the outcomes. Then review your decision timeline. (If you already finished, review Decision 3 there or click Start over.)"
+      opener: "In Decision 3, there are 6,400 equipment manuals and a technician needs one or two per repair. How can the client find the right one without loading a huge list?"
       starters:
-        - "How does a client learn valid names?"
-        - "Can templates work alongside static resources?"
-        - "How do clients discover templates?"
+        - "Can a server expose static Resources and templates together?"
+        - "Can a template include more than one placeholder?"
+        - "Can a server offer autocomplete for template slots?"
 
   - beat_id: beat_4_combining_resources_and_tools
     title: "Pairing Resources and Tools in Production Agents"
@@ -138,21 +136,21 @@ teaching_beats:
       know valid entity names and structures immediately, then pair them with narrowly scoped
       Tools for dynamic searches, calculations, or validated writes.
     exam_traps:
-      - "Forcing an agent to call three sequential discovery tools just to learn table names before running a single query tool"
-    check_goal: "Learner designs a hybrid Resource + Tool split for an internal enterprise MCP server."
+      - "Forcing an agent to call multiple sequential discovery tools just to learn entity names before running a single query or calculation tool"
+    check_goal: "Learner designs a hybrid Resource + Tool split for a parcel customs platform in the step Concept Check."
     asset_ids:
       - asset_d2_t3_l2_concept_check
     learner:
       title: "Pair Resources for lookup with Tools for execution"
       explain: |
-        The best MCP servers combine both building blocks instead of forcing one to do everything. Expose reference catalogs and schemas as **Resources** (plus URI templates when the catalog is large) so the host can surface valid table names and column types upfront. Then pair them with focused **Tools** for filtered queries, calculations, or validated writes.
+        Real MCP servers rarely use one building block alone. Each one does its own job.
 
-        For example, an analytics server exposes warehouse table schemas as Resources and provides one `run_report` Tool for parameterized queries.
+        Offer stable reference material, such as catalogs, folder trees, and schemas, as **Resources**. Add an index and a URI template when the collection is large. The host can then show valid names and field structures at the start, so Claude does not spend several tool calls finding them.
 
-        The common mistake is forcing Claude to spend three or four exploratory tool turns listing databases, schemas, and columns before it can run a single query. Resources eliminate those wasted discovery loops.
-      try_it: "Read the 320-table analytics warehouse question below, pick the best MCP design, and click Check answer."
-      opener: "In the quick check, agents waste four turns just discovering table columns. What would let them see those columns sooner?"
+        Pair those Resources with a few focused **Tools** for filtered searches, calculations, or checked writes. For example, a compliance server shares regional rulebooks at `compliance://regions/{code}/rules` as Resources and offers one `evaluate_filing` Tool.
+      try_it: "In the quick check below, choose the server design that fits both the tariff schedules and the duty estimates, then click Check answer."
+      opener: "In the customs quick check, agents spend extra turns looking up tariff codes before they estimate one shipment. What is different about the two jobs, and how should that shape the server?"
       starters:
-        - "What can resources/read return?"
-        - "Can a Tool return a link to a Resource?"
-        - "Give me another hybrid example"
+        - "Can a Tool result link back to a Resource URI?"
+        - "What happens if a Resource changes mid-session?"
+        - "How do I keep a server's tool list small?"

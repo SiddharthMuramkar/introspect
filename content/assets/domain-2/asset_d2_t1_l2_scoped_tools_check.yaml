@@ -15,34 +15,47 @@ source_refs:
     ref_value: "platform/how-tool-use-works"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that attaching every shared tool to every agent crowds the prompt and leads to
-  out-of-role calls; scoping each agent's tools array to just the small set its role requires
-  fixes both selection accuracy and safety.
+  Verify that the learner scopes each specialist to its own role tools, delegates broader
+  cross-domain tasks to dedicated specialists, and adds just one narrow cross-role lookup
+  rather than attaching an entire second department's toolset or relying on prompt rules.
 prompt_markdown: >-
-  A customer-operations app has three specialized agents: Billing Intake, Shipment Tracking,
-  and Account Security. All 20 company tools are attached to every agent, and a system prompt
-  tells each agent to ignore other departments' tools. Billing Intake still calls shipment tools
-  by mistake. What is the best fix?
+  A property-management app runs three specialist agents—Leasing Coordinator, Maintenance
+  Dispatcher, and Rent Accountant—backed by 24 shared company tools. Right now each
+  specialist receives all 24 tools. Leasing Coordinator needs its 4 leasing tools plus an
+  occasional read-only check on whether a unit has an open repair before booking a tour,
+  yet it keeps calling accounting and work-order write tools by mistake. Which tool setup
+  fixes this cleanly?
 options:
   - option_id: opt_c99vs669
-    label: "Repeat the 'ignore other departments' rule in bold at the top and bottom of the system prompt"
+    label: "Keep the 24 shared tools on Leasing Coordinator, and add a system prompt section listing which department owns each tool before turns"
   - option_id: opt_3zzbksw7
-    label: "Attach only the small set of tools (around 4–5) each agent needs for its role instead of passing all 20 to every agent"
+    label: "Give Leasing Coordinator its 4 leasing tools plus a single `check_open_repair` lookup, and route full repair or rent work to specialists"
   - option_id: opt_nw9vhx7f
-    label: "Keep all 20 tools on every agent and set `tool_choice: { type: \"any\" }` on every turn"
+    label: "Attach Leasing Coordinator's 4 tools plus the full Maintenance Dispatcher toolset so it checks repairs directly, leaving out accounting"
   - option_id: opt_9vfpk8mw
-    label: "Merge all 20 tools into one generic `call_department_tool` function"
+    label: "Combine the 24 company actions into four department wrapper tools so Leasing Coordinator sees four compact schemas, avoiding agent handoffs"
 server_only:
   correct_option_ids:
     - opt_3zzbksw7
   per_option_rationales:
-    opt_c99vs669: "Repeating prompt reminders still leaves all 20 schemas in the prompt and does not prevent Billing Intake from calling shipment tools."
-    opt_3zzbksw7: "Scoping each agent's `tools` list to just the small set its role requires reduces prompt clutter, lowers selection ambiguity, and prevents out-of-role calls."
-    opt_nw9vhx7f: "`tool_choice: { type: \"any\" }` forces a tool call on every turn without restricting which department's tools the agent can invoke."
-    opt_9vfpk8mw: "Collapsing 20 distinct operations into one generic function weakens parameter schemas and still exposes shipment actions to Billing Intake."
+    opt_c99vs669: >
+      Handing every specialist the full shared catalog and writing prompt rules telling it
+      which tools to ignore is a common mistake: prompt reminders do not clear schema clutter
+      from the request or block out-of-role calls.
+    opt_3zzbksw7: >
+      Scoping Leasing Coordinator to its 4 core tools plus one narrow read-only lookup
+      (`check_open_repair`) keeps its tool list small, prevents accounting and work-order
+      mutations, and delegates full maintenance or rent work to the right specialists.
+    opt_nw9vhx7f: >
+      Attaching the entire Maintenance Dispatcher toolset still exposes work-order write tools
+      and adds selection noise when Leasing Coordinator needs a single narrow lookup.
+    opt_9vfpk8mw: >
+      Collapsing 24 distinct operations into generic wrapper tools weakens per-action parameter
+      schemas and still leaves accounting and maintenance mutations callable from leasing.
   explanation_summary: >
-    Give each agent only the small set of tools its role actually needs instead of passing the
-    entire shared catalog and relying on system-prompt reminders to ignore unused tools.
+    Give each specialist its small role-scoped tool set, add one narrow cross-role tool when
+    it occasionally needs a single lookup from another domain, and delegate broader cross-role
+    work to dedicated specialists instead of sharing the whole catalog with prompt rules.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

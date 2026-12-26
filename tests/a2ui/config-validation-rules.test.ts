@@ -103,7 +103,25 @@ interface ExerciseCase {
   relPath: string;
   wrongRepairs: Array<{ name: string; files: Record<string, string> }>;
   alternateCorrect: { name: string; files: Record<string, string> };
+  /** Further correct answers written in other ways; each one must pass too. */
+  moreCorrect?: Array<{ name: string; files: Record<string, string> }>;
   forbiddenMessageLiterals: string[];
+}
+
+function pickupToolJson(description: string): string {
+  return JSON.stringify(
+    {
+      name: 'cancel_pickup',
+      description,
+      input_schema: {
+        type: 'object',
+        properties: { pickup_id: { type: 'string', description: 'Pickup booking number.' } },
+        required: ['pickup_id'],
+      },
+    },
+    null,
+    2
+  );
 }
 
 const EXERCISE_CASES: ExerciseCase[] = [
@@ -186,6 +204,66 @@ const EXERCISE_CASES: ExerciseCase[] = [
       'node scripts/normalize-ledger-payload.mjs',
       '^mcp__billing__issue_account_credit$',
     ],
+  },
+  {
+    label: 'Tool description, 2.1.1 Step 1 (asset_d2_t1_l1_description_inspector)',
+    relPath: 'domain-2/asset_d2_t1_l1_description_inspector.yaml',
+    wrongRepairs: [
+      {
+        name: 'longer description that leaves out the permanent effect and the first call',
+        files: {
+          cancel_pickup: pickupToolJson(
+            'Cancels a booked freight pickup for a customer. Use reschedule_pickup to move it to another day. Returns a cancellation number.'
+          ),
+        },
+      },
+      {
+        name: 'covers the risks but gives no boundary with the sibling tool',
+        files: {
+          cancel_pickup: pickupToolJson(
+            'Permanently cancels a booked pickup. Call get_pickup_status first. Returns a cancellation number.'
+          ),
+        },
+      },
+      {
+        name: 'good description but the input was deleted',
+        files: {
+          cancel_pickup: JSON.stringify({
+            name: 'cancel_pickup',
+            description:
+              'Permanently cancels a pickup. Call get_pickup_status first. Use reschedule_pickup to change the day. Returns a cancellation number.',
+            input_schema: { type: 'object', properties: {} },
+          }),
+        },
+      },
+    ],
+    alternateCorrect: {
+      name: 'different order and everyday wording',
+      files: {
+        cancel_pickup: pickupToolJson(
+          "Use this only after get_pickup_status shows the pickup is pending. It calls off the booking, and you can't undo that. If the customer wants a different date, do not use it. You get a cancellation ID as the result."
+        ),
+      },
+    },
+    moreCorrect: [
+      {
+        name: 'short sentences',
+        files: {
+          cancel_pickup: pickupToolJson(
+            'Cancels one pending pickup. Final: the booking cannot be restored. Check get_pickup_status before calling. For a new date, call reschedule_pickup. Responds with a cancellation number.'
+          ),
+        },
+      },
+      {
+        name: 'warning first',
+        files: {
+          cancel_pickup: pickupToolJson(
+            'IRREVERSIBLE. Cancels a freight pickup booking and frees the driver. Requires a get_pickup_status call that shows pending. Not for rescheduling. Output: cancellation reference.'
+          ),
+        },
+      },
+    ],
+    forbiddenMessageLiterals: ['get_pickup_status', 'reschedule_pickup', 'permanent'],
   },
   {
     label: 'Tool schema, 2.1.1 (asset_d2_t1_l1_tool_schema_inspector)',
@@ -292,7 +370,11 @@ const EXERCISE_CASES: ExerciseCase[] = [
             input_schema: {
               type: 'object',
               properties: {
-                shipment_id: { type: 'string', description: 'Delivered shipment identifier.' },
+                shipment_id: {
+                  type: 'string',
+                  pattern: '^SHP-\\d{8}$',
+                  description: 'Delivered shipment identifier.',
+                },
                 amount_cents: { type: 'integer', description: 'Credit value in US cents.' },
                 reason_code: {
                   type: 'string',
@@ -314,7 +396,11 @@ const EXERCISE_CASES: ExerciseCase[] = [
             input_schema: {
               type: 'object',
               properties: {
-                warehouse_code: { type: 'string', description: 'Three-letter port warehouse code.' },
+                warehouse_code: {
+                  type: 'string',
+                  enum: ['LAX', 'RTM', 'SIN'],
+                  description: 'Three-letter port warehouse code.',
+                },
                 status_filters: {
                   type: 'array',
                   items: { type: 'string' },
@@ -329,6 +415,59 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ),
       },
     },
+    moreCorrect: [
+      {
+        name: 'pattern on both IDs, enum without type, items as a bare enum',
+        files: {
+          issue_freight_credit: JSON.stringify({
+            name: 'issue_freight_credit',
+            description:
+              'Permanently credits a delivered shipment. Call get_shipment_status first. Not for cancelling pickups. Returns the new balance.',
+            input_schema: {
+              type: 'object',
+              required: ['amount_cents', 'shipment_id', 'reason_code'],
+              properties: {
+                reason_code: {
+                  enum: ['carrier_delay', 'damaged_pallet', 'billing_overcharge'],
+                  description: 'Why finance is giving the credit.',
+                },
+                amount_cents: {
+                  type: 'integer',
+                  minimum: 1,
+                  description: 'Whole US cents, so 500 means five dollars.',
+                },
+                shipment_id: {
+                  type: 'string',
+                  pattern: '^SHP-[0-9]+$',
+                  description: 'ID on the freight invoice.',
+                },
+              },
+            },
+          }),
+          query_customs_holds: JSON.stringify({
+            name: 'query-customs-holds',
+            description:
+              'Finds customs holds at one port warehouse. It cannot release a hold, so avoid it for release requests.',
+            input_schema: {
+              type: 'object',
+              required: ['warehouse_code'],
+              properties: {
+                warehouse_code: {
+                  type: 'string',
+                  pattern: '[A-Z]{3}',
+                  description: 'Port code in capitals.',
+                },
+                status_filters: {
+                  type: 'array',
+                  items: { enum: ['awaiting_invoice', 'inspection_pending', 'tariff_review'] },
+                  description: 'Leave out to see every hold.',
+                },
+              },
+            },
+          }),
+        },
+      },
+    ],
     forbiddenMessageLiterals: ['carrier_delay', 'damaged_pallet', 'billing_overcharge'],
   },
   {
@@ -436,6 +575,37 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ),
       },
     },
+    moreCorrect: [
+      {
+        name: 'keeps the notes server remote instead of local',
+        files: {
+          project_mcp_json: JSON.stringify({
+            mcpServers: {
+              'issue-tracker': {
+                type: 'stdio',
+                command: 'npx',
+                args: ['-y', '@meridian/mcp-issue-tracker'],
+                env: { TRACKER_API_TOKEN: '${TRACKER_API_TOKEN}' },
+              },
+              'service-catalog': {
+                type: 'http',
+                url: '${CATALOG_MCP_URL:-https://catalog-mcp.internal.example/mcp}',
+                headers: { Authorization: 'Bearer ${CATALOG_API_TOKEN}' },
+              },
+            },
+          }),
+          user_claude_mcp: JSON.stringify({
+            mcpServers: {
+              'personal-scratchpad': {
+                type: 'http',
+                url: 'https://notes-mcp.local.example/mcp',
+                headers: { Authorization: 'Bearer ${NOTES_API_KEY}' },
+              },
+            },
+          }),
+        },
+      },
+    ],
     forbiddenMessageLiterals: ['${TRACKER_API_TOKEN}', '${NOTES_API_KEY}', '"type": "http"'],
   },
   {
@@ -1051,10 +1221,10 @@ const EXERCISE_CASES: ExerciseCase[] = [
   },
 ];
 
-describe('Issue #107 — Config validation_rules across all 10 exercises', () => {
-  it('covers every single config_inspector asset in content/assets/ (all 10)', () => {
+describe('Issue #107 — Config validation_rules across all 11 exercises', () => {
+  it('covers every single config_inspector asset in content/assets/ (all 11)', () => {
     const discovered = listAllConfigInspectorAssetPaths();
-    expect(discovered).toHaveLength(10);
+    expect(discovered).toHaveLength(11);
     expect(EXERCISE_CASES.map((c) => c.relPath).sort()).toEqual(discovered.sort());
   });
 
@@ -1094,6 +1264,12 @@ describe('Issue #107 — Config validation_rules across all 10 exercises', () =>
 
     it(`passes on alternate correct repair: ${testCase.alternateCorrect.name}`, () => {
       const res = runValidation(asset, testCase.alternateCorrect.files);
+      expect(res.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      expect(res.valid).toBe(true);
+    });
+
+    it.each(testCase.moreCorrect ?? [])('passes on another correct repair: $name', (more) => {
+      const res = runValidation(asset, more.files);
       expect(res.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
       expect(res.valid).toBe(true);
     });

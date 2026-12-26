@@ -1,7 +1,7 @@
 asset_id: asset_d2_t4_l1_quiz_1
 lesson_id: topic-2-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Choosing Glob vs Grep"
+title: "Quiz 1: Matching File Paths vs Searching Code"
 check_id: chk_d2_t4_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_glob_vs_grep
@@ -12,32 +12,34 @@ source_refs:
     ref_value: "claude-code/tools-reference"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner uses Glob for matching file paths/names and Grep for searching file
-  contents such as function names and callers.
+  Confirm the learner pairs Glob for file path/name patterns (including gitignored files by
+  default) with Grep for content/symbol search (skipping .gitignore entries by default).
 prompt_markdown: >-
-  In a large TypeScript repository, you need to find every file whose name ends with
-  `.integration.test.ts`, and then find every line of code that calls `normalizeTaxRate`.
-  Which pair of built-in tools should you use?
+  In a 750-file Go repository, you need two lookups before making a change: (1) list database
+  migration files ending in `_up.sql` under `db/`, including generated files listed in
+  `.gitignore`, and (2) find source files that reference `MAX_RETRY_WINDOW` while skipping
+  ignored build output. Which tool pairing fits both lookups?
 options:
-  - option_id: opt_n7xw25w9
-    label: "`Glob` to find files matching `**/*.integration.test.ts`, and `Grep` to search file contents for `normalizeTaxRate`"
   - option_id: opt_tp2nwdfw
-    label: "`Grep` to match `**/*.integration.test.ts` filenames, and `Glob` to search code for `normalizeTaxRate`"
+    label: "Run `Grep` for `db/**/*_up.sql` to list migration paths, and run `Glob` for `*MAX_RETRY_WINDOW*` across Go files"
   - option_id: opt_8x59cwkk
-    label: "`Read` on the repository root folder to list filenames, and `Glob` to find `normalizeTaxRate`"
+    label: "Run `Grep` for `db/**/*_up.sql` to list migration paths, and run `Grep` for `MAX_RETRY_WINDOW` inside Go files"
+  - option_id: opt_n7xw25w9
+    label: "Run `Glob` with `db/**/*_up.sql` to match migration paths, and run `Grep` for `MAX_RETRY_WINDOW` inside Go files"
   - option_id: opt_9fttvfpn
-    label: "`Edit` to find `normalizeTaxRate` callers, and `Write` to list the test files"
+    label: "Run `Glob` with `db/**/*_up.sql` to match migration paths, and run `Glob` for `*MAX_RETRY_WINDOW*` across Go files"
 server_only:
   correct_option_ids:
     - opt_n7xw25w9
   per_option_rationales:
-    opt_n7xw25w9: "`Glob` matches file paths and filename patterns, while `Grep` searches inside file contents for symbol names and callers."
-    opt_tp2nwdfw: "This reverses the two tools: `Glob` never searches inside file text, and `Grep` searches contents rather than finding files by path pattern alone."
-    opt_8x59cwkk: "`Read` works on individual files, not directories, and `Glob` cannot locate function callers inside files."
-    opt_9fttvfpn: "`Edit` and `Write` modify or create files; they are not search tools."
+    opt_tp2nwdfw: "This reverses both tools: `Grep` searches text inside files rather than matching paths by glob pattern, and `Glob` checks filenames rather than code contents for `MAX_RETRY_WINDOW`."
+    opt_8x59cwkk: "`Grep` searches file contents and skips `.gitignore` entries by default, so it neither matches filenames by path pattern nor includes gitignored migration files."
+    opt_n7xw25w9: "`Glob` matches path patterns (`db/**/*_up.sql`) including gitignored files by default, while `Grep` searches inside file contents for `MAX_RETRY_WINDOW` while skipping `.gitignore` entries."
+    opt_9fttvfpn: "`Glob` works well for `db/**/*_up.sql`, but passing `*MAX_RETRY_WINDOW*` to `Glob` checks filenames only and misses references inside differently named Go files."
   explanation_summary: >
-    Use `Glob` to locate files by path or filename pattern (`**/*.integration.test.ts`) and
-    `Grep` to search inside file contents for symbols, imports, or error messages.
+    Use `Glob` to locate files by path or filename pattern (`db/**/*_up.sql`, including
+    gitignored files by default) and `Grep` to search inside file contents for symbols while
+    skipping `.gitignore` entries.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/tools-reference"

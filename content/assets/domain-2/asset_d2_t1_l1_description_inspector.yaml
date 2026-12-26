@@ -1,0 +1,114 @@
+asset_id: asset_d2_t1_l1_description_inspector
+lesson_id: topic-2-1-lesson-1
+widget_kind: config_inspector
+title: "Tool Description Lab"
+subtitle: "Rewrite one tool description so Claude knows when to call it"
+config_format: json
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >
+  Step 1 of the lesson. The schema is already valid; only the description needs work. Do not
+  list what is missing before the learner clicks Check my work. A good rewrite says what
+  `cancel_pickup` does, that it is permanent, that `get_pickup_status` comes first, that
+  `reschedule_pickup` is the tool for moving a pickup, and what comes back. The notes also hold
+  facts Claude does not need (who built it and in which language), so ask why each fact earns
+  its place. Any wording that covers these points is correct.
+tabs:
+  - id: cancel_pickup
+    label: "cancel_pickup.schema.json"
+    file_kind: tool_schema_json
+    path: "tools/cancel_pickup.schema.json"
+    language: json
+    summary: "Team notes: The dispatch team built this in Go last spring. It cancels a booked pickup and releases the driver, and nobody can restore the booking. Staff look at get_pickup_status beforehand, because only pending pickups qualify. Customers who just want another day go through reschedule_pickup. The tool sends back a cancellation number."
+    content: |
+      {
+        "name": "cancel_pickup",
+        "description": "Cancel pickup",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "pickup_id": {
+              "type": "string",
+              "description": "Pickup booking number."
+            }
+          },
+          "required": ["pickup_id"]
+        }
+      }
+    reference_content: |
+      {
+        "name": "cancel_pickup",
+        "description": "Cancels a booked freight pickup and releases the driver. This is permanent and cannot be undone. Call get_pickup_status first and continue only if the pickup is still pending. To move a pickup to another day, use reschedule_pickup instead. Returns a cancellation number.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "pickup_id": {
+              "type": "string",
+              "description": "Pickup booking number."
+            }
+          },
+          "required": ["pickup_id"]
+        }
+      }
+validation_rules:
+  - id: pickup_description_purpose
+    type: value_present
+    file_id: cancel_pickup
+    path: description
+    min_length: 60
+    all_patterns:
+      - 'cancel|call(?:s|ing)? off|void'
+      - 'pickup|pick-up|booking'
+    message: "Say in a full sentence what this tool does."
+  - id: pickup_description_side_effect
+    type: value_present
+    file_id: cancel_pickup
+    path: description
+    pattern: 'permanent|irrevers|undo|revers|restor|for good|final|recover|bring back|one-way|no way back'
+    message: "Tell Claude whether the result of this call can be taken back."
+  - id: pickup_description_prior_call
+    type: value_present
+    file_id: cancel_pickup
+    path: description
+    pattern: 'get_pickup_status'
+    message: "Name the tool that Claude must call before this one."
+  - id: pickup_description_boundary
+    type: value_present
+    file_id: cancel_pickup
+    path: description
+    pattern: 'reschedul|another day|different (?:day|date|time)|new (?:day|date|time)|(?:chang|mov)\w* (?:the |a )?(?:date|day|time|pickup)'
+    message: "Tell Claude which request belongs to a different tool."
+  - id: pickup_description_returns
+    type: value_present
+    file_id: cancel_pickup
+    path: description
+    pattern: 'return|gives? (?:back|you)|sends? back|respon|output|result|cancell?ation (?:number|id|code|reference)'
+    message: "Say what Claude gets back from this tool."
+  - id: pickup_input_kept
+    type: value_present
+    file_id: cancel_pickup
+    path: input_schema.properties.pickup_id.type
+    message: "Keep the pickup booking number in the input rules."
+reference_solution:
+  cancel_pickup: |
+    {
+      "name": "cancel_pickup",
+      "description": "Cancels a booked freight pickup and releases the driver. This is permanent and cannot be undone. Call get_pickup_status first and continue only if the pickup is still pending. To move a pickup to another day, use reschedule_pickup instead. Returns a cancellation number.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "pickup_id": {
+            "type": "string",
+            "description": "Pickup booking number."
+          }
+        },
+        "required": ["pickup_id"]
+      }
+    }

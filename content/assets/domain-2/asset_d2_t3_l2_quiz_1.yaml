@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l2_quiz_1
 lesson_id: topic-2-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Keeping Mutations Out of MCP Resources"
+title: "Quiz 1: Keeping State Changes Out of MCP Resources"
 check_id: chk_d2_t3_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_resources_vs_tools
@@ -16,31 +16,32 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Reinforce that MCP Resources are read-only context primitives and state-changing actions like
-  deleting invoices belong in MCP Tools called via tools/call.
+  toggling production feature flags belong in MCP Tools called via tools/call.
 prompt_markdown: >-
-  A teammate suggests adding an MCP Resource at `invoices://archive/{invoice_id}` whose
-  `resources/read` handler deletes the invoice from the database when opened. Why should you
-  reject this design?
+  A teammate proposes adding an MCP Resource at `flags://rollback/{flag_key}` whose
+  `resources/read` handler disables that production feature flag and writes a rollout audit
+  entry when opened. Why should you reject this design?
 options:
   - option_id: opt_v69xs3gc
-    label: "MCP Resources cannot include dynamic placeholders like `{invoice_id}` in their URIs, so parameterized paths require a Tool"
-  - option_id: opt_p9drk3t7
-    label: "`resources/read` handlers can only return raw binary files and cannot return JSON confirmation data for archive operations"
-  - option_id: opt_gtn3hj3b
-    label: "Deleting rows inside `resources/read` is invalid unless the URI is registered in `resources/templates/list` and returns `isError: false`"
+    label: "Resource addresses can't contain a placeholder like `{flag_key}`, so a path that takes a value needs its own Tool in `tools/list`"
   - option_id: opt_jhr75wxh
-    label: "MCP Resources are strictly read-only context; state-changing actions belong in an MCP Tool called via `tools/call`"
+    label: "Reading a Resource through `resources/read` should change nothing, so disabling a flag belongs in a Tool run through `tools/call`"
+  - option_id: opt_p9drk3t7
+    label: "A `resources/read` reply can carry only plain text or binary data, so a JSON audit entry has to come from a Tool run through `tools/call`"
+  - option_id: opt_gtn3hj3b
+    label: "The address is missing from `resources/templates/list`; once it is declared there, `resources/read` can disable the flag and log it"
 server_only:
   correct_option_ids:
     - opt_jhr75wxh
   per_option_rationales:
-    opt_v69xs3gc: "MCP Resource templates specifically support parameterized URIs with placeholders like `{invoice_id}`."
-    opt_p9drk3t7: "MCP Resources can return text, JSON, structured data, or binary blobs."
-    opt_gtn3hj3b: "MCP Resources must remain read-only regardless of whether a URI template is declared in `resources/templates/list`, and `isError` belongs to `tools/call` results rather than authorizing Resource mutations."
-    opt_jhr75wxh: "Resources are for read-only context; any action that modifies or deletes records belongs in an executable MCP Tool invoked via `tools/call`."
+    opt_v69xs3gc: "MCP Resource templates follow RFC 6570 specifically to support parameterized URIs with placeholders like `{flag_key}`."
+    opt_jhr75wxh: "Resources are read-only and application-driven, and reading one has no side effects; changing production state belongs in a model-controlled MCP Tool invoked via `tools/call` with explicit schemas and approval controls."
+    opt_p9drk3t7: "MCP `resources/read` handlers can return plain text, Markdown, structured JSON, or binary blobs depending on `mimeType`."
+    opt_gtn3hj3b: "MCP Resources must remain read-only whether or not a URI template is listed in `resources/templates/list`. Declaring the address, or writing a log entry, does not make a change safe inside a read."
   explanation_summary: >
-    Keep MCP Resources strictly read-only. Actions that change or delete data belong in
-    model-invoked MCP Tools (`tools/call`) with explicit schemas and approval controls.
+    Keep MCP Resources read-only with zero side effects. Actions that modify external state
+    belong in model-invoked MCP Tools (`tools/call`) protected by strict JSON Schemas and
+    approval controls.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-resources"

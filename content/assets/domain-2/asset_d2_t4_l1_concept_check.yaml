@@ -1,7 +1,7 @@
 asset_id: asset_d2_t4_l1_concept_check
 lesson_id: topic-2-4-lesson-1
 widget_kind: concept_check
-title: "Quick check: Built-In Tool Selection for Large Codebases"
+title: "Quick check: Recovering From a Rejected Edit"
 check_id: chk_d2_t4_l1_builtin_nav
 check_kind: single_choice
 task_statement_ids:
@@ -11,41 +11,43 @@ source_refs:
     ref_value: "claude-code/tools-reference"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check confirming the learner pairs `Grep` + sliced `Read` +
-  targeted `Edit` (with expanded surrounding context when anchors repeat) over full-file
-  `Write` or `Bash` shell pipes.
+  Ungraded comprehension check confirming the learner expands surrounding context with
+  targeted `Read` + `Edit` when a short snippet repeats in one file, rather than calling
+  `Write` from partial context, enabling `replace_all: true`, or running `Bash` `sed -i`.
 prompt_markdown: >
-  While refactoring an authentication middleware helper inside a 1,100-line TypeScript file,
-  your `Edit` tool call fails because the 2-line `old_string` snippet appears in three
-  different route handlers in the same file. What is the safest, lowest-noise next step?
+  You need to adjust a 2-line retry delay inside `syncBatch` in a 680-line Python worker
+  `workers/catalog_sync.py`, and only lines 210–255 are loaded so far. Your `Edit` call
+  fails because the same 2-line snippet also appears in `replayArchive` later in the file,
+  which must stay unchanged. Which recovery step is best?
 options:
   - option_id: opt_n75stfpk
-    label: "Use `Write` to replace the entire 1,100-line file using only the 40 lines currently in context"
-  - option_id: opt_v59dvp6k
-    label: "Run `Bash` with `sed -i` across the repository to update the 2-line pattern automatically"
+    label: "Call `Write` on `workers/catalog_sync.py` with lines 210 to 255 updated to replace the section in place"
   - option_id: opt_3y75mr44
-    label: "Use `Read` around the target line range and re-run `Edit` with additional surrounding context lines so `old_string` matches only the intended handler"
+    label: "Call `Read` around lines 200 to 265 of `workers/catalog_sync.py` and re-run `Edit` with extra context lines"
+  - option_id: opt_v59dvp6k
+    label: "Run `Bash` with `sed -i` (find and replace) on `workers/catalog_sync.py` to swap the 2-line snippet"
   - option_id: opt_k8h4vm2k
-    label: "Run `Glob` with the 2-line snippet to narrow down which occurrence belongs to the target handler"
+    label: "Re-run `Edit` on `workers/catalog_sync.py` with `replace_all: true` so the repeated 2-line snippet passes"
 server_only:
   correct_option_ids:
     - opt_3y75mr44
   per_option_rationales:
     opt_n75stfpk: >
-      Calling `Write` with partial context destroys over a thousand lines of existing code in
-      the file; `Write` should only overwrite an existing file when you intentionally rewrite
-      its complete verified contents.
-    opt_v59dvp6k: >
-      Global `sed -i` modifies every matching handler indiscriminately—the exact bug `Edit`'s
-      uniqueness guard prevented—and bypasses structured file editing.
+      Calling `Write` with partial context overwrites the whole 680-line file and erases over
+      600 unread lines; reserve `Write` for brand-new files or deliberate full rewrites.
     opt_3y75mr44: >
-      Expanding `old_string` with verified surrounding lines from a targeted `Read` makes the
-      anchor unique so `Edit` applies a clean surgical patch without disturbing sibling handlers.
+      Reading surrounding lines around `syncBatch` lets you expand `old_string` so it matches
+      uniquely, applying a surgical `Edit` without disturbing `replayArchive`.
+    opt_v59dvp6k: >
+      Running `Bash` `sed -i` skips `Edit`'s uniqueness check and updates both matching
+      blocks—mutating `replayArchive` alongside `syncBatch`.
     opt_k8h4vm2k: >
-      `Glob` matches file paths and names, not code content inside a file.
+      Setting `replace_all: true` intentionally updates every matching occurrence in the file,
+      which would alter `replayArchive` even though it must stay unchanged.
   explanation_summary: >
-    When `Edit` rejects an ambiguous anchor, inspect the target lines with sliced `Read` and
-    expand surrounding context in `Edit` to create a unique match before falling back to full-file `Read` + `Write`.
+    When `Edit` rejects a repeated snippet for a single-site change, inspect surrounding lines
+    with `Read` and expand `old_string` to create a unique anchor. Fall back to a full-file
+    `Read` plus `Write` only when heavy duplication blocks any unique anchor.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/tools-reference"

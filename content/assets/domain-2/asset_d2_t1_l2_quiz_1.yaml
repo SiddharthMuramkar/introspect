@@ -1,7 +1,7 @@
 asset_id: asset_d2_t1_l2_quiz_1
 lesson_id: topic-2-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Guaranteeing One of Several Routing Tools"
+title: "Quiz 1: Narrow Cross-Role Tool & Forced Routing"
 check_id: chk_d2_t1_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_tool_choice_modes
@@ -15,35 +15,45 @@ source_refs:
     ref_value: "platform/how-tool-use-works"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that tool_choice: { type: "any" } guarantees Claude calls one of the provided tools
-  while letting Claude pick which one fits (on models that support forced tool use, without
-  manual extended thinking).
+  Two-linked-decision quiz checking both narrow cross-role tool scoping (granting one narrow
+  lookup rather than another team's entire catalog) and using tool_choice: { type: "any" } to
+  require a tool call while letting Claude choose which tool fits.
 prompt_markdown: >-
-  A triage agent (on a model that supports forced tool use, without manual extended thinking)
-  has three routing tools: `route_refund`, `route_shipping`, and `route_tech_support`. On
-  every ticket, Claude must call whichever one fits and must never reply in plain text. Which
-  `tool_choice` setting should you pass?
+  A museum cataloging specialist classifies incoming items using three tools: `log_painting`,
+  `log_sculpture`, and `log_textile`. Occasionally it also needs to check whether an item is
+  on loan, which sits inside a 15-tool registrar catalog. On each cataloging turn (without
+  manual extended thinking, on a model supporting forced tool use), Claude must invoke a matching tool
+  and must not reply in plain text. Which tool list and `tool_choice` setting meet both goals?
 options:
   - option_id: opt_s4rknvw3
-    label: "`tool_choice: { type: \"auto\" }`"
+    label: "Attach all 15 registrar tools with a prompt rule forbidding writes, and set `tool_choice: { type: \"any\" }` on each cataloging turn"
   - option_id: opt_wwbqb4xc
-    label: "`tool_choice: { type: \"tool\", name: \"route_refund\" }`"
+    label: "Add only a single `check_loan_status` lookup alongside the 3 classifiers, and set `tool_choice: { type: \"auto\" }` on each cataloging turn"
   - option_id: opt_bk5b3kg2
-    label: "`tool_choice: { type: \"none\" }`"
+    label: "Attach all 15 registrar tools with a prompt rule forbidding writes, and set `tool_choice: { type: \"auto\" }` on each cataloging turn"
   - option_id: opt_64wmzf54
-    label: "`tool_choice: { type: \"any\" }`"
+    label: "Add only a single `check_loan_status` lookup alongside the 3 classifiers, and set `tool_choice: { type: \"any\" }` on each cataloging turn"
 server_only:
   correct_option_ids:
     - opt_64wmzf54
   per_option_rationales:
-    opt_s4rknvw3: "`auto` lets Claude answer in plain text instead of calling a routing tool."
-    opt_wwbqb4xc: "`type: \"tool\"` forces `route_refund` on every ticket, even shipping or tech-support tickets."
-    opt_bk5b3kg2: "`none` prevents Claude from calling any tool and forces a plain-text reply."
-    opt_64wmzf54: "`any` requires Claude to call at least one provided tool while still letting it choose the matching route."
+    opt_s4rknvw3: >
+      `type: "any"` prevents plain-text replies, but attaching all 15 registrar tools crowds
+      the prompt and leaves out-of-role write tools callable despite prompt rules.
+    opt_wwbqb4xc: >
+      Adding one narrow `check_loan_status` tool keeps the tool list scoped cleanly, but
+      `type: "auto"` still lets Claude answer in plain text instead of invoking a tool.
+    opt_bk5b3kg2: >
+      This fails both goals: attaching all 15 registrar tools bloats the prompt and widens
+      privilege, and `type: "auto"` allows plain-text replies instead of requiring a tool call.
+    opt_64wmzf54: >
+      Granting just the single narrow `check_loan_status` lookup keeps the specialist scoped
+      without pulling in 14 unrelated registrar tools, and `tool_choice: { type: "any" }`
+      requires a tool call while letting Claude choose which tool fits.
   explanation_summary: >
-    On models that support forced tool use (without manual extended thinking), use
-    `tool_choice: { type: "any" }` when Claude must invoke one of several available tools
-    instead of answering in plain text.
+    Grant a specialist one narrow cross-role tool instead of another role's whole catalog, and
+    use `tool_choice: { type: "any" }` when Claude must call one of its provided tools rather
+    than replying in plain text (on models supporting forced tool use, without manual extended thinking).
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

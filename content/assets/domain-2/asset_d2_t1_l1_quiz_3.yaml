@@ -1,10 +1,10 @@
 asset_id: asset_d2_t1_l1_quiz_3
 lesson_id: topic-2-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Avoiding Generic Catch-All Tools"
+title: "Quiz 3: Descriptions, Side Effects, and Prompt Pull"
 check_id: chk_d2_t1_l1_quiz_3
 check_kind: single_choice
-covers_beat_id: beat_4_granularity_and_consolidation
+covers_beat_id: beat_1_boundary_descriptions
 task_statement_ids:
   - "2.1"
 source_refs:
@@ -15,33 +15,36 @@ source_refs:
     ref_value: "platform/how-tool-use-works"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner understands why collapsing unrelated reads and writes into one untyped
-  catch-all dispatcher strips per-action schema validation and increases malformed tool calls.
+  Two-linked-decisions question testing Step 1's expanded description rules (irreversible
+  side effects, mandatory prerequisite call, cross-tool boundary) together with removing
+  broad system-prompt wording that pulls Claude toward the wrong tool despite its description.
 prompt_markdown: >-
-  A team replaces five clear billing tools (three read-only lookups and two refund writes)
-  with one catch-all tool called `run_billing_action(action, payload)` where `payload` is an
-  untyped JSON object. What goes wrong?
+  A domain-registrar assistant exposes `check_domain_lock`, `update_dns_records`, and
+  `transfer_domain_owner` (described as `"Moves a domain."`). Its system prompt tells Claude:
+  `"Resolve domain requests quickly with the transfer tool whenever possible."` Claude keeps
+  triggering permanent ownership transfers when customers ask for DNS edits, skipping the
+  lock check. Which two linked changes fix this?
 options:
-  - option_id: opt_m9jjgxr5
-    label: "The Messages API refuses any tool that takes more than one parameter"
   - option_id: opt_47qs77fr
-    label: "You lose per-action parameter schemas and mix safe reads with risky writes, causing more bad arguments"
+    label: "State the permanent effect, `check_domain_lock` prerequisite, and DNS boundary in the description, and drop that prompt line"
+  - option_id: opt_m9jjgxr5
+    label: "Merge `check_domain_lock`, `update_dns_records`, and `transfer_domain_owner` into one `run_domain_op` tool, and keep that prompt line"
   - option_id: opt_2p9z4rn9
-    label: "Claude stops reading tool descriptions whenever a tool accepts an object parameter"
+    label: "Keep `transfer_domain_owner` concise, put lock checks and DNS rules in a prompt note, and remove that fast-transfer prompt line"
   - option_id: opt_zpt6cf8b
-    label: "Combining tools forces the API to run every action twice before replying"
+    label: "State the permanent effect, `check_domain_lock` prerequisite, and DNS boundary in the description, and keep that fast-transfer prompt line"
 server_only:
   correct_option_ids:
     - opt_47qs77fr
   per_option_rationales:
-    opt_m9jjgxr5: "Tools routinely define many parameters under `input_schema.properties`; parameter count is not the issue."
-    opt_47qs77fr: "Stuffing unrelated reads and writes into an untyped `payload` removes sharp per-action schemas and blurs safety boundaries, so Claude passes wrong fields far more often."
-    opt_2p9z4rn9: "Claude reads tool descriptions regardless of parameter types; the problem is that an untyped catch-all hides each action's required fields."
-    opt_zpt6cf8b: "Tool design does not make the API run calls twice; the real cost is weaker schema enforcement and higher error rates."
+    opt_47qs77fr: "Stating the irreversible effect, mandatory `check_domain_lock` prerequisite, and `update_dns_records` boundary makes the tool interface clear, and dropping the conflicting system-prompt line stops prompt wording from pulling Claude toward transfers."
+    opt_m9jjgxr5: "Merging safe reads and permanent writes into one generic catch-all tool removes per-action parameter schemas, and keeping the biased prompt line still nudges Claude toward transfers."
+    opt_2p9z4rn9: "Removing the biased prompt line helps, but leaving `transfer_domain_owner` with a three-word description keeps the tool interface ambiguous and relies on prompt notes that do not reliably override unclear tool definitions."
+    opt_zpt6cf8b: "Updating the description with effects, prerequisites, and DNS boundaries is necessary, yet keeping broad fast-transfer wording in the system prompt still pulls Claude toward transfers despite the improved description."
   explanation_summary: >
-    Consolidate redundant or closely related tools with clear typed parameters, but never
-    collapse unrelated reads and mutations into an untyped catch-all tool because it strips
-    per-action schemas and mixes safe lookups with risky changes.
+    Tool descriptions must state irreversible side effects, prerequisite calls, and sibling
+    tool boundaries—and system-prompt wording must be audited so broad instructions do not
+    pull Claude toward a tool despite its description.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

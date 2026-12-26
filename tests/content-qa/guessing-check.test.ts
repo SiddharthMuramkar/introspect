@@ -55,7 +55,7 @@ function makeSyntheticQuestion(params: {
 }
 
 describe('Issue #104 — gate-config.ts rollout configuration', () => {
-  it('defines all 7 Lesson sets, 22 Topic Tests, and 4 Mock Exams defaulting to warning', () => {
+  it('defines all 7 Lesson sets, 22 Topic Tests, and 4 Mock Exams, with lessons_d2 a blocker (#115)', () => {
     expect(LESSON_SET_IDS).toEqual([
       'lessons_1_1_1_2',
       'lessons_1_3_1_4',
@@ -68,11 +68,12 @@ describe('Issue #104 — gate-config.ts rollout configuration', () => {
     expect(TOPIC_TEST_FORM_IDS).toHaveLength(22);
     expect(MOCK_EXAM_FORM_IDS).toHaveLength(4);
 
-    // All 33 keys in GUESSING_CHECK_MODE default to 'warning'
+    // Rewritten sets are blockers; every other key in GUESSING_CHECK_MODE is still 'warning'
+    const blockerSets = new Set<string>(['lessons_d2']);
     const guessingKeys = Object.keys(GUESSING_CHECK_MODE);
     expect(guessingKeys).toHaveLength(7 + 22 + 4);
     for (const key of [...LESSON_SET_IDS, ...TOPIC_TEST_FORM_IDS, ...MOCK_EXAM_FORM_IDS]) {
-      expect(GUESSING_CHECK_MODE[key]).toBe('warning');
+      expect(GUESSING_CHECK_MODE[key]).toBe(blockerSets.has(key) ? 'blocker' : 'warning');
     }
 
     // All 26 keys in TEACHING_STEP_CHECK_MODE default to 'warning'

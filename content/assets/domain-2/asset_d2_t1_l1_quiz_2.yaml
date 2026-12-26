@@ -1,7 +1,7 @@
 asset_id: asset_d2_t1_l1_quiz_2
 lesson_id: topic-2-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Constraining Choices and Units"
+title: "Quiz 2: Constraining IDs, Choices, and Units"
 check_id: chk_d2_t1_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_format_and_units
@@ -12,32 +12,33 @@ source_refs:
     ref_value: "platform/define-tools"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce encoding discrete choices with JSON Schema enum and specifying units/formats
-  directly in each property's description.
+  Reinforce encoding fixed ID formats with JSON Schema pattern, discrete choices with enum,
+  and exact units directly in each property's description.
 prompt_markdown: >-
-  A refund tool accepts `reason_code` (only three values are valid: `damaged_item`,
-  `late_delivery`, or `wrong_size`) and `amount_cents` (an integer in US cents). How do you
-  stop Claude from sending `"late"` or `"24.50"`?
+  A university lab booking tool takes `asset_tag` (fixed format `LAB-4021`), `calibration_tier`
+  (three valid values: `basic`, `sterile`, `cryo`), and `duration_minutes` (integer minutes).
+  In testing, Claude sends `"4021"`, `"cold"`, and `2` for a two-hour slot. How should you
+  tighten `input_schema`?
 options:
   - option_id: opt_f6jwbkf6
-    label: "Leave both fields as plain strings and ask Claude in the system prompt to be careful"
+    label: "Keep `asset_tag` as a plain string, leave `calibration_tier` open, and move format examples to the system prompt"
   - option_id: opt_j3fq6hg9
-    label: "Put all three reason codes into the tool's `name` field"
-  - option_id: opt_kx6xsfb3
-    label: "Add an `enum` listing the three allowed `reason_code` values and explain integer US cents in `amount_cents`'s property description"
+    label: "Put an `enum` on `asset_tag`, add a `pattern` for `calibration_tier`, and convert `duration_minutes` in backend code"
   - option_id: opt_935hphqg
-    label: "Remove `amount_cents` from `properties` and list it only under `required`"
+    label: "Add a `pattern` on `asset_tag`, add an `enum` on `calibration_tier`, and switch `duration_minutes` to a free-form string"
+  - option_id: opt_kx6xsfb3
+    label: "Add a `pattern` on `asset_tag`, an `enum` on `calibration_tier`, and state integer minutes on `duration_minutes`"
 server_only:
   correct_option_ids:
     - opt_kx6xsfb3
   per_option_rationales:
-    opt_f6jwbkf6: "Open strings without an `enum` or unit guidance leave Claude guessing formats like `'late'` or `'24.50'`."
-    opt_j3fq6hg9: "Tool names identify the action; allowed parameter values belong in `input_schema` under each property."
-    opt_kx6xsfb3: "Using `enum` restricts `reason_code` to exact valid values, and stating integer US cents on `amount_cents` eliminates dollar-vs-cent guesswork."
-    opt_935hphqg: "Omitting `amount_cents` from `properties` removes its integer type and unit description, so Claude has to guess the format."
+    opt_f6jwbkf6: "Open strings and integers without schema constraints leave Claude guessing formats like `'4021'` or `'cold'` even with prompt examples."
+    opt_j3fq6hg9: "This swaps the two JSON Schema keywords: `enum` fits a small fixed choice list like `calibration_tier`, while `pattern` fits a structured ID format like `LAB-4021`."
+    opt_935hphqg: "Adding `pattern` and `enum` fixes `asset_tag` and `calibration_tier`, but changing `duration_minutes` to a free-form string invites ambiguous text like `'2 hours'` instead of integer minutes."
+    opt_kx6xsfb3: "Using `pattern` (`^LAB-[0-9]{4}$`) encodes the fixed ID structure, `enum` restricts `calibration_tier` to exact allowed choices, and documenting integer minutes in `duration_minutes`'s description prevents hour-vs-minute mistakes."
   explanation_summary: >
-    Constrain fixed choices with JSON Schema `enum`, and document exact formats, units, and
-    defaults directly inside each parameter's `description`.
+    Encode fixed ID formats with JSON Schema `pattern`, fixed choice sets with `enum`, and
+    exact units or defaults directly inside each property's `description`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"
