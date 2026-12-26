@@ -1214,6 +1214,9 @@ export async function publishRelease(
           counts,
           qa_metadata: {
             canonical_manifest_check_v1: true,
+            // Published under the guessing (#104) and teaching-step (#110) blockers, so activation
+            // applies them too. Older releases lack this and only get warnings.
+            content_checks_v1: true,
             ...sampleFingerprintsBinding,
             blind_solve_reviews: loaded.blindSolveReviews,
             approval_approved_at_raw: approvalApprovedAtRaw,
@@ -1491,6 +1494,7 @@ export async function activateRelease(
     let manifestHashMismatch: { stored: string; recomputed: string } | null;
     let legacyPre0016ItemHashCandidates: Map<string, Set<string>>;
     let legacyPre0016SupersededWithoutNotesItemIds: Set<string>;
+    let publishedBeforeContentChecks: boolean;
 
     const readClient = await pool.connect();
     try {
@@ -1517,6 +1521,7 @@ export async function activateRelease(
       legacyPre0016ItemHashCandidates = persisted.legacyPre0016ItemHashCandidates;
       legacyPre0016SupersededWithoutNotesItemIds =
         persisted.legacyPre0016SupersededWithoutNotesItemIds;
+      publishedBeforeContentChecks = persisted.publishedBeforeContentChecks;
     } finally {
       readClient.release();
     }
@@ -1559,6 +1564,7 @@ export async function activateRelease(
       manifestHashMismatch,
       legacyPre0016ItemHashCandidates,
       legacyPre0016SupersededWithoutNotesItemIds,
+      publishedBeforeContentChecks,
       pineconeAdapter: options.pineconeAdapter,
       goldenQueries: options.goldenQueries,
       enforceLatencyGate: options.enforceLatencyGate,

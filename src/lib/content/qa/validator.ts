@@ -24,7 +24,7 @@ import {
 } from './fingerprints';
 import { evaluateLessonExamWords, type ExamWordTextSlice } from './exam-words';
 import { runConfigRulesQaCheck } from './config-rules-check';
-import { TEACHING_STEP_CHECK_MODE, resolveGateMode, type QaGateMode } from './gate-config';
+import { TEACHING_STEP_CHECK_MODE, resolveReleaseGateMode, type QaGateMode } from './gate-config';
 import { evaluateReleaseGuessingChecks } from './guessing-check';
 import { runWidgetAssetQaDryRun } from './rpc-dry-run';
 import { scanSection17Exclusions, type Section17ScanInput } from './section17-scanner';
@@ -172,6 +172,8 @@ export function runDraftPrQaOnLoadedRelease(
      * they check sample fingerprints in their own Gate 0.
      */
     strictGateModes?: boolean;
+    /** Activation only: the release predates the guessing and teaching-step checks, so they warn. */
+    publishedBeforeChecks?: boolean;
   }
 ): DraftPrQaReport {
   const blockers: QaFinding[] = [];
@@ -1140,6 +1142,7 @@ export function runDraftPrQaOnLoadedRelease(
   const guessingResult = evaluateReleaseGuessingChecks(loaded, {
     releaseMode: strictGateModes,
     gateModeOverrides: options?.guessingGateOverrides,
+    publishedBeforeChecks: options?.publishedBeforeChecks,
     includeLocalItemDetails: Boolean(options?.privateDir),
   });
   blockers.push(...guessingResult.blockers);
@@ -1148,13 +1151,17 @@ export function runDraftPrQaOnLoadedRelease(
   // ============================================================================
   // 7. Teaching-Step Links on Graded Items & Config Exercise Rules
   // ============================================================================
-  const teachingStepModes = { ...TEACHING_STEP_CHECK_MODE, ...options?.teachingStepGateOverrides };
   const linkAndRuleFindings = [
     ...runTeachingStepCheck(loaded, {
       modeByFormId: Object.fromEntries(
         [...loaded.topicTests, ...loaded.mockExams].map(({ form_id }) => [
           form_id,
-          resolveGateMode(teachingStepModes, form_id, strictGateModes),
+          resolveReleaseGateMode(TEACHING_STEP_CHECK_MODE, form_id, {
+            syllabusScope: loaded.syllabus.syllabus_scope,
+            releaseMode: strictGateModes,
+            overrides: options?.teachingStepGateOverrides,
+            publishedBeforeChecks: options?.publishedBeforeChecks,
+          }),
         ])
       ),
     }),
