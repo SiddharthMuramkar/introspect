@@ -37,7 +37,7 @@ server_only:
     opt_r6b2j8c4: "The two caps cover different problems. `--max-turns` stops a long loop whatever each round costs, and `--max-budget-usd` still covers a night when a few rounds, or their subagents, read something huge."
     opt_t3x8p5n6: "This loop would still have run for about 20 minutes, and a normal night with one large file could now stop before it finishes."
     opt_w9k4m2v7: "Rounds don't have a fixed price. Twelve rounds that read large files can cost far more than 40 small ones, so dropping the budget opens a new gap."
-    opt_q7h5f3d9: "`--allowedTools` decides which tools may run, not how often. The script is part of the job, so repeated calls would still be approved."
+    opt_q7h5f3d9: "`--allowedTools` sets which tools run without asking, not how often. The script is part of the job, so repeated calls would still be approved."
   explanation_summary: >
     Set both caps in unattended runs: `--max-turns` for loops, and `--max-budget-usd` for
     expensive rounds and subagents. Leave a little headroom in the budget, because spend is
