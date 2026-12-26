@@ -2,10 +2,14 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ExternalLink, Flag, MessageSquare } from 'lucide-react';
+import { BookOpen, ExternalLink, Flag, MessageSquare } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
+import {
+  buildItemTeachingStepPlan,
+  selectTopicTestPrimaryStepCta,
+} from '@/lib/assessments/teaching-steps';
 import type {
   AttemptResultsDTO,
   ResultsFilterTab,
@@ -187,23 +191,39 @@ export function TopicTestResultsView({
     return results.items;
   }, [activeFilter, results.items]);
 
+  const firstMissedStep = useMemo(
+    () => selectTopicTestPrimaryStepCta(results),
+    [results]
+  );
+  const itemTeachingStepPlan = useMemo(
+    () => buildItemTeachingStepPlan(visibleItems),
+    [visibleItems]
+  );
+
   const primaryCtaHref = results.topicUrl ?? results.returnUrl;
   const primaryCtaLabel = results.topicUrl ? 'Back to topic' : 'Retake topic test';
   const debriefCtaLabel = hasExistingDebrief
     ? 'Continue going over mistakes'
     : 'Go over your mistakes';
-  const prioritizeDebrief = results.missedCount > 0 && !debriefActionSlot;
-  const primaryAction = prioritizeDebrief
+  const prioritizeFirstStep = firstMissedStep !== null;
+  const prioritizeDebrief = !prioritizeFirstStep && results.missedCount > 0 && !debriefActionSlot;
+  const primaryAction = prioritizeFirstStep
     ? {
-        href: results.debriefUrl,
-        testId: 'results-open-debrief-cta',
-        label: debriefCtaLabel,
+        href: firstMissedStep.href,
+        testId: 'results-review-first-step-cta',
+        label: `Review this: ${firstMissedStep.stepTitle}`,
       }
-    : {
-        href: primaryCtaHref,
-        testId: 'results-primary-cta',
-        label: primaryCtaLabel,
-      };
+    : prioritizeDebrief
+      ? {
+          href: results.debriefUrl,
+          testId: 'results-open-debrief-cta',
+          label: debriefCtaLabel,
+        }
+      : {
+          href: primaryCtaHref,
+          testId: 'results-primary-cta',
+          label: primaryCtaLabel,
+        };
   const sanitizedTopicTitle = sanitizeHumanTitle(results.topicTitle, '', {
     forbiddenIds: [results.topicId],
   });
@@ -350,33 +370,67 @@ export function TopicTestResultsView({
               {primaryAction.label}
             </Link>
 
-            {prioritizeDebrief ? (
-              <Link
-                href={primaryCtaHref}
-                data-testid="results-primary-cta"
-                className="btn-secondary max-w-full shrink whitespace-normal text-center"
-              >
-                {primaryCtaLabel}
-              </Link>
-            ) : (
-              debriefActionSlot ?? (
+            {prioritizeFirstStep ? (
+              <>
                 <Link
-                  href={results.debriefUrl}
-                  data-testid="results-open-debrief-cta"
+                  href={results.returnUrl}
+                  data-testid="results-retake-link"
                   className="btn-secondary max-w-full shrink whitespace-normal text-center"
                 >
-                  {debriefCtaLabel}
+                  Retake topic test
                 </Link>
-              )
-            )}
 
-            <Link
-              href={results.returnUrl}
-              data-testid="results-retake-link"
-              className="btn-secondary max-w-full shrink whitespace-normal text-center"
-            >
-              Retake topic test
-            </Link>
+                {debriefActionSlot ?? (
+                  <Link
+                    href={results.debriefUrl}
+                    data-testid="results-open-debrief-cta"
+                    className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                  >
+                    {debriefCtaLabel}
+                  </Link>
+                )}
+
+                {results.topicUrl && (
+                  <Link
+                    href={results.topicUrl}
+                    data-testid="results-primary-cta"
+                    className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                  >
+                    {primaryCtaLabel}
+                  </Link>
+                )}
+              </>
+            ) : (
+              <>
+                {prioritizeDebrief ? (
+                  <Link
+                    href={primaryCtaHref}
+                    data-testid="results-primary-cta"
+                    className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                  >
+                    {primaryCtaLabel}
+                  </Link>
+                ) : (
+                  debriefActionSlot ?? (
+                    <Link
+                      href={results.debriefUrl}
+                      data-testid="results-open-debrief-cta"
+                      className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                    >
+                      {debriefCtaLabel}
+                    </Link>
+                  )
+                )}
+
+                <Link
+                  href={results.returnUrl}
+                  data-testid="results-retake-link"
+                  className="btn-secondary max-w-full shrink whitespace-normal text-center"
+                >
+                  Retake topic test
+                </Link>
+              </>
+            )}
 
             <Link href="/course" data-testid="results-course-home-link" className="btn-quiet">
               Course
@@ -593,6 +647,9 @@ export function TopicTestResultsView({
                 const verifiedRefs = item.sourceRefs.filter((ref) =>
                   isAllowedOfficialUrl(ref.url)
                 );
+                const stepPlan = !item.isCorrect
+                  ? itemTeachingStepPlan.get(item.itemPosition)
+                  : undefined;
                 const statusLabel = item.isCorrect
                   ? 'Correct'
                   : item.isUnanswered
@@ -759,6 +816,55 @@ export function TopicTestResultsView({
                         </ul>
                       </div>
                     )}
+
+                    {/* Teaching Step Links (missed / blank items only; shared steps offered once) */}
+                    {stepPlan &&
+                      (stepPlan.offerSteps.length > 0 || stepPlan.sharedSteps.length > 0) && (
+                        <div
+                          data-testid={`results-item-teaching-steps-${item.itemPosition}`}
+                          className="mt-4 border-t border-line pt-3.5"
+                        >
+                          {stepPlan.offerSteps.length > 0 && (
+                            <ul className="flex flex-wrap gap-2">
+                              {stepPlan.offerSteps.map((step) => (
+                                <li
+                                  key={`${step.lessonId}::${step.beatId}`}
+                                  className="max-w-full"
+                                >
+                                  <Link
+                                    href={step.href}
+                                    data-testid={`results-review-step-link-${item.itemPosition}`}
+                                    data-lesson-id={step.lessonId}
+                                    data-beat-id={step.beatId}
+                                    className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-lg border border-accent/35 bg-raised px-3 py-2 text-note font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+                                  >
+                                    <BookOpen
+                                      aria-hidden="true"
+                                      className="size-3.5 shrink-0 text-accent"
+                                    />
+                                    <span className="text-accent">Review this:</span>
+                                    <span className="break-words">{step.stepTitle}</span>
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {stepPlan.sharedSteps.length > 0 && (
+                            <p
+                              data-testid={`results-review-step-shared-${item.itemPosition}`}
+                              className={`${stepPlan.offerSteps.length > 0 ? 'mt-2' : ''} text-note text-ink-faint`}
+                            >
+                              {stepPlan.sharedSteps.map((s, idx) => (
+                                <span key={`${s.step.lessonId}::${s.step.beatId}`}>
+                                  {idx > 0 ? ' · ' : ''}
+                                  Review step already listed on Question {s.firstQuestionNumber}:{' '}
+                                  {s.step.stepTitle}
+                                </span>
+                              ))}
+                            </p>
+                          )}
+                        </div>
+                      )}
 
                     <div className="mt-4 border-t border-line pt-3.5">
                       {renderItemActions ? (

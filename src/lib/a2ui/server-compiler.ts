@@ -1114,6 +1114,7 @@ export function compileDebriefSummarySurface(summary: DebriefSummaryDTO): {
     taskStatementBreakdown: deepClone(summary.taskStatementBreakdown),
     itemChips: deepClone(summary.itemChips),
     recommendedLessons: deepClone(summary.recommendedLessons),
+    recommendedSteps: deepClone(summary.recommendedSteps ?? []),
     resultsUrl: summary.resultsUrl,
     topicUrl: summary.topicUrl,
     ungradedDrillsNote: summary.ungradedDrillsNote,

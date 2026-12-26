@@ -67,6 +67,7 @@ import type {
   ActiveAssessmentAttemptSummary,
   AssessmentGateStatusDTO,
 } from '@/lib/assessments/types';
+import { resolveDeepLinkBeatIndex } from '@/lib/assessments/teaching-steps';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
@@ -934,6 +935,8 @@ export interface ProductionLessonWorkspaceProps {
   learnerEmail: string | null;
   isGuest?: boolean;
   stillWorkingDelayMs?: number;
+  initialBeatId?: string | null;
+  initialStepNumber?: number | null;
 }
 
 export function ProductionLessonWorkspace({
@@ -941,6 +944,8 @@ export function ProductionLessonWorkspace({
   learnerEmail,
   isGuest = false,
   stillWorkingDelayMs = 10_000,
+  initialBeatId = null,
+  initialStepNumber = null,
 }: ProductionLessonWorkspaceProps) {
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
@@ -1037,6 +1042,7 @@ export function ProductionLessonWorkspace({
   const savedFocusBeforeSheetRef = useRef<HTMLElement | null>(null);
   const hasHydratedRef = useRef<boolean>(false);
   const lastAnnouncedMessageIdRef = useRef<string | null>(null);
+  const appliedDeepLinkKeyRef = useRef<string | null>(null);
 
   // Also true while the server is still writing a reply that was started before a reload
   const tutorBusy = isStreaming || runningTurn !== null;
@@ -1310,9 +1316,95 @@ export function ProductionLessonWorkspace({
           return 'failed';
         }
         if (status >= 200 && status < 300 && body) {
-          hydrateFromSession(body as SessionStateResponse);
+          const sessionData = body as SessionStateResponse;
+          hydrateFromSession(sessionData);
           setRefreshError(null);
-          return body as SessionStateResponse;
+
+          // Apply `/lessons/[lessonId]?beat=<beatId>` or `?step=<1..N>` deep-link once on initial load.
+          if (!silent && (initialBeatId || initialStepNumber !== null)) {
+            const deepLinkKey = `${lessonId}::${initialBeatId ?? ''}::${initialStepNumber ?? ''}`;
+            const targetBeatIndex = resolveDeepLinkBeatIndex(sessionData.beats ?? [], {
+              beatId: initialBeatId,
+              stepNumber: initialStepNumber,
+            });
+            if (targetBeatIndex !== null && appliedDeepLinkKeyRef.current !== deepLinkKey) {
+              appliedDeepLinkKeyRef.current = deepLinkKey;
+              const alreadyOnTarget =
+                (sessionData.lessonView ?? 'step') === 'step' &&
+                (sessionData.progress?.currentBeatIndex ?? 0) === targetBeatIndex;
+              if (!alreadyOnTarget && sessionData.sessionId) {
+                try {
+                  const navRes = await fetch('/api/lesson/progress', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      sessionId: sessionData.sessionId,
+                      action: 'go_to_beat',
+                      beatIndex: targetBeatIndex,
+                    }),
+                  });
+                  const navBody = (await navRes.json().catch(() => null)) as
+                    | ({
+                        progress?: LessonProgressDTO;
+                        lessonView?: LessonViewMode;
+                        quizQuestionIndex?: number;
+                        pinnedContentReleaseId?: string;
+                        surfaces?: PersistedSurfaceDTO[];
+                        messages?: UIMessage[];
+                        widgetErrors?: StepWidgetLoadErrorDTO[];
+                        error?: string;
+                      } & Record<string, unknown>)
+                    | null;
+                  if (epoch !== navigationEpochRef.current) return 'superseded';
+                  if (navRes.status === 403 && navBody?.error === 'assessment_lock_active') {
+                    // During an active assessment lock, move to the requested step read-only
+                    setLessonView('step');
+                    setProgress((prev) =>
+                      prev
+                        ? { ...prev, currentBeatIndex: targetBeatIndex }
+                        : {
+                            learnerId: sessionData.learnerId,
+                            lessonId,
+                            status: 'in_progress',
+                            currentBeatIndex: targetBeatIndex,
+                            totalBeats: Math.max(1, (sessionData.beats ?? []).length),
+                            completedBeats: [],
+                            completedAt: null,
+                            updatedAt: new Date().toISOString(),
+                          }
+                    );
+                  } else if (navRes.ok && navBody) {
+                    if (navBody.progress) setProgress(navBody.progress);
+                    setLessonView(navBody.lessonView ?? 'step');
+                    if (typeof navBody.quizQuestionIndex === 'number') {
+                      setQuizQuestionIndex(navBody.quizQuestionIndex);
+                    }
+                    if (Array.isArray(navBody.messages)) {
+                      setMessages(navBody.messages);
+                    }
+                    if (Array.isArray(navBody.surfaces)) {
+                      applyServerSurfaces(navBody.surfaces, navBody.widgetErrors ?? [], {
+                        learnerId: sessionData.learnerId,
+                        sessionId: sessionData.sessionId,
+                      });
+                    } else if (navBody.widgetErrors !== undefined) {
+                      setWidgetErrors(navBody.widgetErrors);
+                    }
+                    if (navBody.pinnedContentReleaseId) {
+                      setPinnedReleaseId(navBody.pinnedContentReleaseId);
+                    }
+                  }
+                } catch {
+                  // Leave hydrated session intact if deep-link navigation hits transient error
+                }
+              }
+              pendingHeadingFocusRef.current = true;
+              setFocusRequestSeq((n) => n + 1);
+            }
+          }
+
+          return sessionData;
         }
         failure = describeRequestError(body, failure, status);
         const notice = silent ? extractDegradationNotice(body) : null;
@@ -1329,7 +1421,7 @@ export function ProductionLessonWorkspace({
       else setSessionError(failure);
       return 'failed';
     },
-    [lessonId, isGuest, hydrateFromSession]
+    [lessonId, isGuest, initialBeatId, initialStepNumber, hydrateFromSession, applyServerSurfaces]
   );
 
   // After a reload during a reply, check back until the server has finished it

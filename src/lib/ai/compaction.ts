@@ -1006,6 +1006,11 @@ function formatPinnedDebriefItemBlock(item: DebriefPreloadedItemDTO): string {
       ? `Verified Official Refs: ${item.sourceRefs.map((r) => `${r.label} (${r.refValue})`).join('; ')}`
       : 'Verified Official Refs: (none recorded)';
 
+  const teachingStepsLine =
+    item.teachingSteps && item.teachingSteps.length > 0
+      ? `Teaching Lesson Steps: ${item.teachingSteps.map((s) => `${s.lessonTitle} — Step ${s.stepNumber}: ${s.stepTitle} (${s.href})`).join('; ')}`
+      : null;
+
   const scenarioSuffix =
     item.scenarioNumber && item.scenarioId
       ? `, Scenario ${item.scenarioNumber} (${item.scenarioId}${item.scenarioArchetype ? `, ${item.scenarioArchetype}` : ''})`
@@ -1018,6 +1023,7 @@ function formatPinnedDebriefItemBlock(item: DebriefPreloadedItemDTO): string {
     `Options & Pinned Rationales:\n${optionsLines}`,
     `Pinned Explanation Summary: ${item.explanationSummary}`,
     refsLine,
+    ...(teachingStepsLine ? [teachingStepsLine] : []),
   ].join('\n');
 }
 
