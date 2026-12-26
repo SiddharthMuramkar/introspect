@@ -1,10 +1,10 @@
 asset_id: asset_d4_t4_l1_quiz_1
 lesson_id: topic-4-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: A Summary That Settles Too Much"
+title: "Quiz 1: Approved by Last Year's Guide"
 check_id: chk_d4_t4_l1_quiz_1
 check_kind: single_choice
-covers_beat_id: beat_1_self_review_bias
+covers_beat_id: beat_2_fresh_context_reviewer
 task_statement_ids:
   - "4.6"
 source_refs:
@@ -15,36 +15,35 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  The new chat has no old turns, but the summary carries the old conclusions into it. Ask
-  the learner what the reviewer reads first, and who wrote it. The reviewer needs the
-  draft, the source it must agree with, and the checklist. review_isolation is an invented
-  setting.
+  The review was set up well: a new chat, none of the old one, a checklist. It still failed,
+  because the guide it was given is out of date. Ask the learner what the reviewer could
+  have known, and from where. A fresh reviewer checks the work against what it is given.
 prompt_markdown: >
-  A climbing gym wrote its class rules with Claude in a long chat. For the review, it
-  asked for a summary of that chat and began a new one with it. The summary says, "One
-  instructor for 12 beginners is settled and safe." The review approves that rule,
-  although the gym's official safety guide says 8. What is the best fix?
+  A climbing gym reviews its class rules in a new chat. Claude gets the draft rules, a
+  checklist and the gym's safety guide, and nothing from the chat that wrote the rules. The
+  review approves "one instructor for 12 beginners," as last year's guide allows. This
+  month's guide says 8, but nobody attached it. What is the best fix?
 options:
   - option_id: opt_t7k3m5r9
-    label: "Set `review_isolation: true` on the review call, so that the API ignores the summary."
+    label: "Add the chat that wrote the rules, so that the review can see why the gym chose 12 beginners."
   - option_id: opt_q9c6x3h2
-    label: "Ask for a shorter summary of the old chat, so that less of it reaches the review."
+    label: "Run the same review in a second new chat, and keep the rules that both of the reviews approve."
   - option_id: opt_b2z5j8f4
-    label: "Turn on extended thinking for the review, so that Claude looks harder at each rule."
+    label: "Turn on extended thinking for the review, so that Claude looks harder at each of the rules."
   - option_id: opt_v4n8p2w6
-    label: "Start the review from the draft rules, the guide and a checklist, without the summary."
+    label: "Swap in this month's guide, and keep the new chat, the draft rules and the checklist as they are."
 server_only:
   correct_option_ids:
     - opt_v4n8p2w6
   per_option_rationales:
-    opt_t7k3m5r9: "The Messages API has no `review_isolation` setting. Claude reads whatever you put into the chat."
-    opt_q9c6x3h2: "One short line is enough to do the harm, as long as it says that the rule is settled."
-    opt_b2z5j8f4: "Claude would think longer, but it would still begin by reading that the rule is settled and safe."
-    opt_v4n8p2w6: "The reviewer now compares the draft with the guide itself. Nothing tells it in advance what the answer is."
+    opt_t7k3m5r9: "The old chat holds the reasons for 12, not the new limit. It would also bring back the assumptions that a new chat leaves behind."
+    opt_q9c6x3h2: "Both reviews would read last year's guide, so both would approve 12."
+    opt_b2z5j8f4: "The new limit isn't on any page that Claude was given. More thinking can't find it."
+    opt_v4n8p2w6: "The setup was right, and one source was out of date. With this month's guide, the reviewer can see that 12 is over the limit."
   explanation_summary: >
-    What matters is what the reviewer reads, not just whether the chat is new. A summary
-    of the old chat can bring its conclusions along, and the reviewer then tends to
-    agree with them.
+    A new chat removes the writer's assumptions, but the reviewer can only check against
+    what it is given. Attach the sources that are in force now, along with the work and the
+    written rules.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/code-review-customize"

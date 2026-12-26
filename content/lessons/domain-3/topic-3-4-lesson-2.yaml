@@ -172,7 +172,7 @@ teaching_beats:
     learner:
       title: "What a new reviewer knows"
       explain: |
-        A session that wrote a feature still holds its assumptions, so it tends to miss its own bugs (**self-review confirmation bias**). Asking it to act like a stranger doesn't clear them. Review in a **fresh, independent instance**: a CI job or new local session given the diff, the code, and `REVIEW.md`.
+        A session that wrote a feature still holds its assumptions, so it tends to miss its own bugs (**self-review confirmation bias**). Asking it to name three weaknesses first doesn't clear them. Review in a **fresh, independent instance**: a CI job or new local session given the diff, the code, and `REVIEW.md`.
 
         It lacks useful history, so pass in what it must not repeat:
 

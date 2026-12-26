@@ -117,7 +117,7 @@ teaching_beats:
       enforcing superseded text.
     exam_traps:
       - "Concatenating raw documents or diffs inline with prompt instructions, relying on plain dashes ('---'), or lumping active and superseded documents into one untagged block"
-    check_goal: "Learner isolates untrusted input with XML delimiters and tags each attached document separately with its status."
+    check_goal: "Learner isolates untrusted input with XML delimiters and tags each attached document separately, with a label such as the site it covers."
     asset_ids:
       - asset_d4_t1_l1_criteria_walkthrough
     learner:
@@ -127,7 +127,7 @@ teaching_beats:
 
         Wrap each section in paired **XML tags**—such as `<rubric>...</rubric>`, `<exclusions>...</exclusions>`, and `<diff>...</diff>`—and tell Claude to treat data tags strictly as content to inspect, never as instructions.
 
-        When a prompt holds several documents, put each file in its own tag and label its status or where it applies—for example `<document id="pol-2" status="draft">` versus `status="active"`—so Claude cites the right source and ignores superseded text.
+        When a prompt holds several documents, put each file in its own tag and label its status, or where it applies—for example `<document id="guide-2" region="Wales">` versus `region="Scotland"`—so Claude cites the right source and uses the rule that fits.
       try_it: "Continue the Harbor Street College walkthrough to Decision 2, then finish Decision 3."
       opener: "In Decision 2, the ratings go wrong after the prompt grows. In Decision 3, staff pages get a rule meant for the public site. Work through both. What does Claude see in each prompt, and where could it get confused?"
       starters:

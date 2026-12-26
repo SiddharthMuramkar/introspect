@@ -134,7 +134,7 @@ teaching_beats:
   - beat_id: beat_4_command_hooks_exit_2
     title: "Command Hooks & Exit Code 2 Blocking Semantics"
     target_concept: >
-      For checks that static glob rules can miss (such as inspecting SQL payloads or
+      For checks that static glob rules can miss (such as spotting a flag deep inside a long command or
       protecting frozen release directories), a PreToolUse command hook reads tool input JSON from
       standard input (stdin) and exits with status code 2 to deterministically block the tool call
       and feed stderr directly to Claude as actionable feedback; exit code 0 reports no objection
@@ -149,13 +149,13 @@ teaching_beats:
     learner:
       title: "Block a call with a hook script"
       explain: |
-        Static patterns can miss text inside a longer command, such as `DROP TABLE`. Register a **`PreToolUse` command hook** under `"hooks"` in `settings.json`; Claude Code pipes the call's JSON into **`stdin`** (standard input):
+        Static patterns can miss text inside a longer command, such as `--acl public-read`, which makes a cloud file public. Register a **`PreToolUse` command hook** under `"hooks"` in `settings.json`; Claude Code pipes the call's JSON into **`stdin`** (standard input):
 
         ```bash
         #!/bin/bash
         cmd=$(jq -r '.tool_input.command // ""') # jq reads JSON
-        echo "$cmd" | grep -qi "drop table" || exit 0 # exit 0 if no match
-        echo "Blocked: no DROP TABLE" >&2
+        echo "$cmd" | grep -q "public-read" || exit 0 # exit 0 if no match
+        echo "Blocked: keep cloud files private" >&2
         exit 2 # <-- blocks the call
         ```
 

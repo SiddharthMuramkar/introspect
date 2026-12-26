@@ -101,7 +101,7 @@ teaching_beats:
 
         A newer source replaces, or **supersedes**, an older one if it says so, or if it has authority over the same rule. Check how much it replaces. Otherwise, show both.
 
-        Suppose a 2019 rule required crane inspections every 180 days, and a 2023 directive from the same regulator says it replaces that rule with a 90-day cycle. The report should give the 90-day cycle, and mention when it changed so that readers holding the old rule understand why.
+        Suppose a city code allows 60 seats. A later state code outranks it and allows 45, but doesn't mention the city code. The report should give 45, then the 60 it replaces, and say why the state code wins, so that readers holding the old figure understand.
       try_it: "Work through Decision 2 below to decide how a safety brief should handle two dated advisories, and stop after Decision 2."
       opener: "Look at Decision 2. Two official advisories cover the same store. What in them tells you how they relate?"
       starters:

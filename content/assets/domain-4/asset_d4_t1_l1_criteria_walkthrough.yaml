@@ -124,7 +124,7 @@ stages:
         consequence_markdown: >
           Claude applies the staff guide to staff pages, and each alert names the
           guide it came from. The same pattern works for other labels, such as
-          `status="draft"` on a guide that isn't in force yet.
+          the date of each guide.
         tradeoff_note: "A separate tag with a clear label tells Claude which document counts for the page in front of it."
         risk_level: low
         next_stage_id: null

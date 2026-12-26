@@ -13,7 +13,7 @@ source_refs:
 tutor_notes: >
   In Step 1, have the learner work out which single pattern in sql-migrations.md matches
   README.md and delete it; do not name the pattern. Everything else stays flagged until Step 3.
-  In Step 3, guide them to repair each file's frontmatter key and glob patterns until both tabs
+  In Step 3, guide them to repair the glob patterns in each file until both tabs
   pass with 0 errors and 0 warnings, without giving away the exact text to type.
 tabs:
   - id: api_handlers_rule
@@ -24,8 +24,8 @@ tabs:
     summary: "Validation and error-contract rules for API route TypeScript files under services/api/src/routes/"
     content: |
       ---
-      globs:
-        - "services/api/src/routes/**/*.ts"
+      paths:
+        - "services/api/src/routes/*.ts"
       ---
 
       # API Handler Rules

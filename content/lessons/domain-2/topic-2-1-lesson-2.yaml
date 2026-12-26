@@ -104,8 +104,8 @@ teaching_beats:
         - `{"type": "none"}`: Claude replies in text only while keeping tool definitions in context so earlier tool turns stay intact.
 
         Some newer Claude models do not support forced modes (`any` and `tool`); on those models, use `auto`—or `none` when pausing tool calls.
-      try_it: "An invoice came in, Claude replied with a chat message, and nothing was filed. The right tool depends on the invoice. Choose the mode that prevents this and click Run event until the trace finishes (Step 4 covers the thinking indicator). Then click Reset. Next, a manager asks a general question and must get a reply with no tool call. Choose the mode that guarantees this, and run it."
-      opener: "Before you click Run event, think about the invoice that was never filed. Which modes would still let Claude reply with only a chat message?"
+      try_it: "The first setup named one tool, `extract_invoice`, so credit notes were filed as invoices. Claude must still file each document, with the tool that fits it. Choose the mode for that and click Run event until the trace finishes (Step 4 covers the thinking indicator). Then click Reset. Next, a manager asks a general question and must get a reply with no tool call. Choose the mode that guarantees this, and run it."
+      opener: "Before you click Run event, think about the credit note that was filed as an invoice. Which modes leave the choice of tool to Claude, and which of those make sure that something is filed?"
       starters:
         - "Can Claude call two tools in one turn under auto or any?"
         - "How do I check if my model rejects forced tool_choice?"

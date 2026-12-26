@@ -123,7 +123,7 @@ teaching_beats:
 
         Suppose city inspectors can check 250 of 5,000 monthly building permits. They put heavier coverage on high-value commercial projects, rare layouts, and error-prone zoning fields, while keeping a small random slice of routine single-home permits rated high confidence.
 
-        That routine slice tracks ongoing error rates and spots new layout bugs even when the model sounds sure.
+        That routine slice tracks ongoing error rates and catches new kinds of mistakes, even when the model sounds sure.
       try_it: "Complete **Decision 3** in the walkthrough below and choose how the team should spend its 360 quarterly subcontract reviews."
       opener: "Look at Decision 3 below. Reviewers have 360 slots for 6,000 subcontracts. What tradeoffs stand out across the three ways to spend that budget?"
       starters:

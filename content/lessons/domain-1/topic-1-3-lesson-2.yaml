@@ -119,7 +119,7 @@ teaching_beats:
         {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":{"path":"drafts/tickets.csv","format":"csv"}}}
         ```
       try_it: "Look at the first hook's command. Would it stop a credit that's over the limit? If not, have it run a script that could, such as one in a `scripts/` folder (you don't have to write the script). Click Check my work. The empty `PostToolUse` command can still wait."
-      opener: "Follow the first hook's command as if you were the computer. What does it print, what is its exit code, and what happens to the credit?"
+      opener: "Follow the first hook's command as if you were the computer. Does it ever look at the size of the credit? What would a script have to read to do that?"
       starters:
         - "What happens if a hook exits with code 1?"
         - "Why does updatedInput list format too?"

@@ -33,7 +33,7 @@ tabs:
     content: |
       # Meridian Ledger Monorepo
 
-      @https://wiki.meridian.example/ledger-handbook.md
+      @~/notes/ledger-handbook.md
       @docs\ledger-architecture.md
 
       - Always use pnpm test before opening a PR.
@@ -161,14 +161,14 @@ validation_rules:
       - '\bvitest\b'
       - '\bjest\b'
     message: "Keep a concrete test verification command in the workspace instructions."
-  - id: meridian_claude_remote_import_gone
+  - id: meridian_claude_home_import_gone
     type: value_absent
     file_id: meridian_claude_md
     beat_ids:
       - beat_1_refactor_root_claude_md
       - beat_3_enforce_settings_and_hooks
-    pattern: '^\s*@https?://'
-    message: "Remove the unsupported remote URL import from the workspace instructions."
+    pattern: '(?:^|\s)@(?:~/|https?://)'
+    message: "One import points to a file that isn't in the repository, so teammates get nothing from it."
   - id: meridian_claude_contradiction_gone
     type: value_absent
     file_id: meridian_claude_md

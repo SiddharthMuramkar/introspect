@@ -127,7 +127,7 @@ teaching_beats:
       explain: |
         Plan Mode adds an extra planning and approval round, so skip it when a change is localized and clearly specified. Use **direct execution** (letting Claude edit right away) for tasks like fixing a confirmed missing `null` check on line 42 of an invoice helper, renaming a local variable, correcting a CLI help typo, or adding a unit test with known inputs and outputs.
 
-        For borderline tasks, judge by familiarity, clarity, and downstream callers rather than file count alone. Even a two-line rename on a shared exported type with unknown consumers warrants planning, whereas a small cleanup across familiar, self-contained files can run directly.
+        For borderline tasks, judge by familiarity, clarity, and downstream callers rather than file count alone. Even a one-line change to how long a sign-in lasts warrants planning when every company app relies on it, whereas a small cleanup across familiar, self-contained files can run directly.
       try_it: "Read the parcel-calculator scenario in the quick check below, choose the workflow that fits its scope and familiarity, and click Check answer."
       opener: "This change touches three files in one module. What would you want to know about it before you decide how to start?"
       starters:

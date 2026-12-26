@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l1_quiz_1
 lesson_id: topic-2-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: One Laptop Where a Server Fails"
+title: "Quiz 1: A Key for Each Member"
 check_id: chk_d2_t3_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_env_var_expansion
@@ -16,30 +16,29 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Confirm the learner keeps a required secret as `${VAR}` with no fallback, has each person set it
-  in their own environment, and sees why a literal key or an empty `:-default` doesn't solve a
-  missing variable.
+  in their own environment, and sees why a literal key, a shared fallback or an empty `:-default`
+  is a poor way to write it in a shared file.
 prompt_markdown: >-
-  A sailing club's `.mcp.json` has a `tides` server, and its `headers` read a key from
-  `${TIDES_API_KEY}`. Each member has a key of their own. Ben clones the repository and starts
-  Claude Code. The `tides` server turns down his calls, and `claude mcp list` warns that
-  `TIDES_API_KEY` is missing. For the other members it works. What should the club do?
+  A sailing club is adding a `tides` server to the `.mcp.json` file that its members share in git.
+  The server's `headers` need a key, and each member has a key of their own. Anyone who forgets to
+  set theirs should get a clear warning. How should the club write the key?
 options:
   - option_id: opt_gf7vjdpf
-    label: 'Give the variable one member''s key as a fallback, `${TIDES_API_KEY:-key-2291}`, so that the server works at once for each new member'
+    label: 'Write `${TIDES_API_KEY:-key-2291}`, with one member''s key as the fallback, so that the server works at once for each new member'
   - option_id: opt_n3kfvdth
-    label: 'Leave `${TIDES_API_KEY}` as it is, have Ben set that variable to his own key, and name it in the setup notes for new members'
+    label: 'Write `${TIDES_API_KEY}` with no fallback, have each member set that variable to their own key, and name it in the setup notes'
   - option_id: opt_v87kvfzd
-    label: 'Give the variable an empty fallback, `${TIDES_API_KEY:-}`, so that the warning goes away and the server can start for Ben'
+    label: 'Write `${TIDES_API_KEY:-}`, with an empty fallback, so that the server can start for members who haven''t set their key yet'
   - option_id: opt_fqf6x87s
-    label: 'Have Ben write his own key in place of `${TIDES_API_KEY}` in `.mcp.json`, and ask him to leave that change out of his commits'
+    label: 'Leave a gap in the file, have each member type their own key into it, and ask them to leave that change out of their commits'
 server_only:
   correct_option_ids:
     - opt_n3kfvdth
   per_option_rationales:
     opt_gf7vjdpf: "A fallback is plain text in a shared file, so this puts a real key into git. Use `:-default` only for values that aren't secret."
-    opt_n3kfvdth: "The file is right, and Ben's laptop lacks the value. Once he sets the variable and starts Claude Code again, `${TIDES_API_KEY}` reads his key. The setup notes save the next member the same search."
-    opt_v87kvfzd: "This only hides the warning. The server would get an empty key and still turn down Ben's calls, and now nothing says why."
-    opt_fqf6x87s: "One careless commit would put his key into git history. He would also have to keep his copy of a shared file different from everyone else's."
+    opt_n3kfvdth: "The file holds only a name, so it is safe to share. Each laptop supplies its own key, and `claude mcp list` warns a member whose variable isn't set."
+    opt_v87kvfzd: "This hides the warning that the club wants. The server would get an empty key and turn down the calls, and nothing would say why."
+    opt_fqf6x87s: "One careless commit would put a real key into git history. Each member would also have to keep a copy of the shared file that differs from everyone else's."
   explanation_summary: >
     Keep a required secret as `${VAR}` with no fallback, and have each person set it on their own
     machine. Use `${VAR:-default}` only for values that aren't secret. If a real key is ever

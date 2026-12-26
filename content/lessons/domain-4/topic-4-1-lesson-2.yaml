@@ -120,7 +120,7 @@ teaching_beats:
     learner:
       title: "Separate examples and use fake IDs"
       explain: |
-        When worked examples sit in plain text right beside a real customer message, Claude can blur the boundary—or borrow a realistic number from an example when a live field is blank.
+        When worked examples sit in plain text right beside a real customer message, Claude can blur the boundary and answer the last example instead of the message.
 
         Wrap each demonstration in nested **XML tags** such as `<examples><example><input>...</input><output>...</output></example></examples>`, and place the live case in its own tag like `<order_input>`. Inside every example, use unmistakable fake placeholders like `EXAMPLE-ORDER-001` instead of real-looking IDs, and show `null` (an explicit missing value) when a field is absent so Claude reports gaps cleanly.
 

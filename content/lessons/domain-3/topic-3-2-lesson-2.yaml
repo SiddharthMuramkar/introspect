@@ -56,7 +56,7 @@ teaching_beats:
   - beat_id: beat_1_refactor_root_claude_md
     title: "Refactor Root CLAUDE.md with @import Modularity"
     target_concept: >
-      Replace broken @import paths (remote URLs or Windows backslashes), contradictory commands,
+      Replace broken @import paths (files that only one laptop has, or Windows backslashes), contradictory commands,
       and vague or unsafe advisory directives in root CLAUDE.md with concise project verification
       commands, local relative @docs/ imports (which modularize shared docs without shrinking
       startup context, since imported files expand at launch), and clear pointers to
@@ -97,7 +97,7 @@ teaching_beats:
       explain: |
         Rules for immutable accounting entries shouldn't load while someone fixes a marketing page typo. Tab 2 places them in `.claude/rules/ledger-migrations.md` so Claude loads them only when it reads, writes, or edits matching files.
 
-        In `.claude/rules/`, write a YAML list (`- "..."`) under `paths:` (Claude Code ignores `globs:`) using repository-relative forward-slash patterns wrapped in quotes so wildcard characters parse cleanly. Remember that a single `*` stays inside one folder, while `**` crosses nested folders.
+        In `.claude/rules/`, write a YAML list (`- "..."`) under `paths:` using repository-relative forward-slash patterns wrapped in quotes so wildcard characters parse cleanly. Remember that a single `*` stays inside one folder, while `**` crosses nested folders.
 
         For Meridian Ledger, this rule must apply to every `.sql` file at any depth inside `db/migrations/` and every `.ts` file at any depth inside `services/ledger/src/`, while staying unloaded everywhere else.
       try_it: "Switch to .claude/rules/ledger-migrations.md and click Check my work first to see what fails, then write a quoted YAML paths: list covering both target folders at any depth until Tab 2 has zero errors or warnings."
