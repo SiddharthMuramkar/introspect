@@ -1,47 +1,50 @@
 asset_id: asset_d3_t3_l1_quiz_2
 lesson_id: topic-3-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Picking Direct Execution vs. Plan Mode"
+title: "Quiz 2: How the Explore Subagent Works"
 check_id: chk_d3_t3_l1_quiz_2
 check_kind: single_choice
-covers_beat_id: beat_3_when_to_execute_directly
+covers_beat_id: beat_2_when_to_plan
 task_statement_ids:
   - "3.4"
 source_refs:
   - ref_type: doc_slug
-    ref_value: "claude-code/common-workflows"
+    ref_value: "claude-code/sub-agents"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Verifies distinguishing a small localized fix (direct execution) from an unfamiliar cross-service
-  change (Plan Mode).
+  Verifies how the built-in Explore subagent protects main session context during broad discovery
+  and which tools it excludes (Edit, Write, NotebookEdit) versus still allows (Bash, MCP).
 prompt_markdown: >-
-  Which task is the clearest match for direct execution instead of starting in Plan Mode?
+  Before drafting a plan to update feature-flag evaluation logic across 18 unfamiliar services,
+  Claude delegates repository discovery to its built-in Explore subagent. What does Explore do for
+  your session, and which tool boundary applies to it?
 options:
-  - option_id: opt_n4x8v2k6
-    label: "Replacing a shared billing library imported by five unfamiliar backend services"
-  - option_id: opt_p7m2r9w3
-    label: "Choosing between two database caching designs when requirements are still fuzzy"
   - option_id: opt_c6b5t8j4
-    label: "Adding a confirmed date-range guard inside `parseShippingDate` from a single-file test failure"
+    label: "It isolates noisy search output and returns a short summary; `Edit`, `Write`, and `NotebookEdit` are excluded while `Bash` and MCP stay allowed"
+  - option_id: opt_n4x8v2k6
+    label: "It applies safe refactors on a temporary branch and returns a diff; `Bash` and MCP are excluded while `Edit`, `Write`, and `Read` stay allowed"
+  - option_id: opt_p7m2r9w3
+    label: "It reads project `CLAUDE.md` notes and returns a checklist; `Read`, `Grep`, and `Bash` are excluded while `Glob` and MCP stay allowed"
   - option_id: opt_h9d3q7f2
-    label: "Restructuring order-event schemas read by partner webhooks and worker queues"
+    label: "It copies full matched files directly into your main transcript; `Write`, `Bash`, and `NotebookEdit` are excluded while `Read` and `Edit` stay allowed"
 server_only:
   correct_option_ids:
     - opt_c6b5t8j4
   per_option_rationales:
-    opt_n4x8v2k6: "Touch-points across five unfamiliar services have high blast radius and unknown callers—Plan Mode fits best here."
-    opt_p7m2r9w3: "Comparing competing designs under unclear requirements is a classic trigger for Plan Mode."
-    opt_c6b5t8j4: "A confirmed single-file guard in `parseShippingDate` from a known test failure is narrow and unambiguous, so direct execution finishes faster with no extra planning round."
-    opt_h9d3q7f2: "Changing shared event contracts with external webhook consumers warrants Plan Mode to map every consumer first."
+    opt_c6b5t8j4: "The built-in Explore subagent runs multi-file discovery in its own context and returns a concise summary to protect your main session; it excludes `Edit`, `Write`, and `NotebookEdit` while still allowing `Bash` and MCP tools."
+    opt_n4x8v2k6: "Explore is a discovery worker, not an editing worker—it excludes `Edit` and `Write` rather than refactoring on a branch, and it keeps `Bash` and MCP tools available."
+    opt_p7m2r9w3: "Explore actively uses `Read`, `Grep`, `Glob`, and `Bash` to inspect actual source files rather than relying on `CLAUDE.md` summaries alone."
+    opt_h9d3q7f2: "The purpose of Explore is to keep verbose raw file dumps out of your main transcript, and it excludes `Edit` while still allowing `Bash`."
   explanation_summary: >
-    Use direct execution for small, clearly defined, single-file changes; reserve Plan Mode for
-    multi-service edits, unfamiliar code, or open design trade-offs.
+    Claude Code's built-in Explore subagent keeps noisy multi-file discovery isolated and returns a
+    short summary to your main session; it excludes `Edit`, `Write`, and `NotebookEdit` while still
+    allowing `Bash` and MCP tools.
   grading_source_refs:
     - ref_type: doc_slug
-      ref_value: "claude-code/common-workflows"
+      ref_value: "claude-code/sub-agents"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "claude-code/best-practices"

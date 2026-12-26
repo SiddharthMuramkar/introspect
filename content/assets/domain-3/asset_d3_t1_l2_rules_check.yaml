@@ -4,6 +4,7 @@ widget_kind: concept_check
 title: "Spot the Bug: Conditional Rule Frontmatter"
 check_id: chk_d3_t1_l2_rules_glob
 check_kind: spot_the_bug
+covers_beat_id: beat_2_yaml_paths_frontmatter
 task_statement_ids:
   - "3.3"
 source_refs:
@@ -11,54 +12,53 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Tests whether the learner spots the wrong YAML frontmatter key (`globs:` instead of `paths:`)
-  and overly broad scope trap in a `.claude/rules/` file.
+  Tests whether the learner spots the unrecognized YAML frontmatter key (`globs:` instead of
+  `paths:`) causing a `.claude/rules/` file to load at session start on unrelated edits.
 prompt_markdown: >
-  A team added `.claude/rules/payments-idempotency.md` to load idempotency requirements only when
-  editing payment adapters, yet engineers notice the rule either fails to scope correctly or loads
-  unexpectedly across unrelated docs edits. Identify the defect in the rule file above.
+  A podcast platform added `.claude/rules/audio-transcode.md` so encoding rules load when editing
+  transcoding workers, yet engineers see those rules firing during unrelated documentation edits.
+  Identify the defect in the rule file above.
 code_language: markdown
 code_snippet: |
   ---
   globs:
-    - "services/payments/**/*.ts"
+    - "workers/transcode/**/*.ts"
   ---
 
-  # Payment Adapter Idempotency
-  - Every outbound charge call must pass a stable, repeatable `idempotency_key`.
-  - Persist ledger intent rows before invoking the card gateway.
+  # Audio Transcoding Rules
+  - Enforce a 192 kbps ceiling on exported stereo streams.
+  - Write a SHA-256 manifest before marking a render job complete.
 options:
-  - option_id: opt_gccmf5rp
-    label: "Frontmatter uses `globs:` instead of Claude Code's `paths:` key, so path scoping is not applied as intended"
   - option_id: opt_tc4nzrv8
-    label: "The rule file must be renamed to `.claude/rules/CLAUDE.md` because Claude Code ignores custom filenames"
-  - option_id: opt_6f35p7sb
-    label: "The glob pattern must begin with a leading `/` (`/services/payments/**/*.ts`) to match repo files"
+    label: "The pattern wraps `\"workers/transcode/**/*.ts\"` in quotes, so Claude treats it as literal text and loads it at startup"
   - option_id: opt_7nyz6cmc
-    label: "Markdown rule files cannot be loaded unless every filename is manually listed in `.claude/settings.json`"
+    label: "Custom files under `.claude/rules/` ignore path headers, so you need to register them inside `.claude/settings.json`"
+  - option_id: opt_gccmf5rp
+    label: "The frontmatter declares `globs:` instead of `paths:`, so Claude ignores the filter and loads this rule at session start"
+  - option_id: opt_6f35p7sb
+    label: "The header uses a YAML list instead of a comma-separated string, so YAML parsing fails and loads this rule at session start"
 server_only:
   correct_option_ids:
     - opt_gccmf5rp
   per_option_rationales:
-    opt_gccmf5rp: >
-      Claude Code reads the `paths:` YAML frontmatter field (accepting a YAML list or
-      comma-separated string) to attach conditional glob matching to `.claude/rules/*.md` files;
-      using `globs:` instead is silently ignored so the rule loads unconditionally.
     opt_tc4nzrv8: >
-      All `.md` files inside `.claude/rules/` (including nested subdirectories) are discovered
-      automatically regardless of filename, so descriptive names like `payments-idempotency.md` are encouraged.
-    opt_6f35p7sb: >
-      Glob patterns in `paths:` do not require a leading `/`—patterns like
-      `services/payments/**/*.ts` are already relative to the base directory. A leading `/` only
-      anchors a pattern to the base directory (such as `/*.md` for root-level Markdown files only),
-      and the real bug here is using `globs:` instead of `paths:`.
+      Wrapping patterns in double quotes is recommended YAML practice whenever a path starts with
+      `*` or contains `{...}` braces, and quoted strings parse cleanly. The bug is the unrecognized
+      `globs:` key.
     opt_7nyz6cmc: >
-      Claude Code automatically discovers Markdown files under `.claude/rules/` without requiring
-      manual registration inside `.claude/settings.json`.
+      Claude Code automatically discovers Markdown files under `.claude/rules/` (including nested
+      subfolders) regardless of filename, with no registration needed in `.claude/settings.json`.
+    opt_gccmf5rp: >
+      Writing `globs:` instead of `paths:` is a common mistake: Claude Code only reads `paths:` in
+      `.claude/rules/*.md` frontmatter and silently ignores `globs:`, so the rule loads at startup
+      alongside `CLAUDE.md` on every session.
+    opt_6f35p7sb: >
+      `paths:` accepts either a YAML list or a comma-separated string, so YAML list syntax parses
+      cleanly here. The issue is the unrecognized `globs:` key rather than list formatting.
   explanation_summary: >
     Conditional rules in `.claude/rules/*.md` must declare `paths:` (as a YAML list or
-    comma-separated string of repository-relative globs, not `globs:`) so Claude Code loads the
-    Markdown instructions only when matching files are touched.
+    comma-separated string, not `globs:`). Unrecognized keys are silently ignored, causing the rule
+    to load at startup alongside `CLAUDE.md`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l3_quiz_1
 lesson_id: topic-3-1-lesson-3
 widget_kind: concept_check
-title: "Quiz 1: Local Override Without Managed Policy"
+title: "Quiz 1: Overlapping settings files"
 check_id: chk_d3_t1_l3_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_settings_tiers
@@ -13,30 +13,31 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Checks precedence among user, shared project, and project local settings when no managed policy
-  or CLI flag is present.
+  or CLI flag is present, using a fresh single-value setting (outputStyle).
 prompt_markdown: >-
-  No managed settings or `--settings` flags are active. You set one `model` in
-  `~/.claude/settings.json`, the repo commits a second `model` in `.claude/settings.json`, and you
-  put a third `model` in `.claude/settings.local.json`. Which one applies?
+  No managed policy or `--settings` flag is active. Your `~/.claude/settings.json` sets
+  `outputStyle` (how Claude formats replies) to `"Concise"`, the repo's `.claude/settings.json`
+  sets `"Explanatory"`, and your `.claude/settings.local.json` sets `"Learning"`. Which style
+  applies in this repo?
 options:
   - option_id: opt_p2w6n8k4
-    label: "`~/.claude/settings.json`, because user defaults always come first"
+    label: "\"Concise\" from `~/.claude/settings.json`, because user defaults outrank repository files"
   - option_id: opt_x9c4m7r2
-    label: "`.claude/settings.json`, because shared team files beat local files"
-  - option_id: opt_b3v5t9h6
-    label: "`.claude/settings.local.json`, because project local sits above shared project and user"
+    label: "\"Explanatory\" from `.claude/settings.json`, because shared team files outrank local overrides"
   - option_id: opt_f8q2d4j7
-    label: "Claude Code rejects all three files and asks you to pick every turn"
+    label: "A merged mix of \"Explanatory\" and \"Learning\", because repo settings combine tiers"
+  - option_id: opt_b3v5t9h6
+    label: "\"Learning\" from `.claude/settings.local.json`, because project local beats project and user"
 server_only:
   correct_option_ids:
     - opt_b3v5t9h6
   per_option_rationales:
-    opt_p2w6n8k4: "User settings (`~/.claude/settings.json`) sit at the lowest priority of the five levels."
+    opt_p2w6n8k4: "A common mistake is expecting `~/.claude/settings.json` to override repo files, but user settings sit at level 5 (the lowest priority of the five tiers)."
     opt_x9c4m7r2: "Shared project settings override user settings, but project local sits above shared project so you can customize one repo without editing team files."
-    opt_b3v5t9h6: "With no managed or `--settings` override, `.claude/settings.local.json` outranks both `.claude/settings.json` and `~/.claude/settings.json`."
-    opt_f8q2d4j7: "Setting the same key across levels is normal; Claude Code simply picks the highest-priority level."
+    opt_f8q2d4j7: "List fields like `permissions.allow` merge across levels, but single-value keys like `outputStyle` take the single highest-priority value."
+    opt_b3v5t9h6: "With no managed policy or `--settings` flag active, `.claude/settings.local.json` outranks both `.claude/settings.json` and `~/.claude/settings.json`."
   explanation_summary: >
-    For single-value settings like `model`, `.claude/settings.local.json` overrides committed
+    For single-value settings like `outputStyle`, `.claude/settings.local.json` overrides committed
     `.claude/settings.json`, which in turn overrides `~/.claude/settings.json`.
   grading_source_refs:
     - ref_type: doc_slug

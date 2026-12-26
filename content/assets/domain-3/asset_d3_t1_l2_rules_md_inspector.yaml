@@ -2,7 +2,7 @@ asset_id: asset_d3_t1_l2_rules_md_inspector
 lesson_id: topic-3-1-lesson-2
 widget_kind: config_inspector
 title: "Debug Path-Specific .claude/rules/ Files"
-subtitle: "Correct YAML frontmatter keys, overly broad `paths:` globs, and malformed glob expressions across two rule files"
+subtitle: "Inspect both rule headers and verify your path-pattern repairs with Check my work"
 config_format: markdown
 task_statement_ids:
   - "3.3"
@@ -11,16 +11,17 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Have the learner validate both tabs, replace globs: with paths: in api-handlers.md, remove the
-  overly broad "**/*" catch-all and fix the malformed *** wildcard and unbalanced brace in
-  sql-migrations.md, and verify both rules pass with 0 errors and 0 warnings.
+  In Step 1, ask the learner to inspect both tabs and predict whether either rule stays unloaded on
+  an unrelated edit before clicking Check my work. In Step 3, guide them to diagnose and repair
+  each file's frontmatter key and glob patterns until both tabs pass with 0 errors and 0 warnings,
+  without giving away the exact text to type.
 tabs:
   - id: api_handlers_rule
     label: ".claude/rules/api-handlers.md"
     file_kind: rules_md
     path: ".claude/rules/api-handlers.md"
     language: markdown
-    summary: "Conditional validation and error-contract rules for HTTP route handlers"
+    summary: "Validation and error-contract rules for API route TypeScript files under services/api/src/routes/"
     content: |
       ---
       globs:
@@ -46,7 +47,7 @@ tabs:
     file_kind: rules_md
     path: ".claude/rules/sql-migrations.md"
     language: markdown
-    summary: "Conditional safety rules for PostgreSQL migration scripts"
+    summary: "Safety rules for PostgreSQL SQL migration files"
     content: |
       ---
       paths:
@@ -90,6 +91,7 @@ validation_rules:
     must_reject:
       - README.md
       - services/api/src/routes/orders.ts
+      - scripts/seed.sql
       - package.json
     message: "Scope the SQL migration rule with valid path patterns that match migration SQL files and skip unrelated repository files."
 reference_solution:

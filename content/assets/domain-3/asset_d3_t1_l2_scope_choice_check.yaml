@@ -13,31 +13,32 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Confirms the learner picks one .claude/rules/ file with a paths: glob for a cross-repo file
-  convention instead of duplicating subfolder CLAUDE.md files across every service.
+  convention instead of duplicating subfolder CLAUDE.md files across every package.
 prompt_markdown: >-
-  Your shipping monorepo has 12 microservices under `services/`, and every service has
-  `*.test.ts` files that must follow one shared mocking rule. Meanwhile, `apps/warehouse-ui/` has
-  layout notes that apply only inside that folder. Where should each live?
+  Your bike-share monorepo has nine frontend packages under `packages/`, and each package includes
+  `*.stories.tsx` files following one shared accessibility checklist. Separately,
+  `tools/gpx-importer/` has coordinate-rounding notes that apply to that folder alone. Where should
+  each live?
 options:
   - option_id: opt_x3m7v5p2
-    label: "Copy the testing rule into 12 service `CLAUDE.md` files and put the UI notes in root `CLAUDE.md`"
-  - option_id: opt_k8r2n4w6
-    label: "Put both sets of rules in root `CLAUDE.md` so everything loads at startup"
+    label: "Copy the story checklist into nine `packages/*/CLAUDE.md` files for local loading, and place the GPX rounding notes in root `CLAUDE.md`"
   - option_id: opt_b9t4c7j3
-    label: "Put the testing rule in `.claude/rules/testing.md` with `paths: [\"**/*.test.ts\"]`, and put UI notes in `apps/warehouse-ui/CLAUDE.md`"
+    label: "Put the story checklist in `.claude/rules/stories.md` with `paths: [\"**/*.stories.tsx\"]`, and put GPX notes in `tools/gpx-importer/CLAUDE.md`"
+  - option_id: opt_k8r2n4w6
+    label: "Keep the story checklist and GPX rounding notes together in repository root `CLAUDE.md`, and add clear headings naming their target folders"
   - option_id: opt_h6q3d8f5
-    label: "Put the testing rule in `~/.claude/CLAUDE.md` and the UI notes in `.claude/rules/ui.md` with `paths: [\"**/*\"]`"
+    label: "Save the story checklist in `~/.claude/CLAUDE.md` across projects on your laptop, and put GPX notes in `.claude/rules/gpx.md` with `paths: [\"**/*\"]`"
 server_only:
   correct_option_ids:
     - opt_b9t4c7j3
   per_option_rationales:
-    opt_x3m7v5p2: "Copying the same test guide into 12 folders creates duplicates that drift out of sync, and UI-only notes don't belong in root `CLAUDE.md`."
-    opt_k8r2n4w6: "Dumping both into root `CLAUDE.md` loads them on every unrelated task, adding noise."
-    opt_b9t4c7j3: "One `.claude/rules/testing.md` with `paths: [\"**/*.test.ts\"]` covers matching test files across all 12 services from one place, while a subfolder `CLAUDE.md` fits a single self-contained app folder."
-    opt_h6q3d8f5: "`~/.claude/CLAUDE.md` isn't shared with teammates, and `paths: [\"**/*\"]` matches every file instead of only UI files."
+    opt_x3m7v5p2: "Copying one cross-repo standard into nine subfolder `CLAUDE.md` files is a common mistake that creates duplicates drifting out of sync, and GPX-only notes don't belong in root `CLAUDE.md`."
+    opt_b9t4c7j3: "One `.claude/rules/stories.md` with `paths: [\"**/*.stories.tsx\"]` covers matching story files across all nine packages from a single place, while `tools/gpx-importer/CLAUDE.md` fits one self-contained folder."
+    opt_k8r2n4w6: "Putting both in root `CLAUDE.md` loads them at startup on unrelated edits—section headings don't stop root `CLAUDE.md` instructions from loading."
+    opt_h6q3d8f5: "`~/.claude/CLAUDE.md` stays personal to your machine instead of sharing via git, and `paths: [\"**/*\"]` loads GPX notes on unrelated files across the repo."
   explanation_summary: >
-    Use one `.claude/rules/` file with `paths:` for rules that cut across many directories by file
-    pattern, and a subfolder `CLAUDE.md` for notes that belong to one self-contained folder.
+    Use one `.claude/rules/` file with `paths:` for conventions that cut across many directories by
+    file pattern, and a subfolder `CLAUDE.md` for notes belonging to one self-contained folder.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

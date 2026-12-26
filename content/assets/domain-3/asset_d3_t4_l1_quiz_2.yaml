@@ -12,31 +12,35 @@ source_refs:
     ref_value: "claude-code/headless"
     scope_constraint: standard
 tutor_notes: >
-  Checks that --output-format json + --json-schema places schema-matching data in structured_output
-  and that scripts should check is_error before trusting the result.
+  Checks that --output-format json + --json-schema scripts must inspect is_error and verify
+  .structured_output exists before reading typed fields with jq, rather than relying on exit code,
+  subtype, or prose grep.
 prompt_markdown: >-
-  Your CI merge gate runs `claude -p` with `--output-format json` and `--json-schema` to count
-  blocking issues. How should your downstream `jq` script read the response safely?
+  Meadowlark Retail pipes SQL migration diffs into `claude -p` with `--output-format json` and
+  `--json-schema` returning an `unsafe_drop_count` integer. Last night an expired API key caused
+  the gate to pass a destructive migration by mistake because the `jq` script defaulted missing
+  fields to `0`. How should the script check the JSON response instead?
 options:
   - option_id: opt_m4c9w6x2
-    label: "Run `grep CRITICAL` over stdout so any mention of the word blocks the merge"
-  - option_id: opt_v8r3k2p7
-    label: "Check `is_error` first, then read the typed fields from `.structured_output`"
+    label: "Rely on the `claude -p` shell exit code, fail on non-zero status, and allow zero exits through the gate"
   - option_id: opt_b5j7n9t4
-    label: "Read only the shell exit code and ignore the JSON payload completely"
+    label: "Read `.result` with `jq`, strip markdown lines, and run `grep -q UNSAFE` so matching text blocks the merge"
   - option_id: opt_f2d6q8h3
-    label: "Switch `--output-format` back to `text` so `structured_output` prints as plain Markdown"
+    label: "Confirm `.subtype` equals `\"success\"` with `jq`, skip schema checks on empty replies, and pass clean runs"
+  - option_id: opt_v8r3k2p7
+    label: "Check `is_error` with `jq` first, confirm `.structured_output` is present, then read `unsafe_drop_count`"
 server_only:
   correct_option_ids:
     - opt_v8r3k2p7
   per_option_rationales:
-    opt_m4c9w6x2: "Grepping prose causes false alarms on phrases like \"No CRITICAL bugs found\" and defeats structured JSON output."
-    opt_v8r3k2p7: "Checking `is_error` catches API or auth failures first, and reading `.structured_output` gets the schema-validated fields reliably."
-    opt_b5j7n9t4: "A successful `claude -p` run exits `0` even when blocking issues are reported inside the JSON findings."
-    opt_f2d6q8h3: "Plain text mode does not emit a JSON `structured_output` object for `jq` to query."
+    opt_m4c9w6x2: "A completed `claude -p` run exits `0` even when `unsafe_drop_count` is positive inside the JSON findings, letting destructive migrations merge."
+    opt_b5j7n9t4: "Grepping prose in `.result` causes false alarms on phrases like \"No UNSAFE drops found\" and breaks whenever wording changes."
+    opt_f2d6q8h3: "API or sign-in errors can still report `subtype` as `\"success\"` while setting `is_error` to `true`, and skipping missing schema output hides failures."
+    opt_v8r3k2p7: "Checking `is_error` catches API or auth failures first, confirming `.structured_output` is present prevents silent defaults to zero, and reading `.structured_output.unsafe_drop_count` gets the schema-validated count reliably."
   explanation_summary: >
-    Combine `--output-format json` with `--json-schema`, check `is_error` first, and extract typed
-    fields from `.structured_output` with `jq` instead of grepping prose.
+    With `--output-format json` and `--json-schema`, inspect `is_error` first, confirm
+    `.structured_output` is present, and extract typed fields with `jq` instead of defaulting
+    missing values, trusting exit code `0`, or grepping prose.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/headless"

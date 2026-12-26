@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l1_quiz_1
 lesson_id: topic-3-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Skills vs. Root CLAUDE.md Loading"
+title: "Quiz 1: Substituting Positional Skill Arguments"
 check_id: chk_d3_t2_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_commands_vs_skills
@@ -11,40 +11,36 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "claude-code/skills"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "claude-code/memory"
-    scope_constraint: standard
 tutor_notes: >
-  Checks why long repeatable procedures belong in SKILL.md rather than root CLAUDE.md: only a
-  skill's name and description load at startup, while the body loads only when invoked.
+  Tests 0-based positional argument substitution ($ARGUMENTS[0], $ARGUMENTS[1]) alongside
+  $ARGUMENTS and argument-hint in a SKILL.md template.
 prompt_markdown: >-
-  Why is saving a 200-line release checklist in `.claude/skills/release/SKILL.md` better than
-  pasting those 200 lines into root `CLAUDE.md`?
+  Northridge Studio creates `.claude/skills/restyle/SKILL.md` with
+  `argument-hint: [component] [theme]` and the instruction:
+  `Update $ARGUMENTS[0] to use the $ARGUMENTS[1] palette. Request: $ARGUMENTS.`
+  When an engineer runs `/restyle NavHeader dusk`, what instruction does Claude receive?
 options:
   - option_id: opt_m8x2r6n4
-    label: "Root `CLAUDE.md` loads in full every session; a skill loads its full body only when invoked"
+    label: "`Update restyle to use the NavHeader palette. Request: NavHeader dusk.` since index 0 is the skill name"
   - option_id: opt_c5t9p3w7
-    label: "Root `CLAUDE.md` cannot contain numbered checklists or shell commands"
+    label: "`Update NavHeader dusk to use the $ARGUMENTS[1] palette. Request: NavHeader dusk.` since spaces stay grouped"
   - option_id: opt_h2v7k4j9
-    label: "Skills are never read by Claude unless you copy them into `~/.claude/` first"
+    label: "`Update [component] to use the [theme] palette. Request: NavHeader dusk.` since `argument-hint` overrides indexes"
   - option_id: opt_q6d3f8b2
-    label: "Root `CLAUDE.md` is ignored whenever a project has a `.claude/skills/` folder"
+    label: "`Update NavHeader to use the dusk palette. Request: NavHeader dusk.` since indexed arguments start at zero"
 server_only:
   correct_option_ids:
-    - opt_m8x2r6n4
+    - opt_q6d3f8b2
   per_option_rationales:
-    opt_m8x2r6n4: "Claude sees only a skill's short name and description at startup and loads the full `SKILL.md` body on demand, keeping unrelated sessions free of release-checklist noise."
-    opt_c5t9p3w7: "`CLAUDE.md` can hold commands and lists—the problem is that everything in it loads on every single session."
-    opt_h2v7k4j9: "Project skills in `.claude/skills/` load directly from the repository without copying to `~/.claude/`."
-    opt_q6d3f8b2: "`CLAUDE.md` and `.claude/skills/` work side by side; having skills doesn't disable `CLAUDE.md`."
+    opt_m8x2r6n4: "Skill arguments exclude the `/restyle` command name itself, so `$ARGUMENTS[0]` resolves to the first passed argument (`NavHeader`), not `restyle`."
+    opt_c5t9p3w7: "Unquoted spaces split positional arguments—you would need quotes like `/restyle \"NavHeader dusk\"` to keep both words inside `$ARGUMENTS[0]`."
+    opt_h2v7k4j9: "`argument-hint` displays expected parameters in `/` autocomplete only; it never replaces or overrides `$ARGUMENTS[N]` placeholders in the body."
+    opt_q6d3f8b2: "Claude Code indexes positional skill arguments from 0, so `$ARGUMENTS[0]` becomes `NavHeader`, `$ARGUMENTS[1]` becomes `dusk`, and `$ARGUMENTS` receives the full string `NavHeader dusk`."
   explanation_summary: >
-    Put always-needed project notes in `CLAUDE.md` and repeatable multi-step playbooks in
-    `SKILL.md`. Skills expose only their short name and description at startup and load their full
-    instructions when invoked.
+    `argument-hint` documents parameters during `/` autocomplete, while `$ARGUMENTS` receives the
+    full input string and 0-based `$ARGUMENTS[0]`, `$ARGUMENTS[1]` receive individual arguments
+    starting with the first value after the skill name.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"
-      scope_constraint: standard
-    - ref_type: doc_slug
-      ref_value: "claude-code/memory"
       scope_constraint: standard

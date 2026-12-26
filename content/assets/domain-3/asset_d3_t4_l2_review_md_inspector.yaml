@@ -1,8 +1,8 @@
 asset_id: asset_d3_t4_l2_review_md_inspector
 lesson_id: topic-3-4-lesson-2
 widget_kind: config_inspector
-title: "Upgrade a Noisy REVIEW.md to High-Signal PR Criteria"
-subtitle: "Add Important and Nit severity definitions, explicit skip boundaries, and false-positive guardrails"
+title: "Inspect and Repair REVIEW.md"
+subtitle: "Edit Solstice Analytics' repository REVIEW.md and click Check my work"
 config_format: markdown
 task_statement_ids:
   - "3.6"
@@ -11,9 +11,11 @@ source_refs:
     ref_value: "claude-code/code-review-customize"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner to run validateConfig on the noisy starter REVIEW.md, observe the missing
-  severity error and scope/false-positive/noise warnings, and replace it with a crisp high-signal
-  REVIEW.md contract.
+  Guide the learner across three steps without giving away exact text to type: in Step 1 have them
+  predict problems in the starter REVIEW.md before running validateConfig; in Step 2 guide them to
+  add Important vs Nit severity rules and scope/skip boundaries; in Step 3 guide them to remove
+  noisy formatting/catch-all rules and add concrete file:line evidence guardrails and linter
+  delegation until all errors and warnings clear.
 tabs:
   - id: repo_review_md
     label: "REVIEW.md"

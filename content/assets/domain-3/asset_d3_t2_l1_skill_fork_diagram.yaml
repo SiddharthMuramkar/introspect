@@ -1,9 +1,8 @@
 asset_id: asset_d3_t2_l1_skill_fork_diagram
 lesson_id: topic-3-2-lesson-1
-widget_kind: architecture_diagram
-title: "Progressive Disclosure & context: fork Skill Execution"
-subtitle: "How SKILL.md frontmatter keeps main context lean while pre-approving read tools and blocking writes in a forked subagent"
-layout: dag_lr
+widget_kind: scenario_walkthrough
+title: "Decision Walkthrough: Building Harborline Freight's /snapshot-verify Skill"
+subtitle: "Choose how to package a parameterized workflow, then isolate a noisy multi-file scan"
 task_statement_ids:
   - "3.2"
 source_refs:
@@ -14,65 +13,93 @@ source_refs:
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
-  Walk the learner from the Main Session through lightweight skill metadata discovery, into the
-  forked subagent isolated by `context: fork`, through the tool access policy boundary
-  (`allowed-tools` pre-approval and `disallowed-tools` blocking), and back to the main session
-  with a compact findings summary.
-nodes:
-  - id: main_session
-    label: "Main Claude Code Session"
-    role: agent
-    detail: "Sees only compact skill names & descriptions at startup; invokes /schema-audit or delegates on demand."
-  - id: skill_registry
-    label: "SKILL.md Frontmatter Loader"
-    role: policy
-    detail: "Reads name, description, context: fork, allowed-tools, disallowed-tools, and disable-model-invocation before loading full instructions."
-  - id: forked_subagent
-    label: "Forked Skill Subagent (context: fork)"
-    role: agent
-    detail: "Runs the full SKILL.md playbook and companion scripts in an isolated transcript so raw logs stay off the main thread."
-  - id: tool_policy_gate
-    label: "Tool Access Policy (allowed-tools / disallowed-tools)"
-    role: policy
-    detail: "Pre-approves Read, Grep, and Glob via allowed-tools while blocking Edit, Write, and Bash via disallowed-tools."
-  - id: readonly_tools
-    label: "Read-Only Codebase Inspection"
-    role: tool
-    detail: "Scans dozens of schema and migration files across the repository without mutating state."
-  - id: summary_return
-    label: "Synthesized Audit Summary"
-    role: agent
-    detail: "Returns a compact structured report to the main session while discarding verbose intermediate tool output."
-edges:
-  - from: main_session
-    to: skill_registry
-    label: "Invoke /schema-audit $ARGUMENTS"
-    kind: data
-  - from: skill_registry
-    to: forked_subagent
-    label: "Spawn isolated subagent (context: fork)"
-    kind: data
-  - from: forked_subagent
-    to: tool_policy_gate
-    label: "Request tool calls"
-    kind: data
-  - from: tool_policy_gate
-    to: readonly_tools
-    label: "Allow Read / Grep / Glob without prompts"
-    kind: allow
-  - from: tool_policy_gate
-    to: forked_subagent
-    label: "Deny Edit / Write / Bash"
-    kind: deny
-  - from: readonly_tools
-    to: forked_subagent
-    label: "Raw file contents & matches"
-    kind: data
-  - from: forked_subagent
-    to: summary_return
-    label: "Return concise findings only"
-    kind: data
-  - from: summary_return
-    to: main_session
-    label: "Keep parent context clean"
-    kind: data
+  Guide the learner through Decision 1 (packaging a 180-line checklist and companion script as a
+  modular SKILL.md with argument-hint and 0-based $ARGUMENTS[0]/$ARGUMENTS[1] instead of crowding
+  root CLAUDE.md or duplicating static .claude/commands/ files) and Decision 2 (adding
+  `context: fork` in SKILL.md frontmatter so a 45-file Terraform/SQL scan stays isolated in a
+  subagent transcript and returns only a concise summary).
+stages:
+  - stage_id: stage_1_package_workflow
+    title: "Decision 1: Package & Parameterize /snapshot-verify"
+    prompt_markdown: >
+      Harborline Freight engineers run a 180-line database snapshot checklist paired with a helper
+      verification script, passing a cluster and region each time (such as
+      `/snapshot-verify prod-eu-1 eu-west`). How should the team package this workflow?
+    context_note: "Needs a bundled script, two runtime inputs, and lean startup context on unrelated bug fixes."
+    choices:
+      - choice_id: choice_root_claude_md
+        label: "Paste the 180-line checklist and script commands into root `CLAUDE.md` so every coding session loads the steps"
+        summary: "Place the checklist and script instructions inside root CLAUDE.md."
+        consequence_markdown: >
+          Root `CLAUDE.md` loads in full on every single session, so pasting a 180-line snapshot
+          playbook there crowds unrelated bug fixes and UI edits. Moving repeatable multi-step
+          workflows into `.claude/skills/snapshot-verify/SKILL.md` keeps startup lean via
+          progressive disclosure—only the short name and description load until invoked—while
+          letting you bundle the helper script right inside the skill folder.
+        tradeoff_note: "A common mistake is stuffing long on-demand playbooks into root CLAUDE.md."
+        risk_level: high
+        next_stage_id: stage_2_isolate_noisy_scan
+      - choice_id: choice_modular_skill_args
+        label: "Bundle the script in `.claude/skills/snapshot-verify/SKILL.md` using `argument-hint` and `$ARGUMENTS` inputs"
+        summary: "Create a skill folder with SKILL.md, the helper script, and indexed inputs."
+        consequence_markdown: >
+          Claude sees only the skill's name and description at startup and loads the 180-line body
+          and helper script on demand. With `argument-hint: [cluster] [region]`, typing `/` shows
+          the expected inputs, and running `/snapshot-verify prod-eu-1 eu-west` expands
+          `$ARGUMENTS[0]` to `prod-eu-1`, `$ARGUMENTS[1]` to `eu-west`, and `$ARGUMENTS` to
+          `prod-eu-1 eu-west`.
+        tradeoff_note: "Keeps everyday sessions lean while supporting companion scripts and clean parameterization."
+        risk_level: low
+        next_stage_id: stage_2_isolate_noisy_scan
+      - choice_id: choice_static_commands
+        label: "Create separate static `.claude/commands/snapshot-*.md` files for each cluster and region pair the team uses"
+        summary: "Author one standalone command file per cluster-region combination."
+        consequence_markdown: >
+          Although `.claude/commands/*.md` files still work (they accept frontmatter except `name`
+          and `paths` and also support `$ARGUMENTS`), duplicating static files per cluster creates
+          maintenance drift and cannot neatly bundle companion scripts inside a skill directory. A
+          single `.claude/skills/snapshot-verify/SKILL.md` with `$ARGUMENTS[0]` and `$ARGUMENTS[1]`
+          replaces every static copy.
+        tradeoff_note: "Static command files multiply maintenance work and omit bundled skill folders."
+        risk_level: medium
+        next_stage_id: stage_2_isolate_noisy_scan
+
+  - stage_id: stage_2_isolate_noisy_scan
+    title: "Decision 2: Isolate a Noisy 45-File Scan"
+    prompt_markdown: >
+      Harborline Freight expands `/snapshot-verify` to inspect 45 Terraform and SQL files for drift
+      before sign-off. When engineers run it mid-bugfix, thousands of lines of raw file output fill
+      the main chat and crowd out earlier debugging notes. What change fixes the skill?
+    context_note: "Raw file inspection noise needs to stay out of the active conversation transcript."
+    choices:
+      - choice_id: choice_prose_forget_inline
+        label: "Keep the skill inline and add a final instruction asking Claude to discard earlier file reads before summarizing"
+        summary: "Run inline and ask Claude to drop earlier reads before summarizing."
+        consequence_markdown: >
+          Because inline skills execute directly in your main thread, all 45 raw Terraform and SQL
+          file reads remain appended to conversation history on every turn afterward. Asking Claude
+          in prose to forget earlier tool results does not remove them from your session transcript.
+        tradeoff_note: "A common mistake is running repo-wide audits inline and relying on prose to stay clean."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_disable_auto_only
+        label: "Move `/snapshot-verify` to `.claude/commands/snapshot-verify.md` so slash commands use a separate inline buffer"
+        summary: "Switch to a single command file to reduce raw scan output."
+        consequence_markdown: >
+          `.claude/commands/*.md` files run inline inside your current conversation just like an
+          unforked skill—they have no separate buffer—so all 45 raw Terraform and SQL file reads
+          still flood your active debugging thread, and you lose skill-folder script packaging.
+        tradeoff_note: "Moving from a skill folder to a command file does not isolate tool output."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_add_context_fork
+        label: "Add `context: fork` to `SKILL.md` frontmatter so the 45-file scan runs in a separate subagent transcript"
+        summary: "Run inside a forked subagent and return a compact summary."
+        consequence_markdown: >
+          Adding `context: fork` launches an isolated subagent with its own clean transcript to
+          read all 45 Terraform and SQL files and return only a concise drift summary to your main
+          chat. Because a forked subagent does not inherit prior chat turns, the self-contained
+          checklist inside `SKILL.md` gives it everything it needs to complete the audit cleanly.
+        tradeoff_note: "Keeps raw multi-file reads out of your parent thread while returning actionable findings."
+        risk_level: low
+        next_stage_id: null

@@ -2,7 +2,7 @@ asset_id: asset_d3_t1_l3_settings_hooks_inspector
 lesson_id: topic-3-1-lesson-3
 widget_kind: config_inspector
 title: "Harden .claude/settings.json Permissions"
-subtitle: "Eliminate wildcard shell bypasses, overlapping rules, and hardcoded secrets in .claude/settings.json"
+subtitle: "Inspect QuarryDB's shared .claude/settings.json and verify your repairs with Check my work"
 config_format: json
 task_statement_ids:
   - "3.1"
@@ -14,11 +14,10 @@ source_refs:
     ref_value: "claude-code/permissions"
     scope_constraint: standard
 tutor_notes: >
-  In Step 1, guide the learner to run validateConfig on .claude/settings.json and review every
-  flagged permission and env issue. In Step 3, have them remove defaultMode bypassPermissions,
-  replace Bash(*) with scoped test/lint prefixes (keeping a space before trailing *), remove the
-  allow/deny overlap, and remove the hardcoded credential from env until 0 errors and 0 warnings
-  remain.
+  In Step 1, ask the learner to predict which lines in .claude/settings.json create risks before
+  running Check my work, without revealing the faults ahead of time. In Step 3, coach them to
+  repair the permission mode, overly broad shell allow, conflicting allow/deny entry, and
+  committed credential until 0 errors and 0 warnings remain, without dictating exact JSON lines.
 tabs:
   - id: project_settings
     label: ".claude/settings.json"
@@ -82,7 +81,9 @@ validation_rules:
     path: permissions.deny
     contains_any_pattern:
       - 'git\s+push\s+--force'
+      - 'git\s+push\s+-f\b'
       - 'rm\s+-rf'
+      - 'rm\s+-r\s+-f'
     message: "Include at least one deny rule blocking destructive shell commands."
   - id: settings_narrow_allow_rules
     type: value_present
@@ -96,7 +97,7 @@ validation_rules:
     file_id: project_settings
     path: permissions.defaultMode
     equals: bypassPermissions
-    message: "Remove the unguarded bypass permission mode from shared settings."
+    message: "Remove the bypass permission mode from shared project settings."
   - id: settings_no_hardcoded_secret
     type: value_absent
     file_id: project_settings

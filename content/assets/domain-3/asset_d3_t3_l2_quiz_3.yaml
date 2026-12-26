@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l2_quiz_3
 lesson_id: topic-3-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Recovering After Repeated Failed Fixes"
+title: "Quiz 3: Next Move After Two Failed Fixes"
 check_id: chk_d3_t3_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_early_course_correction
@@ -12,31 +12,33 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Checks that after two failed fixes on the same issue, running /clear (or /rewind) and starting
-  fresh with one specific prompt beats piling a third patch onto polluted history.
+  Checks that after two failed fixes on the same issue, rewinding failed edits if needed and
+  running /clear to start fresh with one sharp prompt beats piling a third patch onto polluted
+  history or compacting while keeping broken diffs.
 prompt_markdown: >-
-  You've corrected Claude twice on the same booking-overlap bug and the code is still wrong, with
-  two failed diffs sitting in the conversation. What usually works best next?
+  You've corrected Claude twice on the same booking-overlap bug and the code still fails, leaving
+  two broken diffs and error logs in the active conversation. What works best next?
 options:
-  - option_id: opt_t9c2m6x4
-    label: "Run `/clear` (or `/rewind` first) and send one fresh prompt folding in what you learned"
   - option_id: opt_n3p8w5v7
-    label: "Send a third and fourth correction in the same thread telling Claude to try harder"
+    label: "Keep the thread open, paste the latest stack trace, and ask Claude to explain both failed diffs before writing a third patch"
   - option_id: opt_b5r7k2j8
-    label: "Let Claude keep editing unchecked for ten more turns until it guesses the right rule"
+    label: "Switch to Plan Mode in the same conversation so Claude can design a third overlap fix while referencing the prior error logs"
+  - option_id: opt_t9c2m6x4
+    label: "Rewind failed edits if needed, run `/clear` to reset context, and send one fresh prompt with concrete overlap tests"
   - option_id: opt_d6h4q9f3
-    label: "Remove the failing overlap tests so the rest of the suite turns green"
+    label: "Keep the last partial diff on disk, run `/compact` to shrink the transcript, and ask Claude to patch the remaining failing case"
 server_only:
   correct_option_ids:
     - opt_t9c2m6x4
   per_option_rationales:
-    opt_t9c2m6x4: "After two failed corrections, clearing polluted attempts and starting with one sharp prompt removes the wrong assumptions Claude keeps re-reading."
-    opt_n3p8w5v7: "Adding a third patch onto a thread full of failed diffs anchors Claude to the same broken approach."
-    opt_b5r7k2j8: "Letting a drifted session spin compounds bad edits and clutter instead of fixing the underlying misunderstanding."
-    opt_d6h4q9f3: "Removing failing tests hides the bug instead of solving it."
+    opt_n3p8w5v7: "A common mistake is stacking a third patch onto a thread full of failed diffs, where Claude keeps re-reading its own broken assumptions."
+    opt_b5r7k2j8: "Switching to Plan Mode inside the same polluted transcript still keeps the failed diffs and wrong assumptions anchored in context."
+    opt_t9c2m6x4: "After two failed corrections, rewinding bad edits and running `/clear` clears polluted history so Claude can solve concrete tests cleanly from scratch."
+    opt_d6h4q9f3: "Compacting a drifted thread while keeping a partial broken diff on disk preserves the flawed approach instead of resetting cleanly."
   explanation_summary: >
-    Press `Esc` early when Claude drifts, use `/rewind` to roll back bad edits, and after two
-    failed corrections run `/clear` and start fresh with one clear prompt.
+    Press `Esc` early when Claude drifts, use `/rewind` to roll back bad file edits or conversation
+    state, and after two failed corrections run `/clear` and start fresh with one specific prompt
+    folding in concrete test cases and what you learned.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/best-practices"

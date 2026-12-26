@@ -6,16 +6,17 @@ slug: topic-3-2-lesson-1-commands-and-skills
 display_order: 1
 is_lab: false
 learning_goal: >
-  Choose cleanly between custom slash commands and modular SKILL.md Agent Skills, configure
-  project vs. personal scopes, and use YAML frontmatter fields including argument-hint,
-  context: fork, allowed-tools (pre-approval without prompts), disallowed-tools (blocking
-  mutating tools while active), and disable-model-invocation to keep workflows isolated and
-  least-privilege.
+  Choose cleanly between custom slash commands and modular SKILL.md Agent Skills, parameterize
+  inputs with argument-hint and 0-based $ARGUMENTS placeholders, configure project vs. personal
+  scopes, isolate verbose runs with context: fork, write non-colliding skill descriptions, and
+  control tool access and invocation with allowed-tools, disallowed-tools, user-invocable, and
+  disable-model-invocation.
 summary: >
   Explains how .claude/commands/ and .claude/skills/<name>/SKILL.md extend Claude Code,
-  how progressive disclosure keeps skill metadata lean until invoked, and why forked skills
-  pairing allowed-tools pre-approval with disallowed-tools (or a read-only agent) prevent
-  context pollution and unintended side effects.
+  how progressive disclosure keeps startup context lean until invoked, how $ARGUMENTS and
+  0-based positional indexes substitute runtime inputs, how project vs. personal scopes resolve,
+  and how context: fork, non-overlapping descriptions, allowed-tools pre-approval,
+  disallowed-tools blocking, and disable-model-invocation keep workflows isolated and safe.
 task_statement_ids:
   - "3.2"
 v1_2_flags: []
@@ -56,105 +57,121 @@ teaching_beats:
       auto-invoked by Claude unless `disable-model-invocation: true` is set. Agent Skills
       (.claude/skills/<name>/SKILL.md) are preferred for new workflows because they bundle full
       YAML frontmatter (including `argument-hint` for `/` autocomplete), on-demand instructions,
-      and companion scripts or reference files under progressive disclosure.
+      and companion scripts or reference files under progressive disclosure. Both accept runtime
+      inputs via `$ARGUMENTS` (full string) and 0-based positional placeholders (`$ARGUMENTS[0]`,
+      `$ARGUMENTS[1]`, or `$N` shorthand starting at index 0).
     exam_traps:
       - "Assuming every SKILL.md body is eagerly loaded into every session prompt like root CLAUDE.md"
-    check_goal: "Learner contrasts progressive-disclosure SKILL.md packaging with eagerly loaded CLAUDE.md rules."
+      - "Assuming positional skill arguments are 1-based instead of 0-based (`$ARGUMENTS[0]` is the first argument)"
+    check_goal: "Learner chooses modular SKILL.md packaging with 0-based $ARGUMENTS and progressive disclosure over root CLAUDE.md or duplicated static command files."
     asset_ids:
       - asset_d3_t2_l1_skill_fork_diagram
     learner:
       title: "Package repeatable workflows in skills"
       explain: |
-        When you keep pasting the same checklist—like cutting a release or drafting changelog notes—save it as a **skill** in `.claude/skills/<name>/SKILL.md`. A skill folder can bundle helper scripts and reference files alongside `SKILL.md`, and both skills and older `.claude/commands/` files accept runtime inputs via `$ARGUMENTS` (adding `argument-hint: [issue-number]` in frontmatter shows expected parameters during `/` autocomplete).
+        Save a repeatable workflow as a **skill** in `.claude/skills/<name>/SKILL.md` (invoked via `/<name>`), where you can bundle helper scripts and reference files. Older `.claude/commands/*.md` files still work (accepting frontmatter except `name` and `paths`, and auto-runnable by Claude), though skill folders fit new workflows better.
 
-        Unlike root `CLAUDE.md`, which loads in full every session, Claude only sees a skill's name and description at startup—the full `SKILL.md` body loads when invoked. A common mistake is pasting a 200-line release playbook into `CLAUDE.md`, crowding unrelated bug fixes.
-      try_it: "Click Main Claude Code Session and SKILL.md Frontmatter Loader in the diagram below to see what loads at startup versus when /schema-audit runs."
-      opener: "Click the first two boxes in this step. Why doesn't a 200-line skill slow down an unrelated bug fix?"
+        Unlike root `CLAUDE.md` (loaded every session), Claude reads only a skill's name and description at startup, loading the full body on demand (the exam says **progressive disclosure**).
+
+        Put `argument-hint: [service] [env]` in frontmatter for `/` autocomplete, then substitute inputs in the body via `$ARGUMENTS` or 0-based `$ARGUMENTS[0]` and `$ARGUMENTS[1]`:
+        - `/tail-logs billing staging` turns `Inspect $ARGUMENTS[0] in $ARGUMENTS[1] ($ARGUMENTS)` into `Inspect billing in staging (billing staging)`.
+      try_it: "Read Decision 1 for Harborline Freight below, pick how you would package and parameterize /snapshot-verify, and click Choose to see what happens. Save Decision 2 for Step 3."
+      opener: "In Decision 1, Harborline Freight has a 180-line checklist, a helper script, and two inputs per run. Which option fits all three needs?"
       starters:
-        - "When should I use commands vs skills?"
-        - "How does $ARGUMENTS work?"
-        - "Can a skill bundle helper scripts?"
+        - "What if a skill omits $ARGUMENTS placeholders?"
+        - "How do I pass a multi-word argument?"
+        - "When should I convert a commands file?"
 
   - beat_id: beat_2_project_vs_personal_scope
     title: "Project vs. Personal Sharing Scope"
     target_concept: >
       Commit team-wide workflows into .claude/skills/<name>/SKILL.md or .claude/commands/ so
-      every contributor receives the same procedure automatically; place individual shortcuts in
-      ~/.claude/skills/ or ~/.claude/commands/ when they should stay private to one developer.
+      every contributor and CI runner receives the same procedure automatically; place individual
+      shortcuts in ~/.claude/skills/ or ~/.claude/commands/ when they should stay private to one
+      developer across all projects. If a personal skill and a project skill share the same name,
+      the personal skill takes precedence.
     exam_traps:
       - "Authoring a team release-verification skill inside ~/.claude/skills/ and wondering why CI and teammates cannot invoke it"
-    check_goal: "Learner maps shared engineering skills versus individual productivity commands to the right directory."
+    check_goal: "Learner maps shared engineering skills versus individual productivity workflows to the right directory."
     asset_ids:
       - asset_d3_t2_l1_scope_check
     learner:
       title: "Share team skills in git, keep yours home"
       explain: |
-        Where you save a skill decides who can run it:
+        Where you save a skill or command file controls who receives it:
 
-        - **Project scope** (`.claude/skills/<name>/SKILL.md` or `.claude/commands/`): committed to git so every teammate and CI runner gets the same team workflow, such as `/db-migrate` for a payments API.
-        - **Personal scope** (`~/.claude/skills/<name>/SKILL.md` or `~/.claude/commands/`): stays on your own machine across all your projects, ideal for private habits like `/pr-draft`.
+        - **Project scope** (`.claude/skills/<name>/SKILL.md` or `.claude/commands/`): committed to git so every teammate and CI runner uses the exact same workflow, such as `/schema-seed` for a shared database.
+        - **Personal scope** (`~/.claude/skills/<name>/SKILL.md` or `~/.claude/commands/`): stays on your own machine across all your repositories, suited to private habits like `/branch-cleanup`.
 
-        If the same skill name exists in both places, your personal skill runs instead of the project one. A common mistake is saving a team release workflow in `~/.claude/skills/`, where teammates and CI never receive it.
-      try_it: "Read the two workflow examples below and pick where each skill belongs, then click Check answer."
-      opener: "Say you built a shared `/db-migrate` skill for your repo and a private `/daily-summary` shortcut for yourself. Where does each go?"
+        When a personal skill and a project skill share the same name, your personal version runs instead of the project one. Pick the directory based on whether the workflow belongs to the whole repository or only to you.
+      try_it: "Compare the two Linden Books workflows in the question below, choose where each file belongs, and click Check answer."
+      opener: "For Linden Books, one workflow must run for teammates and CI, while the other is strictly your personal habit across repos. Which directory holds each?"
       starters:
-        - "What if a personal and project skill share a name?"
         - "Do cloud sessions read ~/.claude/skills/?"
-        - "Can skills live inside a subfolder?"
+        - "How do nested subfolder skills load?"
+        - "Does a skill beat a same-named command file?"
 
   - beat_id: beat_3_context_fork_isolation
     title: "Isolating Noisy Workflows with context: fork"
     target_concept: >
       Setting `context: fork` in SKILL.md YAML frontmatter executes the skill inside an isolated
       subagent context so high-volume file reads, grep listings, or build diagnostics stay out of
-      the parent conversation and only a concise synthesized summary returns.
+      the parent conversation and only a concise synthesized summary returns. Because a forked
+      subagent does not see prior chat history, the SKILL.md body must provide self-contained task
+      instructions.
     exam_traps:
       - "Running a repository-wide dependency audit inline without `context: fork`, filling the main conversation window with raw file dumps"
-    check_goal: "Learner traces how `context: fork` separates subagent exploration from the parent session transcript."
+    check_goal: "Learner selects `context: fork` to isolate noisy multi-file reads from the main session transcript."
     asset_ids:
       - asset_d3_t2_l1_skill_fork_diagram
     learner:
       title: "Keep noisy audits out of your main chat"
       explain: |
-        By default, a skill runs inline inside your main conversation. Suppose you run `/schema-audit` to scan 40 billing migration files. Without isolation, all 40 raw file reads and search logs land in your main thread and ride along on every turn afterward.
+        By default, a skill runs inline inside your active conversation. If you run `/api-diff` to inspect 35 OpenAPI specs during feature work, every raw file read and search log lands in your main thread and rides along on every turn afterward.
 
-        Adding `context: fork` to `SKILL.md` frontmatter runs the skill inside a separate worker called a **subagent**, with its own clean transcript. The subagent does all the noisy reading and sends back only a short findings summary to your main chat.
+        Adding `context: fork` to `SKILL.md` frontmatter runs the skill in a separate worker called a **subagent** with its own clean transcript. The subagent performs the heavy reading on its own and sends back only a concise findings summary to your main chat.
 
-        A common mistake is running big repo-wide audits inline without `context: fork`, burying your active work under raw search dumps.
-      try_it: "In the diagram below, click Forked Skill Subagent (context: fork) and Synthesized Audit Summary to trace what stays isolated and what returns to your main session."
-      opener: "Look at Forked Skill Subagent (context: fork) and Synthesized Audit Summary in the diagram. If a forked skill reads 40 SQL files, what actually lands back in your main chat?"
+        Because a forked subagent starts fresh without your prior chat history, include self-contained instructions inside `SKILL.md` whenever you set `context: fork`.
+      try_it: "In Decision 2 of the Harborline Freight walkthrough below, pick how to handle /snapshot-verify's 45-file scan during your active bug fix, then click Choose. If you already finished Decision 2, click Start over."
+      opener: "Harborline Freight's `/snapshot-verify` now reads 45 Terraform and SQL files mid-bugfix. Look at Decision 2 below—what happens to your active debugging thread under each choice?"
       starters:
         - "When should a skill stay inline instead?"
-        - "What does the agent: field do with context: fork?"
-        - "Does a forked skill see my chat history?"
+        - "How do I make a forked skill's instructions self-contained?"
+        - "Why skip context: fork for reference guides?"
 
   - beat_id: beat_4_allowed_tools_and_invocation
-    title: "Scoping allowed-tools & Controlling Model Auto-Invocation"
+    title: "Scoping Tools, Invocation Control & Non-Colliding Descriptions"
     target_concept: >
-      Distinguish `allowed-tools` (pre-approves listed tools without prompts while active,
-      without blocking unlisted tools) from `disallowed-tools` (blocks mutating tools such as
-      Edit, Write, and Bash while active, while pairing `context: fork` with `agent: Explore`
-      restricts file-editing tools—Edit, Write, and NotebookEdit—without blocking Bash) and set
-      `disable-model-invocation: true` on side-effecting deployment or database workflows so
-      only explicit user `/skill-name` invocation can trigger them.
+      Write specific `description` fields naming exact tasks, target files, and boundaries so
+      similar auto-invocable skills do not collide during discovery. Note that Exam Guide v1.2
+      describes `allowed-tools` as restricting skill tool access, whereas live Claude Code uses
+      `allowed-tools` for pre-approval without prompts (unlisted tools still follow normal
+      permission settings) and `disallowed-tools` to block mutating tools such as Edit, Write, and
+      Bash while active (pairing `context: fork` with `agent: Explore` restricts Edit, Write, and
+      NotebookEdit without blocking Bash). Use `disable-model-invocation: true` on side-effecting
+      workflows so only explicit `/skill-name` runs trigger them, and `user-invocable: false` on
+      background knowledge guides that only Claude should load.
     exam_traps:
       - "Allowing Claude to auto-invoke a production release skill purely from a casual mention in chat"
-    check_goal: "Learner pairs `allowed-tools` pre-approval, `disallowed-tools` blocking, and `disable-model-invocation: true` for high-impact or read-only workflows."
+      - "Confusing `user-invocable: false` with `disable-model-invocation: true`, locking out users while leaving Claude free to auto-invoke"
+      - "Writing vague overlapping `description` lines across sibling skills so Claude auto-selects the wrong skill"
+    check_goal: "Learner inspects a real SKILL.md to fix inverted invocation and missing tool-blocking frontmatter, and sharpens overlapping skill descriptions."
     asset_ids:
       - asset_d3_t2_l1_skills_check
     learner:
       title: "Control tool access and who starts a skill"
       explain: |
-        By default, either you (`/skill-name`) or Claude (matching `description`) can start a skill. Three frontmatter fields control tool access and who starts a skill:
+        By default, either you (`/skill-name`) or Claude (matching `description`) can start a skill. Write specific `description` lines naming exact tasks, target files, and boundaries so similar skills never collide.
 
-        - `disable-model-invocation: true`: stops Claude from auto-starting the skill—only you typing `/deploy` triggers it. (`user-invocable: false` hides a background guide from `/` so only Claude loads it.)
-        - `allowed-tools`: pre-approves listed tools (`Read, Grep, Glob`) without prompting; unlisted tools still follow your permission settings.
-        - `disallowed-tools`: blocks mutating tools (`Edit`, `Write`, `Bash`) while active; pairing `context: fork` with `agent: Explore` restricts file-editing tools (`Edit`, `Write`, `NotebookEdit`) while still allowing `Bash`.
+        Four frontmatter fields tighten control:
 
-        A common mistake is omitting `disable-model-invocation: true` on a deploy skill, letting Claude trigger it from casual chat.
-      try_it: "Read the VerveHealth /audit-migrations scenario below and pick the configuration that meets every requirement, then click Check answer."
-      opener: "Imagine a teammate asks in chat, \"How does our deploy skill work?\" Without `disable-model-invocation: true`, what could go wrong?"
+        - `disable-model-invocation: true`: only your explicit `/skill-name` starts side-effecting runs.
+        - `user-invocable: false`: hides a background guide from `/` so only Claude loads it.
+        - `allowed-tools` vs. `disallowed-tools`: note that the exam guide describes `allowed-tools` as restricting skill tool access, whereas live Claude Code uses `allowed-tools` for pre-approval and `disallowed-tools` to block tools (`Edit`, `Write`, `Bash`).
+        - Pairing `context: fork` with `agent: Explore` (a built-in discovery worker) blocks file edits while allowing `Bash`.
+      try_it: "Inspect VerveHealth's SKILL.md below, find which frontmatter settings cause the reported symptoms, then pick the fix and click Check answer."
+      opener: "Read VerveHealth's `SKILL.md` frontmatter line by line. Why does it behave differently from what the team intended?"
       starters:
-        - "How do allowed-tools and disallowed-tools differ?"
-        - "When is user-invocable: false useful?"
-        - "Can I block a skill in settings.json too?"
+        - "Can settings.json block a skill team-wide?"
+        - "How long does an allowed-tools grant last?"
+        - "What happens if frontmatter YAML breaks?"

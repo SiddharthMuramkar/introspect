@@ -8,13 +8,15 @@ is_lab: false
 learning_goal: >
   Drive reliable iterative refinement in Claude Code by pairing concrete input/output examples
   with the interview pattern for unfamiliar domains, anchoring iterations to failing tests,
-  batching interacting fixes while sequencing independent checkpoints, and course-correcting
-  early through Esc, /rewind, or /clear when assumptions drift.
+  batching linked bugs together while building multi-part features in checked slices and fixing
+  independent issues sequentially, and course-correcting early through Esc, /rewind, or /clear
+  when assumptions drift.
 summary: >
   Covers Task Statement 3.5 iterative refinement patterns: replacing vague prose with concrete
-  I/O examples, using the interview pattern to surface design considerations before coding,
-  running test-driven verification loops, bundling interacting issues versus fixing independent
-  issues sequentially with clean checkpoints, and recovering early from assumption drift.
+  I/O pairs, using the interview pattern to surface design considerations before coding,
+  running test-driven verification loops, fixing linked bugs in one detailed message versus
+  building multi-part features in checked slices and handling independent issues sequentially
+  with clean git checkpoints, and recovering early from assumption drift.
 task_statement_ids:
   - "3.5"
 v1_2_flags: []
@@ -65,25 +67,25 @@ teaching_beats:
     learner:
       title: "Show concrete examples—or let Claude interview you"
       explain: |
-        Abstract prompts like "handle edge cases properly" leave Claude guessing—it cannot know vendor invoice CSV credits use parentheses like `($42.50)`, product names have quoted commas, or migration scripts need explicit `null` handling. Instead, give **2–3 concrete input/output examples** pairing exact inputs with expected outputs.
+        Prose instructions like "normalize legacy migration rows cleanly" leave Claude guessing on format rules and missing fields. Pin down exact behavior with **2–3 concrete input/output pairs** covering edge cases—for example:
 
-        In an **unfamiliar domain**, use the **interview pattern**: tell Claude, `"Interview me until you could write the spec, then write it to SPEC.md."` Its questions surface unanticipated design considerations—cache invalidation strategies, failure modes, and out-of-scope boundaries—before coding, and you can build from that spec in a fresh session.
+        `{"phone": "(555) 010-2000", "plan": null}` → `{"phone": "+15550102000", "plan": "free"}`
 
-        A common mistake is coding from vague prose without pinning down edge cases, then fixing wrong guesses.
-      try_it: "Read Stage 1 of the Bramble Commerce walkthrough below, choose how to frame the first prompt, and click Choose to see the result. Save Stages 2 and 3 for Step 4."
-      opener: "Look at Stage 1 in this step. What does Claude still not know about these invoice files?"
+        In an **unfamiliar domain** where design rules aren't settled yet, use the **interview pattern**: tell Claude, `"Interview me until you could write the spec, then write it to SPEC.md."` Its clarifying questions surface hidden design choices—like cache invalidation strategies, failure modes, and scope boundaries—before coding, so you can build from that spec in a fresh session.
+      try_it: "Read Stage 1 of the Bramble Commerce walkthrough below, choose how to open the session, and click Choose to see what happens. Save Stages 2 and 3 for Step 4."
+      opener: "Look at Stage 1 below. What is still underspecified before Claude writes the first line of code?"
       starters:
-        - "When should I use the interview pattern?"
-        - "How many I/O examples are enough?"
-        - "Should I start a fresh session after SPEC.md?"
+        - "What makes a good edge-case example pair?"
+        - "Why build from SPEC.md in a fresh session instead of continuing?"
+        - "Can I combine concrete examples with the interview pattern?"
 
   - beat_id: beat_2_test_driven_loops
     title: "Test-First Verification Loops"
     target_concept: >
       Writing failing unit or integration tests covering expected behavior, edge cases (such as
       midnight cutoffs or null values in migration scripts), and performance requirements first—and
-      confirming they fail for the right reason—gives Claude an objective, deterministic target
-      to iterate against by sharing test failures.
+      confirming they fail for the right reason—gives Claude an objective, repeatable pass/fail
+      target to iterate against by sharing real test failures.
     exam_traps:
       - "Letting Claude write implementation and mock-heavy tests simultaneously without first verifying tests fail against missing behavior"
     check_goal: "Learner structures a red-green verification loop using real test commands."
@@ -92,45 +94,43 @@ teaching_beats:
     learner:
       title: "Give Claude a failing test to turn green"
       explain: |
-        Claude stops when the code *looks* finished. Without a runnable check, you become the test suite and only spot bugs later.
+        Claude stops when code *looks* finished. Without a runnable check, you become the test suite and spot bugs only later.
 
-        Give Claude something it can run that returns pass or fail—like a unit test suite, build check, or linter. Ask it to write failing tests covering expected behavior, edge cases (such as order refund cutoffs across midnight or `null` values in migration scripts), and performance requirements first, run the command to confirm they fail for the right reason, and then iterate by sharing real test failures until they pass. Ask for the command output as evidence.
-
-        A common mistake is writing code and mock-heavy tests together without ever seeing the tests fail first.
-      try_it: "Read the refund-window helper scenario below and pick the verification loop that catches edge-case bugs reliably, then click Check answer."
-      opener: "How would you know that a passing test really checks the midnight cutoff?"
+        Give Claude a check that returns the same pass-or-fail result every time (the exam says *deterministic*)—a unit or integration test suite, build check, or linter. Ask it to write failing tests first covering expected behavior, edge cases (like midnight billing cutoffs or `null` values in migration scripts), and performance limits. Run the command to confirm those tests fail for the right reason, then share real failures as Claude iterates until the suite passes, and ask for the command output as evidence.
+      try_it: "Read the search-filter parser scenario below, pick the workflow that verifies edge cases reliably, and click Check answer."
+      opener: "Look at the search-filter parser task below. How would you prove a passing test actually catches quoted-phrase or excluded-term bugs?"
       starters:
-        - "What kinds of checks can Claude run?"
-        - "Why ask for real command output?"
-        - "Can a Stop hook enforce running tests?"
+        - "What does 'failing for the right reason' look like?"
+        - "Why ask for real command output instead of a summary?"
+        - "Can a hook enforce running tests before Claude stops?"
 
   - beat_id: beat_3_incremental_checkpoints
-    title: "Interacting vs. Independent Issues & Small Checkpoints"
+    title: "Linked Bugs Together vs. Checked Feature Slices & Independent Fixes"
     target_concept: >
-      Provide all interacting issues together in a single detailed message when fixes touch a
-      shared contract or depend on one another, whereas independent issues should be resolved
-      sequentially in small, independently tested increments with clean git checkpoints.
+      Provide all interacting or linked bugs together in a single detailed message when fixes
+      touch a shared contract or depend on one another, whereas a new multi-part feature should
+      be built in small, independently verified slices with clean git checkpoints, and independent
+      fixes should be resolved sequentially in separate turns (using /clear between unrelated tasks).
     exam_traps:
       - "Splitting tightly coupled, interacting contract bugs across separate turns so each fix breaks or forces rewrites of the previous one"
-      - "Bundling unrelated independent tasks (such as an unrelated report cleanup alongside a schema and parser change) into one giant uncheckpointed diff"
-    check_goal: "Learner bundles interacting issues into a single detailed message while isolating independent issues into sequential, checkpointed increments."
+      - "Dumping all layers of a new multi-part feature or unrelated independent tasks into one giant uncheckpointed diff"
+    check_goal: "Learner batches linked bugs into one detailed message while building multi-part features in checked slices and isolating independent fixes sequentially."
     asset_ids:
       - asset_d3_t3_l2_refinement_check
     learner:
-      title: "Batch interacting issues; isolate independent ones"
+      title: "Batch linked bugs; build features in checked slices"
       explain: |
-        When several issues surface together, group them by whether their fixes **interact**:
+        Group work by whether changes share a broken contract or layer cleanly one after another:
 
-        - **Interacting issues → one detailed message:** If fixes share a contract—like a parser output field, schema validator rule, and consuming importer—describe **all** of them in one detailed message so Claude resolves the shared design coherently instead of conflicting partial edits.
-        - **Independent issues → sequential checkpoints:** Keep unrelated work—like date formatting in a separate reporting script—out of that turn. Save a clean **git checkpoint** once tests pass, then fix independent issues sequentially (using `/clear` between unrelated tasks).
-
-        A common mistake is trickling interacting bugs piecemeal, or bundling unrelated changes into one uncheckpointed diff.
-      try_it: "Read the three-bug rollout scenario below, choose how to group the interacting and independent issues, and click Check answer."
-      opener: "In the quick check in this step, you have three bugs left to fix. Which ones affect each other?"
+        - **Linked bugs → one detailed message:** When broken pieces share a contract—like an API response field and the client parser reading it—describe **all** of them in one message so Claude aligns the shared shape together.
+        - **Multi-part features → checked slices:** Build a new feature in small vertical slices (for example, schema, service logic, then handler), verifying tests and saving a **git checkpoint** after each slice.
+        - **Independent fixes → separate turns:** Keep unrelated cleanups out of that diff; checkpoint green work and run `/clear` before starting the next task.
+      try_it: "Read the audit-log export scenario below, pick how to sequence the three layers in Claude Code, and click Check answer."
+      opener: "Look at the three audit-log export pieces below. How do those pieces depend on each other, and what order makes bugs easiest to catch?"
       starters:
-        - "How do I tell if two issues interact?"
-        - "How big should one checkpointed increment be?"
-        - "Should I /clear between unrelated tasks?"
+        - "How do I tell linked bugs apart from feature slices?"
+        - "How big should one checked slice be?"
+        - "When does /clear help more than staying in the same thread?"
 
   - beat_id: beat_4_early_course_correction
     title: "Early Interruption, Rewind & Clean Context Resets"
@@ -147,14 +147,12 @@ teaching_beats:
     learner:
       title: "Stop, rewind, or /clear when Claude drifts"
       explain: |
-        Watch the first minute. If Claude drifts—like patching a tangled 140-character regex for escaped CSV quotes—press `Esc` immediately to stop and redirect.
+        Watch the first minute of each turn. If Claude starts down the wrong path—like hand-rolling a custom date parser instead of using the repo's existing utility—press `Esc` right away to stop and redirect.
 
-        Use `/rewind` (or press `Esc` twice on an empty prompt) to roll back Claude's file edits, the conversation, or both. Because checkpoints track files edited via Claude's file tools rather than Bash commands, they complement git commits instead of replacing them. After two failed fixes on the same bug, run `/clear` and write one fresh prompt with concrete test cases and what you learned.
-
-        A common mistake is stacking more patches onto failed diffs, where Claude keeps re-reading its own bad assumptions.
-      try_it: "Finish Stages 2 and 3 of the Bramble Commerce walkthrough below to practice recovering from mid-stream regex drift and sequencing the remaining interacting and independent tasks. If you already finished them, click Start over."
-      opener: "Look at Stage 2 in this step. Claude has spent two failed runs patching a 140-character regex for escaped quotes. What would you do next?"
+        Run `/rewind` (or press `Esc` twice on an empty prompt) to roll back Claude's file edits, the conversation, or both. Because checkpoints only track files changed through Claude's file tools and not Bash commands, they complement git commits rather than replacing them. After two failed fixes on the same bug, run `/clear` and send one fresh prompt with concrete test cases and what you learned.
+      try_it: "Complete Stages 2 and 3 of the Bramble Commerce walkthrough below to decide how to recover mid-stream and finish the remaining backlog. If you already finished them, click Start over."
+      opener: "Look at Stage 2 below. Two test runs have failed and error logs are piling up—what move gets the session back on track?"
       starters:
-        - "Does /rewind undo Bash file changes?"
-        - "When should I press Esc vs run /clear?"
-        - "How do git commits work with /rewind?"
+        - "What should I include in the fresh prompt after /clear?"
+        - "If a Bash script changed files during a bad run, how do I undo them?"
+        - "When is rolling back only the conversation better than rolling back files too?"

@@ -10,9 +10,9 @@ learning_goal: >
   @import references, path-scoped .claude/rules/*.md files, deterministic settings.json
   permissions and hooks, and a forked read-only SKILL.md audit workflow.
 summary: >
-  Hands-on Exercise 2 lab set in the Meridian Ledger TypeScript + SQL monorepo. Learners
-  untangle a broken monolithic config across CLAUDE.md, .claude/rules/ledger-migrations.md,
-  and .claude/settings.json, then verify how a forked SKILL.md completes the architecture.
+  Hands-on lab set in the Meridian Ledger TypeScript + SQL monorepo. Learners untangle a broken
+  monolithic config across CLAUDE.md, .claude/rules/ledger-migrations.md, and
+  .claude/settings.json, then audit a real SKILL.md to verify read-only forked isolation.
 task_statement_ids:
   - "3.2"
   - "3.1"
@@ -56,34 +56,37 @@ teaching_beats:
   - beat_id: beat_1_refactor_root_claude_md
     title: "Refactor Root CLAUDE.md with @import Modularity"
     target_concept: >
-      Replace contradictory commands, remote URL imports, and unsafe advisory directives in root
-      CLAUDE.md with concise project commands and local relative @docs/ imports so startup context
-      stays crisp and trustworthy.
+      Replace broken @import paths (remote URLs or Windows backslashes), contradictory commands,
+      and vague or unsafe advisory directives in root CLAUDE.md with concise project verification
+      commands, local relative @docs/ imports (which modularize shared docs without shrinking
+      startup context, since imported files expand at launch), and clear pointers to
+      .claude/rules/ (which keeps path-specific standards out of startup context) and
+      .claude/settings.json.
     exam_traps:
-      - "Keeping hundreds of domain-specific SQL and test standards inline in root CLAUDE.md alongside conflicting instructions"
+      - "Keeping hundreds of domain-specific SQL and test standards inline in root CLAUDE.md alongside conflicting instructions or broken imports"
     check_goal: "Learner resolves every CLAUDE.md diagnostic in Tab 1 while keeping shared team commands verifiable."
     asset_ids:
       - asset_d3_t2_l2_ex2_workspace_inspector
     learner:
       title: "Clean up the root CLAUDE.md"
       explain: |
-        Meridian Ledger's accounting repo has three broken config files. Start with Tab 1, root `CLAUDE.md`, which should hold only short, shared team commands and local `@docs/` links every session needs.
+        Meridian Ledger's accounting repo has three broken config files, starting with root `CLAUDE.md` in Tab 1. Keep root `CLAUDE.md` short and trustworthy: concrete verification commands every engineer shares, pointers to where stricter rules live, and local `@` links to repo docs.
 
-        Right now it has four classic flaws: a remote `@https://...` link (only local files work), conflicting "always use `pnpm test`" and "never use `pnpm test`" lines, vague advice to "follow best practices", and an unsafe line telling Claude to skip tests when the runner is slow. Replace them with clear test commands and local `@docs/` imports so startup guidance stays trustworthy.
-      try_it: "Click Check my work first, then edit CLAUDE.md to replace the @https:// link with a local @docs/ import, resolve the conflicting pnpm test lines, and remove the vague and skip-tests bullets."
-      opener: "Click Check my work in this step to inspect Meridian Ledger's setup. How many errors and warnings show up in `CLAUDE.md` alone?"
+        Valid `@` imports use forward-slash paths inside the repo; note that imported files still expand at launch, so `@` imports organize docs for humans without shrinking startup context (use `.claude/rules/` to defer path-specific standards). Keep directives consistent and verifiable so Claude never has to guess between clashing rules.
+      try_it: "Run Check my work on Tab 1 first, inspect every flagged line in CLAUDE.md, then rewrite it with local repo docs imports and clear team verification commands until Tab 1 has zero errors or warnings."
+      opener: "Run Check my work on `CLAUDE.md` first. Before editing, which flagged lines block loading and which ones confuse Claude during a run?"
       starters:
-        - "Why does @https:// fail here?"
-        - "What belongs in CLAUDE.md vs docs?"
-        - "Show me a clean replacement bullet"
+        - "Do @imports shrink startup context?"
+        - "Why move SQL notes out of CLAUDE.md?"
+        - "How do I keep a personal note out of git?"
 
   - beat_id: beat_2_extract_path_rules
     title: "Scope Database & Ledger Rules via .claude/rules/"
     target_concept: >
-      Fix the broken `paths:` glob (`"/db/migrations/[unclosed/*.sql"`) in
-      `.claude/rules/ledger-migrations.md` by replacing it with a valid quoted YAML `paths:` list
-      targeting both `db/migrations/**/*.sql` and `services/ledger/src/**/*.ts`, avoiding ignored
-      `globs:` keys or overly broad `**/*` patterns.
+      Fix the broken `paths:` glob in `.claude/rules/ledger-migrations.md` by replacing it with
+      a valid quoted YAML `paths:` list targeting both `db/migrations/**/*.sql` and
+      `services/ledger/src/**/*.ts`, avoiding ignored `globs:` keys, unclosed brackets, or overly
+      broad `**/*` patterns.
     exam_traps:
       - "Using `globs:` or `paths: [\"**/*\"]`, causing migration rules to fire even during docs or UI edits"
     check_goal: "Learner fixes frontmatter syntax and glob precision in Tab 2 with zero errors or warnings."
@@ -92,17 +95,17 @@ teaching_beats:
     learner:
       title: "Scope SQL rules to matching paths"
       explain: |
-        Rules about immutable accounting entries shouldn't load while someone fixes a marketing page typo. Tab 2 puts them in `.claude/rules/ledger-migrations.md`, which is the right home—except its `paths:` pattern `"/db/migrations/[unclosed/*.sql"` has an unclosed `[` bracket, which is invalid glob syntax and matches nothing, and misses ledger TypeScript files.
+        Rules for immutable accounting entries shouldn't load while someone fixes a marketing page typo. Tab 2 places them in `.claude/rules/ledger-migrations.md` so Claude reads them only when editing matching files.
 
-        Replace it with a YAML list under `paths:` (not `globs:`, which Claude Code ignores)—putting `- "db/migrations/**/*.sql"` and `- "services/ledger/src/**/*.ts"` on separate lines, with quotes protecting wildcard characters.
+        In `.claude/rules/`, write a YAML list (`- "..."`) under `paths:` (Claude Code ignores `globs:`) using repository-relative forward-slash patterns wrapped in quotes so wildcard characters parse cleanly. Remember that a single `*` stays inside one folder, while `**` crosses nested folders.
 
-        A common mistake is writing `paths: ["**/*"]`, which loads migration rules on every unrelated edit.
-      try_it: "Switch to the .claude/rules/ledger-migrations.md tab, replace paths: with a YAML list matching db/migrations/**/*.sql and services/ledger/src/**/*.ts, and click Check my work."
-      opener: "Open the `.claude/rules/ledger-migrations.md` tab in this step. Why does `[unclosed/` break matching, and which two patterns should the YAML `paths:` list include?"
+        For Meridian Ledger, this rule must apply to every `.sql` file at any depth inside `db/migrations/` and every `.ts` file at any depth inside `services/ledger/src/`, while staying unloaded everywhere else.
+      try_it: "Switch to .claude/rules/ledger-migrations.md and click Check my work first to see what fails, then write a quoted YAML paths: list covering both target folders at any depth until Tab 2 has zero errors or warnings."
+      opener: "Open `.claude/rules/ledger-migrations.md` and run Check my work. Why does the existing header fail to match anything, and how will you cover both nested SQL migrations and ledger TypeScript files?"
       starters:
-        - "Why use a YAML list under paths:?"
-        - "What does an unclosed [ bracket do?"
-        - "Should this rule list both SQL and TypeScript?"
+        - "What does a leading slash change in a pattern?"
+        - "What happens if a rule omits paths: completely?"
+        - "When is a subfolder CLAUDE.md a better fit?"
 
   - beat_id: beat_3_enforce_settings_and_hooks
     title: "Lock Down Tool Boundaries in .claude/settings.json"
@@ -119,17 +122,17 @@ teaching_beats:
     learner:
       title: "Lock down permissions and hooks"
       explain: |
-        Markdown reminders won't stop a risky shell command or an edit to a frozen ledger migration. Open Tab 3 (`.claude/settings.json`), where two broken entries leave the repo exposed.
+        Markdown reminders can't block a destructive shell command or an edit to a frozen migration. Tab 3 (`.claude/settings.json`) is where Claude Code enforces tool boundaries in code before anything runs.
 
-        First, `"Bash(*)"` in `permissions.allow` pre-approves every shell command—replace it with narrow allowed commands like `Bash(pnpm typecheck)`, add `ask` for commits or migrations, and deny `.env*` edits and `rm -rf*`. Second, the hook matching `Edit|Write` uses an unknown event name (`PreToolRun`) and an empty `"command"`. Claude Code skips unknown events with a warning, so rename it to `PreToolUse` and add a real guard script.
+        Tighten permissions into three explicit lists: `allow` only safe read, test, lint, and diff commands (keep a space before a trailing `*` in Bash prefixes), `ask` before commits or migrations, and `deny` secret edits and destructive shell commands.
 
-        A common mistake is leaving `Bash(*)` enabled while relying on `CLAUDE.md` warnings.
-      try_it: "Switch to the .claude/settings.json tab, replace Bash(*) with narrow commands plus ask and deny rules, rename PreToolRun to PreToolUse with a real script command, and click Check my work until all three tabs pass."
-      opener: "Switch to `.claude/settings.json` in this step. Why won't the hook under `PreToolRun` ever protect your migration files?"
+        Then repair the command hook guarding `Edit|Write` (matching either tool) so it uses the right pre-execution event and any non-empty guard script command.
+      try_it: "Open .claude/settings.json and click Check my work first, then tighten permissions across allow, ask, and deny and fix the hook event and command until all three tabs pass cleanly."
+      opener: "Open `.claude/settings.json` and run Check my work. Which permission entries look too wide, and what two defects stop the current hook from firing before edits?"
       starters:
-        - "Which hook event runs before Edit and Write?"
-        - "What should go in allow vs ask vs deny?"
-        - "Can I compare with the reference diff?"
+        - "Which hook event fires before Edit and Write?"
+        - "Why does the space before * matter in Bash rules?"
+        - "How does the hook script tell Claude Code to block?"
 
   - beat_id: beat_4_pair_forked_audit_skill
     title: "Complete the Workspace with a Forked SKILL.md Audit"
@@ -139,24 +142,25 @@ teaching_beats:
       pre-approval (`Read, Grep, Glob`) paired with `disallowed-tools` (or `agent: Explore`) to
       block write/edit tools so heavy cross-repo compliance audits never pollute the active thread.
     exam_traps:
+      - "Assuming `allowed-tools: Read, Grep, Glob` blocks unlisted write tools without `disallowed-tools` or `agent: Explore`"
       - "Putting an interactive on-demand compliance audit playbook into `.claude/rules/` instead of a forked SKILL.md"
-    check_goal: "Learner selects the right responsibility split across CLAUDE.md, .claude/rules/, settings.json, and SKILL.md."
+    check_goal: "Learner audits a real SKILL.md file to diagnose why read-only enforcement failed and understands the four-file responsibility split."
     asset_ids:
       - asset_d3_t2_l2_ex2_lab_check
     learner:
       title: "Put each job in its own config file"
       explain: |
-        A tidy Claude Code workspace gives each file one clear job:
+        A modular Claude Code workspace gives each config file one distinct job:
 
-        - **`./CLAUDE.md`**: short, always-on team commands and repo notes (with local `@docs/` imports).
+        - **`./CLAUDE.md`**: short, always-on team commands and local `@docs/` imports.
         - **`.claude/rules/*.md`** with `paths:`: standards that load only when matching files are touched.
-        - **`.claude/settings.json`**: enforced `allow`, `ask`, and `deny` rules plus lifecycle hooks Claude can't ignore.
-        - **`.claude/skills/<name>/SKILL.md`** with `context: fork`: heavy on-demand playbooks—like a 50-file accounting reconciliation audit—that run in an isolated subagent and return a clean summary.
+        - **`.claude/settings.json`**: `allow`, `ask`, and `deny` rules plus command hooks enforced in code.
+        - **`.claude/skills/<name>/SKILL.md`**: heavy on-demand playbooks—like Meridian Ledger's `/ledger-audit`—that run in an isolated worker (`context: fork`) and return a brief summary.
 
-        A common mistake is putting an on-demand 50-file audit into `.claude/rules/` or relying on `CLAUDE.md` to block `.env.production` reads.
-      try_it: "Read the four Meridian Ledger artifacts below and pick the mapping that assigns each one to its right file, then click Check answer."
-      opener: "Now that all four pieces fit together, look at the four Meridian Ledger needs in this step. When does Claude need each one?"
+        Before trusting a skill in production, read its `SKILL.md` frontmatter carefully to verify isolation, trigger control, and tool limits.
+      try_it: "Inspect the Northstar Payroll SKILL.md below line by line, identify why Claude could still modify a rate file during the audit, and click Check answer."
+      opener: "Read the Northstar Payroll `SKILL.md` frontmatter and checklist carefully. Which line looks like it blocks file edits, and why didn't it stop Claude?"
       starters:
-        - "When does a path-scoped rule load?"
-        - "How do all four files work together?"
-        - "Which file enforces hard security bans?"
+        - "Can a skill define its own hooks in frontmatter?"
+        - "When does a skill stay inline instead of forking?"
+        - "How does $ARGUMENTS work inside a skill body?"

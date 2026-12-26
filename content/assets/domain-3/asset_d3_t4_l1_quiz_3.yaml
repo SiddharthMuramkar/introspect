@@ -1,7 +1,7 @@
 asset_id: asset_d3_t4_l1_quiz_3
 lesson_id: topic-3-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Stopping Runaway CI Loops"
+title: "Quiz 3: Bounding Spend Beyond Turn Limits"
 check_id: chk_d3_t4_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_bounded_max_turns
@@ -15,31 +15,35 @@ source_refs:
     ref_value: "claude-code/headless"
     scope_constraint: standard
 tutor_notes: >
-  Reinforces using --max-turns <N> to cap autonomous headless CI loops so flaky dependencies cannot
-  spin until the runner timeout expires.
+  Tests what --max-budget-usd adds to --max-turns: turn limits count rounds rather than cost per
+  round, so heavy diffs can spike API spend inside four turns; pairing both flags and leaving
+  headroom below the ceiling bounds loops and spend cleanly.
 prompt_markdown: >-
-  A flaky test dependency causes your unattended CI `claude -p` check to keep retrying until the
-  runner's 60-minute limit kills the job. Which CLI flag bounds how many rounds Claude can take?
+  Alder Biotech's Buildkite script runs `claude -p` with `--max-turns 6` so flaky mock-server
+  retries stop early. Yesterday a commit added huge raw instrument logs, and the job spent $7 in
+  just two turns against a $2 per-run ceiling. What change keeps spend near the ceiling without
+  breaking normal multi-file reviews?
 options:
-  - option_id: opt_t3x8p5n6
-    label: "`--output-format json`"
-  - option_id: opt_w9k4m2v7
-    label: "`--allowedTools`"
   - option_id: opt_r6b2j8c4
-    label: "`--max-turns <N>`"
+    label: "Keep `--max-turns 6` and add `--max-budget-usd 1.50`, leaving headroom because spend is checked after each response"
+  - option_id: opt_t3x8p5n6
+    label: "Lower `--max-turns` to `2` in the script, since cutting the round count directly caps dollar spend per run"
+  - option_id: opt_w9k4m2v7
+    label: "Replace `--max-turns 6` with `--max-budget-usd 2.00`, letting the exact cap halt spending mid-response on long loops"
   - option_id: opt_q7h5f3d9
-    label: "`--continue`"
+    label: "Keep `--max-turns 6` and set Buildkite `timeout_in_minutes: 3`, halting expensive log reads before billing grows"
 server_only:
   correct_option_ids:
     - opt_r6b2j8c4
   per_option_rationales:
-    opt_t3x8p5n6: "`--output-format json` controls the response format, not how many turns the run may execute."
-    opt_w9k4m2v7: "`--allowedTools` pre-approves specific tools, but doesn't stop Claude from calling allowed tools repeatedly."
-    opt_r6b2j8c4: "`--max-turns <N>` sets a hard ceiling on agent turns in headless runs and GitHub Actions `claude_args`, stopping stuck loops early."
-    opt_q7h5f3d9: "`--continue` resumes a previous session rather than capping turn count."
+    opt_r6b2j8c4: "Turn limits cap loop rounds while `--max-budget-usd` caps direct API spend per run; setting `1.50` leaves headroom below $2 because spend is checked after each model response."
+    opt_t3x8p5n6: "`--max-turns` counts rounds rather than cost per round, so two heavy turns reading raw instrument logs still spent $7 while breaking normal multi-file reviews."
+    opt_w9k4m2v7: "Spend is checked after each model response rather than mid-response—so `$2.00` can overshoot—and dropping `--max-turns` leaves cheap retry loops uncapped for runner minutes."
+    opt_q7h5f3d9: "Two heavy API calls finish well within three minutes, so a short Buildkite timeout fails to stop the $7 spend and discards structured output if it kills a slow job."
   explanation_summary: >
-    Always set `--max-turns <N>` in unattended CI runs (or inside `claude_args` in GitHub Actions)
-    so unexpected failures stop early instead of burning runner minutes.
+    Pair `--max-turns <N>` with `--max-budget-usd <amount>` in unattended CI runs: turn limits
+    stop stuck retry loops, and budget caps limit direct API spend on heavy turns (with slight
+    headroom because spend is checked after each model response).
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/github-actions"

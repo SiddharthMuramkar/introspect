@@ -22,28 +22,28 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Reinforces why an independent fresh-context reviewer instance avoids self-review confirmation
-  bias that persists even if you ask the authoring session to pretend it is new.
+  bias that persists even if you ask the authoring session to role-play as a strict auditor.
 prompt_markdown: >-
-  At the end of a long coding thread that implemented a refund endpoint, you ask the same Claude
-  session to "pretend you've never seen this code and review it critically." Why is a separate
-  fresh reviewer instance still much more reliable?
+  After finishing a webhook retry worker across a long coding thread at Alderbrook Travel, an
+  engineer tells that same Claude session to act as a skeptical security auditor and inspect its
+  patch. Why is a separate fresh reviewer instance still much more reliable?
 options:
   - option_id: opt_b9t5m3k7
-    label: "A fresh instance inspects the diff without inheriting the authoring thread's assumptions and shortcuts"
+    label: "A fresh instance evaluates the diff with clean context, without inheriting the authoring thread's assumptions"
   - option_id: opt_r2n6w8p4
-    label: "A fresh instance automatically uses a stronger review-only model that interactive sessions cannot access"
+    label: "A fresh instance runs a dedicated audit model, which interactive coding sessions cannot select locally"
   - option_id: opt_c7v4x2j8
-    label: "The authoring session can only inspect lines it edited, while a fresh instance can read callers and tests"
+    label: "The authoring thread inspects edited lines by default, while a fresh instance traces callers and related tests"
   - option_id: opt_f3h9q5d2
-    label: "Only a headless CI instance can load `REVIEW.md` and compare the patch against the base branch with `git diff`"
+    label: "A headless CI instance loads repository review rules, while local sessions skip comparing against base branches"
 server_only:
   correct_option_ids:
     - opt_b9t5m3k7
   per_option_rationales:
-    opt_b9t5m3k7: "Prompting the authoring session to pretend doesn't erase its prior conversation history; a fresh instance reviews the diff and `REVIEW.md` independently without self-review bias."
-    opt_r2n6w8p4: "The advantage comes from context isolation, not a special model tier—the same model catches more defects when it reviews without prior authoring assumptions."
-    opt_c7v4x2j8: "The authoring session can still read surrounding callers and tests; the problem is confirmation bias from the implementation rationale still sitting in its context window."
-    opt_f3h9q5d2: "Both local sessions and CI jobs can read `REVIEW.md` and run `git diff`; fresh context matters because it removes the author thread's unexamined assumptions."
+    opt_b9t5m3k7: "Asking the authoring session to role-play as an auditor cannot erase the coding assumptions still sitting in its history; a fresh instance reviews the diff and `REVIEW.md` independently without self-review bias."
+    opt_r2n6w8p4: "The reliability gain comes from context isolation, not a special model tier—the same model catches more defects when it reviews without prior authoring rationalizations."
+    opt_c7v4x2j8: "The authoring session can still read surrounding callers and unit tests; the real flaw is confirmation bias from the implementation rationale retained in its conversation window."
+    opt_f3h9q5d2: "Both clean local sessions and headless CI jobs can read root `REVIEW.md` and inspect `git diff` against the base branch; fresh context matters because it drops authoring assumptions."
   explanation_summary: >
     Run automated PR reviews in a separate, fresh-context Claude Code instance reading only the
     diff, codebase, and `REVIEW.md` so prior authoring assumptions don't blind the reviewer.

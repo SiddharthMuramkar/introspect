@@ -15,28 +15,28 @@ tutor_notes: >
   Reinforces why paths: ["**/*"] defeats conditional loading and should be replaced with narrow
   forward-slash relative globs scoped to the files that need the rule.
 prompt_markdown: >-
-  Someone wrote `paths: ["**/*"]` at the top of `.claude/rules/sql-migrations.md` so Claude never
-  forgets migration checks. What is wrong with that pattern?
+  A teammate adds `paths: ["**/*"]` to `.claude/rules/pricing-currency.md` so Claude remembers
+  currency-rounding rules for room-rate calculators. What happens with that pattern?
 options:
-  - option_id: opt_r3t8m6c2
-    label: "Claude Code rejects `**` inside `.claude/rules/` frontmatter"
   - option_id: opt_k5w2p9n7
-    label: "It matches every file in the repo, loading SQL rules even on unrelated edits"
+    label: "The pattern matches files across the repo, loading currency rules on unrelated docs edits"
+  - option_id: opt_r3t8m6c2
+    label: "Claude Code flags `**` as invalid in frontmatter, disabling the rule until simplified"
   - option_id: opt_j8v4x3b6
-    label: "It only matches files at the repo root and skips nested folders"
+    label: "The pattern stays limited to root-level files, skipping currency code inside subfolders"
   - option_id: opt_q2h7f4d9
-    label: "It needs a leading slash (`\"/**/*\"`) before it matches any folder"
+    label: "The pattern misses folders without a leading slash, requiring `\"/**/*\"` to match deeper paths"
 server_only:
   correct_option_ids:
     - opt_k5w2p9n7
   per_option_rationales:
-    opt_r3t8m6c2: "`**` is standard glob syntax for nested folders—patterns like `\"db/migrations/**/*.sql\"` rely on it."
-    opt_k5w2p9n7: "`\"**/*\"` matches every file in the repository, pulling SQL migration rules into unrelated tasks and defeating conditional loading."
-    opt_j8v4x3b6: "Double-star `**/*` matches across all nested folders, not just the root."
-    opt_q2h7f4d9: "A leading slash anchors a pattern to the base folder—`\"/**/*\"` would still match every file across subfolders instead of narrowing to SQL migrations."
+    opt_k5w2p9n7: "`\"**/*\"` is a catch-all pattern that matches every file in the repository, pulling currency-rounding rules into unrelated edits and defeating conditional loading."
+    opt_r3t8m6c2: "`**` is valid glob syntax for crossing nested folders—narrow patterns like `\"services/rates/**/*.ts\"` rely on it."
+    opt_j8v4x3b6: "Double-star `**` crosses nested directories rather than staying at the root, so `\"**/*\"` matches files at any depth."
+    opt_q2h7f4d9: "A leading slash anchors a pattern to the base folder—`\"/**/*\"` would still match across folders instead of narrowing to currency-rate files."
   explanation_summary: >
     Avoid catch-all patterns like `"**/*"` in `.claude/rules/`. Narrow `paths:` to the exact
-    folders and extensions that need the rule, such as `"db/migrations/**/*.sql"`.
+    folders and extensions that need the rule, such as `"services/rates/**/*.ts"`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

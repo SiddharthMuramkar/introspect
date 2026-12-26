@@ -1,7 +1,7 @@
 asset_id: asset_d3_t4_l1_quiz_1
 lesson_id: topic-3-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Fixing a Hanging CI Job"
+title: "Quiz 1: Configuring Headless CI Prompts"
 check_id: chk_d3_t4_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_headless_print_mode
@@ -15,31 +15,33 @@ source_refs:
     ref_value: "claude-code/github-actions"
     scope_constraint: standard
 tutor_notes: >
-  Verifies that CI runners must invoke claude -p (or --print) for non-interactive headless
-  execution rather than launching interactive claude without a terminal.
+  Verifies that unattended CI pipelines must pair `claude -p` with `--append-system-prompt` when
+  adding role rules while retaining Claude Code's defaults and default git status snapshot.
 prompt_markdown: >-
-  A GitHub Actions step runs `git diff main | claude "Check for bugs"` and hangs until the runner
-  times out. Why did it hang, and how do you fix it?
+  Redwood Analytics runs a nightly GitLab CI job that pipes recent commit messages into Claude
+  Code to draft changelog entries. The job must finish without a terminal, follow custom changelog
+  rules, and keep Claude Code's built-in defaults and default git status snapshot. Which CLI setup
+  meets all three requirements?
 options:
-  - option_id: opt_k7v2m4r9
-    label: "Without `-p`, `claude` opens an interactive session; add `-p` so it runs non-interactively and exits"
   - option_id: opt_p3n8c5w2
-    label: "`git diff` cannot be piped into Claude Code; save it to `~/.claude/CLAUDE.md` instead"
+    label: "Run `claude -p` with `--system-prompt` so the changelog formatting rules load cleanly in unattended mode"
+  - option_id: opt_k7v2m4r9
+    label: "Run `claude -p` with `--append-system-prompt` so the job exits cleanly while keeping defaults and git status"
   - option_id: opt_x6t4b9j7
-    label: "CI jobs require `claude --continue` on the first run so it skips startup checks"
+    label: "Run `claude --continue` with `--append-system-prompt` so the pipeline skips setup and keeps default git status"
   - option_id: opt_h2q5f8d3
-    label: "GitHub Actions blocks `claude` unless you pass `defaultMode: \"bypassPermissions\"`"
+    label: "Run `claude` with `--permission-mode dontAsk` and `--append-system-prompt` so CI refuses terminal prompts cleanly"
 server_only:
   correct_option_ids:
     - opt_k7v2m4r9
   per_option_rationales:
-    opt_k7v2m4r9: "Plain `claude` launches an interactive chat waiting for keystrokes. Adding `-p` (or `--print`) processes piped stdin, prints the result, and exits cleanly."
-    opt_p3n8c5w2: "Headless `claude -p` reads piped stdin directly—putting diffs into `~/.claude/CLAUDE.md` isn't how CI pipes data."
-    opt_x6t4b9j7: "`--continue` resumes a prior conversation rather than switching to non-interactive print mode."
-    opt_h2q5f8d3: "The hang comes from launching interactive mode without `-p`, not from permission settings."
+    opt_p3n8c5w2: "`--system-prompt` replaces Claude Code's entire default prompt and drops the default git status snapshot, removing built-in context the job needs."
+    opt_k7v2m4r9: "Adding `-p` (`--print`) processes piped stdin non-interactively and exits cleanly, while `--append-system-prompt` appends changelog rules without discarding defaults or git status."
+    opt_x6t4b9j7: "`--continue` resumes a prior conversation rather than launching a fresh headless print run on piped CI input."
+    opt_h2q5f8d3: "Without `-p`, plain `claude` still opens an interactive terminal session and hangs in CI until timeout even when `--permission-mode dontAsk` is set."
   explanation_summary: >
-    Always pass `-p` (or `--print`) in scripts and CI pipelines so Claude Code runs headlessly,
-    reads piped input, prints its response, and exits instead of waiting for terminal input.
+    Pass `-p` (`--print`) for unattended CI runs and pair it with `--append-system-prompt` when
+    adding custom role instructions while preserving Claude Code's defaults and git status snapshot.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/headless"

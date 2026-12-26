@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l2_tdd_loop_check
 lesson_id: topic-3-3-lesson-2
 widget_kind: concept_check
-title: "Quick Check: Closing the Loop With Failing Tests"
+title: "Quick Check: Verifying a Search-Filter Parser"
 check_id: chk_d3_t3_l2_tdd_loop
 check_kind: single_choice
 covers_beat_id: beat_2_test_driven_loops
@@ -15,31 +15,34 @@ source_refs:
     ref_value: "claude-code/common-workflows"
     scope_constraint: standard
 tutor_notes: >
-  Tests why writing failing tests for tricky edge cases first, running them to confirm failure,
-  and iterating until they pass with real command output beats eyeballing code.
+  Tests why writing failing tests for tricky edge cases first, running them to confirm failure
+  for the right reason, and iterating until real command output passes beats coding first or
+  writing mock-heavy tests alongside implementation.
 prompt_markdown: >-
-  You need Claude Code to implement a refund-window helper that handles midnight cutoffs and
-  daylight-saving jumps accurately. Which approach gives Claude the most reliable feedback loop?
+  You need Claude Code to implement a search-filter parser that handles quoted phrases like
+  `"red shoes"`, excluded terms like `-archived`, and empty queries. Which workflow gives Claude
+  the most reliable verification loop?
 options:
   - option_id: opt_v8r4n2m6
-    label: "Ask Claude to write the helper first, eyeball it, and reply when it looks finished"
-  - option_id: opt_c3p7w5k9
-    label: "Have Claude write failing unit tests for the midnight and clock-change cases, confirm they fail, then code until the test command passes"
+    label: "Have Claude implement the parser from your rules, add unit tests afterward, and report whether each branch passes"
   - option_id: opt_j6x2t8b4
-    label: "Ask Claude to mock out the date clock and write code plus passing tests in a single blind pass"
+    label: "Ask Claude to write the parser and mock-heavy tokenizer tests together in one pass, then inspect the diff by eye"
+  - option_id: opt_c3p7w5k9
+    label: "Have Claude write failing tests for those edge cases first, confirm the failure output, and iterate until the command passes"
   - option_id: opt_h4q9f3d7
-    label: "Tell Claude \"be very careful with timezones\" and skip running tests until code review"
+    label: "Review the grammar rules with Claude in Plan Mode first, implement the parser, and check sample inputs manually"
 server_only:
   correct_option_ids:
     - opt_c3p7w5k9
   per_option_rationales:
-    opt_v8r4n2m6: "Without a runnable check, Claude stops when code merely looks right, leaving subtle date bugs for you to catch."
-    opt_c3p7w5k9: "Confirming real tests fail first proves they test the missing behavior and gives Claude an objective pass/fail target to iterate against."
-    opt_j6x2t8b4: "Writing code and heavily mocked tests together without seeing a real failure risks tests that pass even when edge cases are broken."
-    opt_h4q9f3d7: "Vague reminders like \"be careful\" don't verify behavior; running real tests catches bugs immediately."
+    opt_v8r4n2m6: "Tests written after the implementation often mirror the code's own assumptions and never prove they would have caught a missing edge case."
+    opt_j6x2t8b4: "A common mistake is writing code and mock-heavy tests together without seeing a real failure first—mocked tests can pass even while real parsing is broken."
+    opt_c3p7w5k9: "Confirming real tests fail for the right reason first proves they guard the missing behavior and gives Claude an objective pass/fail target backed by real command output."
+    opt_h4q9f3d7: "Checking sample inputs by eye turns you into the test suite and leaves no runnable check for Claude to iterate against as edge cases change."
   explanation_summary: >
-    Write failing tests for tricky edge cases first, verify they fail for the right reason, and let
-    Claude iterate against the real test command until every case passes.
+    Avoid writing implementation and mock-heavy tests together without seeing a failure first.
+    Have Claude write failing tests covering expected behavior and tricky edge cases, confirm they
+    fail for the right reason, and iterate against real test command output until the suite passes.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/best-practices"

@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l1_direct_exec_check
 lesson_id: topic-3-3-lesson-1
 widget_kind: concept_check
-title: "Quick Check: When Direct Execution Fits Best"
+title: "Quick check: Judging a Borderline Change"
 check_id: chk_d3_t3_l1_direct_exec
 check_kind: single_choice
 covers_beat_id: beat_3_when_to_execute_directly
@@ -15,32 +15,35 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Verifies that narrow, localized, clearly specified tasks (like fixing a confirmed single-line
-  typo covered by an existing test) should run via direct execution rather than a formal Plan Mode
-  cycle.
+  Tests a genuine middle case: a 3-file helper extraction inside a freshly authored, self-contained
+  module with exact test expectations. Reinforces judging Plan Mode vs. direct execution by
+  familiarity, clarity, and downstream caller impact rather than raw file count alone.
 prompt_markdown: >-
-  A teammate reports a confirmed typo in one error message on line 14 of `apps/cli/help.ts`, and
-  a unit test already covers that message. What is the best workflow choice?
+  Earlier this morning you wrote `src/parcels/weight.ts` and `src/parcels/weight.test.ts` for a new
+  parcel-weight calculator that no other package imports yet. A code reviewer asks you to extract a
+  12-line unit-conversion helper into `src/parcels/units.ts`, import it in `weight.ts`, and add two
+  unit tests with exact expected outputs. What is the best workflow choice?
 options:
-  - option_id: opt_b4n7r2x8
-    label: "Use direct execution to fix the line and run the unit test right away"
   - option_id: opt_m9p3k6v5
-    label: "Enter Plan Mode, map every package in the repo, and write a multi-phase plan first"
-  - option_id: opt_c2w8t4j7
-    label: "Bundle the typo fix into an unrelated multi-service database refactor session"
+    label: "Enter Plan Mode to inspect the package layout, map callers, and approve a plan because three files will change"
+  - option_id: opt_b4n7r2x8
+    label: "Use direct execution to create the helper file, update the import, and run the parcel unit tests right away"
   - option_id: opt_q5h6d9f3
-    label: "Ask Claude to interview you with ten questions and write a `SPEC.md` file first"
+    label: "Delegate a broad search to the Explore subagent first, audit related helpers, and review its summary before editing"
+  - option_id: opt_c2w8t4j7
+    label: "Hold the extraction for later, fold it into an active migration session, and test both changes together"
 server_only:
   correct_option_ids:
     - opt_b4n7r2x8
   per_option_rationales:
-    opt_b4n7r2x8: "For a confirmed, localized one-line fix with clear scope and test coverage, direct execution finishes quickly without extra planning overhead."
-    opt_m9p3k6v5: "Running a full Plan Mode exploration cycle for a single-line typo burns extra turns without reducing any real risk."
-    opt_c2w8t4j7: "Mixing unrelated tasks in one session adds irrelevant history and makes diffs harder to review."
-    opt_q5h6d9f3: "A spec interview helps when requirements are fuzzy—here the exact line and expected wording are already known."
+    opt_b4n7r2x8: "Even though three files change, you wrote the module today, no other package imports it yet, and the helper and test expectations are exact—direct execution finishes cleanly without extra planning turns."
+    opt_m9p3k6v5: "File count alone is not the trigger for Plan Mode; putting familiar, self-contained code with clear test outputs through a formal planning cycle adds overhead without reducing real risk. (By contrast, a two-line rename on a shared exported contract with unknown callers would warrant Plan Mode.)"
+    opt_q5h6d9f3: "The Explore subagent pays off for verbose discovery across unfamiliar packages; here the module is brand new and unshared, so a repository-wide subagent search adds indirection without helping."
+    opt_c2w8t4j7: "Folding an unrelated helper extraction into an active database migration session mixes contexts and makes both diffs harder to review or revert."
   explanation_summary: >
-    Save Plan Mode for unfamiliar, multi-file, or ambiguous changes. Execute directly when a fix is
-    localized, well-specified, and low-risk.
+    Judge Plan Mode versus direct execution by familiarity, clarity, and downstream caller impact
+    rather than raw file count. Execute directly on well-specified, self-contained changes, and
+    reserve Plan Mode for unfamiliar code or shared contracts with wide impact.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/common-workflows"

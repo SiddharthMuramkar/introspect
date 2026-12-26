@@ -1,9 +1,10 @@
 asset_id: asset_d3_t2_l1_skills_check
 lesson_id: topic-3-2-lesson-1
 widget_kind: concept_check
-title: "Quick check: Forked Skills & Least-Privilege Scoping"
+title: "Spot the Bug: Manual-Only, Read-Only SKILL.md"
 check_id: chk_d3_t2_l1_skills_fork
-check_kind: single_choice
+check_kind: spot_the_bug
+covers_beat_id: beat_4_allowed_tools_and_invocation
 task_statement_ids:
   - "3.2"
 source_refs:
@@ -11,47 +12,63 @@ source_refs:
     ref_value: "claude-code/skills"
     scope_constraint: standard
 tutor_notes: >
-  Verifies that the learner chooses a committed project SKILL.md with `context: fork`,
-  `allowed-tools` pre-approval (`Read, Grep, Glob`), `disallowed-tools` blocking (`Edit, Write,
-  Bash`), and `disable-model-invocation: true` when building a noisy read-only audit workflow
-  that teammates invoke manually.
+  Puts a real SKILL.md with YAML frontmatter in front of the learner to diagnose two paired bugs:
+  `user-invocable: false` (which blocks users while leaving Claude free to auto-invoke) instead of
+  `disable-model-invocation: true`, and `allowed-tools` without `disallowed-tools: Edit, Write,
+  Bash` (leaving unlisted mutating tools callable under normal permissions).
 prompt_markdown: >
-  The VerveHealth backend team wants a reusable `/audit-migrations` workflow shared in git that
-  inspects 40+ SQL files for breaking table locks without modifying any code, without cluttering
-  the main conversation transcript with raw SQL dumps, and without Claude triggering it
-  automatically during casual chat. Which configuration best satisfies all requirements?
+  VerveHealth committed `.claude/skills/audit-migrations/SKILL.md` for a manual-only, read-only SQL
+  lock audit that stays off the main chat. Engineers report they cannot type `/audit-migrations`,
+  Claude still starts it during casual migration discussions, and Claude can still attempt `Edit`
+  or `Bash` calls while it runs. Which fix resolves the defects in this `SKILL.md`?
+code_language: markdown
+code_snippet: |
+  ---
+  name: audit-migrations
+  description: Checks SQL migrations for table-locking changes
+  user-invocable: false
+  context: fork
+  allowed-tools: Read, Grep, Glob
+  ---
+
+  Scan all SQL files in `db/migrations/` for table locks.
+  Summarize risks without modifying any repository files.
 options:
-  - option_id: opt_xbg4xvnf
-    label: "Create `.claude/skills/audit-migrations/SKILL.md` with `context: fork`, `allowed-tools: Read, Grep, Glob`, `disallowed-tools: Edit, Write, Bash`, and `disable-model-invocation: true`"
   - option_id: opt_3f9mf7r6
-    label: "Paste the full 300-line SQL audit checklist into root `CLAUDE.md` with prose instructions asking Claude not to modify files or run it unprompted"
+    label: "Swap `user-invocable: false` for `disable-model-invocation: true`, drop `allowed-tools`, and add `agent: Explore`"
+  - option_id: opt_xbg4xvnf
+    label: "Swap `user-invocable: false` for `disable-model-invocation: true` and add `disallowed-tools: Edit, Write, Bash`"
   - option_id: opt_zn899gq4
-    label: "Save the workflow under `~/.claude/skills/audit-migrations/SKILL.md` with default inline context, unrestricted tools, and auto-invocation on"
+    label: "Add `disallowed-tools: Edit, Write, Bash`, keep `user-invocable: false`, and omit `description` to stop auto-runs"
   - option_id: opt_t2sktmkp
-    label: "Create `.claude/rules/audit-migrations.md` with `paths: [\"**/*\"]` so the full SQL audit instructions load automatically on every file edit"
+    label: "Swap `user-invocable: false` for `disable-model-invocation: true`, keep `context: fork`, and drop `allowed-tools`"
 server_only:
   correct_option_ids:
     - opt_xbg4xvnf
   per_option_rationales:
-    opt_xbg4xvnf: >
-      Committing under `.claude/skills/` shares the skill across the team, `context: fork` keeps
-      40+ SQL reads isolated from the main session, `allowed-tools` pre-approves read-only tools
-      without prompts while `disallowed-tools` blocks `Edit`, `Write`, and `Bash` during the run,
-      and `disable-model-invocation: true` ensures only explicit `/audit-migrations` calls run it.
     opt_3f9mf7r6: >
-      Placing a 300-line procedure in root CLAUDE.md wastes startup context on every unrelated task,
-      does not isolate transcript noise, and provides only advisory read-only wording.
+      Switching to `disable-model-invocation: true` fixes manual invocation, and `agent: Explore`
+      blocks `Edit`, `Write`, and `NotebookEdit`, but `agent: Explore` still allows `Bash` calls—
+      leaving shell commands unblocked during the audit.
+    opt_xbg4xvnf: >
+      `user-invocable: false` hides `/audit-migrations` from humans while still allowing Claude to
+      trigger it—switching to `disable-model-invocation: true` restores manual `/audit-migrations`
+      runs and blocks automatic triggering. Pairing `allowed-tools: Read, Grep, Glob` with
+      `disallowed-tools: Edit, Write, Bash` pre-approves read tools while actively blocking
+      mutating tools during the forked run.
     opt_zn899gq4: >
-      Storing the skill in `~/.claude/skills/` prevents teammates from receiving it through git,
-      and running inline with unrestricted tools pollutes parent context and risks accidental writes.
+      Adding `disallowed-tools: Edit, Write, Bash` blocks mutating calls, but keeping
+      `user-invocable: false` still prevents teammates from typing `/audit-migrations`, and
+      omitting `description` falls back to the first body line rather than stopping auto-runs.
     opt_t2sktmkp: >
-      Path rules under `.claude/rules/` inject contextual standards when editing matching files;
-      they do not provide forked subagent execution, explicit slash invocation, or tool scoping.
+      Switching to `disable-model-invocation: true` fixes manual triggering, yet dropping
+      `allowed-tools` without adding `disallowed-tools` still leaves `Edit`, `Write`, and `Bash`
+      callable under normal workspace permission rules.
   explanation_summary: >
-    Package shared, verbose, read-only team workflows as project `.claude/skills/<name>/SKILL.md`
-    skills using `context: fork` for isolation, `allowed-tools` to pre-approve read tools without
-    prompts paired with `disallowed-tools` to block writes, and `disable-model-invocation: true`
-    when only explicit user invocation is permitted.
+    A common mistake is confusing `user-invocable: false` (hides from `/`, Claude can still run)
+    with `disable-model-invocation: true` (manual `/` only), or assuming `allowed-tools` alone
+    blocks unlisted tools. Pair `disable-model-invocation: true`, `context: fork`, `allowed-tools`
+    pre-approval, and `disallowed-tools: Edit, Write, Bash` for manual, isolated, read-only runs.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"
