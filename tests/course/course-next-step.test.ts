@@ -1953,6 +1953,18 @@ describe('Issue #112 — Course suggestion order, mid-topic after_lesson_id, and
       ctaHref: '/mocks/mock-exam-1',
       mockFormId: 'mock-exam-1',
     });
+
+    // Case C: same Learner skipped one Lesson. The next Lesson comes before a Mock Exam.
+    const skipped = examDomains[0].topics[0].lessons[0];
+    skipped.status = 'not_started';
+    expect(
+      resolveCourseHomePrimaryAction({
+        examDomains,
+        mockExams,
+        inProgressLessonsByRecency: [],
+        completedTopicTestFormIds: allTestIds,
+      })
+    ).toMatchObject({ kind: 'next_lesson', lessonId: skipped.lessonId });
   });
 
   it('places mid-topic tests directly after their afterLessonId Lesson in TopicContentList and TopicDetailView, and resolves Topic primary action in interleaved order', () => {

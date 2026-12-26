@@ -605,17 +605,11 @@ function buildPostMocksPolishAction(
 /**
  * Pure 7-level priority resolver for the single Course Home primary action.
  *
- * Exact Priority Cascade (Spec + ADR-0003 + Ticket #35):
- * 0. Active `in_progress` assessment attempt -> Resume (+ live remaining time + quiet Abandon)
- * 1. Most recently updated `in_progress` Lesson -> Continue lesson
- * 2. `Needs Review` Topics (< 65% Topic Test Mastery) -> lowest accuracy first,
- *    then Exam Domain display order, then Topic display order within Domain
- * 3. Open Task Statement review suggestions (`review_flags`) -> most recently raised first,
- *    tie-broken by lowest `correct/total` accuracy
- * 4. Next incomplete Topic / Lesson (or Lesson 1.1 for brand-new learner) when NOT all five
- *    Exam Domains are Mastered
- * 5. Next untouched Mock Exam (`Mock Exam 1..4`) once ALL FIVE Exam Domains are `Mastered`
- * 6. Weakest Topic after all 4 Mock Exams have first attempts
+ * Order (ADR-0003, Issue #112). Each step applies only when the ones above don't:
+ * active assessment attempt; Lesson in progress; Topics and review suggestions that need
+ * review; a due Topic Test; Mock Exams when all five Exam Domains are Mastered; the next
+ * Lesson; the next Mock Exam once every Topic Test is taken; the weakest Topic after all
+ * four Mock Exams.
  */
 export function resolveCourseHomePrimaryAction(
   input: ResolvePrimaryActionInput
@@ -931,22 +925,21 @@ export function resolveCourseHomePrimaryAction(
     };
   }
 
-  // Mock Exam gate (Issue #112): once EVERY Topic Test has been taken (whatever their scores),
-  // or when all five Exam Domains are Mastered (preserving legacy mastery fixtures),
+  // Mock Exam gate (Issue #112): once every Lesson is completed and every Topic Test has been
+  // taken (whatever their scores), or when all five Exam Domains are Mastered,
   // suggest the next untouched Mock Exam (1..4) — and after all 4 Mock Exams, polish weakest Topic.
   const allFiveDomainsMastered =
     examDomains.length === CANONICAL_EXAM_DOMAINS.length &&
     examDomains.every((d) => d.mastery?.band === 'mastered');
   const allTopicTestsTaken =
-    (allTopicTests.length > 0 && allTopicTests.every((entry) => isTopicTestTaken(entry.test))) ||
-    allFiveDomainsMastered;
+    allTopicTests.length > 0 && allTopicTests.every((entry) => isTopicTestTaken(entry.test));
 
   const untouchedMocks = orderedMocks.filter((m) => m.firstAttemptScore === null);
   const allFourMocksCompleted =
     orderedMocks.length >= CANONICAL_MOCK_EXAMS.length &&
     untouchedMocks.length === 0;
 
-  if (allTopicTestsTaken) {
+  const buildMockExamAction = (): CourseHomePrimaryActionDTO => {
     // Priority 6: Next untouched Mock Exam (1..4)
     if (untouchedMocks.length > 0) {
       const nextMock = untouchedMocks[0];
@@ -980,7 +973,10 @@ export function resolveCourseHomePrimaryAction(
 
     // Priority 7: Weakest Topic after all 4 Mock Exams
     return buildPostMocksPolishAction(examDomains, orderedMocks);
-  }
+  };
+
+  // Mastering every Exam Domain skips any Lessons left.
+  if (allFiveDomainsMastered) return buildMockExamAction();
 
   const hasAnyMasteryEvidence = examDomains.some((d) =>
     d.topics.some((t) => t.mastery && t.mastery.coveredSlots > 0)
@@ -1056,6 +1052,9 @@ export function resolveCourseHomePrimaryAction(
       secondaryActions: [],
     };
   }
+
+  // Priority 6 / 7: every Lesson and every Topic Test is done
+  if (allTopicTestsTaken) return buildMockExamAction();
 
   // If all active Lessons are completed AND all 4 Mock Exams have first attempts, run Priority 7
   if (allFourMocksCompleted) {
@@ -1887,7 +1886,7 @@ export async function getTopicDetailForLearner(
          af.title,
          af.slug,
          af.form_role,
-         af.after_lesson_id,
+         to_jsonb(af) ->> 'after_lesson_id' AS after_lesson_id,
          af.display_order,
          af.description,
          (SELECT count(*)::text FROM form_items fi

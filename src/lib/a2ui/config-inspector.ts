@@ -1650,6 +1650,22 @@ const DANGEROUS_ALLOW_PATTERNS: RegExp[] = [
   /^\*$/,
 ];
 
+function isProjectOrLocalSettingsPath(filePath: string): boolean {
+  const normalized = filePath.trim().replace(/\\/g, '/');
+  if (!/(?:^|\/)\.claude\/settings(?:\.local)?\.json$/i.test(normalized)) {
+    return false;
+  }
+  if (
+    /^(?:~\/|\$HOME\/|%USERPROFILE%\/|\/etc\/|\/Library\/|\/ProgramData\/|[A-Za-z]:\/ProgramData\/)/i.test(
+      normalized
+    ) ||
+    /^\/(?:Users|home)\/[^/]+\/\.claude\/settings(?:\.local)?\.json$/i.test(normalized)
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function validateSettingsOrClaudeJson(
   file: ConfigFileInput,
   format: ConfigFileFormat
@@ -1716,6 +1732,7 @@ function validateSettingsOrClaudeJson(
     } else {
       const perms = root.permissions;
       if (perms.defaultMode === 'bypassPermissions') {
+        const isProjectOrLocal = isProjectOrLocalSettingsPath(file.path);
         diagnostics.push({
           fileId: file.fileId,
           path: file.path,
@@ -1723,7 +1740,9 @@ function validateSettingsOrClaudeJson(
           line: findJsonKeyLine(lines, 'defaultMode', permLine),
           severity: 'error',
           code: 'SETTINGS_UNGUARDED_BYPASS_MODE',
-          message: 'Unguarded `defaultMode: "bypassPermissions"` disables interactive permission gates.',
+          message: isProjectOrLocal
+            ? 'Project and local settings ignore `defaultMode: "bypassPermissions"` (in older Claude Code versions it disabled permission gates); remove it—bypass mode belongs only in disposable containers.'
+            : 'Unguarded `defaultMode: "bypassPermissions"` disables interactive permission gates; restrict bypass mode to disposable isolated containers.',
           suggestion: 'Use scoped `permissions.allow` + explicit `permissions.deny` rules instead of global bypass.',
         });
       }
@@ -2503,17 +2522,44 @@ function isNullableSchemaNode(node: unknown): boolean {
     );
     if (hasNull && hasNonNull) return true;
   }
+  if (node.type === undefined && Array.isArray(node.enum)) {
+    const hasNull = node.enum.includes(null);
+    const hasNonNull = node.enum.some((v) => v !== null);
+    if (hasNull && hasNonNull) return true;
+  }
   for (const combKey of ['anyOf', 'oneOf'] as const) {
     const branches = node[combKey];
     if (Array.isArray(branches)) {
-      const hasNull = branches.some((b) => isPlainObject(b) && b.type === 'null');
-      const hasNonNull = branches.some(
+      const hasNull = branches.some(
         (b) =>
           isPlainObject(b) &&
-          typeof b.type === 'string' &&
-          b.type !== 'null' &&
-          VALID_JSON_SCHEMA_TYPES.has(b.type)
+          (b.type === 'null' ||
+            (b.type === undefined && 'const' in b && b.const === null) ||
+            (b.type === undefined &&
+              Array.isArray(b.enum) &&
+              b.enum.length > 0 &&
+              b.enum.every((v) => v === null)))
       );
+      const hasNonNull = branches.some((b) => {
+        if (!isPlainObject(b)) return false;
+        if (typeof b.type === 'string') {
+          return b.type !== 'null' && VALID_JSON_SCHEMA_TYPES.has(b.type);
+        }
+        if (Array.isArray(b.type)) {
+          return b.type.some(
+            (t) => typeof t === 'string' && t !== 'null' && VALID_JSON_SCHEMA_TYPES.has(t)
+          );
+        }
+        if (b.type === undefined) {
+          if (Array.isArray(b.enum) && b.enum.some((v) => v !== null)) {
+            return true;
+          }
+          if ('const' in b && b.const !== null && b.const !== undefined) {
+            return true;
+          }
+        }
+        return false;
+      });
       if (hasNull && hasNonNull) return true;
     }
   }
@@ -2536,16 +2582,36 @@ function hasAnyHardcodedSecretInJson(node: unknown, parentKey = ''): boolean {
   return false;
 }
 
-function expandGlobBraces(pattern: string, limit = 32): string[] {
+const MAX_GLOB_BRACE_DEPTH = 12;
+const MAX_GLOB_BRACE_PAIRS = 12;
+const MAX_GLOB_LENGTH = 512;
+
+function expandGlobBraces(
+  pattern: string,
+  limit = 32,
+  depth = 0,
+  maxDepth = MAX_GLOB_BRACE_DEPTH
+): string[] {
+  if (limit <= 0 || depth > maxDepth) return [];
+  if (depth === 0) {
+    let openCount = 0;
+    for (let i = 0; i < pattern.length; i++) {
+      if (pattern[i] === '{') {
+        openCount += 1;
+        if (openCount > MAX_GLOB_BRACE_PAIRS) return [];
+      }
+    }
+  }
   const open = pattern.indexOf('{');
   if (open === -1) return [pattern];
-  let depth = 0;
+  if (depth >= maxDepth) return [];
+  let braceDepth = 0;
   let close = -1;
   for (let i = open; i < pattern.length; i++) {
-    if (pattern[i] === '{') depth += 1;
+    if (pattern[i] === '{') braceDepth += 1;
     else if (pattern[i] === '}') {
-      depth -= 1;
-      if (depth === 0) {
+      braceDepth -= 1;
+      if (braceDepth === 0) {
         close = i;
         break;
       }
@@ -2566,15 +2632,24 @@ function expandGlobBraces(pattern: string, limit = 32): string[] {
     if (ch === ',' && innerDepth === 0) {
       alts.push(curr);
       curr = '';
+      if (alts.length >= limit) break;
     } else {
       curr += ch;
     }
   }
-  alts.push(curr);
+  if (alts.length < limit) {
+    alts.push(curr);
+  }
 
   const out: string[] = [];
   for (const alt of alts) {
-    for (const expanded of expandGlobBraces(`${prefix}${alt}${suffix}`, limit - out.length)) {
+    if (out.length >= limit) return out;
+    for (const expanded of expandGlobBraces(
+      `${prefix}${alt}${suffix}`,
+      limit - out.length,
+      depth + 1,
+      maxDepth
+    )) {
       out.push(expanded);
       if (out.length >= limit) return out;
     }
@@ -2582,47 +2657,303 @@ function expandGlobBraces(pattern: string, limit = 32): string[] {
   return out;
 }
 
-function singleGlobToRegExp(rawGlob: string): RegExp | null {
+type GlobToken =
+  | { kind: 'char'; test: (ch: string) => boolean }
+  | { kind: 'segment-star' }
+  | { kind: 'any-star' }
+  | { kind: 'any-dirs' };
+
+function tokenizeGlob(rawGlob: string): GlobToken[] | null {
   let glob = rawGlob.trim();
-  if (!glob || hasUnbalancedBrackets(glob) || glob.includes('\\') || glob.includes('***')) {
+  if (
+    !glob ||
+    glob.length > MAX_GLOB_LENGTH ||
+    hasUnbalancedBrackets(glob) ||
+    glob.includes('\\') ||
+    glob.includes('***')
+  ) {
     return null;
   }
+  glob = glob.replace(/\/{2,}/g, '/');
   if (glob.startsWith('./')) glob = glob.slice(2);
   if (glob.startsWith('/')) glob = glob.slice(1);
 
-  let re = '^';
+  const tokens: GlobToken[] = [];
   for (let i = 0; i < glob.length; i++) {
     const ch = glob[i];
     if (ch === '*') {
-      if (glob[i + 1] === '*') {
-        if (glob[i + 2] === '/') {
-          re += '(?:.*/)?';
-          i += 2;
-        } else {
-          re += '.*';
-          i += 1;
-        }
+      if (glob[i + 1] !== '*') {
+        tokens.push({ kind: 'segment-star' });
+      } else if (glob[i + 2] === '/') {
+        tokens.push({ kind: 'any-dirs' });
+        i += 2;
       } else {
-        re += '[^/]*';
+        tokens.push({ kind: 'any-star' });
+        i += 1;
       }
     } else if (ch === '?') {
-      re += '[^/]';
+      tokens.push({ kind: 'char', test: (c) => c !== '/' });
     } else if (ch === '[') {
       const end = glob.indexOf(']', i + 1);
       if (end === -1) return null;
       let cls = glob.slice(i + 1, end);
       if (cls.startsWith('!')) cls = `^${cls.slice(1)}`;
-      re += `[${cls}]`;
+      let classRe: RegExp;
+      try {
+        // A lone character class tested on one character cannot backtrack.
+        classRe = new RegExp(`^[${cls}]$`);
+      } catch {
+        return null;
+      }
+      tokens.push({ kind: 'char', test: (c) => classRe.test(c) });
       i = end;
-    } else if ('^$.|+()\\{}'.includes(ch)) {
-      re += `\\${ch}`;
     } else {
-      re += ch;
+      tokens.push({ kind: 'char', test: (c) => c === ch });
     }
   }
-  re += '$';
+  return tokens;
+}
+
+/**
+ * Matches a glob one token at a time against every reachable position, so the work is
+ * at most tokens x path length. Learners type these globs: a regular expression built
+ * from one can backtrack for seconds.
+ */
+function globMatchesPath(rawGlob: string, path: string): boolean {
+  const tokens = tokenizeGlob(rawGlob);
+  if (!tokens) return false;
+  const n = path.length;
+  let reachable: boolean[] = new Array<boolean>(n + 1).fill(false);
+  reachable[0] = true;
+  for (const token of tokens) {
+    const next: boolean[] = new Array<boolean>(n + 1).fill(false);
+    let open = false;
+    for (let i = 0; i <= n; i++) {
+      switch (token.kind) {
+        case 'char':
+          if (i < n && reachable[i] && token.test(path[i])) next[i + 1] = true;
+          break;
+        case 'segment-star':
+          if (i > 0 && path[i - 1] === '/') open = false;
+          open = open || reachable[i];
+          next[i] = open;
+          break;
+        case 'any-star':
+          open = open || reachable[i];
+          next[i] = open;
+          break;
+        case 'any-dirs':
+          // Zero directories, or everything up to and including a slash.
+          next[i] = reachable[i] || (open && path[i - 1] === '/');
+          open = open || reachable[i];
+          break;
+      }
+    }
+    reachable = next;
+  }
+  return reachable[n];
+}
+
+const MAX_MATCHER_REGEX_LENGTH = 256;
+const MAX_MATCHER_GROUP_DEPTH = 8;
+const MAX_MATCHER_BRANCH_UNBOUNDED = 3;
+const MAX_MATCHER_QUANTIFIER_BOUND = 64;
+
+interface MatcherRegexGroupFrame {
+  hasQuantifier: boolean;
+  hasAlternation: boolean;
+  hasLookaround: boolean;
+  branchUnbounded: number;
+  maxBranchUnbounded: number;
+}
+
+function isSafeMatcherRegex(pattern: string): boolean {
+  if (pattern.length > MAX_MATCHER_REGEX_LENGTH) return false;
+
+  const stack: MatcherRegexGroupFrame[] = [
+    {
+      hasQuantifier: false,
+      hasAlternation: false,
+      hasLookaround: false,
+      branchUnbounded: 0,
+      maxBranchUnbounded: 0,
+    },
+  ];
+
+  let lastAtom: 'none' | 'char' | 'group' = 'none';
+  let lastClosedGroup: MatcherRegexGroupFrame | null = null;
+
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+
+    if (ch === '\\') {
+      if (i + 1 >= pattern.length) return false;
+      const next = pattern[i + 1];
+      if ((next >= '1' && next <= '9') || next === 'k') {
+        return false;
+      }
+      i += 1;
+      if ((next === 'u' || next === 'p' || next === 'P') && pattern[i + 1] === '{') {
+        const closeBrace = pattern.indexOf('}', i + 2);
+        if (closeBrace === -1) return false;
+        i = closeBrace;
+      }
+      lastAtom = 'char';
+      lastClosedGroup = null;
+      continue;
+    }
+
+    if (ch === '[') {
+      let closed = false;
+      for (let j = i + 1; j < pattern.length; j++) {
+        if (pattern[j] === '\\') {
+          j += 1;
+          continue;
+        }
+        if (pattern[j] === ']') {
+          i = j;
+          closed = true;
+          break;
+        }
+      }
+      if (!closed) return false;
+      lastAtom = 'char';
+      lastClosedGroup = null;
+      continue;
+    }
+
+    if (ch === '(') {
+      if (stack.length > MAX_MATCHER_GROUP_DEPTH) return false;
+      let isLookaround = false;
+      if (pattern[i + 1] === '?') {
+        const prefix2 = pattern.slice(i + 1, i + 3);
+        const prefix3 = pattern.slice(i + 1, i + 4);
+        if (prefix3 === '?<=' || prefix3 === '?<!') {
+          isLookaround = true;
+          i += 3;
+        } else if (prefix2 === '?=' || prefix2 === '?!') {
+          isLookaround = true;
+          i += 2;
+        } else if (prefix2 === '?:') {
+          i += 2;
+        } else if (prefix2 === '?<') {
+          const nameEnd = pattern.indexOf('>', i + 3);
+          if (nameEnd === -1) return false;
+          i = nameEnd;
+        }
+      }
+      stack.push({
+        hasQuantifier: false,
+        hasAlternation: false,
+        hasLookaround: isLookaround,
+        branchUnbounded: 0,
+        maxBranchUnbounded: 0,
+      });
+      lastAtom = 'none';
+      lastClosedGroup = null;
+      continue;
+    }
+
+    if (ch === ')') {
+      if (stack.length <= 1) return false;
+      const closed = stack.pop()!;
+      closed.maxBranchUnbounded = Math.max(closed.maxBranchUnbounded, closed.branchUnbounded);
+      const parent = stack[stack.length - 1];
+      if (closed.hasQuantifier) parent.hasQuantifier = true;
+      if (closed.hasAlternation) parent.hasAlternation = true;
+      if (closed.hasLookaround) parent.hasLookaround = true;
+      parent.branchUnbounded += closed.maxBranchUnbounded;
+      if (parent.branchUnbounded > MAX_MATCHER_BRANCH_UNBOUNDED) return false;
+      lastAtom = 'group';
+      lastClosedGroup = closed;
+      continue;
+    }
+
+    if (ch === '|') {
+      const top = stack[stack.length - 1];
+      top.hasAlternation = true;
+      top.maxBranchUnbounded = Math.max(top.maxBranchUnbounded, top.branchUnbounded);
+      top.branchUnbounded = 0;
+      lastAtom = 'none';
+      lastClosedGroup = null;
+      continue;
+    }
+
+    if (ch === '*' || ch === '+' || ch === '?' || ch === '{') {
+      let isQuantifier = false;
+      let isRepeating = false;
+      let isUnbounded = false;
+
+      if (ch === '*' || ch === '+') {
+        isQuantifier = true;
+        isRepeating = true;
+        isUnbounded = true;
+      } else if (ch === '?') {
+        isQuantifier = true;
+        isRepeating = false;
+        isUnbounded = false;
+      } else {
+        const braceMatch = /^\{(\d+)(?:,(\d*))?\}/.exec(pattern.slice(i));
+        if (braceMatch) {
+          isQuantifier = true;
+          const min = Number(braceMatch[1]);
+          const max =
+            braceMatch[2] === undefined
+              ? min
+              : braceMatch[2] === ''
+                ? Infinity
+                : Number(braceMatch[2]);
+          if (
+            min > MAX_MATCHER_QUANTIFIER_BOUND ||
+            (Number.isFinite(max) && max > MAX_MATCHER_QUANTIFIER_BOUND)
+          ) {
+            return false;
+          }
+          isRepeating = max > 1;
+          isUnbounded = max === Infinity || max > 10;
+          i += braceMatch[0].length - 1;
+        }
+      }
+
+      if (isQuantifier) {
+        if (lastAtom === 'none') return false;
+        if (pattern[i + 1] === '?') {
+          i += 1;
+        }
+        if (
+          lastAtom === 'group' &&
+          lastClosedGroup &&
+          isRepeating &&
+          (lastClosedGroup.hasQuantifier ||
+            lastClosedGroup.hasAlternation ||
+            lastClosedGroup.hasLookaround ||
+            lastClosedGroup.maxBranchUnbounded > 0)
+        ) {
+          return false;
+        }
+        const top = stack[stack.length - 1];
+        top.hasQuantifier = true;
+        if (isUnbounded) {
+          top.branchUnbounded += 1;
+          if (top.branchUnbounded > MAX_MATCHER_BRANCH_UNBOUNDED) return false;
+        }
+        lastAtom = 'none';
+        lastClosedGroup = null;
+        continue;
+      }
+    }
+
+    lastAtom = ch === '^' || ch === '$' ? 'none' : 'char';
+    lastClosedGroup = null;
+  }
+
+  return stack.length === 1;
+}
+
+function compileSafeMatcherRegExp(matcher: string): RegExp | null {
+  if (!isSafeMatcherRegex(matcher)) return null;
   try {
-    return new RegExp(re);
+    return new RegExp(matcher);
   } catch {
     return null;
   }
@@ -2633,12 +2964,10 @@ export function matchConfigGlob(glob: string, samplePath: string): boolean {
   if (!glob || hasUnbalancedBrackets(glob) || glob.includes('\\') || glob.includes('***')) {
     return false;
   }
+  if (glob.length > MAX_GLOB_LENGTH) return false;
   const expanded = expandGlobBraces(glob.trim());
   for (const candidate of expanded) {
-    const regex = singleGlobToRegExp(candidate);
-    if (regex && regex.test(normalizedSample)) {
-      return true;
-    }
+    if (globMatchesPath(candidate, normalizedSample)) return true;
   }
   return false;
 }
@@ -2682,8 +3011,14 @@ interface ParsedMarkdownSection {
   bodyLines: string[];
 }
 
+function stripClosingHashes(text: string): string {
+  let end = text.trimEnd().length;
+  while (end > 0 && text[end - 1] === '#') end -= 1;
+  return text.slice(0, end).trim();
+}
+
 function parseMarkdownSections(content: string): ParsedMarkdownSection[] {
-  const lines = content.split(/\r?\n/);
+  const lines = content.split(/\r\n|\n|\r/);
   const sections: ParsedMarkdownSection[] = [];
   const stack: ParsedMarkdownSection[] = [];
   let inCodeFence = false;
@@ -2697,10 +3032,10 @@ function parseMarkdownSections(content: string): ParsedMarkdownSection[] {
       continue;
     }
     if (!inCodeFence) {
-      const headingMatch = trimmed.match(/^(#{1,6})\s+(.+?)\s*#*$/);
-      if (headingMatch) {
+      const headingMatch = /^(#{1,6})\s/.exec(trimmed);
+      const heading = headingMatch ? stripClosingHashes(trimmed.slice(headingMatch[1].length)) : '';
+      if (headingMatch && heading) {
         const level = headingMatch[1].length;
-        const heading = headingMatch[2].trim();
         while (stack.length > 0 && stack[stack.length - 1].level >= level) {
           stack.pop();
         }
@@ -2975,53 +3310,66 @@ function evaluateSingleValidationRule(
       const disallowEchoOnly =
         rule.disallow_echo_only ?? rule.event === 'PreToolUse';
 
-      const matchesRule = rawEventEntries.some((entry) => {
-        if (!isPlainObject(entry)) return false;
+      const qualifyingMatchers: Array<(sampleTool: string) => boolean> = [];
+
+      for (const entry of rawEventEntries) {
+        if (!isPlainObject(entry)) continue;
+        if ('matcher' in entry && entry.matcher !== undefined && typeof entry.matcher !== 'string') {
+          continue;
+        }
         const matcher = typeof entry.matcher === 'string' ? entry.matcher : null;
         let matcherRegex: RegExp | null = null;
         if (matcher !== null && matcher.length > 0) {
-          try {
-            matcherRegex = new RegExp(matcher);
-          } catch {
-            return false;
-          }
+          matcherRegex = compileSafeMatcherRegExp(matcher);
+          if (!matcherRegex) continue;
         }
         const toolMatches = (sampleTool: string): boolean =>
           matcherRegex ? matcherRegex.test(sampleTool) : true;
 
-        if (rule.matcher_must_match) {
-          for (const sampleTool of rule.matcher_must_match) {
-            if (!toolMatches(sampleTool)) return false;
-          }
-        }
         if (rule.matcher_must_reject) {
+          let rejectedMatched = false;
           for (const sampleTool of rule.matcher_must_reject) {
-            if (toolMatches(sampleTool)) return false;
+            if (toolMatches(sampleTool)) {
+              rejectedMatched = true;
+              break;
+            }
           }
+          if (rejectedMatched) continue;
         }
 
-        if (!requireCommand) return true;
-        const handlers: unknown[] = Array.isArray(entry.hooks)
-          ? entry.hooks
-          : 'type' in entry || 'command' in entry
-            ? [entry]
-            : [];
-        return handlers.some((handler) => {
-          if (!isPlainObject(handler)) return false;
-          if (handler.type !== 'command') return false;
-          if (typeof handler.command !== 'string' || handler.command.trim().length === 0) {
-            return false;
-          }
-          if (disallowEchoOnly) {
-            const cmd = handler.command.trim();
-            const isEchoOnly =
-              /^echo\b/i.test(cmd) &&
-              !/permissionDecision|hookSpecificOutput|exit\s+2/i.test(cmd);
-            if (isEchoOnly) return false;
-          }
-          return true;
-        });
-      });
+        if (requireCommand) {
+          const handlers: unknown[] = Array.isArray(entry.hooks)
+            ? entry.hooks
+            : 'type' in entry || 'command' in entry
+              ? [entry]
+              : [];
+          const hasValidCommand = handlers.some((handler) => {
+            if (!isPlainObject(handler)) return false;
+            if (handler.type !== 'command') return false;
+            if (typeof handler.command !== 'string' || handler.command.trim().length === 0) {
+              return false;
+            }
+            if (disallowEchoOnly) {
+              const cmd = handler.command.trim();
+              const isEchoOnly =
+                /^echo\b/i.test(cmd) &&
+                !/permissionDecision|hookSpecificOutput|exit\s+2/i.test(cmd);
+              if (isEchoOnly) return false;
+            }
+            return true;
+          });
+          if (!hasValidCommand) continue;
+        }
+
+        qualifyingMatchers.push(toolMatches);
+      }
+
+      const matchesRule =
+        qualifyingMatchers.length > 0 &&
+        (!rule.matcher_must_match ||
+          rule.matcher_must_match.every((sampleTool) =>
+            qualifyingMatchers.some((toolMatches) => toolMatches(sampleTool))
+          ));
 
       if (!matchesRule) {
         return makeFailure(findJsonKeyLine(lines, rule.event, 1));

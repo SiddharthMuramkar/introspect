@@ -541,7 +541,8 @@ export async function getCourseOutline(
          af.form_kind,
          af.form_role,
          af.topic_id,
-         af.after_lesson_id,
+         -- Read through to_jsonb so pages keep working on a database without migration 0019.
+         to_jsonb(af) ->> 'after_lesson_id' AS after_lesson_id,
          af.title,
          af.slug,
          af.time_limit_seconds,
@@ -891,7 +892,7 @@ export async function getPublicLesson(
            SELECT
              af.form_id,
              af.form_role,
-             af.after_lesson_id,
+             to_jsonb(af) ->> 'after_lesson_id' AS after_lesson_id,
              ROW_NUMBER() OVER (
                ORDER BY
                  CASE
@@ -931,28 +932,37 @@ export async function getPublicLesson(
        ) AS next_lesson_json,
        (
          SELECT json_build_object(
-           'form_id', af.form_id,
-           'form_role', af.form_role,
-           'test_number', ROW_NUMBER() OVER (
-             ORDER BY
-               CASE
-                 WHEN af.form_role = 'mid_topic' THEN 0
-                 WHEN af.form_role = 'end_of_topic' THEN 1
-                 ELSE 2
-               END ASC,
-               af.display_order ASC,
-               af.stable_form_id ASC,
-               af.form_id ASC
-           )::int,
-           'total_tests_in_topic', COUNT(*) OVER ()::int
+           'form_id', ranked.form_id,
+           'form_role', ranked.form_role,
+           'test_number', ranked.test_number,
+           'total_tests_in_topic', ranked.total_tests_in_topic
          )
-         FROM assessment_forms af
-         WHERE af.content_release_id = l.content_release_id
-           AND af.form_kind = 'topic_test'
-           AND af.topic_id = l.topic_id
-         ORDER BY CASE WHEN af.form_role = 'end_of_topic' THEN 0 ELSE 1 END,
-                  af.display_order ASC,
-                  af.form_id ASC
+         FROM (
+           SELECT
+             af.form_id,
+             af.form_role,
+             to_jsonb(af) ->> 'after_lesson_id' AS after_lesson_id,
+             ROW_NUMBER() OVER (
+               ORDER BY
+                 CASE
+                   WHEN af.form_role = 'mid_topic' THEN 0
+                   WHEN af.form_role = 'end_of_topic' THEN 1
+                   ELSE 2
+                 END ASC,
+                 af.display_order ASC,
+                 af.stable_form_id ASC,
+                 af.form_id ASC
+             )::int AS test_number,
+             COUNT(*) OVER ()::int AS total_tests_in_topic
+           FROM assessment_forms af
+           WHERE af.content_release_id = l.content_release_id
+             AND af.form_kind = 'topic_test'
+             AND af.topic_id = l.topic_id
+         ) ranked
+         -- Tests placed after an earlier Lesson are offered there, not at the end of the Topic.
+         WHERE ranked.after_lesson_id IS NULL
+         ORDER BY CASE WHEN ranked.form_role = 'end_of_topic' THEN 0 ELSE 1 END,
+                  ranked.test_number ASC
          LIMIT 1
        ) AS topic_test_json
      FROM lessons l
@@ -1217,7 +1227,8 @@ export async function getPublicAssessmentForm(
     description: string;
   }>(
     `SELECT
-       form_id, stable_form_id, form_kind, form_role, topic_id, after_lesson_id,
+       form_id, stable_form_id, form_kind, form_role, topic_id,
+       to_jsonb(assessment_forms) ->> 'after_lesson_id' AS after_lesson_id,
        title, slug, time_limit_seconds, display_order, description
      FROM assessment_forms
     WHERE content_release_id = $1 AND form_id = $2`,

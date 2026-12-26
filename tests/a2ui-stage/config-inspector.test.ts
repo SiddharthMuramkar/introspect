@@ -15,7 +15,7 @@ import type { CitationRecord } from '@/lib/contracts';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
 import { isValidUax31Identifier } from '@/lib/a2ui/ccaf-catalog-shared';
-import { validateConfigFiles } from '@/lib/a2ui/config-inspector';
+import { matchConfigGlob, validateConfigFiles } from '@/lib/a2ui/config-inspector';
 import { threeWayMergeDraftState } from '@/lib/a2ui/draft-sync';
 import { upsertProductionSurface } from '@/lib/a2ui/surface-store';
 import {
@@ -332,7 +332,10 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
     // 4. settings_json / claude_json diagnostics: bypassPermissions + Bash(*) + allow/deny overlap
     const settingsDiags = brokenResult.diagnostics.filter((d) => d.fileId === 'settings_json');
     expect(settingsDiags.some((d) => d.code === 'SETTINGS_DANGEROUS_WILDCARD_ALLOW')).toBe(true);
-    expect(settingsDiags.some((d) => d.code === 'SETTINGS_UNGUARDED_BYPASS_MODE')).toBe(true);
+    const projectBypassDiag = settingsDiags.find((d) => d.code === 'SETTINGS_UNGUARDED_BYPASS_MODE');
+    expect(projectBypassDiag).toBeDefined();
+    expect(projectBypassDiag!.severity).toBe('error');
+    expect(projectBypassDiag!.message).toMatch(/project and local settings ignore/i);
     expect(settingsDiags.some((d) => d.code === 'SETTINGS_ALLOW_DENY_OVERLAP')).toBe(true);
 
     // 5. hooks_json diagnostics: invalid lifecycle event, invalid matcher regex, missing command, non-deterministic PreToolUse
@@ -1410,5 +1413,233 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
       })
     );
     expect(hugeFileRes.status).toBe(400);
+  });
+
+  it('distinguishes project/local vs user settings for bypassPermissions (#103 Row 6) and hardens glob/hook/nullable validation rules (#107 Findings 2 & 5)', () => {
+    // 1. #103 Row 6: project/local settings ignore bypassPermissions; user settings actively disable gates
+    const bypassCases = validateConfigFiles({
+      files: [
+        {
+          fileId: 'proj_settings',
+          path: '.claude/settings.json',
+          format: 'settings_json',
+          content: JSON.stringify({ permissions: { defaultMode: 'bypassPermissions' } }),
+        },
+        {
+          fileId: 'local_settings',
+          path: '.claude/settings.local.json',
+          format: 'settings_json',
+          content: JSON.stringify({ permissions: { defaultMode: 'bypassPermissions' } }),
+        },
+        {
+          fileId: 'user_settings',
+          path: '~/.claude/settings.json',
+          format: 'settings_json',
+          content: JSON.stringify({ permissions: { defaultMode: 'bypassPermissions' } }),
+        },
+      ],
+    });
+    const projDiag = bypassCases.diagnostics.find(
+      (d) => d.fileId === 'proj_settings' && d.code === 'SETTINGS_UNGUARDED_BYPASS_MODE'
+    );
+    const localDiag = bypassCases.diagnostics.find(
+      (d) => d.fileId === 'local_settings' && d.code === 'SETTINGS_UNGUARDED_BYPASS_MODE'
+    );
+    const userDiag = bypassCases.diagnostics.find(
+      (d) => d.fileId === 'user_settings' && d.code === 'SETTINGS_UNGUARDED_BYPASS_MODE'
+    );
+    expect(projDiag?.severity).toBe('error');
+    expect(projDiag?.message).toMatch(/project and local settings ignore/i);
+    expect(localDiag?.severity).toBe('error');
+    expect(localDiag?.message).toMatch(/project and local settings ignore/i);
+    expect(userDiag?.severity).toBe('error');
+    expect(userDiag?.message).toMatch(/disables interactive permission gates/i);
+    expect(userDiag?.message).not.toMatch(/project and local settings ignore/i);
+
+    // 2. #107 Finding 2: bounded brace expansion and collapsed consecutive **/ segments
+    const deepNestedBraces = `${'{'.repeat(4000)}a${'}'.repeat(4000)}`;
+    const manySequentialBraces = '{}'.repeat(4000);
+    expect(() => matchConfigGlob(deepNestedBraces, 'a')).not.toThrow();
+    expect(matchConfigGlob(deepNestedBraces, 'a')).toBe(false);
+    expect(() => matchConfigGlob(manySequentialBraces, 'a')).not.toThrow();
+    expect(matchConfigGlob(manySequentialBraces, 'a')).toBe(false);
+    expect(matchConfigGlob('src/{app,{lib,utils}}/*.ts', 'src/lib/index.ts')).toBe(true);
+
+    const repeatedDoubleStar = `${'**/'.repeat(30)}*.sql`;
+    expect(matchConfigGlob(repeatedDoubleStar, 'db/migrations/001.sql')).toBe(true);
+    expect(
+      matchConfigGlob(repeatedDoubleStar, 'a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/p/q/r/s/t/x.ts')
+    ).toBe(false);
+
+    // 3. #107 Findings 2 & 5: hook_exists rejects ReDoS matchers and allows split PreToolUse entries
+    const hookRule = [
+      {
+        id: 'guard_edit_and_write',
+        type: 'hook_exists' as const,
+        file_id: 'settings',
+        event: 'PreToolUse',
+        matcher_must_match: ['Edit', 'Write'],
+        matcher_must_reject: ['Read'],
+        require_command: true,
+        disallow_echo_only: true,
+        message: 'Configure PreToolUse command hook(s) covering Edit and Write without matching Read.',
+      },
+    ];
+
+    const splitValid = validateConfigFiles({
+      files: [
+        {
+          fileId: 'settings',
+          path: '.claude/settings.json',
+          format: 'settings_json',
+          content: JSON.stringify({
+            hooks: {
+              PreToolUse: [
+                {
+                  matcher: '^Edit$',
+                  hooks: [{ type: 'command', command: 'node scripts/guard-edit.mjs' }],
+                },
+                {
+                  matcher: '^Write$',
+                  hooks: [{ type: 'command', command: 'node scripts/guard-write.mjs' }],
+                },
+              ],
+            },
+          }),
+        },
+      ],
+      validationRules: hookRule,
+    });
+    expect(splitValid.valid).toBe(true);
+
+    const splitOneRejectedTool = validateConfigFiles({
+      files: [
+        {
+          fileId: 'settings',
+          path: '.claude/settings.json',
+          format: 'settings_json',
+          content: JSON.stringify({
+            hooks: {
+              PreToolUse: [
+                {
+                  matcher: '^Edit$',
+                  hooks: [{ type: 'command', command: 'node scripts/guard-edit.mjs' }],
+                },
+                {
+                  matcher: '^(Write|Read)$',
+                  hooks: [{ type: 'command', command: 'node scripts/guard-write.mjs' }],
+                },
+              ],
+            },
+          }),
+        },
+      ],
+      validationRules: hookRule,
+    });
+    expect(splitOneRejectedTool.valid).toBe(false);
+    expect(splitOneRejectedTool.diagnostics.some((d) => d.code === 'CONFIG_RULE_HOOK_EXISTS')).toBe(
+      true
+    );
+
+    const redosMatcher = validateConfigFiles({
+      files: [
+        {
+          fileId: 'settings',
+          path: '.claude/settings.json',
+          format: 'settings_json',
+          content: JSON.stringify({
+            hooks: {
+              PreToolUse: [
+                {
+                  matcher: '([^x]+)+$',
+                  hooks: [{ type: 'command', command: 'node scripts/guard.mjs' }],
+                },
+              ],
+            },
+          }),
+        },
+      ],
+      validationRules: [
+        {
+          id: 'credit_guard',
+          type: 'hook_exists',
+          file_id: 'settings',
+          event: 'PreToolUse',
+          matcher_must_match: ['mcp__billing__issue_account_credit'],
+          matcher_must_reject: ['Read'],
+          require_command: true,
+          disallow_echo_only: true,
+          message: 'Use a safe scoped PreToolUse matcher.',
+        },
+      ],
+    });
+    expect(redosMatcher.valid).toBe(false);
+    expect(redosMatcher.diagnostics.some((d) => d.code === 'CONFIG_RULE_HOOK_EXISTS')).toBe(true);
+
+    // 4. #107 Finding 7: isNullableSchemaNode accepts { enum } branches in anyOf/oneOf and nullable enum
+    const nullableRule = [
+      {
+        id: 'nullable_cadence',
+        type: 'value_present' as const,
+        file_id: 'schema',
+        path: 'input_schema.properties.billing_cadence',
+        nullable: true,
+        message: 'Make billing_cadence nullable.',
+      },
+    ];
+
+    const anyOfEnumNullable = validateConfigFiles({
+      files: [
+        {
+          fileId: 'schema',
+          path: 'tools/contract.schema.json',
+          format: 'tool_schema_json',
+          content: JSON.stringify({
+            name: 'extract_vendor_contract',
+            description:
+              'Extracts vendor contract terms and reports null when billing cadence is omitted.',
+            input_schema: {
+              type: 'object',
+              properties: {
+                billing_cadence: {
+                  anyOf: [{ enum: ['monthly', 'quarterly', 'annual'] }, { type: 'null' }],
+                  description: 'Contracted billing cadence or null if omitted.',
+                },
+              },
+              required: ['billing_cadence'],
+            },
+          }),
+        },
+      ],
+      validationRules: nullableRule,
+    });
+    expect(anyOfEnumNullable.valid).toBe(true);
+
+    const anyOfEmptyEnumInvalid = validateConfigFiles({
+      files: [
+        {
+          fileId: 'schema',
+          path: 'tools/contract.schema.json',
+          format: 'tool_schema_json',
+          content: JSON.stringify({
+            name: 'extract_vendor_contract',
+            description:
+              'Extracts vendor contract terms and reports null when billing cadence is omitted.',
+            input_schema: {
+              type: 'object',
+              properties: {
+                billing_cadence: {
+                  anyOf: [{ enum: [] }, { type: 'null' }],
+                  description: 'Contracted billing cadence or null if omitted.',
+                },
+              },
+              required: ['billing_cadence'],
+            },
+          }),
+        },
+      ],
+      validationRules: nullableRule,
+    });
+    expect(anyOfEmptyEnumInvalid.valid).toBe(false);
   });
 });
