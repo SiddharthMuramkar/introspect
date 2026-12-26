@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l1_quiz_2
 lesson_id: topic-3-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Local @import Rules"
+title: "Quiz 2: What @imports Actually Change"
 check_id: chk_d3_t1_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_at_import_modularity
@@ -12,31 +12,42 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Confirms that @import works only with local file paths (relative to the importing file) and
-  never resolves remote HTTP/HTTPS URLs.
+  Confirms that @import directives tidy and modularize a long CLAUDE.md for humans but expand at
+  load time alongside the importing file, so they do not shrink startup context.
 prompt_markdown: >-
-  Your team moves its checkout style guide onto an internal wiki and writes
-  `@https://wiki.shop.example/checkout.md` in root `CLAUDE.md`. Why won't Claude read it?
+  A team splits a 350-line root `CLAUDE.md` into four local guides under `docs/` and references
+  all four from root `CLAUDE.md` with `@docs/...` lines. They expected new sessions to start with
+  less instruction text loaded, yet startup context stays the same size. Why?
 options:
-  - option_id: opt_t4x7q9n2
-    label: "Root `CLAUDE.md` can only import files from `~/.claude/`, never from docs"
-  - option_id: opt_w6m3b8k5
-    label: "`@` imports require double quotes around the web address to load"
   - option_id: opt_v2p9r5c8
-    label: "`@` imports only read local files on disk, never remote web URLs"
+    label: "Imported files load eagerly into startup context with root `CLAUDE.md`, organizing prose without reducing load"
+  - option_id: opt_t4x7q9n2
+    label: "Claude Code caches the older root `CLAUDE.md` across sessions, so split files take effect after running `/memory`"
+  - option_id: opt_w6m3b8k5
+    label: "Relative paths under `docs/` exceed the import depth limit, so Claude keeps loading a fallback copy of the file"
   - option_id: opt_d7h4j6f3
-    label: "Only `CLAUDE.local.md` supports `@` imports; root `CLAUDE.md` ignores them"
+    label: "Files inside `docs/` load automatically at launch, while `@` imports in other folders stay unloaded on disk"
 server_only:
   correct_option_ids:
     - opt_v2p9r5c8
   per_option_rationales:
-    opt_t4x7q9n2: "Root `CLAUDE.md` freely imports local project files such as `@docs/testing-workflow.md`, not just files under `~/.claude/`."
-    opt_w6m3b8k5: "Wrapping an import path in quotes doesn't enable web fetching—remote URLs are unsupported either way."
-    opt_v2p9r5c8: "`@` imports expand local files relative to the file containing the import; remote `https://` URLs are never fetched."
-    opt_d7h4j6f3: "Root `CLAUDE.md` supports local `@` imports directly, up to four hops deep."
+    opt_v2p9r5c8: >
+      `@` imports resolve local files (relative to the importing file, up to four hops deep, never
+      remote web URLs) and expand them directly into context alongside root `CLAUDE.md` at launch.
+      They organize long instructions for humans without reducing what loads at startup.
+    opt_t4x7q9n2: >
+      Each Claude Code session starts with a fresh context window rather than caching an old
+      `CLAUDE.md`, and `/memory` inspects loaded files rather than clearing a cache.
+    opt_w6m3b8k5: >
+      Importing `@docs/...` from root `CLAUDE.md` is one hop deep—well within the four-hop limit—and
+      Claude Code does not keep a hidden fallback copy of an older file.
+    opt_d7h4j6f3: >
+      The `docs/` folder has no special preloading rule; any local `@` import referenced from root
+      `CLAUDE.md` expands at launch regardless of which project subfolder holds it.
   explanation_summary: >
-    `@` imports in `CLAUDE.md` only resolve local files on disk (for example `@docs/checkout.md`),
-    never remote web URLs.
+    Local `@` imports expand into context alongside the `CLAUDE.md` that references them, so they
+    tidy long guides for teammates without shrinking startup load. To load instructions only when
+    needed, place them in subfolder `CLAUDE.md` files (or path-scoped rules covered next).
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

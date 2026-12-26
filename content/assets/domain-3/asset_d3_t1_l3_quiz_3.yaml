@@ -1,9 +1,9 @@
 asset_id: asset_d3_t1_l3_quiz_3
 lesson_id: topic-3-1-lesson-3
 widget_kind: concept_check
-title: "Quiz 3: Why Exit Code 1 Didn't Block"
+title: "Quiz 3: Debug a PreToolUse hook script"
 check_id: chk_d3_t1_l3_quiz_3
-check_kind: single_choice
+check_kind: spot_the_bug
 covers_beat_id: beat_4_command_hooks_exit_2
 task_statement_ids:
   - "3.1"
@@ -15,33 +15,43 @@ source_refs:
     ref_value: "claude-code/hooks-guide"
     scope_constraint: standard
 tutor_notes: >
-  Reinforces PreToolUse command hook exit codes: exit 2 + stderr blocks the tool call, whereas
-  exit 1 is treated as a non-blocking hook error.
+  Reinforces reading a five-line PreToolUse command hook script and distinguishing exit code 2
+  plus stderr blocking from exit code 1 (non-blocking hook error), using a fresh Redis FLUSHALL
+  case distinct from Step 4.
 prompt_markdown: >-
-  You write a `PreToolUse` shell hook to stop Claude from running `DROP TABLE`. Your script prints
-  `"Blocked: DROP TABLE is forbidden"` to stderr and exits with code `1`, yet the Bash command
-  still runs. Why?
+  A team registers the TypeScript `PreToolUse` command hook above on `Bash` in
+  `.claude/settings.json` to stop Claude from running `redis-cli flushall`. The hook triggers and
+  prints the message, yet `redis-cli flushall` still executes. What defect in the script lets the
+  command through?
+code_language: typescript
+code_snippet: |
+  import { readFileSync } from "node:fs";
+  const payload = JSON.parse(readFileSync(0, "utf8"));
+  if (!/flushall/i.test(payload.tool_input?.command ?? "")) process.exit(0);
+  process.stderr.write("Blocked: FLUSHALL clears production cache\n");
+  process.exit(1);
 options:
-  - option_id: opt_c9v4h2m7
-    label: "Exit code `1` is a non-blocking hook error; exit with code `2` to block via stderr (or exit `0` with JSON deny)"
-  - option_id: opt_w2p6t8k3
-    label: "`PreToolUse` hooks can only run after `Bash` finishes, never before"
   - option_id: opt_n6x9r3f5
-    label: "The script printed to stderr instead of stdout, which disables blocking"
+    label: "Line 4 writes to `stderr`, so Claude Code misses the block message expected on `stdout`"
+  - option_id: opt_w2p6t8k3
+    label: "Line 3 calls `process.exit(0)` early, so Claude Code approves matching commands before line 5"
+  - option_id: opt_c9v4h2m7
+    label: "Line 5 returns exit code `1`, which counts as a non-blocking error instead of exit `2` blocking"
   - option_id: opt_d4j8b5q2
-    label: "Command hooks must exit with code `0` and plain text on stderr to block"
+    label: "Line 2 reads JSON from `stdin` (`0`), so the script receives empty input on `Bash` hooks"
 server_only:
   correct_option_ids:
     - opt_c9v4h2m7
   per_option_rationales:
-    opt_c9v4h2m7: "In a `PreToolUse` command hook, exit code `2` blocks the call and passes stderr back to Claude; other non-zero codes like `1` are treated as non-blocking errors so normal permission checks proceed."
-    opt_w2p6t8k3: "`PreToolUse` fires before tool execution specifically so it can inspect and block calls."
-    opt_n6x9r3f5: "Stderr is the right stream for the block message—the bug is exiting `1` instead of `2`."
-    opt_d4j8b5q2: "Exit code `0` reports no objection unless stdout prints structured JSON with `hookSpecificOutput.permissionDecision: \"deny\"`; plain stderr on exit `0` does not block."
+    opt_n6x9r3f5: "`stderr` is the right stream—when a `PreToolUse` hook exits with code `2`, Claude Code feeds `stderr` back to Claude as the denial reason."
+    opt_w2p6t8k3: "Line 3 negates the regex match with `!`, so `process.exit(0)` runs only when `flushall` is absent; matching commands continue to lines 4 and 5."
+    opt_c9v4h2m7: "A common bug is exiting `1`—in a `PreToolUse` command hook, non-zero codes other than `2` count as non-blocking hook errors, so normal checks continue. Return exit code `2` with `stderr` (or exit `0` with JSON `hookSpecificOutput.permissionDecision: \"deny\"`) to block."
+    opt_d4j8b5q2: "Claude Code pipes the tool call payload as JSON into standard input (`stdin`, file descriptor `0`) before `Bash` runs, so line 2 reads `tool_input.command` cleanly."
   explanation_summary: >
-    To block a tool call from a `PreToolUse` command hook, write the reason to stderr and exit with
-    code `2` (or exit `0` with structured JSON setting `hookSpecificOutput.permissionDecision` to
-    `"deny"`). By default, exit code `1` is a non-blocking hook error.
+    To block a tool call from a `PreToolUse` command hook before execution, write the reason to
+    `stderr` and return exit code `2` (or exit `0` with structured JSON setting
+    `hookSpecificOutput.permissionDecision` to `"deny"`). By default, exit code `1` is a
+    non-blocking hook error.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/hooks"

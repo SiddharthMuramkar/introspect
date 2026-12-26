@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l2_quiz_3
 lesson_id: topic-3-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Recovering After Repeated Failed Fixes"
+title: "Quiz 3: A File That Didn't Roll Back"
 check_id: chk_d3_t3_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_early_course_correction
@@ -12,31 +12,34 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Checks that after two failed fixes on the same issue, running /clear (or /rewind) and starting
-  fresh with one specific prompt beats piling a third patch onto polluted history.
+  Checks the limit of /rewind: checkpoints track edits made with Claude's file tools, not files
+  changed by Bash commands, so git is still needed.
 prompt_markdown: >-
-  You've corrected Claude twice on the same booking-overlap bug and the code is still wrong, with
-  two failed diffs sitting in the conversation. What usually works best next?
+  Two fixes for a booking-overlap bug have failed, so you run `/rewind` and restore both the
+  code and the conversation. `git status` still lists `seed.sql` as changed. Claude never
+  edited that file directly; it only ran a `sed -i` command on it in Bash. What do you do?
 options:
-  - option_id: opt_t9c2m6x4
-    label: "Run `/clear` (or `/rewind` first) and send one fresh prompt folding in what you learned"
   - option_id: opt_n3p8w5v7
-    label: "Send a third and fourth correction in the same thread telling Claude to try harder"
+    label: "Run `/rewind` a second time, since each run covers one turn and `seed.sql` was changed in an earlier turn"
   - option_id: opt_b5r7k2j8
-    label: "Let Claude keep editing unchecked for ten more turns until it guesses the right rule"
+    label: "Run `/clear` straight away, since the file goes back to its old content once the conversation is emptied"
+  - option_id: opt_t9c2m6x4
+    label: "Restore `seed.sql` from git, since `/rewind` covers only files that Claude changed with its own file tools"
   - option_id: opt_d6h4q9f3
-    label: "Remove the failing overlap tests so the rest of the suite turns green"
+    label: "Ask Claude to fix the bug first, since `/rewind` skips a changed file until the tests for it are passing"
 server_only:
   correct_option_ids:
     - opt_t9c2m6x4
   per_option_rationales:
-    opt_t9c2m6x4: "After two failed corrections, clearing polluted attempts and starting with one sharp prompt removes the wrong assumptions Claude keeps re-reading."
-    opt_n3p8w5v7: "Adding a third patch onto a thread full of failed diffs anchors Claude to the same broken approach."
-    opt_b5r7k2j8: "Letting a drifted session spin compounds bad edits and clutter instead of fixing the underlying misunderstanding."
-    opt_d6h4q9f3: "Removing failing tests hides the bug instead of solving it."
+    opt_n3p8w5v7: "You can rewind to any earlier prompt in one go, but the checkpoints still hold nothing for a file changed by a Bash command."
+    opt_b5r7k2j8: "`/clear` empties the conversation and never touches files. It is still a good next step after two failed fixes, once `seed.sql` is restored."
+    opt_t9c2m6x4: "Checkpoints track edits made with Claude's file tools, not changes made by Bash commands. Git tracks both, which is why commits still matter. Then run `/clear` and send one fresh prompt with concrete overlap tests."
+    opt_d6h4q9f3: "`/rewind` doesn't look at test results. A third patch on top of two failed ones is also the habit to avoid."
   explanation_summary: >
-    Press `Esc` early when Claude drifts, use `/rewind` to roll back bad edits, and after two
-    failed corrections run `/clear` and start fresh with one clear prompt.
+    Press `Esc` early when Claude drifts, and use `/rewind` to roll back its file edits, the
+    conversation, or both. Use git for anything a Bash command changed. After two failed fixes
+    on one bug, run `/clear` and start again with one specific prompt that includes test cases
+    and what you learned.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/best-practices"

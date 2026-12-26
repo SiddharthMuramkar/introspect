@@ -12,32 +12,35 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Verifies why unclosed brackets in .claude/rules/ paths: match nothing and how to write clean
-  quoted YAML lists of relative globs under paths: (not globs: or "**/*").
+  Verifies why unclosed brackets in .claude/rules/ paths: match nothing, why * stays in one
+  folder while ** crosses nested folders, and how to write clean quoted YAML lists under paths:
+  (not globs: or "**/*").
 prompt_markdown: >-
-  In `.claude/rules/ledger-migrations.md`, the header reads `paths: "/db/migrations/[unclosed/*.sql"`.
-  Which replacement makes the rule load only for SQL migration files?
+  Harborline Freight's `.claude/rules/customs-schemas.md` starts with
+  `paths: "/schemas/customs/{eu,us/*.json"`, yet the rule does not load for nested files like
+  `schemas/customs/eu/tariff.json`. Which frontmatter change scopes it cleanly to every JSON file
+  under `schemas/customs/`?
 options:
   - option_id: opt_v3k8p6m2
-    label: "Keep the single string but remove the quotes around it"
+    label: "Remove the brace and use `paths: [\"schemas/customs/*.json\"]` so one star scans nested folders"
   - option_id: opt_x7r2c9t4
-    label: "Replace `paths:` with `globs: [\"**/*\"]` so every SQL file matches"
+    label: "Rename the key to `globs:` and list `- \"schemas/customs/**/*.json\"` to enable recursive matching"
   - option_id: opt_n5w4j8b6
-    label: "Use a YAML list of relative globs: `paths:` followed by `- \"db/migrations/**/*.sql\"`"
+    label: "Replace the header with `paths:` and `- \"schemas/customs/**/*.json\"` using quoted relative syntax"
   - option_id: opt_h9f6d3q2
-    label: "Move the leading slash to the end: `paths: \"db/migrations/*.sql/\"`"
+    label: "Broaden the filter to `paths: [\"**/*\"]` so nested regional JSON schemas load without syntax errors"
 server_only:
   correct_option_ids:
     - opt_n5w4j8b6
   per_option_rationales:
-    opt_v3k8p6m2: "Removing quotes still leaves the unclosed `[` bracket (which matches no files) and drops quotes that protect glob characters in YAML."
-    opt_x7r2c9t4: "`globs:` isn't read by Claude Code, and `\"**/*\"` would match every file in the repo instead of only migrations."
-    opt_n5w4j8b6: "A YAML list under `paths:` with quoted, forward-slash relative globs and balanced syntax matches migrations cleanly."
-    opt_h9f6d3q2: "A trailing slash treats the path like a folder instead of matching `.sql` files, and still omits nested subfolders."
+    opt_v3k8p6m2: "A single `*` stays inside one folder (`schemas/customs/`), so it misses deeper files like `schemas/customs/eu/tariff.json`."
+    opt_x7r2c9t4: "Claude Code ignores `globs:` in `.claude/rules/` frontmatter, so the rule would load unconditionally instead of scoping to customs schemas."
+    opt_n5w4j8b6: "A quoted YAML list under `paths:` using balanced forward-slash relative syntax and `**` matches JSON files at any depth under `schemas/customs/`."
+    opt_h9f6d3q2: "A catch-all `\"**/*\"` loads customs schema rules on every unrelated docs or UI edit instead of scoping them to `schemas/customs/`."
   explanation_summary: >
-    Write `paths:` in `.claude/rules/*.md` as a clean YAML list of quoted relative globs with
-    balanced brackets (such as `- "db/migrations/**/*.sql"`), and avoid catch-all `"**/*"` or
-    ignored `globs:` keys.
+    Unclosed brackets or braces are invalid glob syntax that matches nothing, and a leading `/`
+    anchors only to the base folder. Write `paths:` in `.claude/rules/*.md` as a quoted YAML list
+    of forward-slash relative globs using `**` for nested folders (never `globs:` or `\"**/*\"`).
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

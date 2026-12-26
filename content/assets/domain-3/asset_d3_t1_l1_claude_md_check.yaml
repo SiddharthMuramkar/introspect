@@ -4,6 +4,7 @@ widget_kind: concept_check
 title: "Quick check: CLAUDE.md Scope Placement"
 check_id: chk_d3_t1_l1_hierarchy
 check_kind: single_choice
+covers_beat_id: beat_1_memory_scopes
 task_statement_ids:
   - "3.1"
 source_refs:
@@ -11,46 +12,44 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Verifies that the learner separates shared repository instructions from gitignored personal
-  project-specific preferences and user-wide defaults across the CLAUDE.md hierarchy.
+  Verifies that the learner separates personal defaults used across all repositories
+  (~/.claude/CLAUDE.md) from team-shared project conventions committed to git
+  (./CLAUDE.md or ./.claude/CLAUDE.md) and gitignored per-repo local notes (./CLAUDE.local.md).
 prompt_markdown: >
-  A developer on the HeliosPay monorepo wants two behaviors: (1) every teammate should share the
-  repository's `pnpm check:ledger` verification command and shared architecture notes, while
-  (2) only this developer's workstation should target a personal local sandbox port (`18443`)
-  without polluting git history. Where should each set of instructions live?
+  An engineer at an audio-streaming company works across five repositories. They want two setups:
+  (1) Claude should explain shell commands in plain English across every repository on their
+  laptop, and (2) teammates who clone the `podcast-feed` repository should inherit the team's RSS
+  schema conventions. Where should each set of instructions live?
 options:
-  - option_id: opt_7xqncqx2
-    label: "Commit shared commands in ./CLAUDE.md and put the sandbox port in gitignored ./CLAUDE.local.md"
-    detail: "Shares team standards via version control while isolating personal per-repo preferences."
-  - option_id: opt_v83299wy
-    label: "Place both shared commands and the local sandbox port in ~/.claude/CLAUDE.md"
-    detail: "Centralizes every HeliosPay instruction inside the developer's home directory."
   - option_id: opt_pxq2m6sw
-    label: "Commit both sets of notes in ./CLAUDE.md and add a comment asking teammates to ignore port 18443"
-    detail: "Keeps a single checked-in memory file with manual opt-out prose."
+    label: "Save the reply style in `./CLAUDE.local.md` and commit the RSS rules in `./CLAUDE.md`"
+  - option_id: opt_7xqncqx2
+    label: "Save the reply style in `~/.claude/CLAUDE.md` and commit the RSS rules in `./.claude/CLAUDE.md`"
   - option_id: opt_gdwfh7br
-    label: "Place shared team commands in gitignored ./CLAUDE.local.md and store the local sandbox port in ~/.claude/CLAUDE.md"
-    detail: "Stores team commands in the gitignored local file and places the sandbox port in user scope."
+    label: "Save the RSS rules in gitignored `./CLAUDE.local.md` and commit the reply style in `./CLAUDE.md`"
+  - option_id: opt_v83299wy
+    label: "Save both the reply style and the RSS rules inside `~/.claude/CLAUDE.md` across your repositories"
 server_only:
   correct_option_ids:
     - opt_7xqncqx2
   per_option_rationales:
-    opt_7xqncqx2: >
-      Repository ./CLAUDE.md is version-controlled for the whole team, whereas ./CLAUDE.local.md is
-      gitignored and scopes personal repository-specific preferences cleanly.
-    opt_v83299wy: >
-      ~/.claude/CLAUDE.md applies only to one developer's machine across all repos, so teammates
-      never receive the HeliosPay commands and unrelated repositories inherit HeliosPay details.
     opt_pxq2m6sw: >
-      Putting personal workstation settings in checked-in ./CLAUDE.md pollutes team context and
-      risks Claude targeting the wrong port on teammates' machines.
+      `./CLAUDE.local.md` applies to a single repository, so the engineer's explanation habit
+      would not follow them into the other four repositories on their laptop.
+    opt_7xqncqx2: >
+      `~/.claude/CLAUDE.md` carries personal defaults across every repo on your machine, while
+      `./.claude/CLAUDE.md` (like `./CLAUDE.md`) is committed to git so teammates share the RSS
+      schema conventions.
     opt_gdwfh7br: >
-      ./CLAUDE.local.md is intentionally gitignored for personal per-repository notes, so teammates
-      never receive team standards stored there, while ~/.claude/CLAUDE.md applies the HeliosPay
-      sandbox port across every unrelated repo on the machine.
+      This swaps the sharing boundaries: gitignored `./CLAUDE.local.md` never reaches teammates,
+      while committing a personal reply habit into `./CLAUDE.md` forces it on other contributors.
+    opt_v83299wy: >
+      Saving team conventions in `~/.claude/CLAUDE.md` is a common mistake: that file stays on
+      your laptop, so teammates never receive the RSS rules and unrelated repos inherit them.
   explanation_summary: >
-    Match each instruction to its sharing boundary: commit team conventions in ./CLAUDE.md and
-    isolate personal per-repository preferences in gitignored ./CLAUDE.local.md.
+    Put personal habits meant for all repositories in `~/.claude/CLAUDE.md`, commit team-shared
+    project conventions in `./CLAUDE.md` or `./.claude/CLAUDE.md`, and reserve gitignored
+    `./CLAUDE.local.md` for private notes scoped to one repository.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

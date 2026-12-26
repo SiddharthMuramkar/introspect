@@ -1,43 +1,61 @@
 asset_id: asset_d3_t4_l2_quiz_2
 lesson_id: topic-3-4-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Cutting Noisy Automated PR Comments"
+title: "Quiz 2: Turning Important Findings Into a Merge Gate"
 check_id: chk_d3_t4_l2_quiz_2
 check_kind: single_choice
-covers_beat_id: beat_3_false_positive_guardrails
+covers_beat_id: beat_2_severity_and_scope_boundaries
 task_statement_ids:
   - "3.6"
 source_refs:
   - ref_type: doc_slug
     ref_value: "claude-code/code-review-customize"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
 tutor_notes: >
-  Tests how to make automated code review high-signal: skip generated files/lockfiles, exclude
-  formatting/lint checks already handled by CI, and require concrete code evidence.
+  Verifies how Important findings become a merge-blocking count: managed Code Review posts a neutral
+  check run by itself, so CI must gate merges on the Important count (`normal` in Code Review's
+  check-run summary or a typed blocking count from headless `claude -p --output-format json --json-schema`)
+  while keeping Nit comments advisory.
 prompt_markdown: >-
-  Engineers have started ignoring automated PR reviews because most comments complain about
-  spacing, import order, and generated `pnpm-lock.yaml` diffs. What fixes the noise in `REVIEW.md`?
+  Redwood Payroll defines clear `Important` and `Nit` tiers in root `REVIEW.md` and turns on
+  managed Code Review for GitHub pull requests. Even when Code Review flags two `Important`
+  permission bugs, GitHub still shows a green merge button. How should the team block merges on
+  `Important` bugs while letting `Nit` comments stay advisory?
 options:
   - option_id: opt_v5r2n8m4
-    label: "Remove ESLint and Prettier from CI so Claude handles formatting and bugs in one place"
+    label: "Add a line in `REVIEW.md` instructing Code Review to mark the check run failed, instead of finishing neutral on bugs"
   - option_id: opt_k3p9t6c7
-    label: "Tell Claude to flag every possible issue across all files so nothing slips through"
-  - option_id: opt_w7x4b2j9
-    label: "Skip generated files and lockfiles, exclude style checks CI linters already enforce, and require concrete evidence"
+    label: "Set the nit cap in `REVIEW.md` to zero, so any remaining comment triggers Code Review to block the pull request"
   - option_id: opt_h6q8d3f5
-    label: "Move all review criteria out of `REVIEW.md` into each developer's personal `CLAUDE.local.md`"
+    label: "Add a CI step that adds up every severity count in the check run, and make that step fail when the total is above zero"
+  - option_id: opt_w7x4b2j9
+    label: "Add a CI step that reads the `normal` count from the check run, and make that step fail when the count is above zero"
 server_only:
   correct_option_ids:
     - opt_w7x4b2j9
   per_option_rationales:
-    opt_v5r2n8m4: "Linters and formatters catch spacing and formatting faster with zero false alarms; removing them makes PR noise worse."
-    opt_k3p9t6c7: "Asking Claude to flag every possible issue floods pull requests with minor nits and erodes team trust."
-    opt_w7x4b2j9: "Explicit skip lists, leaving style to CI linters, and requiring concrete `file:line` evidence keep reviews focused on real bugs."
-    opt_h6q8d3f5: "`CLAUDE.local.md` is personal and meant to be gitignored, so automated CI reviews never see it."
+    opt_v5r2n8m4: "`REVIEW.md` controls what gets flagged and at what severity, not GitHub check-run pass/fail status—managed Code Review finishes neutral by itself."
+    opt_k3p9t6c7: "Setting the nit cap to zero suppresses advisory readability notes without turning Code Review's neutral check run into a merge blocker."
+    opt_h6q8d3f5: "Failing CI on the combined Important and Nit count blocks merges on minor readability notes, defeating the split between must-fix and advisory feedback."
+    opt_w7x4b2j9: "Reading the Important count—via Code Review's `normal` summary key or a headless `claude -p` JSON schema field—lets CI fail merges strictly when Important findings exceed zero while keeping Nits advisory."
   explanation_summary: >
-    Keep `REVIEW.md` high-signal by skipping generated files and lockfiles, leaving formatting to
-    CI linters and formatters, and requiring concrete code evidence for reported bugs.
+    Managed Code Review finishes with a neutral check run and does not block merges by itself. To
+    turn `Important` findings into a merge gate while leaving `Nit` notes advisory, add a CI step
+    that reads the Important count (`normal` in Code Review's check-run summary or a typed JSON
+    schema field from headless `claude -p`) and fails only when that count exceeds zero.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/code-review-customize"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/headless"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/github-actions"
       scope_constraint: standard

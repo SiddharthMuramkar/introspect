@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l1_quiz_3
 lesson_id: topic-3-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Preventing Automatic Skill Runs"
+title: "Quiz 3: Keeping Similar Skill Descriptions Distinct"
 check_id: chk_d3_t2_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_allowed_tools_and_invocation
@@ -12,32 +12,34 @@ source_refs:
     ref_value: "claude-code/skills"
     scope_constraint: standard
 tutor_notes: >
-  Distinguishes disable-model-invocation: true (user-only manual invocation) from user-invocable:
-  false (model-only background knowledge).
+  Verifies that auto-invocable sibling skills avoid collisions through specific, non-overlapping
+  `description` fields stating exact tasks, target directories, and boundaries.
 prompt_markdown: >-
-  You author a `/deploy-prod` skill that tags and pushes production releases. Claude tried to run
-  it when a teammate merely asked how deploys work. Which frontmatter line stops Claude from
-  starting `/deploy-prod` on its own while still letting engineers run `/deploy-prod` manually?
+  Pinecrest Commerce has two auto-invocable project skills: `draft-receipt-email` for order
+  confirmations in `templates/email/` and `draft-outage-update` for status-page notices in
+  `content/status/`. Both `SKILL.md` files currently use `description: "Writes customer updates"`,
+  so Claude frequently loads the wrong skill. What fixes the collision cleanly?
 options:
   - option_id: opt_t6n3w8k2
-    label: "`user-invocable: false`"
-  - option_id: opt_r9m5x2p7
-    label: "`disable-model-invocation: true`"
+    label: "Use `description: \"Customer messages\"` on both and put the rules for choosing between them in each `SKILL.md` body"
   - option_id: opt_c4h8v6j3
-    label: "`context: fork`"
+    label: "Use `description: \"Drafts emails and alerts\"` on both and add `user-invocable: false` so Claude auto-routes them"
+  - option_id: opt_r9m5x2p7
+    label: "Use `\"Order receipts in templates/email/ (not outages)\"` and `\"Status notices in content/status/ (not receipts)\"`"
   - option_id: opt_q7b2f5d9
-    label: "`disallowed-tools: Read`"
+    label: "Keep `description: \"Writes customer updates\"` on both and add `context: fork` so subagents separate requests"
 server_only:
   correct_option_ids:
     - opt_r9m5x2p7
   per_option_rationales:
-    opt_t6n3w8k2: "`user-invocable: false` does the exact opposite: it blocks you from typing `/deploy-prod` while still letting Claude invoke it."
-    opt_r9m5x2p7: "`disable-model-invocation: true` prevents Claude from starting the skill automatically, so it runs only when you explicitly type `/deploy-prod`."
-    opt_c4h8v6j3: "`context: fork` isolates execution in a subagent, but Claude can still auto-trigger the skill unless you disable model invocation."
-    opt_q7b2f5d9: "`disallowed-tools: Read` blocks reading files inside the skill rather than controlling who can invoke it."
+    opt_t6n3w8k2: "Both descriptions stay vague and identical. Claude chooses a skill from its name and description before it loads the body, so rules inside the body arrive too late to help it choose."
+    opt_c4h8v6j3: "`\"Drafts emails and alerts\"` still overlaps across both skills, and `user-invocable: false` only hides skills from `/` autocomplete without disambiguating auto-selection."
+    opt_r9m5x2p7: "Because Claude matches requests against each skill's compact startup `description`, naming distinct tasks (`order receipts` vs. `status notices`), target folders, and explicit exclusions prevents collisions."
+    opt_q7b2f5d9: "`context: fork` isolates execution after a skill is chosen, so Claude still picks the wrong skill first when both descriptions overlap."
   explanation_summary: >
-    Set `disable-model-invocation: true` on skills with real-world side effects like deployments so
-    Claude never starts them on its own and only explicit `/skill-name` runs trigger them.
+    Give similar auto-invocable skills crisp, non-overlapping `description` lines naming exact
+    tasks, target folders or file types, and clear boundaries so Claude matches the right skill
+    from startup metadata.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"

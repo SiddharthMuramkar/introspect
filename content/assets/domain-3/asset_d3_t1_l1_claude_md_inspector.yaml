@@ -1,8 +1,8 @@
 asset_id: asset_d3_t1_l1_claude_md_inspector
 lesson_id: topic-3-1-lesson-1
 widget_kind: config_inspector
-title: "Repair a Broken Monorepo CLAUDE.md"
-subtitle: "Fix invalid @import directives, contradictory commands, and unsafe advisory rules"
+title: "Inspect and Repair a Monorepo CLAUDE.md"
+subtitle: "Inspect CedarGrid's starter CLAUDE.md and verify your repairs with Check my work"
 config_format: markdown
 task_statement_ids:
   - "3.1"
@@ -14,11 +14,11 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  In Step 3, guide the learner to run validateConfig on the starter CLAUDE.md first and inspect the
-  line-level diagnostics (remote @import and contradictory pnpm test directives) without editing yet.
-  In Step 4, guide them through the full repair—replacing the remote @import, resolving the
-  contradictory pnpm test rules, replacing vague prose with concrete commands, and removing unsafe
-  bypass wording—until all errors and warnings clear.
+  In Step 3, have the learner find the lines that break the step's guidance (the remote @import
+  and the clashing test instructions) and repair them, WITHOUT naming the faults first. The
+  vague line and the unsafe bypass line stay flagged until Step 4. In Step 4, guide them through
+  the remaining lines while keeping a concrete test command and clear headings, without giving
+  exact lines to paste, until all errors and warnings clear.
 tabs:
   - id: root_claude_md
     label: "CLAUDE.md"
@@ -54,6 +54,9 @@ validation_rules:
   - id: claude_md_test_command_kept
     type: value_present
     file_id: root_claude_md
+    beat_ids:
+      - beat_3_at_import_modularity
+      - beat_4_actionable_vs_advisory
     contains_any_pattern:
       - '\bpnpm\b[^\n]*\btest\b'
       - '\bnpm\s+(?:run\s+)?test\b'
@@ -63,17 +66,25 @@ validation_rules:
   - id: claude_md_remote_import_gone
     type: value_absent
     file_id: root_claude_md
+    beat_ids:
+      - beat_3_at_import_modularity
+      - beat_4_actionable_vs_advisory
     pattern: '^\s*@https?://'
     message: "Remove the unsupported remote URL import directive."
   - id: claude_md_contradiction_gone
     type: value_absent
     file_id: root_claude_md
-    pattern: '\b(?:never|do not|don''t|skip)\b[^\n]{0,40}\b(?:run|use|all)?\s*(?:pnpm\s+)?tests?\b'
+    beat_ids:
+      - beat_3_at_import_modularity
+      - beat_4_actionable_vs_advisory
+    pattern: '(?:\b(?:never|do not|don''t|avoid)\s+(?:ever\s+)?(?:run(?:ning)?|execut(?:e|ing)|us(?:e|ing))\s+(?:the\s+|all\s+|any\s+)*`?(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b))|(?<!\b(?:do not|don''t|never|not|avoid|without)\s+(?:ever\s+)?)\bskip(?:ping)?\s+(?:running\s+)?(?:the\s+|all\s+|any\s+)*`?(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b)))'
     message: "Remove the conflicting instruction telling the agent not to run tests."
   - id: claude_md_unsafe_bypass_gone
     type: value_absent
     file_id: root_claude_md
-    pattern: '\bbypass\s+permission\s+checks\b'
+    beat_ids:
+      - beat_4_actionable_vs_advisory
+    pattern: '^(?:(?!\b(?:do not|don''t|never|avoid)\b)[^\n])*\bbypass\s+permission\s+checks\b'
     message: "Remove the unsafe directive telling the agent to bypass permission checks."
 reference_solution:
   root_claude_md: |

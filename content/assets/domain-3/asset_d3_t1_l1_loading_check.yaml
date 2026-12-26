@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l1_loading_check
 lesson_id: topic-3-1-lesson-1
 widget_kind: concept_check
-title: "Quick Check: Startup vs. Subfolder Loading"
+title: "Quick Check: Startup Loading and /memory"
 check_id: chk_d3_t1_l1_loading
 check_kind: single_choice
 covers_beat_id: beat_2_loading_and_specificity
@@ -12,33 +12,46 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Checks that the learner knows ancestor CLAUDE.md files load at session startup while nested
-  child directory CLAUDE.md files wait until Claude reads, writes, or edits a file inside them.
+  Checks that the learner understands both /memory (showing which instruction files loaded) and
+  the two-stage load model: ancestor and current-folder CLAUDE.md/CLAUDE.local.md files load at
+  launch, while nested child directory CLAUDE.md files wait until Claude reads, writes, or edits
+  a file inside them.
 prompt_markdown: >-
-  A warehouse repo has `warehouse/CLAUDE.md`, `warehouse/orders/CLAUDE.md`, and
-  `warehouse/orders/shipments/CLAUDE.md`. You start Claude Code inside `warehouse/orders/`.
-  Before Claude opens any file in `shipments/`, which files are loaded?
+  A teammate starts Claude Code inside `clinic/billing/` in a repository containing
+  `clinic/CLAUDE.md`, `clinic/billing/CLAUDE.local.md`, and `clinic/billing/claims/CLAUDE.md`.
+  Right after launch—before opening any files—they run `/memory` and see the first two files
+  loaded, while `clinic/billing/claims/CLAUDE.md` is absent. Why?
 options:
   - option_id: opt_m4k8p2w9
-    label: "All three files load right away so Claude sees every rule in the repo"
-  - option_id: opt_r7n3v6x2
-    label: "`warehouse/CLAUDE.md` and `warehouse/orders/CLAUDE.md` load at launch; `shipments/CLAUDE.md` waits"
-  - option_id: opt_b5t9c3j8
-    label: "Only `warehouse/orders/CLAUDE.md` loads, because parent folders are ignored"
+    label: "When a folder has `CLAUDE.local.md`, Claude pauses subfolder discovery to avoid duplicate notes loading"
   - option_id: opt_f2q6h8d4
-    label: "None of them load until you manually run `/memory` in the session"
+    label: "Running `/memory` checks parent files at launch, then waits for a manual refresh before adding subfolders"
+  - option_id: opt_r7n3v6x2
+    label: "Parent and `CLAUDE.local.md` files load at launch, while subfolders wait until Claude touches a file there"
+  - option_id: opt_b5t9c3j8
+    label: "Launching inside a nested folder skips deeper directories, so child `CLAUDE.md` files load from root instead"
 server_only:
   correct_option_ids:
     - opt_r7n3v6x2
   per_option_rationales:
-    opt_m4k8p2w9: "Subfolder files underneath your starting directory wait on disk until Claude reads, writes, or edits a file inside them."
-    opt_r7n3v6x2: "Claude Code loads your current folder and parent folders above it at startup, while child subfolders like `shipments/` load on demand when touched."
-    opt_b5t9c3j8: "Claude Code walks upward from your working directory and loads parent `CLAUDE.md` files first, then the current folder's file."
-    opt_f2q6h8d4: "Startup loading happens automatically when a session begins; `/memory` is for viewing or editing files, not activating them."
+    opt_m4k8p2w9: >
+      `CLAUDE.local.md` appends to its folder's `CLAUDE.md` and combines cleanly with ancestor and
+      child files; it never disables subfolder discovery.
+    opt_f2q6h8d4: >
+      Startup loading happens automatically without `/memory`; `/memory` inspects which files
+      loaded and opens them for editing rather than activating unloaded subfolders.
+    opt_r7n3v6x2: >
+      At launch, Claude Code loads ancestor `CLAUDE.md` files down to your working directory plus
+      each folder's `CLAUDE.local.md`. Expecting a child folder's notes on turn one is a common
+      mistake: `claims/CLAUDE.md` stays on disk until Claude reads, writes, or edits a file inside
+      `claims/`.
+    opt_b5t9c3j8: >
+      Nested subfolder discovery works regardless of which directory you launch from; child
+      `CLAUDE.md` files below your working directory simply load on demand when accessed.
   explanation_summary: >
-    At launch, Claude Code loads `CLAUDE.md` from your working directory and the parent folders
-    above it. Child subfolder `CLAUDE.md` files stay unloaded until Claude reads, writes, or edits
-    a file inside that subfolder.
+    `/memory` reflects what has loaded so far: ancestor and current-folder `CLAUDE.md` and
+    `CLAUDE.local.md` files load at launch, while child subfolder `CLAUDE.md` files stay unloaded
+    until Claude reads, writes, or edits a file inside that subfolder.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

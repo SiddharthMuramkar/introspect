@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l2_quiz_1
 lesson_id: topic-3-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Surfacing Hidden Design Gaps With the Interview Pattern"
+title: "Quiz 1: Starting Work in an Unfamiliar Service"
 check_id: chk_d3_t3_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_concrete_io_examples
@@ -19,33 +19,33 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Reinforces using the interview pattern in unfamiliar domains to have Claude ask clarifying
-  questions that surface cache invalidation strategies, failure modes, and boundaries before
-  writing implementation code.
+  questions that surface unsettled design rules, failure modes, and scope boundaries into a spec
+  before writing implementation code.
 prompt_markdown: >-
-  You need to add a caching layer to an unfamiliar order-fulfillment service, and you haven't
-  worked out cache invalidation strategies, stale-read failure modes, or out-of-scope boundaries
-  yet. Which first prompt best surfaces those considerations before implementation?
+  You need to add an automated account-deletion workflow to an unfamiliar customer-data service,
+  and your team hasn't settled grace-period cancellation rules, partial-cleanup failure behavior,
+  or audit-retention boundaries yet. Which first prompt works best?
 options:
   - option_id: opt_m5k9c3t7
-    label: "Tell Claude to \"build a fast cache layer and handle all invalidation edge cases cleanly\" right away"
-  - option_id: opt_w2n6r8p4
-    label: "Ask Claude to interview you on invalidation, failure modes, and scope to write a spec, then build from it"
+    label: "Give Claude a short summary of the deletion goal, ask it to code the workflow, and note any default choices in comments"
   - option_id: opt_b7x3v5j9
-    label: "Paste every unrelated file from the repository into the prompt so Claude guesses your preferred caching design"
+    label: "Have Claude inspect the customer-data modules first, infer grace-period and retention rules from nearby code, and start coding"
   - option_id: opt_q4d8f2h6
-    label: "Ask Claude to skip design questions and write twice as much code with extra comments explaining whatever defaults it picks"
+    label: "Supply two sample user records, ask Claude to build the deletion endpoints now, and defer failure-mode rules until review"
+  - option_id: opt_w2n6r8p4
+    label: "Have Claude interview you with clarifying questions until it can draft SPEC.md, then build from that spec in a fresh session"
 server_only:
   correct_option_ids:
     - opt_w2n6r8p4
   per_option_rationales:
-    opt_m5k9c3t7: "Vague prose still leaves cache invalidation rules and failure modes unspecified, forcing Claude to guess."
-    opt_w2n6r8p4: "The interview pattern lets Claude ask targeted questions that surface invalidation rules and failure modes before coding."
-    opt_b7x3v5j9: "Unrelated files add noise without deciding requirements that do not yet exist in the repository."
-    opt_q4d8f2h6: "More code and comments lock in unverified guesses instead of surfacing missing design choices upfront."
+    opt_m5k9c3t7: "A common mistake is coding from vague prose—comments explaining unverified defaults lock in wrong guesses instead of settling requirements upfront."
+    opt_b7x3v5j9: "Reading existing code cannot settle grace-period or retention rules that your team has not decided yet, leaving Claude to guess."
+    opt_q4d8f2h6: "Sample records clarify data shapes, but deferring unsettled failure modes and retention boundaries still pushes major design rework into code review."
+    opt_w2n6r8p4: "The interview pattern lets Claude ask targeted questions that surface grace-period rules, failure modes, and scope boundaries into a spec before coding."
   explanation_summary: >
     In unfamiliar domains where requirements aren't settled yet, use the interview pattern: have
-    Claude ask clarifying questions to surface cache invalidation, failure modes, and scope
-    boundaries into a spec before implementing.
+    Claude ask clarifying questions to surface design considerations, failure modes, and scope
+    boundaries into a spec (such as SPEC.md), then implement from that spec in a fresh session.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"

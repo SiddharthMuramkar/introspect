@@ -15,33 +15,34 @@ source_refs:
     ref_value: "claude-code/settings"
     scope_constraint: standard
 tutor_notes: >
-  Confirms that a made-up hook event name like PreToolRun or an empty command never blocks edits;
-  must use PreToolUse with an executable command script.
+  Confirms that an unknown hook event name or empty command never blocks tool execution;
+  pre-execution guards must register under PreToolUse in .claude/settings.json with an
+  executable script exiting 2 on violations.
 prompt_markdown: >-
-  In `.claude/settings.json`, someone registered a guard under `"hooks": { "PreToolRun": [...] }`
-  with `"matcher": "Edit|Write"` and `"command": ""`, but Claude still edits frozen migrations.
-  What fixes the hook?
+  Pinecrest Transit registered a `Bash` deploy guard in `.claude/settings.json` under
+  `"hooks": { "BeforeToolExec": [...] }` with `"matcher": "Bash"` and `"command": ""`.
+  Claude still runs `kubectl apply` unblocked. What fixes the guard?
 options:
-  - option_id: opt_m2j7t5x9
-    label: "Rename `PreToolRun` to `PreToolUse` and set `command` to the real guard script"
   - option_id: opt_k6p3v8r4
-    label: "Add `Bash(*)` to `permissions.allow` so the hook script has permission to execute"
+    label: "Keep `BeforeToolExec`, set `command` to `scripts/guard.sh`, and add `Bash(*)` to `permissions.allow` so it runs"
   - option_id: opt_b8n4w2c7
-    label: "Move the `PreToolRun` block into root `CLAUDE.md` under a `## Hooks` heading"
+    label: "Move the `BeforeToolExec` rule and `scripts/guard.sh` command into root `CLAUDE.md` so every run loads them"
   - option_id: opt_f5q9h3d6
-    label: "Leave `PreToolRun` as-is and change `matcher` to `*`"
+    label: "Rename `BeforeToolExec` to `PreToolUse`, set `command` to `scripts/guard.sh`, and exit `1` on deploy calls"
+  - option_id: opt_m2j7t5x9
+    label: "Rename `BeforeToolExec` to `PreToolUse` and set `command` to a guard script exiting `2` on deploy calls"
 server_only:
   correct_option_ids:
     - opt_m2j7t5x9
   per_option_rationales:
-    opt_m2j7t5x9: "`PreToolRun` isn't a valid lifecycle event and an empty command does nothing. Use `PreToolUse` with the actual guard script path."
-    opt_k6p3v8r4: "Granting `Bash(*)` weakens repo security and doesn't fix an invalid hook event name or missing command."
-    opt_b8n4w2c7: "Hooks are configured in JSON settings files, never inside Markdown `CLAUDE.md` files."
-    opt_f5q9h3d6: "Changing the matcher won't help while the event name is invalid and the command string is empty."
+    opt_k6p3v8r4: "Granting `Bash(*)` weakens repo security, and keeping the unknown `BeforeToolExec` event name means Claude Code still skips the hook with a settings warning."
+    opt_b8n4w2c7: "Command hooks are configured in JSON settings files such as `.claude/settings.json`, never inside Markdown `CLAUDE.md` files, and `BeforeToolExec` is not a valid hook event."
+    opt_f5q9h3d6: "Renaming to `PreToolUse` and supplying a real command fixes registration, but exiting `1` counts as a non-blocking hook error rather than blocking execution—use exit code `2`."
+    opt_m2j7t5x9: "Claude Code skips unknown event names like `BeforeToolExec` with a settings warning and ignores empty commands; registering a real exit-code-2 guard under `PreToolUse` blocks disallowed calls before they run."
   explanation_summary: >
-    Register pre-edit guards under the valid `PreToolUse` event in `.claude/settings.json` with a
-    real executable command script—Claude Code skips unknown event names like `PreToolRun` with a
-    settings warning, so the guard never runs.
+    Register pre-execution guards under the valid `PreToolUse` event in `.claude/settings.json`
+    with an executable command script that exits `2` on policy violations—unknown event names
+    are skipped with a warning and empty commands do nothing.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/hooks"

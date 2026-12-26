@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l2_quiz_3
 lesson_id: topic-3-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Placing an On-Demand 50-File Audit"
+title: "Quiz 3: Assigning Modular Workspace Files"
 check_id: chk_d3_t2_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_pair_forked_audit_skill
@@ -16,37 +16,47 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "claude-code/memory"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
 tutor_notes: >
-  Reinforces the responsibility split across CLAUDE.md, .claude/rules/, settings.json, and a
-  forked SKILL.md for heavy on-demand audit procedures.
+  Verifies the four-file modular responsibility split across ./CLAUDE.md, .claude/rules/ with
+  paths:, .claude/settings.json permissions.deny, and forked SKILL.md workflows in a fresh
+  publishing scenario.
 prompt_markdown: >-
-  Your accounting team wants an on-demand 12-step reconciliation audit that scans 50 files only
-  when someone runs it, without cluttering their active coding conversation. Where does it belong?
+  Cinder Press needs a home for four items: (1) a shared `pnpm test:catalog` command, (2) schema
+  standards for `services/catalog/**/*.graphql`, (3) a hard block on reading `secrets/signing.key`,
+  and (4) a manual 45-page accessibility scan that must stay off the main thread. Which mapping
+  fits all four?
 options:
-  - option_id: opt_r4x6k9p2
-    label: "Inside root `./CLAUDE.md` so every session loads the full 12-step audit checklist up front"
-  - option_id: opt_c8m2v5n7
-    label: "Inside `.claude/rules/audit.md` with `paths: [\"**/*\"]` so it applies across all 50 files"
-  - option_id: opt_w3t7h4j8
-    label: "Inside `.claude/settings.json` under `permissions.ask` so Claude prompts before scanning"
   - option_id: opt_p9b5f2q6
-    label: "Inside `.claude/skills/ledger-audit/SKILL.md` with `context: fork` and `disable-model-invocation: true`"
+    label: "(1) `./CLAUDE.md`, (2) `.claude/rules/` `paths:`, (3) `.claude/settings.json` `permissions.deny`, (4) `.claude/skills/` `SKILL.md` with `context: fork`"
+  - option_id: opt_r4x6k9p2
+    label: "(1) `.claude/settings.json` `env`, (2) `./CLAUDE.md` notes, (3) `.claude/rules/` `paths:` list, (4) `~/.claude/CLAUDE.md` shared team audit section"
+  - option_id: opt_c8m2v5n7
+    label: "(1) `CLAUDE.local.md`, (2) `.claude/skills/` `SKILL.md`, (3) `./CLAUDE.md` uppercase block rule, (4) `.claude/rules/` using `paths: [\"**/*\"]` global glob"
+  - option_id: opt_w3t7h4j8
+    label: "(1) `./CLAUDE.md`, (2) `.claude/settings.json` `permissions.ask`, (3) `.claude/skills/` `allowed-tools: Read`, (4) nested `services/catalog/CLAUDE.md` doc"
 server_only:
   correct_option_ids:
     - opt_p9b5f2q6
   per_option_rationales:
-    opt_r4x6k9p2: "Root `CLAUDE.md` loads on every session and doesn't isolate a 50-file scan from your main chat."
-    opt_c8m2v5n7: "Path rules inject coding standards for matching files; they aren't on-demand playbooks and `**/*` loads on every edit."
-    opt_w3t7h4j8: "`permissions.ask` prompts before tool calls rather than storing multi-step audit instructions."
-    opt_p9b5f2q6: "A project skill in `.claude/skills/` loads on demand rather than every turn, `context: fork` keeps all 50 file reads in an isolated subagent, and `disable-model-invocation: true` ensures it runs only when someone explicitly invokes `/ledger-audit`."
+    opt_p9b5f2q6: "Shared team commands belong in `./CLAUDE.md`, path-scoped GraphQL rules in `.claude/rules/` with `paths:`, hard file blocks in `.claude/settings.json` `permissions.deny`, and verbose manual scans in `.claude/skills/` `SKILL.md` with `context: fork` (plus `disable-model-invocation: true` for manual-only runs)."
+    opt_r4x6k9p2: "`.claude/settings.json` `env` configures environment variables rather than test documentation, `.claude/rules/` cannot enforce hard secret bans, and `~/.claude/CLAUDE.md` stays personal rather than shared with the team."
+    opt_c8m2v5n7: "`CLAUDE.local.md` is gitignored and personal, uppercase prose in `./CLAUDE.md` is advisory rather than enforced in code, and a `\"**/*\"` path rule loads on every edit instead of isolating a 45-page scan."
+    opt_w3t7h4j8: "`permissions.ask` prompts before tool calls rather than injecting GraphQL rules, `allowed-tools: Read` does not block reading `secrets/signing.key`, and a nested `CLAUDE.md` runs inline instead of isolating the scan in a forked worker."
   explanation_summary: >
-    Put heavy on-demand multi-step workflows in `.claude/skills/<name>/SKILL.md` with
-    `context: fork` (and `disable-model-invocation: true` for strictly manual `/name` runs),
-    keeping root `CLAUDE.md` short and your main conversation uncluttered.
+    Divide Claude Code workspace responsibilities cleanly: shared startup commands in `./CLAUDE.md`,
+    path-scoped standards in `.claude/rules/*.md` with `paths:`, enforced blocks in
+    `.claude/settings.json`, and heavy manual audits in `.claude/skills/<name>/SKILL.md` with
+    `context: fork` and `disable-model-invocation: true`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "claude-code/memory"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/settings"
       scope_constraint: standard

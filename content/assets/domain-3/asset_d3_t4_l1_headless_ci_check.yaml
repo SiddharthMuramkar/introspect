@@ -1,7 +1,7 @@
 asset_id: asset_d3_t4_l1_headless_ci_check
 lesson_id: topic-3-4-lesson-1
 widget_kind: concept_check
-title: "Quick check: Safe Headless CI Invocation"
+title: "Quick check: Flags for a Read-Only CI Check"
 check_id: chk_d3_t4_l1_headless_ci
 check_kind: single_choice
 task_statement_ids:
@@ -13,47 +13,46 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "claude-code/github-actions"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
 tutor_notes: >
-  Tests whether the learner combines `-p`, `--output-format json`, `--json-schema`, `--max-turns`,
-  and scoped `--allowedTools` for a read-only CI security check.
-prompt_markdown: >
-  The Cinder CI platform team wants a GitHub Actions check that inspects every pull request diff
-  for SQL injection risks, emits machine-parseable findings so a downstream `jq` step fails the
-  build when `blocking_count > 0`, never modifies files, and cannot loop forever. Which CLI
-  invocation pattern meets every requirement?
+  Tests whether the learner matches each requirement of a read-only CI check to a flag: approve
+  only the inspection tools including git show, keep both caps on the command line, and rely on
+  -p denying everything else.
+prompt_markdown: >-
+  Pinecrest Transit wants a GitHub Actions check that inspects GraphQL schemas in pull requests
+  with `git show`, caps both rounds and API spend, and can't change any files. The command
+  starts with `claude -p --output-format json --json-schema "$SCHEMA"`, so a later `jq` step can
+  read the result. Which flags complete it?
 options:
-  - option_id: opt_4m6mghkv
-    label: "Run `claude -p` with `--output-format json`, `--json-schema`, `--max-turns 5`, and `--allowedTools \"Read,Grep,Glob,Bash(git diff *)\"`"
   - option_id: opt_d4t29pzb
-    label: "Run interactive `claude` piped from `/dev/null`, parse Markdown headings with `grep CRITICAL`, and allow unrestricted `Bash`"
+    label: "`--max-turns 6 --max-budget-usd 2 --allowedTools \"Read,Grep,Glob,Edit,Bash(git show *)\"`, plus a prompt line that forbids edits"
   - option_id: opt_8sqjpyd7
-    label: "Run `claude -p` with plain text output, omit `--max-turns`, and grant `Edit,Write,Bash(*)` so Claude can auto-fix findings in CI"
+    label: "`--max-turns 6 --max-budget-usd 2 --allowedTools \"Read,Grep,Glob\" --disallowedTools \"Edit,Write,Bash\"`, so changes are blocked"
+  - option_id: opt_4m6mghkv
+    label: "`--max-turns 6 --max-budget-usd 2 --allowedTools \"Read,Grep,Glob,Bash(git show *)\"`, with no edit tool named anywhere in the list"
   - option_id: opt_txcszgkn
-    label: "Put the CI check prompt inside `CLAUDE.local.md` and expect GitHub Actions to run it automatically on checkout"
+    label: "`--allowedTools \"Read,Grep,Glob,Bash(git show *)\"`, plus the round and spend limits written into the team's `CLAUDE.local.md` file"
 server_only:
   correct_option_ids:
     - opt_4m6mghkv
   per_option_rationales:
-    opt_4m6mghkv: >
-      Using `-p` runs headlessly, `--output-format json` paired with `--json-schema` guarantees
-      machine-parseable fields for `jq`, `--max-turns 5` prevents runaway loops, and scoped
-      `--allowedTools` pre-approves only read-only tools while leaving edit/write tools unapproved
-      and denied in unattended `-p` mode.
-    opt_d4t29pzb: >
-      Interactive mode is unsuited for CI runners, grepping Markdown prose breaks on phrasing
-      variations, and unrestricted Bash violates least-privilege CI security.
-    opt_8sqjpyd7: >
-      Plain text output is fragile to parse, omitting `--max-turns` risks runaway jobs, and
-      granting `Edit,Write,Bash(*)` violates the read-only inspection requirement.
-    opt_txcszgkn: >
-      `CLAUDE.local.md` is a gitignored developer memory file, not a CI execution trigger.
+    opt_d4t29pzb: "`--allowedTools` approves `Edit` in advance, so only a prompt line stands between Claude and your files. A prompt guides Claude; it doesn't block a tool. Grants such as `Edit`, `Write` or `Bash(*)` don't belong in a read-only job."
+    opt_8sqjpyd7: "`--disallowedTools \"Bash\"` blocks every shell command, including `git show`, whatever the allow rules say. The check can't do its job."
+    opt_4m6mghkv: "The job can read files and run `git show`, both caps are set, and any other tool call that needs approval is denied because the run uses `-p`. Edits stay out without a separate block."
+    opt_txcszgkn: "`CLAUDE.local.md` is one developer's private notes file. It is kept out of git, so the CI runner never gets it, and it can't trigger a run or set limits. Caps belong on the command line."
   explanation_summary: >
-    Reliable headless CI jobs invoke `claude -p` with `--output-format json` and `--json-schema`
-    for typed downstream gating, `--max-turns` to cap execution, and minimal `--allowedTools`.
+    For a read-only CI job, run `claude -p`, approve only the inspection tools it needs with
+    `--allowedTools`, and set `--max-turns` and `--max-budget-usd` on the command. Use
+    `--disallowedTools` for tools that must stay blocked even if a settings file allows them.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/headless"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "claude-code/github-actions"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/permissions"
       scope_constraint: standard

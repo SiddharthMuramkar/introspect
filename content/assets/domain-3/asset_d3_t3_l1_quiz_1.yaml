@@ -15,28 +15,29 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Checks how to launch Plan Mode from the command line (--permission-mode plan) and why it stops
-  premature file edits during exploration.
+  Checks how to launch Plan Mode from the command line (--permission-mode plan) and what boundary
+  Plan Mode enforces during repository investigation.
 prompt_markdown: >-
-  How do you start Claude Code in Plan Mode from your terminal, and what guarantee does Plan Mode
-  give you while Claude investigates a multi-service change?
+  You are opening a terminal session to investigate a search-index migration across several
+  packages before changing any source files. Which command enters Plan Mode, and what boundary does
+  Plan Mode enforce?
 options:
-  - option_id: opt_w3k9m5c2
-    label: "Run `claude --permission-mode plan`; Claude reads and plans without editing files until you approve"
   - option_id: opt_r7v4p8n6
-    label: "Run `claude --continue`; Claude edits files silently and prints a summary afterward"
+    label: "Run `claude --continue`; Claude reopens your previous session and requests approval before writing to disk"
   - option_id: opt_j2t6x4b9
-    label: "Run `claude` normally and write \"please summarize first\" so file edits are locked out"
+    label: "Run `claude` in normal mode and ask for a summary; prose guidance locks out `Edit` and `Write` calls"
   - option_id: opt_f8q3h5d7
-    label: "Run `claude --permission-mode plan`; Claude disables `Read` and `Grep` so nothing touches disk"
+    label: "Run `claude --permission-mode plan`; Claude edits files in a scratch copy and merges changes later"
+  - option_id: opt_w3k9m5c2
+    label: "Run `claude --permission-mode plan`; Claude reads and plans while blocking file-tool edits until approval"
 server_only:
   correct_option_ids:
     - opt_w3k9m5c2
   per_option_rationales:
-    opt_w3k9m5c2: "`claude --permission-mode plan` (or `Shift+Tab` inside a session) puts Claude in Plan Mode so it inspects the codebase and drafts a plan while blocking edits through Claude's file tools until you approve (note that shell commands run during planning can still modify files)."
-    opt_r7v4p8n6: "`--continue` resumes your last session rather than enabling Plan Mode, and Plan Mode does not edit files first."
-    opt_j2t6x4b9: "Asking in normal edit mode is only prose advice—Claude can still jump ahead and mutate files."
-    opt_f8q3h5d7: "Plan Mode allows read-only searching and reading so Claude can map callers before proposing a plan."
+    opt_w3k9m5c2: "`claude --permission-mode plan` (or pressing `Shift+Tab` inside a session) puts Claude in Plan Mode so it inspects the codebase and drafts a plan while blocking edits through Claude's file tools until you approve (note that shell commands run during planning can still modify files)."
+    opt_r7v4p8n6: "`--continue` resumes your most recent session rather than switching into Plan Mode."
+    opt_j2t6x4b9: "Asking for a summary in normal edit mode is only prose advice—Claude can still jump ahead and call `Edit` or `Write` prematurely."
+    opt_f8q3h5d7: "Plan Mode does not create a hidden scratch copy to merge later; it reads your repository and proposes a plan while blocking Claude's file-editing tools until you approve."
   explanation_summary: >
     Start Plan Mode with `claude --permission-mode plan` (or press `Shift+Tab` in a session) so
     Claude researches the codebase and proposes a plan while blocking file-tool edits until you

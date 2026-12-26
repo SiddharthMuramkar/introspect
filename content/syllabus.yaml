@@ -212,10 +212,10 @@ task_statements:
     domain_id: d3
     title: "Determine when to use Plan Mode versus direct execution"
     description: >
-      Choose read-only Plan Mode for architectural exploration, ambiguous multi-file
-      changes, and risk assessment before committing edits, delegate verbose discovery
-      to the Explore subagent to preserve main context, and use direct execution for
-      narrow, well-specified tasks.
+      Choose Plan Mode (blocking file-tool edits until approval) for architectural
+      exploration, ambiguous multi-file changes, and risk assessment before committing
+      edits, delegate verbose discovery to the Explore subagent to preserve main
+      context, and use direct execution for narrow, well-specified tasks.
     exam_guide_version: "1.2"
     is_v1_2_addition: false
     display_order: 16
@@ -504,7 +504,8 @@ topics:
     learner_title: "Slash commands and skills"
     summary: >
       Build modular reusable slash commands and SKILL.md Agent Skills with YAML
-      frontmatter, context: fork isolation, and allowed-tools restrictions.
+      frontmatter, context: fork isolation, allowed-tools pre-approval, and
+      disallowed-tools blocking.
     task_statement_ids:
       - "3.2"
     display_order: 10
@@ -514,7 +515,7 @@ topics:
     title: "Plan Mode, Direct Execution & Iterative Refinement"
     learner_title: "Planning and refining"
     summary: >
-      Decide between read-only Plan Mode, Explore subagent discovery, and direct
+      Decide between Plan Mode, Explore subagent discovery, and direct
       execution, and refine code via concrete I/O examples, test-driven loops, the
       interview pattern, and interacting vs. independent issue resolution.
     task_statement_ids:

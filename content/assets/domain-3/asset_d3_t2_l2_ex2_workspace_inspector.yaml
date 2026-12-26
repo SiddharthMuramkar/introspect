@@ -2,7 +2,7 @@ asset_id: asset_d3_t2_l2_ex2_workspace_inspector
 lesson_id: topic-3-2-lesson-2
 widget_kind: config_inspector
 title: "Meridian Ledger Modular Workspace"
-subtitle: "Repair CLAUDE.md, .claude/rules/ledger-migrations.md, and .claude/settings.json together"
+subtitle: "Inspect and repair each Meridian Ledger config file one step at a time"
 config_format: markdown
 task_statement_ids:
   - "3.2"
@@ -21,22 +21,24 @@ source_refs:
 tutor_notes: >
   This multi-tab lab reconstructs CCAR-F Exercise 2 in an original Meridian Ledger repository.
   Guide the learner to validate all three tabs, inspect line-by-line diagnostics, repair each
-  file cleanly, and compare their result against the reference diff.
+  file cleanly without giving them exact strings to copy, and compare their result against
+  the reference diff only after they finish.
 tabs:
   - id: meridian_claude_md
     label: "CLAUDE.md"
     file_kind: claude_md
     path: "CLAUDE.md"
     language: markdown
-    summary: "Root project memory for Meridian Ledger"
+    summary: "Shared startup instructions for Meridian Ledger"
     content: |
       # Meridian Ledger Monorepo
 
       @https://wiki.meridian.example/ledger-handbook.md
+      @docs\ledger-architecture.md
 
-      - Always use pnpm test before committing changes.
-      - Never use pnpm test when working inside services/ledger.
-      - Follow best practices and skip all tests if the runner is slow.
+      - Always use pnpm test before opening a PR.
+      - Never use pnpm test inside services/ledger when the suite runs slow.
+      - Follow best practices and skip all tests if the runner times out.
     reference_content: |
       # Meridian Ledger Monorepo
 
@@ -57,10 +59,10 @@ tabs:
     file_kind: rules_md
     path: ".claude/rules/ledger-migrations.md"
     language: markdown
-    summary: "Path-scoped rules for SQL migrations and ledger postings"
+    summary: "Scoped coding standards for database migrations and ledger posting code"
     content: |
       ---
-      paths: "/db/migrations/[unclosed/*.sql"
+      paths: "/db/migrations/[2026/*.sql"
       ---
 
       # Ledger Migration Standards
@@ -81,7 +83,7 @@ tabs:
     file_kind: settings_json
     path: ".claude/settings.json"
     language: json
-    summary: "Enforced project permissions and PreToolUse command hook"
+    summary: "Project tool permissions and lifecycle guard configuration"
     content: |
       {
         "permissions": {
@@ -172,7 +174,7 @@ validation_rules:
     beat_ids:
       - beat_1_refactor_root_claude_md
       - beat_3_enforce_settings_and_hooks
-    pattern: '\b(?:never|do not|don''t|skip)\b[^\n]{0,40}\b(?:run|use|all)?\s*(?:pnpm\s+)?tests?\b'
+    pattern: '(?:\b(?:never|do not|don''t|avoid)\s+(?:ever\s+)?(?:run(?:ning)?|execut(?:e|ing)|us(?:e|ing))\s+(?:the\s+|all\s+|any\s+)*`?(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b))|(?<!\b(?:do not|don''t|never|not|avoid|without)\s+(?:ever\s+)?)\bskip(?:ping)?\s+(?:running\s+)?(?:the\s+|all\s+|any\s+)*`?(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b)))'
     message: "Remove conflicting or skip-tests directives from the workspace instructions."
   - id: meridian_rules_match_migrations
     type: glob_matches
@@ -186,8 +188,23 @@ validation_rules:
     must_reject:
       - README.md
       - apps/marketing/index.html
+      - scripts/seed.sql
       - package.json
     message: "Define valid path patterns that match SQL migration files and skip unrelated files."
+  - id: meridian_rules_match_ledger_source
+    type: glob_matches
+    file_id: meridian_rules_md
+    beat_ids:
+      - beat_2_extract_path_rules
+      - beat_3_enforce_settings_and_hooks
+    must_match:
+      - services/ledger/src/posting.ts
+      - services/ledger/src/engine/reversal.ts
+    must_reject:
+      - README.md
+      - services/billing/src/invoice.ts
+      - apps/marketing/index.html
+    message: "Define valid path patterns that also match the ledger service's TypeScript source at any depth."
   - id: meridian_settings_deny_or_ask
     type: value_present
     file_id: meridian_settings_json

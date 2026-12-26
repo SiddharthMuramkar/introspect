@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l2_refinement_check
 lesson_id: topic-3-3-lesson-2
 widget_kind: concept_check
-title: "Quick Check: Grouping Interacting vs. Independent Fixes"
+title: "Quick Check: Sequencing a Multi-Part Feature"
 check_id: chk_d3_t3_l2_refinement
 check_kind: single_choice
 covers_beat_id: beat_3_incremental_checkpoints
@@ -18,43 +18,42 @@ source_refs:
     ref_value: "claude-code/common-workflows"
     scope_constraint: standard
 tutor_notes: >
-  Verifies when to describe multiple interacting issues together in a single detailed message
-  (shared schema/parser contract) versus resolving independent issues sequentially after
-  checkpointing green progress.
+  Verifies that while linked bugs sharing a broken contract belong in one detailed message,
+  a new multi-part feature should be built in small, independently tested slices with a clean
+  git commit after each green slice.
 prompt_markdown: >
-  After checkpointing your green invoice parser, you spot three remaining issues: (1) the parser
-  drops tax-exempt flags on vendor rows, (2) the schema validator rejects the updated tax-exempt
-  field format, and (3) an unrelated weekly sales summary script formats dates as `MM-DD` instead
-  of `YYYY-MM-DD`. How should you prompt Claude Code to fix them?
+  Your team is adding an audit-log export made of three new layers: a date-range query helper, a
+  JSONL archive builder, and an admin download endpoint. None of the layers exist yet. How should
+  you sequence this work in Claude Code?
 options:
-  - option_id: opt_zdphb6y4
-    label: "Bundle all three issues—the parser, schema validator, and unrelated sales script—into one large prompt without checkpointing between them"
   - option_id: opt_n8zsvsfk
-    label: "Describe both interacting parser and validator bugs in one detailed message, checkpoint green, then fix the sales script sequentially"
+    label: "Build and test the query helper and commit it first, then build and commit the JSONL builder, and add the admin download endpoint last"
+  - option_id: opt_zdphb6y4
+    label: "Describe the query helper, JSONL builder, and download endpoint in one detailed prompt so Claude builds and tests the three layers together"
   - option_id: opt_ygsmpxrk
-    label: "Fix the parser bug first without mentioning the schema validator, then separately ask Claude to adjust the validator in a later turn"
+    label: "Have Claude scaffold the three layers across separate turns without running tests yet, then add one end-to-end suite before committing"
   - option_id: opt_jqs7hwqc
-    label: "Fix the unrelated sales-summary date bug and disable schema validation checks temporarily until the parser changes are finished"
+    label: "Build the admin download endpoint first against stubbed responses, commit it, and replace the stubs across the lower layers afterward"
 server_only:
   correct_option_ids:
     - opt_n8zsvsfk
   per_option_rationales:
-    opt_zdphb6y4: >
-      Bundling the unrelated sales script into the same uncheckpointed pass mixes independent
-      concerns and makes any regression harder to isolate or roll back.
     opt_n8zsvsfk: >
-      The parser and validator share the tax-exempt contract, so one detailed message aligns both
-      coherently while leaving the independent sales script for a separate turn.
+      Building a new multi-part feature in small, tested slices with a git commit after each
+      passing layer catches contract mismatches early and keeps every diff easy to review
+      or roll back.
+    opt_zdphb6y4: >
+      One combined message fits linked bugs sharing a broken contract; dumping three new feature
+      layers into one uncommitted pass creates a large diff where regressions are hard to isolate.
     opt_ygsmpxrk: >
-      Hiding the interacting schema-validator requirement during the parser fix risks mismatched
-      field shapes and avoidable rework on the next turn.
+      Deferring tests until the end lets subtle bugs in the query helper or archive format compound
+      across downstream layers before anything fails.
     opt_jqs7hwqc: >
-      Disabling schema validation removes automated contract verification and lets incompatible
-      parser changes slip through unnoticed.
+      Committing a stubbed endpoint before building and testing the real data layers delays
+      contract verification and often forces endpoint rewrites once the real shapes land.
   explanation_summary: >
-    Provide all interacting issues together in a single detailed message so Claude resolves shared
-    contracts coherently, checkpoint the green result in git, and fix independent issues
-    sequentially in separate turns.
+    Fix linked bugs together in one detailed message, but build a new multi-part feature in small,
+    checked slices—testing each layer and committing it in git before moving on to the next.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"

@@ -7,12 +7,14 @@ display_order: 1
 is_lab: false
 learning_goal: >
   Organize project, user, local, and nested subdirectory CLAUDE.md memory files cleanly,
-  modularize shared engineering standards via relative @import directives, and keep root
-  instructions concise and concrete without relying on advisory prose for hard security gates.
+  inspect loaded instruction files with /memory, modularize shared engineering standards via
+  relative @import directives without mistaking them for startup context reduction, and keep
+  root instructions concise and concrete without relying on advisory prose for hard security gates.
 summary: >
   Covers the Claude Code memory hierarchy across ~/.claude/CLAUDE.md, repository CLAUDE.md,
-  gitignored CLAUDE.local.md, and lazy subdirectory CLAUDE.md files, plus safe @import
-  composition and how to avoid contradictory or bloated startup prompts.
+  gitignored CLAUDE.local.md, lazy subdirectory CLAUDE.md files, and /memory inspection, plus
+  safe @import composition (tidying files without shrinking startup load) and how to avoid
+  contradictory or bloated startup prompts.
 task_statement_ids:
   - "3.1"
 v1_2_flags:
@@ -53,99 +55,107 @@ teaching_beats:
     exam_traps:
       - "Storing shared team build commands in ~/.claude/CLAUDE.md where teammates never receive them"
       - "Committing personal sandbox URLs or machine-specific notes into ./CLAUDE.md instead of CLAUDE.local.md"
-    check_goal: "Learner maps team conventions, personal defaults, and personal per-repo preferences to the correct CLAUDE.md scope."
+    check_goal: "Learner maps team conventions, personal cross-repo defaults, and personal per-repo preferences to the correct CLAUDE.md scope."
     asset_ids:
       - asset_d3_t1_l1_claude_md_check
     learner:
       title: "Put each note in the right file"
       explain: |
-        Every new Claude Code session starts with a fresh context window. To carry standing instructions across sessions, you save them in plain Markdown files named `CLAUDE.md`. Where you place the file decides who gets it:
+        Every new Claude Code session starts with an empty **context window** (its working memory for the current chat). To keep standing instructions across sessions, save them in plain Markdown files named `CLAUDE.md`. Where you place a file decides who gets it:
 
-        - `./CLAUDE.md` (or `./.claude/CLAUDE.md`): team standards committed to git, such as how to test an order service.
-        - `./CLAUDE.local.md`: your private notes for one repo, added to `.gitignore`, like a local sandbox URL.
-        - `~/.claude/CLAUDE.md`: your personal defaults across every project on your machine.
+        - `./CLAUDE.md` (or `./.claude/CLAUDE.md`): team standards committed to git, such as build commands for an order service.
+        - `./CLAUDE.local.md`: your private notes for one repo, listed in `.gitignore` so git skips it, like a local test port.
+        - `~/.claude/CLAUDE.md`: your personal defaults across every repo on your machine.
 
-        A common mistake is saving team test commands in `~/.claude/CLAUDE.md`. Teammates never receive them because that file stays on your machine.
-      try_it: "Read the HeliosPay scenario below and pick where each set of notes belongs, then click Check answer."
-      opener: "Say you have one command the whole team needs and one local port only your laptop uses. Look at the options in this step—where should each live?"
+        Match each note to its audience—the whole team, just your laptop in one repo, or your laptop everywhere.
+      try_it: "Decide which file scope fits each requirement in the podcast-feed scenario below, then check your answer."
+      opener: "Before picking an option, ask two questions for each requirement in this scenario: should teammates get it via git, and should it follow you into other repos?"
       starters:
-        - "Why keep CLAUDE.local.md out of git?"
-        - "What goes in ~/.claude/CLAUDE.md?"
-        - "Can I use ./.claude/CLAUDE.md instead?"
+        - "What if both ./CLAUDE.md and ./.claude/CLAUDE.md exist?"
+        - "How do personal notes work across separate git worktrees (extra working copies)?"
+        - "Does Claude ever write its own memory files?"
 
   - beat_id: beat_2_loading_and_specificity
-    title: "Startup Loading vs. Lazy Subdirectory Resolution"
+    title: "Startup Loading, Lazy Subdirectories & /memory Inspection"
     target_concept: >
       Claude Code loads ancestor CLAUDE.md files from the working directory upward at session
-      start, whereas child subdirectory CLAUDE.md files load only when Claude accesses files
-      inside those subdirectories, keeping unrelated context out of the initial prompt.
+      start (concatenating them with each folder's CLAUDE.local.md appended after CLAUDE.md),
+      whereas child subdirectory CLAUDE.md files load only when Claude reads, writes, or edits
+      files inside those subdirectories; running /memory inside a session shows which instruction
+      files loaded and lets you open them in your editor.
     exam_traps:
       - "Assuming child directory CLAUDE.md files are eagerly loaded at session startup before touching that directory"
-    check_goal: "Learner predicts which CLAUDE.md files are active at startup versus loaded lazily."
+      - "Assuming /memory is required to activate CLAUDE.md files instead of inspecting what loaded"
+    check_goal: "Learner diagnoses which CLAUDE.md files appear in /memory at launch versus waiting for on-demand subfolder access."
     asset_ids:
       - asset_d3_t1_l1_loading_check
     learner:
       title: "Parent folders load early, subfolders wait"
       explain: |
-        Suppose an online shop repo has `shop/CLAUDE.md`, `shop/api/CLAUDE.md`, and `shop/api/tests/CLAUDE.md`. When you launch Claude Code in `shop/api/`, files load in two stages.
+        Suppose a store repo has `shop/CLAUDE.md`, `shop/api/CLAUDE.md`, and `shop/api/tests/CLAUDE.md`. When you launch Claude Code in `shop/api/`, files load in two stages.
 
-        At startup, Claude Code reads `shop/CLAUDE.md` first, then `shop/api/CLAUDE.md`, with any `CLAUDE.local.md` appended after its folder's `CLAUDE.md`. Subfolder files below you, like `shop/api/tests/CLAUDE.md`, wait on disk. They load on demand only once Claude reads, writes, or edits a file inside that subfolder.
+        At launch, Claude Code reads `CLAUDE.md` from parent folders down to your current folder—first `shop/CLAUDE.md`, then `shop/api/CLAUDE.md`—appending each folder's `CLAUDE.local.md` right after its `CLAUDE.md`. Discovered files combine rather than replacing one another.
 
-        A common mistake is expecting a child folder's notes to apply from turn one. Until Claude touches a file there, those notes stay unloaded.
-      try_it: "Read the folder layout below and pick which files load right at startup, then click Check answer."
-      opener: "You launch Claude Code in a middle folder of a repo. What decides when each `CLAUDE.md` file loads?"
+        Subfolder files below you, like `shop/api/tests/CLAUDE.md`, stay unloaded until Claude reads, writes, or edits a file inside that subfolder. Run `/memory` in any session to see which instruction files loaded and open them in your editor.
+      try_it: "Diagnose why one file is missing from the /memory output in the clinic/billing/ scenario below, then check your answer."
+      opener: "Look at the three file paths in this `clinic/billing/` scenario. Which files belong to the launch stage, and what has to happen before the missing file joins them?"
       starters:
-        - "What triggers a subfolder CLAUDE.md?"
-        - "Does a local file override a parent file?"
-        - "How can I check which files loaded?"
+        - "What if a parent and subfolder rule disagree?"
+        - "Does reading a file via Bash trigger a subfolder CLAUDE.md?"
+        - "How do I skip another team's CLAUDE.md in a multi-project repo?"
 
   - beat_id: beat_3_at_import_modularity
     title: "Modularizing Memory with Relative @import Directives"
     target_concept: >
       Use local relative @path/to/file.md imports (for example @docs/testing-workflow.md) to
       compose reusable team guides cleanly instead of copy-pasting hundreds of lines into root
-      CLAUDE.md; remote URLs and Windows backslash paths fail in @import directives, while
-      imports resolving outside the working directory require interactive approval and reduce
-      team portability.
+      CLAUDE.md; imported files expand alongside the importing file at load time, so imports tidy
+      long files for humans without shrinking startup context. Remote URLs and Windows backslash
+      paths fail in @import directives, while imports resolving outside the working directory
+      require interactive approval and reduce team portability. Avoid contradictory always/never
+      directives across root CLAUDE.md and imported files.
     exam_traps:
       - "Attempting to reference remote HTTP documentation with @https://... inside CLAUDE.md"
+      - "Expecting @import splitting to shrink startup context when imported files expand at load time"
       - "Leaving contradictory always/never directives across root CLAUDE.md and imported files"
-    check_goal: "Learner inspects CLAUDE.md diagnostics to identify invalid remote @import syntax and contradictory directives."
+    check_goal: "Learner finds and repairs the lines of a broken CLAUDE.md that break this step's guidance on imports and consistent instructions, without being told which lines they are."
     asset_ids:
       - asset_d3_t1_l1_claude_md_inspector
     learner:
       title: "Split big guides with local @imports"
       explain: |
-        Pasting a whole checkout handbook into root `CLAUDE.md` makes it hard to maintain. Instead, you can pull in local files with `@` syntax, such as `@docs/testing-workflow.md`. Relative paths resolve from the file holding the import, up to four hops deep, and expand alongside that file at load time.
+        Pasting a full engineering handbook into root `CLAUDE.md` makes it hard to maintain. Instead, pull in separate local Markdown files with `@` syntax, such as `@docs/testing-workflow.md`.
 
-        Two mistakes break this fast. First, writing `@https://...` fails because `@` imports only read local files, never web URLs. Second, leaving contradicting rules—saying both "always run tests" and "never run tests"—leaves Claude guessing which one to follow. Keep one clear guide per topic and link it locally.
-      try_it: "Open CLAUDE.md below and click Check my work. Before editing anything, spot the invalid @https:// link and the two conflicting pnpm test rules."
-      opener: "Click Check my work in this step first. Before editing anything, which line tries to import something Claude Code can't fetch, and which two lines contradict each other?"
+        Relative paths resolve from the file holding the import—using forward slashes, up to four chained imports deep (an imported file can import another). Only local files on disk load; web links and Windows backslashes don't work.
+
+        Remember one key trade-off: imported files expand alongside `CLAUDE.md` at launch. `@` imports improve modular organization for teammates without shrinking startup context. Keep instructions aligned across root and imported files so Claude never has to guess between clashing rules.
+      try_it: "Check every line of CedarGrid's CLAUDE.md below against this step's guidance. Fix the lines that break it, keep a real test command, and click Check my work. Leave any other flagged lines for Step 4."
+      opener: "Read CedarGrid's `CLAUDE.md` line by line. Which lines break what this step just taught, and what would each one do in a real session?"
       starters:
-        - "Do @imports shrink startup context?"
-        - "How do I show @file literally in docs?"
-        - "Why do conflicting rules hurt results?"
+        - "How do I write @README.md literally without importing it?"
+        - "What happens if I import a file outside the repo?"
+        - "If imports don't shrink startup load, what does?"
 
   - beat_id: beat_4_actionable_vs_advisory
     title: "Concrete Verifiable Instructions vs. Hard Security Gates"
     target_concept: >
-      Write short, concrete commands, file locations, and coding invariants rather than vague
-      platitudes or multi-hundred-line manuals, and recognize that CLAUDE.md is advisory context
-      rather than a deterministic permission enforcement mechanism.
+      Write short, concrete commands, file locations, and coding invariants (targeting under 200
+      lines) rather than vague platitudes or multi-hundred-line manuals, and recognize that
+      CLAUDE.md is advisory context rather than a deterministic permission enforcement mechanism.
     exam_traps:
       - "Treating a bold warning in CLAUDE.md as a hard guarantee that Claude cannot execute destructive shell commands"
-    check_goal: "Learner repairs invalid @imports, contradictory rules, vague prose, and unsafe bypass lines in CLAUDE.md, and identifies when hard policies must move to settings.json or hooks."
+    check_goal: "Learner repairs CedarGrid's CLAUDE.md while preserving a concrete test command and identifies when hard policies must move to settings.json or PreToolUse hooks."
     asset_ids:
       - asset_d3_t1_l1_claude_md_inspector
     learner:
       title: "Advice guides Claude, settings stop it"
       explain: |
-        Short, concrete notes beat long manuals. Write exact commands and gotchas Claude can't guess by reading the code, such as the test command for a refund service. Files over 200 lines crowd Claude's attention, and vague lines like "write clean code" give it nothing concrete to check.
+        Short, concrete notes beat long manuals. Keep each `CLAUDE.md` under 200 lines—longer files crowd Claude's attention—and focus on exact commands, key file paths, and project gotchas Claude can't infer from reading code. Specific, verifiable rules work far better than generic reminders.
 
-        Remember what `CLAUDE.md` is—and isn't. Claude reads it as advice, not a hard lock. A common mistake is writing "NEVER delete production tables" in all caps and treating it as a safety barrier. When a rule can't have exceptions, move it into `settings.json` deny rules or a `PreToolUse` hook.
-      try_it: "In CLAUDE.md below, replace the @https:// link with a local @docs/ import, resolve the conflicting pnpm test rules, replace the vague \"write clean code\" line with concrete commands, remove the bypass-permission line, and click Check my work until all errors and warnings clear."
-      opener: "Repair `CLAUDE.md` in this step until all errors and warnings clear. As you remove the bypass-permission line, why shouldn't a hard safety rule live in `CLAUDE.md`?"
+        Just as important is knowing what `CLAUDE.md` can't do. Claude reads it as advice, not a hard lock, so prose alone can't guarantee an action is blocked. Whenever a rule allows zero exceptions—like blocking risky shell commands or protecting secret files—enforce it with `settings.json` permission deny rules (covered later in this topic) or a `PreToolUse` hook (a check Claude Code runs before a tool executes).
+      try_it: "Fix the lines still flagged in CedarGrid's CLAUDE.md below. Keep a concrete test command and add clear headings, then click Check my work until all errors and warnings clear."
+      opener: "Work through what is still flagged in CedarGrid's `CLAUDE.md`. Can any of those lines be saved by better wording, or does one belong somewhere else?"
       starters:
-        - "Why skip facts Claude can read in code?"
-        - "How long is too long for CLAUDE.md?"
-        - "When should I use a hook instead?"
+        - "Why skip facts Claude can already read in code?"
+        - "When should I pick a PreToolUse hook over a deny rule?"
+        - "Are HTML comments (<!-- ... -->) hidden from Claude in CLAUDE.md?"

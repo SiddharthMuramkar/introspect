@@ -112,14 +112,12 @@ describe('Widget color rules & diagnostics across all 212 real YAML assets', () 
     expect(allAssets).toHaveLength(212);
   });
 
-  it('verifies every architecture_diagram asset passes computeDagLayers, resolves valid display roles, and classifies schema_gate -> merge_check as forward on asset_d3_t4_l1_ci_pipeline_diagram', () => {
+  it('verifies every architecture_diagram asset passes computeDagLayers and resolves valid display roles', () => {
     const diagrams = allAssets.filter(
       (a): a is Extract<WidgetAssetDocument, { widget_kind: 'architecture_diagram' }> =>
         a.widget_kind === 'architecture_diagram'
     );
     expect(diagrams.length).toBeGreaterThan(0);
-
-    let verifiedCiPipeline = false;
 
     for (const asset of diagrams) {
       const nodes = asset.nodes.map((n) => ({
@@ -180,45 +178,61 @@ describe('Widget color rules & diagnostics across all 212 real YAML assets', () 
       for (const node of asset.nodes) {
         expect(html).toContain(`data-testid="arch-node-${node.id}"`);
       }
-
-      if (asset.asset_id === 'asset_d3_t4_l1_ci_pipeline_diagram') {
-        verifiedCiPipeline = true;
-        const layerById = new Map<string, number>();
-        layers.forEach((layer, idx) => {
-          for (const n of layer) layerById.set(n.id, idx);
-        });
-
-        const schemaGateLayer = layerById.get('schema_gate');
-        const mergeCheckLayer = layerById.get('merge_check');
-        expect(schemaGateLayer).toBeDefined();
-        expect(mergeCheckLayer).toBeDefined();
-        expect(
-          schemaGateLayer! < mergeCheckLayer!,
-          'schema_gate must be strictly upstream of merge_check (forward, NOT loop-back)'
-        ).toBe(true);
-
-        // Only perm_boundary -> headless_cli and repo_tools -> headless_cli are true loop-backs
-        const backEdges = edges
-          .filter((e) => (layerById.get(e.to) ?? 0) <= (layerById.get(e.from) ?? 0))
-          .map((e) => `${e.from}->${e.to}`);
-        expect(backEdges).toEqual([
-          'perm_boundary->headless_cli',
-          'repo_tools->headless_cli',
-        ]);
-        expect(backEdges).not.toContain('schema_gate->merge_check');
-
-        // Rendered HTML marks the schema_gate -> merge_check edge strictly forward
-        const schemaToMergeEdge = edges.find(
-          (e) => e.from === 'schema_gate' && e.to === 'merge_check'
-        );
-        expect(schemaToMergeEdge).toBeDefined();
-        expect(html).toContain(
-          `data-testid="arch-edge-${schemaToMergeEdge!.id}" data-edge-direction="forward"`
-        );
-      }
     }
+  });
 
-    expect(verifiedCiPipeline).toBe(true);
+  it('draws a pipeline edge forward and only true loop-backs as back edges when a node has several inputs', () => {
+    const node = <R extends string>(id: string, role: R) => ({ id, label: id, role, detail: '' });
+    const nodes = [
+      node('ci_trigger', 'user'),
+      node('headless_cli', 'agent'),
+      node('perm_boundary', 'policy'),
+      node('repo_tools', 'tool'),
+      node('schema_gate', 'policy'),
+      node('merge_check', 'tool'),
+    ];
+    const edges = (
+      [
+        ['ci_trigger', 'headless_cli', 'data'],
+        ['headless_cli', 'perm_boundary', 'data'],
+        ['perm_boundary', 'repo_tools', 'allow'],
+        ['perm_boundary', 'headless_cli', 'deny'],
+        ['repo_tools', 'headless_cli', 'data'],
+        ['headless_cli', 'schema_gate', 'data'],
+        ['schema_gate', 'merge_check', 'data'],
+        ['headless_cli', 'merge_check', 'escalate'],
+      ] as const
+    ).map(([from, to, kind], idx) => ({
+      id: `edge_${idx}_${from}_${to}`,
+      from,
+      to,
+      label: `${from} to ${to}`,
+      kind,
+      detail: '',
+    }));
+
+    const layerById = new Map<string, number>();
+    computeDagLayers(nodes, edges).forEach((layer, idx) => {
+      for (const n of layer) layerById.set(n.id, idx);
+    });
+    expect(layerById.get('schema_gate')!).toBeLessThan(layerById.get('merge_check')!);
+    expect(
+      edges
+        .filter((e) => layerById.get(e.to)! <= layerById.get(e.from)!)
+        .map((e) => `${e.from}->${e.to}`)
+    ).toEqual(['perm_boundary->headless_cli', 'repo_tools->headless_cli']);
+
+    const html = renderArchitectureHtml(
+      compileArchitectureDiagramSurface({
+        surfaceId: 'pipeline_fixture',
+        title: 'Pipeline fixture',
+        layout: 'dag_lr',
+        nodes,
+        edges,
+      })
+    );
+    const forward = edges.find((e) => e.from === 'schema_gate')!;
+    expect(html).toContain(`data-testid="arch-edge-${forward.id}" data-edge-direction="forward"`);
   });
 
   it('verifies every simulation_lab asset maps cleanly to OUTCOME_META and checks inject_tool_error, append_verbose_tool_outputs, and inject_semantic_mismatch', () => {

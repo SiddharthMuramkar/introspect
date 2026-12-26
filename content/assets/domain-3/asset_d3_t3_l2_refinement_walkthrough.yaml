@@ -1,8 +1,8 @@
 asset_id: asset_d3_t3_l2_refinement_walkthrough
 lesson_id: topic-3-3-lesson-2
 widget_kind: scenario_walkthrough
-title: "Iterative Refinement Walkthrough: Bramble Commerce Invoice Normalizer"
-subtitle: "Guide Claude with the interview pattern, concrete I/O examples, early rewind, and clean task sequencing"
+title: "Scenario Walkthrough: Bramble Commerce Invoice Importer"
+subtitle: "Guide an unfamiliar invoice-import workflow from initial prompt through final rollout"
 task_statement_ids:
   - "3.5"
 source_refs:
@@ -16,110 +16,120 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
     scope_constraint: standard
 tutor_notes: >
-  Walk the learner through specifying a tricky CSV-to-invoice parser and unfamiliar cache-update
+  Walk the learner through specifying a tricky CSV-to-invoice parser and unfamiliar billing-ledger
   workflow using the interview pattern and concrete I/O examples (Stage 1), recovering decisively
-  with Esc and /rewind when Claude drifts into a brittle regex (Stage 2), and checkpointing green
-  work before batching interacting updates while isolating independent work (Stage 3).
+  with /rewind plus /clear when Claude drifts into a fragile regex (Stage 2), and committing passing
+  work before fixing two linked bugs together and an independent report change apart (Stage 3).
 stages:
   - stage_id: stage_1_spec
-    title: "Stage 1: Frame the Initial Specification"
+    title: "Stage 1: Frame the First Prompt"
     prompt_markdown: >
-      Bramble Commerce ingests vendor CSV files containing quoted commas in product descriptions,
-      parenthesized negative credits like `($42.50)`, and occasional blank trailing rows.
-      Downstream billing views also cache normalized invoice totals—an area of the codebase you
-      haven't worked in before—and re-import cache invalidation and malformed-row failure modes are
-      not yet defined. How do you prompt the first iteration for `parseVendorInvoiceCsv`?
-    context_note: "Vendor feeds arrive nightly and downstream billing views read cached invoice totals."
+      Bramble Commerce needs `parseVendorInvoiceCsv` for nightly vendor feeds that contain quoted
+      commas in product names, parenthesized negative credits like `($42.50)`, and occasional
+      trailing blank lines. The downstream billing ledger is an unfamiliar part of the codebase,
+      and rules for duplicate re-imports and malformed rows have not been decided yet. How do you
+      open the session?
+    context_note: "Nightly feeds write into a billing ledger maintained by another team."
     choices:
-      - choice_id: choice_abstract_prose_only
-        label: "Tell Claude to 'build a clean, robust invoice CSV parser and cache update that handles all vendor edge cases gracefully' without examples or clarifying questions"
+      - choice_id: choice_single_happy_path
+        label: "Share one standard invoice row with its expected JSON, ask Claude to follow nearby ledger code, and sort out edge cases as they turn up"
         consequence_markdown: >
-          Claude guesses `-` credits, splits rows on raw commas, and leaves cache invalidation on
-          re-imports unspecified—producing code that passes a trivial smoke check but breaks on
-          real vendor files until you add concrete edge-case tests to pin down the failures.
-        tradeoff_note: "Abstract prose shifts edge-case and failure-mode discovery into expensive late rework."
-        risk_level: high
+          The standard row parses, but quoted commas, `($42.50)` credits, and duplicate re-imports
+          diverge from finance expectations. You end up adding concrete edge-case tests and
+          clarifying ledger failure rules mid-implementation to unwind wrong defaults.
+        tradeoff_note: "One ordinary row leaves out the awkward formats and the undecided ledger failure rules."
+        risk_level: medium
         next_stage_id: stage_2_drift
       - choice_id: choice_examples_and_failing_tests
-        label: "Have Claude interview you on cache invalidation and failure modes, give 3 concrete edge-case CSV -> JSON examples, and have it write failing tests first"
+        label: "Have Claude interview you on re-import and failure rules, and give it three awkward CSV rows with the JSON you expect for each of them"
         consequence_markdown: >
-          Claude asks focused questions that surface re-import cache invalidation and malformed-row
-          handling, encodes all three CSV edge cases into `tests/invoice-csv.test.ts`, and runs
-          `pnpm test` to confirm the suite fails before implementing.
-        tradeoff_note: "Pairs the interview pattern for unfamiliar design decisions with exact executable I/O fixtures."
+          Claude asks targeted questions that surface duplicate re-import handling and malformed-row
+          failure modes into a clear spec. Your three CSV pairs go into the spec exactly as written,
+          ready to become tests.
+        tradeoff_note: "Pairs the interview pattern for unfamiliar design decisions with exact input and output examples."
         risk_level: low
         next_stage_id: stage_2_drift
-      - choice_id: choice_single_happy_path
-        label: "Paste one simple happy-path CSV row and ask Claude to start coding both the parser and cache layer right away while deciding edge cases on its own"
+      - choice_id: choice_abstract_prose_only
+        label: "List your rules for credits, quoted fields, and ledger safety in the prompt, and ask Claude to write the parser function straight away"
         consequence_markdown: >
-          The simple row parses, but quoted commas, `($42.50)` credits, and stale-cache behavior on
-          re-imports still diverge from expectations, forcing follow-up edge-case unit tests before
-          implementation can settle.
-        tradeoff_note: "One happy-path row omits tricky boundary transformations and hidden failure modes."
-        risk_level: medium
+          A common mistake is coding from abstract prose without pinning down edge cases or
+          unsettled design choices first. Claude guesses `-` credits, splits on raw commas, and
+          invents a silent skip rule for duplicate re-imports—forcing expensive late rework.
+        tradeoff_note: "Abstract prose leaves formatting edge cases and unfamiliar failure modes up to guesses."
+        risk_level: high
         next_stage_id: stage_2_drift
 
   - stage_id: stage_2_drift
-    title: "Stage 2: Handle Mid-Stream Assumption Drift"
+    title: "Stage 2: Respond to Two Failed Runs"
     prompt_markdown: >
-      As Claude iterates against the CSV edge-case unit tests, you watch the first minute and
-      notice it has spent two failed test runs trying to patch a dense 140-character regex for
-      escaped double quotes inside CSV fields, while noisy terminal logs crowd the conversation.
-      What should you do next?
-    context_note: "Two failed test runs and lengthy regex diffs are already sitting in the session transcript."
+      While iterating against the CSV edge-case tests, Claude has spent two failed runs adjusting a
+      dense 140-character regex for escaped double quotes inside CSV fields. Long terminal traces
+      and conflicting diffs from both attempts now fill the conversation. What do you do next?
+    context_note: "Two failed test runs and lengthy regex diffs are sitting in the active session."
     choices:
-      - choice_id: choice_interrupt_rewind_reframe
-        label: "Press `Esc`, use `/rewind` to undo the regex, and switch to a character-state scanner or CSV library against the tests"
-        consequence_markdown: >
-          Rewinding drops the tangled regex diffs and noisy failure traces. Claude implements a
-          clear 35-line character-state scanner and passes all quoted-comma, credit, escaped-quote,
-          and blank-line unit tests.
-        tradeoff_note: "Preserves clean context and eliminates fragile patchwork."
-        risk_level: low
-        next_stage_id: stage_3_checkpoint
       - choice_id: choice_keep_patching_regex
-        label: "Keep the current thread going, ask Claude to add a fourth regex lookahead for escaped quotes, and retry until the tests pass"
+        label: "Paste the latest escaped-quote failure into the same thread, ask Claude to adjust the regex lookahead, and re-run `pnpm test` again"
         consequence_markdown: >
-          Two more retries append failed stack traces and fragile lookahead hacks that still break
-          on escaped double quotes, wasting turns and bloating context until you eventually stop,
-          `/clear` the polluted thread, and rewrite the parser cleanly as a character scanner to
-          get the unit tests green.
-        tradeoff_note: "Stacking patches after two failed attempts degrades both code maintainability and context quality."
+          A common mistake is stacking more patches onto failed diffs, where Claude keeps
+          re-reading its own wrong assumptions. Two more retries pile up noisy stack traces and
+          fragile lookaheads until you finally stop, `/clear` the polluted thread, and rewrite the
+          parser as a small state scanner to get the tests green.
+        tradeoff_note: "Stacking patches after two failed fixes compounds bad assumptions and context clutter."
         risk_level: high
+        next_stage_id: stage_3_checkpoint
+      - choice_id: choice_switch_mode_same_thread
+        label: "Run `/clear` to drop the traces, keep the current regex in the file, and ask Claude in a fresh prompt to finish fixing its last failure"
+        consequence_markdown: >
+          The conversation is clean, but `/clear` leaves files alone, so the broken regex is still on
+          disk and Claude keeps building on it. You end up undoing the regex edits anyway before a
+          simple character scanner gets the tests passing.
+        tradeoff_note: "`/clear` resets the conversation only; bad edits stay until you roll them back."
+        risk_level: medium
+        next_stage_id: stage_3_checkpoint
+      - choice_id: choice_interrupt_rewind_reframe
+        label: "Run `/rewind` to undo the regex edits, then `/clear`, and send one fresh prompt asking for a small scanner that passes the edge-case tests"
+        consequence_markdown: >
+          `/rewind` takes the tangled regex out of your files, and `/clear` takes the failure logs out
+          of the conversation. Starting fresh with concrete edge-case tests lets Claude write a clear 35-line character-state scanner
+          that passes quoted-comma, credit, escaped-quote, and blank-line tests.
+        tradeoff_note: "Resets both the files and the conversation, then moves to a simpler design against the test suite."
+        risk_level: low
         next_stage_id: stage_3_checkpoint
 
   - stage_id: stage_3_checkpoint
-    title: "Stage 3: Checkpoint and Sequence Remaining Tasks"
+    title: "Stage 3: Plan the Remaining Three Tasks"
     prompt_markdown: >
-      Now that the core CSV parser and its unit tests are green, three tasks remain: (1) update the
-      invoice schema validator for the new signed-credit field, (2) wire the nightly CLI importer
-      that consumes both the parser output and schema validator, and (3) adjust column date labels
-      in an unrelated weekly billing report. How do you sequence this work?
-    context_note: "Tasks 1 and 2 share the updated invoice schema contract; Task 3 touches a separate reporting script."
+      The core CSV parser now passes its unit tests. Two bugs and one small change remain: (1) the
+      invoice schema validator rejects the parser's new signed-credit field, (2) the nightly CLI
+      importer, which uses both the parser output and the validator, drops credits because it still
+      expects the old field, and (3) a separate weekly billing report needs new date column labels.
+      How do you sequence them?
+    context_note: "The parser passes its unit tests but isn't committed yet; the three items are still open."
     choices:
-      - choice_id: choice_bundle_unrelated_refactor
-        label: "Skip checkpointing and ask Claude to update the schema validator, wire the CLI importer, and reformat the unrelated weekly billing report in one combined pass"
-        consequence_markdown: >
-          A regression in the unrelated billing report breaks the suite, forcing you to disentangle
-          three concerns across one large uncheckpointed diff.
-        tradeoff_note: "Combining unrelated edits without checkpointing erodes reviewability and rollback safety."
-        risk_level: high
-        next_stage_id: null
       - choice_id: choice_commit_checkpoint_then_wire
-        label: "Checkpoint the green parser in git, send the interacting validator and importer updates in one detailed message with an integration test, then fix the report sequentially"
+        label: "Commit the passing parser in git, describe the validator and importer bugs in one detailed message, then change the report labels"
         consequence_markdown: >
-          Your git checkpoint protects the verified parser, batching the two interacting contract
-          updates lets Claude align types and integration tests in one coherent pass, and isolating
-          the independent billing report keeps every diff small and easy to review.
-        tradeoff_note: "Protects green work in git, aligns interacting updates in one message, and isolates independent edits."
+          Your git commit protects the verified parser, describing the two linked bugs in
+          one message lets Claude align types and integration tests coherently, and
+          handling the separate billing report afterward keeps every diff small and reviewable.
+        tradeoff_note: "Protects passing work in git, fixes linked bugs in one message, and keeps the separate edit apart."
         risk_level: low
         next_stage_id: null
       - choice_id: choice_split_interacting_blindly
-        label: "Checkpoint the green parser, then send only the schema-validator change first without mentioning the CLI importer contract, and reveal the CLI importer requirements in a later turn"
+        label: "Commit the passing parser in git, fix the validator in one prompt, fix the importer in a second prompt, then change the report labels"
         consequence_markdown: >
-          Claude updates the validator schema in a shape that conflicts with the CLI importer's
-          batching flow, forcing a second schema rewrite once the interacting importer requirements
-          appear in the next turn.
-        tradeoff_note: "Splitting interacting issues across separate turns causes avoidable contract churn."
+          A common mistake is splitting linked bugs across separate turns. Claude
+          updates the validator schema in a shape that clashes with the CLI importer's batch flow,
+          forcing a second validator rewrite once the importer requirements arrive next turn.
+        tradeoff_note: "Splitting linked bugs across separate turns causes avoidable rework."
         risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_bundle_unrelated_refactor
+        label: "Leave the parser uncommitted for now, and describe the validator, the importer, and the report labels together in a single prompt"
+        consequence_markdown: >
+          A common mistake is bundling an independent cleanup into an uncommitted diff. A
+          regression in the weekly billing report breaks the suite, forcing you to untangle three
+          separate concerns without a clean git commit protecting the verified parser.
+        tradeoff_note: "Skipping commits and mixing independent changes makes regressions hard to isolate."
+        risk_level: high
         next_stage_id: null

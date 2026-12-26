@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l1_quiz_2
 lesson_id: topic-3-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Isolating Noisy Skill Output"
+title: "Quiz 2: Isolating Heavy Skill Output"
 check_id: chk_d3_t2_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_context_fork_isolation
@@ -15,31 +15,33 @@ source_refs:
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
-  Verifies that context: fork runs a skill in an isolated subagent so verbose file reads stay out
-  of the main conversation and only a concise summary returns.
+  Verifies that context: fork runs a verbose multi-file skill inside an isolated subagent so raw
+  file dumps stay out of the main conversation and only a concise summary returns.
 prompt_markdown: >-
-  Your team's `/license-audit` skill scans 50 package manifests and fills your active coding chat
-  with raw file dumps. Which YAML frontmatter line keeps those raw reads out of your main thread?
+  CedarPoint Transit's `/route-benchmark` skill reads 28 regional timetable JSON files to compare
+  schedule latency. Running it mid-task floods the active coding chat with raw JSON dumps. Which
+  frontmatter change keeps those raw reads out of the main conversation?
 options:
-  - option_id: opt_p4w9m2x6
-    label: "`user-invocable: false`"
-  - option_id: opt_b7c3n8r5
-    label: "`disable-model-invocation: true`"
   - option_id: opt_f2k6v9t4
-    label: "`context: fork`"
+    label: "Add `context: fork` to `SKILL.md` so the scan runs inside an isolated subagent and returns a short summary"
+  - option_id: opt_p4w9m2x6
+    label: "Add `user-invocable: false` to `SKILL.md` so the skill hides from `/` and runs quietly behind the main chat"
+  - option_id: opt_b7c3n8r5
+    label: "Add `disable-model-invocation: true` to `SKILL.md` so Claude stops appending tool dumps after manual runs"
   - option_id: opt_d8j4h3q7
-    label: "`allowed-tools: Read`"
+    label: "Add `allowed-tools: Read, Grep` to `SKILL.md` so read outputs bypass permission logs and stay off the chat"
 server_only:
   correct_option_ids:
     - opt_f2k6v9t4
   per_option_rationales:
-    opt_p4w9m2x6: "`user-invocable: false` hides the skill from `/` so only Claude invokes it, but it still runs inline in your main chat."
-    opt_b7c3n8r5: "`disable-model-invocation: true` stops Claude from auto-starting the skill, without isolating its output."
-    opt_f2k6v9t4: "`context: fork` runs the skill in an isolated subagent with its own transcript and returns only a concise summary to your main chat."
-    opt_d8j4h3q7: "`allowed-tools: Read` pre-approves `Read` without prompting, but doesn't move the reads out of your main conversation."
+    opt_f2k6v9t4: "`context: fork` runs `/route-benchmark` inside a separate subagent transcript so all 28 raw timetable reads stay isolated and only a concise summary returns to your main thread."
+    opt_p4w9m2x6: "`user-invocable: false` hides the skill from the `/` menu so only Claude can trigger it, but it still executes inline in your main conversation."
+    opt_b7c3n8r5: "`disable-model-invocation: true` prevents automatic triggering by Claude, yet manual `/route-benchmark` runs still execute inline and append raw file reads to the active chat."
+    opt_d8j4h3q7: "`allowed-tools: Read, Grep` pre-approves those read tools without prompting, without isolating their outputs from the main conversation history."
   explanation_summary: >
-    Add `context: fork` to `SKILL.md` frontmatter when a skill reads lots of files or logs. The
-    work runs inside a forked subagent and returns only a short summary to your main session.
+    Add `context: fork` to `SKILL.md` frontmatter whenever a skill performs heavy multi-file reads
+    or log scans. The work executes in an isolated subagent and returns only a short summary to
+    your main thread.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"
