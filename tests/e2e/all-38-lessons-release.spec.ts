@@ -419,7 +419,8 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
     const beforeChoice = squash([...apiBodies, await page.content()].join('\n'));
     expect(squash(apiBodies.join('\n'))).toContain(squash(firstStage.choices[0].label).slice(0, 14));
     for (const choice of firstStage.choices) {
-      expect(beforeChoice).not.toContain(squash(choice.summary));
+      // `summary` is optional
+      if (choice.summary) expect(beforeChoice).not.toContain(squash(choice.summary));
       expect(beforeChoice).not.toContain(squash(choice.tradeoff_note));
       expect(beforeChoice).not.toContain(squash(choice.consequence_markdown).slice(0, 40));
     }
