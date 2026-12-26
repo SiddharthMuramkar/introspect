@@ -311,7 +311,8 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(page.getByTestId('lesson-topic-position')).toHaveText('Lesson 1 of 2');
 
     // Jump to last step (Step 4 of 4) -> button MUST be "Take the quiz" inside persistent bottom bar
-    await page.getByTestId('step-segment-3').click();
+    await page.getByTestId('step-indicator').click();
+    await page.getByTestId('step-menu-item-3').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
     const takeQuizBtn = page.getByTestId('take-quiz-button');
     await expect(takeQuizBtn).toBeVisible();
@@ -375,7 +376,8 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(page.getByTestId('step-title')).toHaveText('One field says what to do next');
 
     // Return to quiz -> resumes on Q2 of 3 (first unanswered question!)
-    await page.getByTestId('step-segment-3').click();
+    await page.getByTestId('step-indicator').click();
+    await page.getByTestId('step-menu-item-3').click();
     await page.getByTestId('take-quiz-button').click();
     await expect(page.getByTestId('quiz-progress-indicator')).toContainText('Question 2 of 3');
     await expect(page.getByTestId('lesson-quiz-panel')).toContainText('two tools in one reply');
@@ -454,7 +456,8 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(page.getByTestId('step-title')).toHaveText('One field says what to do next');
 
     // Return to end screen via Step 4 -> Take the quiz -> Finish quiz (all 3 answers preserved!), then test retake
-    await page.getByTestId('step-segment-3').click();
+    await page.getByTestId('step-indicator').click();
+    await page.getByTestId('step-menu-item-3').click();
     await page.getByTestId('take-quiz-button').click();
     await page.getByTestId('quiz-next-button').click();
     await page.getByTestId('quiz-next-button').click();
@@ -500,7 +503,8 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
 
     // Part A: Score 0/3 on Lesson 1.1.1 -> Lesson STILL completes cleanly!
     await page.goto('/lessons/topic-1-1-lesson-1');
-    await page.getByTestId('step-segment-3').click();
+    await page.getByTestId('step-indicator').click();
+    await page.getByTestId('step-menu-item-3').click();
     await page.getByTestId('take-quiz-button').click();
 
     await page.getByTestId(`concept-check-option-${Q1_WRONG}`).click();
@@ -528,8 +532,8 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(page.getByTestId('lesson-topic-position')).toHaveText('Lesson 2 of 2');
 
     // Jump to the last step of Lesson 1.1.2 and complete its 3-question quiz -> Topic Test main CTA!
-    const lastSeg = page.locator('[data-testid^="step-segment-"]').last();
-    await lastSeg.click();
+    await page.getByTestId('step-indicator').click();
+    await page.locator('[data-testid^="step-menu-item-"]').last().click();
     await expect(page.getByTestId('take-quiz-button')).toBeVisible();
     await page.getByTestId('take-quiz-button').click();
 
@@ -574,7 +578,8 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(page.getByTestId('lesson-topic-link')).toHaveCount(0);
     await expect(page.getByTestId('lesson-topic-position')).toHaveText('Lesson 1 of 2');
 
-    await page.getByTestId('step-segment-3').click();
+    await page.getByTestId('step-indicator').click();
+    await page.getByTestId('step-menu-item-3').click();
     await page.getByTestId('take-quiz-button').click();
 
     for (const [idx, optId] of [Q1_CORRECT, Q2_CORRECT, Q3_CORRECT].entries()) {
