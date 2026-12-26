@@ -23,7 +23,6 @@ import {
 } from '@/lib/pinecone/corpus-manifest';
 import {
   buildLessonTeachingCatalogEntry,
-  extractRawTeachingStepRefs,
   resolveTeachingStepRefsFromCatalog,
   type LessonTeachingCatalogEntry,
 } from './teaching-steps';
@@ -34,7 +33,6 @@ import type {
   DisplayLetter,
   ResultsItemDTO,
   ResultsOptionDTO,
-  ResultsTeachingStepDTO,
   ResultsVerifiedSourceRefDTO,
   TaskStatementBreakdownRowDTO,
   TopicBreakdownRowDTO,
@@ -1158,29 +1156,73 @@ export async function getAttemptResultsForLearner(
       pinned_options_json: ResultsOptionDTO[];
       pinned_explanation_summary: string;
       pinned_grading_source_refs_json: ResultsVerifiedSourceRefDTO[];
+      raw_teaching_steps_json: unknown;
+      target_release_id: string | null;
+      teaching_step_lessons_json: Array<{
+        content_release_id?: unknown;
+        lesson_id?: unknown;
+        title?: unknown;
+        learner_title?: unknown;
+        teaching_beats?: unknown;
+      }>;
     }>(
       `SELECT
-         item_position,
-         item_id,
-         item_revision_id,
-         slot_id,
-         domain_id,
-         topic_id,
-         primary_task_statement_id,
-         selected_option_id,
-         selected_display_letter,
-         correct_option_id,
-         correct_display_letter,
-         is_correct,
-         flagged,
-         pinned_stem_markdown,
-         pinned_options_json,
-         pinned_explanation_summary,
-         pinned_grading_source_refs_json
-       FROM attempt_outcome_items
-      WHERE attempt_id = $1
-        AND learner_id = $2
-      ORDER BY item_position ASC`,
+         aoi.item_position,
+         aoi.item_id,
+         aoi.item_revision_id,
+         aoi.slot_id,
+         aoi.domain_id,
+         aoi.topic_id,
+         aoi.primary_task_statement_id,
+         aoi.selected_option_id,
+         aoi.selected_display_letter,
+         aoi.correct_option_id,
+         aoi.correct_display_letter,
+         aoi.is_correct,
+         aoi.flagged,
+         aoi.pinned_stem_markdown,
+         aoi.pinned_options_json,
+         aoi.pinned_explanation_summary,
+         aoi.pinned_grading_source_refs_json,
+         COALESCE(i.teaching_steps_json, '[]'::jsonb) AS raw_teaching_steps_json,
+         COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id,
+         COALESCE(ts_lessons.lessons_json, '[]'::jsonb) AS teaching_step_lessons_json
+       FROM attempt_outcome_items aoi
+       JOIN attempts a
+         ON a.id = aoi.attempt_id
+        AND a.learner_id = aoi.learner_id
+        AND a.status IN ('submitted', 'expired')
+       LEFT JOIN items i
+         ON i.content_release_id = a.pinned_content_release_id
+        AND i.item_id = aoi.item_id
+       LEFT JOIN active_release ar
+         ON ar.singleton_id = 1
+       LEFT JOIN LATERAL (
+         SELECT jsonb_agg(
+           jsonb_build_object(
+             'content_release_id', l.content_release_id,
+             'lesson_id', l.lesson_id,
+             'title', l.title,
+             'learner_title', NULLIF(BTRIM(l.blueprint_json->>'learner_title'), ''),
+             'teaching_beats', COALESCE(l.blueprint_json->'teaching_beats', '[]'::jsonb)
+           )
+         ) AS lessons_json
+         FROM lessons l
+         WHERE l.content_release_id IN (
+                 a.pinned_content_release_id,
+                 COALESCE(ar.content_release_id, a.pinned_content_release_id)
+               )
+           AND l.lesson_id IN (
+             SELECT DISTINCT NULLIF(BTRIM(ref->>'lesson_id'), '')
+             FROM jsonb_array_elements(COALESCE(i.teaching_steps_json, '[]'::jsonb)) AS ref
+             WHERE jsonb_typeof(ref) = 'object'
+           )
+       ) ts_lessons
+         ON jsonb_typeof(i.teaching_steps_json) = 'array'
+        AND jsonb_array_length(i.teaching_steps_json) > 0
+      WHERE aoi.attempt_id = $1
+        AND aoi.learner_id = $2
+      ORDER BY aoi.item_position ASC`,
       [targetAttemptId, learnerId]
     );
 
@@ -1352,97 +1394,46 @@ export async function getAttemptResultsForLearner(
   }
 
   // Resolve authored `teaching_steps_json` strictly for finalized (submitted/expired) attempts.
-  // Never queried for in_progress or abandoned attempts. Verifies each referenced Lesson & beat
-  // exists in the current active release (falling back to the pinned release when no active
+  // Loaded in the same parallel `queryOutcomeItems` SQL (gated by `a.status IN ('submitted', 'expired')`)
+  // so `getAttemptResultsForLearner` stays at 3 queries total. Verifies each referenced Lesson &
+  // beat exists in the current active release (falling back to the pinned release when no active
   // release row exists) so attempts from older releases never emit broken links.
-  const teachingStepsByItemId = new Map<string, ResultsTeachingStepDTO[]>();
-  const distinctItemIds = [...new Set(itemsRes.rows.map((r) => r.item_id).filter(Boolean))];
-  if (distinctItemIds.length > 0) {
-    const [rawItemStepsRes, activeReleaseRes] = await Promise.all([
-      db.query<{ item_id: string; teaching_steps_json: unknown }>(
-        `SELECT item_id, teaching_steps_json
-           FROM items
-          WHERE content_release_id = $1
-            AND item_id = ANY($2::text[])`,
-        [attempt.pinned_content_release_id, distinctItemIds]
-      ),
-      db.query<{ content_release_id: string }>(
-        `SELECT content_release_id FROM active_release WHERE singleton_id = 1 LIMIT 1`
-      ),
-    ]);
+  const pinnedCatalog = new Map<string, LessonTeachingCatalogEntry>();
+  const activeCatalog = new Map<string, LessonTeachingCatalogEntry>();
+  const activeReleaseId =
+    itemsRes.rows[0]?.target_release_id ?? attempt.pinned_content_release_id;
 
-    const referencedLessonIds = new Set<string>();
-    const rawRefsByItemId = new Map<string, unknown>();
-    for (const row of rawItemStepsRes.rows) {
-      rawRefsByItemId.set(row.item_id, row.teaching_steps_json);
-      for (const ref of extractRawTeachingStepRefs(row.teaching_steps_json)) {
-        referencedLessonIds.add(ref.lessonId);
-      }
-    }
+  for (const row of itemsRes.rows) {
+    const lessonRows = Array.isArray(row.teaching_step_lessons_json)
+      ? row.teaching_step_lessons_json
+      : [];
+    for (const lRow of lessonRows) {
+      if (!lRow || typeof lRow !== 'object') continue;
+      const releaseId =
+        typeof lRow.content_release_id === 'string' ? lRow.content_release_id : '';
+      const lessonId = typeof lRow.lesson_id === 'string' ? lRow.lesson_id : '';
+      if (!releaseId || !lessonId) continue;
 
-    if (referencedLessonIds.size > 0) {
-      const lessonIdList = [...referencedLessonIds];
-      const activeReleaseId =
-        activeReleaseRes.rows[0]?.content_release_id ?? attempt.pinned_content_release_id;
-      const releasesToLoad =
-        activeReleaseId !== attempt.pinned_content_release_id
-          ? [attempt.pinned_content_release_id, activeReleaseId]
-          : [attempt.pinned_content_release_id];
+      const needsPinned =
+        releaseId === attempt.pinned_content_release_id && !pinnedCatalog.has(lessonId);
+      const needsActive = releaseId === activeReleaseId && !activeCatalog.has(lessonId);
+      if (!needsPinned && !needsActive) continue;
 
-      const lessonsRes = await db.query<{
-        content_release_id: string;
-        lesson_id: string;
-        title: string;
-        learner_title: string | null;
-        blueprint_json: Record<string, unknown>;
-      }>(
-        `SELECT
-           content_release_id,
-           lesson_id,
-           title,
-           NULLIF(BTRIM(blueprint_json->>'learner_title'), '') AS learner_title,
-           blueprint_json
-         FROM lessons
-        WHERE content_release_id = ANY($1::text[])
-          AND lesson_id = ANY($2::text[])`,
-        [releasesToLoad, lessonIdList]
-      );
-
-      const pinnedCatalog = new Map<string, LessonTeachingCatalogEntry>();
-      const activeCatalog = new Map<string, LessonTeachingCatalogEntry>();
-
-      for (const lRow of lessonsRes.rows) {
-        const entry = buildLessonTeachingCatalogEntry({
-          lessonId: lRow.lesson_id,
-          title: lRow.title,
-          learnerTitle: lRow.learner_title,
-          blueprint: lRow.blueprint_json,
-        });
-        if (lRow.content_release_id === attempt.pinned_content_release_id) {
-          pinnedCatalog.set(lRow.lesson_id, entry);
-        }
-        if (lRow.content_release_id === activeReleaseId) {
-          activeCatalog.set(lRow.lesson_id, entry);
-        }
-      }
-
-      const targetCatalog =
-        activeReleaseId !== attempt.pinned_content_release_id ? activeCatalog : pinnedCatalog;
-      const verifyPinnedCatalog =
-        activeReleaseId !== attempt.pinned_content_release_id ? pinnedCatalog : null;
-
-      for (const [itemId, rawRefs] of rawRefsByItemId.entries()) {
-        const resolved = resolveTeachingStepRefsFromCatalog(
-          rawRefs,
-          targetCatalog,
-          verifyPinnedCatalog
-        );
-        if (resolved.length > 0) {
-          teachingStepsByItemId.set(itemId, resolved);
-        }
-      }
+      const entry = buildLessonTeachingCatalogEntry({
+        lessonId,
+        title: typeof lRow.title === 'string' ? lRow.title : lessonId,
+        learnerTitle: typeof lRow.learner_title === 'string' ? lRow.learner_title : null,
+        blueprint: { teaching_beats: lRow.teaching_beats },
+      });
+      if (needsPinned) pinnedCatalog.set(lessonId, entry);
+      if (needsActive) activeCatalog.set(lessonId, entry);
     }
   }
+
+  const targetCatalog =
+    activeReleaseId !== attempt.pinned_content_release_id ? activeCatalog : pinnedCatalog;
+  const verifyPinnedCatalog =
+    activeReleaseId !== attempt.pinned_content_release_id ? pinnedCatalog : null;
 
   const items: ResultsItemDTO[] = itemsRes.rows.map((row) => {
     const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
@@ -1451,6 +1442,12 @@ export async function getAttemptResultsForLearner(
     // Defense-in-depth: re-verify official URL allowlist on read as well
     const verifiedSources = rawSources.filter(
       (s) => s && typeof s.url === 'string' && isAllowedOfficialUrl(s.url)
+    );
+
+    const teachingSteps = resolveTeachingStepRefsFromCatalog(
+      row.raw_teaching_steps_json,
+      targetCatalog,
+      verifyPinnedCatalog
     );
 
     return {
@@ -1472,7 +1469,7 @@ export async function getAttemptResultsForLearner(
       options: Array.isArray(row.pinned_options_json) ? row.pinned_options_json : [],
       explanationSummary: row.pinned_explanation_summary,
       sourceRefs: verifiedSources,
-      teachingSteps: teachingStepsByItemId.get(row.item_id) ?? [],
+      teachingSteps,
     };
   });
 

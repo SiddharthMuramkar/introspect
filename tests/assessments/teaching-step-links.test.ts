@@ -32,6 +32,7 @@ import { getCcafReactCatalog, WidgetCallbacksContext } from '@/components/a2ui/c
 import { DebriefSummaryView } from '@/components/a2ui/widgets/DebriefSummary';
 import { MockExamResultsView } from '@/components/results/MockExamResultsView';
 import { TopicTestResultsView } from '@/components/results/TopicTestResultsView';
+import { CCAF_CATALOG_ID } from '@/lib/a2ui/ccaf-catalog-shared';
 import { compileDebriefSummarySurface } from '@/lib/a2ui/server-compiler';
 import {
   buildItemTeachingStepPlan,
@@ -588,7 +589,7 @@ describe('Issue #110 — Results & Debrief UI rendering (Topic Test, Mock Exam, 
     });
 
     const compiled = compileDebriefSummarySurface(summary);
-    const catalog = new Catalog('ccaf', [...basicCatalog.components.values(), ...getCcafReactCatalog().components.values()] as ComponentApi[]);
+    const catalog = new Catalog(CCAF_CATALOG_ID, [...basicCatalog.components.values(), ...getCcafReactCatalog().components.values()] as ComponentApi[]);
     const processor = new MessageProcessor([catalog]);
     processor.processMessages([compiled.createSurfaceMessage as unknown as ProcessableMessage]);
     const surface = processor.model.getSurface(compiled.surfaceId)!;
@@ -892,6 +893,12 @@ describe('Issue #110 — Server/DB end-to-end verification (zero leak in active 
       actor: 't110-test-v2',
       databaseUrl: db.connectionString,
     });
+    await activateRelease({
+      releaseId: RELEASE_V2,
+      namespace: NAMESPACE,
+      actor: 't110-test-v2',
+      databaseUrl: db.connectionString,
+    });
     await dbQuery(
       `UPDATE lessons
           SET blueprint_json = jsonb_set(
@@ -907,12 +914,6 @@ describe('Issue #110 — Server/DB end-to-end verification (zero leak in active 
           AND lesson_id = 'topic-1-3-lesson-3'`,
       [RELEASE_V2]
     );
-    await activateRelease({
-      releaseId: RELEASE_V2,
-      namespace: NAMESPACE,
-      actor: 't110-test-v2',
-      databaseUrl: db.connectionString,
-    });
 
     const oldAttemptAfterUpgradeRes = await attemptResultsGet(
       new Request(`${APP_ORIGIN}/api/attempts/${attemptId}/results`, {
