@@ -732,6 +732,48 @@ describe('Ticket #36 — Mock Exam Debrief Triage, Bounded Preload, Attempt-Scop
     expect(saved.rowCount).toBe(0);
   });
 
+  it('gives lazily loaded questions their step links, and still loads them without the 0018 column', async () => {
+    const learner = await upsertLearnerByWorkOsUserId('wos_t36_steps', 't36-steps@example.com');
+    const token = mintTestSessionToken({ workosUserId: learner.workosUserId, email: learner.email });
+    const attempt = await startAttempt(token, 'mock-exam-1');
+    await submitAttempt(token, attempt.attemptId);
+    const lessonRes = await dbQuery<{ lesson_id: string; beat_id: string }>(
+      `SELECT lesson_id, blueprint_json->'teaching_beats'->0->>'beat_id' AS beat_id
+         FROM lessons
+        WHERE content_release_id = $1
+          AND blueprint_json->'teaching_beats'->0->>'beat_id' IS NOT NULL
+        ORDER BY lesson_id LIMIT 1`,
+      [RELEASE_V1]
+    );
+    const step = lessonRes.rows[0];
+    await dbQuery(
+      `UPDATE items SET teaching_steps_json = jsonb_build_array($2::jsonb)
+        WHERE content_release_id = $1 AND item_id = 'mock1_s4_q13'`,
+      [RELEASE_V1, JSON.stringify(step)]
+    );
+    const bound = { learnerId: learner.id, boundAttemptId: attempt.attemptId };
+    const load = async () => {
+      const byNumber = await loadAttemptItemForDebrief({ ...bound, questionNumber: 58 });
+      const byId = await loadAttemptItemForDebrief({ ...bound, itemId: 'mock1_s4_q13' });
+      const misses = await loadScenarioMissesForDebrief({ ...bound, scenarioNumber: 4 });
+      if (!byNumber.ok || !byId.ok || !misses.ok) throw new Error('loader failed');
+      expect(misses.missedItems).toHaveLength(15);
+      return [byNumber.item, byId.item, misses.missedItems.find((i) => i.questionNumber === 58)!];
+    };
+
+    const href = `/lessons/${step.lesson_id}?beat=${step.beat_id}`;
+    for (const item of await load()) {
+      expect(item.teachingSteps?.map((s) => s.href)).toEqual([href]);
+    }
+
+    await dbQuery(`ALTER TABLE items RENAME COLUMN teaching_steps_json TO teaching_steps_json_off`);
+    try {
+      for (const item of await load()) expect(item).not.toHaveProperty('teachingSteps');
+    } finally {
+      await dbQuery(`ALTER TABLE items RENAME COLUMN teaching_steps_json_off TO teaching_steps_json`);
+    }
+  });
+
   it('strictly enforces ownership and submitted/expired status on load_attempt_item & load_scenario_misses (rejecting cross-learner, cross-attempt override, in_progress, and abandoned attempts with zero data leaked)', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter(OFFICIAL_CHUNKS, { namespace: NAMESPACE_V1 }));
 

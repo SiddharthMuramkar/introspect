@@ -1,6 +1,11 @@
 /** React-free decisions used by `ProductionLessonWorkspace`. */
 import type { UIMessage } from 'ai';
-import type { PersistedSurfaceDTO } from '@/lib/contracts';
+import type {
+  LessonProgressDTO,
+  LessonViewMode,
+  PersistedSurfaceDTO,
+  StepWidgetLoadErrorDTO,
+} from '@/lib/contracts';
 import { extractClientSurfaceState } from '@/lib/a2ui/client-surface-utils';
 import {
   applyNestedDraftPatch,
@@ -41,6 +46,66 @@ export async function requestLessonSession(
     credentials: 'same-origin',
   });
   return { status: res.status, body: await res.json().catch(() => null) };
+}
+
+/** The parts of a step change's answer that the workspace shows. */
+export interface StepMoveBody extends Record<string, unknown> {
+  progress?: LessonProgressDTO;
+  lessonView?: LessonViewMode;
+  quizQuestionIndex?: number;
+  pinnedContentReleaseId?: string;
+  surfaces?: PersistedSurfaceDTO[];
+  messages?: UIMessage[];
+  widgetErrors?: StepWidgetLoadErrorDTO[];
+}
+
+export type LinkedStepOutcome =
+  | { kind: 'moved'; body: StepMoveBody }
+  /** An assessment is running, so the step can be read but not saved. */
+  | { kind: 'locked'; body: StepMoveBody }
+  | { kind: 'failed' };
+
+/**
+ * Moves the Lesson to the step named in its address. Tries once more after a dropped connection or
+ * a server error.
+ */
+export async function requestLinkedStep(
+  sessionId: string,
+  beatIndex: number,
+  retryDelayMs = 500
+): Promise<LinkedStepOutcome> {
+  for (let attempt = 1; ; attempt += 1) {
+    const res = await fetch('/api/lesson/progress', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId, action: 'go_to_beat', beatIndex }),
+    }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as StepMoveBody | null | undefined;
+    if (res?.ok && body) return { kind: 'moved', body };
+    if (res?.status === 403 && body?.error === 'assessment_lock_active') {
+      return { kind: 'locked', body };
+    }
+    if (attempt === 2 || (res && res.status < 500)) return { kind: 'failed' };
+    await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+  }
+}
+
+/**
+ * The address of this Lesson without `?beat=` and `?step=`, or `null` when there is nothing to
+ * remove. Without this, a reload would send the learner back to the linked step.
+ */
+export function addressWithoutLinkedStep(
+  lessonId: string,
+  location: Pick<Location, 'pathname' | 'search' | 'hash'>
+): string | null {
+  if (location.pathname !== `/lessons/${encodeURIComponent(lessonId)}`) return null;
+  const params = new URLSearchParams(location.search);
+  if (!params.has('beat') && !params.has('step')) return null;
+  params.delete('beat');
+  params.delete('step');
+  const query = params.toString();
+  return `${location.pathname}${query ? `?${query}` : ''}${location.hash}`;
 }
 
 /**

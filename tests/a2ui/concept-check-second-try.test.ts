@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -18,6 +19,7 @@ import {
 } from '@/lib/a2ui/rpc-handlers';
 import { assertZeroSecretsSerialized } from '@/lib/a2ui/redaction';
 import {
+  applyLearnerDraftMerge,
   compileConceptCheckSurface,
   extractSurfaceState,
 } from '@/lib/a2ui/server-compiler';
@@ -301,6 +303,91 @@ describe('Issue #106: 2nd-try step Concept Checks (UI, live region, compaction h
     expect(html).toContain('data-testid="concept-check-tried-badge-A"');
     expect(html).toContain('data-testid="concept-check-tried-badge-C"');
     expect(html).not.toMatch(/<input[^>]+type="checkbox"[^>]+disabled/);
+  });
+
+  it('keeps a select-all question clear after the learner clears it between tries', () => {
+    const options = ['A', 'B', 'C'].map((id) => ({ id, label: `Choice ${id}` }));
+    const compiled = compileConceptCheckSurface({
+      surfaceId: 'step_chk_cleared',
+      useInlinePrefix: true,
+      checkId: 'step_chk_cleared',
+      checkKind: 'multi_select',
+      maxAttempts: 2,
+      prompt: 'Pick all that apply.',
+      examDomain: 'D1',
+      taskStatement: '1.4',
+      options,
+      correctOptionIds: ['A', 'B'],
+      rationale: 'Both are needed.',
+      citationIndices: [],
+    });
+    const try1 = executeDeterministicRpcHandler({
+      fn: 'checkConceptAnswer',
+      submissionId: 'sub_cleared_1',
+      surface: makeInternalSurface({
+        surfaceId: compiled.surfaceId,
+        title: compiled.title,
+        createSurfaceMessage: compiled.createSurfaceMessage,
+        state: compiled.state,
+        serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+      }),
+      args: { selectedOptionIds: ['A', 'C'] },
+    });
+    const countChecked = (message: Record<string, unknown>) =>
+      renderConceptCheckHtml(compiled.surfaceId, message).match(/checked=""/g)?.length ?? 0;
+    expect(countChecked(try1.nextCreateSurfaceMessage)).toBe(2);
+    expect(
+      countChecked(applyLearnerDraftMerge(try1.nextCreateSurfaceMessage, { selectedOptionIds: [] }))
+    ).toBe(0);
+  });
+
+  it('ignores a late selection save for a tried option or a graded check', () => {
+    const compiled = compileConceptCheckSurface({
+      surfaceId: 'step_chk_late',
+      useInlinePrefix: true,
+      checkId: 'step_chk_late',
+      checkKind: 'single_choice',
+      maxAttempts: 2,
+      prompt: 'Pick one.',
+      examDomain: 'D1',
+      taskStatement: '1.4',
+      options: ['A', 'B', 'C'].map((id) => ({ id, label: `Choice ${id}` })),
+      answerKey: 'A',
+      rationale: 'A is right.',
+      citationIndices: [],
+    });
+    const answer = (
+      message: Record<string, unknown>,
+      submissionId: string,
+      args: Record<string, unknown>
+    ) =>
+      executeDeterministicRpcHandler({
+        fn: 'checkConceptAnswer',
+        submissionId,
+        surface: makeInternalSurface({
+          surfaceId: compiled.surfaceId,
+          title: compiled.title,
+          createSurfaceMessage: message,
+          state: extractSurfaceState(message),
+          serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+        }),
+        args,
+      }).nextCreateSurfaceMessage;
+    const picked = (message: Record<string, unknown>, id: string) =>
+      extractSurfaceState(applyLearnerDraftMerge(message, { selectedOptionIds: [id] }))
+        .selectedOptionId;
+
+    const afterTry1 = answer(compiled.createSurfaceMessage, 'late_1', { selectedOptionId: 'B' });
+    expect(picked(afterTry1, 'B')).toBeNull();
+    expect(picked(afterTry1, 'C')).toBe('C');
+    const graded = answer(afterTry1, 'late_2', { selectedOptionId: 'A' });
+    expect(picked(graded, 'C')).toBe('A');
+  });
+
+  it('does not let the disabled-choice style hide the tried style', async () => {
+    const css = await readFile(path.resolve(process.cwd(), 'src/app/globals.css'), 'utf8');
+    const disabledRule = css.match(/\.choice:has\(:disabled\):not\(:has\(:checked\)\)[^{]*/)?.[0];
+    expect(disabledRule).toContain('[data-result="tried"]');
   });
 
   it('keeps legacy checks graded before this change showing as finished', () => {

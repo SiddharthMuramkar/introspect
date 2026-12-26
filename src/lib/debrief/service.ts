@@ -448,10 +448,28 @@ export function reprojectDebriefSummarySurface(
       : {}),
   };
 
+  // Scores in the saved chips stay as they are. Only their step links are checked again, so none
+  // points to a step that a newer release removed.
+  const freshStepsByPosition = new Map(
+    debriefSummary.itemChips.map((chip) => [chip.itemPosition, chip.teachingSteps ?? []])
+  );
+  const withFreshChipSteps = (slice: Record<string, unknown>): Record<string, unknown> =>
+    Array.isArray(slice.itemChips)
+      ? {
+          itemChips: slice.itemChips.map((chip: unknown) => {
+            if (!isPlainRecord(chip)) return chip;
+            const { teachingSteps: _stale, ...rest } = chip;
+            const steps = freshStepsByPosition.get(Number(chip.itemPosition)) ?? [];
+            return steps.length > 0 ? { ...rest, teachingSteps: structuredClone(steps) } : rest;
+          }),
+        }
+      : {};
+
   const existingState = isPlainRecord(surface.state) ? surface.state : {};
   const nextState: Record<string, unknown> = {
     ...existingState,
     ...freshProjection,
+    ...withFreshChipSteps(existingState),
   };
 
   let nextCreateSurfaceMessage = surface.createSurfaceMessage;
@@ -480,6 +498,7 @@ export function reprojectDebriefSummarySurface(
       dataModel.debriefSummary = {
         ...existingSlice,
         ...structuredClone(freshProjection),
+        ...withFreshChipSteps(existingSlice),
       };
       cs.dataModel = dataModel;
     }

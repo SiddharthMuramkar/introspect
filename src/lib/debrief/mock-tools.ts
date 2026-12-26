@@ -1,10 +1,12 @@
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
+import { loadTeachingStepResolver } from '@/lib/assessments/grading';
 import type {
   AssessmentFormKind,
   AttemptStatus,
   DisplayLetter,
   ResultsOptionDTO,
+  ResultsTeachingStepDTO,
   ResultsVerifiedSourceRefDTO,
 } from '@/lib/assessments/types';
 import type { DbQueryable } from '@/lib/content/projections';
@@ -98,7 +100,22 @@ interface RawPinnedOutcomeItemRow {
   pinned_options_json: ResultsOptionDTO[];
   pinned_explanation_summary: string;
   pinned_grading_source_refs_json: ResultsVerifiedSourceRefDTO[];
+  raw_teaching_steps_json: unknown;
+  target_release_id: string | null;
 }
+
+// Read through to_jsonb because the database may not have migration 0018's column yet.
+const TEACHING_STEP_COLUMNS_SQL = `COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json,
+             COALESCE(ar.content_release_id, a.pinned_content_release_id) AS target_release_id`;
+const TEACHING_STEP_JOINS_SQL = `JOIN attempts a
+             ON a.id = aoi.attempt_id
+            AND a.learner_id = aoi.learner_id
+            AND a.status IN ('submitted', 'expired')
+           LEFT JOIN items i
+             ON i.content_release_id = a.pinned_content_release_id
+            AND i.item_id = aoi.item_id
+           LEFT JOIN active_release ar
+             ON ar.singleton_id = 1`;
 
 interface RawScenarioRow {
   scenario_id: string;
@@ -212,8 +229,10 @@ async function loadPinnedScenariosForAttempt(
 
 function mapPinnedOutcomeRowToItem(
   row: RawPinnedOutcomeItemRow,
-  scenarioById: Map<string, DebriefFocusedScenarioDTO>
+  scenarioById: Map<string, DebriefFocusedScenarioDTO>,
+  resolveTeachingSteps: (rawRefs: unknown) => ResultsTeachingStepDTO[]
 ): DebriefPreloadedItemDTO {
+  const teachingSteps = resolveTeachingSteps(row.raw_teaching_steps_json);
   const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
     ? row.pinned_grading_source_refs_json
     : [];
@@ -247,6 +266,7 @@ function mapPinnedOutcomeRowToItem(
     options: Array.isArray(row.pinned_options_json) ? row.pinned_options_json : [],
     explanationSummary: row.pinned_explanation_summary,
     sourceRefs: verifiedSources,
+    ...(teachingSteps.length > 0 ? { teachingSteps } : {}),
   };
 }
 
@@ -318,11 +338,13 @@ export async function loadAttemptItemForDebrief(params: {
              aoi.pinned_stem_markdown,
              aoi.pinned_options_json,
              aoi.pinned_explanation_summary,
-             aoi.pinned_grading_source_refs_json
+             aoi.pinned_grading_source_refs_json,
+             ${TEACHING_STEP_COLUMNS_SQL}
            FROM attempt_outcome_items aoi
            LEFT JOIN attempt_items ai
              ON ai.attempt_id = aoi.attempt_id
             AND ai.item_position = aoi.item_position
+           ${TEACHING_STEP_JOINS_SQL}
           WHERE aoi.attempt_id = $1
             AND aoi.learner_id = $2
             AND aoi.item_position = $3
@@ -348,11 +370,13 @@ export async function loadAttemptItemForDebrief(params: {
              aoi.pinned_stem_markdown,
              aoi.pinned_options_json,
              aoi.pinned_explanation_summary,
-             aoi.pinned_grading_source_refs_json
+             aoi.pinned_grading_source_refs_json,
+             ${TEACHING_STEP_COLUMNS_SQL}
            FROM attempt_outcome_items aoi
            LEFT JOIN attempt_items ai
              ON ai.attempt_id = aoi.attempt_id
             AND ai.item_position = aoi.item_position
+           ${TEACHING_STEP_JOINS_SQL}
           WHERE aoi.attempt_id = $1
             AND aoi.learner_id = $2
             AND aoi.item_id = $3
@@ -376,7 +400,12 @@ export async function loadAttemptItemForDebrief(params: {
     attempt.form_id
   );
   const scenarioById = new Map(scenarios.map((s) => [s.scenarioId, s]));
-  const item = mapPinnedOutcomeRowToItem(row, scenarioById);
+  const resolveTeachingSteps = await loadTeachingStepResolver(db, {
+    pinnedReleaseId: attempt.pinned_content_release_id,
+    targetReleaseId: row.target_release_id,
+    rawRefs: [row.raw_teaching_steps_json],
+  });
+  const item = mapPinnedOutcomeRowToItem(row, scenarioById, resolveTeachingSteps);
   const scenario = row.scenario_id ? scenarioById.get(row.scenario_id) ?? null : null;
 
   return {
@@ -468,11 +497,13 @@ export async function loadScenarioMissesForDebrief(params: {
        aoi.pinned_stem_markdown,
        aoi.pinned_options_json,
        aoi.pinned_explanation_summary,
-       aoi.pinned_grading_source_refs_json
+       aoi.pinned_grading_source_refs_json,
+       ${TEACHING_STEP_COLUMNS_SQL}
      FROM attempt_outcome_items aoi
      JOIN attempt_items ai
        ON ai.attempt_id = aoi.attempt_id
       AND ai.item_position = aoi.item_position
+     ${TEACHING_STEP_JOINS_SQL}
     WHERE aoi.attempt_id = $1
       AND aoi.learner_id = $2
       AND ai.scenario_id = $3
@@ -480,7 +511,14 @@ export async function loadScenarioMissesForDebrief(params: {
     [attempt.id, params.learnerId, targetScenario.scenarioId]
   );
 
-  const allItems = rowsRes.rows.map((row) => mapPinnedOutcomeRowToItem(row, scenarioById));
+  const resolveTeachingSteps = await loadTeachingStepResolver(db, {
+    pinnedReleaseId: attempt.pinned_content_release_id,
+    targetReleaseId: rowsRes.rows[0]?.target_release_id,
+    rawRefs: rowsRes.rows.map((row) => row.raw_teaching_steps_json),
+  });
+  const allItems = rowsRes.rows.map((row) =>
+    mapPinnedOutcomeRowToItem(row, scenarioById, resolveTeachingSteps)
+  );
   const totalCount = allItems.length;
   const correctCount = allItems.filter((i) => i.isCorrect).length;
   const missedItems = allItems.filter((i) => !i.isCorrect);
@@ -779,6 +817,9 @@ export function buildMockDebriefExtraTools(
           isUnanswered: item.isUnanswered,
           flagged: item.flagged,
           explanationExcerpt: item.explanationSummary.slice(0, 240),
+          ...(item.teachingSteps
+            ? { teachingSteps: item.teachingSteps.map(({ stepTitle, href }) => ({ stepTitle, href })) }
+            : {}),
         });
         const { artifacts: _artifacts, ...scenario } = output.scenario;
         return {
