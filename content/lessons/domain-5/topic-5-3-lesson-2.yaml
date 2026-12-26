@@ -97,11 +97,11 @@ teaching_beats:
     learner:
       title: "When sources carry different dates"
       explain: |
-        Policies and figures expire. Keep publication dates, effective periods and version notes (**temporal metadata**) attached to every retrieved passage, for example in a document's `context` notes field or a structured record. Without them, an old memo can pass for a current rule.
+        Policies and figures expire. Keep publication dates, effective periods and version notes (**temporal metadata**) attached to every passage, for example in a document's `context` notes field or a structured record. Without them, an old memo can pass for a current rule.
 
         A newer source replaces, or **supersedes**, an older one if it says so, or if it has authority over the same rule. Check how much it replaces. Otherwise, show both.
 
-        Suppose a city code allows 60 seats. A later state code outranks it and allows 45, but doesn't mention the city code. The report should give 45, then the 60 it replaces, and say why the state code wins, so that readers holding the old figure understand.
+        Suppose a 2019 city code allows 60 seats. A 2023 state code outranks it and allows 45, but doesn't mention the city code. The report should give 45, then the 60 it replaces, with both dates, and why the state code wins, so readers holding the old figure understand.
       try_it: "Work through Decision 2 below to decide how a safety brief should handle two dated advisories, and stop after Decision 2."
       opener: "Look at Decision 2. Two official advisories cover the same store. What in them tells you how they relate?"
       starters:

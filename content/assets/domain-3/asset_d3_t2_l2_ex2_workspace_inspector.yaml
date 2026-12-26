@@ -167,7 +167,7 @@ validation_rules:
     beat_ids:
       - beat_1_refactor_root_claude_md
       - beat_3_enforce_settings_and_hooks
-    pattern: '(?:^|\s)@(?:~/|https?://)'
+    pattern: '(?<!\S)@(?:~/|https?://)'
     message: "One import points to a file that isn't in the repository, so teammates get nothing from it."
   - id: meridian_claude_contradiction_gone
     type: value_absent

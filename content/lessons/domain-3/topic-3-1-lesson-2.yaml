@@ -118,7 +118,7 @@ teaching_beats:
 
         A leading `/` like `"/*.md"` anchors to the root folder only, and balanced brace groups like `"{ts,tsx}"` match several extensions at once. Avoid catch-all wildcards that load a specialized rule on every file, backslashes (which treat the next character literally instead of separating folders), and broken syntax like an unclosed `[` bracket (which matches nothing).
       try_it: "Repair both tabs below. api-handlers.md should load only for TypeScript files at any depth under services/api/src/routes/, and sql-migrations.md only for SQL files at any depth under db/migrations/. Click Check my work until both tabs pass with zero errors or warnings."
-      opener: "Now repair both rule tabs so each loads only for its target files. When you run Check my work, how can you tell a pattern is too wide versus broken syntax?"
+      opener: "Now repair both rule tabs so each loads only for its target files. When you run Check my work, how can you tell whether a pattern is too wide, too narrow or broken?"
       starters:
         - "How do I match a literal [ in a filename?"
         - "What happens if I combine too many brace groups?"

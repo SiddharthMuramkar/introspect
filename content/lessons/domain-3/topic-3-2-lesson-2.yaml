@@ -72,9 +72,9 @@ teaching_beats:
       explain: |
         Meridian Ledger's accounting repo has three broken config files, starting with root `CLAUDE.md` in Tab 1. Keep root `CLAUDE.md` short and trustworthy: concrete verification commands every engineer shares, pointers to where stricter rules live, and local `@` links to repo docs.
 
-        Valid `@` imports use forward-slash paths to local files; note that imported files still expand at launch, so `@` imports organize docs for humans without shrinking startup context (use `.claude/rules/` to defer path-specific standards). Keep directives consistent and verifiable so Claude never has to guess between clashing rules.
+        Valid `@` imports use forward-slash paths to local files. In a shared `CLAUDE.md`, import only files in the repo, so every teammate gets them. Note that imported files still expand at launch, so `@` imports organize docs for humans without shrinking startup context (use `.claude/rules/` to defer path-specific standards). Keep directives consistent and verifiable so Claude never has to guess between clashing rules.
       try_it: "Run Check my work on Tab 1 first, inspect every flagged line in CLAUDE.md, then rewrite it with local repo docs imports and clear team verification commands until Tab 1 has zero errors or warnings."
-      opener: "Run Check my work on `CLAUDE.md` first. Before editing, which flagged lines block loading and which ones confuse Claude during a run?"
+      opener: "Run Check my work on `CLAUDE.md` first. Before editing, which flagged lines point to text a teammate wouldn't get, and which ones confuse Claude during a run?"
       starters:
         - "Can an @import point outside the repo?"
         - "Why move SQL notes out of CLAUDE.md?"

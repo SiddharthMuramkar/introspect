@@ -153,7 +153,7 @@ teaching_beats:
     learner:
       title: "Hand a case to a person"
       explain: |
-        A verified traveler asks for a $1,400 rebooking. The agency's agent can approve up to $600, so it passes the case to a ticketing specialist. That person can't see the chat, or has no time to read it.
+        A verified traveler asks for a $1,400 rebooking. The agency's agent can approve up to $600, so it passes the case to a ticketing specialist. Some actions are barred to an agent altogether, even with approval. That person can't see the chat, or has no time to read it.
 
         A **structured handoff** is a short record with named fields, so the specialist knows where to look. Four things let them decide:
 
@@ -162,7 +162,7 @@ teaching_beats:
         - how much is at stake
         - what the agent recommends doing next
 
-        If one is missing, the specialist has to go and find it, and the traveler waits.
+        If one is missing, the specialist has to find it while the traveler waits.
       try_it: "Make Decision 2 below (do Decision 1 first if it's still open). If you've already made this choice, write the traveler's handoff from the text above for the Tutor to review."
       opener: "In Decision 2, imagine you're the Harborline specialist and one of these lands on your desk. For each one, what would you do first?"
       starters:

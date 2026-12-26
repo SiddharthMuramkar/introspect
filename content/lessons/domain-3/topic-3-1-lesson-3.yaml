@@ -149,7 +149,7 @@ teaching_beats:
     learner:
       title: "Block a call with a hook script"
       explain: |
-        Static patterns can miss text inside a longer command, such as `--acl public-read`, which makes a cloud file public. Register a **`PreToolUse` command hook** under `"hooks"` in `settings.json`; Claude Code pipes the call's JSON into **`stdin`** (standard input):
+        Narrow patterns can miss text inside a longer command, such as `--acl public-read`, which makes a cloud file public. Register a **`PreToolUse` command hook** under `"hooks"` in `settings.json`; Claude Code pipes the call's JSON into **`stdin`** (standard input):
 
         ```bash
         #!/bin/bash

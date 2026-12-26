@@ -51,7 +51,7 @@ tabs:
       ---
       paths:
         - "**/*"
-        - "db/migrations/***.sql"
+        - "db/migrations/[2025/*.sql"
         - "db/migrations/{2025,2026/*.sql"
       ---
 

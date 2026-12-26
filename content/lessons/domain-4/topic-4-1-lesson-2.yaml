@@ -122,7 +122,7 @@ teaching_beats:
       explain: |
         When worked examples sit in plain text right beside a real customer message, Claude can blur the boundary and answer the last example instead of the message.
 
-        Wrap each demonstration in nested **XML tags** such as `<examples><example><input>...</input><output>...</output></example></examples>`, and place the live case in its own tag like `<order_input>`. Inside every example, use unmistakable fake placeholders like `EXAMPLE-ORDER-001` instead of real-looking IDs, and show `null` (an explicit missing value) when a field is absent so Claude reports gaps cleanly.
+        Wrap each demonstration in nested **XML tags** such as `<examples><example><input>...</input><output>...</output></example></examples>`, and place the live case in its own tag like `<order_input>`. Inside every example, use unmistakable fake placeholders like `EXAMPLE-ORDER-001` instead of real-looking IDs, so a copied one is easy to spot. Show `null` (an explicit missing value) when a field is absent so Claude reports gaps cleanly.
 
         Give every example's output the same parts in the same order, because Claude copies the pattern. A code reviewer's examples might each show a location (`cart.ts:42`), an issue, a severity, and a suggested fix.
       try_it: "Continue the walkthrough below to Decision 2 and choose how the toy library should update its prompt."
