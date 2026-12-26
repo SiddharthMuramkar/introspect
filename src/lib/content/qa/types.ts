@@ -113,6 +113,7 @@ export interface ReleaseGatesReport {
   blockers: QaFinding[];
   warnings: QaFinding[];
   retrievalEvalReport?: RetrievalEvalReport;
+  guessingCheck?: GuessingCheckReport;
 }
 
 function formatGuessingRuleCells(setScore: GuessingSetScore): string {

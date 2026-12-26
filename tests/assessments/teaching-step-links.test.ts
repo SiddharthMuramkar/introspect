@@ -22,17 +22,14 @@ vi.mock('next/link', () => ({
 
 import {
   basicCatalog,
-  Catalog,
   ComponentContext,
   MessageProcessor,
-  type ComponentApi,
   type ProcessableMessage,
 } from '@a2ui/web_core/v1_0';
 import { getCcafReactCatalog, WidgetCallbacksContext } from '@/components/a2ui/ccaf-catalog-react';
 import { DebriefSummaryView } from '@/components/a2ui/widgets/DebriefSummary';
 import { MockExamResultsView } from '@/components/results/MockExamResultsView';
 import { TopicTestResultsView } from '@/components/results/TopicTestResultsView';
-import { CCAF_CATALOG_ID } from '@/lib/a2ui/ccaf-catalog-shared';
 import { compileDebriefSummarySurface } from '@/lib/a2ui/server-compiler';
 import {
   buildItemTeachingStepPlan,
@@ -589,8 +586,7 @@ describe('Issue #110 — Results & Debrief UI rendering (Topic Test, Mock Exam, 
     });
 
     const compiled = compileDebriefSummarySurface(summary);
-    const catalog = new Catalog(CCAF_CATALOG_ID, [...basicCatalog.components.values(), ...getCcafReactCatalog().components.values()] as ComponentApi[]);
-    const processor = new MessageProcessor([catalog]);
+    const processor = new MessageProcessor([basicCatalog, getCcafReactCatalog()]);
     processor.processMessages([compiled.createSurfaceMessage as unknown as ProcessableMessage]);
     const surface = processor.model.getSurface(compiled.surfaceId)!;
     const rootComp = surface.componentsModel.get('root')!;
