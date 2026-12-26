@@ -1614,6 +1614,7 @@ export async function loadPersistedReleaseForGates(
       form_kind: 'topic_test' | 'mock_exam';
       form_role: 'end_of_topic' | 'mid_topic' | 'mock';
       topic_id: string | null;
+      after_lesson_id: string | null;
       title: string;
       slug: string;
       time_limit_seconds: number | null;
@@ -1739,7 +1740,7 @@ export async function loadPersistedReleaseForGates(
        COALESCE((
          SELECT json_agg(row_to_json(t) ORDER BY t.display_order ASC, t.form_id ASC)
            FROM (
-             SELECT form_id, stable_form_id, form_kind, form_role, topic_id, title, slug, time_limit_seconds, display_order, description
+             SELECT form_id, stable_form_id, form_kind, form_role, topic_id, after_lesson_id, title, slug, time_limit_seconds, display_order, description
                FROM assessment_forms
               WHERE content_release_id = $1
            ) t
@@ -2121,6 +2122,7 @@ export async function loadPersistedReleaseForGates(
         form_kind: 'topic_test',
         form_role: form.form_role as 'end_of_topic' | 'mid_topic',
         topic_id: form.topic_id,
+        ...(form.after_lesson_id ? { after_lesson_id: form.after_lesson_id } : {}),
         title: form.title,
         slug: form.slug,
         display_order: form.display_order,

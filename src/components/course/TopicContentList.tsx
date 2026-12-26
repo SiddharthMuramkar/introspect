@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { BookOpen, Check, CheckCircle2, ClipboardCheck, FlaskConical, Play } from 'lucide-react';
 import type { LessonCompletionStatus } from '@/lib/course/home-service';
+import { buildTopicContentSequence } from '@/lib/course/topic-order';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 
 export interface TopicContentLessonItem {
@@ -15,6 +16,7 @@ export interface TopicContentTestItem {
   formId: string;
   stableFormId?: string;
   title: string;
+  afterLessonId?: string | null;
   href?: string;
   completed?: boolean;
   latestAccuracyPct?: number | null;
@@ -81,6 +83,7 @@ export function TopicContentList({
     : 'mt-1.5 border-t border-dashed border-line/80 pt-1.5';
 
   const listLabel = topicTitle ? `${topicTitle} lessons and topic tests` : 'Lessons and topic tests';
+  const sequence = buildTopicContentSequence(lessons, topicTests);
 
   return (
     <ul
@@ -90,97 +93,99 @@ export function TopicContentList({
         density === 'comfortable' ? 'space-y-0.5' : 'mt-1 space-y-px sm:mt-1.5 sm:space-y-0.5'
       }
     >
-      {lessons.map((lesson) => {
-        const href = lesson.href ?? `/lessons/${encodeURIComponent(lesson.lessonId)}`;
-        const isNext = Boolean(nextLessonId && lesson.lessonId === nextLessonId);
-        const isInProgress = lesson.status === 'in_progress';
-        const isCompleted = lesson.status === 'completed';
-        const isLab = Boolean(lesson.isLab);
-        const hasStatus = isNext || isInProgress || isCompleted;
-        const displayTitle = formatLessonListTitle(lesson.title, isLab);
+      {sequence.map((entry) => {
+        if (entry.kind === 'lesson') {
+          const { lesson } = entry;
+          const href = lesson.href ?? `/lessons/${encodeURIComponent(lesson.lessonId)}`;
+          const isNext = Boolean(nextLessonId && lesson.lessonId === nextLessonId);
+          const isInProgress = lesson.status === 'in_progress';
+          const isCompleted = lesson.status === 'completed';
+          const isLab = Boolean(lesson.isLab);
+          const hasStatus = isNext || isInProgress || isCompleted;
+          const displayTitle = formatLessonListTitle(lesson.title, isLab);
 
-        return (
-          <li
-            key={lesson.lessonId}
-            data-testid={`topic-content-lesson-${lesson.lessonId}`}
-            data-next-step={isNext ? 'true' : undefined}
-          >
-            <Link
-              href={href}
-              data-testid={`${lessonLinkTestIdPrefix}${lesson.lessonId}`}
-              aria-current={isNext ? 'step' : undefined}
-              className={`group/row flex items-center justify-between ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
-                isNext
-                  ? 'border-l-2 border-accent bg-raised text-ink font-medium'
-                  : 'text-ink-muted hover:bg-raised hover:text-ink'
-              }`}
+          return (
+            <li
+              key={`lesson:${lesson.lessonId}`}
+              data-testid={`topic-content-lesson-${lesson.lessonId}`}
+              data-next-step={isNext ? 'true' : undefined}
             >
-              <span className={`flex min-w-0 flex-1 items-start ${titleInnerGapClass}`}>
-                {isLab ? (
-                  <FlaskConical
-                    aria-hidden="true"
-                    className={`mt-[3px] size-3.5 shrink-0 ${
-                      isNext ? 'text-role-tool' : 'text-role-tool/85'
-                    }`}
-                  />
-                ) : isNext ? (
-                  <Play
-                    aria-hidden="true"
-                    className="mt-[3px] size-3.5 shrink-0 fill-accent/25 text-accent"
-                  />
-                ) : (
-                  <BookOpen
-                    aria-hidden="true"
-                    className={`mt-[3px] size-3.5 shrink-0 ${
-                      isCompleted ? 'text-ok/85' : 'text-ink-faint'
-                    }`}
-                  />
-                )}
-                <span className="min-w-0 break-words group-hover/row:underline underline-offset-4">
-                  {displayTitle}
-                </span>
-              </span>
-              {(isLab || hasStatus) && (
-                <>
-                  {' '}
-                  <span className="inline-flex shrink-0 items-center gap-2">
-                    {isLab && (
-                      <span className="inline-flex shrink-0 items-center rounded border border-role-tool/35 bg-role-tool/12 px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-role-tool">
-                        Lab
-                      </span>
-                    )}
-                    {hasStatus && (
-                      <span
-                        data-testid={`lesson-status-${lesson.lessonId}`}
-                        className="inline-flex shrink-0 items-center gap-1.5 text-note"
-                      >
-                        {isNext && <span className="font-medium text-accent">Next</span>}
-                        {isNext && isInProgress && (
-                          <>
-                            {' '}
-                            <span aria-hidden="true" className="text-ink-faint">
-                              ·
-                            </span>{' '}
-                          </>
-                        )}
-                        {isInProgress && <span className="font-medium text-warn">In progress</span>}
-                        {isCompleted && (
-                          <span className="inline-flex items-center text-ok">
-                            <CheckCircle2 aria-hidden="true" className="size-4" />
-                            <span className="sr-only">Completed</span>
-                          </span>
-                        )}
-                      </span>
-                    )}
+              <Link
+                href={href}
+                data-testid={`${lessonLinkTestIdPrefix}${lesson.lessonId}`}
+                aria-current={isNext ? 'step' : undefined}
+                className={`group/row flex items-center justify-between ${rowHorizontalClass} rounded-md ${rowSpacingClass} text-ui transition-colors ${
+                  isNext
+                    ? 'border-l-2 border-accent bg-raised text-ink font-medium'
+                    : 'text-ink-muted hover:bg-raised hover:text-ink'
+                }`}
+              >
+                <span className={`flex min-w-0 flex-1 items-start ${titleInnerGapClass}`}>
+                  {isLab ? (
+                    <FlaskConical
+                      aria-hidden="true"
+                      className={`mt-[3px] size-3.5 shrink-0 ${
+                        isNext ? 'text-role-tool' : 'text-role-tool/85'
+                      }`}
+                    />
+                  ) : isNext ? (
+                    <Play
+                      aria-hidden="true"
+                      className="mt-[3px] size-3.5 shrink-0 fill-accent/25 text-accent"
+                    />
+                  ) : (
+                    <BookOpen
+                      aria-hidden="true"
+                      className={`mt-[3px] size-3.5 shrink-0 ${
+                        isCompleted ? 'text-ok/85' : 'text-ink-faint'
+                      }`}
+                    />
+                  )}
+                  <span className="min-w-0 break-words group-hover/row:underline underline-offset-4">
+                    {displayTitle}
                   </span>
-                </>
-              )}
-            </Link>
-          </li>
-        );
-      })}
+                </span>
+                {(isLab || hasStatus) && (
+                  <>
+                    {' '}
+                    <span className="inline-flex shrink-0 items-center gap-2">
+                      {isLab && (
+                        <span className="inline-flex shrink-0 items-center rounded border border-role-tool/35 bg-role-tool/12 px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-role-tool">
+                          Lab
+                        </span>
+                      )}
+                      {hasStatus && (
+                        <span
+                          data-testid={`lesson-status-${lesson.lessonId}`}
+                          className="inline-flex shrink-0 items-center gap-1.5 text-note"
+                        >
+                          {isNext && <span className="font-medium text-accent">Next</span>}
+                          {isNext && isInProgress && (
+                            <>
+                              {' '}
+                              <span aria-hidden="true" className="text-ink-faint">
+                                ·
+                              </span>{' '}
+                            </>
+                          )}
+                          {isInProgress && <span className="font-medium text-warn">In progress</span>}
+                          {isCompleted && (
+                            <span className="inline-flex items-center text-ok">
+                              <CheckCircle2 aria-hidden="true" className="size-4" />
+                              <span className="sr-only">Completed</span>
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </span>
+                  </>
+                )}
+              </Link>
+            </li>
+          );
+        }
 
-      {topicTests.map((test, index) => {
+        const { test, isFirstTrailingTest } = entry;
         const href =
           test.href ??
           `/topics/${encodeURIComponent(topicId)}/tests/${encodeURIComponent(test.formId)}`;
@@ -197,14 +202,14 @@ export function TopicContentList({
         const hasStatus = isActive || isNext || isCompleted;
         const hasQuestionCount =
           typeof test.itemCount === 'number' && Number.isFinite(test.itemCount) && test.itemCount > 0;
-        const isFirstTestAfterLessons = index === 0 && lessons.length > 0;
+        const showTopDivider = isFirstTrailingTest && lessons.length > 0;
 
         return (
           <li
-            key={test.formId}
+            key={`test:${test.formId}`}
             data-testid={`topic-content-test-${test.formId}`}
             data-next-step={isHighlighted ? 'true' : undefined}
-            className={isFirstTestAfterLessons ? firstTestDividerClass : undefined}
+            className={showTopDivider ? firstTestDividerClass : undefined}
           >
             <Link
               href={href}

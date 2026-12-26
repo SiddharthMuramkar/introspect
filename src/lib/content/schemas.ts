@@ -924,6 +924,7 @@ export const TopicTestSchema = z
     form_kind: z.literal('topic_test'),
     form_role: z.enum(['end_of_topic', 'mid_topic']),
     topic_id: z.string().trim().min(1),
+    after_lesson_id: z.string().trim().min(1).optional(),
     title: z.string().trim().min(1),
     slug: z
       .string()
@@ -935,6 +936,13 @@ export const TopicTestSchema = z
   })
   .strict()
   .superRefine((val, ctx) => {
+    if (val.after_lesson_id !== undefined && val.form_role !== 'mid_topic') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['after_lesson_id'],
+        message: `Topic Test "${val.form_id}" declares after_lesson_id "${val.after_lesson_id}" but has form_role "${val.form_role}" (only mid_topic tests may declare after_lesson_id)`,
+      });
+    }
     const itemIds = new Set<string>();
     const activeSlotIds = new Set<string>();
     for (let i = 0; i < val.items.length; i++) {

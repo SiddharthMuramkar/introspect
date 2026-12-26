@@ -270,6 +270,7 @@ interface AssessmentFormRow {
   formKind: 'topic_test' | 'mock_exam';
   stableFormId: string;
   topicId: string | null;
+  afterLessonId: string | null;
   title: string;
   slug: string;
   timeLimitSeconds: number | null;
@@ -519,16 +520,16 @@ async function batchInsertAssessmentForms(
     await client.query(
       `INSERT INTO assessment_forms (
          content_release_id, form_id, form_kind, stable_form_id, topic_id,
-         title, slug, time_limit_seconds, display_order, form_role, description
+         after_lesson_id, title, slug, time_limit_seconds, display_order, form_role, description
        )
        SELECT $1::text, u.form_id, u.form_kind, u.stable_form_id, u.topic_id,
-              u.title, u.slug, u.time_limit_seconds, u.display_order, u.form_role, u.description
+              u.after_lesson_id, u.title, u.slug, u.time_limit_seconds, u.display_order, u.form_role, u.description
          FROM unnest(
            $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
-           $7::text[], $8::int4[], $9::int4[], $10::text[], $11::text[]
+           $7::text[], $8::text[], $9::int4[], $10::int4[], $11::text[], $12::text[]
          ) AS u(
-           form_id, form_kind, stable_form_id, topic_id, title,
-           slug, time_limit_seconds, display_order, form_role, description
+           form_id, form_kind, stable_form_id, topic_id, after_lesson_id,
+           title, slug, time_limit_seconds, display_order, form_role, description
          )`,
       [
         releaseId,
@@ -536,6 +537,7 @@ async function batchInsertAssessmentForms(
         chunk.map((r) => r.formKind),
         chunk.map((r) => r.stableFormId),
         chunk.map((r) => r.topicId ?? null),
+        chunk.map((r) => r.afterLessonId ?? null),
         chunk.map((r) => r.title),
         chunk.map((r) => r.slug),
         chunk.map((r) => r.timeLimitSeconds ?? null),
@@ -1363,6 +1365,7 @@ export async function publishRelease(
         formKind: 'topic_test',
         stableFormId: tt.stable_form_id,
         topicId: tt.topic_id,
+        afterLessonId: tt.after_lesson_id ?? null,
         title: tt.title,
         slug: tt.slug,
         timeLimitSeconds: null,
@@ -1390,6 +1393,7 @@ export async function publishRelease(
         formKind: 'mock_exam',
         stableFormId: mock.stable_form_id,
         topicId: null,
+        afterLessonId: null,
         title: mock.title,
         slug: mock.slug,
         timeLimitSeconds: mock.time_limit_seconds,

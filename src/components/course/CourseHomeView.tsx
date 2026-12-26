@@ -185,6 +185,7 @@ function getDefaultPrimaryActionLabel(action: CourseHomePrimaryActionDTO): strin
     case 'review_suggestion':
     case 'post_mocks_polish':
       return 'Worth another look';
+    case 'take_topic_test':
     case 'all_lessons_completed':
       return 'Next';
     case 'take_mock_exam':
@@ -257,7 +258,8 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
         : null;
 
   const nextTopicTestFormId =
-    primaryAction.kind === 'all_lessons_completed' && !nextLessonId
+    primaryAction.kind === 'take_topic_test' ||
+    (primaryAction.kind === 'all_lessons_completed' && !nextLessonId)
       ? (primaryAction.formId ?? extractTopicTestFormIdFromHref(primaryAction.ctaHref))
       : null;
 
@@ -300,6 +302,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
         formId: test.formId,
         stableFormId: test.stableFormId,
         title: test.title,
+        afterLessonId: test.afterLessonId ?? null,
         href: test.href,
         completed: test.completed,
         latestAccuracyPct: test.latestAccuracyPct,
