@@ -104,7 +104,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t1_l2_summary_check
     learner:
-      title: "Keep exact numbers and IDs when you compact"
+      title: "What a summary needs to hold"
       explain: |
         A loose prose recap loses precision fast. If turn two records "Contract L-318 carries a $4,250 security deposit and a 15-day notice cutoff," a vague summary like "the client reviewed lease terms" drops the exact figures, IDs, file paths, and edge-case rules Claude needs next — and each later compaction erodes narrative prose even further.
 

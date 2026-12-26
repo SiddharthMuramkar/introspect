@@ -100,7 +100,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t2_l1_escalation_walkthrough
     learner:
-      title: "Clarify ambiguous requests before acting"
+      title: "When a request could mean several things"
       explain: |
         Sometimes a user's goal is clear, yet their account holds more than one matching record. Suppose a team member says, "Archive the Q3 report," and your read-only lookup finds three active folders: `Q3-Finance-Final`, `Q3-Draft-Notes`, and `Q3-Board-Slides`.
 
@@ -127,7 +127,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t2_l1_escalation_walkthrough
     learner:
-      title: "Pause risky tool calls with canUseTool"
+      title: "When a tool call needs a person's yes"
       explain: |
         Some tool calls need a person's yes before they run. In an app built with the Claude Agent SDK (the toolkit for running your own Claude agents), you can supply a function called `canUseTool` for this.
 

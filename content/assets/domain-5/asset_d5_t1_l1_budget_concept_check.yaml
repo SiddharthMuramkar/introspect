@@ -68,8 +68,9 @@ server_only:
       creates an identical leading prefix across turns, while moving the live clock, turn number,
       and queue count to the end preserves turn awareness without breaking reuse.
     opt_zk2mkckv: >
-      Clearing messages destroys multi-turn review continuity, and leaving the live clock line at
-      the top of systemPrompt still invalidates reuse of the policy and handbook on every call.
+      A chat that just grows at its end can still be reused, so resetting it gains nothing
+      and loses the earlier review. The live clock line is also still at the top of
+      systemPrompt, so the policy and handbook are read again on every call.
   explanation_summary: >
     Prefix reuse covers the longest identical start of a prompt. Keep tool schemas in a fixed
     order together with static rules and stable reference text at the front, and place volatile

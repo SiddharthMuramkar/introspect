@@ -69,17 +69,17 @@ teaching_beats:
     learner:
       title: "Every tool definition uses up working space"
       explain: |
-        Before a user types a message, Claude's working space, called the **context window**, already holds your opening instructions (the system prompt), any preloaded files, and the definition of every registered tool. A tool definition, or **schema**, says what the tool does and explains each input (its parameter descriptions). All of it takes up room on every turn (each back-and-forth exchange).
+        Before a user types a message, Claude's working space, called the **context window**, already holds your opening instructions (the system prompt), any preloaded files, and the definition of every registered tool. A tool definition, or **schema**, says what the tool does and explains each input (its parameter descriptions). It takes up room on every turn (each back-and-forth exchange).
 
-        Imagine a refund agent that needs five order tools, yet your app registers all fifty company tools on every request. The extra definitions crowd the window and make similar tools harder to tell apart, so Claude picks the wrong one more often.
+        Imagine a refund agent that needs five order tools, yet your app registers all fifty company tools. The extra definitions crowd the window and make similar tools harder to tell apart, so Claude picks wrong more often.
 
-        Give each agent only the small set of tools its job needs.
+        Give each agent only the tools its job needs. If that's still many, **tool search** keeps definitions out of the window until Claude needs them.
       try_it: "Read the clinic request file below. Pick the change that repairs its `tools` list, then click Check answer. You'll repair the rest of this file in the next two steps."
       opener: "Look at the `tools` list in the clinic request. What do you notice, and what might it have to do with the wrong picks?"
       starters:
         - "How should I split tools across two agent roles?"
         - "How short is too short for a tool description?"
-        - "What if a task rarely needs a billing tool?"
+        - "How do I notice that a tool list is too long?"
 
   - beat_id: beat_2_progressive_disclosure
     title: "Progressive Disclosure & On-Demand Reference Loading"
@@ -94,7 +94,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t1_l1_request_guides_check
     learner:
-      title: "Load extra guides only when needed"
+      title: "Choosing what loads at startup"
       explain: |
         Instead of pasting every company manual into the opening instructions on turn one, give Claude a short index of guide names and brief summaries, then let it fetch a full guide only when a task calls for it. Loading specialized details on demand like this is called **progressive disclosure**.
 
@@ -153,16 +153,16 @@ teaching_beats:
     asset_ids:
       - asset_d5_t1_l1_budget_concept_check
     learner:
-      title: "Keep the start of your prompt steady"
+      title: "What lets Claude reuse earlier work"
       explain: |
         When two turns begin with exactly the same text (the **prefix**), **prompt caching** lets Claude reuse the work it already did on that opening instead of reading it again. Long sessions get noticeably faster.
 
-        Claude reads a request in this order: tool definitions, then the system prompt, then the messages. Reuse stops at the very first difference, so one changed line near the top means everything after it is read again.
+        Claude reads a request in this order: tool definitions, then the system prompt, then the messages. Reuse stops at the first difference, so one changed line near the top means everything after it is read again. A chat that just grows at its end still matches, so its earlier turns can be reused.
 
-        Put the pieces that never change first, such as fixed rules and stable reference text. Put values that change each turn at the end, such as today's date, the user's location, a retry count and the user's latest message.
+        Put the pieces that never change first, such as fixed rules and stable reference text. Put values that change each turn at the end, such as today's date and the latest message.
       try_it: "Inspect the lease-review request builder snippet below, pick the edit that restores prefix reuse across turns, and click Check answer."
       opener: "Read the lease-review request builder in this step. Which parts change from turn to turn, and why might every reply be slow?"
       starters:
-        - "Does adding each new user message break earlier reuse?"
+        - "How can I check whether my prefix is being reused?"
         - "Where should an on-demand guide be placed once fetched?"
         - "Does prefix reuse matter for a one-turn request?"

@@ -91,7 +91,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t3_l2_provenance_walkthrough
     learner:
-      title: "Keep dates and versions attached to every passage"
+      title: "When sources carry different dates"
       explain: |
         Policies and figures expire. Keep publication dates, effective periods and version notes (**temporal metadata**) attached to every retrieved passage, for example in a document's `context` notes field or a structured record. Without them, an old memo can pass for a current rule.
 
