@@ -2400,3 +2400,30 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
     expect(hookHtml).toContain('data-testid="sim-review-with-tutor"');
   });
 });
+
+describe('Compaction lab prompt size', () => {
+  it('shrinks the prompt after every way of compacting, good or bad', () => {
+    const run = (events: string[]) =>
+      events.reduce(
+        (machine, event) =>
+          executeDeclarativeSimulationStep({
+            archetype: 'context_compaction',
+            currentMachine: machine,
+            args: { action: 'step', event },
+            submissionId: `sub_${event}`,
+            nowIso: '2026-12-26T00:00:00.000Z',
+          }).machine,
+        createInitialSimulationMachineState('context_compaction')
+      );
+
+    const before = run(['append_verbose_tool_outputs']);
+    expect(before.variables.promptTokens).toBe(34_400);
+
+    const choices = before.availableEvents.map((e) => e.event);
+    expect(choices).toHaveLength(4);
+    for (const event of choices) {
+      const after = run(['append_verbose_tool_outputs', event]);
+      expect(after.variables.promptTokens, event).toBe(11_200);
+    }
+  });
+});

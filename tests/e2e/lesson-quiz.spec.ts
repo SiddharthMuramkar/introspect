@@ -408,6 +408,17 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(missedStepLink).toContainText('Step 2');
     await expect(missedStepLink).toContainText('One field says what to do next');
 
+    // A long step title wraps instead of running off the screen
+    const linkFit = await missedStepLink.evaluate((link) => {
+      link.append(' and a much longer step title that needs a second line on a phone screen');
+      const callout = link.closest('[data-testid="quiz-missed-step-callout"]')!;
+      return {
+        linkRight: link.getBoundingClientRect().right,
+        calloutRight: callout.getBoundingClientRect().right,
+      };
+    });
+    expect(linkFit.linkRight).toBeLessThanOrEqual(linkFit.calloutRight);
+
     // Reload mid-quiz -> Q1's graded answer survives reload!
     await page.reload();
     await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible();

@@ -398,7 +398,7 @@ export function LessonQuizPanel({
             disabled={busy}
             onClick={() => onGoToStep(currentQuestion.coversBeatIndex)}
             data-testid="quiz-missed-step-link"
-            className="btn-quiet shrink-0 text-accent"
+            className="btn-quiet max-w-full min-w-0 text-left text-accent"
           >
             Review Step {currentQuestion.coversBeatIndex + 1}:{' '}
             <InlineText text={currentQuestion.coversStepTitle} />

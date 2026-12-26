@@ -628,6 +628,10 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
 
     // 1. Master ALL 5 Exam Domains via Topic Tests (100% across all 5 Domains!)
     await masterAllFiveDomains(token);
+    await dbQuery(
+      `UPDATE courses SET metadata_json = $2::jsonb WHERE content_release_id = $1`,
+      [RELEASE_ID, JSON.stringify({ topic_learner_titles: { 'topic-1-1': 'How agents loop' } })]
+    );
 
     // Verify Mock Exam 2 briefing has ZERO readiness warning when all 5 domains are Mastered & 0 open flags!
     const m2Ready = (await (
@@ -657,6 +661,11 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
     expect(mock1First.results.mockMeta?.reviewSuggestionsRaised.map((r) => r.taskStatementId)).toEqual([
       '1.1',
       '3.1',
+    ]);
+    // Results use the Course's plain Topic name where there is one
+    expect(mock1First.results.mockMeta?.reviewSuggestionsRaised.map((r) => r.topicTitle)).toEqual([
+      'How agents loop',
+      'CLAUDE.md Hierarchy & Settings Precedence',
     ]);
 
     // Verify Topic & Domain Mastery STILL Mastered (100%) — Mock Exam NEVER drags down Mastery!

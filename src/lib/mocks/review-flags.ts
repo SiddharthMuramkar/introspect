@@ -50,6 +50,7 @@ interface RawGradedMockItemRow {
   domain_display_order: number | null;
   topic_id: string | null;
   topic_title: string | null;
+  topic_learner_title: string | null;
   primary_task_statement_id: string;
   task_statement_title: string | null;
   task_statement_display_order: number | null;
@@ -157,6 +158,7 @@ export async function recordMockResultAndReviewFlagsInTx(
        ed.display_order AS domain_display_order,
        aoi.topic_id,
        t.title AS topic_title,
+       NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS topic_learner_title,
        aoi.primary_task_statement_id,
        ts.title AS task_statement_title,
        ts.display_order AS task_statement_display_order,
@@ -175,6 +177,9 @@ export async function recordMockResultAndReviewFlagsInTx(
      LEFT JOIN exam_domains ed
        ON ed.content_release_id = $2
       AND ed.domain_id = aoi.domain_id
+     LEFT JOIN courses c
+       ON c.content_release_id = ed.content_release_id
+      AND c.course_id = ed.course_id
      LEFT JOIN topics t
        ON t.content_release_id = $2
       AND t.topic_id = aoi.topic_id
@@ -190,22 +195,34 @@ export async function recordMockResultAndReviewFlagsInTx(
     task_statement_id: string;
     topic_id: string;
     topic_title: string;
+    topic_learner_title: string | null;
   }>(
-    `SELECT tts.task_statement_id, tts.topic_id, t.title AS topic_title
+    `SELECT tts.task_statement_id, tts.topic_id, t.title AS topic_title,
+            NULLIF(BTRIM(c.metadata_json->'topic_learner_titles'->>t.topic_id), '') AS topic_learner_title
        FROM topic_task_statements tts
        JOIN topics t
          ON t.content_release_id = tts.content_release_id
         AND t.topic_id = tts.topic_id
+       LEFT JOIN exam_domains ed
+         ON ed.content_release_id = t.content_release_id
+        AND ed.domain_id = t.domain_id
+       LEFT JOIN courses c
+         ON c.content_release_id = ed.content_release_id
+        AND c.course_id = ed.course_id
       WHERE tts.content_release_id = $1
       ORDER BY t.display_order ASC, tts.display_order ASC`,
     [ctx.pinnedContentReleaseId]
   );
-  const fallbackTopicByTs = new Map<string, { topicId: string; topicTitle: string }>();
+  const fallbackTopicByTs = new Map<
+    string,
+    { topicId: string; topicTitle: string; topicLearnerTitle: string | null }
+  >();
   for (const r of topicMapRes.rows) {
     if (!fallbackTopicByTs.has(r.task_statement_id)) {
       fallbackTopicByTs.set(r.task_statement_id, {
         topicId: r.topic_id,
         topicTitle: r.topic_title,
+        topicLearnerTitle: r.topic_learner_title,
       });
     }
   }
@@ -319,7 +336,12 @@ export async function recordMockResultAndReviewFlagsInTx(
     const resolvedTopicTitle = sanitizeHumanTitle(
       row.topic_title ?? fallbackTopic?.topicTitle,
       'Topic',
-      { forbiddenIds: [resolvedTopicId, row.domain_id] }
+      {
+        learnerTitle: row.topic_title
+          ? row.topic_learner_title
+          : fallbackTopic?.topicLearnerTitle,
+        forbiddenIds: [resolvedTopicId, row.domain_id],
+      }
     );
 
     const existingTs = tsAgg.get(row.primary_task_statement_id);

@@ -227,6 +227,17 @@ describe('Slice 2 — Landing, PlainMarkdown, ActiveMockCountdown, Course & Brie
     );
   });
 
+  it('PlainMarkdown keeps indented bullets inside the bullet above them', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(PlainMarkdown, {
+        text: '- Refunds\n  - Under $50: automatic\n  - Over $50: ask a person\n- Returns',
+      })
+    );
+    expect(html.match(/<ul/g)).toHaveLength(2);
+    const firstRule = html.slice(html.indexOf('Refunds'), html.indexOf('Returns'));
+    expect(firstRule).toMatch(/<ul[^>]*>.*Under \$50: automatic.*Over \$50: ask a person.*<\/ul><\/li>/s);
+  });
+
   it('mastery-grading-F5: ActiveMockCountdown resyncs serverNow offset and retries expiry refresh with bounded 2s x 5 cap', async () => {
     const mod = (await import('@/components/course/ActiveMockCountdown')) as {
       computeCountdownRemainingSeconds?: (expiresMs: number, offsetMs: number, nowMs: number) => number;

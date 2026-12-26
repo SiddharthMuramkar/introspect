@@ -75,11 +75,21 @@ function renderInlineMarkdown(
   return renderInlineTokens(tokens, keyPrefix, allowLinks);
 }
 
+interface BulletItem {
+  text: string;
+  children: string[];
+}
+
+/** Leading spaces, with a tab counted as four. */
+function indentOf(line: string): number {
+  return (line.match(/^\s*/)?.[0] ?? '').replace(/\t/g, '    ').length;
+}
+
 type PlainBlock =
   | { kind: 'code'; content: string }
   | { kind: 'heading'; level: number; content: string }
   | { kind: 'blockquote'; content: string }
-  | { kind: 'ul'; items: string[] }
+  | { kind: 'ul'; items: BulletItem[] }
   | { kind: 'ol'; items: string[] }
   | { kind: 'p'; content: string };
 
@@ -130,9 +140,13 @@ function parsePlainBlocks(raw: string): PlainBlock[] {
     }
 
     if (/^\s*[-*]\s+/.test(line)) {
-      const items: string[] = [];
+      const items: BulletItem[] = [];
+      const baseIndent = indentOf(line);
       while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
-        items.push(lines[i].replace(/^\s*[-*]\s+/, '').trim());
+        const text = lines[i].replace(/^\s*[-*]\s+/, '').trim();
+        const parent = items[items.length - 1];
+        if (parent && indentOf(lines[i]) >= baseIndent + 2) parent.children.push(text);
+        else items.push({ text, children: [] });
         i += 1;
       }
       blocks.push({ kind: 'ul', items });
@@ -230,7 +244,16 @@ function PlainMarkdownImpl({ text, className = '', allowLinks = true }: PlainMar
             <ul key={key} className="list-disc space-y-1.5 pl-5 marker:text-accent/70">
               {block.items.map((item, j) => (
                 <li key={`${key}-li-${j}`}>
-                  {renderInlineMarkdown(item, `${key}-li-${j}`, allowLinks)}
+                  {renderInlineMarkdown(item.text, `${key}-li-${j}`, allowLinks)}
+                  {item.children.length > 0 && (
+                    <ul className="mt-1.5 list-[circle] space-y-1.5 pl-5 marker:text-accent/70">
+                      {item.children.map((child, k) => (
+                        <li key={`${key}-li-${j}-${k}`}>
+                          {renderInlineMarkdown(child, `${key}-li-${j}-${k}`, allowLinks)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ul>

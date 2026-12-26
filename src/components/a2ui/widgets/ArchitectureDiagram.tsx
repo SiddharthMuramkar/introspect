@@ -1331,11 +1331,11 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                       <span className="min-w-0 break-words">
                         {singleLayerParent ? (
                           <>
-                            {layer.length} parallel paths from{' '}
+                            {layer.length} paths from{' '}
                             <InlineText text={singleLayerParent.label} />
                           </>
                         ) : (
-                          <>Parallel paths ({layer.length})</>
+                          <>{layer.length} paths side by side</>
                         )}
                       </span>
                     </div>
