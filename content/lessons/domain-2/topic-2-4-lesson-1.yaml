@@ -89,7 +89,7 @@ teaching_beats:
 
         Some code reaches its callers through a **wrapper module**: a file that passes on (re-exports) code from other files, sometimes under a new name. Searching for the original name misses those callers. So read the wrapper first, list every name it exports, and `Grep` for each one.
       try_it: "In Decision 2 below, choose how to inspect line 184 of proration.ts and follow its helper, click Choose, and compare all three outcomes. Leave Decision 3 for Step 4. (If you already finished, review Decision 2 in the timeline or click Start over.)"
-      opener: "In Decision 2, `Grep` gave you line 184 of a 1,400-line file, plus a helper name on line 212. What should Claude read first, and what can it leave out?"
+      opener: "In Decision 2, `Grep` gave you line 184 of a 1,400-line file, plus a helper name on line 212. What do you want Claude to find out next?"
       starters:
         - "What happens if a file exceeds Read's size limit?"
         - "How many lines should I read around a Grep match?"
@@ -146,7 +146,7 @@ teaching_beats:
 
         Long `Bash` output is cut. A success past roughly 30,000 characters goes to a file, with a preview of up to 2,000. A failure returns about 10,000 and no file.
       try_it: "In Decision 3 below, choose how to check that the fix works, click Choose, and compare all three outcomes. (If you already finished, review Decision 3 in the timeline or click Start over.)"
-      opener: "In Decision 3, the fix is in place and the full test run prints about 200,000 characters. How much of that would reach Claude, and how much does it need?"
+      opener: "In Decision 3, the fix is in place. What would each choice tell Claude about it?"
       starters:
         - "Can I raise the limit on Bash output?"
         - "How can I restrict Bash to only safe test or git commands?"

@@ -68,11 +68,11 @@ teaching_beats:
 
         **Tool execution errors** are normal results with `isError: true` (`is_error: true` in Messages API `tool_result` blocks). Use them when a tool runs but fails, or when your code checks a value and rejects it, like a four-digit ZIP code. Clients *should* pass these to Claude, so it can self-correct.
       try_it: "In Decision 1 below, compare how each option reports the directory outage, click Choose to inspect the outcomes, then stop and advance to Step 2."
-      opener: "In Decision 1, reserve_loaner_laptop cannot reach the asset directory. Which response path gives Claude reliable visibility into what happened?"
+      opener: "In Decision 1, `reserve_loaner_laptop` cannot reach the asset directory. What would Claude know after each of the three responses?"
       starters:
         - "How does MCP's isError flag map into Messages API tool_result blocks?"
-        - "Why is returning isError: false with an error note risky?"
-        - "What happens if an MCP client hides a protocol error from Claude?"
+        - "How long should an isError message be?"
+        - "How can I check what my MCP client passes to Claude?"
 
   - beat_id: beat_2_structured_error_taxonomy
     title: "Error Categories and `isRetryable` Metadata"
@@ -131,8 +131,8 @@ teaching_beats:
         When that catalog database times out, however, the server does not know whether holds exist. Return `isError: true` with `errorCategory: "transient"` and `isRetryable: true` instead of an empty list.
 
         Keeping those two response shapes distinct lets Claude trust verified zero-match results when queries succeed and recognize an outage when they do not.
-      try_it: "For each elevator below, decide what the tool really knows. Then pick the pair of responses that reports it accurately and click Check answer."
-      opener: "In the elevator check, one of the databases did not answer for one elevator. What can the tool honestly say about each elevator?"
+      try_it: "For each elevator below, decide what the tool knows. Then pick a pair of responses and click Check answer."
+      opener: "In the elevator check, compare the two lookups. What does the tool know about each elevator when it replies?"
       starters:
         - "What if a lookup ID does not exist versus having zero child rows?"
         - "Should an empty result echo the search filters back to Claude?"
@@ -160,7 +160,7 @@ teaching_beats:
         When a call fails from bad input (`validation`), a policy cap (`business`), or denied access (`permission`), repeating it unchanged cannot pass. Return `isError: true`, `isRetryable: false`, and the exact field rule, policy limit, or approved alternative. For a $150 meal cap, state the cap and the permitted options so Claude can adjust or escalate.
 
         Multi-step tools can also hit **partial success**: rooms A and B are booked, then room C times out. Return `isError: true`, list what saved, and mark room C `errorCategory: "transient"` and `isRetryable: true`. Here `isRetryable` covers only the failed item; repeating the whole call would book A and B twice. Say how to retry that item alone, such as `rooms: ["C"]`.
-      try_it: "Complete Decisions 3 and 4 below—handling a policy block and a partial onboarding run—then review your decision timeline (or click Start over to replay)."
+      try_it: "Complete Decisions 3 and 4 below, then review your decision timeline (or click Start over to replay)."
       opener: "In Decisions 3 and 4, one call hits a policy cap and another finishes only part of its work. What does Claude need to read in each result to choose its next call?"
       starters:
         - "How do idempotency keys guard against accidental duplicate retries?"

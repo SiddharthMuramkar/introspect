@@ -96,7 +96,7 @@ teaching_beats:
 
         The host then adds that content to Claude's context as read-only information. The client sends these requests whether a person picked the document or Claude did.
       try_it: "In Decision 2 below, decide what the server sends for its 25 lab guides at each stage, click Choose, and compare the outcomes. Then go to Step 3 before Decision 3. (If you already finished, review Decision 2 in the timeline or click Start over.)"
-      opener: "In Decision 2, the server has 25 lab guides and a clinician usually needs one per patient. What should the client receive first, and what can wait?"
+      opener: "In Decision 2, the server has 25 lab guides and a clinician usually needs one per patient. What would the client receive under each choice?"
       starters:
         - "What if a requested URI does not exist?"
         - "Can a client subscribe to Resource updates?"
@@ -123,7 +123,7 @@ teaching_beats:
 
         Suppose Claude works alone and needs one ticket. Claude asks to read the index, finds the ID, and fills in the template. The app's client sends `resources/read` for that exact URI, and the app gives the text to Claude. With a person present, they can pick the ticket instead.
       try_it: "In Decision 3 below, choose how to offer 6,400 equipment manuals, click Choose, and compare the outcomes. Then review your decision timeline. (If you already finished, review Decision 3 there or click Start over.)"
-      opener: "In Decision 3, there are 6,400 equipment manuals and a technician needs one or two per repair. How can the client find the right one without loading a huge list?"
+      opener: "In Decision 3, there are 6,400 equipment manuals and a technician needs one or two per repair. What steps would lead from the repair ticket to the right manual under each choice?"
       starters:
         - "Can a server expose static Resources and templates together?"
         - "Can a template include more than one placeholder?"

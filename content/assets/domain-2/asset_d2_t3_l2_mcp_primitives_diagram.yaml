@@ -64,7 +64,7 @@ stages:
 
   - stage_id: stage_2_discovery_and_read
     title: "Decision 2: Discovering 25 Lab Specimen Guides"
-    context_note: "The server adds 25 read-only lab specimen-handling guides (about four pages of Markdown each). A clinician usually needs just one guide per patient intake."
+    context_note: "The server adds 25 lab specimen-handling guides (about four pages of Markdown each). A clinician usually needs one guide per patient intake."
     prompt_markdown: >
       How should the server answer `resources/list` and `resources/read` for those 25 lab
       specimen-handling guides?
@@ -100,10 +100,9 @@ stages:
 
   - stage_id: stage_3_uri_templates
     title: "Decision 3: Scaling to 6,400 Equipment Maintenance Manuals"
-    context_note: "Biomedical engineering adds 6,400 read-only equipment maintenance manuals keyed by model ID. Technicians inspect one or two models per repair ticket."
+    context_note: "Biomedical engineering adds 6,400 equipment maintenance manuals keyed by model ID. Technicians inspect one or two models per repair ticket."
     prompt_markdown: >
-      How should the MCP server expose these 6,400 equipment maintenance manuals without
-      overwhelming discovery or context?
+      How should the MCP server offer these 6,400 equipment maintenance manuals?
     choices:
       - choice_id: ch_s3_index_and_template
         label: "Declare a URI template in `resources/templates/list`, plus one index Resource that lists device groups and model IDs"

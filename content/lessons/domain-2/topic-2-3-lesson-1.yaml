@@ -69,7 +69,7 @@ teaching_beats:
 
         Put personal or experimental servers you use across all your projects—such as a private lookup helper—in `~/.claude.json` (**user scope**), keeping individual setups out of shared project files.
       try_it: "Decide which config file fits each server in the quick check below, then click Check answer to compare the trade-offs."
-      opener: "In the quick check, two servers serve very different audiences. How can you decide which file each one belongs in?"
+      opener: "In the quick check, who uses each server, and in which repositories? What does that tell you about where each one belongs?"
       starters:
         - "Can I keep one project server private to me?"
         - "Which scope wins if two servers share a name?"

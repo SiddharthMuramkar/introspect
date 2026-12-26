@@ -23,8 +23,7 @@ prompt_markdown: >-
   (1) `reserve_studio_package`, which can run selected `steps`, saves `BOOTH-4` and assigns engineer `ENG-12`, then fails on
   step 3 when the livestream host returns a brief HTTP 503 temporary outage;
   (2) `set_broadcast_date` rejects `"next Friday"` because the scheduler requires `YYYY-MM-DD`.
-  Which pair of responses lets Claude recover from both without double-booking saved items
-  or looping on the date?
+  Which pair of responses lets Claude recover from both?
 options:
   - option_id: opt_q6n95dpq
     label: "(1) Return `isError: false` with saved `BOOTH-4` and `ENG-12` plus a stream-outage warning; (2) return `isError: true`, `errorCategory: \"validation\"`, `isRetryable: false`, and the `YYYY-MM-DD` rule"

@@ -1,7 +1,7 @@
 asset_id: asset_d2_t4_l1_quiz_1
 lesson_id: topic-2-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Matching File Paths vs Searching Code"
+title: "Quiz 1: Two Lookups in a Go Repository"
 check_id: chk_d2_t4_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_glob_vs_grep
