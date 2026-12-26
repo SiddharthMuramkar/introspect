@@ -295,8 +295,10 @@ describe('Issue #106: 2nd-try step Concept Checks (UI, live region, compaction h
     expect(serialized).not.toMatch(/\b2\s+right\b|\b1\s+of\s+2\b/i);
 
     const html = renderConceptCheckHtml(compiled.surfaceId, try1.nextCreateSurfaceMessage);
+    const text = stripTags(html);
     expect(html).toContain('data-attempt-state="second_try"');
-    expect(html).toContain(MULTI_SELECT_FIRST_TRY_WRONG_MESSAGE);
+    expect(text).toContain(MULTI_SELECT_FIRST_TRY_WRONG_MESSAGE);
+    expect(checkLearnerStringForBannedTerms({ text, followedByInterpolation: false })).toEqual([]);
     // Neither A nor C should be marked data-result="wrong" or disabled on multi_select try 1!
     expect(html).not.toContain('data-result="wrong"');
     expect(html).not.toContain('data-result="tried"');
@@ -377,8 +379,13 @@ describe('Issue #106: 2nd-try step Concept Checks (UI, live region, compaction h
       lesson: {
         lessonId: 'topic-1-3-lesson-3',
         topicId: 'topic-1-3',
+        slug: 'hooks-and-enforcement',
         title: 'Hooks and Enforcement',
+        displayOrder: 3,
+        isLab: false,
         contentReleaseId: 'rel-test',
+        contentSha256: 'sha_test_106',
+        sourceRefs: [],
         blueprint: {
           summary: 'Learn PreToolUse enforcement.',
           learning_goal: 'Enforce tool boundaries in code.',
