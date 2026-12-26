@@ -694,7 +694,7 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
         file: 'content/lessons/domain-5/topic-5-1-lesson-2.yaml',
         archetype: 'context_compaction',
         requiredPhrasesInLesson: [
-          'Append verbose tool outputs (+28,000 tokens)',
+          'Append verbose tool outputs',
           'Summarize older turns in short free-form prose',
           'Add live timestamp to the start of the system prompt',
           'Compact prompt only with structured case facts',

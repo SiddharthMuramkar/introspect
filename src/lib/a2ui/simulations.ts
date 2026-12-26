@@ -1009,9 +1009,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'append_verbose_tool_outputs',
-            label: 'Append verbose tool outputs (+28,000 tokens)',
+            label: 'Append verbose tool outputs',
             kind: 'normal',
-            description: 'Add large raw tool logs to the active conversation prompt.',
+            description: 'Add 28,000 tokens of raw tool logs to the active conversation prompt.',
             toState: 'threshold_exceeded',
             outcome: 'over_budget',
             summary: 'Projected input reached 34,400 tokens (> 32,768 ceiling).',
