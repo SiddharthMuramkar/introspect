@@ -69,6 +69,10 @@ import type {
 } from '@/lib/assessments/types';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import {
+  extractStepOpenerBeatId,
+  filterVisibleTutorMessages,
+} from '@/lib/lesson/visible-tutor-messages';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
 import { Logo } from '@/components/chrome/Logo';
 import { TopNav } from '@/components/chrome/TopNav';
@@ -171,14 +175,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isOpenerMessage(msg: UIMessage): boolean {
   return typeof msg.id === 'string' && msg.id.startsWith('step_opener_');
-}
-
-function extractOpenerBeatId(msg: UIMessage): string | null {
-  if (typeof msg.id !== 'string' || !msg.id.startsWith('step_opener_')) return null;
-  const rest = msg.id.slice('step_opener_'.length);
-  const lastUnderscore = rest.lastIndexOf('_');
-  if (lastUnderscore <= 0) return rest || null;
-  return rest.slice(0, lastUnderscore);
 }
 
 function makeClientId(prefix: string): string {
@@ -965,6 +961,11 @@ export function ProductionLessonWorkspace({
   const [nextStep, setNextStep] = useState<LessonNextStepDTO | null>(null);
   const [quizRetakeEpoch, setQuizRetakeEpoch] = useState<number>(0);
   const [messages, setMessages] = useState<UIMessage[]>([]);
+  const visibleMessages = useMemo(
+    () => filterVisibleTutorMessages(messages),
+    [messages]
+  );
+  const lastVisibleMessageId = visibleMessages[visibleMessages.length - 1]?.id ?? null;
   const [surfaces, setSurfaces] = useState<PersistedSurfaceDTO[]>([]);
   const [widgetErrors, setWidgetErrors] = useState<StepWidgetLoadErrorDTO[]>([]);
   const [citations, setCitations] = useState<CitationRecord[]>([]);
@@ -1250,9 +1251,9 @@ export function ProductionLessonWorkspace({
     const hydratedMessages = data.messages ?? [];
     if (!hasHydratedRef.current) {
       hasHydratedRef.current = true;
-      const lastAssistant = [...hydratedMessages]
+      const lastAssistant = [...filterVisibleTutorMessages(hydratedMessages)]
         .reverse()
-        .find((m) => m.role === 'assistant');
+        .find((m) => m.role === 'assistant' && getMessagePlainText(m).trim().length > 0);
       lastAnnouncedMessageIdRef.current = lastAssistant?.id ?? null;
     }
     setMessages(hydratedMessages);
@@ -1274,10 +1275,12 @@ export function ProductionLessonWorkspace({
     }
   }, [applyServerSurfaces]);
 
-  // Announce newly committed Tutor messages (replies or step openers) politely to screen readers
+  // Announce newly committed visible Tutor messages (replies or step openers) politely to screen readers
   useEffect(() => {
-    if (!hasHydratedRef.current || messages.length === 0) return;
-    const latestAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+    if (!hasHydratedRef.current || visibleMessages.length === 0) return;
+    const latestAssistant = [...visibleMessages]
+      .reverse()
+      .find((m) => m.role === 'assistant' && getMessagePlainText(m).trim().length > 0);
     if (!latestAssistant || latestAssistant.id === lastAnnouncedMessageIdRef.current) return;
     lastAnnouncedMessageIdRef.current = latestAssistant.id;
     const text = getMessagePlainText(latestAssistant).trim();
@@ -1287,7 +1290,7 @@ export function ProductionLessonWorkspace({
         return prev === next ? `${next}\u200B` : next;
       });
     }
-  }, [messages]);
+  }, [visibleMessages]);
 
   /** A silent refresh that fails leaves the Lesson on screen and only shows a notice. */
   const fetchSession = useCallback(
@@ -1412,7 +1415,14 @@ export function ProductionLessonWorkspace({
     if (isDesktop || tutorSheetOpen) {
       chatEndRef.current?.scrollIntoView({ block: 'nearest' });
     }
-  }, [messages.length, streamingAssistantText, isStreaming, isDesktop, tutorSheetOpen]);
+  }, [
+    visibleMessages.length,
+    lastVisibleMessageId,
+    streamingAssistantText,
+    isStreaming,
+    isDesktop,
+    tutorSheetOpen,
+  ]);
 
   // Auto-grow Tutor composer height so multi-line questions expand cleanly without clipping
   useEffect(() => {
@@ -2796,7 +2806,7 @@ export function ProductionLessonWorkspace({
   }, [beats]);
 
   // RIGHT COLUMN (>= 1024px, ~400px) / MODAL SHEET (< 1024px): Tutor
-  const hasLearnerMessages = messages.some((m) => m.role === 'user');
+  const hasLearnerMessages = visibleMessages.some((m) => m.role === 'user');
   const tutorInner = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-pane">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-2">
@@ -2866,20 +2876,35 @@ export function ProductionLessonWorkspace({
             let lastStepBeatId: string | null = null;
             let renderedCount = 0;
 
-            return messages.map((msg) => {
+            return visibleMessages.map((msg) => {
               const isUser = msg.role === 'user';
               const text = getMessagePlainText(msg);
               if (!text) return null;
 
-              const opener = !isUser && isOpenerMessage(msg);
-              const openerBeatId = opener ? extractOpenerBeatId(msg) : null;
+              const opener = msg.role === 'assistant' && isOpenerMessage(msg);
+              const openerBeatId = opener ? extractStepOpenerBeatId(msg) : null;
               const matchedBeat = openerBeatId ? beatById.get(openerBeatId) : undefined;
+              let hiddenPriorStepBeforeFirst = false;
+              if (renderedCount === 0 && openerBeatId && matchedBeat && matchedBeat.index === 0) {
+                for (const rawMsg of messages) {
+                  if (rawMsg.id === msg.id) break;
+                  if (rawMsg.role === 'assistant' && isOpenerMessage(rawMsg)) {
+                    const rawBeatId = extractStepOpenerBeatId(rawMsg);
+                    if (rawBeatId && rawBeatId !== openerBeatId) {
+                      hiddenPriorStepBeforeFirst = true;
+                      break;
+                    }
+                  }
+                }
+              }
               const showStepDivider =
-                renderedCount > 0 &&
-                Boolean(openerBeatId && matchedBeat && openerBeatId !== lastStepBeatId);
+                Boolean(openerBeatId && matchedBeat && openerBeatId !== lastStepBeatId) &&
+                (renderedCount > 0 || matchedBeat.index > 0 || hiddenPriorStepBeforeFirst);
 
               if (openerBeatId) {
                 lastStepBeatId = openerBeatId;
+              } else {
+                lastStepBeatId = null;
               }
               renderedCount += 1;
 
