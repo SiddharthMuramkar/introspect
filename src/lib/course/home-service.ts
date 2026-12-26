@@ -43,6 +43,7 @@ import {
   getExamDomainPlainLine,
   sanitizeHumanTitle,
 } from './learner-copy';
+import { buildTopicContentSequence } from './topic-order';
 
 export { formatActiveAttemptPlainTitle, sanitizeHumanTitle } from './learner-copy';
 
@@ -80,6 +81,7 @@ export interface CourseHomePrimaryActionDTO {
     | 'continue_lesson'
     | 'review_topic'
     | 'review_suggestion'
+    | 'take_topic_test'
     | 'start_lesson'
     | 'next_lesson'
     | 'take_mock_exam'
@@ -116,6 +118,7 @@ export interface CourseHomeTopicTestSummaryDTO {
   stableFormId: string;
   title: string;
   formRole: 'mid_topic' | 'end_of_topic';
+  afterLessonId?: string | null;
   displayOrder: number;
   itemCount: number;
   href: string;
@@ -235,6 +238,7 @@ export interface TopicDetailTopicTestDTO {
   title: string;
   slug: string;
   formRole: 'mid_topic' | 'end_of_topic';
+  afterLessonId?: string | null;
   displayOrder: number;
   itemCount: number;
   description: string;
@@ -805,18 +809,145 @@ export function resolveCourseHomePrimaryAction(
     };
   }
 
-  // Check Priority 5 & 6 gate: ALL FIVE Exam Domains are Mastered
+  // Shared Topic Test completion helper across Priority 4 (due Topic Test) and Priority 6 (Mock Exam gate)
+  const isTopicTestTaken = (test: {
+    formId: string;
+    stableFormId: string;
+    completed?: boolean;
+  }) =>
+    Boolean(test.completed) ||
+    completedTopicTestFormIds.has(test.formId) ||
+    completedTopicTestFormIds.has(test.stableFormId);
+
+  const completedCount = orderedLessons.filter(
+    (entry) => entry.lesson.status === 'completed'
+  ).length;
+
+  const allTopicTests = examDomains.flatMap((domain) =>
+    domain.topics.flatMap((topic) => {
+      const sortedTests = [...topic.topicTests].sort(compareTopicTestsForDisplay);
+      return sortedTests.map((test, idx) => ({
+        topic,
+        topicId: topic.topicId,
+        topicTitle: sanitizeHumanTitle(topic.title, '', { forbiddenIds: [topic.topicId] }),
+        topicMastered: topic.mastery?.band === 'mastered',
+        testNumber: idx + 1,
+        totalTestsInTopic: sortedTests.length,
+        test,
+      }));
+    })
+  );
+
+  // Priority 4 (Issue #112): Due Topic Test — first untaken Topic Test in curriculum order
+  // whose preceding Lessons in its Topic are completed (either a mid-topic test anchored via
+  // `afterLessonId` or an end-of-topic test after all Lessons in the Topic are completed).
+  let firstDueTopicTest: (typeof allTopicTests)[number] | null = null;
+  for (const domain of examDomains) {
+    for (const topic of domain.topics) {
+      if (topic.topicTests.length === 0) continue;
+      const sortedTests = [...topic.topicTests].sort(compareTopicTestsForDisplay);
+      const testNumberByFormId = new Map(sortedTests.map((t, idx) => [t.formId, idx + 1]));
+      const sequence = buildTopicContentSequence(topic.lessons, sortedTests);
+      let precedingLessonCount = 0;
+      let allPrecedingLessonsCompleted = true;
+
+      for (const entry of sequence) {
+        if (entry.kind === 'lesson') {
+          precedingLessonCount += 1;
+          if (entry.lesson.status !== 'completed') {
+            allPrecedingLessonsCompleted = false;
+          }
+        } else if (
+          !isTopicTestTaken(entry.test) &&
+          precedingLessonCount > 0 &&
+          allPrecedingLessonsCompleted
+        ) {
+          firstDueTopicTest = {
+            topic,
+            topicId: topic.topicId,
+            topicTitle: sanitizeHumanTitle(topic.title, '', { forbiddenIds: [topic.topicId] }),
+            topicMastered: topic.mastery?.band === 'mastered',
+            testNumber: testNumberByFormId.get(entry.test.formId) ?? 1,
+            totalTestsInTopic: sortedTests.length,
+            test: entry.test,
+          };
+          break;
+        }
+      }
+      if (firstDueTopicTest) break;
+    }
+    if (firstDueTopicTest) break;
+  }
+
+  if (firstDueTopicTest) {
+    const globalTestName = formatTopicTestName({
+      scope: 'global',
+      topicTitle: firstDueTopicTest.topicTitle || null,
+      formRole: firstDueTopicTest.test.formRole,
+      testNumber: firstDueTopicTest.testNumber,
+      totalTestsInTopic: firstDueTopicTest.totalTestsInTopic,
+    });
+    const allLessonsFinished = totalLessons > 0 && completedCount === totalLessons;
+    if (allLessonsFinished) {
+      const description =
+        totalLessons === 1
+          ? "You've finished the lesson"
+          : `You've finished all ${totalLessons} lessons`;
+      return {
+        kind: 'all_lessons_completed',
+        isBrandNewLearner: false,
+        label: 'Next',
+        headline: globalTestName,
+        description,
+        ctaLabel: 'Open topic test',
+        ctaHref: firstDueTopicTest.test.href,
+        lessonId: null,
+        topicId: firstDueTopicTest.topicId,
+        attemptId: null,
+        formId: firstDueTopicTest.test.formId,
+        secondaryActions: [],
+      };
+    }
+
+    const description =
+      firstDueTopicTest.test.formRole === 'mid_topic'
+        ? 'Check what stuck before the next lesson'
+        : firstDueTopicTest.topic.totalLessons === 1
+          ? "You've finished the lesson in this topic"
+          : "You've finished the lessons in this topic";
+    return {
+      kind: 'take_topic_test',
+      isBrandNewLearner: false,
+      label: 'Next',
+      headline: globalTestName,
+      description,
+      ctaLabel: 'Open topic test',
+      ctaHref: firstDueTopicTest.test.href,
+      lessonId: null,
+      topicId: firstDueTopicTest.topicId,
+      attemptId: null,
+      formId: firstDueTopicTest.test.formId,
+      secondaryActions: [],
+    };
+  }
+
+  // Mock Exam gate (Issue #112): once EVERY Topic Test has been taken (whatever their scores),
+  // or when all five Exam Domains are Mastered (preserving legacy mastery fixtures),
+  // suggest the next untouched Mock Exam (1..4) — and after all 4 Mock Exams, polish weakest Topic.
   const allFiveDomainsMastered =
     examDomains.length === CANONICAL_EXAM_DOMAINS.length &&
     examDomains.every((d) => d.mastery?.band === 'mastered');
+  const allTopicTestsTaken =
+    (allTopicTests.length > 0 && allTopicTests.every((entry) => isTopicTestTaken(entry.test))) ||
+    allFiveDomainsMastered;
 
   const untouchedMocks = orderedMocks.filter((m) => m.firstAttemptScore === null);
   const allFourMocksCompleted =
     orderedMocks.length >= CANONICAL_MOCK_EXAMS.length &&
     untouchedMocks.length === 0;
 
-  if (allFiveDomainsMastered) {
-    // Priority 5: Next untouched Mock Exam (1..4)
+  if (allTopicTestsTaken) {
+    // Priority 6: Next untouched Mock Exam (1..4)
     if (untouchedMocks.length > 0) {
       const nextMock = untouchedMocks[0];
       const nextMockTitle = formatMockExamName({
@@ -847,19 +978,24 @@ export function resolveCourseHomePrimaryAction(
       };
     }
 
-    // Priority 6: Weakest Topic after all 4 Mock Exams
+    // Priority 7: Weakest Topic after all 4 Mock Exams
     return buildPostMocksPolishAction(examDomains, orderedMocks);
   }
 
-  const completedCount = orderedLessons.filter(
-    (entry) => entry.lesson.status === 'completed'
-  ).length;
   const hasAnyMasteryEvidence = examDomains.some((d) =>
     d.topics.some((t) => t.mastery && t.mastery.coveredSlots > 0)
   );
+  const hasAnyTakenTopicTest =
+    completedTopicTestFormIds.size > 0 || allTopicTests.some((entry) => Boolean(entry.test.completed));
 
-  // Priority 4a: brand-new learner with zero completed Lessons, zero Mastery evidence & zero Mock results
-  if (completedCount === 0 && !hasAnyMasteryEvidence && !hasAnyMockResults) {
+  // Priority 5a: brand-new learner with zero completed Lessons, zero taken Topic Tests,
+  // zero Mastery evidence & zero Mock results
+  if (
+    completedCount === 0 &&
+    !hasAnyTakenTopicTest &&
+    !hasAnyMasteryEvidence &&
+    !hasAnyMockResults
+  ) {
     const starter = findLesson11OrFirstAvailable(orderedLessons);
     if (!starter) {
       return {
@@ -894,7 +1030,7 @@ export function resolveCourseHomePrimaryAction(
     };
   }
 
-  // Priority 4b: next incomplete Topic / Lesson (preferring unmastered Topics first)
+  // Priority 5b: next incomplete Lesson (preferring unmastered Topics first)
   const firstIncompleteUnmastered =
     orderedLessons.find((entry) => entry.lesson.status !== 'completed' && !entry.topicMastered) ??
     orderedLessons.find((entry) => entry.lesson.status !== 'completed') ??
@@ -921,45 +1057,25 @@ export function resolveCourseHomePrimaryAction(
     };
   }
 
-  // If all active Lessons are completed AND all 4 Mock Exams have first attempts, run Priority 6
+  // If all active Lessons are completed AND all 4 Mock Exams have first attempts, run Priority 7
   if (allFourMocksCompleted) {
     return buildPostMocksPolishAction(examDomains, orderedMocks);
   }
 
-  // All active Lessons completed (while NOT all 5 Exam Domains are Mastered yet).
-  // Per Priority 4 vs Priority 5: NEVER promote Mock Exam as the primary CTA until all
-  // five Exam Domains are Mastered; guide the learner to the next unattempted/unmastered
-  // Topic Test (or unmastered Topic).
-  const allTopicTests = examDomains.flatMap((domain) =>
-    domain.topics.flatMap((topic) =>
-      topic.topicTests.map((test, idx) => ({
-        topicId: topic.topicId,
-        topicTitle: sanitizeHumanTitle(topic.title, '', { forbiddenIds: [topic.topicId] }),
-        topicMastered: topic.mastery?.band === 'mastered',
-        testNumber: idx + 1,
-        totalTestsInTopic: topic.topicTests.length,
-        test,
-      }))
-    )
-  );
-  const isTopicTestCompleted = (test: { formId: string; stableFormId: string }) =>
-    completedTopicTestFormIds.has(test.formId) ||
-    completedTopicTestFormIds.has(test.stableFormId);
-  const nextPriorityTopicTest =
-    allTopicTests.find(
-      (entry) => !isTopicTestCompleted(entry.test) && !entry.topicMastered
-    ) ??
-    allTopicTests.find((entry) => !isTopicTestCompleted(entry.test)) ??
-    allTopicTests.find((entry) => !entry.topicMastered) ??
+  // All active Lessons completed while at least one Topic Test remains untaken
+  // (for example on a Topic with 0 Lessons).
+  const nextUntakenTopicTest =
+    allTopicTests.find((entry) => !isTopicTestTaken(entry.test) && !entry.topicMastered) ??
+    allTopicTests.find((entry) => !isTopicTestTaken(entry.test)) ??
     null;
 
-  if (nextPriorityTopicTest) {
+  if (nextUntakenTopicTest) {
     const globalTestName = formatTopicTestName({
       scope: 'global',
-      topicTitle: nextPriorityTopicTest.topicTitle || null,
-      formRole: nextPriorityTopicTest.test.formRole,
-      testNumber: nextPriorityTopicTest.testNumber,
-      totalTestsInTopic: nextPriorityTopicTest.totalTestsInTopic,
+      topicTitle: nextUntakenTopicTest.topicTitle || null,
+      formRole: nextUntakenTopicTest.test.formRole,
+      testNumber: nextUntakenTopicTest.testNumber,
+      totalTestsInTopic: nextUntakenTopicTest.totalTestsInTopic,
     });
     const description =
       totalLessons === 1
@@ -974,11 +1090,11 @@ export function resolveCourseHomePrimaryAction(
       headline: globalTestName,
       description,
       ctaLabel: 'Open topic test',
-      ctaHref: nextPriorityTopicTest.test.href,
+      ctaHref: nextUntakenTopicTest.test.href,
       lessonId: null,
-      topicId: nextPriorityTopicTest.topicId,
+      topicId: nextUntakenTopicTest.topicId,
       attemptId: null,
-      formId: nextPriorityTopicTest.test.formId,
+      formId: nextUntakenTopicTest.test.formId,
       secondaryActions: [],
     };
   }
@@ -1130,6 +1246,7 @@ function buildMergedExamDomains(
             totalTestsInTopic,
           }),
           formRole: tt.formRole,
+          afterLessonId: tt.afterLessonId ?? null,
           displayOrder: tt.displayOrder,
           itemCount: tt.itemCount,
           href: `/topics/${encodeURIComponent(topic.topicId)}/tests/${encodeURIComponent(tt.formId)}`,
@@ -1569,6 +1686,7 @@ export interface ResolveTopicDetailPrimaryActionInput {
     | 'formId'
     | 'stableFormId'
     | 'formRole'
+    | 'afterLessonId'
     | 'displayOrder'
     | 'href'
     | 'completed'
@@ -1579,13 +1697,15 @@ export interface ResolveTopicDetailPrimaryActionInput {
 }
 
 /**
- * Pure button cascade for the single main action on a Topic page (#83):
+ * Pure button cascade for the single main action on a Topic page (#83 + #112):
  * 0. Active unassisted attempt -> Resume topic test / Resume mock exam
  * 1. A Lesson in this Topic is in_progress -> Continue lesson
- * 2. A Lesson in this Topic is not_started -> Start lesson
- * 3. A Topic Test in this Topic (ordered by compareTopicTestsForDisplay) has not been taken -> Open topic test
- * 4. Every Topic Test has been taken and Topic is not Mastered -> Retake topic test
- * 5. Topic is Mastered (and all lessons & tests done) -> Back to the course
+ * 2. Walk the Topic's interleaved sequence (Lessons with any mid-topic test anchored via
+ *    `afterLessonId` right after that Lesson, followed by unanchored end-of-topic tests):
+ *    - First incomplete Lesson -> Start lesson
+ *    - First untaken Topic Test in its sequence position -> Open topic test
+ * 3. Every Lesson and Topic Test has been taken and Topic is not Mastered -> Retake topic test
+ * 4. Topic is Mastered (and all lessons & tests done) -> Back to the course
  */
 export function resolveTopicDetailPrimaryAction(
   input: ResolveTopicDetailPrimaryActionInput
@@ -1635,31 +1755,33 @@ export function resolveTopicDetailPrimaryAction(
     };
   }
 
-  const firstNotStarted = lessons.find((l) => l.status === 'not_started');
-  if (firstNotStarted) {
-    return {
-      kind: 'start_lesson',
-      ctaLabel: 'Start lesson',
-      ctaHref: firstNotStarted.href,
-      description: 'Start the next lesson with the Tutor alongside.',
-      lessonId: firstNotStarted.lessonId,
-      formId: null,
-      attemptId: null,
-    };
-  }
-
   const orderedTests = [...topicTests].sort(compareTopicTestsForDisplay);
-  const firstUntakenTest = orderedTests.find((tt) => !tt.completed);
-  if (firstUntakenTest) {
-    return {
-      kind: 'take_topic_test',
-      ctaLabel: 'Open topic test',
-      ctaHref: firstUntakenTest.href,
-      description: 'Check what stuck without the Tutor.',
-      lessonId: null,
-      formId: firstUntakenTest.formId,
-      attemptId: null,
-    };
+  const sequence = buildTopicContentSequence(lessons, orderedTests);
+
+  for (const entry of sequence) {
+    if (entry.kind === 'lesson') {
+      if (entry.lesson.status !== 'completed') {
+        return {
+          kind: 'start_lesson',
+          ctaLabel: 'Start lesson',
+          ctaHref: entry.lesson.href,
+          description: 'Start the next lesson with the Tutor alongside.',
+          lessonId: entry.lesson.lessonId,
+          formId: null,
+          attemptId: null,
+        };
+      }
+    } else if (!entry.test.completed) {
+      return {
+        kind: 'take_topic_test',
+        ctaLabel: 'Open topic test',
+        ctaHref: entry.test.href,
+        description: 'Check what stuck without the Tutor.',
+        lessonId: null,
+        formId: entry.test.formId,
+        attemptId: null,
+      };
+    }
   }
 
   if (orderedTests.length > 0 && mastery.band !== 'mastered') {
@@ -1754,6 +1876,7 @@ export async function getTopicDetailForLearner(
       title: string;
       slug: string;
       form_role: 'mid_topic' | 'end_of_topic';
+      after_lesson_id: string | null;
       display_order: number;
       description: string;
       item_count: string;
@@ -1764,6 +1887,7 @@ export async function getTopicDetailForLearner(
          af.title,
          af.slug,
          af.form_role,
+         af.after_lesson_id,
          af.display_order,
          af.description,
          (SELECT count(*)::text FROM form_items fi
@@ -1988,6 +2112,7 @@ export async function getTopicDetailForLearner(
       }),
       slug: row.slug,
       formRole: row.form_role,
+      afterLessonId: row.after_lesson_id ?? null,
       displayOrder: row.display_order,
       itemCount: Number(row.item_count),
       description: row.description,

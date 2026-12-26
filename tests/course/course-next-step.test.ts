@@ -28,6 +28,9 @@ vi.mock('next/link', () => ({
 }));
 
 import { CourseHomeView } from '@/components/course/CourseHomeView';
+import { TopicContentList } from '@/components/course/TopicContentList';
+import { TopicDetailView } from '@/components/course/TopicDetailView';
+import { LessonEndScreen } from '@/components/lesson/LessonQuizPanel';
 import {
   ActiveMockCountdown,
   computeCountdownRemainingSeconds,
@@ -35,12 +38,15 @@ import {
 } from '@/components/course/ActiveMockCountdown';
 import {
   resolveCourseHomePrimaryAction,
+  resolveTopicDetailPrimaryAction,
   type CourseHomeDTO,
   type CourseHomeExamDomainDTO,
   type CourseHomeMockExamDTO,
   type CourseHomePrimaryActionDTO,
   type CourseHomeTopicSummaryDTO,
+  type TopicDetailDTO,
 } from '@/lib/course/home-service';
+import { loadContentRelease } from '@/lib/content/loader';
 import {
   EXAM_DOMAIN_PLAIN_LINES,
   formatActiveAttemptPlainTitle,
@@ -468,11 +474,13 @@ describe('Issue #81 — Course page single next step (all 10 copy rows)', () => 
   it('Row 3: Next Lesson due -> Next lesson / <Lesson title> / Lesson <X> of <N> · <Topic title> / Start lesson', () => {
     const { examDomains, mockExams } = makeCourseFixture();
     examDomains[0].topics[0].lessons[0].status = 'completed';
+    examDomains[0].topics[0].topicTests[0].completed = true;
 
     const action = resolveCourseHomePrimaryAction({
       examDomains,
       mockExams,
       inProgressLessonsByRecency: [],
+      completedTopicTestFormIds: new Set(['tt-1-1-end']),
     });
 
     expect(action).toMatchObject({
@@ -1539,5 +1547,692 @@ describe('Issue #81 — Longest live Lesson title renders cleanly without button
     expect(html).toMatch(/<h1[^>]*id="course-home-headline"[^>]*class="[^"]*\bbreak-words\b/);
     expect(html).not.toMatch(/<h1[^>]*id="course-home-headline"[^>]*class="[^"]*\btruncate\b/);
     expect(extractElementTextByTestId(html, 'primary-action-cta')).toBe('Start lesson');
+  });
+});
+
+function makeSplitCourseFixture(): {
+  examDomains: CourseHomeExamDomainDTO[];
+  mockExams: CourseHomeMockExamDTO[];
+} {
+  const { examDomains, mockExams } = makeCourseFixture();
+  // Expand Topic 1.2 to mirror the real 3-lesson split Topic with mid-topic after_lesson_id
+  const topic12 = examDomains[0].topics[1];
+  topic12.lessons = [
+    {
+      lessonId: 'topic-1-2-lesson-1',
+      title: 'Splitting work across subagents',
+      slug: 'topic-1-2-lesson-1',
+      displayOrder: 1,
+      isLab: false,
+      status: 'not_started',
+      href: '/lessons/topic-1-2-lesson-1',
+      unlocked: true,
+    },
+    {
+      lessonId: 'topic-1-2-lesson-2',
+      title: 'Give each subagent exactly what it needs',
+      slug: 'topic-1-2-lesson-2',
+      displayOrder: 2,
+      isLab: false,
+      status: 'not_started',
+      href: '/lessons/topic-1-2-lesson-2',
+      unlocked: true,
+    },
+    {
+      lessonId: 'topic-1-2-lesson-3',
+      title: 'Build a small team of agents',
+      slug: 'topic-1-2-lesson-3',
+      displayOrder: 3,
+      isLab: true,
+      status: 'not_started',
+      href: '/lessons/topic-1-2-lesson-3',
+      unlocked: true,
+    },
+  ];
+  topic12.totalLessons = 3;
+  topic12.notStartedLessons = 3;
+  topic12.topicTests = [
+    {
+      formId: 'tt-1-2-mid',
+      stableFormId: 'tt-1-2-mid',
+      title: 'Topic test 1 of 2',
+      formRole: 'mid_topic',
+      afterLessonId: 'topic-1-2-lesson-2',
+      displayOrder: 1,
+      itemCount: 6,
+      href: '/topics/topic-1-2/tests/tt-1-2-mid',
+      unlocked: true,
+      completed: false,
+      latestAccuracyPct: null,
+    },
+    {
+      formId: 'tt-1-2-end',
+      stableFormId: 'tt-1-2-end',
+      title: 'Topic test 2 of 2',
+      formRole: 'end_of_topic',
+      afterLessonId: null,
+      displayOrder: 2,
+      itemCount: 6,
+      href: '/topics/topic-1-2/tests/tt-1-2-end',
+      unlocked: true,
+      completed: false,
+      latestAccuracyPct: null,
+    },
+  ];
+  examDomains[0].totalLessons = examDomains[0].topics.reduce((s, t) => s + t.totalLessons, 0);
+  return { examDomains, mockExams };
+}
+
+describe('Issue #112 — Course suggestion order, mid-topic after_lesson_id, and Mock Exam gate', () => {
+  it('enforces the exact priority cascade across all 7 states in order', () => {
+    const { examDomains, mockExams } = makeSplitCourseFixture();
+    // Complete Topic 1.1 Lesson 1 so tt-1-1-end is a due Topic Test, while Topic 1.2 Lesson 1 is next Lesson
+    examDomains[0].topics[0].lessons[0].status = 'completed';
+    // Put Topic 2.1 in Needs Review (< 65%)
+    examDomains[1].topics[0].mastery = makeMastery('needs_review', 50, 3, 6, 6);
+    // Add an open Mock Exam review flag on Topic 3.1
+    const openFlag: OpenReviewFlagDTO = {
+      taskStatementId: '3.1',
+      taskStatementTitle: 'Configure CLAUDE.md hierarchy',
+      topicId: 'topic-3-1',
+      topicTitle: 'Project rules in CLAUDE.md',
+      domainId: 'd3',
+      domainCode: 'D3',
+      domainTitle: 'Claude Code Configuration & Workflows',
+      lastCorrect: 1,
+      lastTotal: 3,
+      lastAccuracyPct: 33.3,
+      sourceAttemptId: 'att_m1',
+      sourceStableFormId: 'mock-exam-1',
+      raisedAt: '2026-12-26T09:00:00.000Z',
+      topicHref: '/topics/topic-3-1',
+    };
+    // Mark Topic 1.2 Lesson 1 in_progress
+    examDomains[0].topics[1].lessons[0].status = 'in_progress';
+
+    // 1. Running test beats everything
+    const s1 = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [
+        {
+          lessonId: 'topic-1-2-lesson-1',
+          topicId: 'topic-1-2',
+          title: 'Splitting work across subagents',
+          updatedAt: '2026-12-26T09:10:00.000Z',
+        },
+      ],
+      openReviewFlags: [openFlag],
+      activeAttempt: {
+        attemptId: 'att_running',
+        formId: 'tt-1-1-end',
+        formKind: 'topic_test',
+        topicId: 'topic-1-1',
+        title: 'Topic test: How agents loop',
+      },
+    });
+    expect(s1.kind).toBe('resume_attempt');
+
+    // 2. Unfinished Lesson beats Needs Review Topic, review suggestion, due Topic Test, next Lesson, next Mock Exam
+    const s2 = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [
+        {
+          lessonId: 'topic-1-2-lesson-1',
+          topicId: 'topic-1-2',
+          title: 'Splitting work across subagents',
+          updatedAt: '2026-12-26T09:10:00.000Z',
+        },
+      ],
+      openReviewFlags: [openFlag],
+    });
+    expect(s2.kind).toBe('continue_lesson');
+    expect(s2.lessonId).toBe('topic-1-2-lesson-1');
+
+    // 3. Needs Review Topic beats review suggestion, due Topic Test, next Lesson, next Mock Exam
+    examDomains[0].topics[1].lessons[0].status = 'not_started';
+    const s3 = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [],
+      openReviewFlags: [openFlag],
+    });
+    expect(s3.kind).toBe('review_topic');
+    expect(s3.topicId).toBe('topic-2-1');
+
+    // 4. Review suggestion beats due Topic Test, next Lesson, next Mock Exam
+    examDomains[1].topics[0].mastery = makeMastery('developing', 70, 4, 6, 6);
+    const s4 = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [],
+      openReviewFlags: [openFlag],
+    });
+    expect(s4.kind).toBe('review_suggestion');
+    expect(s4.topicId).toBe('topic-3-1');
+
+    // 5. Due Topic Test (tt-1-1-end) beats next Lesson (topic-1-2-lesson-1) and next Mock Exam
+    const s5 = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [],
+      openReviewFlags: [],
+    });
+    expect(s5).toMatchObject({
+      kind: 'take_topic_test',
+      label: 'Next',
+      headline: 'Topic test: How agents loop',
+      ctaLabel: 'Open topic test',
+      ctaHref: '/topics/topic-1-1/tests/tt-1-1-end',
+      topicId: 'topic-1-1',
+      formId: 'tt-1-1-end',
+    });
+
+    // 6. Once due Topic Test is taken, next Lesson is suggested
+    examDomains[0].topics[0].topicTests[0].completed = true;
+    const s6 = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [],
+      completedTopicTestFormIds: new Set(['tt-1-1-end']),
+    });
+    expect(s6).toMatchObject({
+      kind: 'next_lesson',
+      lessonId: 'topic-1-2-lesson-1',
+      topicId: 'topic-1-2',
+    });
+
+    // 7. Once EVERY Topic Test has been taken (even with 70% developing scores, 0 Domains Mastered),
+    // next Mock Exam is suggested
+    const allTestIds = new Set<string>();
+    for (const d of examDomains) {
+      d.mastery = makeMastery('developing', 70, 4, 6, 6);
+      for (const t of d.topics) {
+        t.mastery = makeMastery('developing', 70, 4, 6, 6);
+        for (const l of t.lessons) l.status = 'completed';
+        for (const tt of t.topicTests) {
+          tt.completed = true;
+          allTestIds.add(tt.formId);
+        }
+      }
+    }
+    const s7 = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [],
+      completedTopicTestFormIds: allTestIds,
+    });
+    expect(s7).toMatchObject({
+      kind: 'take_mock_exam',
+      headline: 'Mock exam 1',
+      ctaHref: '/mocks/mock-exam-1',
+      mockFormId: 'mock-exam-1',
+    });
+  });
+
+  it('walks a Learner who always presses the main button through Topic 1.1, mid-topic test in Topic 1.2, Lab 3, end test, and into Topic 2.1', () => {
+    const { examDomains, mockExams } = makeSplitCourseFixture();
+    const taken = new Set<string>();
+    const step = () =>
+      resolveCourseHomePrimaryAction({
+        examDomains,
+        mockExams,
+        inProgressLessonsByRecency: [],
+        completedTopicTestFormIds: taken,
+      });
+
+    // Step 1: Start Lesson 1.1.1
+    expect(step()).toMatchObject({ kind: 'start_lesson', lessonId: 'topic-1-1-lesson-1' });
+
+    // Finish Lesson 1.1.1 -> due end-of-topic test tt-1-1-end BEFORE Topic 1.2!
+    examDomains[0].topics[0].lessons[0].status = 'completed';
+    const dueEnd11 = step();
+    expect(dueEnd11).toMatchObject({
+      kind: 'take_topic_test',
+      headline: 'Topic test: How agents loop',
+      formId: 'tt-1-1-end',
+      ctaHref: '/topics/topic-1-1/tests/tt-1-1-end',
+    });
+    // Render on CourseHomeView: hero has 1 primary button and highlights tt-1-1-end as Next
+    const dueEnd11Html = renderToStaticMarkup(
+      React.createElement(CourseHomeView, {
+        data: makeCourseHomeDto(dueEnd11, examDomains, mockExams),
+        learnerEmail: 'learner@example.com',
+      })
+    );
+    expect(extractElementTextByTestId(dueEnd11Html, 'topic-test-status-tt-1-1-end')).toBe('Next');
+
+    // Take tt-1-1-end -> next is Topic 1.2 Lesson 1
+    taken.add('tt-1-1-end');
+    examDomains[0].topics[0].topicTests[0].completed = true;
+    expect(step()).toMatchObject({ kind: 'next_lesson', lessonId: 'topic-1-2-lesson-1' });
+
+    // Finish Topic 1.2 Lesson 1 -> next is Topic 1.2 Lesson 2 (mid-topic test is AFTER Lesson 2)
+    examDomains[0].topics[1].lessons[0].status = 'completed';
+    expect(step()).toMatchObject({ kind: 'next_lesson', lessonId: 'topic-1-2-lesson-2' });
+
+    // Finish Topic 1.2 Lesson 2 -> due mid-topic test tt-1-2-mid BEFORE Topic 1.2 Lesson 3!
+    examDomains[0].topics[1].lessons[1].status = 'completed';
+    const dueMid12 = step();
+    expect(dueMid12).toMatchObject({
+      kind: 'take_topic_test',
+      label: 'Next',
+      headline: 'Topic test 1 of 2: Teams of agents',
+      description: 'Check what stuck before the next lesson',
+      ctaLabel: 'Open topic test',
+      ctaHref: '/topics/topic-1-2/tests/tt-1-2-mid',
+      topicId: 'topic-1-2',
+      formId: 'tt-1-2-mid',
+    });
+
+    // Take tt-1-2-mid -> next is Topic 1.2 Lesson 3
+    taken.add('tt-1-2-mid');
+    examDomains[0].topics[1].topicTests[0].completed = true;
+    expect(step()).toMatchObject({ kind: 'next_lesson', lessonId: 'topic-1-2-lesson-3' });
+
+    // Finish Topic 1.2 Lesson 3 -> due end-of-topic test tt-1-2-end BEFORE Topic 2.1!
+    examDomains[0].topics[1].lessons[2].status = 'completed';
+    expect(step()).toMatchObject({
+      kind: 'take_topic_test',
+      headline: 'Topic test 2 of 2: Teams of agents',
+      formId: 'tt-1-2-end',
+      ctaHref: '/topics/topic-1-2/tests/tt-1-2-end',
+    });
+
+    // Take tt-1-2-end -> moves on to Topic 2.1 Lesson 1!
+    taken.add('tt-1-2-end');
+    examDomains[0].topics[1].topicTests[1].completed = true;
+    expect(step()).toMatchObject({ kind: 'next_lesson', lessonId: 'topic-2-1-lesson-1' });
+  });
+
+  it('keeps everything open when a Learner skips a test and preserves one main button', () => {
+    const { examDomains, mockExams } = makeSplitCourseFixture();
+    // Finish Topic 1.1 Lesson 1, SKIP tt-1-1-end, and open Topic 1.2 Lesson 1 directly
+    examDomains[0].topics[0].lessons[0].status = 'completed';
+    examDomains[0].topics[1].lessons[0].status = 'in_progress';
+
+    // All lessons & tests remain unlocked
+    for (const d of examDomains) {
+      for (const t of d.topics) {
+        expect(t.unlocked).toBe(true);
+        for (const l of t.lessons) expect(l.unlocked).toBe(true);
+        for (const tt of t.topicTests) expect(tt.unlocked).toBe(true);
+      }
+    }
+
+    // While Topic 1.2 Lesson 1 is in_progress, Continue lesson beats skipped due test
+    const whileInProgress = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [
+        {
+          lessonId: 'topic-1-2-lesson-1',
+          topicId: 'topic-1-2',
+          title: 'Splitting work across subagents',
+          updatedAt: '2026-12-26T09:15:00.000Z',
+        },
+      ],
+    });
+    expect(whileInProgress).toMatchObject({
+      kind: 'continue_lesson',
+      lessonId: 'topic-1-2-lesson-1',
+    });
+
+    // Once Topic 1.2 Lesson 1 is finished, the skipped due Topic Test is suggested cleanly with 1 main button
+    examDomains[0].topics[1].lessons[0].status = 'completed';
+    const afterSkippedLesson = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [],
+    });
+    expect(afterSkippedLesson).toMatchObject({
+      kind: 'take_topic_test',
+      formId: 'tt-1-1-end',
+    });
+
+    const html = renderToStaticMarkup(
+      React.createElement(CourseHomeView, {
+        data: makeCourseHomeDto(afterSkippedLesson, examDomains, mockExams),
+        learnerEmail: 'learner@example.com',
+      })
+    );
+    const primaryMatches = html.match(/class="[^"]*\bbtn-primary\b[^"]*"/g) ?? [];
+    expect(primaryMatches).toHaveLength(1);
+    expect(html).toContain('href="/lessons/topic-1-2-lesson-2"');
+  });
+
+  it('handles a Learner who fails every Topic Test: Needs Review beats due tests/mocks (<65%), while taking all tests without Mastery (>=65% or unbanded) suggests Mock Exam 1', () => {
+    const { examDomains, mockExams } = makeSplitCourseFixture();
+    const allTestIds = new Set<string>();
+
+    // Case A: Learner fails every Topic Test at 33% (< 65% -> needs_review on every Topic)
+    for (const d of examDomains) {
+      d.mastery = makeMastery('needs_review', 33.3, 2, 6, 6);
+      for (const t of d.topics) {
+        t.mastery = makeMastery('needs_review', 33.3, 2, 6, 6);
+        for (const l of t.lessons) l.status = 'completed';
+        for (const tt of t.topicTests) {
+          tt.completed = true;
+          tt.latestAccuracyPct = 33.3;
+          allTestIds.add(tt.formId);
+        }
+      }
+    }
+    const allFailedNeedsReview = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [],
+      completedTopicTestFormIds: allTestIds,
+    });
+    // Per AC #2, Needs Review Topic precedes due Topic Test, next Lesson, and next Mock Exam
+    expect(allFailedNeedsReview).toMatchObject({
+      kind: 'review_topic',
+      topicId: 'topic-1-1',
+    });
+
+    // Case B: Learner takes every Topic Test and misses the 80% Mastery target on every single one (66.7% developing, 0 Domains Mastered)
+    for (const d of examDomains) {
+      d.mastery = makeMastery('developing', 66.7, 4, 6, 6);
+      for (const t of d.topics) {
+        t.mastery = makeMastery('developing', 66.7, 4, 6, 6);
+        for (const tt of t.topicTests) {
+          tt.latestAccuracyPct = 66.7;
+        }
+      }
+    }
+    const allDevelopingMock1 = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams,
+      inProgressLessonsByRecency: [],
+      completedTopicTestFormIds: allTestIds,
+    });
+    expect(allDevelopingMock1).toMatchObject({
+      kind: 'take_mock_exam',
+      headline: 'Mock exam 1',
+      ctaHref: '/mocks/mock-exam-1',
+      mockFormId: 'mock-exam-1',
+    });
+  });
+
+  it('places mid-topic tests directly after their afterLessonId Lesson in TopicContentList and TopicDetailView, and resolves Topic primary action in interleaved order', () => {
+    const lessons: TopicDetailDTO['lessons'] = [
+      {
+        lessonId: 'topic-1-2-lesson-1',
+        title: 'Splitting work across subagents',
+        slug: 'topic-1-2-lesson-1',
+        displayOrder: 1,
+        isLab: false,
+        status: 'completed',
+        currentBeatIndex: 3,
+        totalBeats: 3,
+        completedAt: '2026-12-26T08:00:00.000Z',
+        updatedAt: '2026-12-26T08:00:00.000Z',
+        href: '/lessons/topic-1-2-lesson-1',
+        unlocked: true,
+      },
+      {
+        lessonId: 'topic-1-2-lesson-2',
+        title: 'Give each subagent exactly what it needs',
+        slug: 'topic-1-2-lesson-2',
+        displayOrder: 2,
+        isLab: false,
+        status: 'completed',
+        currentBeatIndex: 3,
+        totalBeats: 3,
+        completedAt: '2026-12-26T08:10:00.000Z',
+        updatedAt: '2026-12-26T08:10:00.000Z',
+        href: '/lessons/topic-1-2-lesson-2',
+        unlocked: true,
+      },
+      {
+        lessonId: 'topic-1-2-lesson-3',
+        title: 'Build a small team of agents',
+        slug: 'topic-1-2-lesson-3',
+        displayOrder: 3,
+        isLab: true,
+        status: 'not_started',
+        currentBeatIndex: 0,
+        totalBeats: null,
+        completedAt: null,
+        updatedAt: null,
+        href: '/lessons/topic-1-2-lesson-3',
+        unlocked: true,
+      },
+    ];
+    const topicTests: TopicDetailDTO['topicTests'] = [
+      {
+        formId: 'tt-1-2-mid',
+        stableFormId: 'tt-1-2-mid',
+        title: 'Topic test 1 of 2',
+        slug: 'tt-1-2-mid',
+        formRole: 'mid_topic',
+        afterLessonId: 'topic-1-2-lesson-2',
+        displayOrder: 1,
+        itemCount: 6,
+        description: '',
+        timingPolicy: 'untimed',
+        assistancePolicy: 'unassisted',
+        href: '/topics/topic-1-2/tests/tt-1-2-mid',
+        unlocked: true,
+        completed: false,
+        latestAccuracyPct: null,
+      },
+      {
+        formId: 'tt-1-2-end',
+        stableFormId: 'tt-1-2-end',
+        title: 'Topic test 2 of 2',
+        slug: 'tt-1-2-end',
+        formRole: 'end_of_topic',
+        afterLessonId: null,
+        displayOrder: 2,
+        itemCount: 6,
+        description: '',
+        timingPolicy: 'untimed',
+        assistancePolicy: 'unassisted',
+        href: '/topics/topic-1-2/tests/tt-1-2-end',
+        unlocked: true,
+        completed: false,
+        latestAccuracyPct: null,
+      },
+    ];
+
+    // Topic detail cascade: after L1 & L2 done, suggests tt-1-2-mid BEFORE L3
+    const midAction = resolveTopicDetailPrimaryAction({
+      topicId: 'topic-1-2',
+      lessons,
+      topicTests,
+      mastery: createNotStartedMastery(12),
+    });
+    expect(midAction).toMatchObject({
+      kind: 'take_topic_test',
+      ctaLabel: 'Open topic test',
+      ctaHref: '/topics/topic-1-2/tests/tt-1-2-mid',
+      formId: 'tt-1-2-mid',
+    });
+
+    // After tt-1-2-mid is taken, suggests Lesson 3
+    const afterMidAction = resolveTopicDetailPrimaryAction({
+      topicId: 'topic-1-2',
+      lessons,
+      topicTests: [
+        { ...topicTests[0], completed: true, latestAccuracyPct: 83.3 },
+        topicTests[1],
+      ],
+      mastery: makeMastery('mastered', 83.3, 5, 6, 12),
+    });
+    expect(afterMidAction).toMatchObject({
+      kind: 'start_lesson',
+      lessonId: 'topic-1-2-lesson-3',
+    });
+
+    // DOM order in TopicContentList: L1 -> L2 -> tt-1-2-mid -> L3 -> tt-1-2-end
+    const listHtml = renderToStaticMarkup(
+      React.createElement(TopicContentList, {
+        topicId: 'topic-1-2',
+        topicTitle: 'Teams of agents',
+        lessons,
+        topicTests,
+        nextTopicTestFormId: 'tt-1-2-mid',
+      })
+    );
+    const idxL1 = listHtml.indexOf('data-testid="topic-content-lesson-topic-1-2-lesson-1"');
+    const idxL2 = listHtml.indexOf('data-testid="topic-content-lesson-topic-1-2-lesson-2"');
+    const idxMid = listHtml.indexOf('data-testid="topic-content-test-tt-1-2-mid"');
+    const idxL3 = listHtml.indexOf('data-testid="topic-content-lesson-topic-1-2-lesson-3"');
+    const idxEnd = listHtml.indexOf('data-testid="topic-content-test-tt-1-2-end"');
+    expect(idxL1).toBeGreaterThan(-1);
+    expect(idxL2).toBeGreaterThan(idxL1);
+    expect(idxMid).toBeGreaterThan(idxL2);
+    expect(idxL3).toBeGreaterThan(idxMid);
+    expect(idxEnd).toBeGreaterThan(idxL3);
+
+    // TopicDetailView renders interleaved list + primary button targeting tt-1-2-mid
+    const detail: TopicDetailDTO = {
+      learnerId: 'lrn_1',
+      contentReleaseId: 'rel_1',
+      activeAttempt: null,
+      examDomain: {
+        domainId: 'd1',
+        code: 'D1',
+        title: 'Agentic Architecture & Orchestration',
+        weightPercent: 27,
+        displayOrder: 1,
+      },
+      topic: {
+        topicId: 'topic-1-2',
+        title: 'Teams of agents',
+        summary: '',
+        displayOrder: 2,
+        taskStatementIds: ['1.2', '1.3'],
+        unlocked: true,
+      },
+      mastery: createNotStartedMastery(12),
+      openReviewFlags: [],
+      taskStatements: [],
+      progressSummary: {
+        totalLessons: 3,
+        completedLessons: 2,
+        inProgressLessons: 0,
+        notStartedLessons: 1,
+      },
+      primaryAction: midAction,
+      lessons,
+      topicTests,
+      pastAttempts: [],
+    };
+    const detailHtml = renderToStaticMarkup(
+      React.createElement(TopicDetailView, {
+        detail,
+        learnerEmail: 'learner@example.com',
+      })
+    );
+    expect(extractElementTextByTestId(detailHtml, 'topic-primary-cta')).toBe('Open topic test');
+    expect(extractElementTextByTestId(detailHtml, 'topic-primary-test-title')).toBe(
+      'Topic test 1 of 2'
+    );
+    expect(extractElementTextByTestId(detailHtml, 'topic-test-status-tt-1-2-mid')).toBe('Next');
+    expect(detailHtml.indexOf('topic-content-test-tt-1-2-mid')).toBeLessThan(
+      detailHtml.indexOf('topic-content-lesson-topic-1-2-lesson-3')
+    );
+  });
+
+  it('shows mid-topic test next step on LessonEndScreen for signed-in learners and preserves the same order up to the account gate for guests', () => {
+    const midTestNextStep = {
+      kind: 'topic_test' as const,
+      href: '/topics/topic-1-2/tests/tt-1-2-mid',
+      label: 'Take the topic test',
+      title: 'Topic test 1 of 2: Teams of agents',
+      formId: 'tt-1-2-mid',
+    };
+
+    const signedInHtml = renderToStaticMarkup(
+      React.createElement(LessonEndScreen, {
+        quizQuestions: [],
+        surfaces: [],
+        nextStep: midTestNextStep,
+        isGuest: false,
+        busy: false,
+        onRetakeQuiz: () => {},
+        onGoToStep: () => {},
+      })
+    );
+    expect(extractElementTextByTestId(signedInHtml, 'lesson-end-next-cta')).toBe(
+      'Take the topic test'
+    );
+    expect(signedInHtml).toContain('href="/topics/topic-1-2/tests/tt-1-2-mid"');
+    expect(extractElementTextByTestId(signedInHtml, 'lesson-end-next-title')).toBe(
+      'Topic test 1 of 2: Teams of agents'
+    );
+
+    const guestTopicTestHtml = renderToStaticMarkup(
+      React.createElement(LessonEndScreen, {
+        quizQuestions: [],
+        surfaces: [],
+        nextStep: midTestNextStep,
+        isGuest: true,
+        busy: false,
+        onRetakeQuiz: () => {},
+        onGoToStep: () => {},
+      })
+    );
+    expect(extractElementTextByTestId(guestTopicTestHtml, 'lesson-end-next-cta')).toBe(
+      'Create a free account'
+    );
+    expect(guestTopicTestHtml).toContain(
+      'href="/sign-up?returnTo=%2Ftopics%2Ftopic-1-2%2Ftests%2Ftt-1-2-mid"'
+    );
+    expect(guestTopicTestHtml).toContain(
+      'href="/sign-in?returnTo=%2Ftopics%2Ftopic-1-2%2Ftests%2Ftt-1-2-mid"'
+    );
+    expect(extractElementTextByTestId(guestTopicTestHtml, 'lesson-end-guest-note')).toBe(
+      'Save your progress and take the topic test.'
+    );
+
+    const guestNextLessonHtml = renderToStaticMarkup(
+      React.createElement(LessonEndScreen, {
+        quizQuestions: [],
+        surfaces: [],
+        nextStep: {
+          kind: 'next_lesson',
+          href: '/lessons/topic-1-1-lesson-2',
+          label: 'Next lesson',
+          title: 'Debugging a stuck agent loop',
+          lessonId: 'topic-1-1-lesson-2',
+        },
+        isGuest: true,
+        busy: false,
+        onRetakeQuiz: () => {},
+        onGoToStep: () => {},
+      })
+    );
+    expect(guestNextLessonHtml).toContain(
+      'href="/sign-up?returnTo=%2Flessons%2Ftopic-1-1-lesson-2"'
+    );
+    expect(extractElementTextByTestId(guestNextLessonHtml, 'lesson-end-guest-note')).toBe(
+      'Save your progress and continue to the next lesson.'
+    );
+  });
+
+  it('declares after_lesson_id from content on all three mid-topic tests in content-private when present', async () => {
+    const privateDir = path.join(REPO_ROOT, 'content-private');
+    if (!fs.existsSync(path.join(privateDir, 'topic-tests'))) {
+      return;
+    }
+    const loaded = await loadContentRelease({
+      dir: path.join(REPO_ROOT, 'content'),
+      privateDir,
+      requireApprovals: false,
+    });
+    const midTests = loaded.topicTests
+      .filter((tt) => tt.form_role === 'mid_topic')
+      .map((tt) => ({ formId: tt.form_id, afterLessonId: tt.after_lesson_id }))
+      .sort((a, b) => a.formId.localeCompare(b.formId));
+
+    expect(midTests).toEqual([
+      { formId: 'tt-1-2-mid', afterLessonId: 'topic-1-2-lesson-2' },
+      { formId: 'tt-3-1-mid', afterLessonId: 'topic-3-1-lesson-2' },
+      { formId: 'tt-4-2-mid', afterLessonId: 'topic-4-2-lesson-2' },
+    ]);
   });
 });

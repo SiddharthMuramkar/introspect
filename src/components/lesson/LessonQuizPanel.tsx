@@ -460,6 +460,13 @@ export function LessonEndScreen({
         ? 'Take the topic test'
         : effectiveNextStep.label || 'Back to course';
 
+  const guestNoteText =
+    effectiveNextStep.kind === 'topic_test'
+      ? 'Save your progress and take the topic test.'
+      : effectiveNextStep.kind === 'course_home'
+        ? 'Save your progress and continue the course.'
+        : 'Save your progress and continue to the next lesson.';
+
   const nextStepBesideText =
     !isGuest &&
     (effectiveNextStep.kind === 'next_lesson' || effectiveNextStep.kind === 'topic_test') &&
@@ -547,7 +554,7 @@ export function LessonEndScreen({
                   data-testid="lesson-end-guest-note"
                   className="min-w-0 max-w-[44ch] text-ui text-ink-muted"
                 >
-                  Save your progress and continue to the next lesson.
+                  {guestNoteText}
                 </p>
               </>
             ) : (

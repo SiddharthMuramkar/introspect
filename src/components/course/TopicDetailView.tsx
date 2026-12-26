@@ -162,6 +162,17 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
       ? lessons.find((lesson) => lesson.lessonId === primaryAction.lessonId) ?? null
       : null;
 
+  const targetTopicTest =
+    topicTests.length > 1 &&
+    (primaryAction.kind === 'take_topic_test' || primaryAction.kind === 'retake_topic_test') &&
+    primaryAction.formId
+      ? topicTests.find(
+          (test) =>
+            test.formId === primaryAction.formId ||
+            test.stableFormId === primaryAction.formId
+        ) ?? null
+      : null;
+
   const activeTopicTestFormId =
     activeAttempt?.formKind === 'topic_test' &&
     topicTests.some(
@@ -273,6 +284,14 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                 className="min-w-0 text-ui text-ink-muted break-words"
               >
                 {targetLesson.title}
+              </p>
+            )}
+            {targetTopicTest && (
+              <p
+                data-testid="topic-primary-test-title"
+                className="min-w-0 text-ui text-ink-muted break-words"
+              >
+                {targetTopicTest.title}
               </p>
             )}
           </div>
