@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l2_quiz_3
 lesson_id: topic-3-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Single-Star vs. Double-Star Globs"
+title: "Quiz 3: A Pattern That Reaches Too Far"
 check_id: chk_d3_t1_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_glob_precision
@@ -12,32 +12,34 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Verifies distinguishing single-folder `*` from recursive `**` alongside balanced brace expansion
-  and project-relative path anchoring in `.claude/rules/` `paths:` globs.
+  Checks that the learner can narrow a glob that matches too much: `**` crosses folders, a folder
+  prefix limits where it starts, and patterns are relative to the project root.
 prompt_markdown: >-
-  Your project stores React form code in `features/forms/` and nested subfolders such as
-  `features/forms/inputs/date.tsx`. What does `paths: ["features/forms/*.{ts,tsx}"]` match?
+  A seed shop's rule for form code has `paths: ["web/**/*.tsx"]`. It should load for the forms
+  that people write by hand, such as `web/forms/login.tsx` and `web/forms/checkout/address.tsx`.
+  It also loads for `web/generated/forms/api.tsx` and for `web/archive/forms/old-login.tsx`. Which
+  pattern covers the handwritten forms and leaves the other two out?
 options:
   - option_id: opt_w4n9c6t2
-    label: "Direct files in `features/forms/` plus nested files like `features/forms/inputs/date.tsx`"
+    label: "`[\"web/**/{forms,checkout}/**/*.tsx\"]`"
   - option_id: opt_b7x3k2m8
-    label: "Zero source files in `features/forms/` because brace groups like `{ts,tsx}` stay unexpanded"
+    label: "`[\"web/{forms,archive}/**/*.tsx\"]`"
   - option_id: opt_c2j6h4q9
-    label: "Direct `.ts` and `.tsx` files in `features/forms/` without `features/forms/inputs/date.tsx`"
+    label: "`[\"web/forms/**/*.tsx\"]`"
   - option_id: opt_f9p5v7r3
-    label: "Matching `.ts` and `.tsx` files inside `forms/` folders across the repo because `/` is omitted"
+    label: "`[\"forms/**/*.tsx\"]`"
 server_only:
   correct_option_ids:
     - opt_c2j6h4q9
   per_option_rationales:
-    opt_w4n9c6t2: "A single `*` stays in one folder rather than crossing into subfolders—matching `features/forms/inputs/date.tsx` requires `**` (`\"features/forms/**/*.{ts,tsx}\"`)."
-    opt_b7x3k2m8: "Balanced brace groups like `{ts,tsx}` are supported in `paths:` globs and expand to match both `.ts` and `.tsx` files (as long as the pattern is quoted in YAML and stays within expansion limits)."
-    opt_c2j6h4q9: "Single `*` stays inside `features/forms/` directly, matching `.ts` and `.tsx` files there while skipping nested subfolders like `features/forms/inputs/date.tsx`. Use `**` (`\"features/forms/**/*.{ts,tsx}\"`) to cross subfolders too."
-    opt_f9p5v7r3: "A folder-prefixed pattern like `features/forms/*.{ts,tsx}` is already relative to the project root—a leading `/` only anchors root-level patterns like `/*.md` to the base directory."
+    opt_w4n9c6t2: "The first `**` can stand for any folders, so this finds a `forms` or `checkout` folder anywhere under `web/`. That includes the `forms` folders in `web/generated/` and `web/archive/`."
+    opt_b7x3k2m8: "The braces mean \"either of these folders\", so this adds `web/archive/` to the forms folder. The old login form still matches."
+    opt_c2j6h4q9: "The pattern now starts in the one folder that holds the handwritten forms, and `**` still reaches the folders inside it, such as `checkout/`. The generated and archived files are outside that folder."
+    opt_f9p5v7r3: "Patterns start at the project root. This one looks for a `forms` folder at the top of the repo, so none of the files under `web/` match."
   explanation_summary: >
-    Single `*` stays in one folder (`"features/forms/*.{ts,tsx}"` skips `inputs/date.tsx`), while
-    `**` crosses subfolders (`"features/forms/**/*.{ts,tsx}"`). Use forward slashes and balanced
-    braces and brackets in `paths:`.
+    `**` crosses any number of folders, so the part of the pattern before it decides how far the
+    rule reaches. Write the path from the project root to the folder that you mean, and use `**`
+    after it.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

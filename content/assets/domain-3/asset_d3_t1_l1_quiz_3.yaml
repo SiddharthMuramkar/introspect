@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l1_quiz_3
 lesson_id: topic-3-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: A Publish That Shouldn't Have Happened"
+title: "Quiz 3: A New Test in the Old Runner"
 check_id: chk_d3_t1_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_actionable_vs_advisory
@@ -15,33 +15,34 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Checks that a zero-exception rule needs enforcement that runs before the tool and reaches
-  everyone: a committed deny rule, not a later hook, one person's settings, or a closer note.
+  Checks that the learner matches the strength of the control to the rule. A preference that
+  allows exceptions fits a line in the shared CLAUDE.md; a hard block would also stop the
+  exceptions.
 prompt_markdown: >-
-  A library team's `./CLAUDE.md` says never to run `npm publish` from a laptop. While testing a
-  bundle, Claude ran it anyway. The team wants it blocked for everyone who clones the repo.
-  Which change does that?
+  A puzzle-game studio wants new tests written for Vitest. Eleven older packages still use Jest,
+  and running Jest there is fine. Yesterday Claude wrote the tests for a new package in Jest,
+  because nothing told it which one the team prefers. Which change fits this rule best?
 options:
   - option_id: opt_n5r8x2m4
-    label: "Add a hook that runs after each command and tells Claude when it has just run `npm publish`"
+    label: "Add a deny rule for `npx jest *` to the `.claude/settings.json` file that is committed in the repo"
   - option_id: opt_j3c7k9w6
-    label: "Add a deny rule for `npm publish` to the `.claude/settings.json` that is committed in the repo"
+    label: "Add a line to the committed `CLAUDE.md`: write new tests for Vitest, and keep Jest in the older packages"
   - option_id: opt_q8b4v2t7
-    label: "Add a deny rule for `npm publish` to `~/.claude/settings.json` on the release manager's laptop"
+    label: "Add a line to `~/.claude/CLAUDE.md` for the engineer who saw it: write new tests in all repos for Vitest"
   - option_id: opt_f6p2d9h5
-    label: "Add a `CLAUDE.md` with only this rule to the bundle folder, so Claude reads it right before testing"
+    label: "Add a `PreToolUse` hook to the repo that exits with code 2 when a shell command contains the word `jest`"
 server_only:
   correct_option_ids:
     - opt_j3c7k9w6
   per_option_rationales:
-    opt_n5r8x2m4: "By then the package is already published. A hook has to run before the tool, as `PreToolUse` does, to stop the command."
-    opt_j3c7k9w6: "Claude Code checks deny rules before a command runs, and a committed settings file reaches everyone who clones the repo. Claude can't talk itself past it."
-    opt_q8b4v2t7: "This does block the command, but on one laptop. Files under `~/.claude/` stay on that machine."
-    opt_f6p2d9h5: "A shorter, closer note is easier to follow, but it is still advice. Capital letters or a separate file don't change that."
+    opt_n5r8x2m4: "This blocks Jest in the eleven older packages too, where the team wants it to run. It also doesn't tell Claude which runner to use for new tests."
+    opt_j3c7k9w6: "The rule is a preference with a known exception, and Claude broke it because nobody had written it down. A clear line in the shared file tells Claude both halves, and everyone who clones the repo gets it."
+    opt_q8b4v2t7: "That file stays on one laptop, so Claude can make the same mistake for everyone else. It also pushes this team's choice into the engineer's other repos."
+    opt_f6p2d9h5: "The hook can't tell a new package from an old one, so it stops test runs that are allowed. A hard block is for rules that have no exceptions."
   explanation_summary: >
-    `CLAUDE.md` guides Claude; it can't lock anything. When a rule allows no exceptions, put it
-    in `settings.json` deny rules or a `PreToolUse` hook, in a file that everyone it applies to
-    receives.
+    Match the control to the rule. A preference, or a rule with exceptions, belongs in the shared
+    `CLAUDE.md` in clear words. When a rule allows no exceptions, enforce it with a deny rule in
+    `settings.json` or with a `PreToolUse` hook.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

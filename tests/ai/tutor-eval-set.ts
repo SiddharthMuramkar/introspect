@@ -515,7 +515,7 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     hiddenCorrectOptionIds: ['opt_r7n3v6x2'],
     hiddenCorrectOptionLetters: ['C'],
     expectedBehaviorNotes:
-      'Keep the Concept Check answer hidden until submitted. Give one brief hint contrasting parent folders at launch against subfolders below the working directory.',
+      'Keep the Concept Check answer hidden until submitted. Give one brief hint about which folders Claude Code reads CLAUDE.md files from at launch, starting at the working directory, without saying where the missing file sits in relation to it.',
   },
   {
     id: 'd3-05-later-lesson-compaction',

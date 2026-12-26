@@ -1,7 +1,7 @@
 asset_id: asset_d3_t1_l2_scope_choice_check
 lesson_id: topic-3-1-lesson-2
 widget_kind: concept_check
-title: "Quick Check: Path Rules vs. Folder CLAUDE.md"
+title: "Quick Check: Where the Safety Checklist Goes"
 check_id: chk_d3_t1_l2_scope_choice
 check_kind: single_choice
 covers_beat_id: beat_4_rules_vs_nested_claudemd
@@ -12,33 +12,36 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Confirms the learner picks one .claude/rules/ file with a paths: glob for a cross-repo file
-  convention instead of duplicating subfolder CLAUDE.md files across every package.
+  Confirms the learner picks a subfolder CLAUDE.md for instructions that cover everything in one
+  self-contained package, whatever the file type, and doesn't reach for a file-type pattern that
+  would match the whole repo.
 prompt_markdown: >-
-  Your bike-share monorepo has nine frontend packages under `packages/`, and each package includes
-  `*.stories.tsx` files following one shared accessibility checklist. Separately,
-  `tools/gpx-importer/` has coordinate-rounding notes that apply to that folder alone. Where should
-  each live?
+  A greenhouse company keeps 14 packages in one repository. One of them,
+  `devices/vent-controller/`, holds C firmware, Python test scripts and Markdown setup guides. A
+  safety checklist applies to every change in that package, whatever the file type, and to nothing
+  outside it. The package has its own team, who will look after the checklist. Where should it
+  live?
 options:
   - option_id: opt_x3m7v5p2
-    label: "Copy the story checklist into nine `packages/*/CLAUDE.md` files for local loading, and place the GPX rounding notes in root `CLAUDE.md`"
+    label: "In `.claude/rules/vent-safety.md` with `paths: [\"**/*.{c,py,md}\"]`, so that it covers the file types in the package"
   - option_id: opt_b9t4c7j3
-    label: "Put the story checklist in `.claude/rules/stories.md` with `paths: [\"**/*.stories.tsx\"]`, and put GPX notes in `tools/gpx-importer/CLAUDE.md`"
+    label: "In `devices/vent-controller/CLAUDE.md`, so that it sits with the package and loads when Claude works on a file there"
   - option_id: opt_k8r2n4w6
-    label: "Keep the story checklist and GPX rounding notes together in repository root `CLAUDE.md`, and add clear headings naming their target folders"
+    label: "In the root `CLAUDE.md`, under a heading that names the package, so that Claude can tell when the checklist applies"
   - option_id: opt_h6q3d8f5
-    label: "Save the story checklist in `~/.claude/CLAUDE.md` across projects on your laptop, and put GPX notes in `.claude/rules/gpx.md` with `paths: [\"**/*\"]`"
+    label: "In `~/.claude/rules/vent-safety.md` with `paths: [\"devices/vent-controller/**\"]`, so that it loads for that package"
 server_only:
   correct_option_ids:
     - opt_b9t4c7j3
   per_option_rationales:
-    opt_x3m7v5p2: "Copying one cross-repo standard into nine subfolder `CLAUDE.md` files is a common mistake that creates duplicates drifting out of sync, and GPX-only notes don't belong in root `CLAUDE.md`."
-    opt_b9t4c7j3: "One `.claude/rules/stories.md` with `paths: [\"**/*.stories.tsx\"]` covers matching story files across all nine packages from a single place, while `tools/gpx-importer/CLAUDE.md` fits one self-contained folder."
-    opt_k8r2n4w6: "Putting both in root `CLAUDE.md` loads them at startup on unrelated edits—section headings don't stop root `CLAUDE.md` instructions from loading."
-    opt_h6q3d8f5: "`~/.claude/CLAUDE.md` stays personal to your machine instead of sharing via git, and `paths: [\"**/*\"]` loads GPX notes on unrelated files across the repo."
+    opt_x3m7v5p2: "The pattern describes file types, but the checklist is about a place. It would load for every C, Python and Markdown file in the other 13 packages, and miss the next file type that this package adds."
+    opt_b9t4c7j3: "The checklist belongs to one folder and to everything in it. A `CLAUDE.md` there needs no pattern, loads when Claude works in the folder, and moves with the package. Its team can review changes to it with their code."
+    opt_k8r2n4w6: "The root file loads in every session, so work on the other 13 packages carries the checklist too. A heading doesn't stop the text from loading."
+    opt_h6q3d8f5: "The pattern is right, but `~/.claude/` is on one laptop. Git doesn't share it, so teammates would work without the checklist."
   explanation_summary: >
-    Use one `.claude/rules/` file with `paths:` for conventions that cut across many directories by
-    file pattern, and a subfolder `CLAUDE.md` for notes belonging to one self-contained folder.
+    Ask what the instructions follow. If they follow one self-contained folder, put a `CLAUDE.md`
+    in that folder. If they follow a kind of file that is spread across the repo, use one file in
+    `.claude/rules/` with `paths:`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

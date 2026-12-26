@@ -1,7 +1,7 @@
 asset_id: asset_d3_t4_l2_review_check
 lesson_id: topic-3-4-lesson-2
 widget_kind: concept_check
-title: "Quick check: The Second Review of a Pull Request"
+title: "Quick check: The Same Comment Twice"
 check_id: chk_d3_t4_l2_review_md
 check_kind: single_choice
 task_statement_ids:
@@ -17,35 +17,37 @@ source_refs:
     ref_value: "claude-code/headless"
     scope_constraint: standard
 tutor_notes: >
-  Verifies repeat-review handling in a custom CI reviewer: keep the reviewer fresh so
-  self-review bias stays out, and pass the earlier findings so it can tell open issues from new
-  ones. Do not name the missing input before they answer.
+  Checks that the learner knows what a fresh reviewer can't know: two reviewers that start
+  together can't see each other's findings. The lists have to be combined after both finish.
+  Passing in earlier findings is the right move for a repeat review, not for two reviews at the
+  same moment. Do not say this before they answer.
 prompt_markdown: >-
-  At Tidepool Transit, every push starts a new `claude -p` reviewer that gets the diff and
-  `REVIEW.md`. The first review of a fare-pricing change finds real bugs. After the author
-  pushes fixes, the second review posts four comments the author has already dealt with, and
-  says nothing about one fix that is only half done. What should the team change?
+  On every push, Tidepool Transit starts two new `claude -p` reviewers at the same moment. The
+  first looks for security problems, the second for slow database queries, and each posts its own
+  comments. The second review often repeats a comment from the first: last week, both flagged the
+  same unsafe query on the same line. Authors are tired of answering twice. What should the team
+  change?
 options:
   - option_id: opt_wt2m28pb
-    label: "Resume the session that wrote the change for the second review, since it knows how each fix was meant to work"
+    label: "Do both reviews in the session that wrote the change, so that one set of comments covers security and speed"
   - option_id: opt_7cmqz3zn
-    label: "Save the findings from each run, and add them to the next prompt with a request to say what is open and what is new"
+    label: "Have both reviewers return their findings as data, and add a step that merges the two lists before it posts"
   - option_id: opt_vrt98gp8
-    label: "Give the second reviewer only the newest commit, so that code with comments from the first run stays out of view"
+    label: "Add the findings from the previous push to both prompts, and ask each reviewer for new or open issues only"
   - option_id: opt_zqw5y67j
-    label: "Leave the reviewer as it is, and add a script that deletes a new comment when its line already has an older one"
+    label: "Tell the second reviewer in its prompt to leave out a problem if the security review has a comment on it"
 server_only:
   correct_option_ids:
     - opt_7cmqz3zn
   per_option_rationales:
-    opt_wt2m28pb: "That session also carries the assumptions behind the change, so it is likely to call the half-done fix finished. A fresh reviewer is better because that history is gone, not because it runs a special model or sees more: the writing session can read callers and tests too."
-    opt_7cmqz3zn: "The reviewer stays fresh, and it now knows what was already reported. It can confirm which issues are closed, point at the half-done fix, and add only new problems."
-    opt_vrt98gp8: "With only the newest commit in view, the reviewer can't judge whether the earlier bugs are really fixed, or whether a fix broke something nearby."
-    opt_zqw5y67j: "The script hides repeats, but the reviewer still doesn't know what it reported before. It can't say that a fix is incomplete, and a new bug on the same line would be deleted."
+    opt_wt2m28pb: "There would be one set of comments, but from a session that still holds the assumptions behind the change. It is likely to miss the bugs that it wrote. The two fresh reviewers are worth keeping."
+    opt_7cmqz3zn: "The two reviewers start together, so neither can know what the other will find. A step that runs after both sees the two lists. It can post one comment for that line, with both reasons in it."
+    opt_vrt98gp8: "This is the right move when a review runs again after new commits. Here the repeats come from the same push, so the earlier findings don't contain them."
+    opt_zqw5y67j: "Both reviews are running at the same time, so the second one has no security comments to look at. It could only guess, and it might leave out a problem that nobody else reports."
   explanation_summary: >
-    Keep every review in a fresh instance, in CI or in a new local session: both can read
-    `REVIEW.md` and the git diff. On repeat reviews, pass in the earlier findings and ask for
-    only new or still-open issues.
+    A fresh reviewer knows only what it is given. If a review runs again after new commits, pass
+    in the earlier findings. If several reviewers run at the same time, collect their findings and
+    merge them before anything is posted.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/code-review-customize"

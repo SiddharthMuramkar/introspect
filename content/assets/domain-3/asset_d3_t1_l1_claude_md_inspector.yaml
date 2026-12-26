@@ -14,23 +14,24 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  In Step 3, have the learner find the lines that break the step's guidance (the remote @import
-  and the clashing test instructions) and repair them, WITHOUT naming the faults first. The
-  vague line and the unsafe bypass line stay flagged until Step 4. In Step 4, guide them through
-  the remaining lines while keeping a concrete test command and clear headings, without giving
-  exact lines to paste, until all errors and warnings clear.
+  In Step 3, have the learner find the lines that break the step's guidance (the @import whose
+  path doesn't lead to the guide, and the clashing test instructions) and repair them, WITHOUT
+  naming the faults first. The vague line and the unsafe bypass line stay flagged until Step 4. In
+  Step 4, guide them through the remaining lines while keeping a concrete test command and clear
+  headings, without giving exact lines to paste, until all errors and warnings clear.
 tabs:
   - id: root_claude_md
-    label: "CLAUDE.md"
+    label: ".claude/CLAUDE.md"
     file_kind: claude_md
-    path: "CLAUDE.md"
+    path: ".claude/CLAUDE.md"
     language: markdown
-    summary: "Root project memory for the CedarGrid telemetry monorepo"
+    summary: "Team instructions for the CedarGrid telemetry monorepo. The team keeps this file in .claude/ and its guides in docs/ at the top of the repo."
     content: |
       # CedarGrid Telemetry Monorepo
 
-      @https://intranet.cedargrid.example/standards/architecture.md
+      @docs/architecture-overview.md
 
+      - The team's guides are in the `docs/` folder at the top of the repository.
       - Please write clean code and make sure everything works before finishing.
       - Always run pnpm test before opening a pull request.
       - Never run pnpm test when editing TypeScript utilities in packages/metrics.
@@ -39,8 +40,8 @@ tabs:
       # CedarGrid Telemetry Monorepo
 
       ## Modular References
-      @docs/architecture-overview.md
-      @docs/testing-conventions.md
+      @../docs/architecture-overview.md
+      @../docs/testing-conventions.md
 
       ## Build & Verification Commands
       - Run `pnpm --filter @cedargrid/ingest test` after changing ingestion parsers.
@@ -63,14 +64,14 @@ validation_rules:
       - '\bvitest\b'
       - '\bjest\b'
     message: "Keep a concrete test verification command in the project instructions."
-  - id: claude_md_remote_import_gone
+  - id: claude_md_import_path_resolves
     type: value_absent
     file_id: root_claude_md
     beat_ids:
       - beat_3_at_import_modularity
       - beat_4_actionable_vs_advisory
-    pattern: '^\s*@https?://'
-    message: "Remove the unsupported remote URL import directive."
+    pattern: '(?:^|\s)@(?:https?://|(?:\./)?docs/)'
+    message: "An import doesn't lead to a guide in this repository, so it loads nothing."
   - id: claude_md_contradiction_gone
     type: value_absent
     file_id: root_claude_md
@@ -91,8 +92,8 @@ reference_solution:
     # CedarGrid Telemetry Monorepo
 
     ## Modular References
-    @docs/architecture-overview.md
-    @docs/testing-conventions.md
+    @../docs/architecture-overview.md
+    @../docs/testing-conventions.md
 
     ## Build & Verification Commands
     - Run `pnpm --filter @cedargrid/ingest test` after changing ingestion parsers.

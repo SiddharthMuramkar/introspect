@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l1_plan_mode_check
 lesson_id: topic-3-3-lesson-1
 widget_kind: concept_check
-title: "Quick Check: Four Tasks in a Large Repo"
+title: "Quick Check: The Wrong Job for a Search Helper"
 check_id: chk_d3_t3_l1_plan_mode
 check_kind: single_choice
 covers_beat_id: beat_2_when_to_plan
@@ -15,44 +15,34 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Confirms the learner knows when delegating discovery to Claude Code's built-in Explore subagent
-  protects main session context versus reading a known file directly or attempting file edits
-  inside Explore.
-prompt_markdown: >
-  You are working inside a 35-package repository and want to keep your main conversation focused
-  while investigating code. Which task is the strongest reason to delegate discovery to Claude
-  Code's built-in Explore subagent?
+  Confirms the learner knows what the built-in Explore subagent is for: wide searches where a
+  short summary is enough. It can't use the file-editing tools, and its summary leaves out the
+  exact text that an edit needs. Don't point at the task before the learner answers.
+prompt_markdown: >-
+  You work in a film festival's repository, which has 28 packages. You are thinking about which
+  jobs to hand to Claude Code's built-in Explore subagent. Three of these jobs suit it well. Which
+  one should Claude do in the main conversation instead?
 options:
   - option_id: opt_sxdr7tsx
-    label: "Opening `src/inventory/stock.ts` lines 40 to 65 to check how one helper handles negative counts before editing it"
+    label: "Find out which packages still read the old screening format, before the team plans how to retire it"
   - option_id: opt_nrp9bc6c
-    label: "Replacing deprecated `logEvent` imports across 14 utility files, saving each edit outside the main conversation"
+    label: "Work out how a refund passes through nine packages that you don't know, and describe it in a paragraph"
   - option_id: opt_dmzd6f7x
-    label: "Tracing callers and fallback paths of `trackMetric` across 25 unfamiliar packages before drafting a migration plan"
+    label: "Add a student discount to `packages/pricing/rules.ts`, a file of 90 lines that you have open already"
   - option_id: opt_d4c866hr
-    label: "Checking whether `packages/postal/index.ts` exports `formatPostalCode` before you import it in the checkout form"
+    label: "List the places in the repository that send an email, so that the team can see how many there are to move"
 server_only:
   correct_option_ids:
     - opt_dmzd6f7x
   per_option_rationales:
-    opt_dmzd6f7x: >
-      Tracing callers and fallback paths across 25 unfamiliar packages generates verbose raw search
-      output; delegating to the built-in Explore subagent keeps those reads isolated in its own
-      context and returns a short summary to protect your main session before planning.
-    opt_sxdr7tsx: >
-      When you already know the exact file and line range, a direct `Read` in the main session is
-      simpler and faster than spinning up a discovery subagent.
-    opt_nrp9bc6c: >
-      The built-in Explore subagent is for discovery rather than editing—it excludes `Edit`,
-      `Write`, and `NotebookEdit` (while still allowing `Bash` and MCP tools), so it cannot rewrite
-      and save those 14 files in place.
-    opt_d4c866hr: >
-      Verifying a single export in a file you already know takes one targeted `Read` or `Grep` in
-      the main session without dumping noisy multi-file output into history.
+    opt_sxdr7tsx: "This suits Explore. The search has to cover all 28 packages, but the team needs only the list of names at the end."
+    opt_nrp9bc6c: "This suits Explore. Following the refund means reading many unfamiliar files, and you want one paragraph back. The raw text stays out of your conversation."
+    opt_dmzd6f7x: "There is nothing to search for: you know the file, and it is short. Claude needs its exact lines to make the change, and Explore sends back a summary. Explore also can't use `Edit` or `Write`."
+    opt_d4c866hr: "This suits Explore. It is a wide search with a short result, and the search output would crowd your main conversation."
   explanation_summary: >
-    Delegate to the built-in Explore subagent when broad discovery across many unfamiliar files
-    would crowd your main context with raw output; use direct `Read` or `Grep` when you already
-    know the exact file, and remember Explore excludes `Edit`, `Write`, and `NotebookEdit`.
+    Use the Explore subagent when Claude has to read a lot and you need a little back. When you
+    already know the file and want to change it, read and edit it in the main conversation.
+    Explore excludes `Edit`, `Write` and `NotebookEdit`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/sub-agents"

@@ -130,8 +130,8 @@ teaching_beats:
         - **Linked bugs → one detailed message.** When broken pieces share a contract, like an API response field and the client code that reads it, describe **all** of them together so Claude lines up the shared shape once.
         - **Multi-part features → checked slices.** Build a new feature one small slice at a time (for example, schema, then service logic, then handler). Test each slice and save it as a git commit before the next.
         - **Independent fixes → separate turns.** Keep unrelated cleanups apart. Commit passing work and run `/clear` before the next task. `/clear` empties the conversation; your files stay as they are.
-      try_it: "Read the audit-log export scenario below, pick how to sequence the three layers in Claude Code, and click Check answer."
-      opener: "Look at the three audit-log export pieces below. What does each one need before it can work?"
+      try_it: "Read the plant-care scenario below, pick how to order the work in Claude Code, and click Check answer."
+      opener: "Look at the upgrade in the scenario below. At which points would the app build and pass its tests?"
       starters:
         - "How do I tell linked bugs apart from feature slices?"
         - "How big should one checked slice be?"
@@ -147,7 +147,7 @@ teaching_beats:
       clarified constraints instead of piling patches onto polluted conversation history.
     exam_traps:
       - "Letting Claude burn five consecutive repair turns on a fundamentally flawed regex parser while failed stack traces crowd context"
-    check_goal: "Learner interrupts and rewinds mid-stream drift decisively, then sequences remaining interacting and independent tasks cleanly in the walkthrough."
+    check_goal: "Learner undoes a wrong turn with the tool that covers it (/rewind for Claude's file tools, git for shell commands), then sequences remaining interacting and independent tasks cleanly in the walkthrough."
     asset_ids:
       - asset_d3_t3_l2_refinement_walkthrough
     learner:
@@ -160,7 +160,7 @@ teaching_beats:
 
         After two failed fixes on the same bug, start fresh. If the approach itself is failing, `/rewind` the edits first, so the new start isn't built on them. Then `/clear` and send one prompt with concrete test cases and what you learned.
       try_it: "Complete Stages 2 and 3 of the Bramble Commerce walkthrough below to decide how to recover mid-stream and finish the remaining backlog. If you already finished them, click Start over."
-      opener: "Look at Stage 2 below. What has changed since the first run failed?"
+      opener: "Look at Stage 2 below. Which files changed after your last request, and what changed them?"
       starters:
         - "What should I include in the fresh prompt after /clear?"
         - "If a Bash script changed files during a bad run, how do I undo them?"

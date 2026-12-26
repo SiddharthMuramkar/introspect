@@ -176,7 +176,7 @@ teaching_beats:
         - **Repeat review** after new commits: the earlier findings, asking for only new or still-open issues.
         - **Test generation**: the existing tests, so it fills gaps instead of writing duplicates.
       try_it: "Read the Tidepool Transit scenario below, choose the change that fixes the second review, and click Check answer."
-      opener: "At Tidepool Transit, a new reviewer starts on every push. What does it get to read each time?"
+      opener: "At Tidepool Transit, two new reviewers start on every push. What does each one know when it starts?"
       starters:
         - "Does the Code Review service track its earlier comments?"
         - "How do I run a fresh review locally?"

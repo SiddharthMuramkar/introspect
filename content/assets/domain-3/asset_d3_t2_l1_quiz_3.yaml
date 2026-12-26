@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l1_quiz_3
 lesson_id: topic-3-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Two Skills, One Description"
+title: "Quiz 3: The Skill That Claude Never Starts"
 check_id: chk_d3_t2_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_allowed_tools_and_invocation
@@ -12,34 +12,34 @@ source_refs:
     ref_value: "claude-code/skills"
     scope_constraint: standard
 tutor_notes: >
-  Checks what makes skill descriptions distinct: exact task, target folder and limits, rather
-  than small wording differences or details Claude can't match to a request.
+  Checks what makes a description work: Claude matches it to a request, so it has to say what the
+  skill does and use the words that people type, not in-house terms, emphasis or details about
+  ownership.
 prompt_markdown: >-
-  Pinecrest Commerce has two skills that Claude can start: `draft-receipt-email` for order
-  confirmations in `templates/email/`, and `draft-outage-update` for status notices in
-  `content/status/`. Both say `description: "Writes customer updates"`, and Claude often loads
-  the wrong one. Which pair of descriptions separates them best?
+  A pottery shop's website repo has a skill called `photo-prep`, with `description: "Runs the GW2
+  pass on hero assets"`. When engineers type `/photo-prep`, it works well. When they ask Claude to
+  "make the product photos smaller", Claude does the job by hand and doesn't use the skill. Which
+  description would fix this?
 options:
   - option_id: opt_t6n3w8k2
-    label: "`\"Writes customer updates by email and similar\"` and `\"Writes customer updates for pages and similar\"`"
+    label: "`\"Runs the GW2 pass on hero assets. Important: use this skill whenever it applies.\"`"
   - option_id: opt_c4h8v6j3
-    label: "`\"Customer updates, kept by the store team\"` and `\"Customer updates, kept by the platform team\"`"
+    label: "`\"Runs the GW2 pass on hero assets. Kept by the web team, who are happy to help.\"`"
   - option_id: opt_r9m5x2p7
-    label: "`\"Order receipts in templates/email/, not outages\"` and `\"Status notices in content/status/, not receipts\"`"
+    label: "`\"Resizes and compresses product photos. Use for requests about large images.\"`"
   - option_id: opt_q7b2f5d9
-    label: "`\"Short, friendly messages for customers\"` and `\"Short, factual messages for affected customers\"`"
+    label: "`\"Helps with many jobs on the website, such as pages, styles, files and content.\"`"
 server_only:
   correct_option_ids:
     - opt_r9m5x2p7
   per_option_rationales:
-    opt_t6n3w8k2: "Both still open with the same broad task, and \"and similar\" lets each one claim the other's work. An outage email would fit either."
-    opt_c4h8v6j3: "Who maintains a skill doesn't help Claude match it to a request. The task is the same in both."
-    opt_r9m5x2p7: "Each one names its task, its folder, and what it isn't for. Claude picks a skill from its name and description before it opens the body, so the difference has to be there."
-    opt_q7b2f5d9: "Tone is the only difference, and most requests don't mention tone. Claude would still be guessing."
+    opt_t6n3w8k2: "Claude still has to guess that \"GW2\" and \"hero assets\" mean product photos. Asking more firmly doesn't explain what the skill does."
+    opt_c4h8v6j3: "It is useful to know who looks after a skill, but that doesn't help Claude match it to a request about photos."
+    opt_r9m5x2p7: "It says what the skill does and when to use it, in the words that people type. Claude reads the name and description before it opens the skill, so the match has to happen there."
+    opt_q7b2f5d9: "This is wide enough to match almost any request in the repo, so Claude may start the skill for work that has nothing to do with photos. It never mentions photos either."
   explanation_summary: >
-    Claude chooses a skill from its name and `description` alone. Give similar skills
-    descriptions that name the exact task, the folder or file type, and what each one is not
-    for.
+    Claude decides whether to use a skill from its name and `description`. Say what the skill does
+    and when to use it, in the words that people type. Leave team slang for the body of the skill.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"

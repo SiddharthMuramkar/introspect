@@ -17,9 +17,10 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Walk the learner through specifying a tricky CSV-to-invoice parser and unfamiliar billing-ledger
-  workflow using the interview pattern and concrete I/O examples (Stage 1), recovering decisively
-  with /rewind plus /clear when Claude drifts into a fragile regex (Stage 2), and committing passing
-  work before fixing two linked bugs together and an independent report change apart (Stage 3).
+  workflow using the interview pattern and concrete I/O examples (Stage 1), undoing a wrong turn
+  that a shell command made, which /rewind doesn't track, with git (Stage 2), and committing
+  passing work before fixing two linked bugs together and an independent report change apart
+  (Stage 3).
 stages:
   - stage_id: stage_1_spec
     title: "Stage 1: Frame the First Prompt"
@@ -60,39 +61,41 @@ stages:
         next_stage_id: stage_2_drift
 
   - stage_id: stage_2_drift
-    title: "Stage 2: Respond to Two Failed Runs"
+    title: "Stage 2: The Test Files Have Changed"
     prompt_markdown: >
-      While iterating against the CSV edge-case tests, Claude has spent two failed runs adjusting a
-      dense 140-character regex for escaped double quotes inside CSV fields. Long terminal traces
-      and conflicting diffs from both attempts now fill the conversation. What do you do next?
-    context_note: "Status: the escaped-quote test is failing; the other edge-case tests pass."
+      You committed the parser an hour ago, with one test still failing: a feed that ends with a
+      blank line. You ask Claude to fix that. Instead of changing the parser, Claude runs a shell
+      command that removes every blank line from the 60 sample feeds in `tests/samples/`. The
+      blank-line test passes now, but three tests that passed before are failing, because their
+      samples need the blank lines inside quoted fields. What do you do?
+    context_note: "Status: the parser file hasn't changed since your commit. The 60 sample feeds have."
     choices:
       - choice_id: choice_keep_patching_regex
-        label: "Paste the latest escaped-quote failure into the same thread, ask Claude to adjust the regex lookahead, and re-run `pnpm test` again"
+        label: "Paste the three failures into the chat, and ask Claude to change the parser until all of the tests pass with the new samples"
         consequence_markdown: >
-          A common mistake is stacking more patches onto failed diffs, where Claude keeps
-          re-reading its own wrong assumptions. Two more retries pile up noisy stack traces and
-          fragile lookaheads until you finally stop, `/clear` the polluted thread, and rewrite the
-          parser as a small state scanner to get the tests green.
-        tradeoff_note: "Stacking patches after two failed fixes compounds bad assumptions and context clutter."
+          Claude bends the parser to fit damaged data. The tests pass in the end, but none of them
+          has a blank line in it any more. The first real feed that ends with one breaks the
+          nightly import, and you have to bring the samples back after all.
+        tradeoff_note: "A passing test proves little once the data that it checks has been changed to fit."
         risk_level: high
         next_stage_id: stage_3_checkpoint
       - choice_id: choice_switch_mode_same_thread
-        label: "Run `/clear` to drop the traces, keep the current regex in the file, and ask Claude in a fresh prompt to finish fixing its last failure"
+        label: "Run `/rewind` and restore both code and conversation to the point before your request, then ask again for a fix in the parser"
         consequence_markdown: >
-          The conversation is clean, but `/clear` leaves files alone, so the broken regex is still on
-          disk and Claude keeps building on it. You end up undoing the regex edits anyway before a
-          simple character scanner gets the tests passing.
-        tradeoff_note: "`/clear` resets the conversation only; bad edits stay until you roll them back."
+          The conversation goes back, but the samples don't. `/rewind` tracks the changes that
+          Claude makes with its file tools, and this one came from a shell command. The three
+          tests still fail, and Claude no longer knows why. You restore the samples from git and
+          start again.
+        tradeoff_note: "`/rewind` can't undo what a shell command did to your files."
         risk_level: medium
         next_stage_id: stage_3_checkpoint
       - choice_id: choice_interrupt_rewind_reframe
-        label: "Run `/rewind` to undo the regex edits, then `/clear`, and send one fresh prompt asking for a small scanner that passes the edge-case tests"
+        label: "Restore `tests/samples/` from your last commit with git, then ask for a fix in the parser that leaves the sample feeds alone"
         consequence_markdown: >
-          `/rewind` takes the tangled regex out of your files, and `/clear` takes the failure logs out
-          of the conversation. Starting fresh with concrete edge-case tests lets Claude write a clear 35-line character-state scanner
-          that passes quoted-comma, credit, escaped-quote, and blank-line tests.
-        tradeoff_note: "Resets both the files and the conversation, then moves to a simpler design against the test suite."
+          Git has the 60 samples as they were, so they are back in seconds. With a clear limit in
+          the new request, Claude adds one small check to the parser, and all of the tests pass,
+          including the blank-line one.
+        tradeoff_note: "Your commit covers changes from any source, and the new request closes the way that Claude took last time."
         risk_level: low
         next_stage_id: stage_3_checkpoint
 

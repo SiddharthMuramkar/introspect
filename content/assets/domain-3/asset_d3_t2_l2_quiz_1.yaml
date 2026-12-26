@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l2_quiz_1
 lesson_id: topic-3-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Customs Rules That Never Load"
+title: "Quiz 1: Customs Rules That Load Everywhere"
 check_id: chk_d3_t2_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_extract_path_rules
@@ -12,35 +12,34 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  Verifies why unclosed brackets in .claude/rules/ paths: match nothing, why * stays in one
-  folder while ** crosses nested folders, and how to write clean quoted YAML lists under paths:
-  (not globs: or "**/*").
+  Checks the YAML side of a path rule: a pattern that starts with * needs quotes, or the header
+  doesn't parse and the rule loads in every session. Another key or another place on the line
+  doesn't help.
 prompt_markdown: >-
-  Harborline Freight's `.claude/rules/customs-schemas.md` starts with
-  `paths: "/schemas/customs/{eu,us/*.json"`, yet the rule does not load for nested files like
-  `schemas/customs/eu/tariff.json`. Which frontmatter change scopes it cleanly to every JSON file
-  under `schemas/customs/`?
+  Harborline Freight's `.claude/rules/customs-schemas.md` has a header with `paths:` on one line
+  and `- **/customs/*.json` on the next. The pattern describes the right files, but the rule loads
+  in every session, even for a change to the README. Which change to the header fixes it?
 options:
   - option_id: opt_v3k8p6m2
-    label: "Remove the brace and use `paths: [\"schemas/customs/*.json\"]` so one star scans nested folders"
+    label: "Rename the key from `paths:` to `globs:`, which accepts a pattern that starts with a star"
   - option_id: opt_x7r2c9t4
-    label: "Rename the key to `globs:` and list `- \"schemas/customs/**/*.json\"` to enable recursive matching"
+    label: "Move the pattern up to the same line as the key, so that it reads `paths: **/customs/*.json`"
   - option_id: opt_n5w4j8b6
-    label: "Replace the header with `paths:` and `- \"schemas/customs/**/*.json\"` using quoted relative syntax"
+    label: "Put quotes around the pattern, so that the second line reads `- \"**/customs/*.json\"`"
   - option_id: opt_h9f6d3q2
-    label: "Broaden the filter to `paths: [\"**/*\"]` so nested regional JSON schemas load without syntax errors"
+    label: "Add the line `alwaysApply: false` under the pattern, so that the rule waits for a match"
 server_only:
   correct_option_ids:
     - opt_n5w4j8b6
   per_option_rationales:
-    opt_v3k8p6m2: "A single `*` stays inside one folder (`schemas/customs/`), so it misses deeper files like `schemas/customs/eu/tariff.json`."
-    opt_x7r2c9t4: "Claude Code ignores `globs:` in `.claude/rules/` frontmatter, so the rule would load unconditionally instead of scoping to customs schemas."
-    opt_n5w4j8b6: "A quoted YAML list under `paths:` using balanced forward-slash relative syntax and `**` matches JSON files at any depth under `schemas/customs/`."
-    opt_h9f6d3q2: "A catch-all `\"**/*\"` loads customs schema rules on every unrelated docs or UI edit instead of scoping them to `schemas/customs/`."
+    opt_v3k8p6m2: "`paths` is the only key that Claude Code reads in a rule. With `globs:`, the rule has no paths and still loads in every session."
+    opt_x7r2c9t4: "The star still has no quotes, so the header still isn't valid YAML. The place on the line isn't the problem."
+    opt_n5w4j8b6: "In YAML, a star at the start of a value has a special meaning, so the header can't be read. Claude Code then treats the rule as if it had no `paths`, and loads it every time. Quotes turn the pattern into plain text."
+    opt_h9f6d3q2: "Claude Code ignores keys other than `paths`, and it gives no error. The header would still fail to parse as well."
   explanation_summary: >
-    Unclosed brackets or braces are invalid glob syntax that matches nothing, and a leading `/`
-    anchors only to the base folder. Write `paths:` in `.claude/rules/*.md` as a quoted YAML list
-    of forward-slash relative globs using `**` for nested folders (never `globs:` or `\"**/*\"`).
+    If the header of a rule isn't valid YAML, Claude Code loads the rule as if it had no `paths`:
+    in every session. Put quotes around a pattern that starts with `*`, and run `claude --debug`
+    to see parse errors.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

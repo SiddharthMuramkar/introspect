@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l1_skills_check
 lesson_id: topic-3-2-lesson-1
 widget_kind: concept_check
-title: "Spot the Bug: VerveHealth's Audit Skill"
+title: "Spot the Bug: Saltmarsh Kitchen's Lint Skill"
 check_id: chk_d3_t2_l1_skills_fork
 check_kind: spot_the_bug
 covers_beat_id: beat_4_allowed_tools_and_invocation
@@ -12,63 +12,46 @@ source_refs:
     ref_value: "claude-code/skills"
     scope_constraint: standard
 tutor_notes: >
-  Puts a real SKILL.md with YAML frontmatter in front of the learner to diagnose two paired bugs:
-  `user-invocable: false` (which blocks users while leaving Claude free to auto-invoke) instead of
-  `disable-model-invocation: true`, and `allowed-tools` without `disallowed-tools: Edit, Write,
-  Bash` (leaving unlisted mutating tools callable under normal permissions).
-prompt_markdown: >
-  VerveHealth committed `.claude/skills/audit-migrations/SKILL.md` for a manual-only, read-only SQL
-  lock audit that stays off the main chat. Engineers report they cannot type `/audit-migrations`,
-  Claude still starts it during casual migration discussions, and Claude can still attempt `Edit`
-  or `Bash` calls while it runs. Which fix resolves the defects in this `SKILL.md`?
+  Puts a real SKILL.md in front of the learner. allowed-tools pre-approves tools, and a bare
+  `Bash` entry pre-approves every shell command. The learner narrows it to the one command that
+  the team trusts, without bringing back the prompt for that command. disallowed-tools and
+  disable-model-invocation solve different problems.
+prompt_markdown: >-
+  Saltmarsh Kitchen's settings make Claude ask before it runs a shell command. For this skill, the
+  team wants `npm run lint:recipes` to run without a question, and every other command to ask as
+  usual. Claude should still be able to start the skill by itself. Yesterday Claude also ran `npm
+  install` during a check, and nobody was asked. Which change to this `SKILL.md` fixes that?
 code_language: markdown
 code_snippet: |
   ---
-  name: audit-migrations
-  description: Checks SQL migrations for table-locking changes
-  user-invocable: false
-  context: fork
-  allowed-tools: Read, Grep, Glob
+  name: lint-recipes
+  description: Checks recipe files for mistakes. Use when asked to check a recipe.
+  allowed-tools: Read, Bash
   ---
 
-  Scan all SQL files in `db/migrations/` for table locks.
-  Summarize risks without modifying any repository files.
+  Run `npm run lint:recipes`.
+  List each problem with its file and line, and suggest a fix.
 options:
   - option_id: opt_3f9mf7r6
-    label: "Swap `user-invocable: false` for `disable-model-invocation: true`, drop `allowed-tools`, and add `agent: Explore`"
+    label: "Swap the `allowed-tools` line for `disallowed-tools: Bash`, and leave the rest of the header as it is"
   - option_id: opt_xbg4xvnf
-    label: "Swap `user-invocable: false` for `disable-model-invocation: true` and add `disallowed-tools: Edit, Write, Bash`"
+    label: "Change the line to `allowed-tools: Read, Bash(npm run lint:recipes)`, and leave the rest as it is"
   - option_id: opt_zn899gq4
-    label: "Add `disallowed-tools: Edit, Write, Bash`, keep `user-invocable: false`, and omit `description` to stop auto-runs"
+    label: "Add `disable-model-invocation: true` below the description, and leave the `allowed-tools` line as it is"
   - option_id: opt_t2sktmkp
-    label: "Swap `user-invocable: false` for `disable-model-invocation: true`, keep `context: fork`, and drop `allowed-tools`"
+    label: "Delete the `allowed-tools` line, so that the team's own settings decide about each command in the run"
 server_only:
   correct_option_ids:
     - opt_xbg4xvnf
   per_option_rationales:
-    opt_3f9mf7r6: >
-      Switching to `disable-model-invocation: true` fixes manual invocation, and `agent: Explore`
-      blocks `Edit`, `Write`, and `NotebookEdit`, but `agent: Explore` still allows `Bash` calls—
-      leaving shell commands unblocked during the audit.
-    opt_xbg4xvnf: >
-      `user-invocable: false` hides `/audit-migrations` from humans while still allowing Claude to
-      trigger it—switching to `disable-model-invocation: true` restores manual `/audit-migrations`
-      runs and blocks automatic triggering. Pairing `allowed-tools: Read, Grep, Glob` with
-      `disallowed-tools: Edit, Write, Bash` pre-approves read tools while actively blocking
-      mutating tools during the forked run.
-    opt_zn899gq4: >
-      Adding `disallowed-tools: Edit, Write, Bash` blocks mutating calls, but keeping
-      `user-invocable: false` still prevents teammates from typing `/audit-migrations`, and
-      omitting `description` falls back to the first body line rather than stopping auto-runs.
-    opt_t2sktmkp: >
-      Switching to `disable-model-invocation: true` fixes manual triggering, yet dropping
-      `allowed-tools` without adding `disallowed-tools` still leaves `Edit`, `Write`, and `Bash`
-      callable under normal workspace permission rules.
+    opt_3f9mf7r6: "`disallowed-tools` blocks what it lists. With `Bash` blocked, `npm install` can't run, but the lint command can't run either."
+    opt_xbg4xvnf: "`allowed-tools` approves tools in advance, and plain `Bash` approves every shell command. With the command in brackets, only the lint runs without a question. `npm install` isn't listed, so the team's settings apply and Claude asks."
+    opt_zn899gq4: "Now only a person can start the skill, which the team didn't want. Once it runs, `Bash` is still approved in full, so `npm install` still runs without a question."
+    opt_t2sktmkp: "This stops the surprise, but the team's settings ask before each shell command. The lint command would ask every time, too."
   explanation_summary: >
-    A common mistake is confusing `user-invocable: false` (hides from `/`, Claude can still run)
-    with `disable-model-invocation: true` (manual `/` only), or assuming `allowed-tools` alone
-    blocks unlisted tools. Pair `disable-model-invocation: true`, `context: fork`, `allowed-tools`
-    pre-approval, and `disallowed-tools: Edit, Write, Bash` for manual, isolated, read-only runs.
+    `allowed-tools` lets the listed tools run without a question, so list no more than the skill
+    needs. For a shell command, name it: `Bash(npm run lint:recipes)`. Tools that aren't listed
+    still follow the permission settings. To block a tool, use `disallowed-tools`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"
