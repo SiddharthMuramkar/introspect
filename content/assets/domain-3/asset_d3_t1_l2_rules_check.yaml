@@ -16,7 +16,7 @@ tutor_notes: >
 prompt_markdown: >
   A team added `.claude/rules/payments-idempotency.md` to load idempotency requirements only when
   editing payment adapters, yet engineers notice the rule either fails to scope correctly or loads
-  unexpectedly across unrelated docs edits. Identify the defect in the rule file below.
+  unexpectedly across unrelated docs edits. Identify the defect in the rule file above.
 code_language: markdown
 code_snippet: |
   ---

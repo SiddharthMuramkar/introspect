@@ -17,7 +17,7 @@ tutor_notes: >
   Have the learner read the while-loop snippet carefully before picking; highlight why
   prose matching fails even when tool blocks are present and why max_tokens cannot be ignored.
 prompt_markdown: >
-  A developer wrote the loop below for a billing triage agent, but it frequently exits
+  A developer wrote the loop above for a billing triage agent, but it frequently exits
   mid-investigation or returns cut-off answers. Which fix directly resolves the loop
   termination defect?
 code_language: typescript

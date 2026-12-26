@@ -3,6 +3,7 @@
 import { BookOpen, ExternalLink } from 'lucide-react';
 import type { CitationRecord } from '@/lib/contracts';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import { formatSourceCardExcerpt } from '@/lib/lesson/source-card-excerpt';
 
 export const SOURCE_CARD_ID = 'source-card';
 
@@ -14,6 +15,9 @@ export const SOURCE_CARD_ID = 'source-card';
 export function SourceCard({ citation }: { citation: CitationRecord | undefined }) {
   const verifiedUrl =
     citation && isAllowedOfficialUrl(citation.citationUrl) ? citation.citationUrl : null;
+  const cleanedExcerpt = citation
+    ? formatSourceCardExcerpt(citation.excerpt, citation.headingPath)
+    : '';
 
   return (
     <dialog
@@ -36,13 +40,15 @@ export function SourceCard({ citation }: { citation: CitationRecord | undefined 
       </div>
       {citation && (
         <>
-          <p
-            className="mt-3 max-h-56 overflow-y-auto rounded-r-md border-l-2 border-accent/40 bg-surface/70 py-2 pr-2.5 pl-3 text-ui leading-relaxed text-ink-muted whitespace-pre-wrap break-words"
-            tabIndex={0}
-            data-testid="source-card-excerpt"
-          >
-            {citation.excerpt}
-          </p>
+          {cleanedExcerpt.length > 0 && (
+            <p
+              className="mt-3 max-h-56 overflow-y-auto rounded-r-md border-l-2 border-accent/40 bg-surface/70 py-2 pr-2.5 pl-3 text-ui leading-relaxed text-ink-muted whitespace-pre-wrap break-words"
+              tabIndex={0}
+              data-testid="source-card-excerpt"
+            >
+              {cleanedExcerpt}
+            </p>
+          )}
           {verifiedUrl && (
             <p
               className="mt-2.5 truncate text-note text-ink-faint"

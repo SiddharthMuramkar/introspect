@@ -159,7 +159,6 @@ const EVENT_KIND_STYLES: Record<
     railClass: string;
     surfaceClass: string;
     selectedClass: string;
-    badgeClass: string;
     iconClass: string;
     Icon: typeof Play;
   }
@@ -167,30 +166,27 @@ const EVENT_KIND_STYLES: Record<
   normal: {
     label: 'Step',
     railClass: 'before:bg-role-tool',
-    surfaceClass: 'bg-role-tool/[0.03] hover:bg-role-tool/[0.07]',
+    surfaceClass: 'hover:bg-raised/60',
     selectedClass:
-      'border-line bg-accent/[0.08] ring-1 ring-accent/70 ring-offset-1 ring-offset-surface',
-    badgeClass: 'border-role-tool/35 bg-role-tool/15 text-role-tool',
+      'border-accent/70 bg-raised',
     iconClass: 'text-role-tool',
     Icon: Play,
   },
   branch: {
     label: 'Branch',
     railClass: 'before:bg-role-agent',
-    surfaceClass: 'bg-role-agent/[0.03] hover:bg-role-agent/[0.07]',
+    surfaceClass: 'hover:bg-raised/60',
     selectedClass:
-      'border-line bg-accent/[0.08] ring-1 ring-accent/70 ring-offset-1 ring-offset-surface',
-    badgeClass: 'border-role-agent/35 bg-role-agent/15 text-role-agent',
+      'border-accent/70 bg-raised',
     iconClass: 'text-role-agent',
     Icon: GitBranch,
   },
   fault: {
     label: 'Fault',
     railClass: 'before:bg-bad',
-    surfaceClass: 'bg-bad/[0.05] hover:bg-bad/[0.09]',
+    surfaceClass: 'hover:bg-raised/60',
     selectedClass:
-      'border-line bg-bad/[0.1] ring-1 ring-accent/70 ring-offset-1 ring-offset-surface',
-    badgeClass: 'border-bad/40 bg-bad/15 text-bad',
+      'border-accent/70 bg-raised',
     iconClass: 'text-bad',
     Icon: AlertTriangle,
   },
@@ -439,8 +435,8 @@ const REFUND_ACTIONS: {
     value: 'deny_and_escalate',
     label: 'Deny and escalate',
     badgeText: 'Enforced',
-    badgeClass: 'border-ok/35 bg-ok/15 text-ok',
-    railClass: 'before:bg-ok',
+    badgeClass: 'border-line text-ink-muted',
+    railClass: 'before:bg-line',
     effect: (
       <>
         A <Code>PreToolUse</Code> hook blocks it and a person decides.
@@ -451,16 +447,16 @@ const REFUND_ACTIONS: {
     value: 'allow_warn',
     label: 'Allow with warning',
     badgeText: 'Warning only',
-    badgeClass: 'border-warn/40 bg-warn/15 text-warn',
-    railClass: 'before:bg-warn',
+    badgeClass: 'border-line text-ink-muted',
+    railClass: 'before:bg-line',
     effect: 'It goes through and a warning is logged.',
   },
   {
     value: 'prompt_only',
     label: 'Prompt only',
     badgeText: 'Prompt only',
-    badgeClass: 'border-bad/40 bg-bad/15 text-bad',
-    railClass: 'before:bg-bad',
+    badgeClass: 'border-line text-ink-muted',
+    railClass: 'before:bg-line',
     effect: 'No hook. The system prompt tells the model not to.',
   },
 ];
@@ -851,19 +847,6 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
     [machine?.variables]
   );
 
-  const presentEventKinds = useMemo(() => {
-    const seen = new Set<SimulationMachineEventOption['kind']>();
-    const ordered: SimulationMachineEventOption['kind'][] = [];
-    for (const ev of availableEvents) {
-      const k = resolveEventKind(ev);
-      if (!seen.has(k)) {
-        seen.add(k);
-        ordered.push(k);
-      }
-    }
-    return ordered;
-  }, [availableEvents]);
-
   const presentTraceOutcomes = useMemo(() => {
     const entries = machine?.trace ?? [];
     const seenLabels = new Set<string>();
@@ -986,8 +969,8 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                             pillClass: 'border-warn/35 bg-warn/15 text-warn',
                           }
                         : {
-                            fillClass: 'bg-ok',
-                            pillClass: 'border-ok/35 bg-ok/15 text-ok',
+                            fillClass: 'bg-role-tool',
+                            pillClass: 'border-line bg-raised text-ink-muted',
                           };
 
                   return (
@@ -1086,35 +1069,15 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           {availableEvents.length > 0 && (
             <fieldset className="min-w-0 space-y-2.5 border-t border-line pt-4">
               <legend className="text-ui font-medium text-ink">What happens next?</legend>
-              {presentEventKinds.length > 0 && (
-                <div
-                  data-testid="simulation-event-legend"
-                  aria-label="Event types"
-                  className="flex flex-wrap items-center gap-1.5"
-                >
-                  {presentEventKinds.map((kind) => {
-                    const kindStyle = EVENT_KIND_STYLES[kind];
-                    const KindIcon = kindStyle.Icon;
-                    return (
-                      <span
-                        key={kind}
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-note font-medium ${kindStyle.badgeClass}`}
-                      >
-                        <KindIcon
-                          aria-hidden="true"
-                          className={`size-3 shrink-0 ${kindStyle.iconClass}`}
-                        />
-                        {kindStyle.label}
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
               <div className="grid gap-2">
-                {availableEvents.map((ev) => {
-                  const kindStyle = EVENT_KIND_STYLES[resolveEventKind(ev)];
+                {availableEvents.map((ev, idx) => {
+                  const eventKind = resolveEventKind(ev);
+                  const kindStyle = EVENT_KIND_STYLES[eventKind];
                   const KindIcon = kindStyle.Icon;
                   const isSelected = selectedEventId === ev.id;
+                  const choiceId = `${eventGroupName}-choice-${idx}`;
+                  const hasDescription =
+                    typeof ev.description === 'string' && ev.description.trim().length > 0;
                   return (
                     <label
                       key={ev.id}
@@ -1122,6 +1085,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                         isSelected ? kindStyle.selectedClass : kindStyle.surfaceClass
                       }`}
                       data-testid={`sim-event-${ev.id}`}
+                      data-event-kind={eventKind}
                     >
                       <input
                         type="radio"
@@ -1129,14 +1093,21 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                         value={ev.id}
                         checked={isSelected}
                         onChange={() => setSelectedEventId(ev.id)}
+                        aria-labelledby={`${choiceId}-label ${choiceId}-kind`}
+                        aria-describedby={hasDescription ? `${choiceId}-desc` : undefined}
                       />
                       <span className="min-w-0 flex-1 text-ui">
                         <span className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium break-words text-ink">
+                          <span
+                            id={`${choiceId}-label`}
+                            className="font-medium break-words text-ink"
+                          >
                             <InlineText text={ev.label} />
                           </span>
                           <span
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-note font-medium ${kindStyle.badgeClass}`}
+                            id={`${choiceId}-kind`}
+                            data-testid={`sim-event-kind-${ev.id}`}
+                            className={`inline-flex shrink-0 items-center gap-1 text-note font-medium ${kindStyle.iconClass}`}
                           >
                             <KindIcon
                               aria-hidden="true"
@@ -1145,9 +1116,14 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                             {kindStyle.label}
                           </span>
                         </span>
-                        <span className="mt-1 block text-note text-ink-muted wrap-anywhere">
-                          <InlineText text={ev.description} />
-                        </span>
+                        {hasDescription && (
+                          <span
+                            id={`${choiceId}-desc`}
+                            className="mt-1 block text-note text-ink-muted wrap-anywhere"
+                          >
+                            <InlineText text={ev.description} />
+                          </span>
+                        )}
                       </span>
                     </label>
                   );
@@ -1366,7 +1342,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                         onSelect={() => applyDraftUpdate({ preToolUseAction: value })}
                         className={`choice relative overflow-hidden before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:content-[''] ${railClass} ${
                           isChecked
-                            ? 'border-line ring-1 ring-accent/70 ring-offset-1 ring-offset-surface'
+                            ? 'border-accent/70'
                             : ''
                         }`}
                       />

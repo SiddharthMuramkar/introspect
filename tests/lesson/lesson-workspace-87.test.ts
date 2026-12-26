@@ -41,10 +41,12 @@ import {
 } from '@/lib/content/projections';
 import { compileConceptCheckSurface } from '@/lib/a2ui/server-compiler';
 import type {
+  CitationRecord,
   LessonQuizQuestionMetaDTO,
   PersistedSurfaceDTO,
   TeachingBeatDTO,
 } from '@/lib/contracts';
+import { partitionStepSources } from '@/lib/lesson/step-sources';
 import { runMigrations } from '@/lib/db/migrate';
 import { closeDbPools, getDbPool } from '@/lib/db/pool';
 import {
@@ -365,6 +367,17 @@ describe('Issue #87 — Lesson header, step headings, hideHeader, persistent bot
     expect(guestMulti).toContain('data-testid="lesson-topic-name"');
     expect(guestMulti).toContain('How agents loop');
     expect(guestMulti).toContain('Lesson 1 of 2');
+
+    // Issue #96: header replaces progress-bar segments with LessonStepMenu button
+    for (const html of [signedInMulti, signedInSingle, guestMulti]) {
+      expect(html).toContain('data-testid="step-indicator"');
+      expect(html).toContain('aria-expanded="false"');
+      expect(html).not.toContain('step-progress-segments');
+      expect(html).not.toContain('step-segment-');
+      expect(html).not.toContain('Visited');
+      expect(html).not.toContain('Upcoming');
+      expect(html).not.toContain('<select');
+    }
   });
 
   it('LessonStepContent renders step title as display <h2> with tabIndex=-1, passes hideHeader ONLY to stepSurfaces (never extraSurfaces), and renders Try it markdown cleanly', () => {
@@ -397,6 +410,164 @@ describe('Issue #87 — Lesson header, step headings, hideHeader, persistent bot
       { surfaceId: 'stage_step_1', hideHeader: true },
       { surfaceId: 'stage_extra_1', hideHeader: undefined },
     ]);
+    expect(html).not.toContain('data-testid="lesson-sources"');
+  });
+
+  it('LessonStepContent wires LessonSourcesStrip with partitioned visible & folded sources, omits toggle on empty/omitted foldedSources, and places sources below widgets (#99)', () => {
+    const citations: CitationRecord[] = [
+      {
+        index: 1,
+        chunkId: 'agent-sdk/agent-loop#overview#000',
+        docSlug: 'agent-sdk/agent-loop',
+        sectionKey: 'agent-sdk/agent-loop#overview',
+        docTitle: 'Agent loop',
+        headingPath: 'Agent SDK > The Agent Loop',
+        citationUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop#overview',
+        scopeStatus: 'in_scope',
+        excerpt: 'Loop until stop_reason is end_turn.',
+        sourceStage: 'preload',
+      },
+      {
+        index: 2,
+        chunkId: 'platform/handling-stop-reasons#values#000',
+        docSlug: 'platform/handling-stop-reasons',
+        sectionKey: 'platform/handling-stop-reasons#values',
+        docTitle: 'Handling stop reasons',
+        headingPath: 'Messages API > Handling stop reasons',
+        citationUrl:
+          'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#values',
+        scopeStatus: 'in_scope',
+        excerpt: 'Check stop_reason programmatically.',
+        sourceStage: 'preload',
+      },
+      {
+        index: 3,
+        chunkId: 'platform/handle-tool-calls#results#000',
+        docSlug: 'platform/handle-tool-calls',
+        sectionKey: 'platform/handle-tool-calls#results',
+        docTitle: 'Handle tool calls',
+        headingPath: 'Tools > Handle tool calls',
+        citationUrl:
+          'https://platform.claude.com/docs/en/agents-and-tools/tool-use/implement-tool-use#results',
+        scopeStatus: 'in_scope',
+        excerpt: 'Return matching tool_result blocks.',
+        sourceStage: 'preload',
+      },
+      {
+        index: 4,
+        chunkId: 'agent-sdk/overview#intro#000',
+        docSlug: 'agent-sdk/overview',
+        sectionKey: 'agent-sdk/overview#intro',
+        docTitle: 'Agent SDK overview',
+        headingPath: 'Agent SDK > Overview',
+        citationUrl: 'https://code.claude.com/docs/en/agent-sdk/overview#intro',
+        scopeStatus: 'in_scope',
+        excerpt: 'Overview of the Claude Agent SDK.',
+        sourceStage: 'preload',
+      },
+      {
+        index: 5,
+        chunkId: 'anthropic-research/building-effective-agents#workflows#000',
+        docSlug: 'anthropic-research/building-effective-agents',
+        sectionKey: 'anthropic-research/building-effective-agents#workflows',
+        docTitle: 'Building effective agents',
+        headingPath: 'Research > Building effective agents',
+        citationUrl:
+          'https://www.anthropic.com/research/building-effective-agents#workflows',
+        scopeStatus: 'in_scope',
+        excerpt: 'Simple composable patterns for reliable agents.',
+        sourceStage: 'preload',
+      },
+    ];
+
+    const citedDiagramSurface: PersistedSurfaceDTO = {
+      ...makePersistedSurface('stage_asset_d1_t1_l1_loop_arch', 'Agent Loop Flow'),
+      state: { citations: [1, 2, 3] },
+    };
+
+    const partitioned = partitionStepSources(citations, [citedDiagramSurface]);
+    expect(partitioned.visibleSources).toHaveLength(3);
+    expect(partitioned.foldedSources).toHaveLength(2);
+
+    const partitionedHtml = renderToStaticMarkup(
+      React.createElement(LessonStepContent, {
+        currentBeat: makeSampleBeat(),
+        citations,
+        stepSurfaces: [citedDiagramSurface],
+        extraSurfaces: [],
+        widgetErrors: [],
+        faultedSurfaceIds: {},
+        namedStepSources: partitioned.visibleSources,
+        foldedSources: partitioned.foldedSources,
+        stepKey: 'topic-1-1-lesson-1:beat_1_loop:0',
+        draftSyncNotice: null,
+        onOpenCitation: () => {},
+        onRetryLoad: () => {},
+        onContinueInChat: () => {},
+        renderConflictBanner: () => null,
+      })
+    );
+
+    expect(partitionedHtml).toContain('data-testid="lesson-sources"');
+    expect(partitionedHtml.indexOf('data-testid="step-widget-region"')).toBeLessThan(
+      partitionedHtml.indexOf('data-testid="lesson-sources"')
+    );
+    expect(partitionedHtml.match(/data-testid="lesson-source-link"/g) ?? []).toHaveLength(3);
+    expect(partitionedHtml.match(/popovertarget="source-card"/gi) ?? []).toHaveLength(3);
+    expect(partitionedHtml).toContain('Agent loop');
+    expect(partitionedHtml).toContain('Handling stop reasons');
+    expect(partitionedHtml).toContain('Handle tool calls');
+    expect(partitionedHtml).not.toContain('Agent SDK overview');
+    expect(partitionedHtml).not.toContain('Building effective agents');
+    expect(partitionedHtml).toContain('data-testid="lesson-sources-more-toggle"');
+    expect(partitionedHtml).toContain('aria-expanded="false"');
+    expect(partitionedHtml).toContain('2 more from this lesson');
+
+    // Empty-widget fallback -> all 5 sources visible, foldedSources empty, NO toggle button
+    const uncitedSurface = makePersistedSurface('stage_uncited', 'Uncited Diagram');
+    const fallback = partitionStepSources(citations, [uncitedSurface]);
+    expect(fallback.visibleSources).toHaveLength(5);
+    expect(fallback.foldedSources).toEqual([]);
+
+    const fallbackHtml = renderToStaticMarkup(
+      React.createElement(LessonStepContent, {
+        currentBeat: makeSampleBeat(),
+        citations,
+        stepSurfaces: [uncitedSurface],
+        extraSurfaces: [],
+        widgetErrors: [],
+        faultedSurfaceIds: {},
+        namedStepSources: fallback.visibleSources,
+        foldedSources: fallback.foldedSources,
+        draftSyncNotice: null,
+        onOpenCitation: () => {},
+        onRetryLoad: () => {},
+        onContinueInChat: () => {},
+        renderConflictBanner: () => null,
+      })
+    );
+    expect(fallbackHtml.match(/data-testid="lesson-source-link"/g) ?? []).toHaveLength(5);
+    expect(fallbackHtml).not.toContain('data-testid="lesson-sources-more-toggle"');
+
+    // Backward-compatible call omitting optional foldedSources & stepKey renders visible sources without toggle
+    const legacyCallHtml = renderToStaticMarkup(
+      React.createElement(LessonStepContent, {
+        currentBeat: makeSampleBeat(),
+        citations,
+        stepSurfaces: [citedDiagramSurface],
+        extraSurfaces: [],
+        widgetErrors: [],
+        faultedSurfaceIds: {},
+        namedStepSources: partitioned.visibleSources,
+        draftSyncNotice: null,
+        onOpenCitation: () => {},
+        onRetryLoad: () => {},
+        onContinueInChat: () => {},
+        renderConflictBanner: () => null,
+      })
+    );
+    expect(legacyCallHtml.match(/data-testid="lesson-source-link"/g) ?? []).toHaveLength(3);
+    expect(legacyCallHtml).not.toContain('data-testid="lesson-sources-more-toggle"');
   });
 
   it('LessonPersistentBottomBar renders step nav, quiz nav (with no inline nav inside LessonQuizPanel), mobile Ask the Tutor, and inline progressError alerts', () => {

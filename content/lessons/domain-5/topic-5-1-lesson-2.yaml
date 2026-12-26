@@ -75,8 +75,8 @@ teaching_beats:
         Suppose an agent investigates a disputed hotel charge across twenty lookups. Running compaction early keeps the active prompt focused instead of waiting until the API rejects an oversized request.
 
         The common mistake is simply dropping the oldest messages to make room. That blind cutoff erases turn-one rules, like a customer's refund cap, while keeping noisy recent logs.
-      try_it: "Click Next once to run Append verbose tool outputs and watch the prompt size (promptTokens) cross the limit (budgetTokens, 32768)."
-      opener: "Click Next once in the lab to push the session over budget. Why is blindly deleting the oldest messages a bad way to free space?"
+      try_it: "Click Run event once to run Append verbose tool outputs and watch Context window cross the 32,768 limit."
+      opener: "Click Run event once in the lab to push the session over budget. Why is blindly deleting the oldest messages a bad way to free space?"
       starters:
         - "When should compaction run?"
         - "Why not drop the oldest messages?"
@@ -104,7 +104,7 @@ teaching_beats:
         Give compaction clear instructions to copy exact IDs, dollar amounts, dates, rules, agreed decisions, and open questions word for word. Better yet, pin those transactional facts in a persistent **case facts** block kept outside the summarized history so repeated compactions cannot erode them.
 
         The common mistake is letting a generic summary paraphrase figures and drop edge cases, causing wrong payouts later.
-      try_it: "Select Inject fault: vague prose summary dropping exact dollar/ID values (click Reset and advance once first if needed), click Next, and check exactNumbersPreserved."
+      try_it: "Select Inject fault: vague prose summary dropping exact dollar/ID values (click Reset and advance once first if needed), click Run event, and check Exact numbers preserved."
       opener: "Try the vague prose summary fault in the lab. What exact details vanished when the summary got too casual?"
       starters:
         - "What belongs in a case facts list?"
@@ -132,7 +132,7 @@ teaching_beats:
         Also leave the unchanging start of the prompt (your system rules and tools) untouched when compacting, so prompt caching can still reuse it instead of starting cold. For example, a bank support app compacts a fifty-turn dispute prompt to stay quick while keeping every original message stored for compliance.
 
         The common mistake is overwriting saved records with the summary or stamping a live clock time at the top of the system prompt.
-      try_it: "Click Reset, advance once, and try Inject fault: rewrite system prompt with live timestamp. Then Reset, advance, and run Compact prompt only (keep immutable prefix + exact figures), watching prefix reuse (prefixCacheHit) and database history (savedHistoryIntact)."
+      try_it: "Click Reset, advance once, and try Inject fault: rewrite system prompt with live timestamp. Then Reset, advance, and run Compact prompt only (keep immutable prefix + exact figures), watching Prefix cache hit and Saved history intact."
       opener: "Compare the timestamp fault against the clean compaction path in the lab. Why should your database keep the full chat even after the prompt shrinks?"
       starters:
         - "Does compaction edit saved chat logs?"

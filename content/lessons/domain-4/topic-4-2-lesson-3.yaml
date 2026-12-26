@@ -121,7 +121,7 @@ teaching_beats:
         A **meaning fault** is sneakier: the JSON passes every schema rule, yet the line items sum to `$17,950` while `declared_total_usd` is `$18,450`.
 
         The common mistake is treating a green schema check as proof that extracted totals match. Only a post-schema check in your own code catches the `$500` gap.
-      try_it: "Select Generate structured JSON candidate and click Next. Try the wrong-math fault first, then click Reset and trace the schema-error fault through retry and safe fallback."
+      try_it: "Select Generate structured JSON candidate and click Run event. Try the wrong-math fault first, then click Reset and trace the schema-error fault through retry and safe fallback."
       opener: "Run the wrong-math fault in the simulator, then click Reset and test the schema-error retry path. How do those two failures differ?"
       starters:
         - "Why did the wrong-math payload pass the schema?"

@@ -159,7 +159,7 @@ describe('Widget color rules & diagnostics across all 211 real YAML assets', () 
         nodes.map((n) => n.id).sort()
       );
 
-      // Full widget render succeeds with role legend and every node rendered
+      // Full widget render succeeds, every box names its role in its role colour, and there is no separate legend
       const compiled = compileArchitectureDiagramSurface({
         surfaceId: asset.asset_id,
         title: asset.title,
@@ -173,8 +173,9 @@ describe('Widget color rules & diagnostics across all 211 real YAML assets', () 
       });
       const html = renderArchitectureHtml(compiled);
       expect(html).toContain('data-testid="architecture-diagram-widget"');
-      expect(html).toContain('data-testid="architecture-role-legend"');
+      expect(html).not.toContain('data-testid="architecture-role-legend"');
       expect(html).toContain('before:bg-role-');
+      expect(html).toContain('text-role-');
       expect(html).not.toMatch(/class="[^"]*\bundefined\b[^"]*"/);
       for (const node of asset.nodes) {
         expect(html).toContain(`data-testid="arch-node-${node.id}"`);

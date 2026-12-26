@@ -124,6 +124,14 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
       await expect(row).toBeVisible();
       await expect(row).toContainText(`Mock exam ${idx + 1}`);
       await expect(page.getByTestId(`mock-index-open-${id}`)).toHaveText('Open');
+      // Issue #95: untaken row is a single real <a> link with accessible name "Open mock exam N"
+      const rowAnchors = row.locator('a');
+      await expect(rowAnchors).toHaveCount(1);
+      await expect(rowAnchors).toHaveAttribute('href', `/mocks/${id}`);
+      await expect(rowAnchors).toHaveCSS('cursor', 'pointer');
+      await expect(
+        row.getByRole('link', { name: `Open mock exam ${idx + 1}`, exact: true })
+      ).toHaveCount(1);
     }
     const indexText = await page.getByTestId('mock-exams-index-view').innerText();
     expect(indexText).not.toContain('Optional cold baseline');
@@ -136,9 +144,20 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
       expect(mainBox!.y + mainBox!.height).toBeLessThanOrEqual(800);
     }
 
-    // 3. Open Mock Exam 2 briefing -> readiness warning with study links & Start anyway CTA, hidden empty history & no raw description
-    await page.getByTestId('mock-index-open-mock-exam-2').click();
+    // 3. Click the horizontal & vertical center of untaken Mock Exam 2 row -> opens briefing without starting a timer (Issue #95)
+    const mock2Row = page.getByTestId('mock-index-card-mock-exam-2');
+    await mock2Row.scrollIntoViewIfNeeded();
+    const mock2Box = await mock2Row.boundingBox();
+    expect(mock2Box).not.toBeNull();
+    await page.mouse.click(
+      mock2Box!.x + mock2Box!.width / 2,
+      mock2Box!.y + mock2Box!.height / 2
+    );
     await expect(page).toHaveURL(/\/mocks\/mock-exam-2$/);
+    await expect(page.getByTestId('mock-briefing-view')).toBeVisible();
+    await expect(page.getByTestId('mock-timer-display')).toHaveCount(0);
+    await expect(page.getByTestId('mock-exam-runner')).toHaveCount(0);
+    await expect(page.getByTestId('attempt-active-gate')).toHaveCount(0);
     await assertCleanNoOverflowAndSinglePrimary(page, { expectTopNav: true });
     await expect(page.getByTestId('mock-readiness-warning')).toBeVisible();
     await expect(page.getByTestId('readiness-gap-link-d1')).toHaveAttribute('href', '/topics/topic-1-1');
@@ -367,6 +386,14 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
       'open',
       ''
     );
+    // Issue #95: taken Mock 1 keeps separate title/Results/Open links, while untaken Mock 2 stays a single full-row link
+    await expect(page.getByTestId('mock-index-card-mock-exam-1').locator('a')).toHaveCount(3);
+    await expect(page.getByTestId('mock-index-card-mock-exam-2').locator('a')).toHaveCount(1);
+    await expect(
+      page
+        .getByTestId('mock-index-card-mock-exam-2')
+        .getByRole('link', { name: 'Open mock exam 2', exact: true })
+    ).toHaveCount(1);
     const reviewDetails = page.getByTestId('mocks-index-open-flags');
     await expect(reviewDetails).toBeVisible();
     await expect(reviewDetails).not.toHaveAttribute('open', '');

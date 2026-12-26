@@ -556,7 +556,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                 ? 'bg-warn'
                 : 'bg-ok'
             : isActive
-              ? 'bg-accent ring-2 ring-accent/30'
+              ? 'bg-accent'
               : 'bg-line';
           return (
             <span
@@ -568,10 +568,8 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       </div>
       <span
         data-testid="scenario-stage-progress"
-        className={`tag shrink-0 gap-1.5 ${
-          completed
-            ? 'border-ok/40 bg-ok/12 text-ok'
-            : 'border-accent/35 bg-accent/12 text-accent'
+        className={`inline-flex shrink-0 items-center gap-1.5 text-note font-medium tabular-nums ${
+          completed ? 'text-ok' : 'text-ink-muted'
         }`}
       >
         {completed && <CheckCircle2 className="size-3.5" aria-hidden="true" />}
@@ -694,8 +692,8 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
               <InlineText text={currentStage.title} />
             </p>
             {currentStage.contextNote && (
-              <div className="rounded-lg border border-role-user/30 bg-role-user/[0.06] px-3.5 py-2.5">
-                <p className="text-note font-semibold tracking-wide text-role-user uppercase">
+              <div className="border-l-2 border-role-user/60 py-0.5 pl-3.5">
+                <p className="text-note font-semibold text-role-user">
                   Situation
                 </p>
                 <p className="mt-1 text-note break-words text-ink-muted">

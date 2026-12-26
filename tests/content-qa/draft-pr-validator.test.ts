@@ -3,9 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { describe, expect, it } from 'vitest';
+import { loadContentRelease } from '@/lib/content/loader';
 import { createSampleFingerprint } from '@/lib/content/qa/fingerprints';
 import { formatDraftPrQaMarkdown } from '@/lib/content/qa/types';
-import { validateContentRelease } from '@/lib/content/qa/validator';
+import {
+  runDraftPrQaOnLoadedRelease,
+  validateContentRelease,
+} from '@/lib/content/qa/validator';
 import { createFullCourseFixture } from './full-course-fixture';
 
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -463,5 +467,111 @@ describe('Draft PR Deterministic QA Validator (validateContentRelease)', () => {
     } finally {
       await retiredDir.cleanup();
     }
+  });
+
+  it('hard-blocks when a teaching beat referencing a simulation_lab asset tells learners to "click Next" in try_it or opener', async () => {
+    const baseLoaded = await loadContentRelease({
+      dir: MILESTONE_1_DIR,
+      requireApprovals: false,
+    });
+
+    // Sanity check: unmodified Milestone 1 fixture has simulation_lab beats (0, 1, 3) and a concept_check beat (2)
+    expect(runDraftPrQaOnLoadedRelease(baseLoaded).ok).toBe(true);
+
+    // 1. Stale "click Next" in learner.try_it on a simulation_lab beat -> blocker
+    const tryItVariants = [
+      'Pick Send user request and click Next to advance.',
+      'Click Next once to push the session over budget.',
+      'Select an event and click "Next" to step forward.',
+      "Select an event and click 'Next' to step forward.",
+      'Select an event and click “Next” to step forward.',
+      'Select an event and click `Next` to step forward.',
+    ];
+    for (const variant of tryItVariants) {
+      const mutated = structuredClone(baseLoaded);
+      mutated.lessons[0].lesson.teaching_beats[0].learner.try_it = variant;
+      const report = runDraftPrQaOnLoadedRelease(mutated);
+      expect(report.ok, `Expected blocker for try_it: ${variant}`).toBe(false);
+      expect(
+        report.blockers.some(
+          (b) =>
+            b.code === 'SIMULATION_LAB_STALE_NEXT_COPY' &&
+            b.severity === 'blocker' &&
+            b.targetType === 'lesson' &&
+            b.targetId === mutated.lessons[0].lesson.lesson_id &&
+            b.message.includes('beat_1_identity_gate') &&
+            b.message.includes('learner.try_it')
+        ),
+        `Expected SIMULATION_LAB_STALE_NEXT_COPY blocker for try_it "${variant}", got: ${JSON.stringify(report.blockers)}`
+      ).toBe(true);
+    }
+
+    // 2. Stale "click Next" in learner.opener on a simulation_lab beat -> blocker
+    const openerMutated = structuredClone(baseLoaded);
+    openerMutated.lessons[0].lesson.teaching_beats[1].learner.opener =
+      'Click Next once in the lab to trigger normalization. What changed?';
+    const openerReport = runDraftPrQaOnLoadedRelease(openerMutated);
+    expect(openerReport.ok).toBe(false);
+    expect(
+      openerReport.blockers.some(
+        (b) =>
+          b.code === 'SIMULATION_LAB_STALE_NEXT_COPY' &&
+          b.targetType === 'lesson' &&
+          b.targetId === openerMutated.lessons[0].lesson.lesson_id &&
+          b.message.includes('beat_2_post_tool_normalization') &&
+          b.message.includes('learner.opener')
+      )
+    ).toBe(true);
+
+    // 3. Both learner.try_it and learner.opener failing on the same simulation_lab beat -> both reported
+    const bothMutated = structuredClone(baseLoaded);
+    bothMutated.lessons[0].lesson.teaching_beats[0].learner.try_it =
+      'Select an option and click Next.';
+    bothMutated.lessons[0].lesson.teaching_beats[0].learner.opener =
+      'Click next to see what fails first.';
+    const bothReport = runDraftPrQaOnLoadedRelease(bothMutated);
+    expect(bothReport.ok).toBe(false);
+    const staleFindings = bothReport.blockers.filter(
+      (b) => b.code === 'SIMULATION_LAB_STALE_NEXT_COPY'
+    );
+    expect(staleFindings).toHaveLength(2);
+    expect(staleFindings.some((b) => b.message.includes('learner.try_it'))).toBe(true);
+    expect(staleFindings.some((b) => b.message.includes('learner.opener'))).toBe(true);
+
+    // 4. Valid "click Run event" on a simulation_lab beat -> passes cleanly
+    const runEventValid = structuredClone(baseLoaded);
+    runEventValid.lessons[0].lesson.teaching_beats[0].learner.try_it =
+      'Pick Send user request and click Run event to advance.';
+    runEventValid.lessons[0].lesson.teaching_beats[0].learner.opener =
+      'Click Run event once in the lab. What changed?';
+    const runEventReport = runDraftPrQaOnLoadedRelease(runEventValid);
+    expect(runEventReport.ok, `Unexpected blockers: ${JSON.stringify(runEventReport.blockers)}`).toBe(
+      true
+    );
+    expect(runEventReport.blockers).toEqual([]);
+
+    // 5. Does NOT false-positive on "click Next step" (the lesson step-advance button)
+    const nextStepValid = structuredClone(baseLoaded);
+    nextStepValid.lessons[0].lesson.teaching_beats[0].learner.try_it =
+      'Run the check, then click Next step to continue.';
+    nextStepValid.lessons[0].lesson.teaching_beats[0].learner.opener =
+      'When you finish inspecting the trace, click "Next step" to move on.';
+    const nextStepReport = runDraftPrQaOnLoadedRelease(nextStepValid);
+    expect(nextStepReport.ok, `Unexpected blockers: ${JSON.stringify(nextStepReport.blockers)}`).toBe(
+      true
+    );
+    expect(nextStepReport.blockers).toEqual([]);
+
+    // 6. Does NOT trigger on teaching beats without a simulation_lab asset (e.g. concept_check)
+    const nonSimBeat = structuredClone(baseLoaded);
+    nonSimBeat.lessons[0].lesson.teaching_beats[2].learner.try_it =
+      'Review the options and click Next to continue.';
+    nonSimBeat.lessons[0].lesson.teaching_beats[2].learner.opener =
+      'Click Next after checking your answer.';
+    const nonSimReport = runDraftPrQaOnLoadedRelease(nonSimBeat);
+    expect(nonSimReport.ok, `Unexpected blockers: ${JSON.stringify(nonSimReport.blockers)}`).toBe(
+      true
+    );
+    expect(nonSimReport.blockers).toEqual([]);
   });
 });
