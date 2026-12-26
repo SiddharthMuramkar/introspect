@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l1_exclusions_check
 lesson_id: topic-4-1-lesson-1
 widget_kind: concept_check
-title: "Quick Check: Exclusions and Proof"
+title: "Quick check: Exclusions and Proof"
 check_id: chk_d4_t1_l1_exclusions
 check_kind: single_choice
 covers_beat_id: beat_2_exclusions_false_positives
@@ -15,32 +15,34 @@ source_refs:
     ref_value: "claude-code/code-review-customize"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that explicit do-not-report exclusions and required file:line or verbatim
-  evidence cut speculative false positives far better than self-rated confidence cutoffs.
+  Reinforce that explicit do-not-report exclusions, required file:line or verbatim
+  evidence, and explicit permission to report zero issues cut speculative false positives
+  far better than uncalibrated self-rated numeric confidence cutoffs.
 prompt_markdown: >-
-  Your automated refund-code reviewer keeps posting formatting notes and guesses like
-  "a caller outside this change might send a blank ID." Which prompt change fixes both
-  problems most reliably?
+  A pull-request reviewer for a podcast hosting service flags indentation choices that
+  the repository linter already enforces and posts guesses like "an external webhook
+  might omit the episode ID." Which prompt revision fixes both issues most reliably?
 options:
   - option_id: opt_m7p3v8q2
-    label: "Ask Claude for a 0–100 confidence score on every comment and drop comments scored below 90."
-  - option_id: opt_r4n9x6w5
-    label: "Add an explicit do-not-report list for linter-checked formatting and require exact file:line proof from the diff for every finding."
+    label: "Require a 0–100 confidence score per diff line, hide alerts below 90, and log suppressed notes."
   - option_id: opt_c8k2h5t4
-    label: "Tell Claude to keep each review comment under ten words so noisy alerts are quicker to skim."
+    label: "Run two review passes over each diff in one turn, compare drafts, and keep repeated comments."
+  - option_id: opt_r4n9x6w5
+    label: "Exclude linter style checks, require exact file:line diff proof, and permit an empty report."
   - option_id: opt_j6b4z9m3
-    label: "Turn off refund logic checks completely and let the reviewer inspect only test files."
+    label: "Move style rules to a second prompt, cap reply length per diff, and summarize edge cases."
 server_only:
   correct_option_ids:
     - opt_r4n9x6w5
   per_option_rationales:
-    opt_m7p3v8q2: "Self-rated confidence scores are uncalibrated on plausible guesses, so unverified warnings still slip past a 90 cutoff."
-    opt_r4n9x6w5: "Listing formatting as excluded removes linter noise, and requiring concrete file:line proof stops unsupported speculation."
-    opt_c8k2h5t4: "Shortening the wording does not stop formatting notes or speculative guesses from being posted."
-    opt_j6b4z9m3: "Disabling refund checks hides real payment bugs instead of sharpening what counts as a valid alert."
+    opt_m7p3v8q2: "Self-rated numeric confidence scores are uncalibrated on plausible guesses, so unsupported webhook warnings still score above 90 while subtle real bugs can be dropped."
+    opt_c8k2h5t4: "Repeating the same vague instructions twice in one turn reproduces the same linter-style nits and plausible guesses instead of defining clear boundaries."
+    opt_r4n9x6w5: "Listing linter-checked style on a do-not-report list removes formatting noise, requiring exact file:line diff proof stops unsupported speculation, and allowing an empty report prevents forced alerts on clean changes."
+    opt_j6b4z9m3: "Splitting style checks or capping comment length leaves open-ended bug wording intact, so speculative webhook warnings and style noise continue slipping through."
   explanation_summary: >
-    Explicit do-not-report rules remove categories your tools already handle, and requiring exact
-    file:line or quoted evidence eliminates speculative warnings that self-rated confidence cutoffs miss.
+    Combine a do-not-report exclusion list for linter-checked style with an evidence rule
+    requiring exact file:line or quoted proof and permission to return an empty report.
+    Self-rated numeric confidence cutoffs are uncalibrated and still pass plausible guesses.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/prompt-engineering-be-clear"

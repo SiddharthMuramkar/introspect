@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l1_semantics_check
 lesson_id: topic-4-2-lesson-1
 widget_kind: concept_check
-title: "Quick Check: Valid Shape vs. True Facts"
+title: "Quick check: Valid Shape vs. True Facts"
 check_id: chk_d4_t2_l1_semantics
 check_kind: single_choice
 covers_beat_id: beat_4_syntax_vs_semantics
@@ -16,31 +16,42 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Reinforce that strict JSON Schema guarantees valid JSON keys and value types, not
-  cross-field arithmetic or factual accuracy against the source document.
+  cross-field date order or factual accuracy against the source document.
 prompt_markdown: >-
-  Your catering-invoice extractor uses structured outputs with a strict JSON Schema.
-  The JSON parses with zero errors, yet the three line items sum to $850 while
-  `grand_total` is $580. What should your system do to prevent this from reaching billing?
+  Your appliance warranty extractor uses `output_config.format` with a strict JSON Schema.
+  Every reply parses cleanly with valid date strings, yet several claims record a
+  `repair_date` (`"2025-02-10"`) months earlier than `purchase_date` (`"2025-06-18"`).
+  What stops swapped dates from reaching approval?
 options:
   - option_id: opt_t6m2p9w4
-    label: "Add `additionalProperties: false` to the schema so the API recalculates `grand_total` automatically."
+    label: "Add a post-parse check in your own code confirming `repair_date >= purchase_date` before approving a claim."
   - option_id: opt_n8r5k3v7
-    label: "Switch from structured outputs to prose JSON instructions so Claude checks its own arithmetic."
+    label: "Set `\"additionalProperties\": false` on the JSON Schema so the API blocks swapped dates before returning JSON."
   - option_id: opt_q3z7b2h9
-    label: "Run a post-parse check in your own program code that sums the line items and compares them to `grand_total`."
+    label: "Change `repair_date` and `purchase_date` to integer timestamps so the schema enforces date order directly."
   - option_id: opt_v4c9x6j2
-    label: "Change `grand_total` from a number to a string so mismatched totals do not raise alerts."
+    label: "Switch from `output_config.format` to a prose reminder asking Claude to verify both claim dates carefully."
 server_only:
   correct_option_ids:
-    - opt_q3z7b2h9
+    - opt_t6m2p9w4
   per_option_rationales:
-    opt_t6m2p9w4: "`additionalProperties: false` blocks extra keys, but JSON Schema cannot check cross-field arithmetic."
-    opt_n8r5k3v7: "Dropping structured outputs gives up reliable JSON formatting without guaranteeing accurate math."
-    opt_q3z7b2h9: "Strict schemas guarantee valid structure and types, so your own program code must verify cross-field totals and source accuracy after parsing."
-    opt_v4c9x6j2: "Converting a dollar amount into a string hides numeric bugs instead of catching the $270 error."
+    opt_t6m2p9w4: >
+      Strict JSON Schema validates structure and field types, so your own application code
+      must run post-parse rules comparing sibling fields like `repair_date` and `purchase_date`
+      before approving a claim.
+    opt_n8r5k3v7: >
+      `additionalProperties: false` blocks undeclared keys, but JSON Schema does not compare
+      values across sibling date properties.
+    opt_q3z7b2h9: >
+      Integer timestamps enforce numeric types on each field individually, yet a schema still
+      cannot check whether one timestamp falls on or after another.
+    opt_v4c9x6j2: >
+      Dropping structured outputs gives up reliable JSON formatting while leaving date-order
+      verification up to prose compliance rather than a hard check in code.
   explanation_summary: >
-    A strict JSON Schema ensures the keys and value types match your blueprint, but checking
-    whether numbers reconcile or match the source document belongs in your own program code.
+    Strict JSON Schema ensures keys and types match your blueprint, but checking relationships
+    between fields—such as confirming a repair happened after purchase—belongs in your own
+    code after parsing.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

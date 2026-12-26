@@ -16,31 +16,40 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Reinforce pairing JSON Schema checks with post-schema meaning checks in application code
-  for domain rules such as date ordering and line-item totals.
+  for cross-field rules like date ordering, and recognize that the API has no built-in
+  cross-field verification setting.
 prompt_markdown: >-
-  A hotel-booking extractor passes strict JSON Schema validation, yet produces a record where
-  `checkout_date` (`2026-05-02`) is earlier than `checkin_date` (`2026-05-09`). Which layer
-  should catch this before saving?
+  A charter-bus reservation extractor passes strict JSON Schema checks, yet returns a record
+  where `return_date` (`2026-08-03`) is earlier than `departure_date` (`2026-08-10`). Which
+  change catches reversed dates reliably before saving?
 options:
   - option_id: opt_m4w7r2q9
-    label: "A second call to `JSON.parse` before writing to the database."
-  - option_id: opt_k9n3v6p4
-    label: "A post-schema meaning check in your own program code verifying `checkout_date > checkin_date`."
+    label: "Set verify_cross_field_rules: true inside output_config.format so the API blocks reversed dates on return"
   - option_id: opt_h2t8c5x7
-    label: "Adding a stricter schema check for extra keys inside the booking JSON Schema."
+    label: "Add additionalProperties: false and a regex date pattern to the JSON Schema, then re-run JSON.parse before saving"
   - option_id: opt_z6b4j9f2
-    label: "Removing date fields from `required` so invalid dates are ignored."
+    label: "Add a prompt reminder telling Claude to double-check that return_date falls after departure_date before responding"
+  - option_id: opt_k9n3v6p4
+    label: "Add a post-schema check in your own program code that compares return_date against departure_date before saving"
 server_only:
   correct_option_ids:
     - opt_k9n3v6p4
   per_option_rationales:
-    opt_m4w7r2q9: "Re-parsing already valid JSON does not compare whether one date comes after another."
-    opt_k9n3v6p4: "Cross-field rules like date ordering belong in the second validation layer—your own meaning check in code before saving."
-    opt_h2t8c5x7: "Blocking extra keys in a JSON Schema only enforces field shape, not whether one date comes after another."
-    opt_z6b4j9f2: "Dropping required date fields loses essential booking data instead of catching swapped dates."
+    opt_m4w7r2q9: >
+      No `verify_cross_field_rules` setting exists in `output_config.format` or JSON Schema;
+      the API does not check totals, date order, or relationships across sibling fields.
+    opt_h2t8c5x7: >
+      Blocking extra keys, checking format patterns, and re-running `JSON.parse` verify shape
+      and syntax rather than whether one date comes after another.
+    opt_z6b4j9f2: >
+      A prose reminder is guidance rather than an enforced gate, so swapped dates can still slip
+      through and commit to your reservation table.
+    opt_k9n3v6p4: >
+      Cross-field rules like date ordering belong in the second validation layer—a meaning check
+      written in your own code that runs after schema validation and before saving.
   explanation_summary: >
     Run two checks before saving: a schema check for valid JSON structure and types, followed by
-    a meaning check in code for cross-field rules like date ordering and totals.
+    a code-level meaning check for cross-field rules like date ordering, totals, and source quotes.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

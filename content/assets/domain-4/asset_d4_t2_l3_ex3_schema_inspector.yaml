@@ -2,7 +2,7 @@ asset_id: asset_d4_t2_l3_ex3_schema_inspector
 lesson_id: topic-4-2-lesson-3
 widget_kind: config_inspector
 title: "Shipment Manifest Tool Schema Inspector"
-subtitle: "Repair extract_shipment_manifest.schema.json with Anthropic input_schema and nullable broker fields"
+subtitle: "Audit and repair Helios Freight's extract_shipment_manifest.schema.json"
 config_format: json
 task_statement_ids:
   - "4.3"
@@ -19,20 +19,25 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The starter schema for Helios Freight Logistics has structural bugs (camelCase
-  `inputSchema` instead of `input_schema`, missing `items` on `line_items`, sparse
-  descriptions, and an undeclared `port_of_entry` in `required`) plus domain-design gaps
-  (non-nullable `customs_broker_id`, missing `"other"` + nullable `incoterm_other_detail`,
-  and missing `additionalProperties: false`). Have the learner clear all errors and
-  warnings with validateConfig (Check my work), then verify the domain-design repairs
-  using Reference diff or the Tutor, since validateConfig checks general JSON Schema rules
-  rather than Helios-specific fields.
+  `inputSchema` instead of `input_schema`, sparse descriptions, and an obsolete undeclared
+  `port_of_entry` in `required`) plus extraction-design gaps: `line_items` is a packed
+  semicolon-separated string that must become a typed array of objects (`items` with `sku`,
+  `charge_usd`, `required`, `additionalProperties: false`); `customs_broker_id` is
+  non-nullable instead of `["string", "null"]` kept in `required` (explain why `null` is
+  cleaner than `"N/A"`); `additionalProperties: false` is missing; and Helios-specific
+  safeguards (`strict: true`, `"other"` + nullable `incoterm_other_detail`, plus
+  `source_section` and `source_quote` provenance fields) are absent. Let the learner
+  predict flaws before running Check my work (which validates both built-in schema checks
+  and the 6 exercise rules: `input_schema`, nullable `customs_broker_id`, required fields,
+  `line_items` array of typed objects, and `additionalProperties: false`), then verify
+  `strict: true`, the `incoterm` escape hatch, and provenance fields via Reference diff.
 tabs:
   - id: shipment_manifest_schema
     label: "extract_shipment_manifest.schema.json"
     file_kind: tool_schema_json
     path: "schemas/extract_shipment_manifest.schema.json"
     language: json
-    summary: "Helios Freight starter extraction schema with structural errors and fabrication-prone non-nullable fields."
+    summary: "Helios Freight's starter manifest schema — port_of_entry is obsolete, domestic shipments omit customs_broker_id, and line items plus total provenance need clean structure."
     content: |
       {
         "name": "extract_shipment_manifest",
@@ -55,7 +60,8 @@ tabs:
               "type": "number"
             },
             "line_items": {
-              "type": "array"
+              "type": "string",
+              "description": "Semicolon-separated SKU and USD charge pairs, e.g. 'BOX-12: 450; PAL-09: 1200'."
             }
           },
           "required": [
@@ -72,6 +78,7 @@ tabs:
       {
         "name": "extract_shipment_manifest",
         "description": "Extract structured freight manifest fields from parsed commercial shipping text for Helios Freight Logistics. Emit null for optional broker metadata not explicitly printed in the source manifest.",
+        "strict": true,
         "input_schema": {
           "type": "object",
           "properties": {
@@ -96,6 +103,14 @@ tabs:
               "type": "number",
               "description": "Declared total shipment charge in USD printed in the manifest summary."
             },
+            "source_section": {
+              "type": "string",
+              "description": "Manifest section heading where the declared total appears."
+            },
+            "source_quote": {
+              "type": "string",
+              "description": "Exact line copied word-for-word from the manifest supporting the declared total."
+            },
             "line_items": {
               "type": "array",
               "description": "Individual freight line items whose extended charges must reconcile with declared_total_usd in post-schema validation.",
@@ -103,10 +118,12 @@ tabs:
                 "type": "object",
                 "properties": {
                   "sku": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Line-item SKU code printed on the manifest."
                   },
                   "charge_usd": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "Extended freight charge in USD for this line item."
                   }
                 },
                 "required": ["sku", "charge_usd"],
@@ -120,6 +137,8 @@ tabs:
             "incoterm_other_detail",
             "customs_broker_id",
             "declared_total_usd",
+            "source_section",
+            "source_quote",
             "line_items"
           ],
           "additionalProperties": false
@@ -172,6 +191,7 @@ reference_solution:
     {
       "name": "extract_shipment_manifest",
       "description": "Extract structured freight manifest fields from parsed commercial shipping text for Helios Freight Logistics. Emit null for optional broker metadata not explicitly printed in the source manifest.",
+      "strict": true,
       "input_schema": {
         "type": "object",
         "properties": {
@@ -196,6 +216,14 @@ reference_solution:
             "type": "number",
             "description": "Declared total shipment charge in USD printed in the manifest summary."
           },
+          "source_section": {
+            "type": "string",
+            "description": "Manifest section heading where the declared total appears."
+          },
+          "source_quote": {
+            "type": "string",
+            "description": "Exact line copied word-for-word from the manifest supporting the declared total."
+          },
           "line_items": {
             "type": "array",
             "description": "Individual freight line items whose extended charges must reconcile with declared_total_usd in post-schema validation.",
@@ -203,10 +231,12 @@ reference_solution:
               "type": "object",
               "properties": {
                 "sku": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "Line-item SKU code printed on the manifest."
                 },
                 "charge_usd": {
-                  "type": "number"
+                  "type": "number",
+                  "description": "Extended freight charge in USD for this line item."
                 }
               },
               "required": ["sku", "charge_usd"],
@@ -220,6 +250,8 @@ reference_solution:
           "incoterm_other_detail",
           "customs_broker_id",
           "declared_total_usd",
+          "source_section",
+          "source_quote",
           "line_items"
         ],
         "additionalProperties": false

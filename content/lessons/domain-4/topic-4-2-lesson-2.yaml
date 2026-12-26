@@ -7,12 +7,13 @@ display_order: 2
 is_lab: false
 learning_goal: >
   Architect deterministic validation-and-retry pipelines that separate syntactic schema
-  checks from semantic invariant verification, feed specific error diagnostics back to
-  Claude within strict retry caps, and route unrecoverable items to safe fallbacks.
+  checks from semantic invariant verification (including provenance quotes and dual-total
+  conflict flags), feed specific error diagnostics back to Claude within strict retry caps,
+  and route missing or self-contradicting source items to safe fallbacks.
 summary: >
-  Covers Task Statement 4.4 by designing two-layer extraction validators, actionable
-  repair prompts, bounded retry budgets, and clear stop conditions when source
-  documents lack required facts.
+  Covers Task Statement 4.4 by designing two-layer extraction validators with source-quote
+  and stated-vs-calculated total checks, actionable repair prompts, bounded retry budgets,
+  and clear stop conditions when source documents lack facts or contradict themselves.
 task_statement_ids:
   - "4.4"
 v1_2_flags: []
@@ -44,103 +45,110 @@ teaching_beats:
   - beat_id: beat_1_two_layer_validation
     title: "Syntactic Schema Checks Plus Semantic Invariants"
     target_concept: >
-      Pairing JSON Schema validation with deterministic application-layer rules—such as
-      checking that line-item subtotals equal the grand total, end dates follow start dates,
-      and quoted evidence substrings exist in the raw source text.
+      Checking stop_reason and pairing JSON Schema validation with deterministic
+      application-layer semantic validation—putting section_id and verbatim_quote in the
+      schema so code verifies quotes word-for-word, extracting both stated_total and
+      calculated_total plus a conflict_detected flag, and checking date order and rules
+      the API has no built-in setting to enforce.
     exam_traps:
-      - "Stopping validation once JSON.parse and schema validation succeed, allowing arithmetic mismatches to commit"
-    check_goal: "Learner identifies domain invariants that require post-schema deterministic code."
+      - "Stopping validation once JSON.parse and schema validation succeed, allowing unsupported quotes, swapped dates, or arithmetic mismatches to commit"
+      - "Assuming the API or JSON Schema provides a built-in setting to verify cross-field totals or date order"
+    check_goal: "Learner chooses a two-layer extraction and validation design with provenance quotes, dual totals, and post-schema code checks in Walkthrough Decision 1."
     asset_ids:
       - asset_d4_t2_l2_retry_diagram
     learner:
       title: "Run two checks before saving data"
       explain: |
-        Reliable extraction runs two separate checks in your code before writing anything to your database.
+        Reliable extraction runs two checks in your code before saving a record.
 
-        First comes the **schema check**, which verifies valid JSON, required keys, value types, and allowed choices. Second comes the **meaning check** in your own program code, which verifies business rules a schema cannot express—for example, checking that a hotel bill's nightly charges equal the grand total, checkout comes after check-in, and quoted notes appear word-for-word in the raw bill.
+        First comes a **schema check**: inspect the API's `stop_reason` field so cut-off or refused replies are not parsed as complete, then verify valid JSON, required keys, types, choices, nullable rules, and length limits the API leaves unchecked.
 
-        The common mistake is saving data as soon as the schema check passes. Valid JSON with swapped dates or broken math silently corrupts downstream records.
-      try_it: "Click Schema Validator and Semantic Invariant Gate in the diagram below to compare what each gate checks before saving."
-      opener: "Trace the main path down the diagram in this step from Structured Extractor to Committed Record Store. Why do we need two separate gates instead of one?"
+        Second comes a **meaning check** in your own code (the exam calls this **semantic validation**), because the API has no setting for checking totals, dates, or source proof. On a grant report, add custom schema fields—`section_id` and `verbatim_quote` to verify quotes word-for-word, plus `stated_total` (printed figure), `calculated_total` (summed items), and `conflict_detected`.
+      try_it: "Read Decision 1 for Sunridge Solar below, choose the validation design you would ship before saving records, click Choose, and stop before Decision 2."
+      opener: "Sunridge Solar's records already pass strict schema checks, yet unsupported quotes and mismatched totals still reach their database. Look at Decision 1 — what gap are their current checks missing?"
       starters:
-        - "What rules belong in the second gate?"
-        - "Can code verify quoted evidence automatically?"
-        - "Why not save first and fix errors later?"
+        - "Why check stop_reason before parsing JSON?"
+        - "Which schema limits does the API leave to my code?"
+        - "How should code verify a quote inside a section?"
 
   - beat_id: beat_2_diagnostic_error_feedback
     title: "Targeted Diagnostic Feedback Over Blind Retries"
     target_concept: >
-      Returning the exact failing JSON path, invalid value, expected invariant, and the
-      prior candidate payload on a repair turn lets Claude fix the specific defect instead
-      of repeating the same error or perturbing already-correct fields.
+      Returning the exact failing JSON path, invalid value, expected invariant, the prior
+      candidate payload, and the original source document on a chained repair turn lets
+      Claude fix the specific defect without perturbing already-correct fields, followed
+      by full re-validation before commit.
     exam_traps:
-      - "Retrying with a generic 'Your previous response was invalid, try again' message without error details"
-    check_goal: "Learner designs structured validator feedback payloads for targeted repair."
+      - "Retrying with a generic 'Your previous response was invalid, try again' message without error details or silently overwriting fields in code"
+    check_goal: "Learner selects structured validator diagnostics paired with prior JSON and source text for targeted repair."
     asset_ids:
       - asset_d4_t2_l2_retry_check
     learner:
       title: "Tell Claude exactly what failed"
       explain: |
-        When a check fails, ask Claude to repair its answer in a follow-up call—a pattern called **prompt chaining**, where your code inspects one reply before sending the next.
+        When either check fails, ask Claude to repair its answer in a follow-up call—a pattern called **prompt chaining**, where your code inspects one reply before sending the next.
 
-        Pass three things on that repair turn: the original source document, Claude's previous JSON output, and the exact field-level error naming the broken rule—such as "on this invoice, `line_items` sum to `$4,820`, not `declared_subtotal_usd` (`$4,280`)."
+        Send three inputs on a repair turn: the original source document, Claude's prior candidate JSON, and the exact field error naming the failing field, bad value, and broken rule. On a conference speaker agreement, that might say: "`session_minutes` is `90`, which breaks the `15`-minute cap for `track_type: "lightning"`."
 
-        The common mistake is sending a vague retry like "Your answer was invalid, try again." Without exact details, Claude often repeats the same slip or breaks fields that were already right.
-      try_it: "Read the invoice question below and pick the repair strategy that helps Claude fix the swapped digits."
-      opener: "Look at the quick check in this step. Two totals disagree. What would Claude need to work out which one is wrong?"
+        Pinpointing the defect helps Claude fix that field while leaving already-correct fields intact. After every repair turn, re-run both checks in your code before saving the updated record.
+      try_it: "Read the building-permit check below and choose the follow-up step that repairs the paraphrased quote safely."
+      opener: "Look at the building-permit check in this step. Thirteen fields look clean, and one quote was paraphrased—compare the four follow-up strategies before choosing."
       starters:
-        - "What makes an error message useful to Claude?"
-        - "Should I re-run all checks after a retry?"
-        - "What if a retry fixes one field and breaks another?"
+        - "How should I format field errors for Claude?"
+        - "What if a repair fixes one field and breaks another?"
+        - "Should I pass the full document or just one section?"
 
   - beat_id: beat_3_bounded_retry_and_fallback
     title: "Bounded Retry Caps & Safe State Preservation"
     target_concept: >
-      Capping repair attempts (typically 1–2 retries) prevents runaway latency and token
-      burn; when retries are exhausted, route the record to a quarantine or human review
-      queue while preserving previously committed state untouched.
+      Capping repair attempts (typically 1–2 retries) prevents runaway latency and wasted
+      calls; staging candidates in memory or a staging table and routing exhausted items
+      with exact diagnostics to a human quarantine queue preserves previously committed
+      state untouched.
     exam_traps:
       - "Using unbounded while-not-valid loops or overwriting committed records with partially invalid retry outputs"
-    check_goal: "Learner traces bounded retry termination and safe fallback paths in the pipeline diagram."
+    check_goal: "Learner selects bounded retry termination, safe state preservation, and quarantine routing in Walkthrough Decision 2."
     asset_ids:
       - asset_d4_t2_l2_retry_diagram
     learner:
       title: "Cap your retries and protect saved data"
       explain: |
-        Every repair loop needs a hard cap—typically **one or two retries** at most. If the output still fails after that cap, stop retrying and send the record with its exact error notes to a **quarantine queue** for a human reviewer.
+        Every repair loop needs a hard retry cap—typically **one or two retries** at most. Stopping at that cap prevents runaway delays and wasted calls when a damaged source document cannot be cleaned up.
 
-        Equally important: stage every candidate in memory until both checks pass. On a supplier invoice update, never overwrite an already-saved billing record with a half-valid retry.
+        When the final retry still fails, stop retrying and send the staged draft together with its exact error notes to a **quarantine queue** for a human reviewer.
 
-        The common mistake is running an endless `while` loop until validation passes, or saving partial output before checks succeed. Endless loops stall pipelines; partial writes corrupt live records.
-      try_it: "Click Bounded Repair Router in the diagram below and trace both paths leaving it: the dashed Returns to Structured Extractor row under the box, and the 4b label above Human Review Quarantine. When does a record move to Human Review Quarantine?"
-      opener: "Look at the two paths leaving Bounded Repair Router in the diagram. When a record fails its final retry, what happens to previously saved data?"
+        Hold each candidate in memory or a temporary review table until both checks pass. During a city bus-schedule refresh, keep yesterday's saved timetable live if a garbled schedule exhausts its retries, so previously saved records stay completely untouched.
+      try_it: "Continue the Sunridge Solar walkthrough below to Decision 2, choose how the pipeline finishes a failed second retry, and click Choose."
+      opener: "In Decision 2 for Sunridge Solar, an active warranty record is being updated and the second repair attempt still fails. Weigh the three ways the pipeline can finish."
       starters:
-        - "Why cap retries at one or two?"
-        - "What should be saved in quarantine?"
-        - "How do I keep committed data untouched?"
+        - "Why cap retries at one or two instead of five?"
+        - "What details should a quarantine ticket store?"
+        - "When is a temporary review table better than memory?"
 
   - beat_id: beat_4_when_not_to_retry
-    title: "Recognizing Non-Retryable Missing-Source Failures"
+    title: "Recognizing Non-Retryable Missing & Self-Contradicting Sources"
     target_concept: >
-      Understanding that retrying cannot manufacture information absent from the source
-      document: missing fields belong in nullable schema slots or an escalation/review
-      queue rather than repeated extraction retries.
+      Distinguishing retryable extraction slips from two non-retryable source failures:
+      absent facts that belong in nullable schema slots (null) or human follow-up rather
+      than repeated retries or fake placeholders, and self-contradicting source documents
+      where two clauses genuinely disagree, requiring conflict_detected, stopping retries,
+      and asking a person to decide.
     exam_traps:
-      - "Retrying extraction five times when a required invoice PO number does not appear anywhere in the document"
-    check_goal: "Learner distinguishes retryable formatting/reconciliation errors from missing source data."
+      - "Retrying extraction repeatedly when a required field does not appear in the source document or when two sections of the source contradict each other"
+    check_goal: "Learner distinguishes retryable extraction slips from missing-source gaps and self-contradicting source documents."
     asset_ids:
       - asset_d4_t2_l2_nonretry_check
     learner:
-      title: "Never retry when the fact isn't there"
+      title: "Know when to stop retrying"
       explain: |
-        Retries fix misread digits or formatting slips because the true answer is sitting right there in the source text. Retries can never recover a missing fact.
+        Retrying helps only when the right answer is printed clearly in the source text—such as a misread digit or paraphrased quote. Separate that from two failures retries cannot fix.
 
-        Suppose a customer's booking email never mentions a purchase order number, yet your validator rejects replies without `po_number`. Retrying five times cannot make that number appear—worse, repeated pressure nudges Claude to invent one.
+        First, a **missing source fact**: if a wholesale coffee order never mentions a loading-dock code, extra retries cannot create it and push Claude to guess. Use a nullable field (`null`) and route to human follow-up instead of inventing placeholder codes.
 
-        The common mistake is retrying every validation failure blindly. Separate **fixable errors** (math slips, wrong format) from **missing-source gaps**, which belong in a nullable field (`null`) or a human follow-up queue right away.
-      try_it: "Read the quick check below and pick the safe response when a required value is absent from the customer's email."
-      opener: "Imagine an invoice simply doesn't print a purchase order number anywhere on the page. Try the quick check in this step — what happens if your code keeps retrying?"
+        Second, a **self-contradicting source**: if page 1 states a 30-day warranty while page 3 states 90 days, retrying cannot settle a real disagreement in the document. Flag `conflict_detected`, stop retrying, and ask a person to decide.
+      try_it: "Read the laboratory-agreement check below and pick how your pipeline should respond when two clauses disagree."
+      opener: "In the quick check for this step, both quotes genuinely appear in the contract—they just disagree. Compare the four pipeline responses before choosing."
       starters:
-        - "How do I tell a missing fact from a mistake?"
-        - "Should missing fields use null or quarantine?"
-        - "How do I help Claude admit missing info?"
+        - "How can code tell a typo from a source conflict?"
+        - "When should a missing fact use null vs. quarantine?"
+        - "What should a reviewer see when conflict_detected is true?"

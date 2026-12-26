@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l2_scope_check
 lesson_id: topic-4-1-lesson-2
 widget_kind: concept_check
-title: "Quick Check: Examples vs. Hard Locks"
+title: "Quick check: Examples vs. Hard Locks"
 check_id: chk_d4_t1_l2_scope
 check_kind: single_choice
 covers_beat_id: beat_4_few_shot_scope_fit
@@ -16,33 +16,33 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Confirm the learner knows few-shot examples guide judgment on borderline cases, while
-  hard JSON syntax guarantees belong in structured outputs or typed tool schemas and
-  mandatory safety checks belong in program code.
+  hard JSON syntax guarantees belong in structured outputs or strict tool schemas and
+  mandatory policy checks belong in program code.
 prompt_markdown: >-
-  A returns assistant has two issues: it classifies borderline damaged-parcel claims
-  inconsistently, and once in fifty replies it outputs broken JSON that crashes your
-  service. What is the right combination of fixes?
+  A fleet-maintenance router faces two issues: borderline mechanic notes drift between
+  `shop_repair` and `roadside_tow`, and about 2% of replies contain an unquoted key or stray
+  comma that crashes the JSON parser. Which change addresses both defects?
 options:
   - option_id: opt_w5q8n3k7
-    label: "Add twenty more JSON examples to the prompt and remove the written policy rules."
+    label: "Add twenty JSON work-order examples covering standard truck repairs, drop the written rules, and request strict formatting."
   - option_id: opt_p2v7m4r9
-    label: "Delete all examples and rely only on a JSON Schema to resolve every borderline policy call."
+    label: "Drop the worked examples, apply a strict JSON Schema with `strict: true`, and let enum values settle close mechanic notes."
   - option_id: opt_x9h3c6t2
-    label: "Use borderline examples for judgment calls and enforce JSON with structured outputs or strict tool use (`strict: true`)."
+    label: "Show worked close-call examples for repair-tier routing and lock JSON syntax via structured outputs or `strict: true`."
   - option_id: opt_f4b8j2z6
-    label: "Tell Claude in capital letters never to forget a closing brace or mislabel a damaged parcel."
+    label: "Add a bold formatting checklist for JSON braces, quote syntax, and repair tiers above the mechanic note in the prompt."
 server_only:
   correct_option_ids:
     - opt_x9h3c6t2
   per_option_rationales:
-    opt_w5q8n3k7: "Adding more examples still cannot guarantee valid JSON syntax on every reply, and dropping clear rules weakens guidance."
-    opt_p2v7m4r9: "A JSON Schema enforces output shape and types, but cannot teach subtle judgment boundaries on borderline damage claims."
-    opt_x9h3c6t2: "Examples excel at clarifying gray-area judgment, while structured outputs or strict tool use (`strict: true`) lock down the exact JSON shape."
-    opt_f4b8j2z6: "Emphatic prose neither clarifies borderline policy calls nor gives a hard syntax lock on JSON output."
+    opt_w5q8n3k7: "Piling on more examples still cannot guarantee valid JSON syntax on each reply, and dropping clear written rules weakens triage guidance."
+    opt_p2v7m4r9: "A strict JSON Schema guarantees valid JSON and allowed enum strings, but cannot teach subtle judgment boundaries on borderline mechanic notes."
+    opt_x9h3c6t2: "Targeted borderline examples clarify gray-area repair calls, while structured outputs or strict tool use (`strict: true`) lock down exact JSON syntax."
+    opt_f4b8j2z6: "A prose formatting checklist neither resolves ambiguous repair boundaries nor provides a hard syntax lock on JSON output."
   explanation_summary: >
-    Match the tool to the failure: use targeted few-shot examples for tricky judgment calls and
-    use structured outputs, strict tool use (`strict: true`), or code checks for hard format and
-    policy guarantees.
+    Match each failure to the right layer: use targeted few-shot examples for gray-area
+    judgment and use structured outputs, strict tool use (`strict: true`), or program code for
+    hard format and policy guarantees.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/multishot-prompting"

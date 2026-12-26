@@ -1,9 +1,8 @@
 asset_id: asset_d4_t2_l2_retry_diagram
 lesson_id: topic-4-2-lesson-2
-widget_kind: architecture_diagram
-title: "Bounded Validation-Retry & Semantic Feedback Pipeline"
-subtitle: "Separating syntactic JSON Schema checks from semantic invariants with a capped repair loop"
-layout: dag_lr
+widget_kind: scenario_walkthrough
+title: "Sunridge Solar Validation & Safe Fallback Design"
+subtitle: "Designing Sunridge Solar's inspection-billing validation pipeline"
 task_statement_ids:
   - "4.4"
 source_refs:
@@ -13,61 +12,95 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/chain-prompts"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
 tutor_notes: >
-  Trace both green and red paths: valid candidates commit cleanly, syntactic or semantic
-  failures attach exact field-level diagnostics for at most 1–2 targeted retries, and
-  missing source facts or exhausted retries route to human quarantine without corrupting state.
-nodes:
-  - id: extractor_agent
-    label: "Structured Extractor"
-    role: agent
-    detail: "Generates candidate JSON payload from source document using the target extraction schema (non-strict extraction, or strict mode checked for stop_reason and API-unenforced rules)."
-  - id: schema_validator
-    label: "Schema Validator"
-    role: policy
-    detail: "Checks stop_reason before parsing and verifies JSON syntax, required keys, types, enums, nullable contracts, and API-unenforced rules (such as string lengths) on non-strict or interrupted outputs."
-  - id: semantic_checker
-    label: "Semantic Invariant Gate"
-    role: policy
-    detail: "Application code checks cross-field math, date order, and verbatim source quotes."
-  - id: repair_router
-    label: "Bounded Repair Router"
-    role: policy
-    detail: "Checks retry budget (<= 2) and whether failure is retryable vs. missing source data."
-  - id: committed_store
-    label: "Committed Record Store"
-    role: tool
-    detail: "Persists validated records only after both schema and semantic gates pass."
-  - id: review_quarantine
-    label: "Human Review Quarantine"
-    role: human
-    detail: "Receives exhausted or missing-source records with exact diagnostics; prior state untouched."
-edges:
-  - from: extractor_agent
-    to: schema_validator
-    label: "1. Candidate JSON"
-    kind: data
-  - from: schema_validator
-    to: semantic_checker
-    label: "2. Schema valid"
-    kind: allow
-  - from: schema_validator
-    to: repair_router
-    label: "2b. Schema error + JSON path"
-    kind: deny
-  - from: semantic_checker
-    to: committed_store
-    label: "3. All invariants pass"
-    kind: allow
-  - from: semantic_checker
-    to: repair_router
-    label: "3b. Math/quote mismatch"
-    kind: deny
-  - from: repair_router
-    to: extractor_agent
-    label: "4a. Retry <= cap w/ diagnostic feedback"
-    kind: data
-  - from: repair_router
-    to: review_quarantine
-    label: "4b. Budget exhausted or source absent"
-    kind: escalate
+  Guide the learner through two Sunridge Solar decisions: Decision 1 (Step 1) pairs
+  stop_reason and schema checks with code-level checks over section_id, verbatim_quote,
+  stated_total, calculated_total, and conflict_detected; Decision 2 (Step 3) caps retries
+  at 1–2, holds candidates before commit, leaves prior saved records untouched, and
+  routes exhausted failures with exact error notes to human quarantine.
+stages:
+  - stage_id: stage_1_two_layer_design
+    title: "Decision 1 · Catching Bad Quotes & Totals Before Saving"
+    prompt_markdown: >
+      Sunridge Solar extracts commercial rooftop-inspection billing approvals using strict
+      JSON Schema. Every reply parses cleanly, yet auditors find two defects in saved rows:
+      extracted coverage notes cite clauses that do not appear in the named appendix, and
+      labor items do not match the printed approval figure. Which extraction and validation
+      redesign fixes both gaps before data saves?
+    context_note: "Stop unsupported quotes and mismatched totals before they enter live billing tables."
+    choices:
+      - choice_id: ch_schema_prompt_only
+        label: "Keep the current approval fields, add stricter regex patterns and `minLength` limits on `verbatim_quote` and `stated_total`, and remind Claude in prose to check sums"
+        summary: "Rely on tighter schema string rules plus a prompt instruction without custom code checks."
+        consequence_markdown: >
+          Stopping once `JSON.parse` and schema checks pass is a common trap. Strict JSON
+          Schema enforces keys, types, and choices—not whether a quote appears word-for-word
+          in the appendix or whether figures add up. Prose reminders stay unreliable, so
+          unsupported clauses and wrong totals still commit to live tables.
+        tradeoff_note: "Schema shape constraints and prose reminders cannot enforce source proof or cross-field arithmetic."
+        risk_level: high
+        next_stage_id: stage_2_bounded_fallback
+      - choice_id: ch_two_layer_proof_and_totals
+        label: "Extend the schema with source-location, exact-quote, dual-total, and conflict fields, then inspect `stop_reason` and verify those rules in code"
+        summary: "Pair source-quote and total fields in the schema with code checks before saving."
+        consequence_markdown: >
+          Checking `stop_reason` and the schema catches cut-off or malformed replies first
+          (including length limits the API leaves unchecked). Your code then confirms each
+          `verbatim_quote` word-for-word inside `section_id`, compares `stated_total` against
+          `calculated_total`, and checks `conflict_detected` before saving any row.
+        tradeoff_note: "Two-layer validation pairs schema structure with code checks over explicit quote and dual-total fields."
+        risk_level: low
+        next_stage_id: stage_2_bounded_fallback
+      - choice_id: ch_save_then_nightly_audit
+        label: "Save each schema-valid approval row right away with `pending_audit`, then run a nightly script comparing `verbatim_quote` and `stated_total` against the PDF"
+        summary: "Save records as soon as schema checks pass and reconcile quote or total mismatches overnight."
+        consequence_markdown: >
+          Persisting records as soon as the schema passes lets unsupported clauses and broken
+          labor totals sit in live billing tables all day. Downstream payout runs act on
+          corrupted rows hours before the nightly audit detects the mismatch.
+        tradeoff_note: "Post-commit audits detect bad data only after corrupted rows have entered production."
+        risk_level: medium
+        next_stage_id: stage_2_bounded_fallback
+
+  - stage_id: stage_2_bounded_fallback
+    title: "Decision 2 · Exiting When Bounded Retries Run Out"
+    prompt_markdown: >
+      Sunridge Solar deploys both validation layers plus targeted repair retries. A
+      heavily garbled inspection amendment for an active customer warranty still fails
+      validation after two repair calls. How should the pipeline finish handling this
+      amendment?
+    context_note: "An older, verified warranty record is already saved in production."
+    choices:
+      - choice_id: ch_unbounded_retry_loop
+        label: "Keep retrying the amendment with updated field error notes on every turn until both the schema check and code checks pass"
+        summary: "Continue sending repair calls with updated error notes until validation passes."
+        consequence_markdown: >
+          Running an endless `while` loop until validation passes is a classic pipeline bug.
+          On a garbled amendment that cannot reconcile cleanly, unbounded retries stall the
+          worker queue and rack up runaway delays and wasted model calls without converging.
+        tradeoff_note: "Unbounded retry loops stall pipelines and burn capacity on unrecoverable inputs."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: ch_overwrite_partial_fields
+        label: "Write the schema-valid fields onto the live warranty record now, and open a review ticket covering the remaining failing fields"
+        summary: "Save the schema-valid subset onto the live row and flag the failing fields for review."
+        consequence_markdown: >
+          Overwriting a previously committed record with half-valid retry output mixes older
+          verified values with unverified fields. Live warranty lookups return inconsistent
+          coverage terms before a human reviewer ever inspects the ticket.
+        tradeoff_note: "Partial writes over live records corrupt already-committed state."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: ch_cap_quarantine_preserve
+        label: "Stop at the two-retry cap, leave the saved warranty row untouched, and route the staged draft and error notes to quarantine"
+        summary: "Enforce the retry cap, preserve prior saved state, and escalate the draft with error notes."
+        consequence_markdown: >
+          Holding candidates in memory until both checks pass keeps the live warranty record
+          completely intact. Stopping at the 1–2 retry cap avoids runaway loops while handing
+          human reviewers the draft and exact field error notes for safe resolution.
+        tradeoff_note: "Capping retries at 1–2 with held drafts and quarantine protects both latency and saved data."
+        risk_level: low
+        next_stage_id: null

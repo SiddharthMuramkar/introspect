@@ -1,9 +1,8 @@
 asset_id: asset_d4_t3_l1_batches_diagram
 lesson_id: topic-4-3-lesson-1
-widget_kind: architecture_diagram
-title: "Message Batches API Pipeline: Pilot, custom_id & Selective Recovery"
-subtitle: "Asynchronous 24-hour bulk processing with safe result partitioning and partial resubmission"
-layout: dag_lr
+widget_kind: scenario_walkthrough
+title: "Cedarbrook Labs Batch Pipeline Decisions"
+subtitle: "Joining unordered JSONL outputs by custom_id and sizing trials and cadence for a 36-hour SLA"
 task_statement_ids:
   - "4.5"
 source_refs:
@@ -14,56 +13,92 @@ source_refs:
     ref_value: "platform/structured-outputs"
     scope_constraint: standard
 tutor_notes: >
-  Walk through each stage: synchronous small-sample pilot validation first, deterministic
-  custom_id assignment for unordered JSONL reconciliation, 24h async batch execution, and
-  partitioning succeeded vs. errored/expired rows so only failed custom_ids are resubmitted.
-nodes:
-  - id: sync_pilot
-    label: "Sync Pilot Sample"
-    role: policy
-    detail: "Validates prompt rubric, schema, and token limits on ~50 rows before bulk dispatch."
-  - id: batch_builder
-    label: "Batch Request Builder"
-    role: tool
-    detail: "Assigns a unique, repeatable custom_id per source record (e.g., doc_004821)."
-  - id: batches_api
-    label: "Message Batches API"
-    role: tool
-    detail: "Processes independent requests asynchronously in up to a 24-hour processing window (no guaranteed latency SLA; unfinished requests expire at 24 hours)."
-  - id: result_partitioner
-    label: "JSONL Result Partitioner"
-    role: tool
-    detail: "Correlates unordered outputs via custom_id and splits succeeded vs. errored/expired."
-  - id: persisted_store
-    label: "Persisted Results Store"
-    role: tool
-    detail: "Commits all succeeded rows idempotently keyed by custom_id."
-  - id: failed_resubmitter
-    label: "Selective Resubmission Queue"
-    role: policy
-    detail: "Fixes root causes (e.g., oversized prompt) and resubmits ONLY failed/expired custom_ids."
-edges:
-  - from: sync_pilot
-    to: batch_builder
-    label: "1. Rubric & schema verified"
-    kind: data
-  - from: batch_builder
-    to: batches_api
-    label: "2. Submit requests w/ custom_id"
-    kind: data
-  - from: batches_api
-    to: result_partitioner
-    label: "3. Unordered JSONL results (<=24h)"
-    kind: data
-  - from: result_partitioner
-    to: persisted_store
-    label: "4a. result.type === succeeded"
-    kind: data
-  - from: result_partitioner
-    to: failed_resubmitter
-    label: "4b. errored / expired rows"
-    kind: data
-  - from: failed_resubmitter
-    to: batches_api
-    label: "5. Targeted follow-up batch"
-    kind: data
+  Guide the learner through two Cedarbrook Labs batch pipeline decisions: Decision 1
+  (Step 2) correlates 14,200 unordered JSONL results via unique repeatable custom_id
+  keys instead of positional line pairing or prose title matching; Decision 2 (Step 4)
+  chooses a small synchronous pilot trial plus an 8-hour submission cadence to stay
+  safely inside a 36-hour partner SLA with recovery headroom.
+stages:
+  - stage_id: stage_1_custom_id_join
+    title: "Decision 1 · Joining Unordered Batch Results"
+    prompt_markdown: >
+      Cedarbrook Labs submits 14,200 pathology research abstracts to the Message Batches API
+      for structured topic tagging. The batch completes in two hours and returns a JSONL
+      result file that needs to be merged back into the research catalog table. How should
+      the ingestion script match each output to its source abstract?
+    context_note: "Goal: reconnect all 14,200 structured outputs accurately and retain downloadable records."
+    choices:
+      - choice_id: ch_positional_zip
+        label: "Read the returned JSONL file sequentially and pair output line N directly with row N of the sorted abstract query"
+        summary: "Join each JSONL result line to the original research catalog row using matching line positions."
+        consequence_markdown: >
+          Because Message Batches runs requests in parallel across workers, JSONL lines return
+          in arbitrary order. Output line 1 holds abstract 4,912 instead of abstract 1,
+          silently scrambling clinical topics across thousands of catalog entries without
+          raising an import error.
+        tradeoff_note: "Positional line matching silently misaligns records because batch output order never guarantees input order."
+        risk_level: high
+        next_stage_id: stage_2_schedule_and_pilot
+      - choice_id: ch_custom_id_key
+        label: "Attach a unique repeatable custom_id such as abs_014200 to each request and join JSONL outputs back by custom_id"
+        summary: "Assign each abstract a unique custom_id before submission and key database writes on that identifier."
+        consequence_markdown: >
+          Every JSONL result object carries its exact custom_id envelope regardless of output
+          order, letting the loader write all 14,200 structured tags cleanly onto the right
+          catalog rows. The team also archives the result file well within the 29-day download
+          window after batch creation.
+        tradeoff_note: "Unique custom_id keys (1 to 64 letters, numbers, hyphens, or underscores) make unordered JSONL correlation exact."
+        risk_level: low
+        next_stage_id: stage_2_schedule_and_pilot
+      - choice_id: ch_prose_echo_parse
+        label: "Instruct Claude to copy each abstract's title into a JSON field and match outputs back by comparing title strings"
+        summary: "Have the model repeat each abstract's title in its reply and join records by matching the returned string."
+        consequence_markdown: >
+          Minor punctuation edits, spacing differences, or shared titles across abstracts leave
+          dozens of unmatched or colliding rows during import, forcing slow manual cleanup even
+          though the API already echoes an exact envelope identifier.
+        tradeoff_note: "Asking the model to repeat titles adds avoidable errors when custom_id travels unchanged at the API envelope level."
+        risk_level: medium
+        next_stage_id: stage_2_schedule_and_pilot
+
+  - stage_id: stage_2_schedule_and_pilot
+    title: "Decision 2 · Sizing Your Trial and Batch Schedule"
+    prompt_markdown: >
+      Next, Cedarbrook Labs plans a recurring batch pipeline extracting structured trial
+      outcomes from 22,000 new journal summaries using a brand-new rubric and JSON Schema.
+      Downstream partners require every summary processed within a 36-hour SLA. Which rollout
+      plan protects both extraction quality and the deadline?
+    context_note: "Budget around the 24-hour maximum batch window before committing to a recurring cadence."
+    choices:
+      - choice_id: ch_skip_pilot_12h
+        label: "Start recurring 12-hour batches right away with strict JSON Schema enabled, then refine edge cases on the second cycle"
+        summary: "Begin scheduled 12-hour batch runs immediately using strict JSON Schema validation on day one."
+        consequence_markdown: >
+          Two issues hit at once: an untested schema edge case misclassifies thousands of
+          abstracts across a full batch, and a 12-hour collection interval plus up to 24 hours
+          of processing reaches 36 hours with zero margin left for ingestion or selective
+          retries.
+        tradeoff_note: "Launching untested batches wastes hours and money on schema defects, and 12h + 24h = 36h leaves no recovery buffer."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: ch_large_batch_pilot_12h
+        label: "Run a 2,000-summary asynchronous batch as an initial trial, then switch to recurring batches submitted every 12 hours"
+        summary: "Validate the prompt with a 2,000-row asynchronous batch before moving to a 12-hour submission schedule."
+        consequence_markdown: >
+          Waiting hours for a 2,000-row asynchronous trial slows iteration on tight max_tokens
+          caps and rubric bugs, and the 12-hour submission cadence still leaves zero headroom
+          whenever a batch approaches the 24-hour processing limit.
+        tradeoff_note: "Oversized asynchronous trials delay prompt fixes, and a 12-hour interval fills the entire 36-hour window with no retry margin."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: ch_sync_pilot_8h
+        label: "Test 40 diverse summaries synchronously on the Messages API first, then run recurring batches submitted every 8 hours"
+        summary: "Validate the rubric and schema on 40 synchronous rows before starting an 8-hour batch submission cadence."
+        consequence_markdown: >
+          The 40-row synchronous trial catches a tight max_tokens cap and two tricky schema
+          fields in under five minutes. Submitting batches every 8 hours caps worst-case
+          turnaround at 32 hours (8h + 24h), preserving 4 hours of headroom for ingestion and
+          selective retries.
+        tradeoff_note: "A small synchronous pilot validates prompts in minutes, and keeping collection time below (SLA minus 24 hours) protects recovery margin."
+        risk_level: low
+        next_stage_id: null

@@ -62,17 +62,15 @@ teaching_beats:
     learner:
       title: "Show Claude the gray areas"
       explain: |
-        Written rules handle obvious cases well, yet close calls stay ambiguous. Showing Claude a handful of worked input-and-output pairs—called **few-shot examples**—demonstrates exactly where to draw the line.
+        Written rules handle clear-cut cases well, yet close calls stay open to more than one reading. Showing Claude a handful of worked input-and-output pairs—called **few-shot examples**—demonstrates exactly where your boundary sits and what the output format looks like.
 
-        Pick three to five realistic borderline examples that match the tricky cases failing in practice. For an airline refund desk, skip twenty obvious full-refund requests and show the gray areas instead: a weather delay versus an airline cancellation, or a booking split between a voucher and a credit card.
-
-        The common mistake is adding twenty obvious easy examples. They crowd your prompt without ever teaching Claude how to judge a close call.
-      try_it: "Read Decision 1 below, pick the example set that fixes Verve Insurance's mixed-cause water claims, and click Choose."
-      opener: "Verve Insurance already has clear written rules, yet mixed-cause water claims keep drifting. Pick your example set in Decision 1 — which claims does Claude find hard?"
+        Aim for three to five realistic borderline examples drawn from the tricky cases failing in practice. For an airline refund desk, pick gray-area bookings instead of routine full refunds: a weather delay versus an airline cancellation, or a fare split between a voucher and a credit card. Each example resolves a real ambiguity without crowding the prompt.
+      try_it: "Read Decision 1 below, pick the strongest prompt update for Verve Insurance, click Choose, and stop before Decision 2."
+      opener: "Verve Insurance already has clear written definitions, yet mixed water-damage claims still split across runs. Look at Decision 1 — how do the three prompt updates compare?"
       starters:
-        - "How many examples should I include?"
-        - "How do I pick good edge cases?"
-        - "Can Claude help review my examples?"
+        - "How do I find borderline cases in my logs?"
+        - "What if two gray-area rules seem to conflict?"
+        - "Can Claude help review my draft examples?"
 
   - beat_id: beat_2_abstention_examples
     title: "Modeling Abstention & Non-Finding Outputs"
@@ -88,17 +86,15 @@ teaching_beats:
     learner:
       title: "Show Claude when to say nothing"
       explain: |
-        If every worked example in your prompt flags a problem, Claude learns that it should always find one. Hand it a clean file or an incomplete form, and it will invent a finding just to match your pattern.
+        Examples teach the output pattern Claude expects to produce. When every demonstration in your prompt flags a problem, Claude picks up that bias and invents findings on clean files or incomplete forms just to stay consistent with your pattern.
 
-        Add at least one **abstention example**—a realistic case whose right answer is an empty list or "not enough information." For a hotel complaint sorter, include a polite receipt request that outputs zero complaints alongside an incomplete report that outputs `insufficient_evidence`.
-
-        The common mistake is showing only positive defect examples and trusting a prose reminder to prevent false alerts. Skewed examples quietly overpower prose rules.
-      try_it: "Read the security-triage check below and pick the example fix that stops Claude from flagging benign test keys."
-      opener: "Every example in this security prompt catches a real leaked key. Try the quick check in this step — what happens when Claude inspects dummy keys in a clean repo?"
+        Balance your set with at least one **abstention example**—a realistic case whose right answer is to hold back. For a hotel complaint sorter, pair real complaint examples with a polite receipt request that outputs an empty array (list) and an incomplete report that outputs `insufficient_evidence`. That way Claude sees both when to flag an issue and when to report nothing.
+      try_it: "Read the kitchen-inspection check below and pick the change that stops false alerts on clean reports."
+      opener: "A kitchen-inspection prompt keeps flagging clean sites even though the written rules allow an empty array. Try the quick check below — why do clean reports keep getting flagged?"
       starters:
-        - "How does Claude learn from an example?"
-        - "What should an empty output look like?"
-        - "Why didn't prose instructions stop the bias?"
+        - "How many non-finding examples should I include?"
+        - "When should I use an empty array vs. insufficient_evidence?"
+        - "How do I spot over-flagging bias in production logs?"
 
   - beat_id: beat_3_xml_example_structure
     title: "Structuring Few-Shot Blocks with XML Tags"
@@ -114,13 +110,11 @@ teaching_beats:
     learner:
       title: "Separate examples and use fake IDs"
       explain: |
-        When worked examples sit in plain text right beside a real customer message, Claude can blur them together—or copy a number from an example straight into a live answer.
+        When worked examples sit in plain text right beside a real customer message, Claude can blur the boundary—or borrow a realistic number from an example when a live field is blank.
 
-        Nest demonstrations inside **XML tags** like `<examples><example><input>...</input><output>...</output></example></examples>`, and place the live case in its own tag like `<order_input>`. Inside examples, use unmistakable fake placeholders such as `EXAMPLE-ORDER-001`, and show `null` when a field is missing.
-
-        The common mistake is pasting real past customer records into examples. When a live booking omits its reference number, Claude can accidentally copy the realistic example ID instead of outputting `null`.
-      try_it: "Continue the walkthrough below to Decision 2 and pick how to handle incomplete claims, then complete Decision 3 to stop example policy numbers from leaking."
-      opener: "Work through Decision 2 (incomplete claims) and Decision 3 (leaking example policy numbers) in this step. Once you reach Decision 3, what two changes stop example values from bleeding into live reports?"
+        Wrap each demonstration in nested **XML tags** such as `<examples><example><input>...</input><output>...</output></example></examples>`, and place the live case in its own tag like `<order_input>`. Inside every example, use unmistakable fake placeholders like `EXAMPLE-ORDER-001` instead of real-looking IDs, and show `null` (an explicit missing value) when a field is absent so Claude reports gaps cleanly.
+      try_it: "Continue the walkthrough below to Decision 2 and choose how Verve Insurance should update its prompt."
+      opener: "Verve Insurance's triage prompt is copying sample policy numbers into live reports. Look at Decision 2 — what tradeoff does each prompt fix make?"
       starters:
         - "Why would an example value leak into a reply?"
         - "What makes a placeholder clearly fake?"
@@ -140,14 +134,12 @@ teaching_beats:
     learner:
       title: "Use examples for judgment, not hard locks"
       explain: |
-        Examples shine when teaching tone, consistent labels, and gray-area judgment—such as deciding whether a damaged parcel qualifies for instant replacement or needs a manual check first.
+        Examples work best for tone, consistent labels, and gray-area judgment—such as deciding whether a damaged parcel qualifies for instant replacement or needs a manual check first.
 
-        They are not a hard lock. When your app will crash on a missing comma, an extra key, or a wrong field type, enforce the exact JSON shape with **structured outputs** or strict tool use (`strict: true`). And when a policy rule must never be bypassed, enforce it in your own program code.
-
-        The common mistake is piling on more examples whenever JSON breaks or a safety rule fails. Examples guide judgment; strict schemas and code enforce hard guarantees.
-      try_it: "Read the quick check below and pick the combination that fixes both judgment drift and broken JSON."
-      opener: "Examples help so much that teams try to solve every bug with them. Try the quick check in this step — where do examples stop being enough?"
+        They are guidance, not a hard lock. When your app breaks on a missing comma, an extra key, or a wrong field type, lock the exact JSON shape with **structured outputs** or strict tool use (`strict: true`), which forces replies to match your schema. And when a policy rule must never be bypassed, enforce it in your own program code every time. Match each failure to the layer built to hold it.
+      try_it: "Read the fleet-routing check below and choose how to resolve both issues in the pipeline."
+      opener: "Examples fix many prompt bugs, so teams reach for them everywhere. In the fleet check below, two defects show up together — how should you split the fix?"
       starters:
-        - "When are examples better than a schema?"
-        - "What do structured outputs guarantee?"
-        - "What rules belong in program code?"
+        - "Can I use few-shot examples and structured outputs together?"
+        - "Does a strict schema stop Claude from picking the wrong label?"
+        - "Which policy rules belong in program code instead of prompts?"

@@ -1,9 +1,10 @@
 asset_id: asset_d4_t3_l1_batches_check
 lesson_id: topic-4-3-lesson-1
 widget_kind: concept_check
-title: "Quick check: Message Batches SLA Fit & Partial Failure Recovery"
+title: "Quick Check: Selective Partial-Failure Recovery"
 check_id: chk_d4_t3_l1_batches
 check_kind: single_choice
+covers_beat_id: beat_3_partial_failure_resubmission
 task_statement_ids:
   - "4.5"
 source_refs:
@@ -11,41 +12,34 @@ source_refs:
     ref_value: "platform/batch-processing"
     scope_constraint: standard
 tutor_notes: >
-  Verify that the learner understands both the 24-hour asynchronous processing window and
-  selective resubmission of failed custom_id rows.
+  Verify that the learner persists succeeded rows by custom_id, fixes the root cause
+  behind invalid oversized inputs, and submits a targeted follow-up batch containing
+  only the failed and expired custom_ids.
 prompt_markdown: >
-  An overnight compliance sweep submits 12,000 policy documents through the Message Batches
-  API. When the batch completes, 11,840 rows return `succeeded` and 160 rows return `errored`
-  or `expired`. What is the recommended recovery pattern?
+  Brightleaf Energy runs an overnight Message Batch over 9,400 commercial building meter
+  reports. The returned JSONL file shows 9,215 `succeeded`, 140 `errored` from oversized
+  input payloads, and 45 `expired`. Which recovery workflow should the team run next?
 options:
-  - option_id: opt_7zzwjgph
-    label: "Persist all 11,840 `succeeded` rows keyed by `custom_id`, diagnose the 160 failed rows, and submit a follow-up batch containing only those 160 `custom_id`s"
   - option_id: opt_ymkcqxyf
-    label: "Discard the partial results and resubmit all 12,000 documents as a fresh batch so output line ordering matches input order"
+    label: "Discard the partial file, split the 140 oversized payloads, and resubmit a fresh batch of 9,400 reports with new `custom_id` values."
+  - option_id: opt_7zzwjgph
+    label: "Save the 9,215 `succeeded` rows by `custom_id`, split the 140 oversized reports, and submit a follow-up batch for those 185 failed IDs."
   - option_id: opt_g4syzcd2
-    label: "Match the first 11,840 input documents positionally to the succeeded JSONL lines and drop the trailing 160 inputs"
+    label: "Save the 9,215 `succeeded` rows by line position, split the 140 `errored` reports, and send a follow-up batch for those 185 failed rows."
   - option_id: opt_zjb9xg8j
-    label: "Enable `atomic_rollback: true` on the batch request so the API automatically retries errored items synchronously"
+    label: "Store the 9,215 `succeeded` rows by `custom_id`, keep the prompt payloads as written, and submit a follow-up batch for the 185 failed IDs."
 server_only:
   correct_option_ids:
     - opt_7zzwjgph
   per_option_rationales:
-    opt_7zzwjgph: >
-      Batch results are correlated by caller-assigned custom_id; persisting succeeded rows
-      immediately and resubmitting only the 160 failed or expired custom_ids after inspecting
-      error causes minimizes redundant work and prevents data corruption.
-    opt_ymkcqxyf: >
-      Resubmitting all 12,000 rows wastes processing on 11,840 already-valid outputs, and
-      Message Batches JSONL outputs are not guaranteed to match submission order anyway.
-    opt_g4syzcd2: >
-      Positional zipping silently misaligns records because batch responses can arrive out of
-      order; correlation must always use custom_id.
-    opt_zjb9xg8j: >
-      There is no `atomic_rollback` flag in the Message Batches API; partial failure handling
-      is the caller's responsibility using per-row result statuses and custom_id tracking.
+    opt_ymkcqxyf: "Discarding 9,215 completed outputs and re-running 9,400 reports wastes hours and pays twice for work that already succeeded."
+    opt_7zzwjgph: "Saving succeeded rows immediately by custom_id, splitting the 140 oversized inputs to fix the invalid_request_error cause, and batching the 185 failed or expired IDs recovers everything cleanly without redoing completed work."
+    opt_g4syzcd2: "Batch JSONL lines can arrive in any order, so saving the 9,215 succeeded rows by line position silently attaches outputs to the wrong buildings even if you retry the failed subset."
+    opt_zjb9xg8j: "Resubmitting the 140 oversized reports as written triggers the exact same invalid input errors again; fix the root cause before retrying failed custom_ids."
   explanation_summary: >
-    Correlate Message Batches JSONL outputs strictly via custom_id, persist succeeded items,
-    and resubmit only the diagnosed subset of errored or expired rows.
+    Persist succeeded Message Batches rows right away keyed by custom_id, fix root causes
+    behind invalid inputs, and submit a small follow-up batch for the failed and expired
+    custom_ids.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"

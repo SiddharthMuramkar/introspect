@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l3_quiz_2
 lesson_id: topic-4-2-lesson-3
 widget_kind: concept_check
-title: "Quiz 2: Why Wrong Math Passes Schema Validation"
+title: "Quiz 2: Handling a Contradictory Source Document"
 check_id: chk_d4_t2_l3_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_semantic_vs_syntactic_faults
@@ -15,37 +15,46 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/chain-prompts"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
 tutor_notes: >
-  Reinforce the distinction between schema faults (shape/types) and meaning faults (cross-field
-  line-item totals) using Helios Freight manifest mfst_7419.
+  Reinforce the third failure mode—a self-contradictory source document—where code must stop
+  retrying, preserve saved records, and route both cited quotes to human review, and reinforce
+  that the API has no built-in verify_consistency setting.
 prompt_markdown: >-
-  On Helios Freight manifest `mfst_7419`, Claude returns JSON that passes every type and
-  required-field rule in `extract_shipment_manifest`, yet the line-item charges sum to
-  $17,950 while `declared_total_usd` says $18,450. Why didn't the JSON Schema block it?
+  Riverbend Permit Office extracts building inspection verdicts with a strict JSON Schema.
+  On one permit file, page 1 reads `"Electrical sign-off: PASSED"` while page 3 reads
+  `"Electrical sign-off: FAILED — exposed panel wiring."` After Claude returns valid JSON,
+  your post-schema check flags the conflict. What should your pipeline do?
 options:
-  - option_id: opt_r5t9m3v7
-    label: "Using an array for `line_items` disables numeric validation rules across the rest of the schema."
-  - option_id: opt_n8q2k6w4
-    label: "The schema omitted `port_of_entry` from `required`, which skipped total reconciliation checks."
   - option_id: opt_b3p7x4c9
-    label: "JSON Schema checks keys and types only; catching a $500 line-item gap needs a post-schema check in your own code."
+    label: "Stop retrying on this conflicting permit, leaving saved records intact while routing both cited quotes to human review."
+  - option_id: opt_r5t9m3v7
+    label: "Set `verify_consistency: true` inside `output_config.format`, letting the API reconcile conflicting permit pages on its own."
+  - option_id: opt_n8q2k6w4
+    label: "Run three additional repair retries with the permit text, asking Claude to choose one verdict until checks clear."
   - option_id: opt_j6h2z8d5
-    label: "Anthropic's `input_schema` validates text fields and enums only, leaving numeric amounts unchecked."
+    label: "Keep the page 1 passed verdict in application code, clear the conflict flag, and commit the permit record immediately."
 server_only:
   correct_option_ids:
     - opt_b3p7x4c9
   per_option_rationales:
-    opt_r5t9m3v7: "Arrays do not disable number type checks; JSON Schema simply cannot enforce cross-field sums."
-    opt_n8q2k6w4: "`port_of_entry` was an undeclared field bug in the starter schema and has nothing to do with arithmetic reconciliation."
-    opt_b3p7x4c9: "Both `$17,950` and `$18,450` are valid numbers, so only your own post-schema check in code can catch that the items fail to add up."
-    opt_j6h2z8d5: "JSON Schema validates numeric types as well; it just does not verify cross-field totals."
+    opt_b3p7x4c9: "When the source document contradicts itself, retrying cannot resolve the truth; leave saved records untouched and escalate with both cited quotes."
+    opt_r5t9m3v7: "The Anthropic API has no `verify_consistency` setting—checking whether extracted facts agree belongs in your own post-schema code."
+    opt_n8q2k6w4: "Repeating retries cannot fix contradictory permit pages and only pressures Claude to guess which verdict to trust."
+    opt_j6h2z8d5: "Silently keeping the page 1 pass overrides an explicit electrical failure and commits unsafe inspection records."
   explanation_summary: >
-    A green JSON Schema check proves valid keys and types, not that extracted amounts reconcile.
-    Always verify cross-field billing totals in your own code after schema validation.
+    When a source document contradicts itself, stop retrying, preserve previously saved records,
+    and route the file with its conflicting quotes to human review; the API has no built-in
+    setting to verify factual consistency.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "platform/chain-prompts"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
       scope_constraint: standard
