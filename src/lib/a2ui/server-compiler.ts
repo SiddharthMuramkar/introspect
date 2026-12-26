@@ -1,5 +1,6 @@
 import { RendererState } from '@a2ui/agent';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
+import { cryptoShuffle } from '@/lib/assessments/shuffle';
 import {
   CCAF_CATALOG_ID,
   assertValidUax31Identifier,
@@ -553,7 +554,8 @@ export function compileConceptCheckSurface(params: {
     citationIndices: params.citationIndices,
   };
 
-  const sanitizedOptions = params.options.map((opt) => ({
+  const shuffledOptions = cryptoShuffle(params.options);
+  const sanitizedOptions = shuffledOptions.map((opt) => ({
     id: opt.id,
     label: opt.label,
   }));
@@ -994,19 +996,23 @@ export function compileScenarioWalkthroughSurface(params: {
   serverSecrets: ScenarioWalkthroughServerSecrets;
 } {
   const normalizedStages = normalizeScenarioStages(params.stages);
+  const shuffledStages: NormalizedScenarioStage[] = normalizedStages.map((stage) => ({
+    ...stage,
+    choices: cryptoShuffle(stage.choices),
+  }));
 
   const scenarioId = params.scenarioId?.trim() || 'scenario_1';
   const surfaceId = makeStageSurfaceId(params.surfaceId || `scenario_${scenarioId}`);
   const title = params.title.trim();
 
-  const firstStage = normalizedStages[0];
+  const firstStage = shuffledStages[0];
   const state: Record<string, unknown> = {
     scenarioId,
     title,
     ...(params.sessionId ? { sessionId: params.sessionId } : {}),
-    stageCount: normalizedStages.length,
+    stageCount: shuffledStages.length,
     activeStageNumber: 1,
-    remainingStageRange: computeRemainingStageRange(normalizedStages, firstStage.stageId),
+    remainingStageRange: computeRemainingStageRange(shuffledStages, firstStage.stageId),
     currentStage: projectPublicScenarioStage(firstStage),
     currentStageId: firstStage.stageId,
     selectedChoiceId: null,
@@ -1048,7 +1054,7 @@ export function compileScenarioWalkthroughSurface(params: {
     title,
     state,
     createSurfaceMessage,
-    serverSecrets: { stages: normalizedStages },
+    serverSecrets: { stages: shuffledStages },
   };
 }
 
