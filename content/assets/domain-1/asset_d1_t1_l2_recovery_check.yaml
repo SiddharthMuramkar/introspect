@@ -17,41 +17,42 @@ source_refs:
     ref_value: "platform/handling-stop-reasons"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner understands that returning is_error: true inside a matched tool_result
-  block preserves loop state and enables model-driven recovery on a fresh flight-search case.
-prompt_markdown: >
-  Midway through a trip-planning loop, Claude calls `search_flights` with city code `"PAR"`,
-  and the airline API returns an HTTP 400 error requesting a specific airport code such as
-  `"CDG"` or `"ORY"`. What should your loop send next?
+  Verify the learner sees that both parts matter: is_error: true marks the failure, and the
+  specific message lets Claude repair its arguments. Crashing the loop or starting a new
+  session would throw away earlier work over an error Claude can fix.
+prompt_markdown: >-
+  Midway through a trip-planning loop, Claude calls `search_flights` with the city code
+  `"PAR"`. The airline service rejects it with the message "use an airport code such as CDG or
+  ORY". What should your loop send next?
 options:
   - option_id: opt_g3qx6byx
-    label: "Drop the failed `tool_use` message from history, then resend the traveler's original prompt to Claude"
+    label: "The traveler's original question again, with the failed `tool_use` turn removed from the history"
   - option_id: opt_6zxmbnr9
-    label: "Return a matched `tool_result` with `is_error: false` and `{}`, letting the loop move past the 400 error"
+    label: "A `tool_result` with the matching ID, an empty flight list and `is_error: false`, so the loop keeps going"
   - option_id: opt_xzym3nj8
-    label: "Return a matched `tool_result` with `is_error: true` and the airport code error so Claude can retry"
+    label: "A `tool_result` with the matching ID, the airline's message and `is_error: true`"
   - option_id: opt_bjdw7wk9
-    label: "Stop the loop on HTTP 400, dropping earlier `tool_result` outputs and starting a new session"
+    label: "A `tool_result` with the matching ID, the words \"search failed\" and `is_error: true`"
 server_only:
   correct_option_ids:
     - opt_xzym3nj8
   per_option_rationales:
     opt_g3qx6byx: >
-      Erasing the failed turn strips away the error details, making Claude likely to send the
-      same `"PAR"` city code again instead of switching to `"CDG"` or `"ORY"`.
+      Erasing the failed turn also erases the reason it failed, so Claude is likely to
+      send `"PAR"` again.
     opt_6zxmbnr9: >
-      Masking an HTTP 400 validation error as `{}` with `is_error: false` tricks Claude into
-      reporting that no flights exist when the search actually failed.
+      This tells Claude the search worked and found no flights. It may then tell the
+      traveler that nothing flies to Paris.
     opt_xzym3nj8: >
-      Returning a matched `tool_result` with `is_error: true` and the specific airport code
-      requirement preserves earlier turns and lets Claude retry with `"CDG"` or `"ORY"`.
+      The matching `tool_use_id` keeps the history valid, and the airline's own message
+      tells Claude what to change, so it can retry with `"CDG"` or `"ORY"`.
     opt_bjdw7wk9: >
-      Stopping the entire loop and discarding earlier tool outputs wastes prior trip-planning
-      work on a validation error Claude can easily fix on the next turn.
+      The flag is right, but "search failed" leaves out the one thing Claude needs: which
+      kind of code the airline accepts. It would have to guess.
   explanation_summary: >
-    When a tool call fails inside a loop, keep the conversation intact and return a matched
-    `tool_result` with `is_error: true` and clear failure details instead of crashing,
-    erasing the failed turn, or disguising the error as `{}` with `is_error: false`.
+    When a tool call fails, keep the conversation intact and return a `tool_result` with the
+    matching ID, `is_error: true` and the details Claude needs to fix the call. Don't crash
+    the loop, erase the failed turn, or disguise the failure as an empty result.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handle-tool-calls"

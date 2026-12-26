@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l3_ex4_check
 lesson_id: topic-1-2-lesson-3
 widget_kind: concept_check
-title: "Quick check: Preserving Provenance Across Subagent Boundaries"
+title: "Quick check: A Checker That Can't Confirm Anything"
 check_id: chk_d1_t2_l3_ex4_provenance
 check_kind: single_choice
 task_statement_ids:
@@ -16,44 +16,43 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Check that the learner spots why downstream verification subagents lose citations unless
-  structured provenance records are passed explicitly across the isolated context boundary
-  by the coordinator.
-prompt_markdown: >
-  In Harborline Shipping's port-compliance workflow, `port_researcher` extracts berth and
-  customs citations for Rotterdam and Busan, and the coordinator then invokes `audit_checker`
-  to verify the draft routing memo. However, `audit_checker` flags every requirement as
-  unverified because it sees no rule IDs, source URLs, or effective dates. Which change
-  fixes this cleanly?
+  structured provenance records are passed explicitly across the isolated context boundary by
+  the coordinator.
+prompt_markdown: >-
+  At Harborline Shipping, `port_researcher` finds berth and customs rules for Rotterdam and
+  Busan and reports back in a few clear paragraphs. The coordinator puts those paragraphs in a
+  brief for `audit_checker`. It marks every rule as unconfirmed, because it sees no rule
+  numbers, links or dates. Which change fixes this?
 options:
   - option_id: opt_g7kvt9n2
-    label: "Give audit_checker web scraping tools so it can fetch both port authority sites again, rebuilding citations directly"
+    label: "Give `audit_checker` web tools, so it can look up both ports and find a source for each rule"
   - option_id: opt_r5xdq7yq
-    label: "Grant port_researcher the Task tool so it invokes audit_checker directly, bypassing the coordinator handoff"
+    label: "Give `port_researcher` the `Task` tool, so it can start `audit_checker` and hand over directly"
   - option_id: opt_972k46jh
-    label: "Return claims with rule IDs, dated URLs, and excerpts from port_researcher to pass in audit_checker's prompt"
+    label: "Have `port_researcher` return each rule with its number, link and date, and pass those on"
   - option_id: opt_2wngp55h
-    label: "Configure audit_checker to inspect the coordinator's prior chat history, pulling out port links gathered earlier"
+    label: "Tell `audit_checker` in its brief to read the coordinator's earlier messages for the links"
 server_only:
   correct_option_ids:
     - opt_972k46jh
   per_option_rationales:
     opt_g7kvt9n2: >
-      Re-fetching the port sites inside verification repeats research work, adds latency, and
-      risks inspecting different page versions than port_researcher actually read.
+      This repeats the research and may land on different pages from the ones
+      `port_researcher` read. It would be checking its own sources, not the ones behind
+      the claims.
     opt_r5xdq7yq: >
-      Letting specialist subagents spawn one another breaks hub-and-spoke control and strips
-      the coordinator of visibility over cross-port gaps and synthesis.
+      The new worker would still see just what its brief says. The coordinator would also
+      lose sight of the work.
     opt_972k46jh: >
-      Because each subagent starts in a fresh context window, returning structured claim and
-      source records to the coordinator and forwarding them explicitly in audit_checker's Task
-      prompt keeps provenance intact under coordinator control.
+      The records travel through the coordinator into `audit_checker`'s brief, so each
+      claim arrives with the evidence needed to confirm it.
     opt_2wngp55h: >
-      Subagents run in isolated context windows and do not inherit or read the coordinator's
-      prior conversation turns unless the coordinator passes needed data explicitly.
+      A new subagent can't read the coordinator's earlier messages. The links also never
+      reached the coordinator, because the report was plain prose.
   explanation_summary: >
-    Preserve provenance across isolated subagent boundaries by returning structured claim, URL,
-    and effective-date records to the coordinator and passing them explicitly inside the
-    downstream subagent's Task prompt.
+    Keep provenance intact between agents. Each worker returns its claims with the excerpt,
+    source and date attached, and the coordinator passes those records on in the next
+    worker's brief.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

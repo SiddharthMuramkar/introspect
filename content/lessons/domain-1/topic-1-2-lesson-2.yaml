@@ -57,87 +57,102 @@ teaching_beats:
   - beat_id: beat_1_context_isolation
     title: "Subagent Context Isolation & Complete Task Briefs"
     target_concept: >
-      Each newly spawned (non-fork) subagent starts in an isolated context window—it can load
-      project files like CLAUDE.md when enabled, yet it does not automatically inherit parent
-      conversation turns or sibling results. Every invocation needs a curated, self-contained
-      brief stating the goal, limits, output format, when to stop, and room to follow a lead.
+      Each newly spawned (non-fork) subagent starts in an isolated context window—it can
+      load project files like CLAUDE.md when enabled, yet it does not automatically
+      inherit parent conversation turns or sibling results. Every invocation needs a
+      curated, self-contained brief stating the goal, limits, output format, when to stop,
+      and room to follow a lead.
     exam_traps:
       - "Assuming a subagent can automatically see earlier user turns or sibling subagent findings"
       - "Dumping an entire noisy raw chat transcript into a subagent or over-scripting fixed search queries with no room to follow leads"
-    check_goal: "Learner diagnoses missing context in a subagent failure and picks a self-contained five-part brief."
+    check_goal: >
+      Learner diagnoses missing context in a subagent failure and picks a self-contained
+      five-part brief.
     asset_ids:
       - asset_d1_t2_l2_spawning_walkthrough
     learner:
       title: "Subagents start without parent chat history"
       explain: |
-        By default, a newly spawned subagent starts in its own clean context window (unlike a forked session, covered later). It can load project instruction files like `CLAUDE.md` when enabled, yet it cannot see earlier coordinator messages or sibling workers' results.
+        A new subagent starts with a clean context window. It can load project files such as `CLAUDE.md` (a project's standing instructions) when that's turned on. It can't see the coordinator's earlier messages or another subagent's results.
 
-        Suppose a buyer tells your coordinator to ignore expired supplier contracts, and the coordinator sends a worker only "Summarize supplier contracts." The worker returns expired contracts because it never saw that turn.
+        So the brief has to carry whatever the job depends on. A good one covers five things:
 
-        Write each brief as a concise, self-contained handoff covering five parts: the **goal**, **limits** (scope and exclusions), **output format**, **when to stop**, and **room to follow a lead** when findings point somewhere useful.
-      try_it: "In Decision 1 below, choose how to fix Solara Energy's dispatch to tariff_researcher and click Choose. You will handle Decision 2 in step 3."
-      opener: "In Decision 1 of the walkthrough, the analyst excluded small rooftop solar plans in turn 1, yet `tariff_researcher` returned them anyway. What broke between the coordinator and the worker?"
+        - the **goal**
+        - the **limits**: what's in and what's out
+        - the **output format**
+        - **when to stop**
+        - **room to follow a lead** if something useful turns up
+
+        Say a buyer tells the coordinator, "Skip expired contracts." If the brief only says "Summarize supplier contracts," the worker will summarize the expired ones too.
+      try_it: "In Decision 1 below, choose how to fix Solara Energy's brief to `tariff_researcher`, click Choose and read the outcome. Then stop: Decision 2 belongs to step 3."
+      opener: "In Decision 1, the analyst ruled out small rooftop solar, and `tariff_researcher` reported on it anyway. Compare what the analyst said with what the worker was sent. What got lost?"
       starters:
         - "How do I balance a stopping rule with room to follow leads?"
-        - "What belongs in CLAUDE.md versus a per-task brief?"
+        - "What belongs in CLAUDE.md versus a brief for one job?"
         - "What if two subagents need each other's findings?"
 
   - beat_id: beat_2_agent_definition_contract
     title: "Authoring Programmatic AgentDefinition Contracts & Coordinator Wiring"
     target_concept: >
       Using the Claude Agent SDK to declare programmatic AgentDefinition entries in agents
-      with distinct non-overlapping descriptions, focused system prompts, and minimal tools
-      arrays, while including 'Task' ('Agent' in current SDK code) in the coordinator's
-      allowedTools per Exam Guide v1.2 (clarifying that in live Agent SDK releases
-      allowedTools only auto-approves listed tools and Agent runs without prompting unless
-      removed via tools or disallowedTools).
+      with distinct non-overlapping descriptions, focused system prompts, and minimal
+      tools arrays, while including 'Task' ('Agent' in current SDK code) in the
+      coordinator's allowedTools per Exam Guide v1.2 (clarifying that in live Agent SDK
+      releases allowedTools only auto-approves listed tools and Agent runs without
+      prompting unless removed via tools or disallowedTools).
     exam_traps:
       - "Omitting 'Task' from the coordinator's allowedTools when tested on Exam Guide v1.2 coordinator wiring (or conflating allowedTools auto-approval with tool availability in live SDK releases)"
       - "Writing vague overlapping AgentDefinition descriptions across specialist subagents"
-    check_goal: "Learner verifies AgentDefinition contract rules, coordinator Task-tool wiring, and isolated context setup."
+    check_goal: >
+      Learner diagnoses a billing team's two failures: a coordinator without the Task tool
+      in allowedTools (Exam Guide v1.2 wiring) and a brief that leaves out a fact the
+      isolated subagent needs.
     asset_ids:
       - asset_d1_t2_l2_isolation_check
     learner:
       title: "Wire up AgentDefinition and the Task tool"
       explain: |
-        In the **Claude Agent SDK** (Anthropic's library for running agent loops and subagents in code), you register each specialist inside `agents` using an `AgentDefinition`. Give each one a distinct `description` so the coordinator knows when to pick it (for example, separating a `receipt_checker` from a `policy_checker`), a focused `prompt`, and a minimal `tools` list.
+        The **Claude Agent SDK** is Anthropic's library for running agents in code. It runs the agentic loop for you.
 
-        Registering specialists is only half the wiring. For the exam guide, the coordinator lists `"Task"` (renamed `"Agent"` in live SDK releases) in its `allowedTools` to dispatch subagents; in live SDK code, `allowedTools` only auto-approves listed tools (skipping permission prompts) rather than enabling them, and `Agent` runs unless blocked via `tools` or `disallowedTools`.
-      try_it: "Select the two accurate statements about wiring up subagents below, then click Check answer."
-      opener: "A customer-billing team is setting up two specialists in the Quick check. Which two rules hold up under the exam guide and Agent SDK?"
+        You describe each subagent with an `AgentDefinition`, listed under `agents`. Its `description` tells the coordinator when to pick it, its `prompt` holds its standing instructions, and its `tools` list sets what it can use.
+
+        The coordinator starts subagents with a built-in tool. The exam guide calls it `Task` and says the coordinator's `allowedTools` must include it. Current SDK code calls it `Agent`, and there `allowedTools` only skips the approval prompt for the tools it lists. To take a tool away from an agent, use `tools` or `disallowedTools`.
+      try_it: "Read the billing team's two problems below, select the two changes that fix them, then click Check answer."
+      opener: "A billing team has two problems in this step's quick check. Take the second one first: why might `tax_lookup` not know which country the customer is in?"
       starters:
         - "What happens when two specialist descriptions overlap?"
-        - "When should I use disallowedTools instead of editing tools?"
-        - "How do code AgentDefinition blocks differ from agent markdown files?"
+        - "When should I use disallowedTools instead of tools?"
+        - "What is an approval prompt, and who sees it?"
 
   - beat_id: beat_3_parallel_task_fanout
     title: "Parallel Subagent Invocation & Per-Worker Model Tiering"
     target_concept: >
-      Invoking independent specialist subagents concurrently by emitting multiple Task tool
-      calls in one coordinator turn—cutting end-to-end latency while preserving separate
-      isolated contexts—and assigning an optional lighter model tier in AgentDefinition.model
-      for narrow high-volume parallel workers while keeping a stronger reasoning model on
-      the coordinator.
+      Invoking independent specialist subagents concurrently by emitting multiple Task
+      tool calls in one coordinator turn—cutting end-to-end latency while preserving
+      separate isolated contexts—and assigning an optional lighter model tier in
+      AgentDefinition.model for narrow high-volume parallel workers while keeping a
+      stronger reasoning model on the coordinator.
     exam_traps:
       - "Forcing independent research subagents to run strictly one per turn sequentially"
       - "Running every narrow high-volume scanning subagent on the heaviest model tier instead of using AgentDefinition.model"
-    check_goal: "Learner switches sequential independent Task calls to single-turn parallel fan-out."
+    check_goal: >
+      Learner switches sequential independent Task calls to single-turn parallel fan-out.
     asset_ids:
       - asset_d1_t2_l2_spawning_walkthrough
     learner:
       title: "Launch independent workers in one turn"
       explain: |
-        When several subtasks do not depend on one another—like checking warehouse stock across four regions—the coordinator can launch them together.
+        Some subtasks don't depend on each other, like checking warehouse stock in four regions. The coordinator can start those together by making several `Task` (or `Agent`) calls in a **single** reply, each with its own brief.
 
-        Have the coordinator emit all independent `Task` (or `Agent`) calls inside a **single** turn, each carrying its own explicit brief. The workers run at the same time in separate context windows, so total wait time drops to the slowest worker instead of the sum of all of them.
+        The workers then run in parallel (at the same time), each in its own context window. You wait as long as the slowest worker takes, not the sum of all of them.
 
-        You can also set an optional `model` field on each `AgentDefinition`. Assigning a faster, lighter model to narrow parallel scanning workers while keeping a stronger model on the coordinator cuts both wait time and cost.
-      try_it: "Continue the walkthrough below to Decision 2, choose how the coordinator should run the Oregon, Nevada, and Arizona lookups, and click Choose—or review your Decision 2 entry in the timeline if you already completed it."
-      opener: "In Decision 2, three regional lookups take 90 seconds back to back. Check whether Oregon, Nevada, and Arizona depend on each other's output before you choose."
+        `AgentDefinition` also has an optional `model` field. A faster, lighter model often suits narrow scanning jobs, while the coordinator keeps a stronger one. That cuts both cost and waiting.
+      try_it: "Work on Decision 2 below: choose how the coordinator should run the Oregon, Nevada and Arizona lookups, then click Choose. If you've already made this choice, tell the Tutor how your answer would change if Nevada's rules referred to Oregon's."
+      opener: "In Decision 2, three lookups take 90 seconds in a row. If each one takes about 30 seconds, what's the shortest the whole job could take, and what would have to be true for that to work?"
       starters:
         - "When must subagents run one after another instead?"
-        - "Does running workers in parallel mix their contexts?"
-        - "How do I decide which workers can safely use a lighter model?"
+        - "How many subagents can a coordinator start at once?"
+        - "How do I decide which workers can use a lighter model?"
 
   - beat_id: beat_4_coordinator_refinement
     title: "Targeted Follow-Up Passes & Preventing Leaf-Worker Recursion"
@@ -150,20 +165,22 @@ teaching_beats:
     exam_traps:
       - "Re-running every subagent blindly when only one jurisdiction or scope was missed"
       - "Granting 'Task' / 'Agent' to leaf subagents so they recursively spawn nested workers"
-    check_goal: "Learner keeps valid parallel results and chooses a single coordinator-dispatched follow-up brief for the uncovered gap."
+    check_goal: >
+      Learner keeps valid parallel results and picks a single, self-contained follow-up
+      brief for the uncovered gap, sent by the coordinator.
     asset_ids:
       - asset_d1_t2_l2_refinement_check
     learner:
       title: "Fill only the gap on a follow-up pass"
       explain: |
-        After parallel workers report back, the coordinator inspects every reply for missing coverage before writing the final summary.
+        When the workers report back, the coordinator checks each reply against its brief before it writes the summary. Suppose three workers reviewed the catalog, checkout and notifications parts of a codebase, and the notifications report never mentions retry limits.
 
-        Suppose three workers review a codebase's `catalog`, `checkout`, and `notifications` modules in parallel. `catalog` and `checkout` return complete findings, while `notifications` leaves out retry-limit checks. Keep the completed findings, dispatch **one** narrow follow-up brief for that single missing check, and note any gap that still cannot be filled.
+        The other two reports are still good, so the coordinator keeps them and sends one more worker after the missing piece. That worker starts with a clean context window too. If the answer still can't be found, the summary says so.
 
-        Only the coordinator should launch follow-ups. Omit `Task` (or `Agent`) from leaf workers' `tools` lists (workers meant to run tasks, not delegate) so they stay bounded and cannot spawn nested subagents on their own.
-      try_it: "Read the transit audit below, choose the coordinator's best next move, and click Check answer."
-      opener: "In the transit audit below, two parallel reports came back complete while the third left out weekend hours. How should the coordinator handle the missing section?"
+        Follow-ups come from the coordinator. Leave `Task` (or `Agent`) out of a leaf worker's `tools`, so it can't start subagents of its own.
+      try_it: "Read the transit audit below, choose the follow-up the coordinator should send, and click Check answer."
+      opener: "In the transit audit below, one report came back without weekend hours. Imagine you're the new worker sent to find them. What would you need to be told?"
       starters:
-        - "What details belong inside a narrow follow-up brief?"
-        - "What if the follow-up worker still cannot find the missing data?"
-        - "Could a leaf worker ever legitimately need the Task tool?"
+        - "How can a coordinator spot a gap that no worker mentioned?"
+        - "How should the final report show a gap that couldn't be filled?"
+        - "Could a leaf worker ever need the Task tool?"

@@ -17,51 +17,49 @@ source_refs:
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
-  Multi-select check (2 correct answers). Confirm the learner recognizes BOTH that under
-  Exam Guide v1.2 the coordinator lists the subagent-spawning tool ('Task' / 'Agent') in
-  allowedTools (noting live SDK allowedTools only auto-approves tools) AND that subagents
-  start in isolated context windows requiring explicit rules in their brief.
-prompt_markdown: >
-  A customer-billing team is wiring two specialists (`invoice_reader` and `tax_lookup`) with
-  `AgentDefinition` under the exam guide and Claude Agent SDK. Select the **two** accurate
-  statements.
+  Multi-select check (2 correct answers). Confirm the learner links each symptom to its cause:
+  under Exam Guide v1.2 the coordinator lists 'Task' ('Agent' in current SDK releases) in
+  allowedTools, noting that live SDK allowedTools only auto-approves tools; and subagents
+  start in isolated context windows, so the brief must carry the country.
+prompt_markdown: >-
+  A billing team defines two subagents, `invoice_reader` and `tax_lookup`, and follows the
+  exam guide's setup rules. First, the coordinator does all the work itself and never starts
+  either one. Once that's fixed, `tax_lookup` uses the wrong country's rates, although the
+  customer named their country earlier in the chat. Select the **two** changes that fix these
+  problems.
 options:
   - option_id: opt_hdrgr9cb
-    label: "During a run, spawned workers share a live memory buffer so tax_lookup sees invoice_reader's tool outputs"
+    label: "Have `invoice_reader` save the country in memory that it shares with `tax_lookup`"
   - option_id: opt_wcctcntg
-    label: "Under the exam guide, the coordinator lists Task in allowedTools to invoke declared specialist workers"
+    label: "Add `Task` to the `allowedTools` list on the coordinator"
   - option_id: opt_2w79cs9f
-    label: "In AgentDefinition, matching broad descriptions on both workers lets the coordinator balance requests"
+    label: "Give both subagents the same broad `description`, so either one can take a request"
   - option_id: opt_y3wcvf95
-    label: "At startup, a spawned worker gets an isolated context window and needs explicit rules inside its brief"
+    label: "Put the customer's country in the brief that the coordinator sends to `tax_lookup`"
 server_only:
   correct_option_ids:
     - opt_wcctcntg
     - opt_y3wcvf95
   per_option_rationales:
     opt_hdrgr9cb: >
-      Incorrect: subagents do not share a live memory buffer with sibling workers; each runs
-      in an isolated window, and findings flow back through the coordinator.
+      Subagents don't share live memory. Each one runs in its own context window, and
+      findings travel back through the coordinator.
     opt_wcctcntg: >
-      Correct: per the exam guide, the coordinator lists the subagent-spawning tool ('Task' in
-      the exam guide, renamed 'Agent' in current SDK releases) in its allowedTools to dispatch
-      AgentDefinition subagents. In live Agent SDK releases, allowedTools only auto-approves
-      listed tools rather than enabling availability—Agent runs without prompting unless
-      blocked via tools or disallowedTools.
+      The exam guide says the coordinator's `allowedTools` must include `Task`, the tool
+      that starts subagents. In current SDK code the tool is called `Agent` and runs
+      without an approval prompt unless `tools` or `disallowedTools` takes it away;
+      `allowedTools` only skips prompts there.
     opt_2w79cs9f: >
-      Incorrect: overlapping or identical descriptions confuse routing; each AgentDefinition
-      needs a distinct description telling the coordinator when to choose that specialist.
+      The coordinator picks a subagent by its `description`. If two match, it can't tell
+      which one fits the job, so each needs a distinct one.
     opt_y3wcvf95: >
-      Correct: each newly spawned subagent starts in an isolated context window without
-      implicit access to earlier coordinator turns, so required filters and constraints must
-      be passed explicitly in its brief.
+      `tax_lookup` starts with a clean context window and never saw the chat. Anything it
+      needs from there has to be in its brief.
   explanation_summary: >
-    Under the exam guide, the coordinator lists the subagent-spawning tool ('Task' in the exam
-    guide, renamed 'Agent' in current SDK releases) in allowedTools to dispatch AgentDefinition
-    entries (in live SDK releases, allowedTools only auto-approves tools and Agent runs without
-    prompting unless removed via tools or disallowedTools). Each spawned subagent starts with
-    an isolated context window and needs distinct routing descriptions plus explicit inputs in
-    its brief rather than shared sibling memory.
+    The exam guide expects `Task` in the coordinator's `allowedTools`. In current SDK code
+    the tool is called `Agent`, `allowedTools` only skips approval prompts, and `tools` or
+    `disallowedTools` controls what an agent can use. Either way, each subagent needs a
+    distinct `description` and a brief that carries every fact its job depends on.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

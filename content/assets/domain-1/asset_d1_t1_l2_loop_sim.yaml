@@ -21,9 +21,9 @@ tutor_notes: >
   (3) max_tokens mid-tool-call truncation showing why executing the partial request is unsafe and how
   raising max_tokens or asking again recovers, and (4) prose-parsing termination failure.
 scenario_summary: >
-  Debug an autonomous inventory reconciliation loop for Alder Creek Hardware. Step through
-  stop_reason branching ('tool_use', 'end_turn', and 'max_tokens'), test single and repeated
-  is_error: true tool failures, and inspect why prose-based termination fails.
+  Alder Creek Hardware's agent compares its stock records with what is on the shelves. Run its
+  loop one event at a time, choose what happens next, and watch how stop_reason, tool results
+  and failed tool calls change what the loop does.
 initial_state:
   currentState: idle
   scenarioDomain: "Alder Creek Hardware inventory reconciliation"

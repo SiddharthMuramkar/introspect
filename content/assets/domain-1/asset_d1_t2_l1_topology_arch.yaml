@@ -18,27 +18,40 @@ tutor_notes: >
   Check that the learner replaces lateral peer-to-peer subagent calls with a single central
   coordinator that owns delegation, error tracking, and the final combined result.
 prompt_markdown: >-
-  In an online ticket-booking app, the seat-map, promo-code, and fraud specialists call one another directly whenever a cart updates. Orders get stuck in repeated back-and-forth calls, and engineers cannot trace which specialist caused a failure. Which change addresses both problems?
+  In an online ticket-booking app, the seat-map, promo-code and fraud specialists call one
+  another directly whenever a cart changes. Orders get stuck in repeated back-and-forth calls,
+  and engineers can't trace which specialist caused a failure. Which change addresses both
+  problems?
 options:
   - option_id: opt_m7q4w9n2
-    label: "Keep direct calls between specialists, and add a prompt rule telling each one to stop after two rounds"
+    label: "Keep the direct calls, and tell each specialist in its instructions to stop after two rounds"
   - option_id: opt_p3k8x5v6
-    label: "Route assignments and results through a central coordinator, so specialists do not call each other"
+    label: "Let one agent hand out each check and collect the replies, with no calls between the three"
   - option_id: opt_r9c2j6h4
-    label: "Add a fourth pricing specialist to the group, so the agents can vote before changing a cart again"
+    label: "Keep the direct calls, and add a shared status table that each specialist updates as it works"
   - option_id: opt_t5b7z3d8
-    label: "Give each specialist access to the seat and fraud tools, so any single worker can complete the order"
+    label: "Give each specialist the seat, promo and fraud tools, so any one of them can finish an order"
 server_only:
   correct_option_ids:
     - opt_p3k8x5v6
   per_option_rationales:
-    opt_m7q4w9n2: "Prompt advice alone still leaves an unmanaged peer web where specialists can trigger circular calls and split ownership of errors."
-    opt_p3k8x5v6: "A hub-and-spoke coordinator controls every assignment and gathers all results in one place, preventing circular calls and keeping one clear audit trail for errors."
-    opt_r9c2j6h4: "Adding another lateral peer increases cross-calls and splits ownership further instead of centralizing control."
-    opt_t5b7z3d8: "Copying every tool onto every specialist blurs role boundaries and hurts tool choice without fixing uncoordinated handoffs."
+    opt_m7q4w9n2: >
+      An instruction can be missed, and the specialists still form a web in which calls
+      can circle. Nobody owns the errors either.
+    opt_p3k8x5v6: >
+      With one coordinator in the middle (hub-and-spoke), calls can't circle between
+      specialists, and every assignment, result and error passes through one place you can
+      inspect.
+    opt_r9c2j6h4: >
+      The table may help engineers see what happened, but the specialists still trigger
+      one another, so carts can keep going round in circles.
+    opt_t5b7z3d8: >
+      Copying every tool to every specialist blurs who does what and makes tool choice
+      harder. It doesn't say which specialist owns an order or its errors.
   explanation_summary: >
-    Route all task assignments and return reports through one central hub-and-spoke coordinator
-    so specialists never call one another directly in circular loops and errors stay traceable to one owner.
+    Route all task assignments and return reports through one central hub-and-spoke
+    coordinator so specialists never call one another directly in circular loops and errors
+    stay traceable to one owner.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

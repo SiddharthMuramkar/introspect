@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l2_quiz_2
 lesson_id: topic-1-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Coordinator Subagent Dispatch Wiring"
+title: "Quiz 2: Setting Up a Coordinator and a Subagent"
 check_id: chk_d1_t2_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_agent_definition_contract
@@ -15,34 +15,45 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner knows that under Exam Guide v1.2 (Task Statement 1.3), the coordinator
-  includes the Task (Agent) tool in allowedTools for subagent dispatch while leaf workers
-  omit it from tools; clarify that in live SDK releases allowedTools only auto-approves tools.
+  Verify the learner separates limiting a subagent (its own tools list) from coordinator
+  dispatch wiring (Exam Guide v1.2, Task Statement 1.3: Task in allowedTools). Clarify that in
+  live SDK releases allowedTools only auto-approves tools and Agent runs without prompting
+  unless removed via tools or disallowedTools.
 prompt_markdown: >-
-  Under the exam guide's coordinator configuration rules, a publishing team declares two `AgentDefinition` entries (`fact_checker` and `style_editor`) inside `agents` with clear descriptions, focused prompts, and read-only tools. When run, the coordinator performs every check itself instead of delegating. What wiring step from the exam guide is missing?
+  A publishing team wants two things. Its `fact_checker` subagent must not be able to use the
+  `Edit` tool, and its coordinator should be set up the way the exam guide expects for
+  starting subagents. Which setup does both?
 options:
   - option_id: opt_t6h2n8v3
-    label: "Listing `Task` in the coordinator's `allowedTools`, which enables dispatching declared subagents"
+    label: "`Edit` is left out of the `tools` of `fact_checker`, and the coordinator's `allowedTools` has `Task`"
   - option_id: opt_r3g7k4m9
-    label: "Adding `Task` to each leaf worker's `tools` array, letting specialists register for delegation"
+    label: "`Edit` is left out of the coordinator's `allowedTools`, and the `tools` of `fact_checker` has `Task`"
   - option_id: opt_v9j4p3w7
-    label: "Setting `autoDelegate: true` inside `AgentDefinition`, which turns on coordinator routing at startup"
+    label: "The `prompt` of `fact_checker` tells it not to edit, and the coordinator's `allowedTools` has `Task`"
   - option_id: opt_w5k8q6x2
-    label: "Setting an explicit `model` field on `AgentDefinition`, because an unset tier skips worker dispatch"
+    label: "The `description` of `fact_checker` says it is read-only, and `Task` is listed under `agents`"
 server_only:
   correct_option_ids:
     - opt_t6h2n8v3
   per_option_rationales:
-    opt_t6h2n8v3: "Under the exam guide, declaring `agents` alone is not enough—the coordinator's `allowedTools` includes the subagent-spawning tool (`Task` in the exam guide, renamed `Agent` in current SDK releases). Note that in live SDK releases `allowedTools` only auto-approves listed tools rather than enabling availability (`Agent` runs without prompting in `default` mode unless restricted via `tools` or `disallowedTools`)."
-    opt_r3g7k4m9: "Leaf subagents should omit `Task` (or `Agent`) from `tools` to prevent uncontrolled nested spawning; the coordinator is the one that dispatches them."
-    opt_v9j4p3w7: "No `autoDelegate` option exists on `AgentDefinition`; routing relies on distinct `description` fields and coordinator dispatch wiring."
-    opt_w5k8q6x2: "The `model` field on `AgentDefinition` is optional (useful for running narrow workers on a lighter tier) and omitting it does not disable dispatch."
+    opt_t6h2n8v3: >
+      A subagent can use only what its `tools` list gives it, and the exam guide says the
+      coordinator's `allowedTools` must include `Task`. In current SDK code that tool is
+      `Agent`, and `allowedTools` only skips approval prompts.
+    opt_r3g7k4m9: >
+      This is the wrong way round. The coordinator's list doesn't limit `fact_checker`,
+      and a leaf worker holding `Task` could start subagents of its own.
+    opt_v9j4p3w7: >
+      The coordinator half is right. But an instruction can be missed, and `Edit` is still
+      there to be used.
+    opt_w5k8q6x2: >
+      A `description` helps the coordinator choose a subagent; it doesn't limit tools.
+      `agents` holds the subagents' definitions, and `Task` is a tool.
   explanation_summary: >
-    Under the exam guide, registering `AgentDefinition` entries expects listing the
-    subagent-spawning tool (`Task` / `Agent`) in the coordinator's `allowedTools`, while keeping
-    distinct descriptions and omitting spawning tools from leaf subagents. In live SDK releases,
-    `allowedTools` only auto-approves tools rather than enabling availability—`Agent` runs without
-    prompting unless restricted via `tools` or `disallowedTools`.
+    Limit a subagent with its own `tools` list. For starting subagents, the exam guide
+    expects `Task` in the coordinator's `allowedTools`. In current SDK code the tool is
+    called `Agent` and `allowedTools` only skips approval prompts, so use `tools` or
+    `disallowedTools` to take a tool away. Keep `Task` off leaf workers.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

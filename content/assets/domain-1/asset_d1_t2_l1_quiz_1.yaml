@@ -15,30 +15,42 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner spots when splitting a broad question too narrowly leaves major
-  parts of the question uncovered across specialist briefs.
+  Check that the learner spots when splitting a broad question too narrowly leaves major parts
+  of the question uncovered across specialist briefs.
 prompt_markdown: >-
-  A delivery operations team asks a coordinator: "Why did regional parcel deliveries slip this quarter?" The coordinator splits the job into two tight subagent tasks—checking warehouse scanner battery logs and checking truck tire schedules. What is the main flaw with this split?
+  A delivery company asks a coordinator, "Why were regional parcels late this quarter?" The
+  coordinator sends one subagent to read barcode-scan delays at the warehouse, and another to
+  read truck check-in times at its loading dock. Both have read-only log tools. What is the
+  main flaw in this plan?
 options:
   - option_id: opt_v4k9m2p7
-    label: "Running two subagents in separate context windows hides scanner logs, so the coordinator misses battery faults"
+    label: "Neither subagent can see what the other one finds, so warehouse and dock delays can't be linked"
   - option_id: opt_w6n3r8z5
-    label: "Scanner battery logs and truck tire schedules overlap too heavily, causing both specialists to repeat queries"
+    label: "Barcode scans and dock check-ins cover the same ground, so both subagents repeat the same searches"
   - option_id: opt_x8q2f7b4
-    label: "Assigning two tight equipment checks leaves major causes outside any brief, such as route or sorting delays"
+    label: "Both subagents stay inside the warehouse, so causes out on the road are in nobody's brief"
   - option_id: opt_z3h6d9t2
-    label: "Giving both workers lookup tools stalls the review, because neither subagent can reschedule delayed routes"
+    label: "Read-only log tools can't move a late parcel to a new route, so neither subagent can answer this"
 server_only:
   correct_option_ids:
     - opt_x8q2f7b4
   per_option_rationales:
-    opt_v4k9m2p7: "Separate context windows do not hide returned findings; each specialist summarizes its battery checks cleanly, yet bigger delivery causes were never assigned."
-    opt_w6n3r8z5: "Scanner battery logs and tire schedules are distinct areas, so this split suffers from missing coverage rather than duplicated searches."
-    opt_x8q2f7b4: "Narrowing a broad question down to two tiny equipment checks leaves major areas—like route dispatch delays, carrier handoffs, and sorting outages—outside every specialist's brief."
-    opt_z3h6d9t2: "Investigating root causes calls for wider read-only coverage across delivery stages, not write tools to reschedule routes during diagnosis."
+    opt_v4k9m2p7: >
+      Each subagent reports to the coordinator, which can link the two. Separate context
+      windows are normal and don't hide the findings.
+    opt_w6n3r8z5: >
+      They're next to each other, but they are separate logs with separate questions. The
+      trouble is what no log here covers.
+    opt_x8q2f7b4: >
+      The question is about the whole delivery, but the split stops at the loading dock.
+      Routes, carrier handoffs and sorting centers would never be checked.
+    opt_z3h6d9t2: >
+      Finding out why parcels were late only takes reading. Rerouting is a different job,
+      and a read-only checker shouldn't hold a tool for it.
   explanation_summary: >
-    Divide a broad question into clear non-overlapping lanes that cover the full scope;
-    slicing the question too narrowly leaves major causes completely uninvestigated.
+    Divide a broad question into clear, non-overlapping lanes that together cover all of it.
+    If you slice it too narrowly, whole causes are never investigated, however well each
+    subagent does its job.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

@@ -61,57 +61,69 @@ teaching_beats:
     target_concept: >
       Structuring Meridian Grid Analytics' coordinator to dispatch via Task (with scraping
       and docket tools attached only to specialists via inline mcpServers) while scoping
-      filing_extractor, benchmark_analyst, and coverage_verifier to read-only domain tools,
-      distinct AgentDefinition descriptions, no Task tool, and complete task briefs covering
-      goal, limits, output format, stop rules, and room to follow related leads.
+      filing_extractor, benchmark_analyst, and coverage_verifier to read-only domain
+      tools, distinct AgentDefinition descriptions, no Task tool, and complete task briefs
+      covering goal, limits, output format, stop rules, and room to follow related leads.
     exam_traps:
       - "Giving the coordinator raw scraping tools and bypassing subagent context isolation"
       - "Granting wildcard permissions, write tools, or Task to a read-only specialist worker"
       - "Sending a vague or contradictory brief that tells a worker to ignore errors or guess missing data"
-    check_goal: "Learner scopes filing_extractor's tools to read-only docket calls and rewrites its task brief cleanly."
+    check_goal: >
+      Learner trims filing_extractor's tools to the read-only docket tools and writes a
+      PJM brief with a goal, limits, output fields, a stopping point and room to follow an
+      amendment.
     asset_ids:
       - asset_d1_t2_l3_ex4_arch
     learner:
       title: "Set up a worker's tools and brief"
       explain: |
-        Meridian Grid Analytics needs a 2026 grid-scale battery-incentive brief across three US power-grid regions: ERCOT, CAISO, and PJM.
+        A policy analyst at Meridian Grid Analytics wants a 2026 report on incentives for grid-scale batteries: big ones that serve the power grid, not homes. It covers three US grid regions, called ERCOT, CAISO and PJM.
 
-        `Research Coordinator` plans work, dispatches specialists, tracks coverage gaps, and combines reports. Per the exam guide, it lists `Task` in `allowedTools` (in live Agent SDK releases, the tool is named `Agent`, `allowedTools` auto-approves tools rather than enabling them, and `Agent` runs unless removed via `tools` or `disallowedTools`).
+        `Research Coordinator` plans, starts workers with `Task`, and writes the report. It has no tools for reading sources. Those are attached to the specialists that use them, through `mcpServers` (connections to outside tools) in each one's definition:
 
-        External tool servers (`mcpServers`, tool connections attached directly to a worker) stay off the coordinator. Three read-only specialists hold distinct `AgentDefinition` descriptions: `filing_extractor` reads tariff filings (dockets), `benchmark_analyst` checks storage cost bulletins (`query_storage_benchmarks`, `read_public_bulletin`), and `coverage_verifier` audits citations, dates, and conflicts.
-      try_it: "Update both files for filing_extractor below: scope its tools to read-only docket lookups, and write a structured brief with goal, limits, output format, stop rules, and room to follow related filings."
-      opener: "You're setting up `filing_extractor` for Meridian Grid's research team. Decide which tools fit a read-only docket specialist and what a fresh worker needs in its brief before running."
+        - `filing_extractor` reads official filings, called dockets
+        - `benchmark_analyst` checks published storage costs
+        - `coverage_verifier` checks sources, dates and gaps
+
+        If the coordinator could read filings too, raw pages would soon crowd the window it needs for the report.
+      try_it: "Get `filing_extractor` ready to cover PJM. In the first file, leave it the tools its job needs. In the second, write a brief that works for someone who never saw the analyst's request. The analyst wants a source link and an effective date for each finding, and has heard that some filings were amended this year. Click Check my work to test both files."
+      opener: "You're setting up `filing_extractor` to cover PJM. Start with its tools: for each one in the file, what in this worker's job would need it?"
       starters:
-        - "Why keep docket tool servers off the coordinator?"
-        - "What happens if a specialist can call Task?"
-        - "What makes a worker brief complete?"
+        - "Why keep docket tools off the coordinator?"
+        - "What makes a brief complete?"
+        - "What should a worker do when a filing won't open?"
 
   - beat_id: beat_2_parallel_dispatch_loop
     title: "Parallel Subagent Fan-Out Inside the Coordinator Loop"
     target_concept: >
-      Driving parallel subagent Task tool calls inside the coordinator's stop_reason === 'tool_use'
-      loop, handling a transient filing API error cleanly via is_error: true, and continuing
-      without discarding sibling results.
+      Driving parallel subagent Task tool calls inside the coordinator's stop_reason ===
+      'tool_use' loop, handling a transient filing API error cleanly via is_error: true,
+      and continuing without discarding sibling results.
     exam_traps:
       - "Serializing independent regional lookups across turns or scraping raw pages inside the coordinator"
       - "Aborting the entire research brief or restarting healthy siblings when one subagent hits a retryable lookup timeout"
-    check_goal: "Learner completes Decisions 1 and 2 of Meridian Grid's coordinator walkthrough: single-turn parallel fan-out and PJM is_error: true recovery preserving ERCOT, CAISO, and benchmark findings."
+    check_goal: >
+      Learner completes Decisions 1 and 2 of Meridian Grid's coordinator walkthrough:
+      single-turn parallel fan-out and PJM is_error: true recovery preserving ERCOT,
+      CAISO, and benchmark findings.
     asset_ids:
       - asset_d1_t2_l3_ex4_loop_sim
     learner:
       title: "Run regional workers and handle timeouts"
       explain: |
-        Inside the coordinator's `stop_reason: "tool_use"` loop, each turn can dispatch specialists for ERCOT, CAISO, and PJM while keeping raw regional documents inside separate context windows.
+        The coordinator runs the same loop as any other agent. Each time its `stop_reason` is `"tool_use"`, the program starts the workers it asked for with `Task` and returns their reports.
 
-        External docket servers sometimes time out mid-run. When a worker's docket call fails, that failure reaches the worker as a `tool_result` with `is_error: true`. The worker returns a structured error naming which server call failed and whether retrying makes sense.
+        For this report, it needs filings from three regions and storage costs from `benchmark_analyst`.
 
-        Back at the hub, the coordinator inspects every sibling result together—including completed regional filings and storage cost benchmarks—before deciding what runs on the next turn.
-      try_it: "Work through Decisions 1 and 2 in the coordinator walkthrough below—regional dispatch and PJM's timeout—then pause when Decision 3 opens for step 4."
-      opener: "Start with Decisions 1 and 2 of the coordinator walkthrough. When one regional server times out while siblings finish cleanly, what should guide the coordinator's next turn?"
+        Outside services sometimes time out. When a docket call fails, the worker gets a `tool_result` with `is_error: true`. The coordinator never sees that message. So the worker's report should name the call that failed and say whether trying again might help. That's a *structured error*: clear fields, not a vague "it didn't work."
+
+        The coordinator then looks at the reports side by side and decides what to do next.
+      try_it: "Work through Decisions 1 and 2 below: how to start the regional work, and what to do when PJM's server times out. Then stop. Decisions 3 and 4 belong to step 4."
+      opener: "Start with Decisions 1 and 2. Before you choose in Decision 2, list what the coordinator already has. How much of it does PJM's timeout affect?"
       starters:
-        - "When must two subagents run sequentially?"
-        - "What tells the coordinator an error is retryable?"
-        - "How does a worker isolate a failed tool call?"
+        - "When must two subagents run one after another?"
+        - "What tells the coordinator that an error is worth retrying?"
+        - "What should a structured error contain?"
 
   - beat_id: beat_3_explicit_payload_and_gaps
     title: "Explicit Context Passing & Coverage-Gap Re-Dispatch"
@@ -122,47 +134,53 @@ teaching_beats:
     exam_traps:
       - "Assuming the synthesis or verification worker can see raw search URLs gathered by earlier subagents"
       - "Forwarding plain prose summaries without source URLs, docket IDs, or effective dates"
-    check_goal: "Learner resolves the missing provenance and citation-passing bug in a new maritime compliance scenario."
+    check_goal: >
+      Learner resolves the missing provenance and citation-passing bug in a new maritime
+      compliance scenario.
     asset_ids:
       - asset_d1_t2_l3_ex4_check
     learner:
       title: "Carry source links across fresh windows"
       explain: |
-        Every figure in a research brief needs **provenance**—a clear link back to where it came from. Because `coverage_verifier` starts in a fresh context window, it cannot see dockets or bulletins that `filing_extractor` or `benchmark_analyst` opened earlier.
+        Every fact in a report needs **provenance**: a record of where it came from. A useful record keeps four things together: the claim, a short excerpt as evidence, the source's URL or docket name, and the date it took effect.
 
-        Each researcher therefore returns structured records that keep every claim paired with its source metadata: the claim, an evidence excerpt, the source URL or docket name, and the effective date.
+        Provenance is easy to lose between agents. `coverage_verifier` starts with a clean context window, so it has never seen the pages that `filing_extractor` opened. It knows what its brief says and what its own tools can find.
 
-        Whenever the coordinator dispatches verification or a targeted follow-up pass, its `Task` prompt carries explicit region IDs, date cutoffs, and those exact structured records so downstream checks stay grounded.
-      try_it: "Read the maritime port-compliance case below, choose the fix that preserves citations across workers, and check your answer."
-      opener: "Here is a new case outside power grids. `port_researcher` found valid citations, yet `audit_checker` sees none—what boundary did those links fail to cross?"
+        A follow-up on a gap has the same problem. The new worker needs the region, the cutoff date and any records you already have.
+      try_it: "Read the port-compliance case below, choose the change that lets the checker do its job, and click Check answer."
+      opener: "Here's a case from shipping. `port_researcher` found good sources, yet `audit_checker` can't confirm a single claim. Follow one source link from the first worker to the second. Where does it disappear?"
       starters:
-        - "Which metadata fields keep provenance intact?"
-        - "What can a fresh subagent see on turn one?"
-        - "How should targeted gap follow-ups be scoped?"
+        - "Why keep an excerpt as well as the link?"
+        - "What can a new subagent see before its first tool call?"
+        - "How should a follow-up on a gap be scoped?"
 
   - beat_id: beat_4_synthesis_verification
     title: "Provenance-Preserving Synthesis Over Conflicting Sources"
     target_concept: >
-      Retaining per-claim source citations and effective dates during final end_turn synthesis,
-      flagging unresolved regional gaps openly, and surfacing conflicting regulatory figures
-      explicitly with dates and authority rather than averaging or silently dropping them.
+      Retaining per-claim source citations and effective dates during final end_turn
+      synthesis, flagging unresolved regional gaps openly, and surfacing conflicting
+      regulatory figures explicitly with dates and authority rather than averaging or
+      silently dropping them.
     exam_traps:
       - "Silently averaging conflicting regulatory figures into a single unattributed number"
       - "Silently dropping an older credible figure or an unverified region from the final brief"
-    check_goal: "Learner completes Decisions 3 and 4 of Meridian Grid's walkthrough: gap-annotated end_turn synthesis and conflict-preserving attribution across March ($80/kWh) and October ($110/kWh) CAISO sources."
+    check_goal: >
+      Learner completes Decisions 3 and 4 of Meridian Grid's walkthrough: gap-annotated
+      end_turn synthesis and conflict-preserving attribution across March ($80/kWh) and
+      October ($110/kWh) CAISO sources.
     asset_ids:
       - asset_d1_t2_l3_ex4_loop_sim
     learner:
       title: "Finalize briefs with gaps and conflicts"
       explain: |
-        Once verification finishes, `Research Coordinator` writes the final executive brief for the policy analyst on `stop_reason: "end_turn"`. Real multi-source research rarely arrives tidy.
+        Once the checks are done, `Research Coordinator` writes the report and finishes with `stop_reason: "end_turn"`. Real research rarely arrives tidy. Two problems come up again and again: a source that never answered, and two credible sources that disagree.
 
-        Two synthesis cases need care: an unresolved coverage gap when a regional docket stays down past its retry limit, and conflicting figures when two credible sources disagree across different dates.
+        People will make decisions from this report. For each number, ask what they'd need to know: who says so, as of what date, and does anyone credible say otherwise?
 
-        A trustworthy brief keeps claim-level citations and effective dates intact so decision-makers can audit every number. It distinguishes settled facts from contested figures, records each source's date and authority, and keeps coverage status honest whenever a regional source stays unavailable.
-      try_it: "Finish Decisions 3 and 4 in the walkthrough below to close the brief with PJM's unresolved gap and CAISO's conflicting rebate figures (or review those two decisions in your timeline if already completed)."
-      opener: "In Decisions 3 and 4 of the walkthrough, one regional docket stayed down past retries and two credible CAISO sources disagree. What should the policy analyst see in the finished brief?"
+        It also helps to separate *settled* findings, which the sources agree on, from *contested* ones, which they don't.
+      try_it: "Work through Decisions 3 and 4 below to finish the report (do Decisions 1 and 2 first if they're still open). If you've already made these choices, tell the Tutor how you'd word PJM's row in the final table."
+      opener: "In Decisions 3 and 4, one region's filings never arrived, and two credible sources disagree about CAISO. What would you want to know if you were the analyst reading the report?"
       starters:
-        - "How should settled vs contested claims be labeled?"
-        - "Why keep an older figure once a newer filing exists?"
-        - "What if coverage_verifier flags a new gap at the end?"
+        - "How do I decide which of two sources carries more weight?"
+        - "How should a report label contested findings?"
+        - "What if coverage_verifier finds a new gap at the very end?"

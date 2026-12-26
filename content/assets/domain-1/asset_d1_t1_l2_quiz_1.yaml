@@ -18,24 +18,33 @@ tutor_notes: >
   Confirm the learner understands that Claude only returns a tool_use request block while the
   application program executes the tool and returns a matching tool_result block.
 prompt_markdown: >-
-  During a course registration check for Biology 201, Claude replies with `stop_reason: "tool_use"` and a `check_seat_count` block. What happens next?
+  During a course registration check for Biology 201, Claude replies with `stop_reason:
+  "tool_use"` and a `check_seat_count` block. What happens next?
 options:
   - option_id: opt_d4r8x2v6
     label: "Claude queries the registrar database using `check_seat_count`, then sends back the final seat total"
   - option_id: opt_b7k3m9p4
     label: "Your code runs `check_seat_count` and sends back a `tool_result` block with the matching request ID"
   - option_id: opt_g6n2w5z8
-    label: "Your loop exits on `tool_use` and displays the `check_seat_count` payload to the student as the reply"
+    label: "Your loop ends on `tool_use` and shows the student the `check_seat_count` request as its final reply"
   - option_id: opt_h9c5t3f7
     label: "Your code resends the student's question with `check_seat_count` removed so Claude answers from memory"
 server_only:
   correct_option_ids:
     - opt_b7k3m9p4
   per_option_rationales:
-    opt_d4r8x2v6: "Claude only requests tools by name and arguments; it cannot connect directly to your registrar database or run your functions."
-    opt_b7k3m9p4: "When `stop_reason` is `tool_use`, your program executes `check_seat_count`, attaches the output in a matching `tool_result`, and continues the loop."
-    opt_g6n2w5z8: "A `tool_use` reply means Claude still needs live tool output before it can write the answer for the student."
-    opt_h9c5t3f7: "Dropping the tool request without supplying a matching `tool_result` leaves the call unanswered and forces Claude to guess stale numbers."
+    opt_d4r8x2v6: >
+      Claude only requests tools by name and arguments; it cannot connect directly to your
+      registrar database or run your functions.
+    opt_b7k3m9p4: >
+      When `stop_reason` is `tool_use`, your program executes `check_seat_count`, attaches
+      the output in a matching `tool_result`, and continues the loop.
+    opt_g6n2w5z8: >
+      A `tool_use` reply means Claude still needs live tool output before it can write the
+      answer for the student.
+    opt_h9c5t3f7: >
+      Dropping the tool request without supplying a matching `tool_result` leaves the call
+      unanswered and forces Claude to guess stale numbers.
   explanation_summary: >
     Claude never runs tools directly; when `stop_reason` is `"tool_use"`, your program runs
     the requested tool, wraps the output in a `tool_result` with the matching ID, and sends

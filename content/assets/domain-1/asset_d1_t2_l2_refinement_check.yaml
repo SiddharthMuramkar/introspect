@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l2_refinement_check
 lesson_id: topic-1-2-lesson-2
 widget_kind: concept_check
-title: "Quick check: Handling a Partial Parallel Result"
+title: "Quick check: Following Up on a Missing Piece"
 check_id: chk_d1_t2_l2_refinement
 check_kind: single_choice
 covers_beat_id: beat_4_coordinator_refinement
@@ -16,35 +16,42 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner keeps valid completed bus and ferry reports and launches a single
-  coordinator-dispatched follow-up brief scoped to subway weekend outage hours, without
-  restarting finished workers or granting Task to leaf workers.
-prompt_markdown: >
-  A city transit coordinator runs three parallel subagents to audit bus routes, subway
-  elevators, and ferry ramps. The bus and ferry workers return complete accessibility tables,
-  while the subway worker omits weekend elevator outage hours. What should the coordinator do
-  next?
+  Confirm the learner keeps the complete bus and ferry tables and picks one coordinator-sent
+  follow-up that a worker with a clean context window could act on. Common slips: a vague
+  follow-up, rerunning everything, or inventing data to fill the hole.
+prompt_markdown: >-
+  A city transit coordinator sent three subagents to audit buses, subway elevators and ferry
+  ramps. The bus and ferry tables are complete. The subway table has no weekend outage hours.
+  Which follow-up should the coordinator send?
 options:
   - option_id: opt_b4n7k2x9
-    label: "Discard the finished transit reports, then restart the three parallel workers together from scratch"
+    label: "The three original briefs again, each with a reminder to include weekend hours"
   - option_id: opt_h6c2j8f7
-    label: "Add Task to the subway worker's tools, letting it spawn a nested subagent for weekend outage hours"
+    label: "A brief to a new worker: \"Finish the subway audit and add the missing hours\""
   - option_id: opt_m8p3v6q5
-    label: "Keep the bus and ferry reports, then dispatch one focused worker for subway weekend outage hours"
+    label: "A brief to a new worker naming the stations, the weekend hours and the table columns"
   - option_id: opt_t5r9w4z2
-    label: "Publish the bus and ferry reports as complete, leaving subway weekend outages out of the table"
+    label: "A brief to the ferry worker to fill the weekend column by using weekday patterns"
 server_only:
   correct_option_ids:
     - opt_m8p3v6q5
   per_option_rationales:
-    opt_b4n7k2x9: "Restarting finished workers throws away verified bus and ferry findings and repeats work that already met the brief."
-    opt_h6c2j8f7: "Leaf subagents should omit `Task` (or `Agent`) from their `tools` list to prevent uncontrolled nested spawning; the coordinator should dispatch the follow-up directly."
-    opt_m8p3v6q5: "Preserving valid completed findings and launching one targeted follow-up brief closes the subway weekend gap without repeating finished branches."
-    opt_t5r9w4z2: "Silently dropping a requested scope hides a coverage gap from readers instead of filling or disclosing it."
+    opt_b4n7k2x9: >
+      This repeats two finished audits to fix one gap, and the new bus and ferry tables
+      might not even match the good ones you already had.
+    opt_h6c2j8f7: >
+      The aim is right, but a new worker starts with a clean context window. It doesn't
+      know which hours are missing, which stations count or what the table looks like.
+    opt_m8p3v6q5: >
+      The two good tables stay as they are, and the new worker gets everything it needs to
+      fill the one gap. If it finds nothing, the coordinator reports the gap.
+    opt_t5r9w4z2: >
+      Weekday patterns, or another worker's data, aren't weekend outage hours. A made-up
+      value looks finished and hides the gap from the reader.
   explanation_summary: >
-    Audit parallel subagent replies for gaps, preserve valid completed results, and have the
-    coordinator dispatch one focused follow-up brief scoped to the missing piece—while keeping
-    `Task` / `Agent` off leaf workers and disclosing any gap that remains unresolved.
+    Check each reply for gaps, keep the results that are complete, and have the coordinator
+    send one self-contained brief for the missing piece. Never fill a gap with guesses or
+    with another worker's data. If it can't be filled, say so in the report.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

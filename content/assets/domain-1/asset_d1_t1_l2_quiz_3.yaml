@@ -18,27 +18,36 @@ tutor_notes: >
   Verify the learner sees why a fixed loop count that ignores stop_reason === "end_turn"
   wastes extra turns and delays the user's answer after Claude has already finished.
 prompt_markdown: >-
-  A utility-billing assistant is coded to run five fixed passes and ignores `stop_reason: "end_turn"` on pass two. What happens as a result?
+  A utility-billing assistant is coded to run five fixed rounds. It ignores the `stop_reason:
+  "end_turn"` that arrives on round two. What happens as a result?
 options:
   - option_id: opt_q4b8h6w3
     label: "The loop sends three extra API calls after Claude already finished and wastes both time and money"
   - option_id: opt_p9t3g7d2
-    label: "Claude holds back its reply until pass five, waiting for the fixed loop counter to finish first"
+    label: "Claude holds back its reply until round five, waiting for the fixed loop counter to finish first"
   - option_id: opt_r7m2k5v8
-    label: "The API turns pass two's `end_turn` reply into a `tool_use` request, keeping the loop active"
+    label: "The API turns round two's `end_turn` reply into a `tool_use` request, keeping the loop active"
   - option_id: opt_t2x6n9c4
-    label: "The extra passes recheck the customer's bill, catching calculation errors before sending output"
+    label: "The extra rounds recheck the customer's bill, catching calculation errors before sending output"
 server_only:
   correct_option_ids:
     - opt_q4b8h6w3
   per_option_rationales:
-    opt_q4b8h6w3: "`end_turn` means Claude already finished with no more tool calls, so running three more passes wastes API calls and delays the answer."
-    opt_p9t3g7d2: "Claude replies as soon as it has enough information; it has no awareness of a fixed loop counter in your code."
-    opt_r7m2k5v8: "The API never converts an `end_turn` response into a `tool_use` request just because your code keeps calling it."
-    opt_t2x6n9c4: "Re-sending an already finished turn without a new tool call or verification prompt does not verify the account totals."
+    opt_q4b8h6w3: >
+      `end_turn` means Claude already finished with no more tool calls, so running three
+      more rounds wastes API calls and delays the answer.
+    opt_p9t3g7d2: >
+      Claude replies as soon as it has enough information; it has no awareness of a fixed
+      loop counter in your code.
+    opt_r7m2k5v8: >
+      The API never converts an `end_turn` response into a `tool_use` request just because
+      your code keeps calling it.
+    opt_t2x6n9c4: >
+      Re-sending an already finished turn without a new tool call or verification prompt
+      does not verify the account totals.
   explanation_summary: >
-    Exit the loop immediately as soon as `stop_reason` is `"end_turn"` so you return Claude's
-    completed answer without making wasteful extra rounds.
+    Exit the loop immediately as soon as `stop_reason` is `"end_turn"` so you return
+    Claude's completed answer without making wasteful extra rounds.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handling-stop-reasons"

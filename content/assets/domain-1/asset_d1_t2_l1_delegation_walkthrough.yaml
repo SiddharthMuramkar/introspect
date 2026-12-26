@@ -2,7 +2,7 @@ asset_id: asset_d1_t2_l1_delegation_walkthrough
 lesson_id: topic-1-2-lesson-1
 widget_kind: scenario_walkthrough
 title: "Walkthrough: Designing Bramble Cloud's Release Audit"
-subtitle: "Choose role lanes, tool lists, and return reports for a three-stream release check"
+subtitle: "Choose the roles, the tools and the reports for a pre-release check"
 task_statement_ids:
   - "1.2"
 source_refs:
@@ -16,131 +16,133 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through three architectural decisions: (1) dividing a broad release
-  readiness question into full-coverage non-overlapping lanes without splitting too narrowly
-  or overloading one agent, (2) scoping minimal read-only tools per specialist while
-  withholding mutating and spawning tools, and (3) returning concise cited summaries for
-  central coordinator synthesis instead of raw logs or bare pass/fail flags.
+  Guide the learner through three decisions, one per step: (1) dividing a broad release
+  question into full-coverage, non-overlapping lanes without splitting too narrowly or
+  overloading one agent, (2) scoping read-only tools per specialist while withholding write
+  and subagent-spawning tools, and (3) returning concise summaries with sources for the
+  coordinator's synthesis instead of raw logs or bare pass/fail flags.
 stages:
   - stage_id: stage_1_role_split
     title: "Decision 1: Dividing the Release Audit"
     prompt_markdown: >
-      Bramble Cloud wants an automated pre-release check answering a broad question: "Is this
-      release safe to ship?" The team has 28 tools spanning database migrations, API
-      compatibility, and security advisories. How should the coordinator divide the work?
-    context_note: "Three independent audit areas must come together into one ship or hold verdict."
+      Bramble Cloud wants an automated check before each release that answers one
+      question: "Is this release safe to ship?" Past bad releases came from a database
+      change that couldn't be undone, client apps that stopped working, and a package with
+      a known security hole. The team has 28 tools for checking these things. How should
+      it set up the check?
+    context_note: "The check must end in one ship or hold verdict. Small releases should stay quick to check."
     choices:
       - choice_id: choice_narrow_two_checks
-        label: "Run two quick subagents for SQL formatting, schema syntax, and health probes"
-        summary: "Assign two fast subagents to verify SQL syntax and basic endpoint health."
+        label: "Run two quick subagents: one checks database change syntax, one checks server health"
+        summary: "Both checks finish in under a minute and rarely give false alarms."
         consequence_markdown: >
-          Splitting a broad readiness question too narrowly leaves major parts uncovered.
-          Checking only SQL formatting, schema syntax, and health probes skips migration
-          rollback risks, API breaking changes, and security advisories, so serious defects
-          slip past the release gate without ever being investigated.
+          Splitting a broad question too narrowly leaves parts uncovered. Syntax and
+          server health say nothing about undoing a database change, breaking client
+          apps or shipping a vulnerable package, so all three past failures would slip
+          through again. Neither subagent did its job badly; the gap was in the split.
         tradeoff_note: "Tight sub-questions finish quickly, yet blind spots leave key parts of a broad goal unchecked."
         risk_level: high
         next_stage_id: stage_2_tool_scoping
       - choice_id: choice_clear_lanes
-        label: "Run three dedicated subagents covering migrations, API contracts, and advisories"
-        summary: "Assign one dedicated specialist to each of the three release audit areas."
+        label: "Run three subagents: one for database changes, one for API compatibility, one for security"
+        summary: "Each specialist gets its own brief, tools and context window."
         consequence_markdown: >
-          Non-overlapping lanes cover the whole readiness question while keeping each worker
-          in its own clean context window. Workers avoid duplicating searches (unlike vague
-          overlapping helpers such as an audit helper and a release helper), the coordinator
-          can skip unused specialists on narrow changes, and it can re-dispatch a single
-          specialist if one area is incomplete.
+          The three lanes cover the whole question without overlapping, and each
+          worker keeps its own clean context window. Nobody repeats a search, as two
+          vague roles like "audit helper" and "release helper" would. The coordinator
+          can skip a specialist on a small release, or send just one back out if its
+          area is incomplete.
         tradeoff_note: "Needs clear output formats so all three specialist reports combine cleanly."
         risk_level: low
         next_stage_id: stage_2_tool_scoping
       - choice_id: choice_single_mega
-        label: "Run one general agent holding the full 28 migration, API, and security tool catalog"
-        summary: "Keep the three release audit areas and their 28 tools inside one large agent."
+        label: "Run one agent with all 28 tools, so that one context window sees every finding together"
+        summary: "There are no handoffs between agents to design or debug."
         consequence_markdown: >
-          Loading all 28 mixed tools into one giant agent crowds a single context window with
-          long logs from migrations, API diffs, and advisories while competing tool descriptions
-          make tool choice less reliable.
+          One agent would have to hold the long output of every check in a single
+          context window, and choose among 28 competing tool descriptions. It covers
+          the question, but details get crowded out and tool choice becomes less
+          reliable.
         tradeoff_note: "Less coordination setup up front, yet poor context isolation and noisy tool choice at scale."
         risk_level: medium
         next_stage_id: stage_2_tool_scoping
-
   - stage_id: stage_2_tool_scoping
     title: "Decision 2: Scoping Tools per Specialist"
     prompt_markdown: >
-      You now configure the three audit specialists under Bramble Cloud's coordinator. Alongside
-      read-only lookup and test tools, the production cluster exposes `rollback_deploy`,
-      `mutate_db_schema`, and subagent-spawning tools. Which tool setup should each specialist get?
-    context_note: "The three specialists only need to inspect code, schemas, tests, and advisories."
+      You now set up the three specialists: database changes, API compatibility and
+      security. Bramble Cloud's system has tools for reading code, schemas, tests and
+      advisories. It also has `rollback_deploy`, `mutate_db_schema` and a tool that starts
+      new subagents. Which tools should each specialist get?
+    context_note: "Specialists report what they find. A person decides what to do about it."
     choices:
       - choice_id: choice_shared_all_tools
-        label: "Share the full cluster catalog across the three specialists, keeping one config"
-        summary: "Reuse one shared tool list across the coordinator and its three audit workers."
+        label: "Give the three specialists the same full tool list, so there is one setup to maintain"
+        summary: "A specialist is never blocked by a missing tool."
         consequence_markdown: >
-          Passing the entire 28-tool catalog "just in case" hands read-only audit workers
-          `rollback_deploy`, `mutate_db_schema`, and subagent-spawning tools. Unrelated tool
-          descriptions confuse tool selection and let an exploratory worker trigger production
-          changes or nested chains of more workers.
+          Handing out the whole catalog "just in case" gives read-only checkers
+          `rollback_deploy`, `mutate_db_schema` and a way to start more workers.
+          Unrelated tool descriptions make tool choice worse, and one wrong pick could
+          change production.
         tradeoff_note: "Reusing one list saves config lines while widening risk and hurting tool choice."
         risk_level: high
         next_stage_id: stage_3_return_payloads
       - choice_id: choice_prompt_guard_only
-        label: "Keep cluster write tools attached for flexibility, adding a prompt rule against writes"
-        summary: "Keep mutating tools attached while instructing specialists not to run them."
+        label: "Give them the full tool list, with a firm instruction not to use the tools that write"
+        summary: "The specialists know the rule, and the tools stay available for later."
         consequence_markdown: >
-          Leaving `rollback_deploy` and `mutate_db_schema` attached behind a prompt reminder
-          keeps dangerous actions reachable if a specialist misreads an error or release note.
-          Unused write tools also add clutter to each specialist's tool choices.
-        tradeoff_note: "Prompt reminders reduce mistakes, yet withholding unneeded tools prevents them completely."
+          An instruction lowers the risk but leaves `rollback_deploy` and
+          `mutate_db_schema` within reach if a specialist misreads an error or a
+          release note. The unused tools also still clutter its choices.
+        tradeoff_note: "Instructions make a mistake less likely. Removing the tool makes that mistake impossible."
         risk_level: high
         next_stage_id: stage_3_return_payloads
       - choice_id: choice_least_priv_tools
-        label: "Assign lookup and test tools matched to each lane, excluding write and spawn tools"
-        summary: "Give each specialist the small inspection tool set that its own job requires."
+        label: "Give each one the readers and test runners for its own area, and leave out the rest"
+        summary: "The database, API and security specialists end up with three different lists."
         consequence_markdown: >
-          Scoping each specialist strictly to its role—for example read-only docs, lockfile,
-          diff, and unit-test tools while withholding `rollback_deploy`, `mutate_db_schema`,
-          and spawning tools—makes accidental production writes and nested spawning impossible
-          and keeps tool choice sharp.
-        tradeoff_note: "Role-scoped tool lists shrink accidental damage and improve tool-selection accuracy."
+          Each specialist can do its own job and nothing outside it. Without
+          `rollback_deploy`, `mutate_db_schema` or the tool that starts subagents, it
+          can't change production or set off a chain of workers by accident, and a
+          short list keeps tool choice sharp.
+        tradeoff_note: "You maintain three lists instead of one. In return, mistakes do less damage and tool choice is more accurate."
         risk_level: low
         next_stage_id: stage_3_return_payloads
-
   - stage_id: stage_3_return_payloads
     title: "Decision 3: Return Format & Final Report"
     prompt_markdown: >
-      Each specialist finishes inspecting thousands of lines of migration diffs, test output,
-      and advisory feeds inside its own context window. What should each worker send back to
-      the coordinator for the final release report?
-    context_note: "The coordinator must merge all three streams, spot conflicts, and flag any missing coverage."
+      Each specialist has now read thousands of lines of database changes, test output or
+      security advisories. The coordinator has to turn their work into one release report.
+      What should each specialist send back?
+    context_note: "The person reading the report will ask why, whichever way the verdict goes."
     choices:
       - choice_id: choice_structured_summary
-        label: "Return a structured summary covering key findings, error details, and source links"
-        summary: "Have each worker distill raw output into a short cited report for the coordinator."
+        label: "What it found, what failed and where to look it up, in a format that the three share"
+        summary: "About a page from each specialist."
         consequence_markdown: >
-          Filtering heavy raw output inside each specialist keeps the coordinator's context
-          window clean for central synthesis. With concise attributed findings and source
-          references, the coordinator merges all three streams into one verified report, flags
-          disagreements, highlights coverage gaps, and can re-dispatch one worker if needed.
-        tradeoff_note: "Concise cited returns preserve isolation while giving the coordinator full evidence."
+          Filtering happens inside each specialist, so the coordinator's context
+          window stays clear for combining the reports. Because every finding names
+          its source, the coordinator can settle disagreements, flag gaps, explain the
+          verdict, and send one worker back out if needed.
+        tradeoff_note: "The specialist decides what to leave out, so the brief has to say what matters."
         risk_level: low
         next_stage_id: null
       - choice_id: choice_raw_log_return
-        label: "Return full raw migration diffs, command logs, and advisory feeds for central review"
-        summary: "Forward the complete raw output lines so the coordinator can inspect details itself."
+        label: "The full output it read, so the coordinator can judge the evidence for itself"
+        summary: "Nothing is lost between the specialist and the coordinator."
         consequence_markdown: >
-          Dumping tens of thousands of raw lines from three specialists floods the
-          coordinator's context window. Flooding the central window wipes out the filtering
-          benefit of separate worker runs and makes the final release report less accurate.
+          Tens of thousands of raw lines from three specialists flood the
+          coordinator's context window. That undoes the main benefit of separate runs
+          and makes the final report less accurate.
         tradeoff_note: "Keeps every raw line available, yet overwhelms the coordinator before synthesis begins."
         risk_level: medium
         next_stage_id: null
       - choice_id: choice_bare_status
-        label: "Return a compact pass or fail status for migrations, API diffs, and advisories"
-        summary: "Keep return messages minimal by sending a status flag back to the coordinator."
+        label: "A pass or fail for its area, so the coordinator can reach a verdict quickly"
+        summary: "Three one-word replies are easy to combine."
         consequence_markdown: >
-          A bare pass or fail reply drops the evidence, errors, and source references the
-          coordinator needs. Without cited details, the coordinator cannot spot disagreements
-          between specialists, verify coverage, or explain a hold verdict to the reviewer.
+          A bare pass or fail drops the evidence, errors and sources. The coordinator
+          can't settle a disagreement, see what was never checked, or explain a hold
+          to the person reading the report.
         tradeoff_note: "Saves context space, yet drops the evidence needed for conflict and gap checks."
         risk_level: high
         next_stage_id: null

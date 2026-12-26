@@ -15,32 +15,42 @@ source_refs:
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner knows to count repeated failures per tool in code and stop retrying
-  after a few attempts instead of relying on prompt wording, raising the turn limit, or
-  disguising the failure as an empty non-error result.
+  Verify the learner knows to count repeated failures per tool in code and stop retrying after
+  a few attempts instead of relying on prompt wording, raising the turn limit, or disguising
+  the failure as an empty non-error result.
 prompt_markdown: >-
-  A restaurant assistant calls `check_table_slots`, and the booking partner keeps timing out on each turn even though your loop returns `is_error: true`. How should your loop prevent an endless retry cycle?
+  A restaurant assistant calls `check_table_slots`, and the booking partner keeps timing out,
+  round after round, even though your loop returns `is_error: true`. How should your loop
+  prevent an endless retry cycle?
 options:
   - option_id: opt_j3v7p6m2
-    label: "Raise the overall turn ceiling to 100, giving `check_table_slots` more rounds to recover from the outage"
+    label: "Raise the overall round cap to 100, giving `check_table_slots` more rounds to recover from the outage"
   - option_id: opt_k8w4n9q5
     label: "Return `is_error: false` with an empty slot list, letting Claude finish the reservation reply without failing"
   - option_id: opt_n5z9c7b3
-    label: "Add a system prompt note asking Claude to count `check_table_slots` timeouts and quit after three tries"
+    label: "Add a line to Claude's instructions asking it to count `check_table_slots` timeouts and quit after three"
   - option_id: opt_m2f6r4x9
     label: "Count repeated `check_table_slots` failures in code and tell Claude to stop retrying after a few attempts"
 server_only:
   correct_option_ids:
     - opt_m2f6r4x9
   per_option_rationales:
-    opt_j3v7p6m2: "Raising the turn ceiling to 100 lets the loop burn far more time and money retrying a partner service that is still down."
-    opt_k8w4n9q5: "Masking timeouts as an empty list with `is_error: false` tricks Claude into telling diners no tables are open instead of reporting an outage."
-    opt_n5z9c7b3: "Prompt instructions alone can be missed across turns; retry counts must be tracked and enforced by your loop code."
-    opt_m2f6r4x9: "Counting consecutive failures per tool in code lets your loop cut off retries after a few tries and tell Claude to report the outage or hand off cleanly."
+    opt_j3v7p6m2: >
+      Raising the cap to 100 lets the loop burn far more time and money retrying a partner
+      service that is still down.
+    opt_k8w4n9q5: >
+      Masking timeouts as an empty list with `is_error: false` tricks Claude into telling
+      diners no tables are open instead of reporting an outage.
+    opt_n5z9c7b3: >
+      Instructions alone can be missed as the conversation grows; retry counts must be
+      tracked and enforced by your loop code.
+    opt_m2f6r4x9: >
+      Counting consecutive failures per tool in code lets your loop cut off retries after
+      a few tries and tell Claude to report the outage or hand off cleanly.
   explanation_summary: >
     Track repeated failures of each tool in your own code and stop retrying after a few
-    attempts, telling Claude the tool is unavailable so the loop can finish cleanly or hand
-    off instead of burning through the overall turn limit.
+    attempts. Tell Claude the tool is unavailable so the loop can finish cleanly or hand
+    off, instead of using up the overall round cap.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handle-tool-calls"
