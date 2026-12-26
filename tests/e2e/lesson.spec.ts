@@ -429,10 +429,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     }
 
     // AC 4: Named document sources appear under the widget and open the source card
+    // (When all seeded lesson sources are cited by the current widget, no "more" toggle appears.)
     const sourcesSection = page.getByTestId('lesson-sources');
     await expect(sourcesSection).toBeVisible();
     await expect(sourcesSection).toContainText('Agent loop');
     await expect(sourcesSection).toContainText('Handling stop reasons');
+    await expect(sourcesSection.getByTestId('lesson-sources-more-toggle')).toHaveCount(0);
     await sourcesSection.getByRole('button', { name: 'Handling stop reasons' }).click();
     const sourceCard = page.locator('#source-card');
     await expect(sourceCard).toBeVisible();
@@ -1204,5 +1206,247 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         Object.keys(localStorage).filter((k) => k.startsWith('introspect:draft:'))
       )
     ).toEqual([]);
+  });
+
+  test('Issue #99: Lesson 1.1.1 Step 1 shows its 3 diagram sources, folds the other 2 behind "2 more from this lesson", opens #source-card for all, collapses on step change, and leaves Tutor [1] unchanged', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    await authenticateLearner(page, `wos_e2e_t99_${testInfo.project.name}_${Date.now()}`);
+
+    const adapterStatus = await page.evaluate(async (namespace) => {
+      const res = await fetch('/api/tutor/test-adapter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reset: true,
+          namespace,
+          chunks: [
+            {
+              id: 'agent-sdk/agent-loop#overview#000',
+              chunkText:
+                'An agentic loop sends messages and tool schemas to Claude until stop_reason is end_turn.',
+              headingPath: 'Agent SDK > The Agent Loop',
+              sectionKey: 'agent-sdk/agent-loop#overview',
+              docSlug: 'agent-sdk/agent-loop',
+              docTitle: 'Agent loop',
+              citationUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop#overview',
+              docVersion: '2026-12-23',
+            },
+            {
+              id: 'agent-sdk/agent-loop#details#001',
+              chunkText:
+                'Keep the conversation history intact between rounds so Claude remembers prior tool calls.',
+              headingPath: 'Agent SDK > The Agent Loop > History',
+              sectionKey: 'agent-sdk/agent-loop#details',
+              docSlug: 'agent-sdk/agent-loop',
+              docTitle: 'Agent loop',
+              citationUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop#details',
+              docVersion: '2026-12-23',
+            },
+            {
+              id: 'platform/handling-stop-reasons#values#000',
+              chunkText:
+                'Check stop_reason: tool_use runs tools, end_turn finishes, and max_tokens means the reply was cut off.',
+              headingPath: 'Messages API > Handling stop reasons',
+              sectionKey: 'platform/handling-stop-reasons#values',
+              docSlug: 'platform/handling-stop-reasons',
+              docTitle: 'Handling stop reasons',
+              citationUrl:
+                'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#values',
+              docVersion: '2026-12-23',
+            },
+            {
+              id: 'platform/handle-tool-calls#results#000',
+              chunkText:
+                'Send a tool_result block keyed by tool_use_id for every requested tool call.',
+              headingPath: 'Messages API > Handle tool calls',
+              sectionKey: 'platform/handle-tool-calls#results',
+              docSlug: 'platform/handle-tool-calls',
+              docTitle: 'Handle tool calls',
+              citationUrl:
+                'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls#results',
+              docVersion: '2026-12-23',
+            },
+            {
+              id: 'agent-sdk/overview#intro#000',
+              chunkText:
+                'The Claude Agent SDK wraps the core Messages API tool-execution loop.',
+              headingPath: 'Agent SDK > Overview',
+              sectionKey: 'agent-sdk/overview#intro',
+              docSlug: 'agent-sdk/overview',
+              docTitle: 'Agent SDK overview',
+              citationUrl: 'https://code.claude.com/docs/en/agent-sdk/overview#intro',
+              docVersion: '2026-12-23',
+            },
+            {
+              id: 'anthropic-research/building-effective-agents#workflows#000',
+              chunkText:
+                'Start with simple composable patterns and clear stop conditions before adding complex frameworks.',
+              headingPath: 'Research > Building effective agents',
+              sectionKey: 'anthropic-research/building-effective-agents#workflows',
+              docSlug: 'anthropic-research/building-effective-agents',
+              docTitle: 'Building effective agents',
+              citationUrl:
+                'https://www.anthropic.com/research/building-effective-agents#workflows',
+              docVersion: '2026-12-23',
+            },
+          ],
+          replies: [
+            {
+              matchUserText: 'Explain the agent loop briefly',
+              content:
+                'The harness repeats tool calls until Claude returns stop_reason end_turn [1].',
+              finishReason: 'stop',
+              delayMs: 20,
+            },
+          ],
+        }),
+      });
+      return res.status;
+    }, E2E_NAMESPACE);
+    expect(adapterStatus).toBe(200);
+
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+
+    const sourcesSection = page.getByTestId('lesson-sources');
+    await expect(sourcesSection).toBeVisible();
+
+    // 1. Step 1 collapsed: shows ONLY the diagram's 3 unique sources + "2 more from this lesson"
+    const sourceLinks = sourcesSection.getByTestId('lesson-source-link');
+    await expect(sourceLinks).toHaveCount(3);
+    await expect(sourceLinks).toHaveText([
+      'Agent loop',
+      'Handling stop reasons',
+      'Handle tool calls',
+    ]);
+    const collapsedSlugs = await sourceLinks.evaluateAll((els) =>
+      els.map((el) => el.getAttribute('data-doc-slug'))
+    );
+    expect(collapsedSlugs).toEqual([
+      'agent-sdk/agent-loop',
+      'platform/handling-stop-reasons',
+      'platform/handle-tool-calls',
+    ]);
+    expect(new Set(collapsedSlugs).size).toBe(collapsedSlugs.length);
+
+    const moreToggle = sourcesSection.getByTestId('lesson-sources-more-toggle');
+    await expect(moreToggle).toBeVisible();
+    await expect(moreToggle).toHaveText('2 more from this lesson');
+    await expect(moreToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(sourcesSection.getByTestId('lesson-sources-more-list')).toHaveCount(0);
+
+    // Fits cleanly at desktop (1280px) and mobile (390px) without horizontal overflow
+    const collapsedOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(collapsedOverflow).toBeLessThanOrEqual(1);
+
+    // 2. Clicking a visible source opens #source-card with its document & excerpt
+    const sourceCard = page.locator('#source-card');
+    await sourcesSection.getByRole('button', { name: 'Handle tool calls' }).click();
+    await expect(sourceCard).toBeVisible();
+    await expect(sourceCard).toContainText('Handle tool calls');
+    await expect(sourceCard.getByTestId('source-card-excerpt')).toContainText('tool_use_id');
+    await page.keyboard.press('Escape');
+    await expect(sourceCard).not.toBeVisible();
+
+    // 3. Keyboard Enter expands the 2 folded sources with aria-expanded="true" & matching aria-controls
+    await moreToggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(moreToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(moreToggle).toHaveText('Show fewer');
+
+    const moreList = sourcesSection.getByTestId('lesson-sources-more-list');
+    await expect(moreList).toBeVisible();
+    const controlsId = await moreToggle.getAttribute('aria-controls');
+    expect(controlsId).toBeTruthy();
+    await expect(moreList).toHaveAttribute('id', controlsId!);
+
+    await expect(sourceLinks).toHaveCount(5);
+    await expect(sourceLinks).toHaveText([
+      'Agent loop',
+      'Handling stop reasons',
+      'Handle tool calls',
+      'Agent SDK overview',
+      'Building effective agents',
+    ]);
+    const expandedSlugs = await sourceLinks.evaluateAll((els) =>
+      els.map((el) => el.getAttribute('data-doc-slug'))
+    );
+    expect(new Set(expandedSlugs).size).toBe(5);
+
+    const expandedOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(expandedOverflow).toBeLessThanOrEqual(1);
+
+    // 4. Both newly expanded sources open the exact same #source-card popover
+    await sourcesSection.getByRole('button', { name: 'Agent SDK overview' }).click();
+    await expect(sourceCard).toBeVisible();
+    await expect(sourceCard).toContainText('Agent SDK overview');
+    await expect(sourceCard.getByTestId('source-card-excerpt')).toContainText(
+      'Messages API tool-execution loop'
+    );
+    await page.keyboard.press('Escape');
+    await expect(sourceCard).not.toBeVisible();
+
+    await sourcesSection.getByRole('button', { name: 'Building effective agents' }).click();
+    await expect(sourceCard).toBeVisible();
+    await expect(sourceCard).toContainText('Building effective agents');
+    await expect(sourceCard.getByTestId('source-card-excerpt')).toContainText(
+      'composable patterns'
+    );
+    await page.keyboard.press('Escape');
+    await expect(sourceCard).not.toBeVisible();
+
+    // 5. Clicking/tapping "Show fewer" collapses back to 3 diagram sources
+    await moreToggle.click();
+    await expect(moreToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(moreToggle).toHaveText('2 more from this lesson');
+    await expect(sourceLinks).toHaveCount(3);
+    await expect(moreList).toHaveCount(0);
+
+    // 6. Re-expand on Step 1, navigate to Step 2 -> strip resets collapsed & reflects Step 2's 2 widget sources + "3 more from this lesson"
+    await moreToggle.click();
+    await expect(moreToggle).toHaveAttribute('aria-expanded', 'true');
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+    await expect(moreList).toHaveCount(0);
+    await expect(sourceLinks).toHaveCount(2);
+    await expect(sourceLinks).toHaveText(['Handling stop reasons', 'Agent loop']);
+    await expect(moreToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(moreToggle).toHaveText('3 more from this lesson');
+
+    // 7. Tutor inline [1] citation remains completely unchanged on both desktop and 390px sheet
+    await openTutorIfMobile(page, isMobile);
+    await page.locator('#lesson-tutor-composer').fill('Explain the agent loop briefly');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'stop_reason end_turn',
+      { timeout: 10_000 }
+    );
+    const citationPill = page
+      .getByTestId('message-assistant')
+      .last()
+      .locator('button.citation-pill[data-citation-index="1"]');
+    await expect(citationPill).toBeVisible();
+    await citationPill.click();
+    await expect(sourceCard).toBeVisible();
+    await expect(sourceCard).toContainText('Agent loop');
+    await expect(sourceCard.getByTestId('source-card-excerpt')).toContainText(
+      'An agentic loop sends messages'
+    );
+    await page.keyboard.press('Escape');
+    await expect(sourceCard).not.toBeVisible();
+    await closeTutorIfMobile(page, isMobile);
+
+    const finalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(finalOverflow).toBeLessThanOrEqual(1);
   });
 });
