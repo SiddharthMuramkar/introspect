@@ -1,8 +1,8 @@
 asset_id: asset_d1_t4_l1_decomp_walkthrough
 lesson_id: topic-1-4-lesson-1
 widget_kind: scenario_walkthrough
-title: "Decomposition Tradeoffs at Cascadia Freight"
-subtitle: "Match prompt chaining versus dynamic decomposition to two contrasting engineering workloads"
+title: "Walkthrough: Two Jobs at Northstar Medical Publishing"
+subtitle: "A nightly routine and a search with no map"
 task_statement_ids:
   - "1.6"
 source_refs:
@@ -13,82 +13,86 @@ source_refs:
     ref_value: "agent-sdk/overview"
     scope_constraint: standard
 tutor_notes: >
-  Help the learner see why Decision 1's fixed, verifiable tariff pipeline calls for deterministic
-  prompt chaining with programmatic gates, whereas Decision 2's unknown latency bug demands
-  dynamic adaptive decomposition.
+  Two decisions, split over steps 2 and 3. Decision 1: the leaflet steps are known and the
+  units can be checked by code, so a prompt chain with a gate fits. Decision 2: nobody knows
+  where the phone numbers go, so the agent has to choose each step from what it finds, with
+  read-only tools and a turn limit. Ask in each case whether the steps could be written down
+  beforehand.
 stages:
   - stage_id: stage_1_fixed_pipeline
-    title: "Decision 1: Nightly Carrier Tariff Normalization"
+    title: "Decision 1: 300 Leaflets a Night"
     prompt_markdown: >
-      Every night, Cascadia Freight processes 400 carrier rate sheets through the exact same
-      three steps: (1) extract lane rates into strict JSON, (2) verify currency and weight-tier
-      invariants against exact math rules, and (3) render SQL upsert statements.
-      Which decomposition strategy fits best?
-    context_note: "The step order never changes and mathematical validation must gate step 3."
+      Each night, Northstar turns 300 updated drug leaflets into patient handouts. The
+      dosage tables are extracted, the units and age bands are compared with an approved
+      list, and a handout is written in plain language. How should this run?
+    context_note: "The handouts go to print the next morning."
     choices:
-      - choice_id: choice_prompt_chain
-        label: "Fixed prompt chaining with a programmatic validation gate between steps 1 and 3"
-        summary: "Fixed sequential stages with application code verifying math invariants."
+      - choice_id: choice_single_pass
+        label: "One call that extracts the dosages, checks its own units, and writes the handout"
+        summary: "Each leaflet needs one call."
         consequence_markdown: >
-          Prompt chaining matches the fixed pipeline cleanly: each call stays narrow and
-          high-accuracy, while application code verifies all math invariants before SQL
-          generation runs—with zero unnecessary orchestration overhead.
-        tradeoff_note: "Predictable latency, easy auditability, and code-enforced gating."
-        risk_level: low
-        next_stage_id: stage_2_open_ended
-      - choice_id: choice_five_subagent_swarm
-        label: "Coordinator plus five autonomous subagents negotiating which step to run next"
-        summary: "Use full multi-agent autonomy to orchestrate the 3-step pipeline."
-        consequence_markdown: >
-          Over-engineering a fixed 3-step ETL into a 5-subagent swarm multiplies latency,
-          cost, and variance without adding any capability over a gated chain.
-        tradeoff_note: "Classic over-engineering anti-pattern for predictable workflows."
-        risk_level: high
-        next_stage_id: stage_2_open_ended
-      - choice_id: choice_single_ungated_call
-        label: "Combine extraction, math verification, and SQL emission into a single unvalidated prompt"
-        summary: "One API call with no programmatic invariant gate."
-        consequence_markdown: >
-          Skipping programmatic math checks lets silent extraction or rounding mistakes flow
-          straight into production SQL statements.
-        tradeoff_note: "Fastest single call, but loses programmatic verification between stages."
+          It's quick, and mostly right. But a wrong unit or a missing age band can go
+          straight from Claude's first draft into print. When Claude checks its own
+          work, it can overlook its own mistake.
+        tradeoff_note: "The fewest calls, with nothing standing between a mistake and a patient."
         risk_level: medium
         next_stage_id: stage_2_open_ended
-
-  - stage_id: stage_2_open_ended
-    title: "Decision 2: Diagnosing an Unfamiliar Production Latency Spike"
-    prompt_markdown: >
-      On Tuesday morning, Cascadia's dispatch API p95 latency triples across 14 microservices.
-      Engineers do not yet know whether the culprit is a bad query plan, connection pool
-      exhaustion, a recent retry loop, or an upstream customs client timeout. Which
-      decomposition approach should the diagnostic agent use?
-    context_note: "Each investigative step depends on logs, traces, and code read in the prior step."
-    choices:
-      - choice_id: choice_dynamic_decomp
-        label: "Dynamic adaptive decomposition inside an agentic loop that plans next lookups from discovered evidence"
-        summary: "Let Claude inspect metrics, follow hypotheses across repos, and adapt dynamically."
+      - choice_id: choice_gated_chain
+        label: "One call to extract, a code check against the approved list, then one call to write"
+        summary: "Each leaflet needs two calls."
         consequence_markdown: >
-          Because the root cause is unknown up front, dynamic decomposition lets the agent
-          inspect error logs, follow stack traces into the implicated service, and adapt its
-          next tool call based on real findings until evidence converges.
-        tradeoff_note: "Matches open-ended exploration; pair with read-only tools and turn caps."
+          Each call has one clear job. Between them, code compares the units and age
+          bands with the approved list, and a leaflet that fails never reaches the
+          writing step. The run takes about as long each night, and you can see where
+          a leaflet stopped.
+        tradeoff_note: "One more call per leaflet, and mistakes get caught before print."
         risk_level: low
-        next_stage_id: null
-      - choice_id: choice_rigid_chain
-        label: "Hardcoded 3-step prompt chain that always reads the same three config files regardless of symptoms"
-        summary: "Use a fixed three-file prompt chain for the incident."
+        next_stage_id: stage_2_open_ended
+      - choice_id: choice_specialist_team
+        label: "A coordinator with three specialists that work out the best order for each leaflet"
+        summary: "Each leaflet gets a small team."
         consequence_markdown: >
-          A static file list misses root causes outside those three files and cannot follow
-          unexpected stack traces or database lock telemetry discovered mid-investigation.
-        tradeoff_note: "Rigid chains break down when investigative paths depend on runtime discoveries."
+          The order is known and is the same for each leaflet, so there's nothing to
+          work out. You'd pay for the discussion 300 times a night, and the results
+          would vary more.
+        tradeoff_note: "Freedom that this job has no use for."
+        risk_level: high
+        next_stage_id: stage_2_open_ended
+  - stage_id: stage_2_open_ended
+    title: "Decision 2: Where Do the Phone Numbers Go?"
+    prompt_markdown: >
+      Northstar has an old patient portal, and nobody documented it. The team must find
+      each place where patients' phone numbers are logged, stored or sent to other
+      companies. How should the agent search?
+    context_note: "The portal's code is spread over 18 repositories."
+    choices:
+      - choice_id: choice_preset_chain
+        label: "Three prompts in a row that read the main router, the log settings and the exports"
+        summary: "The same three places on each run."
+        consequence_markdown: >
+          Those three places are a guess. A helper function or a nightly report
+          somewhere else could be sending phone numbers out, and this chain would
+          never open it.
+        tradeoff_note: "Predictable, but it finds what you already expected."
         risk_level: high
         next_stage_id: null
-      - choice_id: choice_single_prompt_dump
-        label: "Concatenate all 14 microservice repositories into one giant single-turn prompt"
-        summary: "Avoid loops by sending every file at once."
+      - choice_id: choice_all_files_prompt
+        label: "One large prompt with the code of all 18 repositories, asking for a complete list"
+        summary: "Claude sees the whole portal at once."
         consequence_markdown: >
-          Dumping 14 repositories saturates the context window with irrelevant code while
-          still lacking live telemetry queries needed to pinpoint the runtime bottleneck.
-        tradeoff_note: "Poor signal-to-noise ratio and impossible to scale."
+          Most of that code has nothing to do with phone numbers, and it crowds out
+          the parts that do. If something looks odd, Claude can't open another file or
+          run a search to check.
+        tradeoff_note: "One call, with a lot of noise and no second look."
         risk_level: high
+        next_stage_id: null
+      - choice_id: choice_adaptive_loop
+        label: "A loop with read-only tools that starts at the phone field and follows each use of it"
+        summary: "Each finding decides the next search."
+        consequence_markdown: >
+          Each use of the field points to the next place to look, and the agent
+          changes its plan as it learns. It takes more turns than one prompt would.
+          Read-only tools and a turn limit keep it safe.
+        tradeoff_note: "Slower and less predictable, and it goes where the data goes."
+        risk_level: low
         next_stage_id: null

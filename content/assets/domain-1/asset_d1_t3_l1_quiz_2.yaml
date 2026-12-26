@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l1_quiz_2
 lesson_id: topic-1-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Isolating Verification Under Concurrency"
+title: "Quiz 2: Released Without a Check"
 check_id: chk_d1_t3_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_session_scoped_state
@@ -15,30 +15,41 @@ source_refs:
     ref_value: "agent-sdk/permissions"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner traces cross-customer verification leaks to process-wide global variables
-  and knows to key verification state by session_id.
+  Have the learner trace what the hook reads when Student B's call arrives. A single shared
+  variable answers for both students; a record per session_id doesn't.
 prompt_markdown: >-
-  On a busy support server handling many chats at once, Customer A verifies their serial number and Customer B immediately receives a replacement without verifying. What caused this leak?
+  A university's server handles many student chats in one program. A hook blocks
+  `release_transcript` until the student passes `verify_student_id`. Student A passes. Seconds
+  later, Student B's chat releases a transcript with no check. What's the most likely cause?
 options:
-  - option_id: opt_b3p7v4d9
-    label: "The server stored verification in a shared global variable instead of keying state by each chat's `session_id`"
   - option_id: opt_c8q2w6f5
-    label: "Every Claude tool call automatically shares verification across all users on the same company account"
+    label: "Claude remembered Student A's result and applied it to Student B's chat, which was open at the same time"
+  - option_id: opt_b3p7v4d9
+    label: "The program saved the passed check in one variable, and the hook read that variable for both chats"
   - option_id: opt_d4r9x3g7
-    label: "Using `canUseTool` caused Customer A's approval to unlock Customer B's shipping tool"
+    label: "A `canUseTool` callback approved the tool for Student A, and that approval covered both chats"
   - option_id: opt_f6t5z8h2
-    label: "The system prompt forgot to list both customers' serial numbers at startup"
+    label: "The hook checked before `release_transcript` ran, and it should have checked again when it was done"
 server_only:
   correct_option_ids:
     - opt_b3p7v4d9
   per_option_rationales:
-    opt_b3p7v4d9: "A module-level boolean or shared file leaks one customer's verified status to every other chat running in that server process; state must be stored per `session_id`."
-    opt_c8q2w6f5: "Tool calls do not share verification across users unless your own server code stores state globally."
-    opt_d4r9x3g7: "`canUseTool` decides one tool call at a time; cross-user leaks come from shared server state."
-    opt_f6t5z8h2: "Customer serial numbers arrive per ticket at runtime, not in a shared startup system prompt."
+    opt_c8q2w6f5: >
+      Each chat has its own messages, and Claude sees just those. It can't carry a result
+      from one student's chat to another's.
+    opt_b3p7v4d9: >
+      The hook asked "has someone passed?" when it should have asked "has this student
+      passed?" Keep one record per `session_id`.
+    opt_d4r9x3g7: >
+      `canUseTool` decides one call at a time. A yes for Student A's call says nothing
+      about Student B's.
+    opt_f6t5z8h2: >
+      Before the tool runs is the right moment. A second check afterwards would find the
+      problem once the transcript was out.
   explanation_summary: >
-    Always key prerequisite verification flags by each conversation's `session_id` (or ticket ID)
-    rather than a process-wide variable so concurrent users never unlock each other's actions.
+    Many chats share one program, so keep the record of who was verified per `session_id` or
+    ticket ID. A shared variable or file lets one person's check unlock another person's
+    chat.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

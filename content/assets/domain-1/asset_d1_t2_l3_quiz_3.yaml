@@ -16,30 +16,42 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner preserves conflicting authoritative values with their sources and dates
-  rather than averaging them or silently discarding one.
+  Check that the learner preserves conflicting authoritative values with their sources and
+  dates rather than averaging them, silently dropping the earlier source, or blanking out the
+  row.
 prompt_markdown: >-
-  Two credible energy reports disagree on a battery rebate: a March bulletin lists $80/kWh while an October filing lists $110/kWh. How should the coordinator write the final brief?
+  Valley Water District asks how much snowmelt to expect this spring. A university forecast
+  from January says 44,000 acre-feet. A state bulletin from March says 36,000. Both sources
+  are credible. How should the coordinator write this up?
 options:
   - option_id: opt_p5d9j3r6
-    label: "Average the two numbers and report $95/kWh so the table looks clean and unified"
-  - option_id: opt_q3f6k8t2
-    label: "Silently drop the March bulletin without noting that an earlier figure existed"
-  - option_id: opt_r8g4m2v9
-    label: "Remove the battery-rebate row entirely whenever two sources report different numbers"
+    label: "Give 40,000 acre-feet as the best estimate, and cite both forecasts as its sources"
   - option_id: opt_t4h7n5w6
-    label: "Report both $80/kWh and $110/kWh with their sources and dates, noting that the October filing is newer"
+    label: "Give both forecasts with their sources and dates, and say which one is more recent"
+  - option_id: opt_q3f6k8t2
+    label: "Give 36,000 acre-feet from the state bulletin, since it is official and more recent"
+  - option_id: opt_r8g4m2v9
+    label: "Say that the forecasts conflict, and leave the amount open until a third one arrives"
 server_only:
   correct_option_ids:
     - opt_t4h7n5w6
   per_option_rationales:
-    opt_p5d9j3r6: "Averaging creates a $95/kWh figure that neither source actually reports and hides the real disagreement."
-    opt_q3f6k8t2: "Silently omitting one credible figure hides source conflicts that decision-makers should see."
-    opt_r8g4m2v9: "Deleting contested facts leaves an unexplained gap instead of surfacing attributed evidence."
-    opt_t4h7n5w6: "Preserving both attributed figures with publication dates keeps the brief accurate while clearly explaining which filing is more recent."
+    opt_p5d9j3r6: >
+      Neither source says 40,000. Citing them both makes an invented number look
+      supported.
+    opt_t4h7n5w6: >
+      Planners see that the forecasts differ and why the state's may be the better guide,
+      and they can check each one.
+    opt_q3f6k8t2: >
+      The state figure may well be the better guide, but planners should be told that a
+      credible forecast disagrees.
+    opt_r8g4m2v9: >
+      Planners would lose two credible figures that are already in hand. Showing both is
+      more useful than showing neither.
   explanation_summary: >
-    Never average away or silently drop conflicting authoritative figures; report both values with
-    their sources and effective dates, and clarify which is newer or contested.
+    Keep conflicting credible figures attributed with their sources and effective dates, and
+    explain which source is newer or more authoritative instead of averaging or dropping
+    evidence.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"

@@ -1,8 +1,8 @@
 asset_id: asset_d1_t3_l1_handoff_walkthrough
 lesson_id: topic-1-3-lesson-1
 widget_kind: scenario_walkthrough
-title: "Warranty Claims Workflow: Prerequisite Gating & Tier-2 Handoff"
-subtitle: "Enforce serial verification and design escalation packets for Harborline Appliances"
+title: "Walkthrough: Harborline's Warranty Agent"
+subtitle: "Keep 200 chats apart, then pass a costly claim to a person"
 task_statement_ids:
   - "1.4"
 source_refs:
@@ -13,78 +13,87 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through Decision 1 (per-session verification state under concurrency) and
-  Decision 2 (complete structured handoff packet for a Tier-2 warranty specialist).
+  Two decisions, split over steps 2 and 4. Decision 1: keep each chat's verified status under
+  its own session_id, not in one shared variable or file. Decision 2: send a structured
+  handoff with the verified IDs, the policy rule that stopped the agent, the amount and a
+  recommended next step; a transcript can be linked but can't replace it, and a bare flag
+  throws away finished work.
 stages:
-  - stage_id: stage_1_prereq_state
-    title: "Decision 1: Enforcing Serial Verification Across Concurrent Claims"
+  - stage_id: stage_2_prereq_state
+    title: "Decision 1: Remembering Who Was Verified"
     prompt_markdown: >
-      Harborline Appliances runs a single Node.js Agent SDK service processing 200 concurrent
-      warranty chats. Policy mandates `verify_serial_owner` must succeed before `ship_replacement`
-      can run. How should you enforce this prerequisite?
-    context_note: "Multiple customers share the same server process concurrently."
+      Harborline Appliances runs one server program for 200 warranty chats at once. A
+      `PreToolUse` hook must let `ship_replacement` run once that chat's customer has
+      passed `verify_serial_owner`. Where should the program record that a customer
+      passed?
+    context_note: "All 200 chats go through the same hook."
     choices:
-      - choice_id: choice_session_gate
-        label: "Store verified serial ownership in per-session state keyed by session_id and block ship_replacement in PreToolUse until verified"
-        summary: "Session-isolated code enforcement prior to tool execution."
-        consequence_markdown: >
-          Every ticket gets isolated verification state, and PreToolUse reliably
-          prevents `ship_replacement` from running until `verify_serial_owner` succeeds for
-          that exact session.
-        tradeoff_note: "Zero cross-customer leakage and guaranteed step ordering."
-        risk_level: low
-        next_stage_id: stage_2_escalation_packet
       - choice_id: choice_global_cache
-        label: "Set a module-level `let serialVerified = true` boolean inside the worker when verification succeeds"
-        summary: "Use one shared in-memory flag to minimize lookup boilerplate."
+        label: "In a `serialVerified` variable that the program sets to true after a successful check"
+        summary: "Fast to read, and simple to write."
         consequence_markdown: >
-          A process-global boolean immediately leaks verification from Customer A to unverified
-          Customer B on the same worker, causing unauthorized replacement shipments.
-        tradeoff_note: "Severe multi-tenant isolation defect under concurrent load."
+          The program has one `serialVerified`, and all 200 chats read it. Once
+          Customer A passes, the hook lets Customer B through too, with no check at
+          all.
+        tradeoff_note: "Works in a test with one chat, then leaks between customers."
         risk_level: high
-        next_stage_id: stage_2_escalation_packet
-      - choice_id: choice_prompt_checklist
-        label: "Add a bold numbered checklist in the system prompt instructing Claude never to skip verification"
-        summary: "Rely on clear instruction formatting without programmatic state checks."
+        next_stage_id: stage_3_escalation_packet
+      - choice_id: choice_shared_file
+        label: "In a small `verified` file on the server that the hook opens before each shipment"
+        summary: "It survives a restart of the program."
         consequence_markdown: >
-          Prompt reminders reduce mistakes but are never guaranteed; persuasive user messages
-          can still cause the model to jump directly to `ship_replacement`.
-        tradeoff_note: "Insufficient for mandatory compliance prerequisites."
+          It does survive a restart, but it has the same flaw as one shared variable.
+          Customer A's check writes the file, and Customer B's call reads it and gets
+          through.
+        tradeoff_note: "The record lasts longer, and so does the leak."
         risk_level: high
-        next_stage_id: stage_2_escalation_packet
-
-  - stage_id: stage_2_escalation_packet
-    title: "Decision 2: Escalating an Out-of-Policy Commercial Warranty Claim"
+        next_stage_id: stage_3_escalation_packet
+      - choice_id: choice_session_gate
+        label: "In a list of records, one per `session_id`, that the hook looks up on each call"
+        summary: "Each chat gets an entry of its own."
+        consequence_markdown: >
+          The hook looks up the entry for the chat that made the call. Customer A's
+          entry unlocks Customer A's shipment, and Customer B stays locked until their
+          own check passes.
+        tradeoff_note: "Slightly more to manage, and customers stay separate."
+        risk_level: low
+        next_stage_id: stage_3_escalation_packet
+  - stage_id: stage_3_escalation_packet
+    title: "Decision 2: Passing On a $1,250 Claim"
     prompt_markdown: >
-      A verified customer requests replacement of a commercial espresso boiler valued at $1,250,
-      which exceeds the $750 autonomous replacement cap. You escalate to Harborline's Tier-2
-      warranty team. What should the `escalate_warranty_claim` payload contain?
-    context_note: "Tier-2 specialists handle 120 escalations per shift and have a 5-minute SLA."
+      A verified customer wants a replacement for a commercial espresso boiler worth
+      $1,250. The agent can approve up to $750, so it calls `escalate_warranty_claim` to
+      reach a specialist. What should it send?
+    context_note: "Specialists handle about 120 of these cases per shift."
     choices:
       - choice_id: choice_structured_4field
-        label: "Structured JSON with verified customer/serial IDs, policy block root cause, item value ($1,250 vs $750 cap), and recommended specialist action"
-        summary: "Concise, complete structured packet ready for immediate Tier-2 adjudication."
+        label: "Customer and serial IDs, the $750 limit it hit, the $1,250 value, and what it suggests doing"
+        summary: "Four short fields."
         consequence_markdown: >
-          Specialists see every verified identifier, exact policy threshold triggered, and
-          recommended next step immediately without re-interviewing the customer or mining logs.
-        tradeoff_note: "Optimal handoff design for fast, accurate human review."
+          The specialist sees who it is, why the agent stopped, what's at stake and
+          what to do next. They can approve or decline without asking the customer
+          anything twice.
+        tradeoff_note: "The agent does a little more work so the specialist can decide right away."
         risk_level: low
         next_stage_id: null
       - choice_id: choice_raw_transcript
-        label: "Only the unedited raw chat transcript plus a timestamp so Tier-2 can form their own impression"
-        summary: "Pass raw messages without summarizing verified facts or root cause."
+        label: "The full chat transcript, with timestamps and tool results, so that no detail gets lost"
+        summary: "The complete record of what was said."
         consequence_markdown: >
-          Specialists waste minutes scanning noisy back-and-forth chat to hunt down serial IDs,
-          dollar values, and why the agent stopped—breaching the 5-minute SLA.
-        tradeoff_note: "Raw transcripts can be linked as optional audit history, never as the sole handoff."
+          It's all in there, somewhere. The specialist has to dig out the serial
+          number, the amount and the reason the agent stopped, and five minutes go
+          fast. A link to the transcript is useful for audits, next to a short
+          handoff.
+        tradeoff_note: "Nothing is lost, but nothing is easy to find."
         risk_level: medium
         next_stage_id: null
       - choice_id: choice_boolean_flag
-        label: "Send only `{ escalated: true, customerEmail }` and ask Tier-2 to re-run verification"
-        summary: "Minimal pointer forcing specialists to restart discovery from zero."
+        label: "The customer's email, the ticket number, and a request to confirm ownership once more"
+        summary: "Brief, with a second check for safety."
         consequence_markdown: >
-          Dropping verified facts forces duplicate database lookups and frustrates customers
-          who already supplied serial numbers and proof of purchase.
-        tradeoff_note: "Discards completed agent work and slows resolution."
+          The agent already confirmed ownership. Now the specialist does it again, the
+          customer answers the same questions, and nobody has said why the case was
+          passed on or how much it involves.
+        tradeoff_note: "Quick to send, and it throws away finished work."
         risk_level: high
         next_stage_id: null

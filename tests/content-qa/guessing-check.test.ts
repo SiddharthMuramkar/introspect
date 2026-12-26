@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { describe, expect, it } from 'vitest';
+import { loadContentRelease } from '@/lib/content/loader';
 import {
   GUESSING_CHECK_MODE,
   LESSON_SET_IDS,
@@ -30,7 +31,6 @@ import {
   toSafeAggregateDraftPrReport,
 } from '@/lib/content/qa/safe-aggregate';
 import { validateContentRelease } from '@/lib/content/qa/validator';
-import { loadContentRelease } from '@/lib/content/loader';
 import { createFullCourseFixture } from './full-course-fixture';
 
 function makeSyntheticQuestion(params: {
@@ -69,7 +69,7 @@ describe('Issue #104 — gate-config.ts rollout configuration', () => {
     expect(MOCK_EXAM_FORM_IDS).toHaveLength(4);
 
     // Rewritten sets are blockers; every other key in GUESSING_CHECK_MODE is still 'warning'
-    const blockerSets = new Set<string>(['lessons_d2', 'lessons_3_1_3_2', 'lessons_3_3_3_4', 'lessons_d4', 'lessons_d5']);
+    const blockerSets = new Set<string>(['lessons_1_1_1_2', 'lessons_1_3_1_4', 'lessons_d2', 'lessons_3_1_3_2', 'lessons_3_3_3_4', 'lessons_d4', 'lessons_d5']);
     const guessingKeys = Object.keys(GUESSING_CHECK_MODE);
     expect(guessingKeys).toHaveLength(7 + 22 + 4);
     for (const key of [...LESSON_SET_IDS, ...TOPIC_TEST_FORM_IDS, ...MOCK_EXAM_FORM_IDS]) {
@@ -581,5 +581,36 @@ describe('Issue #104 — Full validator integration, independent gate toggles, e
     } finally {
       await full.cleanup();
     }
+  });
+});
+
+describe('Lesson-set blockers apply to full courses, not to subset fixtures', () => {
+  it('blocks a guessable set in a full course and only warns in a subset, unless overridden', async () => {
+    const subset = await loadContentRelease({
+      dir: path.resolve(process.cwd(), 'content/fixtures/milestone-1'),
+      requireApprovals: false,
+    });
+    expect(subset.syllabus.syllabus_scope).toBe('subset');
+    expect(GUESSING_CHECK_MODE['lessons_1_3_1_4']).toBe('blocker');
+    const hits = (findings: ReadonlyArray<{ code: string; targetId?: string }>) =>
+      findings.filter(
+        (f) =>
+          f.code === 'GUESSING_CHECK_LESSON_SET_EXCEEDED' && f.targetId === 'lessons_1_3_1_4'
+      ).length;
+
+    const asSubset = evaluateReleaseGuessingChecks(subset);
+    expect(hits(asSubset.blockers)).toBe(0);
+    expect(hits(asSubset.warnings)).toBeGreaterThan(0);
+
+    const asFull = evaluateReleaseGuessingChecks({
+      ...subset,
+      syllabus: { ...subset.syllabus, syllabus_scope: 'full' },
+    });
+    expect(hits(asFull.blockers)).toBeGreaterThan(0);
+
+    const overridden = evaluateReleaseGuessingChecks(subset, {
+      gateModeOverrides: { lessons_1_3_1_4: 'blocker' },
+    });
+    expect(hits(overridden.blockers)).toBeGreaterThan(0);
   });
 });

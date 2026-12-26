@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l1_approval_check
 lesson_id: topic-1-3-lesson-1
 widget_kind: concept_check
-title: "Quick Check: Requiring Live Approval With canUseTool"
+title: "Quick Check: A Say in Each Archive Call"
 check_id: chk_d1_t3_l1_approval
 check_kind: single_choice
 covers_beat_id: beat_3_approval_boundaries
@@ -15,32 +15,42 @@ source_refs:
     ref_value: "agent-sdk/permissions"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that canUseTool pauses before high-risk tools so a human operator sees the exact
-  arguments and returns allow or deny, whereas bypassPermissions skips normal approval prompts.
-prompt_markdown: >
-  Your operations agent can read service status automatically, but an on-call engineer must
-  review and approve every `delete_feature_flag` call before it executes. How should you wire
-  this in the Claude Agent SDK?
+  Three options include canUseTool, so ask whether an archive call would ever reach it.
+  allowedTools approves a tool in advance and bypassPermissions turns prompts off; in both
+  cases canUseTool never sees the call. A prompt instruction isn't enforced.
+prompt_markdown: >-
+  A shop's agent should run `search_catalog` freely. `archive_sku_catalog` hides live
+  products, so a merchandiser must see and approve each call before it runs. Which Claude
+  Agent SDK setup does that?
 options:
   - option_id: opt_k9x3m5p2
-    label: "Set permissionMode to `bypassPermissions` and add a note in the prompt asking Claude to check first"
-  - option_id: opt_w7q4n8v6
-    label: "Pass a `canUseTool` callback that displays the flag arguments to the engineer and returns allow or deny"
+    label: "Set `bypassPermissions`, and pass a `canUseTool` callback that shows archive calls to the merchandiser"
   - option_id: opt_c2j6r9d4
-    label: "Add the flag-deletion tool to `allowedTools` so the call goes straight to your confirmation callback"
+    label: "List both tools in `allowedTools`, and pass a `canUseTool` callback that shows archive calls"
+  - option_id: opt_w7q4n8v6
+    label: "List `search_catalog` in `allowedTools`, and pass a `canUseTool` callback that shows archive calls"
   - option_id: opt_f3h8z5t7
-    label: "Let `delete_feature_flag` run first, then email the engineer afterwards to ask whether to keep it"
+    label: "List `search_catalog` in `allowedTools`, and tell Claude in its prompt to ask before it archives anything"
 server_only:
   correct_option_ids:
     - opt_w7q4n8v6
   per_option_rationales:
-    opt_k9x3m5p2: "`bypassPermissions` skips standard approval prompts, and prompt notes do not pause tool execution in code."
-    opt_w7q4n8v6: "`canUseTool` intercepts calls that need approval, shows the tool name and inputs to a person, and returns allow or deny before the tool runs."
-    opt_c2j6r9d4: "Putting a tool in `allowedTools` auto-approves it, which causes it to skip `canUseTool` instead of pausing for approval."
-    opt_f3h8z5t7: "Asking after deletion cannot prevent an unwanted production change from happening."
+    opt_k9x3m5p2: >
+      `bypassPermissions` turns approval prompts off for the session, so archive calls run
+      without reaching the merchandiser.
+    opt_c2j6r9d4: >
+      Tools in `allowedTools` are approved in advance. The archive calls would run without
+      ever reaching `canUseTool`, and nothing would warn you.
+    opt_w7q4n8v6: >
+      Searches run without a pause. Archive calls aren't approved in advance, so they
+      reach `canUseTool`, and the merchandiser can allow, edit or deny each one.
+    opt_f3h8z5t7: >
+      Claude would often ask, but nothing in the setup makes it. This approval should come
+      from code that runs on each archive call.
   explanation_summary: >
-    Use the Claude Agent SDK `canUseTool` callback (without auto-approving the sensitive tool)
-    to show arguments to a human operator and return allow or deny before execution.
+    Leave a sensitive tool out of `allowedTools`, and let `canUseTool` put each call in
+    front of a person. Approving a tool in advance, or turning on `bypassPermissions`, skips
+    that person. Checking after the call is too late.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/user-input"

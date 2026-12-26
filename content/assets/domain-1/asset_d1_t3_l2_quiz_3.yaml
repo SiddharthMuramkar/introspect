@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l2_quiz_3
 lesson_id: topic-1-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Targeting Only One Tool With a Matcher"
+title: "Quiz 3: The Hook That Stays Quiet"
 check_id: chk_d1_t3_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_1_hook_events_and_matchers
@@ -15,30 +15,41 @@ source_refs:
     ref_value: "claude-code/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner chooses exact case-sensitive PreToolUse with a narrow regex matcher
-  instead of broad wildcards or invented event names.
+  Lead with the question of whether the hook runs at all. submit_grade_change isn't the tool's
+  full name, so it never matches. The event and updatedInput are already right.
 prompt_markdown: >-
-  Your credit-cap check should run before the billing MCP server's `issue_account_credit` and leave its read-only tools like `lookup_customer` untouched. Which `.claude/settings.json` hook registration is right?
+  A university's agent uses a `campus` MCP server. A `PreToolUse` hook has the matcher
+  `submit_grade_change` and returns `updatedInput` with the signed-in teacher's
+  `instructor_id`. Grades still arrive with the wrong ID. What's the fix?
 options:
   - option_id: opt_x4r8d6f2
-    label: "Register under `PreToolUse` with matcher `\".*\"` so every tool call passes through the credit check"
-  - option_id: opt_z8t3g5h9
-    label: "Register under `preToolUse` (lowercase `p`) with an empty command string for flexibility"
-  - option_id: opt_b2v9j7k4
-    label: "Register under `PostToolUse` with matcher `\"^mcp__billing__lookup_customer$\"` so credits are checked afterward"
+    label: "Return the ID in `additionalContext`, so that Claude can see which one to send"
   - option_id: opt_c6w4m3p8
-    label: "Register under `PreToolUse` with the narrow matcher `\"^mcp__billing__issue_account_credit$\"` and your check script"
+    label: "Change the matcher to the tool's full name, `mcp__campus__submit_grade_change`"
+  - option_id: opt_b2v9j7k4
+    label: "Move the hook to `PostToolUse`, and return the right ID in `updatedToolOutput`"
+  - option_id: opt_z8t3g5h9
+    label: "Set the matcher to `.*`, so that the hook runs for each tool on the server"
 server_only:
   correct_option_ids:
     - opt_c6w4m3p8
   per_option_rationales:
-    opt_x4r8d6f2: "A wildcard `.*` matcher runs your credit script on every harmless read tool too."
-    opt_z8t3g5h9: "Event names are case-sensitive (`PreToolUse`, not `preToolUse`), and an empty command string fails validation."
-    opt_b2v9j7k4: "`PostToolUse` runs after a tool finishes, and matching `lookup_customer` targets the wrong tool."
-    opt_c6w4m3p8: "Exact `PreToolUse` with matcher `^mcp__billing__issue_account_credit$` fires before only that tool and ignores read-only tools."
+    opt_x4r8d6f2: >
+      `additionalContext` adds a note and leaves the input as it was. The hook also has to
+      run first, and with this matcher it doesn't.
+    opt_c6w4m3p8: >
+      A plain name has to match the whole tool name, and MCP tools include their server's
+      name. With the full name, the hook runs and `updatedInput` sets the right ID.
+    opt_b2v9j7k4: >
+      By then the grade has been submitted with the wrong ID. `updatedToolOutput` would
+      change what Claude reads, not what the school's system stored.
+    opt_z8t3g5h9: >
+      Now it runs, but for the server's read-only tools too, and for tools from anywhere
+      else. It would put an `instructor_id` into calls that don't use one.
   explanation_summary: >
-    Use exact case-sensitive event names (`PreToolUse`) paired with narrow regex matchers like
-    `^mcp__billing__issue_account_credit$` so guardrails fire only on the tools they govern.
+    Match an MCP tool by its full name, `mcp__<server>__<tool>`, so the hook runs for that
+    tool and no other. Then a `PreToolUse` hook can use `updatedInput` to set an ID from the
+    session, keeping the other fields as they were.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

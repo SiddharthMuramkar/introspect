@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l2_isolation_check
 lesson_id: topic-1-2-lesson-2
 widget_kind: concept_check
-title: "Quick check: Subagent Spawning & Context Isolation Rules"
+title: "Quick check: AgentDefinition & Subagent Setup"
 check_id: chk_d1_t2_l2_subagent_rules
 check_kind: multi_select
 task_statement_ids:
@@ -17,53 +17,49 @@ source_refs:
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
-  Multi-select check (2 correct answers). Confirm the learner recognizes BOTH that under
-  Exam Guide v1.2 the coordinator lists the subagent-spawning tool ('Task' / 'Agent') in
-  allowedTools (noting live SDK allowedTools only auto-approves tools) AND that subagents
-  have isolated context windows requiring explicit context passing.
-prompt_markdown: >
-  Select the **two** accurate statements about configuring and invoking subagents with
-  `AgentDefinition` under the CCAR-F exam guide and Claude Agent SDK.
+  Multi-select check (2 correct answers). Confirm the learner links each symptom to its cause:
+  under Exam Guide v1.2 the coordinator lists 'Task' ('Agent' in current SDK releases) in
+  allowedTools, noting that live SDK allowedTools only auto-approves tools; and subagents
+  start in isolated context windows, so the brief must carry the country.
+prompt_markdown: >-
+  A billing team defines two subagents, `invoice_reader` and `tax_lookup`, and follows the
+  exam guide's setup rules. First, the coordinator does all the work itself and never starts
+  either one. Once that's fixed, `tax_lookup` uses the wrong country's rates, although the
+  customer named their country earlier in the chat. Select the **two** changes that fix these
+  problems.
 options:
-  - option_id: opt_wcctcntg
-    label: "Per the CCAR-F exam guide, the coordinator includes the subagent-spawning tool ('Task' / 'Agent') in its allowedTools to invoke declared subagents"
-    detail: "Dispatch flows through the built-in tool ('Task' in the exam guide / 'Agent' in current SDK releases)."
-  - option_id: opt_y3wcvf95
-    label: "Subagents start with isolated context and need explicit curated inputs in the invocation prompt"
-    detail: "Parent conversation turns are not implicitly inherited by spawned subagents."
   - option_id: opt_hdrgr9cb
-    label: "Every spawned subagent automatically reads sibling subagents' tool results in real time"
-    detail: "Subagents share a live mutable scratch memory buffer automatically."
+    label: "Have `invoice_reader` save the country in memory that it shares with `tax_lookup`"
+  - option_id: opt_wcctcntg
+    label: "Add `Task` to the `allowedTools` list on the coordinator"
   - option_id: opt_2w79cs9f
-    label: "Leaf subagents should always include 'Task' / 'Agent' in their tools list so they can recurse freely"
-    detail: "Unbounded nesting is required for subagent results to reach the coordinator."
+    label: "Give both subagents the same broad `description`, so either one can take a request"
+  - option_id: opt_y3wcvf95
+    label: "Put the customer's country in the brief that the coordinator sends to `tax_lookup`"
 server_only:
   correct_option_ids:
     - opt_wcctcntg
     - opt_y3wcvf95
   per_option_rationales:
-    opt_wcctcntg: >
-      Correct: per the CCAR-F exam guide, the coordinator lists the subagent-spawning tool
-      ('Task' in the exam guide / 'Agent' in current SDK releases) in its allowedTools to
-      dispatch AgentDefinition subagents. In live Agent SDK releases, allowedTools only
-      auto-approves listed tools rather than enabling availability—Agent runs without
-      prompting unless restricted via tools or disallowedTools.
-    opt_y3wcvf95: >
-      Correct: each subagent executes in an isolated context window without implicit access to
-      the coordinator's history, so required facts and constraints must be passed explicitly.
     opt_hdrgr9cb: >
-      Incorrect: subagents do not share live conversation state with sibling subagents; results
-      are coordinated and synthesized through the parent coordinator.
+      Subagents don't share live memory. Each one runs in its own context window, and
+      findings travel back through the coordinator.
+    opt_wcctcntg: >
+      The exam guide says the coordinator's `allowedTools` must include `Task`, the tool
+      that starts subagents. In current SDK code the tool is called `Agent` and runs
+      without an approval prompt unless `tools` or `disallowedTools` takes it away;
+      `allowedTools` only skips prompts there.
     opt_2w79cs9f: >
-      Incorrect: leaf subagents typically omit the subagent-spawning tool ('Task' / 'Agent') to
-      prevent uncontrolled recursive spawning and preserve hub-and-spoke governance.
+      The coordinator picks a subagent by its `description`. If two match, it can't tell
+      which one fits the job, so each needs a distinct one.
+    opt_y3wcvf95: >
+      `tax_lookup` starts with a clean context window and never saw the chat. Anything it
+      needs from there has to be in its brief.
   explanation_summary: >
-    Per the CCAR-F exam guide, the coordinator lists the subagent-spawning tool ('Task' in the
-    exam guide / 'Agent' in current SDK releases) in allowedTools to dispatch AgentDefinition
-    subagents (in live SDK releases, allowedTools only auto-approves tools and Agent runs
-    without prompting unless removed via tools or disallowedTools), and each subagent runs
-    with an isolated context window requiring explicit input context rather than implicit
-    parent or sibling history.
+    The exam guide expects `Task` in the coordinator's `allowedTools`. In current SDK code
+    the tool is called `Agent`, `allowedTools` only skips approval prompts, and `tools` or
+    `disallowedTools` controls what an agent can use. Either way, each subagent needs a
+    distinct `description` and a brief that carries every fact its job depends on.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

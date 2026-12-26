@@ -1,9 +1,8 @@
 asset_id: asset_d1_t4_l2_session_arch
 lesson_id: topic-1-4-lesson-2
-widget_kind: architecture_diagram
-title: "Agent SDK Session Lifecycle: Resume, Fork & Fresh Reset"
-subtitle: "Choosing the right continuation strategy from a persisted session checkpoint"
-layout: dag_lr
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Sessions at Northstar Legal"
+subtitle: "Bring back one person's work, then try two drafts"
 task_statement_ids:
   - "1.7"
 source_refs:
@@ -14,52 +13,85 @@ source_refs:
     ref_value: "agent-sdk/overview"
     scope_constraint: standard
 tutor_notes: >
-  Compare all three branches departing from the Checkpoint node: linear resume when code is
-  unchanged, fork_session for isolated A/B exploration, and fresh session + structured summary
-  when external commits made prior tool outputs stale.
-nodes:
-  - id: init_sess
-    label: "Session Init (session_id)"
-    role: agent
-    detail: "Capture session_id from init message and store with durable task checkpoint."
-  - id: checkpoint
-    label: "Shared Discovery Checkpoint"
-    role: agent
-    detail: "Codebase analyzed; architectural requirements verified."
-  - id: linear_resume
-    label: "resume: sessionId"
-    role: agent
-    detail: "Continues exact transcript when repo files remain current."
-  - id: fork_a
-    label: "forkSession: true (Branch A)"
-    role: agent
-    detail: "New session_id testing Design A without mutating primary transcript."
-  - id: fork_b
-    label: "forkSession: true (Branch B)"
-    role: agent
-    detail: "New session_id testing Design B cleanly from same checkpoint."
-  - id: fresh_reset
-    label: "Fresh Session + Handoff Summary"
-    role: agent
-    detail: "Used when upstream files drifted heavily, dropping stale tool snapshots."
-edges:
-  - from: init_sess
-    to: checkpoint
-    label: "Complete discovery turns"
-    kind: data
-  - from: checkpoint
-    to: linear_resume
-    label: "Files current -> resume in place"
-    kind: data
-  - from: checkpoint
-    to: fork_a
-    label: "Compare approach A (isolated)"
-    kind: data
-  - from: checkpoint
-    to: fork_b
-    label: "Compare approach B (isolated)"
-    kind: data
-  - from: checkpoint
-    to: fresh_reset
-    label: "Repo drifted -> reset + summary"
-    kind: data
+  Two decisions, split over steps 1 and 3. Decision 1: on a shared server, save each person's
+  session_id and pass it to resume; continue opens whichever session ran last. Decision 2:
+  fork the finished session once per draft so both start from the same review and neither sees
+  the other. A fork copies the conversation, not files, so each draft needs its own file.
+stages:
+  - stage_id: stage_1_multi_user_resume
+    title: "Decision 1: Nadia Comes Back in the Morning"
+    prompt_markdown: >
+      Northstar Legal has an app built on the Agent SDK, and 12 paralegals use it on one
+      server. Nadia finishes checking a lease and goes home. Others keep working. The
+      lease doesn't change overnight. How should the app bring back her work?
+    context_note: "All 12 people's sessions are saved in the same folder."
+    choices:
+      - choice_id: choice_continue_latest
+        label: "Call the SDK with `continue: true` when she opens the app, so her last session loads"
+        summary: "No IDs to store."
+        consequence_markdown: >
+          `continue` opens the latest session in the folder, whoever it belongs to.
+          Nadia could find herself in a colleague's conversation about another client.
+          It suits one person working on their own computer.
+        tradeoff_note: "Simple for one user, and a privacy problem for twelve."
+        risk_level: high
+        next_stage_id: stage_2_parallel_redlines
+      - choice_id: choice_resume_saved_id
+        label: "Save her `session_id` while she works, and pass it to `resume` when she's back"
+        summary: "One ID to store for each piece of work."
+        consequence_markdown: >
+          Nadia gets her own conversation back, with the clauses she looked up and the
+          results. Nobody else's session gets in the way. A name set with
+          `rename_session()` or `renameSession()` makes it easier to find in a list.
+        tradeoff_note: "A little storage, and each person gets their own work back."
+        risk_level: low
+        next_stage_id: stage_2_parallel_redlines
+      - choice_id: choice_paste_notes_blank
+        label: "Start a new session, and put a summary of yesterday's findings in the first message"
+        summary: "A clean start each morning."
+        consequence_markdown: >
+          The summary keeps the conclusions and loses the clauses and lookups behind
+          them. The lease hasn't changed, so there was no reason to give those up.
+          Save this for when a lot has changed.
+        tradeoff_note: "Works, but throws away details that are still good."
+        risk_level: medium
+        next_stage_id: stage_2_parallel_redlines
+  - stage_id: stage_2_parallel_redlines
+    title: "Decision 2: Two Drafts of One Clause"
+    prompt_markdown: >
+      Nadia's session, `sess_n19`, has finished reviewing a supplier's contract. Her boss
+      wants to compare two versions of the clause on damages: one with a fixed maximum,
+      and one where both sides share the cost. Neither draft should influence the other.
+      What should the app do?
+    context_note: "Nadia also wants to come back to `sess_n19` later, as it is now."
+    choices:
+      - choice_id: choice_sequential_same_session
+        label: "Resume `sess_n19` for the first draft, then ask for the second in the same session"
+        summary: "One session, two requests."
+        consequence_markdown: >
+          When Claude writes the second draft, the first one is right there in the
+          conversation, and it will color the result. `sess_n19` has changed too, so
+          the clean starting point is gone.
+        tradeoff_note: "The easiest to build, and the drafts aren't independent."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_two_blank_sessions
+        label: "Start two new sessions, and have each one read the contract before it writes its draft"
+        summary: "Two new sessions, each starting from zero."
+        consequence_markdown: >
+          The drafts are independent, but Claude reviews the whole contract twice
+          more. The two reviews may also come out differently, so you wouldn't know
+          whether the drafts differ because of the clause or because of the review.
+        tradeoff_note: "Independent, at the price of doing the review again."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_fork_each_draft
+        label: "Resume `sess_n19` with `fork_session` turned on, once for the first draft and once for the second"
+        summary: "Two new sessions, each with the review in it."
+        consequence_markdown: >
+          Both drafts start from the finished review, neither sees the other, and
+          `sess_n19` stays as it was. In TypeScript the option is `forkSession: true`.
+          Forks share the same folder, so save each draft in its own file.
+        tradeoff_note: "Two more IDs to keep track of, and a fair comparison."
+        risk_level: low
+        next_stage_id: null

@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l2_quiz_3
 lesson_id: topic-1-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Running Independent Subagents in Parallel"
+title: "Quiz 3: Deciding What Can Run Together"
 check_id: chk_d1_t2_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_parallel_task_fanout
@@ -16,30 +16,41 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner emits multiple independent Task calls in a single coordinator response
-  to run them concurrently rather than serializing one per turn.
+  Check that the learner separates independent work (several Task calls in one coordinator
+  turn) from a dependent step that must wait for the results.
 prompt_markdown: >-
-  A release coordinator needs three independent pre-launch checks—API changelog review, dependency license audit, and database migration scan—before compiling one go/no-go checklist. How should it launch them to minimize waiting time?
+  A university coordinator needs a lab ventilation report, a library fire-alarm report and a
+  dorm roof report. It also needs a repair budget based on all three. How should it run the
+  four jobs to finish soonest?
 options:
   - option_id: opt_x2m9r4b6
-    label: "Dispatch one specialist subagent per coordinator turn, waiting for each reply before starting the next"
+    label: "Start one job in each turn, so that each new brief can build on the report before it"
   - option_id: opt_z7n3t8c5
-    label: "Have the changelog subagent spawn the license subagent, which then spawns the migration scan subagent"
+    label: "Start the four jobs in one turn, and let the budget worker pick up reports as they come in"
   - option_id: opt_b9p6v2d8
-    label: "Emit all three independent `Task` tool calls in one coordinator turn, each with its own explicit brief"
+    label: "Start the three reports in one turn, then start the budget job when all three are back"
   - option_id: opt_c4q8w5f3
-    label: "Assign all three checks to one general subagent so it processes the changelog, licenses, and migrations serially"
+    label: "Give the four jobs to one worker, so the budget comes from the agent that saw the reports"
 server_only:
   correct_option_ids:
     - opt_b9p6v2d8
   per_option_rationales:
-    opt_x2m9r4b6: "Running independent subagents one turn at a time adds all three wait times together instead of overlapping them."
-    opt_z7n3t8c5: "Chaining subagents serially keeps the full wait time and breaks central coordinator control."
-    opt_b9p6v2d8: "Emitting all three independent `Task` calls in one coordinator turn runs them concurrently in isolated windows, so total wait drops to the slowest single worker."
-    opt_c4q8w5f3: "Packing all three unrelated checks into one sequential worker misses both speed and context isolation."
+    opt_x2m9r4b6: >
+      The three reports don't build on each other, so running them in a row adds their
+      waiting times together for nothing.
+    opt_z7n3t8c5: >
+      The budget worker would start with a clean context window and no reports. It can't
+      see another worker's results while they run.
+    opt_b9p6v2d8: >
+      The reports are independent, so they can run side by side. The budget depends on
+      them, so the coordinator waits and puts their findings in its brief.
+    opt_c4q8w5f3: >
+      One worker does the reports one after another and fills a single context window with
+      all of them. That's slower, and details get crowded out.
   explanation_summary: >
-    When subtasks do not depend on each other, emit multiple `Task` calls in a single coordinator
-    turn so the subagents run concurrently in separate context windows.
+    Independent subtasks can start together from a single coordinator reply, each with its
+    own brief. A job that needs their results has to wait for them. A lighter `model` can
+    suit the narrow jobs, while the coordinator keeps a stronger one.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

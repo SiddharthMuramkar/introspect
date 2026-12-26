@@ -60,7 +60,7 @@ describe('Config exercise rules in the full validator (#107)', () => {
     });
     expect(result.ok).toBe(true);
     expect(result.blockers).toEqual([]);
-    expect(result.warnings).toHaveLength(11);
+    expect(result.warnings).toHaveLength(12);
   });
 
   it('rejects a rule with a broken pattern, or one that can never fail', () => {

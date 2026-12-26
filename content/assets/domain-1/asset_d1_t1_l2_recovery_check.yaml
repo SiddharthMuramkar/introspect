@@ -17,44 +17,42 @@ source_refs:
     ref_value: "platform/handling-stop-reasons"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner understands that returning is_error: true inside a matched tool_result
-  block preserves loop state and enables model-driven recovery.
-prompt_markdown: >
-  During turn 2 of an agentic loop, Claude emits a `tool_use` block for `query_stock` with
-  an outdated warehouse code, and the backend rejects the code with HTTP 400. What should the
-  loop harness do next?
+  Verify the learner sees that both parts matter: is_error: true marks the failure, and the
+  specific message lets Claude repair its arguments. Crashing the loop or starting a new
+  session would throw away earlier work over an error Claude can fix.
+prompt_markdown: >-
+  Midway through a trip-planning loop, Claude calls `search_flights` with the city code
+  `"PAR"`. The airline service rejects it with the message "use an airport code such as CDG or
+  ORY". What should your loop send next?
 options:
-  - option_id: opt_xzym3nj8
-    label: "Return a matching tool_result with is_error: true and the validation message, then continue the loop"
-    detail: "Preserves the tool_use_id pairing so Claude can look up the valid code and retry."
   - option_id: opt_g3qx6byx
-    label: "Delete the assistant's tool_use message from history and resend the original user prompt"
-    detail: "Hides the failed attempt so Claude starts over with zero error context."
+    label: "The traveler's original question again, with the failed `tool_use` turn removed from the history"
   - option_id: opt_6zxmbnr9
-    label: "Return an empty JSON object '{}' with is_error: false so the loop continues without raising an error"
-    detail: "Avoids error handling by disguising the invalid code as a successful empty query."
+    label: "A `tool_result` with the matching ID, an empty flight list and `is_error: false`, so the loop keeps going"
+  - option_id: opt_xzym3nj8
+    label: "A `tool_result` with the matching ID, the airline's message and `is_error: true`"
   - option_id: opt_bjdw7wk9
-    label: "Immediately terminate the agent process and discard all earlier tool outputs"
-    detail: "Treats any recoverable parameter error as a fatal unrecoverable crash."
+    label: "A `tool_result` with the matching ID, the words \"search failed\" and `is_error: true`"
 server_only:
   correct_option_ids:
     - opt_xzym3nj8
   per_option_rationales:
-    opt_xzym3nj8: >
-      Returning a structured tool_result with the matching tool_use_id and is_error: true gives
-      Claude clear diagnostic feedback to correct the warehouse code on the next turn.
     opt_g3qx6byx: >
-      Erasing the failed turn removes the diagnostic evidence, making Claude likely to repeat
-      the exact same invalid warehouse code.
+      Erasing the failed turn also erases the reason it failed, so Claude is likely to
+      send `"PAR"` again.
     opt_6zxmbnr9: >
-      Masking an HTTP 400 validation error as a valid empty payload misleads Claude into
-      reporting zero inventory when the query never executed properly.
+      This tells Claude the search worked and found no flights. It may then tell the
+      traveler that nothing flies to Paris.
+    opt_xzym3nj8: >
+      The matching `tool_use_id` keeps the history valid, and the airline's own message
+      tells Claude what to change, so it can retry with `"CDG"` or `"ORY"`.
     opt_bjdw7wk9: >
-      Aborting the entire loop on a recoverable input error wastes prior work and defeats the
-      adaptive recovery strength of an agentic loop.
+      The flag is right, but "search failed" leaves out the one thing Claude needs: which
+      kind of code the airline accepts. It would have to guess.
   explanation_summary: >
-    When a tool call fails inside an agentic loop, return a matched tool_result with
-    is_error: true and concise diagnostic context so the model can recover cleanly.
+    When a tool call fails, keep the conversation intact and return a `tool_result` with the
+    matching ID, `is_error: true` and the details Claude needs to fix the call. Don't crash
+    the loop, erase the failed turn, or disguise the failure as an empty result.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handle-tool-calls"

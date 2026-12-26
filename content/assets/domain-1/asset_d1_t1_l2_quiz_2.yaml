@@ -1,7 +1,7 @@
 asset_id: asset_d1_t1_l2_quiz_2
 lesson_id: topic-1-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Reporting a Failed Tool Call"
+title: "Quiz 2: Stopping Repeated Tool Failures"
 check_id: chk_d1_t1_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_error_recovery_loop
@@ -15,30 +15,42 @@ source_refs:
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce why disguising a failed tool call as an empty non-error result misleads Claude,
-  whereas returning is_error: true with clear failure text enables safe recovery.
+  Verify the learner knows to count repeated failures per tool in code and stop retrying after
+  a few attempts instead of relying on prompt wording, raising the turn limit, or disguising
+  the failure as an empty non-error result.
 prompt_markdown: >-
-  A package-tracking tool rejects an expired code with an error. Why is returning `{}` with `is_error: false` a mistake?
+  A restaurant assistant calls `check_table_slots`, and the booking partner keeps timing out,
+  round after round, even though your loop returns `is_error: true`. How should your loop
+  prevent an endless retry cycle?
 options:
   - option_id: opt_j3v7p6m2
-    label: "Claude only reads tool results when the payload contains at least ten fields"
+    label: "Raise the overall round cap to 100, giving `check_table_slots` more rounds to recover from the outage"
   - option_id: opt_k8w4n9q5
-    label: "Empty JSON objects automatically shut down the loop before the next round"
-  - option_id: opt_m2f6r4x9
-    label: "Claude mistakes the failed lookup for a real empty result instead of seeing the error and fixing it"
+    label: "Return `is_error: false` with an empty slot list, letting Claude finish the reservation reply without failing"
   - option_id: opt_n5z9c7b3
-    label: "Setting `is_error: false` deletes all earlier turns from the conversation history"
+    label: "Add a line to Claude's instructions asking it to count `check_table_slots` timeouts and quit after three"
+  - option_id: opt_m2f6r4x9
+    label: "Count repeated `check_table_slots` failures in code and tell Claude to stop retrying after a few attempts"
 server_only:
   correct_option_ids:
     - opt_m2f6r4x9
   per_option_rationales:
-    opt_j3v7p6m2: "Claude reads tool results of any size; the problem is pretending an error succeeded."
-    opt_k8w4n9q5: "Returning `{}` does not end the loop; it simply gives Claude misleading data to reason over."
-    opt_m2f6r4x9: "Masking an error as `{}` hides why the call failed, so Claude may tell the customer no package exists instead of correcting the code."
-    opt_n5z9c7b3: "The `is_error` flag marks whether a tool failed; it never deletes earlier messages."
+    opt_j3v7p6m2: >
+      Raising the cap to 100 lets the loop burn far more time and money retrying a partner
+      service that is still down.
+    opt_k8w4n9q5: >
+      Masking timeouts as an empty list with `is_error: false` tricks Claude into telling
+      diners no tables are open instead of reporting an outage.
+    opt_n5z9c7b3: >
+      Instructions alone can be missed as the conversation grows; retry counts must be
+      tracked and enforced by your loop code.
+    opt_m2f6r4x9: >
+      Counting consecutive failures per tool in code lets your loop cut off retries after
+      a few tries and tell Claude to report the outage or hand off cleanly.
   explanation_summary: >
-    Return a matching `tool_result` with `is_error: true` and a clear explanation whenever a tool
-    fails, so Claude sees the error and can adjust its inputs instead of mistaking a failure for empty data.
+    Track repeated failures of each tool in your own code and stop retrying after a few
+    attempts. Tell Claude the tool is unavailable so the loop can finish cleanly or hand
+    off, instead of using up the overall round cap.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handle-tool-calls"

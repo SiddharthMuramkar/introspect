@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l3_ex4_check
 lesson_id: topic-1-2-lesson-3
 widget_kind: concept_check
-title: "Quick check: Preserving Provenance Across Subagent Boundaries"
+title: "Quick check: A Checker That Can't Confirm Anything"
 check_id: chk_d1_t2_l3_ex4_provenance
 check_kind: single_choice
 task_statement_ids:
@@ -15,46 +15,44 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner spots why synthesis subagents lose citations unless structured
-  provenance fields are passed explicitly across the isolated context boundary.
-prompt_markdown: >
-  In Meridian Grid Analytics' pipeline, `filing_extractor` finds valid docket citations for
-  ERCOT and CAISO, and the coordinator then invokes `coverage_verifier` to audit the draft
-  brief. However, `coverage_verifier` flags every claim as "unverified" because it cannot
-  see any source URLs or effective dates. What is the cleanest architectural fix?
+  Check that the learner spots why downstream verification subagents lose citations unless
+  structured provenance records are passed explicitly across the isolated context boundary by
+  the coordinator.
+prompt_markdown: >-
+  At Harborline Shipping, `port_researcher` finds berth and customs rules for Rotterdam and
+  Busan and reports back in a few clear paragraphs. The coordinator puts those paragraphs in a
+  brief for `audit_checker`. It marks every rule as unconfirmed, because it sees no rule
+  numbers, links or dates. Which change fixes this?
 options:
   - option_id: opt_g7kvt9n2
-    label: "Grant coverage_verifier live internet scraping tools so it re-discovers every docket from scratch"
-    detail: "Duplicates all research work independently inside the verification stage."
-  - option_id: opt_972k46jh
-    label: "Have filing_extractor return structured claim-source objects and pass them explicitly in coverage_verifier's Task prompt"
-    detail: "Carries verified URLs, docket IDs, and effective dates cleanly across the isolated subagent boundary."
+    label: "Give `audit_checker` web tools, so it can look up both ports and find a source for each rule"
   - option_id: opt_r5xdq7yq
-    label: "Allow filing_extractor to invoke coverage_verifier directly via a nested Task tool call"
-    detail: "Bypasses the coordinator so workers chain each other laterally."
+    label: "Give `port_researcher` the `Task` tool, so it can start `audit_checker` and hand over directly"
+  - option_id: opt_972k46jh
+    label: "Have `port_researcher` return each rule with its number, link and date, and pass those on"
   - option_id: opt_2wngp55h
-    label: "Instruct coverage_verifier in its system prompt to assume all numeric claims from the coordinator are pre-cited"
-    detail: "Removes citation verification so the audit finishes without errors."
+    label: "Tell `audit_checker` in its brief to read the coordinator's earlier messages for the links"
 server_only:
   correct_option_ids:
     - opt_972k46jh
   per_option_rationales:
     opt_g7kvt9n2: >
-      Re-scraping every docket doubles context work and latency while risking inconsistent
-      source versions compared to what filing_extractor actually inspected.
-    opt_972k46jh: >
-      Because each subagent starts with an isolated context window, returning structured
-      claim-to-source records to the coordinator and forwarding them explicitly in
-      coverage_verifier's Task prompt preserves provenance cleanly under hub-and-spoke control.
+      This repeats the research and may land on different pages from the ones
+      `port_researcher` read. It would be checking its own sources, not the ones behind
+      the claims.
     opt_r5xdq7yq: >
-      Letting specialist subagents spawn one another breaks hub-and-spoke governance and
-      strips the coordinator of visibility over cross-region synthesis and gaps.
+      The new worker would still see just what its brief says. The coordinator would also
+      lose sight of the work.
+    opt_972k46jh: >
+      The records travel through the coordinator into `audit_checker`'s brief, so each
+      claim arrives with the evidence needed to confirm it.
     opt_2wngp55h: >
-      Telling the verifier to rubber-stamp uncited claims defeats provenance verification and
-      allows fabricated or outdated regulatory numbers into the final brief.
+      A new subagent can't read the coordinator's earlier messages. The links also never
+      reached the coordinator, because the report was plain prose.
   explanation_summary: >
-    Pass structured claim, URL, and date provenance explicitly from specialist outputs through
-    the coordinator into downstream verification and synthesis subagent prompts.
+    Keep provenance intact between agents. Each worker returns its claims with the excerpt,
+    source and date attached, and the coordinator passes those records on in the next
+    worker's brief.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

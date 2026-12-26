@@ -1,7 +1,7 @@
 asset_id: asset_d1_t4_l1_quiz_1
 lesson_id: topic-1-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: When Parallel Subagents Beat a Single Loop"
+title: "Quiz 1: One Message, Three Requests"
 check_id: chk_d1_t4_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_4_when_to_add_subagents
@@ -18,32 +18,41 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner understands when parallel isolated subagents outperform a single
-  sequential loop (independent high-context branches returning concise summaries) versus
-  small tightly coupled sequential edits that belong in one loop.
+  Have the learner list the three requests, decide what the agent may do with each, and then
+  check which option accounts for all three in one reply.
 prompt_markdown: >-
-  A release gate audits three independent areas of an application—dependency vulnerabilities, database migration safety, and API compatibility—where each audit reads dozens of separate files before a fixed outer step aggregates pass/fail results. Why do parallel isolated subagents outperform one sequential loop here?
+  A meal-kit customer writes one message. She wants to pause deliveries for two weeks, swap a
+  peanut dish on next week's menu, and get $600 back for a catering order. The agent can
+  refund up to $200. What should it do?
 options:
-  - option_id: opt_v8p2f5h9
-    label: "Subagents automatically fix failed release checks in production without needing outer code gates"
-  - option_id: opt_w4q7g3j6
-    label: "Independent high-context audits run concurrently in isolated contexts, returning concise results to the outer gate"
   - option_id: opt_x6r9h8k2
-    label: "Spawning sequential subagents always outperforms a single loop even for small, tightly coupled edits"
+    label: "Pass the whole message to a person, since one of the three requests is over the limit"
+  - option_id: opt_v8p2f5h9
+    label: "Pause the deliveries and swap the dish, then write to confirm that both are done"
   - option_id: opt_z3t4j6m8
-    label: "Each subagent automatically shares its full raw file-read history with every other subagent in real time"
+    label: "Handle the three requests in order, and send a reply about each one when it's finished"
+  - option_id: opt_w4q7g3j6
+    label: "Pause the deliveries, swap the dish, pass on the refund, and send one reply about all three"
 server_only:
   correct_option_ids:
     - opt_w4q7g3j6
   per_option_rationales:
-    opt_v8p2f5h9: "Subagents do not replace fixed outer code gates; keeping verification gates in application code preserves reliability."
-    opt_w4q7g3j6: "Independent audits benefit from running concurrently while keeping dozens of intermediate file reads isolated inside each subagent, sending only concise summaries back to the outer gate."
-    opt_x6r9h8k2: "Spawning subagents sequentially for small, tightly coupled steps adds latency and coordination overhead compared to a single loop sharing one context."
-    opt_z3t4j6m8: "Subagents run in isolated context windows rather than broadcasting raw file histories to peers; isolation is what keeps the main context clean."
+    opt_x6r9h8k2: >
+      The pause and the swap are within the agent's limits. She'd have to wait for a
+      person to do things the agent could do now.
+    opt_v8p2f5h9: >
+      Two of the three are handled well, but the refund has been dropped without a word.
+      She'll have to ask again.
+    opt_z3t4j6m8: >
+      The work is right, but she gets three separate messages to piece together. One reply
+      at the end is clearer.
+    opt_w4q7g3j6: >
+      Each request is handled under its own rules. The refund goes to a person, it doesn't
+      hold up the others, and one reply tells her where all three stand.
   explanation_summary: >
-    Use parallel isolated subagents when work splits into independent high-context branches
-    that benefit from concurrent execution and isolated context windows, and stick to a single
-    loop for small tightly coupled sequential steps.
+    When one message holds several requests, separate them, handle each under its own rules,
+    and answer once. A request that needs a person shouldn't stall the others, and none
+    should be left out.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

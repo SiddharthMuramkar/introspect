@@ -2,7 +2,7 @@ asset_id: asset_d1_t2_l2_spawning_walkthrough
 lesson_id: topic-1-2-lesson-2
 widget_kind: scenario_walkthrough
 title: "Debugging Subagent Context Passing & Parallel Dispatch"
-subtitle: "Fix silent context loss and slow sequential execution in Solara Energy's compliance workflow"
+subtitle: "Fix a brief that lost its rules and a slow set of lookups at Solara Energy"
 task_statement_ids:
   - "1.3"
   - "1.2"
@@ -14,82 +14,99 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Walk through both decisions carefully: Decision 1 highlights explicit context passing across
-  isolated subagent windows, and Decision 2 shows single-turn parallel Task fan-out.
+  Two decisions, on steps 1 and 3. Decision 1: a new subagent has a clean context window, so
+  the brief must carry goal, limits, output format, when to stop, and room to follow leads.
+  Decision 2: independent subtasks can start from one coordinator reply (several Task calls),
+  with an optional lighter model for narrow workers.
 stages:
   - stage_id: stage_1_context_loss
-    title: "Decision 1: Missing Scope Exclusion in Subagent Output"
+    title: "Decision 1: Unfiltered Results From a Subagent"
     prompt_markdown: >
-      In turn 1, a Solara Energy analyst tells the coordinator: "Compare solar interconnection
-      tariffs in Oregon and Nevada, and exclude residential rooftop programs under 50 kW."
-      The coordinator spawns `tariff_researcher` with the prompt "Compare solar interconnection
-      tariffs in Oregon and Nevada." The subagent returns mostly residential rooftop rules.
-      What caused this and how do you fix it?
-    context_note: "Subagents start with an isolated context window."
+      Early in a long session, a Solara Energy analyst tells the coordinator: "Compare the
+      rules for connecting commercial solar in Oregon and Nevada. Leave out home rooftop
+      programs under 50 kW. Give me a table, and stop once both states' filings are
+      covered." An hour later, the coordinator sends `tariff_researcher` this brief:
+      "Compare solar connection rules in Oregon and Nevada." The worker returns mostly
+      home rooftop rules and drifts into unrelated power rebates. How should you fix it?
+    context_note: "Some state filings link to updated rates that the analyst doesn't know about yet."
     choices:
-      - choice_id: choice_explicit_payload
-        label: "Pass the full curated brief—including the under-50 kW residential exclusion and required fields—explicitly in the subagent brief"
-        summary: "Treat every subagent call as self-contained with explicit scope and exclusions."
-        consequence_markdown: >
-          Because subagents do not inherit the coordinator's prior chat turns automatically,
-          passing an explicit structured brief guarantees `tariff_researcher` honors the
-          under-50 kW residential exclusion on its first pass.
-        tradeoff_note: "Keeps context lean and eliminates implicit-history assumptions."
-        risk_level: low
-        next_stage_id: stage_2_parallelism
       - choice_id: choice_enable_inherit_flag
-        label: "Set `inheritParentConversation: true` inside the subagent definition so workers read parent turns"
-        summary: "Rely on an automatic parent-history inheritance toggle."
+        label: "Set `inheritParentConversation` on `tariff_researcher`, so it reads the analyst's request itself"
+        summary: "The brief can stay short, and later requests will carry over as well."
         consequence_markdown: >
-          Subagent definitions do not expose an automatic `inheritParentConversation` flag;
-          subagent isolation is intentional so workers stay focused on curated task inputs.
-        tradeoff_note: "Relies on a non-existent configuration option and leaves the defect unresolved."
+          `AgentDefinition` has no `inheritParentConversation` setting. A new subagent
+          starts with a clean context window on purpose, so it can focus on its brief.
+          The rooftop limit still wouldn't reach it.
+        tradeoff_note: "Relies on a configuration flag that does not exist and leaves the defect unresolved."
         risk_level: high
         next_stage_id: stage_2_parallelism
-      - choice_id: choice_paste_entire_transcript
-        label: "Dump the coordinator's entire multi-hour raw transcript verbatim into every subagent call"
-        summary: "Forward every historical message and tool log into every worker."
+      - choice_id: choice_explicit_payload
+        label: "Rewrite the brief: commercial sites over 50 kW, a table, done after both states, linked rates allowed"
+        summary: "The coordinator pulls the relevant parts out of the analyst's request."
         consequence_markdown: >
-          Forwarding bloated unrelated conversation history wastes subagent context budget and
-          dilutes attention away from the immediate tariff comparison brief.
-        tradeoff_note: "Better to curate a concise explicit context packet than forward noise."
+          The brief now says what the job is, what to leave out, what to return and
+          when to stop, and it lets the worker open a linked rate update if one turns
+          up. The worker gets it right without seeing the rest of the session.
+        tradeoff_note: "Keeps context lean, avoids implicit-history assumptions, and preserves specialist adaptability."
+        risk_level: low
+        next_stage_id: stage_2_parallelism
+      - choice_id: choice_rigid_query_script
+        label: "Replace the brief with three exact searches, and tell the worker not to open linked filings"
+        summary: "The worker can no longer drift into rebates or rooftop programs."
+        consequence_markdown: >
+          The drifting stops, but so does useful digging. The updated rates sit behind
+          links that the worker isn't allowed to open, so the table comes back out of
+          date. Set limits and a stopping point, and still leave room to follow a
+          lead.
+        tradeoff_note: "Predictable, but it can only find what you already knew to search for."
         risk_level: medium
         next_stage_id: stage_2_parallelism
-
+      - choice_id: choice_paste_entire_transcript
+        label: "Paste the whole session into the brief, so the worker has what the coordinator has"
+        summary: "The analyst's exact words reach the worker, so no rule gets lost."
+        consequence_markdown: >
+          The rule is in there, buried under an hour of unrelated messages and tool
+          output. That fills the worker's context window and pulls its attention away
+          from the comparison.
+        tradeoff_note: "Curating a concise explicit brief works far better than forwarding raw noise."
+        risk_level: medium
+        next_stage_id: stage_2_parallelism
   - stage_id: stage_2_parallelism
-    title: "Decision 2: Cutting Latency Across Independent Regional Queries"
+    title: "Decision 2: Dispatching Three Independent State Lookups"
     prompt_markdown: >
-      The coordinator must gather independent tariff filings from Oregon, Nevada, and Arizona
-      before synthesizing a comparison table. Currently it spawns one `tariff_researcher`
-      subagent, waits for its result, then spawns the second, then the third—taking 90 seconds.
-      How should the coordinator dispatch these three independent investigations?
-    context_note: "The three state lookups share no intermediate dependencies."
+      Next, the analyst wants one table that also covers Arizona. The coordinator starts a
+      worker for Oregon, waits for its reply, then does the same for Nevada and for
+      Arizona. That takes 90 seconds in total. How should it run the three lookups?
+    context_note: "Each state publishes its own filings, in its own format."
     choices:
-      - choice_id: choice_parallel_single_turn
-        label: "Emit three Task tool calls in a single coordinator turn with state-specific explicit briefs"
-        summary: "Run Oregon, Nevada, and Arizona subagents concurrently, then synthesize once all return."
-        consequence_markdown: >
-          Emitting all three independent `Task` invocations in the same coordinator turn runs
-          them in parallel, cutting wall-clock latency by roughly two-thirds while keeping
-          each state's raw retrieval isolated from the others.
-        tradeoff_note: "Ideal concurrency pattern when branches are independent."
-        risk_level: low
-        next_stage_id: null
       - choice_id: choice_chain_subagents
-        label: "Have Oregon's subagent spawn Nevada's subagent, which then spawns Arizona's subagent"
-        summary: "Delegate state sequencing linearly across nested workers."
+        label: "Let Oregon's worker start Nevada's, and Nevada's start Arizona's, so the coordinator is free"
+        summary: "The coordinator makes one call and gets one combined reply."
         consequence_markdown: >
-          Chaining subagents sequentially keeps full 90-second latency, violates hub-and-spoke
-          control, and compounds failure propagation if Nevada errors out.
-        tradeoff_note: "Adds complexity without any speed or reliability gain."
+          The lookups still happen one after another, so the wait stays at 90 seconds.
+          The coordinator loses sight of the work, and a failure in Nevada would also
+          lose Arizona. Leaf workers shouldn't have the `Task` tool that this needs.
+        tradeoff_note: "Adds orchestration complexity without speed or reliability gains."
         risk_level: high
         next_stage_id: null
       - choice_id: choice_single_subagent_all
-        label: "Assign all three states to one subagent sequentially to avoid parallel Task calls"
-        summary: "Combine all three states into a single worker context."
+        label: "Give one worker the three states, so that the finished table uses one format throughout"
+        summary: "One brief to write and one reply to check."
         consequence_markdown: >
-          A single worker still fetches filings serially and packs three jurisdictions' raw
-          documents into one context window, raising both latency and cross-state confusion.
-        tradeoff_note: "Misses both the speed and isolation advantages of parallel subagents."
+          One worker still reads the states one after another, and three sets of
+          filings now share a context window, which makes mix-ups between states more
+          likely. Naming the format in each brief would give you matching rows anyway.
+        tradeoff_note: "Gives up both the speed and context isolation benefits of parallel workers."
         risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_parallel_single_turn
+        label: "Start the three lookups from one reply, with a separate brief for each state"
+        summary: "Three workers run side by side, and the coordinator builds the table at the end."
+        consequence_markdown: >
+          No state needs another state's result, so three `Task` calls in one reply
+          can run side by side. The wait drops to roughly the slowest single state,
+          and each worker keeps a clean context window. Setting a lighter `model` for
+          these narrow lookups would cut the cost further.
+        tradeoff_note: "It works because the lookups are independent. A job that needs another one's result has to wait."
+        risk_level: low
         next_stage_id: null

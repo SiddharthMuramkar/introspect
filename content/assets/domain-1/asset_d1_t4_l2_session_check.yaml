@@ -1,9 +1,10 @@
 asset_id: asset_d1_t4_l2_session_check
 lesson_id: topic-1-4-lesson-2
 widget_kind: concept_check
-title: "Quick check: Resume vs. Fork vs. Fresh Summarized Session"
+title: "Quick Check: Back From Lunch"
 check_id: chk_d1_t4_l2_session_choice
 check_kind: single_choice
+covers_beat_id: beat_2_resume_vs_fresh_summary
 task_statement_ids:
   - "1.7"
 source_refs:
@@ -14,48 +15,41 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
     scope_constraint: standard
 tutor_notes: >
-  Make sure the learner catches the external repo drift cue: resuming stale file reads from
-  two days earlier causes edits against outdated code, whereas a fresh session with a
-  concise summary re-reads current files cleanly.
-prompt_markdown: >
-  An engineer used the Claude Agent SDK on Monday to analyze a checkout repository and saved
-  `session_id: "sess_882"`. Between Monday and Wednesday, teammates merged 35 pull requests
-  refactoring the payment and cart modules. On Wednesday, the engineer wants Claude to
-  implement the agreed coupon validation design against the current `main` branch. What is
-  the most reliable session strategy?
+  Separate what still holds (the routing analysis) from what changed (two live values). Then
+  ask which option keeps the first and replaces the second.
+prompt_markdown: >-
+  In the morning, an app's session `sess_k74` worked out how Kestrel Fleet should route a
+  delayed truck. Over lunch, the truck's arrival time and dock number changed in the dispatch
+  system. The routing rules and the analysis still hold. What's the best way to carry on?
 options:
   - option_id: opt_6qyb48z7
-    label: "Pass `resume: 'sess_882'` directly so Claude skips reading files and edits based on Monday's cached reads"
-    detail: "Reuses Monday's full tool history to avoid re-reading updated modules."
-  - option_id: opt_zp8wvtnq
-    label: "Pass `forkSession: true` (or `fork_session=True`) on `'sess_882'` because forking automatically refreshes every historical file read in the transcript"
-    detail: "Assumes session forking re-executes prior read tools against the latest branch."
-  - option_id: opt_j3r25vvk
-    label: "Start a fresh session seeded with a concise structured summary of Monday's agreed design, then read current files on main"
-    detail: "Preserves verified decisions while discarding stale file snapshots from prior commits."
+    label: "Resume `sess_k74`, and ask Claude to repeat the arrival time and dock from its results"
   - option_id: opt_2thkzgg9
-    label: "Delete the git commits from Tuesday and Wednesday before calling `resume: 'sess_882'` so the transcript matches disk"
-    detail: "Reverts teammate changes to keep historical session context aligned."
+    label: "Start a new session, and have it work out the routing again from the current records"
+  - option_id: opt_j3r25vvk
+    label: "Resume `sess_k74`, and have Claude look up the arrival time and dock once more"
+  - option_id: opt_zp8wvtnq
+    label: "Fork `sess_k74`, so that the new branch starts with the current time and dock number"
 server_only:
   correct_option_ids:
     - opt_j3r25vvk
   per_option_rationales:
     opt_6qyb48z7: >
-      Resuming Monday's transcript keeps 35-PR-old file reads inside context, causing Claude to
-      reason against stale function signatures and produce broken patches.
-    opt_zp8wvtnq: >
-      fork_session copies the historical checkpoint into a new session ID for isolated
-      branching; it does NOT automatically re-run or refresh stale file reads.
-    opt_j3r25vvk: >
-      Starting a fresh session with a compact structured handoff summary retains the agreed
-      coupon design while ensuring Claude inspects the current refactored codebase cleanly.
+      Claude would repeat what it read before lunch. A resumed session holds the old
+      values until a tool is called again.
     opt_2thkzgg9: >
-      Reverting teammates' merged commits to accommodate an old agent transcript destroys
-      legitimate repository work and is never an acceptable recovery tactic.
+      The new session would have the right values, but it redoes a morning of analysis
+      that is still correct.
+    opt_j3r25vvk: >
+      The analysis carries over, and a new call to the dispatch system brings in the two
+      values that changed.
+    opt_zp8wvtnq: >
+      A fork copies the conversation as it was, with the old time and dock number in it.
+      Copying doesn't fetch anything.
   explanation_summary: >
-    Use resume when underlying state is still valid, fork_session to test competing branches
-    from a valid checkpoint, and a fresh session seeded with a structured summary when heavy
-    external edits have rendered prior tool outputs stale.
+    Resuming brings back Claude's reasoning, not live data. When the reasoning still holds
+    and a few values have changed, resume the session and have Claude fetch those values
+    again.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/sessions"

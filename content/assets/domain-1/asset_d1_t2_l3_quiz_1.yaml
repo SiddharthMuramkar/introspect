@@ -16,30 +16,41 @@ source_refs:
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce preserving completed sibling results, retrying or targeting the single failed region,
-  and disclosing any unresolved coverage gap in the final brief.
+  Reinforce preserving completed sibling results, issuing a focused retry for the single
+  failed branch, and disclosing an unresolved coverage gap explicitly in the final brief.
 prompt_markdown: >-
-  Your research coordinator runs ERCOT, CAISO, and PJM lookups in parallel. ERCOT and CAISO finish cleanly, while PJM's docket tool times out with `is_error: true`. What should the coordinator do?
+  SkyRoute Ops sends out parallel subagents for runway and gate advisories in Chicago, Denver
+  and Atlanta. Chicago and Denver finish with sources. Atlanta's feed times out with
+  `is_error: true`. What should the coordinator do next?
 options:
-  - option_id: opt_d6r2x9g4
-    label: "Abort the whole report and discard the completed ERCOT and CAISO findings"
   - option_id: opt_f3t8z5h7
-    label: "Keep ERCOT and CAISO, run a focused follow-up for PJM, and note any unresolved gap in the brief"
+    label: "Keep the two finished reports, retry Atlanta on its own, and flag the gap if that fails too"
+  - option_id: opt_d6r2x9g4
+    label: "Hold the two finished reports back until Atlanta's feed answers, so the brief is complete"
   - option_id: opt_g8v4b2j9
-    label: "Estimate PJM's battery incentives from CAISO's numbers without mentioning the timeout"
+    label: "Use Denver's gate advisories for Atlanta, with a note saying the two airports are similar"
   - option_id: opt_h5w9c6k3
-    label: "Restart all three regions from scratch until every docket responds on the same turn"
+    label: "Run the three airports again together, so that the advisories come from the same moment"
 server_only:
   correct_option_ids:
     - opt_f3t8z5h7
   per_option_rationales:
-    opt_d6r2x9g4: "Throwing away finished work from healthy regions wastes completed lookups and leaves the user with nothing."
-    opt_f3t8z5h7: "Preserving valid sibling findings, targeting only the missing PJM region, and disclosing any remaining gap keeps the report honest and resilient."
-    opt_g8v4b2j9: "Guessing missing regional figures fabricates data and hides an actual lookup failure."
-    opt_h5w9c6k3: "Re-running ERCOT and CAISO repeats work that already succeeded."
+    opt_f3t8z5h7: >
+      The finished work stays, recovery targets the one thing that failed, and a gap that
+      remains is shown to the reader.
+    opt_d6r2x9g4: >
+      Operators in Chicago and Denver would wait on a feed that may stay down. A partial
+      brief with a clear gap helps them now.
+    opt_g8v4b2j9: >
+      Denver's advisories say nothing about Atlanta. That row would look like a finding
+      with no source behind it.
+    opt_h5w9c6k3: >
+      Chicago and Denver already succeeded. Running them again repeats work and gives them
+      a new chance to fail.
   explanation_summary: >
-    When one parallel subagent returns a failure, preserve valid results from sibling workers,
-    target recovery only to the failed scope, and disclose any unresolved coverage gap explicitly.
+    When one parallel subagent returns a failure, preserve valid results from sibling
+    workers, target recovery to the failed scope, and disclose an unresolved coverage gap
+    explicitly.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"

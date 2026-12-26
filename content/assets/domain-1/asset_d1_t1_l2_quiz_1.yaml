@@ -18,27 +18,37 @@ tutor_notes: >
   Confirm the learner understands that Claude only returns a tool_use request block while the
   application program executes the tool and returns a matching tool_result block.
 prompt_markdown: >-
-  During a hotel booking check, Claude replies with `stop_reason: "tool_use"` and a `check_rooms` request. What happens next?
+  During a course registration check for Biology 201, Claude replies with `stop_reason:
+  "tool_use"` and a `check_seat_count` block. What happens next?
 options:
-  - option_id: opt_b7k3m9p4
-    label: "Your program runs `check_rooms` and sends a matching `tool_result` back to Claude"
   - option_id: opt_d4r8x2v6
-    label: "Claude connects straight to your hotel database and emails the guest directly"
+    label: "Claude queries the registrar using `check_seat_count`, then sends back the final seat total"
+  - option_id: opt_b7k3m9p4
+    label: "Your code runs `check_seat_count` and sends back a `tool_result` block with the matching request ID"
   - option_id: opt_g6n2w5z8
-    label: "Your loop stops right away and displays the raw `tool_use` request as the answer"
+    label: "Your loop ends on `tool_use` and shows the student the `check_seat_count` request as its final reply"
   - option_id: opt_h9c5t3f7
-    label: "You resend the user's original question without running `check_rooms` at all"
+    label: "Your code resends the student's question with `check_seat_count` removed so Claude answers from memory"
 server_only:
   correct_option_ids:
     - opt_b7k3m9p4
   per_option_rationales:
-    opt_b7k3m9p4: "Claude cannot execute your tools itself; when `stop_reason` is `tool_use`, your program runs the tool and returns a matching `tool_result` on the next round."
-    opt_d4r8x2v6: "Claude only requests tools by name and arguments; it never connects directly to your private databases."
-    opt_g6n2w5z8: "A `tool_use` reply means Claude still needs information before it can write the final answer."
-    opt_h9c5t3f7: "Resending the original prompt without supplying a `tool_result` leaves the request unanswered and stalls the loop."
+    opt_d4r8x2v6: >
+      Claude only requests tools by name and arguments; it cannot connect directly to your
+      registrar database or run your functions.
+    opt_b7k3m9p4: >
+      When `stop_reason` is `tool_use`, your program executes `check_seat_count`, attaches
+      the output in a matching `tool_result`, and continues the loop.
+    opt_g6n2w5z8: >
+      A `tool_use` reply means Claude still needs live tool output before it can write the
+      answer for the student.
+    opt_h9c5t3f7: >
+      Dropping the tool request without supplying a matching `tool_result` leaves the call
+      unanswered and forces Claude to guess stale numbers.
   explanation_summary: >
-    When `stop_reason` is `"tool_use"`, your program executes the requested tool, attaches the
-    output in a `tool_result` with the matching ID, and sends the updated history back to Claude.
+    Claude never runs tools directly; when `stop_reason` is `"tool_use"`, your program runs
+    the requested tool, wraps the output in a `tool_result` with the matching ID, and sends
+    the updated history back to Claude.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/agent-loop"

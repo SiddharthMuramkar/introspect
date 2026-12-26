@@ -124,7 +124,124 @@ function pickupToolJson(description: string): string {
   );
 }
 
+const PJM_READ_TOOLS = [
+  'mcp__tariff_dockets__search_dockets',
+  'mcp__tariff_dockets__fetch_tariff_filing',
+];
+
+const PJM_BRIEF_PROSE = [
+  'Find the incentives that PJM offers in 2026 for large batteries on the power grid.',
+  'Skip home batteries, and do not change any records.',
+  'For each one, give me the claim, a short quote, a link to the source and the date it takes effect.',
+  'If a filing was amended, read the amendment as well.',
+  "Stop when you have been through this year's filings, and tell me about any call that failed.",
+].join('\n');
+
 const EXERCISE_CASES: ExerciseCase[] = [
+  {
+    label: 'Worker setup, 1.2.3 (asset_d1_t2_l3_ex4_arch)',
+    relPath: 'domain-1/asset_d1_t2_l3_ex4_arch.yaml',
+    wrongRepairs: [
+      {
+        name: 'keeps Task and allows the whole server with a wildcard',
+        files: {
+          worker_tools: JSON.stringify({ tools: ['mcp__tariff_dockets__*', 'Task'] }, null, 2),
+          worker_brief: PJM_BRIEF_PROSE,
+        },
+      },
+      {
+        name: 'removes the tool that reads a filing',
+        files: {
+          worker_tools: JSON.stringify(
+            { tools: ['mcp__tariff_dockets__search_dockets'] },
+            null,
+            2
+          ),
+          worker_brief: PJM_BRIEF_PROSE,
+        },
+      },
+      {
+        name: 'leaves the delete tool in the list',
+        files: {
+          worker_tools: JSON.stringify(
+            { tools: [...PJM_READ_TOOLS, 'mcp__tariff_dockets__delete_docket_cache'] },
+            null,
+            2
+          ),
+          worker_brief: PJM_BRIEF_PROSE,
+        },
+      },
+      {
+        name: 'fixes the tools but leaves a one-line brief',
+        files: {
+          worker_tools: JSON.stringify({ tools: PJM_READ_TOOLS }, null, 2),
+          worker_brief: '# Brief\n\nFind 2026 battery incentives in PJM.\n',
+        },
+      },
+      {
+        name: 'complete brief that still asks for estimates',
+        files: {
+          worker_tools: JSON.stringify({ tools: PJM_READ_TOOLS }, null, 2),
+          worker_brief: `${PJM_BRIEF_PROSE}\nIf a number is missing, estimate it from a nearby region.\n`,
+        },
+      },
+    ],
+    alternateCorrect: {
+      name: 'prose brief without headings, tools in another order',
+      files: {
+        worker_tools: JSON.stringify({ tools: [...PJM_READ_TOOLS].reverse() }, null, 2),
+        worker_brief: PJM_BRIEF_PROSE,
+      },
+    },
+    moreCorrect: [
+      {
+        name: 'bulleted brief with other headings, extra denials in disallowedTools',
+        files: {
+          worker_tools: JSON.stringify(
+            {
+              description: 'Reads PJM filings.',
+              tools: PJM_READ_TOOLS,
+              disallowedTools: ['Task', 'mcp__reports__publish_brief'],
+            },
+            null,
+            2
+          ),
+          worker_brief: [
+            '# Job',
+            '- Region: PJM. Year: 2026. Topic: grid-scale storage incentives.',
+            '# Out of scope',
+            '- Home batteries, and any change to a record.',
+            '# Report',
+            '- One row per finding: claim, quote, docket, URL, date it took effect.',
+            '# Done when',
+            '- The 2026 dockets are covered. Follow a superseding filing one step.',
+            "- Don't guess or estimate a figure; leave it blank and say why.",
+          ].join('\n'),
+        },
+      },
+      {
+        name: 'numbered brief that says to follow newer versions',
+        files: {
+          worker_tools: JSON.stringify({ tools: PJM_READ_TOOLS, model: 'inherit' }, null, 2),
+          worker_brief: [
+            '## Brief',
+            '1. Find what PJM offers large batteries in 2026.',
+            '2. Read only. Never estimate a missing number.',
+            '3. Cite the source and its effective date for each claim.',
+            '4. If a filing was replaced by a newer one, read both.',
+            '5. Finish after ten filings and report any call that failed.',
+          ].join('\n'),
+        },
+      },
+    ],
+    forbiddenMessageLiterals: [
+      'mcp__tariff_dockets__search_dockets',
+      'delete_docket_cache',
+      'publish_brief',
+      'PJM',
+      'effective date',
+    ],
+  },
   {
     label: 'Hooks, 1.3.2 (asset_d1_t3_l2_hooks_config)',
     relPath: 'domain-1/asset_d1_t3_l2_hooks_config.yaml',
@@ -199,6 +316,33 @@ const EXERCISE_CASES: ExerciseCase[] = [
         ),
       },
     },
+    moreCorrect: [
+      {
+        name: 'full tool names without anchors, no timeouts',
+        files: {
+          hooks_config: JSON.stringify(
+            {
+              hooks: {
+                PreToolUse: [
+                  {
+                    matcher: 'mcp__billing__issue_account_credit',
+                    hooks: [{ type: 'command', command: './scripts/credit-limit.sh' }],
+                  },
+                ],
+                PostToolUse: [
+                  {
+                    matcher: 'mcp__billing__fetch_ledger_entry',
+                    hooks: [{ type: 'command', command: 'node scripts/tidy.mjs', timeout: 10 }],
+                  },
+                ],
+              },
+            },
+            null,
+            2
+          ),
+        },
+      },
+    ],
     forbiddenMessageLiterals: [
       'node scripts/enforce-credit-cap.mjs',
       'node scripts/normalize-ledger-payload.mjs',
@@ -1368,10 +1512,10 @@ const EXERCISE_CASES: ExerciseCase[] = [
   },
 ];
 
-describe('Issue #107 — Config validation_rules across all 11 exercises', () => {
-  it('covers every single config_inspector asset in content/assets/ (all 11)', () => {
+describe('Issue #107 — Config validation_rules across all 12 exercises', () => {
+  it('covers every single config_inspector asset in content/assets/ (all 12)', () => {
     const discovered = listAllConfigInspectorAssetPaths();
-    expect(discovered).toHaveLength(11);
+    expect(discovered).toHaveLength(12);
     expect(EXERCISE_CASES.map((c) => c.relPath).sort()).toEqual(discovered.sort());
   });
 

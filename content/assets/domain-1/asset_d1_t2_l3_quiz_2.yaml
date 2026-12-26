@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l3_quiz_2
 lesson_id: topic-1-2-lesson-3
 widget_kind: concept_check
-title: "Quiz 2: Keeping Citations Across Subagents"
+title: "Quiz 2: A Memo With No Sources"
 check_id: chk_d1_t2_l3_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_explicit_payload_and_gaps
@@ -16,30 +16,41 @@ source_refs:
     ref_value: "agent-sdk/subagents"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner keeps structured claim + metadata (URL, document name, effective date)
-  explicit across the isolated context boundary into downstream synthesis or verification.
+  Verify the learner keeps structured claim and source metadata (excerpt, URL, effective date)
+  explicit across the isolated context boundary into downstream drafting or verification.
 prompt_markdown: >-
-  A report-writing subagent outputs numbers with no citations because the coordinator only passed it a plain prose recap from earlier researchers. How do you preserve source attribution cleanly?
+  At CivicTransit, `grant_scout` collects state rail-funding notices. The coordinator sums up
+  its findings in a paragraph and sends that to `memo_drafter`. The finished council memo has
+  no grant numbers, links or filing dates. How should you fix the handoff?
 options:
-  - option_id: opt_j2x7d4m8
-    label: "Have researchers return structured records (claim, excerpt, source URL, date) and pass them in the writer's `Task` prompt"
   - option_id: opt_k6z3f9n2
-    label: "Give the writer scraping tools so it re-searches every website from scratch before writing"
+    label: "Give `memo_drafter` search tools, so it can find a matching notice for each claim as it writes"
   - option_id: opt_m4b8g5p7
-    label: "Tell the writer in its prompt to invent plausible filing dates when URLs are missing"
+    label: "Send `memo_drafter` the full notices and search logs, so that it can pull out what it needs"
   - option_id: opt_n9c2h7q4
-    label: "Let the writer read the researchers' private windows directly without going through the coordinator"
+    label: "Give `memo_drafter` the session ID of `grant_scout`, so that it can open the earlier results"
+  - option_id: opt_j2x7d4m8
+    label: "Have `grant_scout` return a record for each grant, and put those records in the drafter's brief"
 server_only:
   correct_option_ids:
     - opt_j2x7d4m8
   per_option_rationales:
-    opt_j2x7d4m8: "Structured claim-and-metadata objects carry exact URLs and dates across isolated subagent windows cleanly through the coordinator."
-    opt_k6z3f9n2: "Re-scraping repeats work already done and risks pulling different pages than the researcher read."
-    opt_m4b8g5p7: "Fabricating dates or citations undermines trust and accuracy in the executive brief."
-    opt_n9c2h7q4: "Subagents have isolated context windows and cannot read sibling transcripts directly."
+    opt_k6z3f9n2: >
+      That repeats the research, and it may attach different pages from the ones
+      `grant_scout` read.
+    opt_m4b8g5p7: >
+      The numbers and dates are in there, but so is a lot of noise. The drafter's context
+      window fills up before it starts writing.
+    opt_n9c2h7q4: >
+      A subagent can't open another subagent's context window. What it needs has to be in
+      its brief.
+    opt_j2x7d4m8: >
+      A record can hold the claim, an excerpt, the grant number, the link and the filing
+      date. Passed on as it is, nothing gets lost in a summary.
   explanation_summary: >
-    Separate claims from source metadata (URL, docket name, and date) in specialist outputs and
-    pass those structured records explicitly in downstream subagents' `Task` prompts.
+    Return each claim in a structured record, together with its excerpt, link and date, and
+    put those records in the next subagent's brief. A prose summary along the way loses
+    them.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"

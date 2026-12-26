@@ -1,10 +1,10 @@
 asset_id: asset_d1_t2_l1_quiz_1
 lesson_id: topic-1-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Fixing Peer-to-Peer Agent Loops"
+title: "Quiz 1: Splitting a Broad Question Cleanly"
 check_id: chk_d1_t2_l1_quiz_1
 check_kind: single_choice
-covers_beat_id: beat_1_hub_and_spoke
+covers_beat_id: beat_2_role_boundaries
 task_statement_ids:
   - "1.2"
 source_refs:
@@ -15,30 +15,42 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Check that the learner replaces lateral peer-to-peer subagent calls with a single central
-  coordinator that owns delegation, error tracking, and final synthesis.
+  Check that the learner spots when splitting a broad question too narrowly leaves major parts
+  of the question uncovered across specialist briefs.
 prompt_markdown: >-
-  In a trip-planning app, the flight, hotel, and budget specialists keep calling each other directly whenever prices shift, causing endless back-and-forth loops. What structural fix solves this?
+  A delivery company asks a coordinator, "Why were regional parcels late this quarter?" The
+  coordinator sends one subagent to read barcode-scan delays at the warehouse, and another to
+  read truck check-in times at its loading dock. Both have read-only log tools. What is the
+  main flaw in this plan?
 options:
-  - option_id: opt_v4k9m2p7
-    label: "Add a fourth specialist so all four agents can vote on every price change"
-  - option_id: opt_w6n3r8z5
-    label: "Let specialists keep calling each other, but tell them in prompts to stop quickly"
   - option_id: opt_x8q2f7b4
-    label: "Route every assignment and result through one central coordinator so specialists never call each other"
+    label: "Both subagents stay inside the warehouse, so delays out on the road are missing from both briefs"
+  - option_id: opt_w6n3r8z5
+    label: "Barcode scans and dock check-ins cover the same ground, so both subagents repeat the same searches"
+  - option_id: opt_v4k9m2p7
+    label: "Neither subagent can see what the other one finds, so warehouse and dock delays can't be linked"
   - option_id: opt_z3h6d9t2
-    label: "Give every specialist full access to all flight, hotel, and payment tools at once"
+    label: "Read-only log tools can't move a late parcel to a new route, so neither subagent can answer this"
 server_only:
   correct_option_ids:
     - opt_x8q2f7b4
   per_option_rationales:
-    opt_v4k9m2p7: "Adding another lateral peer increases cross-calls instead of fixing unmanaged peer-to-peer routing."
-    opt_w6n3r8z5: "Prompt advice alone still leaves an unmanaged peer web where specialists can trigger circular calls and split ownership."
-    opt_x8q2f7b4: "A hub-and-spoke coordinator controls every delegation and combines all outputs in one place, preventing circular lateral calls and keeping errors easy to trace."
-    opt_z3h6d9t2: "Handing every tool to every specialist blurs role boundaries and increases tool-selection mistakes."
+    opt_x8q2f7b4: >
+      The question is about the whole delivery, but the split stops at the loading dock.
+      Routes, carrier handoffs and sorting centers would never be checked.
+    opt_w6n3r8z5: >
+      They're next to each other, but they are separate logs with separate questions. The
+      trouble is what no log here covers.
+    opt_v4k9m2p7: >
+      Each subagent reports to the coordinator, which can link the two. Separate context
+      windows are normal and don't hide the findings.
+    opt_z3h6d9t2: >
+      Finding out why parcels were late only takes reading. Rerouting is a different job,
+      and a read-only checker shouldn't hold a tool for it.
   explanation_summary: >
-    Route all task delegation and return summaries through one central coordinator (hub-and-spoke)
-    so specialists never call one another directly in circular loops.
+    Divide a broad question into clear, non-overlapping lanes that together cover all of it.
+    If you slice it too narrowly, whole causes are never investigated, however well each
+    subagent does its job.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

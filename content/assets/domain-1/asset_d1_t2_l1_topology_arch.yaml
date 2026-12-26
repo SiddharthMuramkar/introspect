@@ -1,9 +1,10 @@
 asset_id: asset_d1_t2_l1_topology_arch
 lesson_id: topic-1-2-lesson-1
-widget_kind: architecture_diagram
-title: "Hub-and-Spoke Coordinator-Subagent Topology"
-subtitle: "Centralized task delegation, role-scoped tools, and structured result synthesis"
-layout: dag_tb
+widget_kind: concept_check
+title: "Quick check: Fixing Peer-to-Peer Agent Loops"
+check_id: chk_d1_t2_l1_topology_check
+check_kind: single_choice
+covers_beat_id: beat_1_hub_and_spoke
 task_statement_ids:
   - "1.2"
 source_refs:
@@ -14,63 +15,47 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Point out that subagents never talk directly to one another; every brief flows down from
-  the coordinator and every structured summary flows back up to the coordinator.
-nodes:
-  - id: caller
-    label: "Engineering Lead"
-    role: user
-    detail: "Submits a release-readiness audit request for service v4.2."
-  - id: coordinator
-    label: "Release Coordinator Agent"
-    role: agent
-    detail: "Owns decomposition, subagent dispatch (Agent/Task tool), gap checks, and final synthesis."
-  - id: docs_agent
-    label: "Docs & Policy Subagent"
-    role: agent
-    detail: "Scoped tools: read_docs, search_changelog (read-only)."
-  - id: code_agent
-    label: "Code & Test Subagent"
-    role: agent
-    detail: "Scoped tools: grep_repo, read_file, run_unit_tests (no deploy)."
-  - id: risk_agent
-    label: "Dependency Risk Subagent"
-    role: agent
-    detail: "Scoped tools: read_lockfile, check_advisories (read-only)."
-  - id: brief_out
-    label: "Synthesized Readiness Report"
-    role: human
-    detail: "Delivered to the human release reviewer: attributed findings with explicit coverage gaps and conflict notes."
-edges:
-  - from: caller
-    to: coordinator
-    label: "Audit goal + target release"
-    kind: data
-  - from: coordinator
-    to: docs_agent
-    label: "Scoped brief + output schema"
-    kind: data
-  - from: coordinator
-    to: code_agent
-    label: "Scoped brief + file targets"
-    kind: data
-  - from: coordinator
-    to: risk_agent
-    label: "Scoped brief + lockfile path"
-    kind: data
-  - from: docs_agent
-    to: coordinator
-    label: "Concise cited findings"
-    kind: data
-  - from: code_agent
-    to: coordinator
-    label: "Test summary + regressions"
-    kind: data
-  - from: risk_agent
-    to: coordinator
-    label: "Advisory list + severity"
-    kind: data
-  - from: coordinator
-    to: brief_out
-    label: "Merged verified brief"
-    kind: data
+  Check that the learner replaces lateral peer-to-peer subagent calls with a single central
+  coordinator that owns delegation, error tracking, and the final combined result.
+prompt_markdown: >-
+  In an online ticket-booking app, the seat-map, promo-code and fraud specialists call one
+  another directly whenever a cart changes. Orders get stuck in repeated back-and-forth calls,
+  and engineers can't trace which specialist caused a failure. Which change addresses both
+  problems?
+options:
+  - option_id: opt_m7q4w9n2
+    label: "Keep the direct calls, and tell each specialist in its instructions to stop after two rounds"
+  - option_id: opt_p3k8x5v6
+    label: "Let one agent hand out each check and collect the replies, with no calls between the three"
+  - option_id: opt_r9c2j6h4
+    label: "Keep the direct calls, and add a shared status table that each specialist updates as it works"
+  - option_id: opt_t5b7z3d8
+    label: "Give each specialist the seat, promo and fraud tools, so any one of them can finish an order"
+server_only:
+  correct_option_ids:
+    - opt_p3k8x5v6
+  per_option_rationales:
+    opt_m7q4w9n2: >
+      An instruction can be missed, and the specialists still form a web in which calls
+      can circle. Nobody owns the errors either.
+    opt_p3k8x5v6: >
+      With one coordinator in the middle (hub-and-spoke), calls can't circle between
+      specialists, and every assignment, result and error passes through one place you can
+      inspect.
+    opt_r9c2j6h4: >
+      The table may help engineers see what happened, but the specialists still trigger
+      one another, so carts can keep going round in circles.
+    opt_t5b7z3d8: >
+      Copying every tool to every specialist blurs who does what and makes tool choice
+      harder. It doesn't say which specialist owns an order or its errors.
+  explanation_summary: >
+    Route all task assignments and return reports through one central hub-and-spoke
+    coordinator so specialists never call one another directly in circular loops and errors
+    stay traceable to one owner.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

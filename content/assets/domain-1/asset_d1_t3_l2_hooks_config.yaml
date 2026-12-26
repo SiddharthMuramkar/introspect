@@ -1,8 +1,8 @@
 asset_id: asset_d1_t3_l2_hooks_config
 lesson_id: topic-1-3-lesson-2
 widget_kind: config_inspector
-title: "Hooks Config Inspector: Credit Cap & Ledger Normalization"
-subtitle: "Diagnose and repair broken lifecycle events, matchers, and handlers in .claude/settings.json"
+title: "Repair the Billing Agent's Hooks"
+subtitle: "One file, two hooks, repaired over steps 1, 2 and 4"
 config_format: json
 task_statement_ids:
   - "1.5"
@@ -15,16 +15,19 @@ source_refs:
     ref_value: "agent-sdk/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner to fix all three issues in the starter .claude/settings.json hooks config:
-  rename BeforeToolCall to PreToolUse, narrow the '.*' matcher and replace the echo command with
-  a real enforcement script, and supply the missing command on the PostToolUse normalization handler.
+  The learner repairs one file over steps 1, 2 and 4. Don't give exact strings before they try.
+  Step 1: the event name BeforeToolCall doesn't exist, so it becomes PreToolUse, and the matcher '.*'
+  is narrowed to the full name of the billing server's issue_account_credit tool. Step 2: the echo
+  command can't block anything, so it is replaced with a script that can. Step 4: the empty PostToolUse
+  command gets a cleanup script. Until step 4, an error about that empty command is expected.
+  The script files don't have to exist, and the reference's 5-second timeouts are optional.
 tabs:
   - id: hooks_config
     label: ".claude/settings.json"
     file_kind: settings_json
     path: ".claude/settings.json"
     language: json
-    summary: "Starter hook configuration containing an invalid event name, wildcard matcher, and missing PostToolUse command."
+    summary: "The first hook should check credits before they're issued. The second should tidy up ledger entries."
     content: |
       {
         "hooks": {
