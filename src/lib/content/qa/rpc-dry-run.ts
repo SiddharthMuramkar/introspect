@@ -23,6 +23,7 @@ import type { ProductionSurfaceRowInternal } from '@/lib/a2ui/surface-store';
 import { assertNoSecretFields, stripConceptCheckSecrets } from '@/lib/content/projections';
 import type { WidgetAssetDocument } from '@/lib/content/schemas';
 import { extractInitialSimulationVariables } from '@/lib/lesson/step-widgets';
+import { checkConfigAssetValidationRules } from './config-rules-check';
 
 export interface WidgetQaDryRunResult {
   ok: boolean;
@@ -81,6 +82,7 @@ function dryRunConfigInspector(
       summary: tab.summary,
     })),
     referenceFiles: asset.reference_solution,
+    validationRules: asset.validation_rules,
   });
 
   // Confirm RendererState.commit explicitly
@@ -108,6 +110,12 @@ function dryRunConfigInspector(
   validateA2uiMessages([starterOut.nextCreateSurfaceMessage]);
 
   const starterResult = starterOut.result as unknown as ConfigValidationResult;
+
+  // Enforce #107 config rules QA gate (non-empty rules, starter fails, reference passes)
+  const rulesGate = checkConfigAssetValidationRules(asset);
+  if (!rulesGate.ok) {
+    errors.push(...rulesGate.errors);
+  }
 
   // Build combined reference solution map matching production compileConfigInspectorSurface precedence
   // (per-tab reference_content wins over reference_solution[tab.id]); also flag divergent definitions.
