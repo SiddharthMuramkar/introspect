@@ -59,6 +59,49 @@ function countH1s(html: string): number {
   return (html.match(/<h1\b/gi) ?? []).length;
 }
 
+function extractMockCard(
+  mainHtml: string,
+  formId: string
+): { openTag: string; innerHtml: string } {
+  const startMatch = new RegExp(
+    `<li[^>]*data-testid="mock-index-card-${formId}"[^>]*>`
+  ).exec(mainHtml);
+  expect(startMatch, `Missing row for ${formId}`).not.toBeNull();
+  const openTag = startMatch![0];
+  const contentStart = startMatch!.index + openTag.length;
+  const tagRe = /<li\b|<\/li>/gi;
+  tagRe.lastIndex = contentStart;
+  let depth = 1;
+  let match: RegExpExecArray | null;
+  while ((match = tagRe.exec(mainHtml)) !== null) {
+    if (match[0].toLowerCase() === '</li>') {
+      depth -= 1;
+      if (depth === 0) {
+        return { openTag, innerHtml: mainHtml.slice(contentStart, match.index) };
+      }
+    } else {
+      depth += 1;
+    }
+  }
+  throw new Error(`Unclosed <li> for ${formId}`);
+}
+
+function extractAnchors(
+  html: string
+): Array<{ openTag: string; innerHtml: string; text: string }> {
+  const anchors: Array<{ openTag: string; innerHtml: string; text: string }> = [];
+  const re = /(<a\b[^>]*>)([\s\S]*?)<\/a>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(html)) !== null) {
+    anchors.push({
+      openTag: match[1],
+      innerHtml: match[2],
+      text: stripHtml(match[2]),
+    });
+  }
+  return anchors;
+}
+
 const RAW_DESCRIPTIONS: Record<number, string> = {
   1: 'Full-length timed CCAR-F v1.2 baseline simulation across 4 enterprise Scenarios (Customer Support Automation, Codebase Audit, CI Gatekeeper & Research Pipeline) — unassisted.',
   2: 'Original 60-question, 120-minute unassisted CCAR-F v1.2 simulation across Financial Disputes, Payments Refactor, Legacy Supply Chain & Contract Extraction.',
@@ -489,6 +532,223 @@ describe('Issue #84 — Mock exams index page (MockExamsIndexView)', () => {
     expect(mainText).not.toContain('0 retake');
     expect(mainHtml).toContain('data-testid="mock-index-practice-count-mock-exam-2"');
     expect(mainText).toContain('2 retakes');
+  });
+});
+
+describe('Issue #95 — Untaken Mock Exam rows as a single accessible link', () => {
+  it('renders each untaken, non-running row as exactly one <a> link wrapping both title and Open with full-row padding and focus ring', () => {
+    const data = makeMockIndex();
+    const fullHtml = renderToStaticMarkup(
+      React.createElement(MockExamsIndexView, { data, learnerEmail: 'learner@example.com' })
+    );
+    const mainHtml = extractMainHtml(fullHtml);
+
+    for (const num of [1, 2, 3, 4] as const) {
+      const formId = `mock-exam-${num}`;
+      const card = extractMockCard(mainHtml, formId);
+
+      // Existing card border/background tokens stay on <li>, while padding moves onto the single <Link>
+      if (num === 1) {
+        expect(card.openTag).toContain('border-accent/40 bg-accent/[0.04]');
+      } else {
+        expect(card.openTag).toContain('border-line bg-surface');
+      }
+      expect(card.openTag).not.toMatch(/\bpx-4\b/);
+      expect(card.openTag).not.toMatch(/\bpy-3\.5\b/);
+
+      // Exactly one real <a> link per untaken row (single tab stop)
+      const anchors = extractAnchors(card.innerHtml);
+      expect(anchors, `Expected 1 link in untaken row ${formId}`).toHaveLength(1);
+
+      const [link] = anchors;
+      expect(link.openTag).toContain(`href="/mocks/${formId}"`);
+      expect(link.openTag).toContain(`aria-label="Open mock exam ${num}"`);
+      expect(link.openTag).toContain('px-4');
+      expect(link.openTag).toContain('py-3.5');
+      expect(link.openTag).toContain('hover:bg-raised/40');
+      expect(link.openTag).toContain('focus-visible:outline-2');
+      expect(link.openTag).toContain('focus-visible:outline-offset-2');
+      expect(link.openTag).toContain('focus-visible:outline-accent');
+      expect(link.openTag).toContain('rounded-xl');
+
+      // Single link wraps both plain title and quiet Open indicator
+      expect(link.text).toBe(`Mock exam ${num} Open`);
+      expect(link.innerHtml).toContain(`data-testid="mock-index-open-${formId}"`);
+      expect(link.innerHtml).toContain('btn-quiet');
+      expect(link.innerHtml).toContain('group-hover:text-accent');
+    }
+  });
+
+  it('keeps separate links and per-area <details> on taken rows while sibling untaken rows use a single link', () => {
+    const data = makeMockIndex({
+      mocks: [
+        makeMockSummary(1, {
+          firstAttempt: {
+            attemptId: 'att_mock_1_first',
+            overallCorrect: 43,
+            overallTotal: 60,
+            overallAccuracyPct: 72,
+            autoSubmittedOnExpiry: false,
+            domainBreakdown: SAMPLE_DOMAIN_BREAKDOWN,
+            recordedAt: '2026-12-25T10:00:00.000Z',
+            resultsUrl: '/attempts/att_mock_1_first/results',
+          },
+          practiceCount: 1,
+        }),
+        makeMockSummary(2),
+        makeMockSummary(3),
+        makeMockSummary(4),
+      ],
+    });
+
+    const fullHtml = renderToStaticMarkup(
+      React.createElement(MockExamsIndexView, { data, learnerEmail: 'learner@example.com' })
+    );
+    const mainHtml = extractMainHtml(fullHtml);
+
+    // Taken row (Mock exam 1): separate title, Results, and Open links + closed <details>
+    const takenCard = extractMockCard(mainHtml, 'mock-exam-1');
+    expect(takenCard.openTag).toContain('px-4 py-3.5');
+    const takenAnchors = extractAnchors(takenCard.innerHtml);
+    expect(takenAnchors).toHaveLength(3);
+    expect(takenAnchors[0].openTag).toContain('href="/mocks/mock-exam-1"');
+    expect(takenAnchors[0].text).toBe('Mock exam 1');
+    expect(takenAnchors[1].openTag).toContain('href="/attempts/att_mock_1_first/results"');
+    expect(takenAnchors[1].openTag).toContain('data-testid="mock-index-first-results-mock-exam-1"');
+    expect(takenAnchors[1].openTag).toContain('aria-label="Results for mock exam 1"');
+    expect(takenAnchors[1].text).toBe('Results');
+    expect(takenAnchors[2].openTag).toContain('href="/mocks/mock-exam-1"');
+    expect(takenAnchors[2].openTag).toContain('data-testid="mock-index-open-mock-exam-1"');
+    expect(takenAnchors[2].openTag).toContain('aria-label="Open mock exam 1"');
+    expect(takenAnchors[2].text).toBe('Open');
+    expect(takenCard.innerHtml).toMatch(
+      /<details[^>]*data-testid="mock-index-area-scores-mock-exam-1"[^>]*>/
+    );
+
+    // Next untaken row (Mock exam 2) keeps accent highlight on <li> and uses a single full-row link
+    const nextCard = extractMockCard(mainHtml, 'mock-exam-2');
+    expect(nextCard.openTag).toContain('border-accent/40 bg-accent/[0.04]');
+    expect(nextCard.openTag).not.toMatch(/\bpx-4\b/);
+    const nextAnchors = extractAnchors(nextCard.innerHtml);
+    expect(nextAnchors).toHaveLength(1);
+    expect(nextAnchors[0].openTag).toContain('href="/mocks/mock-exam-2"');
+    expect(nextAnchors[0].openTag).toContain('aria-label="Open mock exam 2"');
+    expect(nextAnchors[0].text).toBe('Mock exam 2 Open');
+
+    // Remaining untaken rows (Mock exam 3 & 4) also use a single full-row link
+    for (const num of [3, 4] as const) {
+      const formId = `mock-exam-${num}`;
+      const card = extractMockCard(mainHtml, formId);
+      const anchors = extractAnchors(card.innerHtml);
+      expect(anchors).toHaveLength(1);
+      expect(anchors[0].openTag).toContain(`href="/mocks/${formId}"`);
+      expect(anchors[0].openTag).toContain(`aria-label="Open mock exam ${num}"`);
+      expect(anchors[0].text).toBe(`Mock exam ${num} Open`);
+    }
+  });
+
+  it('keeps separate title and Resume links (plus Results & <details> when taken) on running mock rows', () => {
+    // Untaken mock currently running
+    const runningUntakenData = makeMockIndex({
+      activeAttempt: {
+        attemptId: 'att_mock_1_running',
+        formId: 'mock-exam-1',
+        formKind: 'mock_exam',
+        topicId: null,
+        title: 'Mock exam 1',
+        resumeUrl: '/attempts/att_mock_1_running',
+        startedAt: '2026-12-25T10:00:00.000Z',
+        expiresAt: '2026-12-25T12:00:00.000Z',
+        remainingSeconds: 5400,
+      },
+    });
+    const runningUntakenMain = extractMainHtml(
+      renderToStaticMarkup(
+        React.createElement(MockExamsIndexView, {
+          data: runningUntakenData,
+          learnerEmail: 'learner@example.com',
+        })
+      )
+    );
+
+    const runningCard = extractMockCard(runningUntakenMain, 'mock-exam-1');
+    expect(runningCard.openTag).toContain('border-warn/45 bg-warn/[0.04]');
+    expect(runningCard.openTag).toContain('px-4 py-3.5');
+    const runningAnchors = extractAnchors(runningCard.innerHtml);
+    expect(runningAnchors).toHaveLength(2);
+    expect(runningAnchors[0].openTag).toContain('href="/mocks/mock-exam-1"');
+    expect(runningAnchors[0].text).toBe('Mock exam 1');
+    expect(runningAnchors[1].openTag).toContain('href="/attempts/att_mock_1_running"');
+    expect(runningAnchors[1].openTag).toContain('data-testid="mock-index-open-mock-exam-1"');
+    expect(runningAnchors[1].openTag).toContain('aria-label="Resume mock exam 1"');
+    expect(runningAnchors[1].text).toBe('Resume');
+    expect(runningCard.innerHtml).toContain('data-testid="mock-index-in-progress-mock-exam-1"');
+    expect(runningCard.innerHtml).toContain('data-testid="mock-index-remaining-mock-exam-1"');
+
+    // Sibling untaken non-running rows stay single full-row links
+    for (const num of [2, 3, 4] as const) {
+      const formId = `mock-exam-${num}`;
+      const card = extractMockCard(runningUntakenMain, formId);
+      const anchors = extractAnchors(card.innerHtml);
+      expect(anchors).toHaveLength(1);
+      expect(anchors[0].openTag).toContain(`href="/mocks/${formId}"`);
+      expect(anchors[0].openTag).toContain(`aria-label="Open mock exam ${num}"`);
+      expect(anchors[0].text).toBe(`Mock exam ${num} Open`);
+    }
+
+    // Taken mock currently running a retake keeps title, Results, Resume, and <details>
+    const runningRetakeData = makeMockIndex({
+      activeAttempt: {
+        attemptId: 'att_mock_1_retake',
+        formId: 'mock-exam-1',
+        formKind: 'mock_exam',
+        topicId: null,
+        title: 'Mock exam 1',
+        resumeUrl: '/attempts/att_mock_1_retake',
+        startedAt: '2026-12-25T11:00:00.000Z',
+        expiresAt: '2026-12-25T13:00:00.000Z',
+        remainingSeconds: 6000,
+      },
+      mocks: [
+        makeMockSummary(1, {
+          firstAttempt: {
+            attemptId: 'att_mock_1_first',
+            overallCorrect: 43,
+            overallTotal: 60,
+            overallAccuracyPct: 72,
+            autoSubmittedOnExpiry: false,
+            domainBreakdown: SAMPLE_DOMAIN_BREAKDOWN,
+            recordedAt: '2026-12-25T10:00:00.000Z',
+            resultsUrl: '/attempts/att_mock_1_first/results',
+          },
+          practiceCount: 1,
+        }),
+        makeMockSummary(2),
+        makeMockSummary(3),
+        makeMockSummary(4),
+      ],
+    });
+    const runningRetakeMain = extractMainHtml(
+      renderToStaticMarkup(
+        React.createElement(MockExamsIndexView, {
+          data: runningRetakeData,
+          learnerEmail: 'learner@example.com',
+        })
+      )
+    );
+    const retakeCard = extractMockCard(runningRetakeMain, 'mock-exam-1');
+    const retakeAnchors = extractAnchors(retakeCard.innerHtml);
+    expect(retakeAnchors).toHaveLength(3);
+    expect(retakeAnchors[0].openTag).toContain('href="/mocks/mock-exam-1"');
+    expect(retakeAnchors[0].text).toBe('Mock exam 1');
+    expect(retakeAnchors[1].openTag).toContain('href="/attempts/att_mock_1_first/results"');
+    expect(retakeAnchors[1].text).toBe('Results');
+    expect(retakeAnchors[2].openTag).toContain('href="/attempts/att_mock_1_retake"');
+    expect(retakeAnchors[2].openTag).toContain('aria-label="Resume mock exam 1"');
+    expect(retakeAnchors[2].text).toBe('Resume');
+    expect(retakeCard.innerHtml).toMatch(
+      /<details[^>]*data-testid="mock-index-area-scores-mock-exam-1"[^>]*>/
+    );
   });
 });
 
