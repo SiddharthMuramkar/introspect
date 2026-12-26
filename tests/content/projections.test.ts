@@ -342,9 +342,14 @@ describe('Explicit public read projections & secret-leakage defense-in-depth (re
       });
 
       // Exact manifest_hash round-trip through Postgres (after_lesson_id preserved losslessly)
-      const persisted = await loadPersistedReleaseForGates(pool, 'rel-112-after-lesson');
-      expect(persisted.loaded.topicTests[0].after_lesson_id).toBe('topic-1-3-lesson-3');
-      expect(persisted.loaded.manifestHash).toBe(pub.manifestHash);
+      const gateClient = await pool.connect();
+      try {
+        const persisted = await loadPersistedReleaseForGates(gateClient, 'rel-112-after-lesson');
+        expect(persisted.loaded.topicTests[0].after_lesson_id).toBe('topic-1-3-lesson-3');
+        expect(persisted.loaded.manifestHash).toBe(pub.manifestHash);
+      } finally {
+        gateClient.release();
+      }
 
       // getCourseOutline and getPublicAssessmentForm expose afterLessonId
       const outline = await getCourseOutline(pool, 'rel-112-after-lesson');
