@@ -1,5 +1,17 @@
 import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  basicCatalog,
+  Catalog,
+  ComponentContext,
+  MessageProcessor,
+  type ComponentApi,
+  type ProcessableMessage,
+} from '@a2ui/web_core/v1_0';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { getCcafReactCatalog, WidgetCallbacksContext } from '@/components/a2ui/ccaf-catalog-react';
+import { SimulationLabView } from '@/components/a2ui/widgets/SimulationLab';
 import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
@@ -14,7 +26,12 @@ import {
   setServerClock,
 } from '@/lib/testing/adapters';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
-import { ALL_SIMULATION_ARCHETYPES } from '@/lib/a2ui/simulations';
+import {
+  ALL_SIMULATION_ARCHETYPES,
+  createInitialSimulationMachineState,
+  executeDeclarativeSimulationStep,
+  SIMULATION_ARCHETYPE_TABLES,
+} from '@/lib/a2ui/simulations';
 import {
   applyLearnerDraftMerge,
   compileArchitectureDiagramSurface,
@@ -24,7 +41,12 @@ import {
   extractSurfaceState,
 } from '@/lib/a2ui/server-compiler';
 import { upsertProductionSurface } from '@/lib/a2ui/surface-store';
-import type { ConceptCheckGradingResult, SimulationMachineState } from '@/lib/contracts';
+import type {
+  ConceptCheckGradingResult,
+  SimulationArchetype,
+  SimulationMachineEventOption,
+  SimulationMachineState,
+} from '@/lib/contracts';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
@@ -1687,5 +1709,614 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
     expect(valFallback.result.trace.at(-1)?.detail).toContain('quarantine');
     expect(valFallback.result.trace.at(-1)?.detail).not.toContain('grounded prose');
     expect(valFallback.result.trace.at(-1)?.detail).not.toContain('surfaces/drafts');
+  });
+});
+
+// ============================================================================
+// Issue #100 — SimulationLab per-choice type labels without legend + ARIA/SR
+// ============================================================================
+
+const EXPECTED_KIND_LABEL: Record<SimulationMachineEventOption['kind'], string> = {
+  normal: 'Step',
+  branch: 'Branch',
+  fault: 'Fault',
+};
+
+function expectedEventKind(ev: SimulationMachineEventOption): SimulationMachineEventOption['kind'] {
+  if (ev.id.startsWith('inject_')) return 'fault';
+  return ev.kind in EXPECTED_KIND_LABEL ? ev.kind : 'normal';
+}
+
+function escapeRegExpLiteral(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#39;/g, "'");
+}
+
+function stripTagsExcludingSvg(html: string): string {
+  return decodeHtmlEntities(
+    html
+      .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
+}
+
+function renderSimulationLabHtml(
+  compiled: {
+    surfaceId: string;
+    createSurfaceMessage: Record<string, unknown>;
+  },
+  options?: { hideHeader?: boolean }
+): string {
+  const processor = new MessageProcessor<ComponentApi>(
+    [basicCatalog as unknown as Catalog<ComponentApi>, getCcafReactCatalog()],
+    () => {},
+    { version: '1.0', reportErrorsOnly: true }
+  );
+  try {
+    processor.processMessages([compiled.createSurfaceMessage as unknown as ProcessableMessage]);
+    const model = processor.getSurface(compiled.surfaceId);
+    expect(model, `Surface ${compiled.surfaceId} failed to load`).toBeDefined();
+    const ctx = new ComponentContext(model!, 'root');
+    return renderToStaticMarkup(
+      React.createElement(
+        WidgetCallbacksContext.Provider,
+        {
+          value: {
+            onDraftChange: () => {},
+            onRunSimulation: () => {},
+            onSubmitConceptCheck: () => {},
+            onTriggerCheckpoint: () => {},
+            isTutorStreaming: false,
+            ...(options?.hideHeader !== undefined ? { hideHeader: options.hideHeader } : {}),
+          },
+        },
+        React.createElement(SimulationLabView, { context: ctx })
+      )
+    );
+  } finally {
+    processor.dispose();
+  }
+}
+
+function extractSpanById(html: string, id: string): { attrs: string; innerHtml: string } {
+  const escapedId = escapeRegExpLiteral(id);
+  const openTagMatch = html.match(new RegExp(`<span\\b([^>]*\\bid="${escapedId}"[^>]*)>`));
+  expect(openTagMatch, `Expected <span id="${id}"> in rendered HTML`).not.toBeNull();
+
+  const startIdx = openTagMatch!.index! + openTagMatch![0].length;
+  let depth = 1;
+  const tagRegex = /<\/?span\b[^>]*>/g;
+  tagRegex.lastIndex = startIdx;
+  let match: RegExpExecArray | null;
+  while ((match = tagRegex.exec(html)) !== null) {
+    if (match[0].startsWith('</span')) {
+      depth -= 1;
+      if (depth === 0) {
+        return {
+          attrs: openTagMatch![1],
+          innerHtml: html.slice(startIdx, match.index),
+        };
+      }
+    } else if (!match[0].endsWith('/>')) {
+      depth += 1;
+    }
+  }
+  throw new Error(`Unclosed <span id="${id}"> in HTML`);
+}
+
+function assertSimulationChoiceLabelsAndAria(params: {
+  contextLabel: string;
+  html: string;
+  machine: SimulationMachineState;
+}): void {
+  const { contextLabel, html, machine } = params;
+
+  // 1. Legend above choices MUST NOT exist on ANY state (single-choice, multi-choice, or terminal)
+  expect(html, `${contextLabel}: must not render simulation-event-legend`).not.toContain(
+    'data-testid="simulation-event-legend"'
+  );
+  expect(html, `${contextLabel}: must not render aria-label="Event types"`).not.toContain(
+    'aria-label="Event types"'
+  );
+
+  // Unchanged core controls: Reset, Notes, Review with tutor
+  expect(html, `${contextLabel}: must keep Reset button`).toContain('data-testid="sim-reset-button"');
+  expect(html, `${contextLabel}: must keep Notes textarea`).toContain('data-testid="learner-notes"');
+  expect(html, `${contextLabel}: must keep Review with tutor button`).toContain(
+    'data-testid="sim-review-with-tutor"'
+  );
+
+  if (machine.trace.length > 0) {
+    expect(html, `${contextLabel}: must keep trace timeline`).toContain(
+      'data-testid="simulation-trace-timeline"'
+    );
+    expect(html, `${contextLabel}: must keep "Why" disclosure in trace`).toContain('>Why<span');
+  }
+
+  if (machine.isTerminal || machine.availableEvents.length === 0) {
+    expect(html, `${contextLabel}: terminal state renders cue`).toContain(
+      'data-testid="sim-terminal-cue"'
+    );
+    expect(html, `${contextLabel}: terminal state has no choices fieldset`).not.toContain(
+      '<fieldset'
+    );
+    return;
+  }
+
+  // Non-terminal states keep Run event button & choices fieldset
+  expect(html, `${contextLabel}: must keep Run event button`).toMatch(
+    /data-testid="sim-step-button"[^>]*>Run event<\/button>/
+  );
+
+  const fieldsetMatch = html.match(/<fieldset\b[^>]*>([\s\S]*?)<\/fieldset>/);
+  expect(fieldsetMatch, `${contextLabel}: expected choices <fieldset>`).not.toBeNull();
+  const fieldsetHtml = fieldsetMatch![1];
+
+  // Legend is strictly "What happens next?" with zero pre-choice type legend rows before the first choice
+  const legendMatch = fieldsetHtml.match(/<legend\b[^>]*>([\s\S]*?)<\/legend>/);
+  expect(legendMatch, `${contextLabel}: expected <legend>`).not.toBeNull();
+  expect(stripTagsExcludingSvg(legendMatch![1])).toBe('What happens next?');
+
+  const firstChoiceIdx = fieldsetHtml.indexOf('<label');
+  expect(firstChoiceIdx).toBeGreaterThan(-1);
+  const betweenLegendAndFirstChoice = stripTagsExcludingSvg(
+    fieldsetHtml.slice(legendMatch!.index! + legendMatch![0].length, firstChoiceIdx)
+  );
+  expect(
+    betweenLegendAndFirstChoice,
+    `${contextLabel}: no legend text may appear between <legend> and the first choice`
+  ).toBe('');
+
+  // On single-choice normal states, "Step" appears strictly ONCE inside the entire fieldset (never duplicated above)
+  if (machine.availableEvents.length === 1) {
+    const onlyKind = expectedEventKind(machine.availableEvents[0]);
+    const onlyLabel = EXPECTED_KIND_LABEL[onlyKind];
+    const fieldsetVisibleText = stripTagsExcludingSvg(fieldsetHtml);
+    const kindOccurrences = fieldsetVisibleText.match(new RegExp(`\\b${onlyLabel}\\b`, 'g')) ?? [];
+    expect(
+      kindOccurrences,
+      `${contextLabel}: single-choice fieldset must contain "${onlyLabel}" exactly once, got text: ${fieldsetVisibleText}`
+    ).toHaveLength(1);
+    for (const otherKind of Object.values(EXPECTED_KIND_LABEL)) {
+      if (otherKind !== onlyLabel) {
+        expect(fieldsetVisibleText).not.toMatch(new RegExp(`\\b${otherKind}\\b`));
+      }
+    }
+  }
+
+  // Every choice <label> wraps <input type="radio">, has decorative aria-hidden SVG + visible non-hidden type label,
+  // and cleanly wires aria-labelledby (label + kind) and optional aria-describedby (description)
+  const labelMatches = Array.from(fieldsetHtml.matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>/g));
+  expect(labelMatches).toHaveLength(machine.availableEvents.length);
+
+  const radioGroupNames = new Set<string>();
+
+  for (let i = 0; i < machine.availableEvents.length; i += 1) {
+    const ev = machine.availableEvents[i];
+    const kind = expectedEventKind(ev);
+    const expectedLabel = EXPECTED_KIND_LABEL[kind];
+    const labelAttrs = labelMatches[i][1];
+    const labelInner = labelMatches[i][2];
+
+    expect(labelAttrs).toContain(`data-testid="sim-event-${ev.id}"`);
+    expect(labelAttrs).toContain(`data-event-kind="${kind}"`);
+
+    // Radio input wrapped inside <label>
+    const inputMatch = labelInner.match(/<input\b([^>]*)\/?>/);
+    expect(inputMatch, `${contextLabel} / ${ev.id}: missing <input> inside <label>`).not.toBeNull();
+    const inputAttrs = inputMatch![1];
+    expect(inputAttrs).toContain('type="radio"');
+    expect(inputAttrs).toContain(`value="${ev.id}"`);
+
+    const nameMatch = inputAttrs.match(/\bname="([^"]+)"/);
+    expect(nameMatch, `${contextLabel} / ${ev.id}: radio missing name`).not.toBeNull();
+    radioGroupNames.add(nameMatch![1]);
+
+    // Verify aria-labelledby references BOTH choice label and choice type label (in order)
+    const labelledByMatch = inputAttrs.match(/\baria-labelledby="([^"]+)"/);
+    expect(
+      labelledByMatch,
+      `${contextLabel} / ${ev.id}: radio must set aria-labelledby for label + type`
+    ).not.toBeNull();
+    const labelledByIds = labelledByMatch![1].trim().split(/\s+/);
+    expect(labelledByIds).toHaveLength(2);
+
+    const [titleSpanId, kindSpanId] = labelledByIds;
+    const titleSpan = extractSpanById(labelInner, titleSpanId);
+    const kindSpan = extractSpanById(labelInner, kindSpanId);
+
+    // Neither the title span nor the type label span may be hidden from screen readers
+    expect(titleSpan.attrs).not.toContain('aria-hidden="true"');
+    expect(kindSpan.attrs).not.toContain('aria-hidden="true"');
+    expect(kindSpan.attrs).toContain(`data-testid="sim-event-kind-${ev.id}"`);
+
+    // Decorative icon inside type span MUST be aria-hidden="true"
+    expect(kindSpan.innerHtml).toMatch(/<svg\b[^>]*\baria-hidden="true"[^>]*>/);
+
+    // Visible text of type span (excluding aria-hidden SVG) MUST be strictly Step / Branch / Fault
+    const kindVisibleText = stripTagsExcludingSvg(kindSpan.innerHtml);
+    expect(kindVisibleText).toBe(expectedLabel);
+
+    // Computed W3C AccName 1.2 accessible name includes both choice label and type label with a space separator
+    const titleVisibleText = stripTagsExcludingSvg(titleSpan.innerHtml);
+    expect(titleVisibleText).toBe(ev.label);
+    const computedAccessibleName = `${titleVisibleText} ${kindVisibleText}`;
+    expect(computedAccessibleName).toBe(`${ev.label} ${expectedLabel}`);
+
+    // Verify aria-describedby references description span iff description is non-empty
+    const describedByMatch = inputAttrs.match(/\baria-describedby="([^"]+)"/);
+    if (ev.description && ev.description.trim().length > 0) {
+      expect(
+        describedByMatch,
+        `${contextLabel} / ${ev.id}: non-empty description must be wired via aria-describedby`
+      ).not.toBeNull();
+      const descSpan = extractSpanById(labelInner, describedByMatch![1]);
+      expect(descSpan.attrs).not.toContain('aria-hidden="true"');
+      expect(stripTagsExcludingSvg(descSpan.innerHtml)).toBe(ev.description);
+    } else {
+      expect(
+        describedByMatch,
+        `${contextLabel} / ${ev.id}: empty description must not leave dangling aria-describedby`
+      ).toBeNull();
+    }
+  }
+
+  // All radio choices in the fieldset share exactly one radio group name
+  expect(radioGroupNames.size).toBe(1);
+}
+
+function stepToState(
+  archetype: SimulationArchetype,
+  events: Array<{ action: 'step' | 'inject'; event: string }>
+): SimulationMachineState {
+  let machine = createInitialSimulationMachineState(archetype);
+  events.forEach((step, idx) => {
+    machine = executeDeclarativeSimulationStep({
+      archetype,
+      currentMachine: machine,
+      args: step,
+      submissionId: `sub_i100_${archetype}_${idx + 1}`,
+      nowIso: `2026-12-26T09:00:0${idx}Z`,
+    }).machine;
+  });
+  return machine;
+}
+
+describe('Issue #100 — SimulationLab per-choice type labels without legend & screen-reader ARIA verification', () => {
+  it('renders zero legend, non-duplicated single-choice "Step", and accessible per-choice icon + type labels across ALL 4 declarative archetypes in both single-choice and multi-choice states', () => {
+    const scenarios: Array<{
+      label: string;
+      archetype: SimulationArchetype;
+      expectedState: string;
+      expectedCount: number;
+      expectedKinds: Array<SimulationMachineEventOption['kind']>;
+      path: Array<{ action: 'step' | 'inject'; event: string }>;
+    }> = [
+      // 1. agentic_loop (single-choice idle + multi-choice awaiting_model, tool_use_requested, tool_error_reported + terminal)
+      {
+        label: 'agentic_loop: idle (single-choice)',
+        archetype: 'agentic_loop',
+        expectedState: 'idle',
+        expectedCount: 1,
+        expectedKinds: ['normal'],
+        path: [],
+      },
+      {
+        label: 'agentic_loop: awaiting_model (multi-choice Step + Branch + Fault)',
+        archetype: 'agentic_loop',
+        expectedState: 'awaiting_model',
+        expectedCount: 3,
+        expectedKinds: ['normal', 'branch', 'fault'],
+        path: [{ action: 'step', event: 'send_user_request' }],
+      },
+      {
+        label: 'agentic_loop: tool_use_requested (multi-choice Step + Fault)',
+        archetype: 'agentic_loop',
+        expectedState: 'tool_use_requested',
+        expectedCount: 2,
+        expectedKinds: ['normal', 'fault'],
+        path: [
+          { action: 'step', event: 'send_user_request' },
+          { action: 'step', event: 'model_returns_tool_use' },
+        ],
+      },
+      {
+        label: 'agentic_loop: tool_error_reported (multi-choice Step + Branch)',
+        archetype: 'agentic_loop',
+        expectedState: 'tool_error_reported',
+        expectedCount: 2,
+        expectedKinds: ['normal', 'branch'],
+        path: [
+          { action: 'step', event: 'send_user_request' },
+          { action: 'step', event: 'model_returns_tool_use' },
+          { action: 'inject', event: 'inject_tool_error' },
+        ],
+      },
+      {
+        label: 'agentic_loop: completed (terminal)',
+        archetype: 'agentic_loop',
+        expectedState: 'completed',
+        expectedCount: 0,
+        expectedKinds: [],
+        path: [
+          { action: 'step', event: 'send_user_request' },
+          { action: 'step', event: 'model_returns_end_turn' },
+        ],
+      },
+
+      // 2. tool_choice_router (multi-choice router_ready, routed_any, routed_forced + single-choice routed_auto)
+      {
+        label: 'tool_choice_router: router_ready (multi-choice Step + 3 Branch)',
+        archetype: 'tool_choice_router',
+        expectedState: 'router_ready',
+        expectedCount: 4,
+        expectedKinds: ['normal', 'branch', 'branch', 'branch'],
+        path: [],
+      },
+      {
+        label: 'tool_choice_router: routed_auto (single-choice)',
+        archetype: 'tool_choice_router',
+        expectedState: 'routed_auto',
+        expectedCount: 1,
+        expectedKinds: ['normal'],
+        path: [{ action: 'step', event: 'select_auto' }],
+      },
+      {
+        label: 'tool_choice_router: routed_any (multi-choice Step + Fault)',
+        archetype: 'tool_choice_router',
+        expectedState: 'routed_any',
+        expectedCount: 2,
+        expectedKinds: ['normal', 'fault'],
+        path: [{ action: 'step', event: 'select_any' }],
+      },
+      {
+        label: 'tool_choice_router: routed_forced (multi-choice Step + Fault)',
+        archetype: 'tool_choice_router',
+        expectedState: 'routed_forced',
+        expectedCount: 2,
+        expectedKinds: ['normal', 'fault'],
+        path: [{ action: 'step', event: 'select_forced_tool' }],
+      },
+
+      // 3. validation_retry (single-choice schema_ready + multi-choice validating, retrying_once)
+      {
+        label: 'validation_retry: schema_ready (single-choice)',
+        archetype: 'validation_retry',
+        expectedState: 'schema_ready',
+        expectedCount: 1,
+        expectedKinds: ['normal'],
+        path: [],
+      },
+      {
+        label: 'validation_retry: validating (multi-choice Step + 2 Fault)',
+        archetype: 'validation_retry',
+        expectedState: 'validating',
+        expectedCount: 3,
+        expectedKinds: ['normal', 'fault', 'fault'],
+        path: [{ action: 'step', event: 'generate_candidate' }],
+      },
+      {
+        label: 'validation_retry: retrying_once (multi-choice Step + Fault)',
+        archetype: 'validation_retry',
+        expectedState: 'retrying_once',
+        expectedCount: 2,
+        expectedKinds: ['normal', 'fault'],
+        path: [
+          { action: 'step', event: 'generate_candidate' },
+          { action: 'inject', event: 'inject_schema_error' },
+        ],
+      },
+
+      // 4. context_compaction (single-choice healthy_window + multi-choice threshold_exceeded + single-choice compacted_cleanly)
+      {
+        label: 'context_compaction: healthy_window (single-choice)',
+        archetype: 'context_compaction',
+        expectedState: 'healthy_window',
+        expectedCount: 1,
+        expectedKinds: ['normal'],
+        path: [],
+      },
+      {
+        label: 'context_compaction: threshold_exceeded (multi-choice Step + 3 Fault)',
+        archetype: 'context_compaction',
+        expectedState: 'threshold_exceeded',
+        expectedCount: 4,
+        expectedKinds: ['normal', 'fault', 'fault', 'fault'],
+        path: [{ action: 'step', event: 'append_verbose_tool_outputs' }],
+      },
+      {
+        label: 'context_compaction: compacted_cleanly (single-choice)',
+        archetype: 'context_compaction',
+        expectedState: 'compacted_cleanly',
+        expectedCount: 1,
+        expectedKinds: ['normal'],
+        path: [
+          { action: 'step', event: 'append_verbose_tool_outputs' },
+          { action: 'step', event: 'compact_preserve_prefix' },
+        ],
+      },
+    ];
+
+    // Confirm we exhaustively covered EVERY non-terminal state across all 4 declarative archetypes
+    const declarativeArchetypes: SimulationArchetype[] = [
+      'agentic_loop',
+      'tool_choice_router',
+      'validation_retry',
+      'context_compaction',
+    ];
+    for (const arch of declarativeArchetypes) {
+      const tableStates = Object.entries(SIMULATION_ARCHETYPE_TABLES[arch].states)
+        .filter(([, spec]) => !spec.isTerminal)
+        .map(([id]) => id)
+        .sort();
+      const testedStates = scenarios
+        .filter((s) => s.archetype === arch && s.expectedCount > 0)
+        .map((s) => s.expectedState)
+        .sort();
+      expect(testedStates, `All non-terminal states of ${arch} must be tested`).toEqual(tableStates);
+    }
+
+    for (const scenario of scenarios) {
+      const machine = stepToState(scenario.archetype, scenario.path);
+      expect(machine.currentState, scenario.label).toBe(scenario.expectedState);
+      expect(machine.availableEvents, scenario.label).toHaveLength(scenario.expectedCount);
+      expect(
+        machine.availableEvents.map((ev) => expectedEventKind(ev)),
+        scenario.label
+      ).toEqual(scenario.expectedKinds);
+
+      const compiled = compileSimulationLabSurface({
+        surfaceId: `sim_i100_${scenario.archetype}_${scenario.expectedState}`,
+        archetype: scenario.archetype,
+        machine,
+      });
+
+      // Verify both authored step-widget rendering (hideHeader: true) and standalone rendering (hideHeader: false)
+      for (const hideHeader of [true, false]) {
+        const html = renderSimulationLabHtml(compiled, { hideHeader });
+        assertSimulationChoiceLabelsAndAria({
+          contextLabel: `${scenario.label} (hideHeader=${hideHeader})`,
+          html,
+          machine,
+        });
+
+        // On initial zero-step single-choice states (1.1.2 idle, 5.1.2 healthy_window, 4.2.3 schema_ready),
+        // standalone "Step" appears literally ONCE across the entire simulation-machine-panel (inside the choice label)!
+        if (scenario.path.length === 0 && scenario.expectedCount === 1) {
+          const panelMatch = html.match(
+            /<section\b[^>]*data-testid="simulation-machine-panel"[^>]*>([\s\S]*?)<\/section>/
+          );
+          expect(panelMatch, `${scenario.label}: expected simulation-machine-panel`).not.toBeNull();
+          const panelText = stripTagsExcludingSvg(panelMatch![1]);
+          expect(
+            panelText.match(/\bStep\b/g) ?? [],
+            `${scenario.label} (hideHeader=${hideHeader}): simulation-machine-panel must contain standalone "Step" exactly once`
+          ).toHaveLength(1);
+        }
+      }
+    }
+  });
+
+  it('renders Tutor-built dynamic simulator surfaces (stage-prefixed + custom events, inject_* fault coercion, and empty descriptions) with zero legend and clean ARIA', () => {
+    // 1. Tutor-built open_simulation_lab stage surface (single-choice initial state)
+    const tutorSingleCompiled = compileSimulationLabSurface({
+      surfaceId: 'sim_tutor_single',
+      useStagePrefix: true,
+      archetype: 'context_compaction',
+      title: 'Tutor Dynamic Compaction Sandbox',
+      scenarioSummary: 'Walk through compaction when tool logs exceed the 32,768-token window.',
+      tutorAnnotation: 'Watch how the context window meter changes after appending verbose tool output.',
+      citations: [1],
+    });
+    const tutorSingleMachine = tutorSingleCompiled.state.machine as SimulationMachineState;
+    const tutorSingleHtml = renderSimulationLabHtml(tutorSingleCompiled);
+    assertSimulationChoiceLabelsAndAria({
+      contextLabel: 'Tutor-built stage single-choice context_compaction',
+      html: tutorSingleHtml,
+      machine: tutorSingleMachine,
+    });
+    expect(stripTagsExcludingSvg(tutorSingleHtml).match(/\bStep\b/g) ?? []).toHaveLength(1);
+    expect(tutorSingleHtml).toContain('data-testid="tutor-widget-note"');
+    expect(tutorSingleHtml).toContain('role="progressbar"');
+
+    // 2. Tutor-built dynamic simulator with custom multi-kind events (normal, branch, fault, inject_* coercion, and empty description)
+    const customDynamicMachine: SimulationMachineState = {
+      archetype: 'agentic_loop',
+      tableVersion: '1.0.0',
+      currentState: 'custom_branch_point',
+      currentStateLabel: 'Custom routing checkpoint',
+      isTerminal: false,
+      stepCount: 1,
+      availableEvents: [
+        {
+          id: 'continue_standard_path',
+          label: 'Continue with verified tool schema',
+          kind: 'normal',
+          description: 'Proceed along the happy path using strict tool definitions.',
+        },
+        {
+          id: 'branch_human_escalation',
+          label: 'Escalate to human specialist',
+          kind: 'branch',
+          description: 'Hand off the ticket with customerId, rootCause, amount, and next action.',
+        },
+        {
+          id: 'trigger_explicit_fault',
+          label: 'Drop required handoff fields',
+          kind: 'fault',
+          description: 'Simulate an incomplete escalation payload.',
+        },
+        {
+          id: 'inject_unmarked_fault',
+          label: 'Inject stale cache mutation',
+          kind: 'normal', // resolveEventKind must coerce inject_* to 'fault' -> "Fault"
+          description: '', // empty description must omit aria-describedby cleanly
+        },
+      ],
+      variables: {
+        iterations: 1,
+        maxIterations: 4,
+        antiPatternDetected: false,
+      },
+      verdict: 'Step 1: Custom checkpoint active.',
+      passed: false,
+      trace: [
+        {
+          stepIndex: 0,
+          fromState: 'idle',
+          event: 'send_user_request',
+          toState: 'custom_branch_point',
+          outcome: 'allow',
+          summary: 'Entered custom branch point.',
+          detail: 'Dynamic tutor scenario initialized cleanly.',
+          passed: true,
+          timestamp: '2026-12-26T09:00:00Z',
+        },
+      ],
+      lastSubmissionId: 'sub_custom_1',
+    };
+
+    const customCompiled = compileSimulationLabSurface({
+      surfaceId: 'sim_tutor_custom_events',
+      useStagePrefix: true,
+      archetype: 'agentic_loop',
+      title: 'Custom Dynamic Tutor Simulator',
+      scenarioSummary: 'Inspect custom Step, Branch, and Fault choices.',
+      machine: customDynamicMachine,
+    });
+    const customHtml = renderSimulationLabHtml(customCompiled);
+    assertSimulationChoiceLabelsAndAria({
+      contextLabel: 'Tutor-built custom multi-kind dynamic simulator',
+      html: customHtml,
+      machine: customDynamicMachine,
+    });
+
+    // Explicitly verify inject_* coercion rendered "Fault" (not "Step") and omitted aria-describedby
+    expect(customHtml).toContain('data-testid="sim-event-inject_unmarked_fault" data-event-kind="fault"');
+    expect(customHtml).toContain('data-testid="sim-event-kind-inject_unmarked_fault"');
+
+    // 3. hook_lifecycle config-controls surface remains untouched and also has zero simulation-event-legend
+    const hookCompiled = compileSimulationLabSurface({
+      surfaceId: 'sim_hook_unchanged',
+      archetype: 'hook_lifecycle',
+    });
+    const hookHtml = renderSimulationLabHtml(hookCompiled);
+    expect(hookHtml).not.toContain('data-testid="simulation-event-legend"');
+    expect(hookHtml).not.toContain('aria-label="Event types"');
+    expect(hookHtml).toContain('Configure hook policy rules');
+    expect(hookHtml).toContain('data-testid="sim-run-config-button"');
+    expect(hookHtml).toContain('data-testid="sim-reset-button"');
+    expect(hookHtml).toContain('data-testid="learner-notes"');
+    expect(hookHtml).toContain('data-testid="sim-review-with-tutor"');
   });
 });

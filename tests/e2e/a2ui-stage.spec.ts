@@ -541,4 +541,268 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     );
     expect(overflow).toBeLessThanOrEqual(1);
   });
+
+  test('Issue #100: SimulationLab omits choice-type legend on single-choice and multi-choice states, labels each choice with accessible Step/Branch/Fault type, and preserves Run event, Reset, readings, Why, timeline, Notes, and Review with tutor (Desktop 1280px + Mobile 390px)', async ({
+    page,
+  }, testInfo) => {
+    const isMobileProject = testInfo.project.name.includes('mobile');
+    const learnerKey = `wos_e2e_i100_${testInfo.project.name}_${Date.now()}`;
+
+    await page.goto('/');
+
+    const authRes = await page.evaluate(async (workosUserId) => {
+      const res = await fetch('/auth/test-session', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workosUserId,
+          email: `${workosUserId}@example.com`,
+        }),
+      });
+      return { status: res.status };
+    }, learnerKey);
+    expect(authRes.status).toBe(200);
+
+    const adapterRes = await page.evaluate(async (namespace) => {
+      const res = await fetch('/api/tutor/test-adapter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reset: true,
+          namespace,
+          chunks: [
+            {
+              id: 'agent-sdk/loop#stop-reason#000',
+              chunkText:
+                'Drive the Messages API agentic loop from response.stop_reason ("tool_use" vs "end_turn") rather than parsing assistant prose.',
+              headingPath: 'Agent SDK > Agentic Loop Termination',
+              sectionKey: 'agent-sdk/loop#stop-reason',
+              docSlug: 'agent-sdk/loop',
+              docTitle: 'Agent SDK — Agentic Loop',
+              citationUrl: 'https://code.claude.com/docs/en/agent-sdk/loop#stop-reason',
+              docVersion: '2026-12-23',
+            },
+          ],
+          replies: [
+            {
+              matchUserText: 'Open my agentic loop simulator',
+              steps: [
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_saw_i100',
+                      name: 'show_another_way',
+                      args: { learnerGoal: 'Open my agentic loop simulator' },
+                    },
+                  ],
+                  finishReason: 'tool_calls',
+                },
+                {
+                  toolCalls: [
+                    {
+                      id: 'call_sim_i100',
+                      name: 'open_simulation_lab',
+                      args: {
+                        surfaceId: 'sim_loop_choices_e2e',
+                        archetype: 'agentic_loop',
+                        title: 'Agentic Loop Choice Lab',
+                        scenarioSummary:
+                          'Step through Messages API stop_reason transitions and fault injections.',
+                      },
+                    },
+                  ],
+                  finishReason: 'tool_calls',
+                },
+                {
+                  content: 'Opened your Agentic Loop Choice Lab below [1].',
+                  finishReason: 'stop',
+                },
+              ],
+            },
+            {
+              matchUserText: 'review_simulation_checkpoint',
+              content:
+                'Your simulator notes look solid — driving termination from stop_reason avoids fragile prose parsing [1].',
+              finishReason: 'stop',
+            },
+          ],
+        }),
+      });
+      return { status: res.status };
+    }, E2E_NAMESPACE);
+    expect(adapterRes.status).toBe(200);
+
+    await page.goto('/lessons/topic-1-3-lesson-3');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+      "Lab: stop a refund your agent shouldn't make"
+    );
+
+    if (isMobileProject) {
+      await page.getByTestId('open-tutor-sheet-button').click();
+      await expect(page.getByTestId('tutor-sheet')).toBeVisible();
+    }
+    await page.locator('#lesson-tutor-composer').fill('Open my agentic loop simulator');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'Opened your Agentic Loop Choice Lab below',
+      { timeout: 10_000 }
+    );
+    if (isMobileProject) {
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
+    }
+
+    const simPanel = page.getByTestId('lesson-surface-stage_sim_loop_choices_e2e');
+    await expect(simPanel.getByTestId('simulation-lab-widget')).toBeVisible();
+
+    // 1. Single-choice state (`idle`): zero legend, "Step" appears once inside the choice label, accessible radio name includes type
+    await expect(simPanel.getByTestId('simulation-current-state')).toHaveAttribute(
+      'data-state-id',
+      'idle'
+    );
+    await expect(simPanel.getByTestId('simulation-event-legend')).toHaveCount(0);
+    await expect(simPanel.locator('[aria-label="Event types"]')).toHaveCount(0);
+    await expect(simPanel.locator('dl')).toContainText('Loop iterations');
+    await expect(simPanel.getByRole('progressbar', { name: 'Loop iterations' })).toHaveAttribute(
+      'aria-valuenow',
+      '0'
+    );
+
+    const idleFieldsetText = await simPanel.locator('fieldset').innerText();
+    expect(idleFieldsetText.match(/\bStep\b/g) ?? []).toHaveLength(1);
+
+    const idleChoice = simPanel.getByTestId('sim-event-send_user_request');
+    await expect(idleChoice).toHaveAttribute('data-event-kind', 'normal');
+    await expect(idleChoice.getByTestId('sim-event-kind-send_user_request')).toHaveText('Step');
+    await expect(
+      idleChoice.getByTestId('sim-event-kind-send_user_request').locator('svg[aria-hidden="true"]')
+    ).toHaveCount(1);
+
+    const idleRadio = simPanel.getByRole('radio', { name: /Send user request\s+Step/i });
+    await expect(idleRadio).toBeVisible();
+    await expect(idleRadio).toBeChecked();
+    await expect(idleRadio).toHaveAccessibleName('Send user request Step');
+    await expect(idleRadio).toHaveAccessibleDescription(
+      'Append user message and call Messages API with tool definitions.'
+    );
+    await expect(simPanel.getByTestId('sim-step-button')).toHaveText('Run event');
+    await expect(simPanel.getByTestId('sim-reset-button')).toBeDisabled();
+
+    // 2. Step into multi-choice state (`awaiting_model`): zero legend, all 3 choices carry Step / Branch / Fault + accessible names
+    await simPanel.getByTestId('sim-step-button').click();
+    await expect(simPanel.getByTestId('simulation-current-state')).toHaveAttribute(
+      'data-state-id',
+      'awaiting_model'
+    );
+    await expect(simPanel.getByTestId('simulation-step-count')).toContainText('Steps: 1');
+    await expect(simPanel.getByTestId('simulation-event-legend')).toHaveCount(0);
+    await expect(simPanel.locator('[aria-label="Event types"]')).toHaveCount(0);
+    await expect(simPanel.getByRole('progressbar', { name: 'Loop iterations' })).toHaveAttribute(
+      'aria-valuenow',
+      '1'
+    );
+
+    const expectedMultiChoices: Array<{
+      id: string;
+      kind: 'normal' | 'branch' | 'fault';
+      typeLabel: 'Step' | 'Branch' | 'Fault';
+      accessibleName: string;
+    }> = [
+      {
+        id: 'model_returns_tool_use',
+        kind: 'normal',
+        typeLabel: 'Step',
+        accessibleName: 'Model returns stop_reason: "tool_use" Step',
+      },
+      {
+        id: 'model_returns_end_turn',
+        kind: 'branch',
+        typeLabel: 'Branch',
+        accessibleName: 'Model returns stop_reason: "end_turn" Branch',
+      },
+      {
+        id: 'inject_parse_text_antipattern',
+        kind: 'fault',
+        typeLabel: 'Fault',
+        accessibleName: 'Inject anti-pattern: parse prose for "DONE" Fault',
+      },
+    ];
+
+    await expect(simPanel.getByRole('radio')).toHaveCount(expectedMultiChoices.length);
+    for (const choice of expectedMultiChoices) {
+      const choiceLabel = simPanel.getByTestId(`sim-event-${choice.id}`);
+      await expect(choiceLabel).toHaveAttribute('data-event-kind', choice.kind);
+      const kindBadge = choiceLabel.getByTestId(`sim-event-kind-${choice.id}`);
+      await expect(kindBadge).toHaveText(choice.typeLabel);
+      await expect(kindBadge.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+
+      const radio = choiceLabel.locator('input[type="radio"]');
+      await expect(radio).toHaveAccessibleName(choice.accessibleName);
+    }
+
+    // 3. Timeline & "Why" disclosure remain intact
+    await expect(simPanel.getByTestId('simulation-trace-timeline')).toBeVisible();
+    const firstTraceStep = simPanel.getByTestId('sim-trace-step-0');
+    await expect(firstTraceStep).toBeVisible();
+    const whyDetails = firstTraceStep.locator('details');
+    await firstTraceStep.locator('summary').click();
+    await expect(whyDetails).toHaveAttribute('open', '');
+    await expect(whyDetails).toContainText('Loop initializes with user prompt and tool list');
+
+    // 4. Selecting Branch choice + Run event reaches terminal state, and Reset returns cleanly to idle
+    await simPanel.getByTestId('sim-event-model_returns_end_turn').click();
+    await expect(
+      simPanel.getByTestId('sim-event-model_returns_end_turn').locator('input[type="radio"]')
+    ).toBeChecked();
+    await simPanel.getByTestId('sim-step-button').click();
+    await expect(simPanel.getByTestId('simulation-current-state')).toHaveAttribute(
+      'data-state-id',
+      'completed'
+    );
+    await expect(simPanel.getByTestId('sim-terminal-cue')).toBeVisible();
+    await expect(simPanel.getByTestId('simulation-event-legend')).toHaveCount(0);
+
+    await simPanel.getByTestId('sim-reset-button').click();
+    await expect(simPanel.getByTestId('simulation-current-state')).toHaveAttribute(
+      'data-state-id',
+      'idle'
+    );
+    await expect(simPanel.getByTestId('simulation-step-count')).toContainText('Steps: 0');
+    await expect(simPanel.getByTestId('simulation-event-legend')).toHaveCount(0);
+
+    // 5. Notes & Review with tutor remain unchanged and functional
+    const notesSaved = page.waitForResponse(
+      (r) =>
+        r.url().includes('/api/a2ui/surfaces/stage_sim_loop_choices_e2e/state') &&
+        r.request().method() === 'PATCH' &&
+        r.status() === 200
+    );
+    const notesBox = simPanel.getByTestId('learner-notes');
+    await notesBox.fill('Verified per-choice Step, Branch, and Fault labels without legend');
+    await notesSaved;
+    await expect(notesBox).toHaveValue(
+      'Verified per-choice Step, Branch, and Fault labels without legend'
+    );
+
+    await simPanel.getByTestId('sim-review-with-tutor').click();
+    if (isMobileProject) {
+      await expect(page.getByTestId('tutor-sheet')).toBeVisible();
+    }
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'driving termination from stop_reason avoids fragile prose parsing',
+      { timeout: 10_000 }
+    );
+    if (isMobileProject) {
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
+    }
+
+    // 6. Zero horizontal overflow on both desktop (1280px) and mobile (390px)
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
 });
