@@ -25,7 +25,7 @@ stages:
       Your `reserve_loaner_laptop` MCP tool queries the corporate asset directory, which times
       out after 4 seconds during a brief failover. How should the tool handler report this
       outage?
-    context_note: "The directory normally recovers within 3 to 5 seconds; laptop availability is currently unknown."
+    context_note: "The directory normally recovers within 3 to 5 seconds. It records which loaner laptops are free."
     choices:
       - choice_id: ch_s1_jsonrpc_error
         label: "Return a JSON-RPC protocol error (`code: -32603`, `message: \"Directory timeout\"`) with raw server details to the client"
