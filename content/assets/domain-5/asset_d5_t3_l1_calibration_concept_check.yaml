@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l1_calibration_concept_check
 lesson_id: topic-5-3-lesson-1
 widget_kind: concept_check
-title: "Quick check: Stratified Sampling & Per-Field Calibration"
+title: "Quick check: Redesigning Review Queues & Calibration"
 check_id: chk_d5_t3_l1_calibration
 check_kind: single_choice
 task_statement_ids:
@@ -18,49 +18,52 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Ungraded comprehension check verifying how calibrated field-level confidence thresholds,
-  per-field accuracy tracking, targeted human review, and stratified baseline audits
-  outperform raw self-reported confidence cutoffs or aggregate scores alone.
+  per-field and per-type accuracy tracking, targeted human review for risky or ambiguous
+  cases, and ongoing stratified audits with recalibration outperform raw confidence tweaks,
+  combined averages, or 100% manual review.
 prompt_markdown: >
-  An insurance intake pipeline extracts eight fields from claims packets and achieves 96%
-  overall field accuracy. Auto-approval uses the model's self-reported `confidence >= 0.90`.
-  Auditors discover that policy exclusion dates are wrong on 28% of complex commercial claims,
-  even when the model outputs confidence 0.95. What is the strongest corrective design?
+  An insurance intake pipeline extracts eight fields from claims packets and reports 96%
+  overall accuracy. It auto-approves fields scored `90` or higher on a 0 to 100 scale, yet
+  auditors find policy exclusion dates wrong on 28% of complex commercial claims — including
+  packets where two attachments list conflicting dates — even at a score of 95, and new
+  adjuster packet layouts arrive each quarter. Which redesign addresses this reliably?
 options:
-  - option_id: opt_s4z7dg9s
-    label: "Validate accuracy per field and claim type, calibrate field-level confidence on labeled claims, route risky exclusions, and keep stratified audits"
-    detail: "Combines validation-calibrated field confidence, disaggregated accuracy tracking, and stratified baseline audits."
   - option_id: opt_t7wfwpzc
-    label: "Prompt Claude to output confidence on a 1 to 1000 scale and auto-approve anything above 950"
-    detail: "Increases numerical granularity of self-reported confidence values."
+    label: "Switch confidence to a 1 to 1000 scale, raise the cutoff to 960, and ask the same chat session to verify dates"
+    detail: "Changes the numeric scoring scale and adds same-session verification."
   - option_id: opt_x52mvpbn
-    label: "Accept the pipeline as production-ready because 96% overall field accuracy exceeds the 95% target"
-    detail: "Relies on blended aggregate accuracy across easy and difficult fields."
+    label: "Keep the 96% launch average, test on a larger combined claims set, and review claims where the model sounds unsure"
+    detail: "Expands the combined benchmark and reviews model-flagged claims."
+  - option_id: opt_s4z7dg9s
+    label: "Break out accuracy per field and claim type, set cutoffs from labeled claims, and keep ongoing audits for conflicts and drift"
+    detail: "Uses segmented validation with calibrated routing and ongoing audits."
   - option_id: opt_3k52r4fz
-    label: "Have the same model session review its own JSON output and lower its confidence if it spots a mistake"
-    detail: "Uses in-context self-critique to recalibrate numerical confidence."
+    label: "Pause automation on the eight fields, send incoming claim packets to adjusters, and drop score routing"
+    detail: "Replaces targeted routing with full manual review of incoming packets."
 server_only:
   correct_option_ids:
     - opt_s4z7dg9s
   per_option_rationales:
-    opt_s4z7dg9s: >
-      Disaggregating ground-truth accuracy by field and claim class exposes the 28% commercial
-      exclusion-date error rate, calibrating field-level confidence thresholds on a labeled
-      validation set lets the team route low-confidence or ambiguous exclusions to human review,
-      and stratified baseline sampling guards against silent drift elsewhere.
     opt_t7wfwpzc: >
-      Changing the numeric scale does not calibrate verbalized model confidence; errors still
-      receive inflated scores near the top of the range.
+      Changing the numeric scale does not calibrate self-reported model confidence, and asking
+      the same chat session to verify its own dates leads it to defend its first answer without
+      human-verified examples.
     opt_x52mvpbn: >
-      Aggregate accuracy across easy fields like claimant name conceals severe failures on
-      high-impact fields like policy exclusion dates.
+      A larger combined average still lets easy fields like claimant name hide a 28% exclusion
+      error rate, and reviewing only self-flagged claims misses confident errors on new layouts.
+    opt_s4z7dg9s: >
+      Measuring accuracy per field and claim type exposes the 28% commercial exclusion error
+      rate, calibrating cutoffs on labeled claims routes low-confidence or contradictory
+      attachments to targeted review queues, and ongoing stratified audits catch new layout
+      drift so cutoffs can be recalibrated.
     opt_3k52r4fz: >
-      Same-session self-review suffers from confirmation bias and still lacks empirical
-      ground-truth calibration against human audits.
+      Routing every incoming packet to manual review forever wastes reviewer capacity on
+      verified high-accuracy fields instead of focusing adjusters on risky or ambiguous cases.
   explanation_summary: >
-    Never rely on raw uncalibrated self-reported confidence scores or blended averages alone.
-    Validate accuracy per field and document type, calibrate field-level confidence thresholds
-    on a labeled validation set to route low-confidence or ambiguous cases to human review,
-    and keep stratified random sampling active on high-confidence outputs.
+    Measure accuracy separately per field and document type, calibrate field-level confidence
+    thresholds on a labeled validation set to route low-confidence or ambiguous cases to
+    targeted queues, and keep stratified random audits active so thresholds are recalibrated
+    whenever layouts or accuracy shift.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"

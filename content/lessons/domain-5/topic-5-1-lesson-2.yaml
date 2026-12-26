@@ -7,12 +7,14 @@ display_order: 2
 is_lab: true
 learning_goal: >
   Apply prompt-only context compaction that preserves exact identifiers, numeric amounts,
-  and architectural decisions across sliding windows, and externalize codebase exploration
-  findings into structured scratchpads so long investigations remain reliable.
+  and architectural decisions across long multi-turn sessions (avoiding naive sliding-window
+  truncation), and manage large codebase exploration with scratchpads, /compact, clean resets,
+  and search subagents.
 summary: >
-  Interactive compaction lab covering Task Statements 5.4 and 5.1: avoiding lossy prose
-  summaries during sliding-window compaction, preserving immutable audit history, and using
-  externalized scratchpad files during extended repository exploration.
+  Interactive compaction lab covering context compaction versus bare sliding-window truncation,
+  avoiding lossy prose summaries with pinned case-fact blocks, preserving saved audit history
+  and static prefixes, and combining scratchpad files, /compact, timely resets, and subagent
+  search delegation during large codebase exploration.
 task_statement_ids:
   - "5.4"
   - "5.1"
@@ -56,113 +58,115 @@ quiz_asset_ids:
 
 teaching_beats:
   - beat_id: beat_1_compaction_triggers
-    title: "Recognizing Context Saturation Before Quality Collapses"
+    title: "Sliding Windows & Proactive Compaction Triggers"
     target_concept: >
       Long multi-turn sessions accumulate verbose tool results and superseded drafts until
-      projected input approaches the context ceiling. Trigger compaction proactively before
-      hard truncation silently drops early requirements or forces error-prone reasoning.
+      answer quality drops well before the hard ceiling. A sliding window retains only the
+      latest turns verbatim while older turns roll off—useful for short self-contained chats
+      or as the recent-turns tail of compaction, but harmful alone on long tasks because it
+      silently erases turn-one policy constraints while keeping noisy recent logs. Trigger
+      compaction proactively to summarize older turns while keeping recent turns intact.
     exam_traps:
       - "Waiting until the API rejects the request for exceeding maximum context length"
-      - "Applying naive FIFO message dropping that erases turn-one policy constraints"
-    check_goal: "Learner steps through budget growth in the compaction lab and identifies why proactive compaction beats truncation."
+      - "Using a bare FIFO sliding window alone on long tasks, silently erasing turn-one rules"
+    check_goal: "Learner triggers budget overflow in the compaction lab and predicts why a bare sliding window loses early rules compared with proactive compaction."
     asset_ids:
       - asset_d5_t1_l2_compaction_sim
     learner:
-      title: "Shrink the chat before the window overflows"
+      title: "Shrink the chat before quality drops"
       explain: |
-        Long chats fill up quickly as tool outputs and old drafts pile up, and answer quality drops well before you hit the hard ceiling. Replacing older turns with a concise summary while keeping recent turns intact is called **compaction**.
+        Long chats fill up quickly as verbose tool outputs and old drafts pile up, and answer quality drops well before the hard ceiling.
 
-        Suppose an agent investigates a disputed hotel charge across twenty lookups. Running compaction early keeps the active prompt focused instead of waiting until the API rejects an oversized request.
+        A **sliding window** keeps only the latest turns verbatim while older turns roll off. That works in short, self-contained chats — or as the recent-turns tail of a longer session — yet used alone on long tasks it silently drops turn-one rules while keeping noisy recent logs.
 
-        The common mistake is simply dropping the oldest messages to make room. That blind cutoff erases turn-one rules, like a customer's refund cap, while keeping noisy recent logs.
-      try_it: "Click Run event once to run Append verbose tool outputs and watch Context window cross the 32,768 ceiling."
-      opener: "Click Run event once in the lab to push Context window over its ceiling. Why is blindly deleting the oldest messages a bad way to free space?"
+        Replacing older turns with a concise summary while keeping recent turns intact is **compaction**. Run it early — after eighteen lookups in a freight dispute — so turn-one temperature rules survive before an oversized request fails.
+      try_it: "Click Run event once to run Append verbose tool outputs and watch Context window cross the 32,768 ceiling. Pause there and predict what a bare sliding window would lose."
+      opener: "Click Run event once to run Append verbose tool outputs and push Context window past 32,768. If this app used a bare sliding window instead of compacting, which part of the chat would disappear first?"
       starters:
-        - "When should compaction run?"
-        - "Why not drop the oldest messages?"
-        - "Do recent turns stay word for word?"
+        - "How full should the window get before compacting?"
+        - "How many recent turns should stay uncompacted?"
+        - "Does Claude remember dropped messages on its own?"
 
   - beat_id: beat_2_fact_preserving_summaries
     title: "Preserving Exact Facts, Amounts & Decisions Across Compaction"
     target_concept: >
-      Free-form narrative summaries routinely round dollar amounts, paraphrase order IDs, or
-      omit edge-case constraints. Pair explicit compaction instructions with a persistent
-      case-facts block kept outside summarized history so exact identifiers, numeric
-      thresholds, approved decisions, and open questions survive repeated compactions
-      verbatim.
+      Free-form vague prose summaries routinely round dollar amounts, paraphrase identifiers,
+      omit concrete file paths or edge-case constraints, and degrade further across repeated
+      compactions. Pair explicit compaction instructions with a persistent case-facts block
+      kept outside summarized history so exact identifiers, numeric thresholds, dates, rules,
+      approved decisions, and open questions survive repeated compactions verbatim.
     exam_traps:
-      - "Compacting older turns into vague prose like 'the customer asked about a large refund'"
-      - "Dropping unresolved edge-case constraints when summarizing multi-turn negotiations"
-    check_goal: "Learner contrasts a lossy prose summary against a structured fact-preserving compaction block."
+      - "Compacting older turns into vague narrative prose that rounds amounts or paraphrases IDs"
+      - "Dropping unresolved edge-case constraints or open questions across repeated compactions"
+    check_goal: "Learner runs the short free-form prose branch in the lab, compares Before compaction against After compaction, observes Exact numbers preserved flip to false, and explains how pinned case facts prevent drift."
     asset_ids:
       - asset_d5_t1_l2_compaction_sim
     learner:
-      title: "Keep exact numbers and IDs when you summarize"
+      title: "Keep exact numbers and IDs when you compact"
       explain: |
-        A casual recap works for a story, not for an order or policy check. If turn two mentions "Order 9042 had a $640 refund request, above the $500 approval limit," a loose summary like "the customer asked for a large refund" loses the exact figures Claude needs next.
+        A loose prose recap loses precision fast. If turn two records "Contract L-318 carries a $4,250 security deposit and a 15-day notice cutoff," a vague summary like "the client reviewed lease terms" drops the exact figures, IDs, file paths, and edge-case rules Claude needs next — and each later compaction erodes narrative prose even further.
 
-        Give compaction clear instructions to copy exact IDs, dollar amounts, dates, rules, agreed decisions, and open questions word for word. Better yet, pin those transactional facts in a persistent **case facts** block kept outside the summarized history so repeated compactions cannot erode them.
-
-        The common mistake is letting a generic summary paraphrase figures and drop edge cases, causing wrong payouts later.
-      try_it: "Select Summarize older turns in short free-form prose (click Reset and run Append verbose tool outputs first if needed), click Run event, compare Before compaction against After compaction, and check Exact numbers preserved."
-      opener: "Run Summarize older turns in short free-form prose in the lab and compare Before compaction with After compaction. Which exact figures vanished?"
+        Give compaction explicit instructions to copy exact IDs, amounts, dates, rules, agreed decisions, and open questions word for word. Better yet, pin those key facts in a persistent **case facts** block kept outside the summarized history so repeated compactions never paraphrase or round them.
+      try_it: "Click Reset if needed, run Append verbose tool outputs, then select Summarize older turns in short free-form prose and click Run event. Compare Before compaction against After compaction and check Exact numbers preserved."
+      opener: "Run Summarize older turns in short free-form prose in the lab and compare Before compaction with After compaction. Which exact figures vanished, and how would a pinned case facts block protect them?"
       starters:
-        - "What belongs in a case facts list?"
-        - "Can I guide how compaction summarizes?"
-        - "Why do prose recaps drop numbers?"
+        - "How should I format a case facts block?"
+        - "When should an item leave the case facts list?"
+        - "Where do I pass custom compaction instructions?"
 
   - beat_id: beat_3_prompt_only_and_prefix_safety
     title: "Prompt-Only Compaction & Immutable Audit History"
     target_concept: >
       Compaction reshapes only the active prompt sent to the model while preserving the full
-      verbatim transcript in durable storage for compliance and review. Keep the static leading
-      system prefix untouched during compaction so conceptual prefix caching continues to hit
-      on subsequent turns.
+      verbatim transcript in durable storage for compliance, disputes, and replay—never
+      overwriting or deleting saved database records. Keep the static leading system prefix
+      and tool definitions identical across compaction cycles so conceptual prompt caching
+      continues to hit, placing changing timestamps or turn state at the tail.
     exam_traps:
-      - "Overwriting persisted database conversation records with compacted summaries"
+      - "Overwriting or deleting persisted database conversation records with compacted summaries"
       - "Rewriting the top of the system prompt with live compaction timestamps on every cycle"
-    check_goal: "Learner verifies in the lab that prefix stability and durable history both stay intact after compaction."
+    check_goal: "Learner overwrites saved history in the lab to see Saved history intact break, tests live-timestamp prefix mutation, and verifies the clean prompt-only path."
     asset_ids:
       - asset_d5_t1_l2_compaction_sim
     learner:
       title: "Compact only the prompt, never your saved log"
       explain: |
-        Compaction changes only the active prompt sent to Claude on the next turn. Your full, unedited conversation stays untouched in your database for audits, disputes, and replay.
+        Compaction reshapes only the active prompt sent to Claude on the next turn. Your full, unedited conversation stays untouched in your database for audits, disputes, and replay — never overwrite or delete saved rows with the compacted summary.
 
-        Also leave the unchanging start of the prompt (your system rules and tools) untouched when compacting, so prompt caching can still reuse it instead of starting cold. For example, a bank support app compacts a fifty-turn dispute prompt to stay quick while keeping every original message stored for compliance.
-
-        The common mistake is overwriting saved records with the summary or stamping a live clock time at the top of the system prompt.
-      try_it: "Click Reset, run Append verbose tool outputs, and try Add live timestamp to the start of the system prompt. Then click Reset, advance once, and run Compact prompt only with structured case facts, watching Prefix cache hit, Saved history intact, and After compaction."
-      opener: "Compare the timestamp fault against the clean compaction path in the lab. Why should your database keep the full chat even after the prompt shrinks?"
+        Also keep the unchanging start of the prompt — your fixed system rules and tool definitions — identical across compaction cycles so **prompt caching** (reusing work on a matching opening) keeps hitting instead of starting cold. For instance, a clinic intake app compacts a 45-turn allergy check to stay focused while keeping every original message in storage and putting live timestamps at the end.
+      try_it: "Reset and run Append verbose tool outputs before each test: try Overwrite saved database turns with the summary (watch Saved history intact), then Add live timestamp to the start of the system prompt (watch Prefix cache hit), then Compact prompt only with structured case facts (compare After compaction)."
+      opener: "Test Overwrite saved database turns with the summary alongside Compact prompt only with structured case facts in the lab. Why must your database keep every original message even after the active prompt shrinks?"
       starters:
-        - "Does compaction edit saved chat logs?"
-        - "Why leave the opening rules untouched?"
-        - "What breaks prompt caching during compaction?"
+        - "How does an app track compaction without editing old rows?"
+        - "What happens when a user reloads a compacted chat?"
+        - "Does changing the summary after the prefix break caching?"
 
   - beat_id: beat_4_exploration_scratchpads
-    title: "Externalized Scratchpads for Extended Codebase Exploration"
+    title: "Managing Context in Large Codebase Exploration"
     target_concept: >
-      During multi-module repository investigations, reading dozens of files saturates context
-      with obsolete search trails. Persist verified file paths, architecture findings, and next
-      steps into an externalized scratchpad document, then reset stale conversation noise and
-      resume cleanly from the scratchpad.
+      During extended multi-module codebase investigations, isolate broad noisy searches in a
+      subagent that returns a short verified list, persist confirmed file paths, architecture
+      rules, decisions, and next steps to an external scratchpad file (such as NOTES.md), use
+      /compact when continuing the same session with condensed progress, and run /clear
+      before reading notes back when switching phases. For structured crash-recovery state
+      manifests, link to Lesson 1.4.2 step 4 (topic-1-4-lesson-2).
     exam_traps:
-      - "Keeping an entire multi-hour codebase exploration in a single bloated session without externalized notes"
-      - "Clearing the session without writing verified file paths and decisions to persistent notes first"
-    check_goal: "Learner explains when to checkpoint findings into a scratchpad and start a clean context window."
+      - "Cramming hours of noisy codebase exploration into one bloated session without scratchpad notes or subagent isolation"
+      - "Clearing a saturated session before writing verified file paths and rules to a persistent notes file"
+    check_goal: "Learner chooses how to transition from a long codebase investigation into code edits without carrying stale search noise or losing verified findings."
     asset_ids:
       - asset_d5_t1_l2_compaction_concept_check
     learner:
-      title: "Save findings to a scratchpad before resetting"
+      title: "Keep a large codebase investigation clean"
       explain: |
-        When you explore a large codebase for an hour, dozens of file reads and dead-end searches clog the window until Claude starts confusing details. Save verified findings — exact file paths, confirmed API rules, and next steps — into an outside file called a **scratchpad** (like `NOTES.md`).
+        Steps 1 through 3 covered compaction inside your own API app; the same ideas apply directly in Claude Code when exploring a large codebase, where file reads and dead-end searches quickly clog your window.
 
-        Then clear or compact the noisy chat and continue cleanly by reading that file back. For example, before updating a checkout service, save the four target files and rules to your notes, then build in a fresh session.
+        Send broad, noisy searches to a **subagent** (a helper with its own fresh window) so it returns only a short verified list. Record confirmed file paths, rules, and next steps in an outside **scratchpad** file like `NOTES.md`.
 
-        The common mistakes are cramming hours of search into one bloated chat or clearing the session before writing down what you found.
-      try_it: "Read the 35-turn migration scenario below and choose how to keep the file paths and API contract rules intact."
-      opener: "Look at the migration question in this step. If you clear a cluttered session before editing code, how do you keep the four file paths and rules?"
+        Run `/compact` to stay in the same session with condensed progress; run `/clear` and read your notes back when shifting phases, such as moving from exploration to editing. For crash-recovery state, revisit *Resume, fork or restart a session* (Step 4).
+      try_it: "Read the scheduling-platform bug investigation below, choose the best way to move from discovery into code edits, and click Check answer."
+      opener: "Look at the scheduling-platform check below. When moving from a long bug hunt into code edits, how do you decide between compacting in place and starting a clean session?"
       starters:
-        - "What should go in a scratchpad file?"
-        - "When should I clear instead of compact?"
-        - "How do I keep searches from filling the chat?"
+        - "Should scratchpad files be committed to Git?"
+        - "Can I give /compact custom focus instructions?"
+        - "Which search tasks aren't worth a subagent?"

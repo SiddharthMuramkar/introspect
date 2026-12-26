@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l2_provenance_concept_check
 lesson_id: topic-5-3-lesson-2
 widget_kind: concept_check
-title: "Quick check: Provenance & Conflicting Authoritative Sources"
+title: "Quick check: Reconciling Dated & Conflicting Sources"
 check_id: chk_d5_t3_l2_provenance
 check_kind: single_choice
 task_statement_ids:
@@ -14,47 +14,45 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check confirming that conflicting authoritative sources must be
-  presented side-by-side with scope and dates rather than averaged or silently smoothed.
+  Ungraded comprehension check confirming that a newer source does not replace an older one
+  unless it says so or holds authority over the same rule, and that conflicting authoritative
+  sources with different scopes must be shown side by side with dates and scope.
 prompt_markdown: >
-  A research synthesis agent retrieves two authoritative 2026 energy reports: Report A
-  (grid-utility metering scope) states regional solar adoption reached 18.4%, while Report B
-  (including off-grid commercial rooftops) states 23.2%. How should the synthesized executive
-  summary present regional solar adoption?
+  A telecommunications research brief retrieves two published reliability studies: a 2024
+  National Broadband Audit reporting 99.2% uptime across rural and urban exchanges, and a
+  2026 Metro Fiber Survey reporting 99.8% uptime across downtown fiber hubs. Neither document
+  states that it replaces the other. How should the executive summary report network uptime?
 options:
-  - option_id: opt_kbmtrsb4
-    label: "Report both 18.4% (Report A, grid-utility scope) and 23.2% (Report B, including off-grid rooftops) with their publication dates and scope difference"
-    detail: "Preserves claim-level attribution and surfaces the methodological discrepancy explicitly."
   - option_id: opt_znvpcsp7
-    label: "Report the midpoint 20.8% citing both reports together so executives see a single consensus number"
-    detail: "Averages conflicting measurements across distinct methodologies."
+    label: "Report a blended 99.5% average across both studies, citing the 2024 audit and 2026 survey together"
+  - option_id: opt_kbmtrsb4
+    label: "Report 99.2% from the 2024 audit and 99.8% from the 2026 survey, stating each source's date and scope"
   - option_id: opt_mjk64rwx
-    label: "Report only 23.2% because the higher figure appears later in the prompt context window"
-    detail: "Silently discards the narrower authoritative measurement."
+    label: "Report 99.8% from the 2026 survey as the current benchmark, citing its newer publication date for executive clarity"
   - option_id: opt_kvqd6cxp
-    label: "Omit exact percentages entirely and list both report URLs in a general references footer"
-    detail: "Drops quantitative claims and claim-level citations to avoid conflict."
+    label: "Report a general reliability summary without figures, placing both study URLs together in a report footer"
 server_only:
   correct_option_ids:
     - opt_kbmtrsb4
   per_option_rationales:
-    opt_kbmtrsb4: >
-      Citing both figures side-by-side along with their publication dates and distinct
-      measurement scopes preserves factual accuracy and lets decision-makers understand why
-      two authoritative sources diverge.
     opt_znvpcsp7: >
-      Averaging 18.4% and 23.2% fabricates a 20.8% figure that appears in neither source and
-      obscures an important scope boundary.
+      Averaging 99.2% and 99.8% invents a 99.5% figure found in neither study and hides a
+      material scope difference between nationwide exchanges and downtown fiber hubs.
+    opt_kbmtrsb4: >
+      Because the 2026 survey measures a narrower downtown fiber scope and does not supersede
+      the 2024 national audit, reporting both figures side by side with dates and scope lets
+      decision-makers see why two reliable numbers differ.
     opt_mjk64rwx: >
-      Silently dropping Report A hides a legitimate methodological difference and misleads
-      readers comparing against grid-utility benchmarks.
+      A newer publication date replaces an older source only when it explicitly says so or
+      holds authority over the same rule; here the 2026 survey covers a different scope, so
+      dropping the 2024 nationwide audit misleads readers.
     opt_kvqd6cxp: >
-      Stripping specific metrics and moving URLs to an unlinked footer destroys both
-      decision utility and claim-level provenance.
+      Removing concrete uptime figures and placing URLs in an unlinked footer loses both
+      quantitative accuracy and claim-level provenance.
   explanation_summary: >
-    When authoritative sources disagree due to scope, timing, or methodology, surface each
-    claim with its source attribution, date, and scope explicitly instead of averaging or
-    silently omitting contradictions.
+    A newer date alone does not replace an older source unless it explicitly supersedes it or
+    holds authority over the same rule. When authoritative sources disagree because of scope or
+    methodology, show both figures side by side with their attribution, dates, and scope.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/citations"

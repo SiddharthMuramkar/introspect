@@ -11,9 +11,9 @@ learning_goal: >
   stratified random sampling across high-confidence extractions, and route low calibrated
   confidence or ambiguous/contradictory documents to targeted human review queues.
 summary: >
-  Covers Task Statement 5.5: calibrating field-level confidence thresholds on labeled
-  validation sets, disaggregating accuracy by field and document type, and combining
-  stratified random sampling with targeted human review for low-confidence or ambiguous inputs.
+  Calibrating field-level confidence thresholds on labeled validation sets, disaggregating
+  accuracy by field and document type, and combining stratified random sampling with
+  targeted human review for low-confidence or ambiguous inputs.
 task_statement_ids:
   - "5.5"
 v1_2_flags: []
@@ -53,28 +53,27 @@ teaching_beats:
     target_concept: >
       Raw self-reported LLM confidence scores are poorly calibrated and routinely cluster above
       90 percent even on misread clauses, so they cannot serve as standalone auto-approval gates.
-      Instead, have models output field-level confidence scores and calibrate review thresholds
-      empirically against a human-labeled validation set.
+      Have models output field-level confidence scores and calibrate review thresholds empirically
+      against a human-labeled validation set (for example, checking how many of 200 dates scored
+      90+ are actually right—164 right is 82%, proving 90 is not a safe cutoff).
     exam_traps:
-      - "Auto-approving every extraction based on raw uncalibrated confidence >= 0.90"
-      - "Asking the same model instance to double-check its own confidence score instead of calibrating on a labeled validation set"
-    check_goal: "Learner distinguishes raw uncalibrated confidence gates from field-level confidence scores calibrated on a labeled validation set."
+      - "Auto-approving every extraction based on raw uncalibrated confidence >= 0.90 or raising the raw cutoff without validation"
+      - "Asking the same model instance to double-check its own confidence score or changing the numeric scale instead of calibrating on a labeled validation set"
+    check_goal: "Learner distinguishes raw uncalibrated confidence gates from field-level confidence scores calibrated against measured accuracy on a labeled validation set."
     asset_ids:
       - asset_d5_t3_l1_calibration_walkthrough
     learner:
-      title: "Calibrate field-level scores before trusting them"
+      title: "Test confidence scores against real answers"
       explain: |
-        Asking Claude to print a raw score like "95% sure" sounds reassuring, yet uncalibrated self-reported scores often stay above 90% even on misread or hallucinated clauses. Suppose a lease extractor auto-approves every field rated above 90%, letting wrong renewal dates slip past QA into downstream legal records.
+        Asking Claude to print a number like "95% sure" produces prompted text output, not a built-in accuracy meter — self-reported scores often stay above 90 even on misread or invented fields. Suppose a warranty extractor scores expiration dates from 0 to 100. Of 200 dates scored 90 or more, people found 164 right. That's 82%, so 90 isn't a safe cutoff.
 
-        The reliable workflow is to have the model output **field-level confidence scores**, then **calibrate** review thresholds on a **labeled validation set** checked by humans so each cutoff reflects measured accuracy.
-
-        The common mistakes are trusting raw uncalibrated cutoffs or asking the same chat to verify its own score.
-      try_it: "In **Decision 1: Calibrating Field-Level Confidence** below, compare calibrating field-level scores on a labeled validation set against raising a raw cutoff from 92 to 98."
-      opener: "Read Decision 1 in this step. The model already reports confidence >= 92 on almost every lease, including wrong clauses. What would you need to know before trusting that number?"
+        Instead, ask the model for **field-level confidence scores**, then check them against human-verified examples — called a **labeled validation set**. Matching each score band to real accuracy is **calibration**, letting you set review cutoffs you can trust.
+      try_it: "Open **Decision 1** in the construction contracts walkthrough below, pick how the team should replace its 88-score auto-approval rule, and stop after Decision 1."
+      opener: "Read Decision 1 below. The team auto-approves payment-release dates scored 88 or higher, yet spot checks show more than one in five are wrong. Why is that cutoff misleading?"
       starters:
-        - "How do labeled validation sets calibrate scores?"
-        - "Why can't Claude check its own score?"
-        - "Why score confidence per field, not per file?"
+        - "How many labeled examples do I need to calibrate a cutoff?"
+        - "Why score confidence per field instead of once per file?"
+        - "What if two fields need different confidence cutoffs?"
 
   - beat_id: beat_2_per_field_and_category_metrics
     title: "Per-Field & Per-Category Accuracy Tracking"
@@ -92,17 +91,17 @@ teaching_beats:
     learner:
       title: "One overall average hides broken fields"
       explain: |
-        A high overall accuracy score can disguise serious errors on the fields that matter most. Imagine extracting twelve fields from commercial leases: ten are simple basics like tenant name and street address (99.6% right), while two are tricky clauses like renewal deadlines and escalation caps (around 65% right).
+        A high overall accuracy score can hide serious errors on the fields that matter most. Imagine pulling ten fields from research grant applications: eight are simple headers like applicant name and department (99% right), while two are complex rules like indirect-cost caps and multi-column budget tables (66% right).
 
-        Blended together, the headline still reads a strong 93.8%, even though more than one in three tricky clauses is wrong.
+        Blended together, the headline reads 92.4%, even though a third of those funding rules are wrong.
 
-        The common mistake is certifying an entire pipeline for automation from one combined average. Validate accuracy separately for each field and each document type before reducing human review.
-      try_it: "In **Decision 2: Disaggregating a 93.8% Aggregate Score** below, compare measuring accuracy by field and lease template against automating all 12 fields from the combined headline."
-      opener: "Look at Decision 2 in this step. How can a 12-field lease pipeline score 93.8% overall while still missing crucial renewal and escalation clauses?"
+        Before reducing human review, measure accuracy separately for each field and for each document type or template. Breaking the numbers apart shows which fields are ready to run on their own and which still need people.
+      try_it: "Move to **Decision 2** in the walkthrough below, evaluate the three responses to the 94.6% validation average, and stop after Decision 2."
+      opener: "Look at Decision 2 below. The validation set reads 94.6% across 14 contract fields — is that headline enough to guide your rollout?"
       starters:
-        - "How should I slice accuracy metrics?"
-        - "Why do easy fields skew the headline?"
-        - "Why split by document type too?"
+        - "What accuracy level is safe enough to automate one field?"
+        - "How do I measure accuracy on a rare document format?"
+        - "What happens if a field is missing from the source document?"
 
   - beat_id: beat_3_stratified_human_sampling
     title: "Stratified Human-Review Sampling Across Risk Tiers"
@@ -118,19 +117,19 @@ teaching_beats:
     asset_ids:
       - asset_d5_t3_l1_calibration_walkthrough
     learner:
-      title: "Spread audits across risk tiers and routine work"
+      title: "Split audits across risk tiers and routine work"
       explain: |
-        Reviewers can rarely inspect every document, so how you choose their sample matters. Dividing your review budget across distinct groups — called **stratified sampling** — weights attention toward high-dollar contracts, rare layouts, and error-prone fields while keeping a stratified random baseline slice of high-confidence routine forms.
+        Reviewers can rarely check every document, so how you pick their sample matters. Dividing your review budget across distinct groups — called **stratified sampling** — lets you cover different kinds of risk inside one fixed budget.
 
-        Suppose legal analysts can check 400 of 8,000 quarterly leases. Heavy coverage on custom addenda catches costly mistakes, while sampling high-confidence standard forms measures ongoing error rates and spots novel template bugs early.
+        Suppose city inspectors can check 250 of 5,000 monthly building permits. They put heavier coverage on high-value commercial projects, rare layouts, and error-prone zoning fields, while keeping a small random slice of routine single-home permits rated high confidence.
 
-        The common mistakes are reviewing only low-confidence items, which misses confident mistakes, or uniform random sampling, which under-checks rare high-value files.
-      try_it: "Complete **Decision 3: Allocating a 400-Lease Quarterly Audit Budget** below to compare stratified risk and baseline sampling against reviewing only low-confidence leases."
-      opener: "Work through Decision 3 in this step. If you spend all 400 reviews only on leases flagged as low confidence, what kind of mistake stays invisible?"
+        That routine slice tracks ongoing error rates and spots new layout bugs even when the model sounds sure.
+      try_it: "Complete **Decision 3** in the walkthrough below and choose how the team should spend its 360 quarterly subcontract reviews."
+      opener: "Look at Decision 3 below. Reviewers have 360 slots for 6,000 subcontracts. What tradeoffs stand out across the three ways to spend that budget?"
       starters:
-        - "Why audit routine standard forms?"
-        - "Why isn't pure random sampling enough?"
-        - "How do I choose the review groups?"
+        - "How big should the routine high-confidence slice be?"
+        - "How do I choose which groups to include in my sample?"
+        - "How is this different from pure random sampling?"
 
   - beat_id: beat_4_targeted_audit_queues
     title: "Targeted Audit Queues & Ongoing Recalibration"
@@ -146,16 +145,14 @@ teaching_beats:
     asset_ids:
       - asset_d5_t3_l1_calibration_concept_check
     learner:
-      title: "Route risky fields to review and recalibrate often"
+      title: "Route risky cases and recalibrate on change"
       explain: |
-        Turn your calibrated thresholds into **targeted audit queues**: prioritize limited reviewer capacity by routing extractions with **low calibrated confidence**, **ambiguous or contradictory source documents**, weak fields, and unfamiliar layouts to humans, while verified high-confidence fields flow straight through.
+        Turn your calibrated cutoffs into **targeted audit queues** that send the right work to humans while verified high-confidence fields run straight through. Route extractions with low calibrated confidence, **ambiguous or contradictory source documents** (such as two attachments listing different expiry dates), weak fields, and unfamiliar layouts to reviewers first.
 
-        Documents also shift over time — a supplier changes a form layout or you edit a prompt — so pre-launch calibration goes stale. Keep stratified random audits of high-confidence outputs active and recalibrate review thresholds on fresh labeled examples whenever accuracy moves.
-
-        The common mistakes are freezing launch thresholds forever or sending every single document to manual review.
-      try_it: "Read the insurance claims scenario below and pick the tracking and review setup that fixes the hidden 28% exclusion-date error rate."
-      opener: "Look at the insurance intake check in this step. Even after you fix the prompt for exclusion dates, why shouldn't you turn off baseline human audits?"
+        Calibration also goes stale as real inputs change. If a county redesigns its property deed form, or your team edits a prompt or switches models, old cutoffs stop matching real accuracy. Keep stratified audits of high-confidence outputs running, and recalibrate review thresholds on fresh human-checked examples whenever accuracy shifts.
+      try_it: "Read the commercial insurance claims case below and pick the redesign that addresses the errors missed by auto-approval."
+      opener: "Look at the commercial claims case below. What broke down between the team's 96% score, its 90-score cutoff, and what auditors actually found?"
       starters:
-        - "What should trigger a targeted queue?"
-        - "When do routing rules need recalibrating?"
-        - "Why not manually review every claim?"
+        - "How should reviewers handle two documents that contradict each other?"
+        - "How quickly can a layout change show up in audit metrics?"
+        - "Should we recalibrate after every small prompt tweak?"

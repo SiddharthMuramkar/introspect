@@ -15,32 +15,34 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce inspecting every required subagent's status envelope in code, preserving completed peer
-  findings, blocking false all-clear sign-offs, and reporting the coverage gap explicitly.
+  Reinforce inspecting every required subagent's status envelope in code, preserving completed
+  peer findings, blocking false all-clear sign-offs, and reporting the coverage gap explicitly.
 prompt_markdown: >-
-  Before approving a release, a coordinator runs three required checks: security, privacy, and
-  licensing. Security and privacy pass, while licensing returns `status: "error"` after an outage.
-  What should the coordinator do?
+  Before opening doors for a live concert, a venue-safety coordinator runs three required
+  subagents: Stage Rigging, Crowd Barriers, and Pyrotechnics Permit. Stage Rigging and Crowd
+  Barriers return `status: "ok"`, while Pyrotechnics Permit returns `status: "error"` after an
+  HTTP 503 outage exhausts its retry cap. What should the coordinator do?
 options:
-  - option_id: opt_5gs4sbjp
-    label: "Approve the release as all clear because two out of three checks succeeded cleanly"
-  - option_id: opt_kdrzdxda
-    label: "Leave licensing out of the summary so the final brief reads cleanly for leaders"
   - option_id: opt_9293e7dm
-    label: "Keep the security and privacy findings, block all-clear approval, and list licensing as an unverified gap"
+    label: "Keep the rigging and barrier reports, withhold open-door clearance, and list the permit check as an unverified gap"
+  - option_id: opt_5gs4sbjp
+    label: "Keep the rigging and barrier reports, issue open-door clearance from the two passes, and log the 503 for later"
+  - option_id: opt_kdrzdxda
+    label: "Publish the rigging and barrier summary on time, leave the failed permit section out, and recheck it after doors open"
   - option_id: opt_vyqdg959
-    label: "Throw away the completed security and privacy reports and discard the entire run"
+    label: "Cancel the safety review, discard the finished rigging and barrier reports, and wait for a fresh full run"
 server_only:
   correct_option_ids:
     - opt_9293e7dm
   per_option_rationales:
-    opt_5gs4sbjp: "Issuing an all-clear verdict when a required check failed hides unverified licensing risk."
-    opt_kdrzdxda: "Omitting the failed check makes the report look complete while silently concealing a missing requirement."
-    opt_9293e7dm: "Preserving completed work while blocking all-clear approval and disclosing the licensing gap gives reviewers honest, actionable results."
-    opt_vyqdg959: "Discarding finished security and privacy checks wastes valid peer work when partial verified results can be kept."
+    opt_9293e7dm: "Inspecting status envelopes in code blocks false clearance while preserving the verified rigging and barrier reports alongside an explicit permit coverage gap."
+    opt_5gs4sbjp: "Issuing open-door clearance when a required permit check failed hides unverified safety risk behind a debug log."
+    opt_kdrzdxda: "Omitting the failed check so the summary looks tidy silently conceals a missing safety requirement."
+    opt_vyqdg959: "Discarding completed rigging and barrier reports wastes verified peer work when partial results can be delivered with an explicit gap."
   explanation_summary: >
-    Check every required subagent status in code before signing off. Keep verified findings from
-    healthy peers, block false all-clear verdicts, and report failed checks as explicit coverage gaps.
+    Check every required subagent status envelope in code before signing off. Keep verified
+    findings from healthy peers, withhold false all-clear verdicts, and report failed checks as
+    explicit coverage gaps.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/multi-agent-research-system"

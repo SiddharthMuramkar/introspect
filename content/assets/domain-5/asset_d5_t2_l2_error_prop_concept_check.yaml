@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l2_error_prop_concept_check
 lesson_id: topic-5-2-lesson-2
 widget_kind: concept_check
-title: "Quick check: Subagent Failure Envelopes & Coverage Gaps"
+title: "Quick check: Handling a Failed Mandatory Check"
 check_id: chk_d5_t2_l2_error_prop
 check_kind: single_choice
 task_statement_ids:
@@ -14,47 +14,46 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check verifying how coordinators handle one failing specialist
-  subagent without either masking the outage or discarding valid peer findings.
+  Ungraded comprehension check verifying how coordinators inspect typed status envelopes in
+  code, skip retries on permanent HTTP 403 errors, preserve valid peer findings, block false
+  all-clear sign-offs, and disclose coverage gaps transparently.
 prompt_markdown: >
-  A coordinator launches four parallel due-diligence subagents covering patents, litigation,
-  financials, and export-sanctions screening. Three return verified outputs, while the
-  sanctions subagent hits a permanent HTTP 403 permission rejection from the screening service.
-  How should the subagent and coordinator handle this failure?
+  A municipal water-quality coordinator runs four mandatory daily subagents before issuing a
+  "safe to drink" clearance: Bacterial Culture, Lead Level, Chlorine Residual, and Pesticide
+  Screen. The first three return `status: "ok"` within safe limits, while Pesticide Screen hits
+  an HTTP 403 permission rejection from the state lab service. How should the subagent and
+  coordinator respond?
 options:
-  - option_id: opt_fpgx5396
-    label: "Return a typed non-retryable error envelope from the sanctions subagent, preserve the three verified outputs, and flag sanctions screening as incomplete"
-    detail: "Keeps completed peer work while surfacing the exact failed coverage area."
   - option_id: opt_8cmn5xmg
-    label: "Have the sanctions subagent return an empty list of sanctions matches with ok status so the report finishes smoothly"
-    detail: "Treats the blocked lookup as zero discovered sanctions issues."
+    label: "Return an empty contaminant list with status ok for Pesticide Screen, publish the safe clearance, and log the 403 warning"
   - option_id: opt_k5nbjv5f
-    label: "Abort the entire pipeline immediately and discard the completed patent, litigation, and financial analyses"
-    detail: "Enforces all-or-nothing execution with zero partial-result retention."
+    label: "Abort the daily run, discard the three completed lab reports, and withhold the daily readings until the state lab key is restored"
+  - option_id: opt_fpgx5396
+    label: "Report Pesticide Screen as a permanent error without retries, keep the three lab results, and withhold clearance with a gap"
   - option_id: opt_yfm59kfn
-    label: "Loop indefinitely retrying the HTTP 403 request inside the sanctions subagent until access succeeds"
-    detail: "Applies unbounded retries to a permanent authorization rejection."
+    label: "Keep the safe clearance paused, retry the HTTP 403 pesticide query across extra wait rounds, and wait for access to reopen"
 server_only:
   correct_option_ids:
     - opt_fpgx5396
   per_option_rationales:
-    opt_fpgx5396: >
-      Propagating a structured non-retryable error prevents misrepresenting an access failure
-      as a clean bill of health while allowing the coordinator to retain the three completed
-      investigations and disclose the unverified sanctions gap transparently.
     opt_8cmn5xmg: >
-      Swallowing the 403 error into an empty matches list falsely certifies that sanctions
-      screening found zero issues when no screening actually ran.
+      Masking an HTTP 403 rejection as an empty list with `status: "ok"` falsely certifies the
+      water supply as safe when pesticide screening never ran.
     opt_k5nbjv5f: >
-      Throwing away three finished specialist analyses wastes latency and work when partial
-      verified coverage paired with explicit gap reporting is far more useful.
+      Discarding three finished, verified lab reports throws away useful bacterial, lead, and
+      chlorine results when partial verified findings can be shared alongside the gap.
+    opt_fpgx5396: >
+      Returning a structured error envelope with `isRetryable: false` prevents futile retries
+      on HTTP 403, lets the coordinator check status in code to block false clearance,
+      preserves the three completed lab reports, and flags pesticide screening as an
+      unverified gap.
     opt_yfm59kfn: >
-      HTTP 403 indicates a permanent permissions error that retries cannot resolve; infinite
-      retries stall the coordinator indefinitely.
+      HTTP 403 is a permanent permission denial that repeated retries cannot fix; retrying it
+      adds delay and stalls the coordinator while operators still wait on the three finished tests.
   explanation_summary: >
-    Subagents must distinguish permanent errors from retryable outages and empty results,
-    returning structured failure envelopes so coordinators preserve partial successes and
-    disclose coverage gaps transparently.
+    Return a structured error envelope with `isRetryable: false` on HTTP 403, inspect required
+    status envelopes in code to block false all-clear verdicts, preserve verified peer results,
+    and report the missing check as an explicit coverage gap.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/multi-agent-research-system"

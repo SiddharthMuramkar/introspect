@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l1_quiz_2
 lesson_id: topic-5-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Spotting Hidden Errors Behind One Average"
+title: "Quiz 2: Checking Accuracy Before Automating Fields"
 check_id: chk_d5_t3_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_per_field_and_category_metrics
@@ -18,31 +18,34 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Confirm why an overall accuracy headline across easy boilerplate fields conceals high failure
-  rates on nuanced fields and rare document types.
+  Confirm why an overall accuracy headline across easy header fields conceals high failure
+  rates on nuanced fields and rare document formats, and why both per-field and per-format
+  splits are required before automating.
 prompt_markdown: >-
-  A medical billing extractor scores 97% overall across ten fields, so the team wants to automate
-  every field. Why should they measure accuracy separately per field and document type first?
+  A food distributor extracts nine fields from supplier lab certificates and scores 96%
+  overall on a validation set. Before turning off human review for the pipeline, what should
+  the team do?
 options:
-  - option_id: opt_gffnhrr2
-    label: "Near-perfect scores on simple fields like patient name can hide high error rates on complex fields or rare forms"
   - option_id: opt_ssjawzpc
-    label: "A 97% overall score already proves that every individual field is at least 97% accurate"
+    label: "Triple the validation set size and automate the nine fields once the combined score stays at or above 96%"
   - option_id: opt_g5gfxu33
-    label: "Tracking fields separately shrinks the prompt automatically and prevents context rot"
+    label: "Measure accuracy per certificate field and skip format splits since the schema stays identical"
   - option_id: opt_bc9kcbrz
-    label: "Overall accuracy scores are only reliable when a document has fewer than five fields"
+    label: "Automate the nine fields now and route certificates where the model reports low confidence to staff"
+  - option_id: opt_gffnhrr2
+    label: "Measure accuracy per field and per lab format so easy headers cannot hide weak clauses or rare layouts"
 server_only:
   correct_option_ids:
     - opt_gffnhrr2
   per_option_rationales:
-    opt_gffnhrr2: "Easy high-volume fields pull the combined average up, hiding poor accuracy on tricky clauses or uncommon billing forms."
-    opt_ssjawzpc: "An average blends high and low performers; several fields can fail frequently while the combined score stays at 97%."
-    opt_g5gfxu33: "Measuring accuracy per field is an evaluation practice — it does not shrink the model's input prompt."
-    opt_bc9kcbrz: "Even a three-field form can hide one weak field behind two easy ones; always break accuracy down per field and document type."
+    opt_ssjawzpc: "A larger validation set still produces a misleading combined average when simple header fields outweigh difficult fields or rare layouts."
+    opt_g5gfxu33: "Even with the same schema, a field can score near 100% on common templates while failing frequently on unfamiliar lab certificate formats."
+    opt_bc9kcbrz: "Automating from one headline average and relying on uncalibrated low-confidence flags lets confident errors on weak fields slip through."
+    opt_gffnhrr2: "Breaking accuracy down by both field and document format exposes weak clauses and uncommon layouts hidden behind easy header fields."
   explanation_summary: >
-    A strong combined accuracy headline can hide broken performance on high-stakes fields or rare
-    document layouts. Always measure accuracy separately by field and document type before automating.
+    A strong combined accuracy headline can hide poor performance on complex fields or rare
+    document layouts. Always measure accuracy separately by field and by document format
+    before cutting back human review.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"

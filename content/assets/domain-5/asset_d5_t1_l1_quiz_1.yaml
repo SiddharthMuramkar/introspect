@@ -12,36 +12,49 @@ source_refs:
     ref_value: "claude-code/context-window"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that every registered tool description consumes context window space before the
-  first user message and increases tool-selection confusion when unneeded tools are attached.
+  Reinforce that every registered tool schema consumes working space on every turn before the
+  user sends a message, and that role-scoped tools with clear, concise schemas outperform bloated
+  catalogs or description-less stubs.
 prompt_markdown: >-
-  A hotel booking agent only searches rooms and creates reservations, yet your app registers 45
-  company tools (including payroll, IT helpdesk, and shipping) on every turn. Why does this hurt
-  the agent?
+  A boutique hotel booking assistant checks room availability, creates reservations, and sends
+  confirmations, yet the app registers 44 resort tools — including housekeeping, spa payroll, and
+  kitchen inventory — with lengthy sample payloads on every turn. Which change best improves
+  working headroom and tool routing accuracy?
 options:
   - option_id: opt_hcx5js5k
-    label: "Tool definitions sit outside the context window, so only network transfer slows down"
-  - option_id: opt_fphsgd5t
-    label: "Every tool description uses context window space on every turn and makes picking the right tool harder"
+    label: "Keep the 44 resort schemas attached on each turn, and add an opening rule telling Claude to skip non-booking tools"
   - option_id: opt_fc2jz6tc
-    label: "Claude stops calling tools altogether once more than ten tools are registered"
+    label: "Keep the 44 resort tool names registered for flexibility, and delete parameter descriptions so the catalog uses less space"
   - option_id: opt_ppfvsybx
-    label: "Extra tools let Claude guess hotel rules automatically without reading policy files"
+    label: "Pass the 44 resort schemas through the API tools parameter rather than the system text, so they do not use working space"
+  - option_id: opt_fphsgd5t
+    label: "Register the three booking tools this role needs, and trim verbose schema examples while keeping clear descriptions"
 server_only:
   correct_option_ids:
     - opt_fphsgd5t
   per_option_rationales:
-    opt_hcx5js5k: "Tool definitions are not free background metadata; they enter the context window on every turn before the user even writes a word."
-    opt_fphsgd5t: "Every registered tool description consumes working space on every turn and adds overlapping choices that raise tool-selection errors."
-    opt_fc2jz6tc: "Claude can still invoke tools when many are registered, but crowded catalogs reduce accuracy and waste working space."
-    opt_ppfvsybx: "Unrelated tools like payroll and shipping add clutter rather than hotel policy knowledge."
+    opt_hcx5js5k: >
+      Leaving 44 schemas attached still consumes working space on every turn, and prompt
+      reminders do not prevent overlapping resort tool names from causing routing mistakes.
+    opt_fc2jz6tc: >
+      Deleting parameter descriptions leaves Claude guessing argument formats from tool names
+      alone, causing malformed calls while 41 unrelated tools still crowd selection.
+    opt_ppfvsybx: >
+      Tool schemas sent through the API tools parameter are not free background metadata; they
+      enter the context window on every turn before the user writes a message.
+    opt_fphsgd5t: >
+      Scoping the catalog to the three booking tools the role actually uses and tightening
+      verbose examples reclaims working headroom while clear descriptions preserve accurate calls.
   explanation_summary: >
-    Registered tool definitions count toward the context window on every turn and blur tool
-    boundaries when too many are attached. Give each agent only the small set of tools its job
-    actually requires.
+    Registered tool definitions count toward the context window on every turn, even when passed
+    in the tools parameter. Give each agent the small role-scoped set of tools its job needs,
+    with concise schemas and clear parameter descriptions.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/context-window"

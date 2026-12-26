@@ -16,30 +16,31 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Reinforce that a failing subagent must return a structured error envelope carrying status,
-  error category, retryability, attempted scope, and any partial findings already collected.
+  errorCategory, isRetryable, attempted scope, and any partial findings already collected.
 prompt_markdown: >-
-  A customs-check subagent gathers duty rates for 6 products, then the external customs API times
-  out on the remaining 4 products. What should the subagent return to the coordinator?
+  A hotel-safety subagent inspects fire-alarm panels across 5 building floors. After recording
+  verified test readings for floors 1 through 3, the building control interface disconnects
+  before floors 4 and 5 can be checked. What should the subagent send back to the coordinator?
 options:
-  - option_id: opt_btftgg4h
-    label: "A structured error report with the 6 rates, failure category, retry flag, and the 4 unchecked products"
   - option_id: opt_pmk64fb7
-    label: "An empty list marked `status: \"ok\"` so the coordinator finishes without handling errors"
+    label: "A status ok envelope with an empty inspection list, letting the coordinator close out the report without failing"
+  - option_id: opt_btftgg4h
+    label: "A status error envelope carrying the 3 readings, errorCategory, and isRetryable, listing floors 4 and 5 unchecked"
   - option_id: opt_6tc7amjz
-    label: "A short sentence saying 'customs lookup had trouble' with no partial rates or item list"
+    label: "A plain-text status note reporting the control panel drop, leaving floor readings out until a full retest"
   - option_id: opt_c3mcgwzg
-    label: "Only the 6 completed rates with no mention that the other 4 lookups timed out"
+    label: "A status ok envelope with the 3 completed floor readings, omitting floors 4 and 5 until a later check"
 server_only:
   correct_option_ids:
     - opt_btftgg4h
   per_option_rationales:
-    opt_btftgg4h: "A structured status envelope keeps the 6 verified rates while telling the coordinator exactly what failed, why, and whether retrying makes sense."
-    opt_pmk64fb7: "Returning an empty list with `ok` hides the timeout and throws away the 6 rates already retrieved."
-    opt_6tc7amjz: "Unstructured prose gives the coordinator no reliable fields to act on and loses the partial work already completed."
-    opt_c3mcgwzg: "Omitting the 4 timed-out items makes the coordinator believe the entire 10-product check succeeded."
+    opt_pmk64fb7: "Returning an empty list with `status: \"ok\"` hides the disconnect and discards the 3 verified floor readings already collected."
+    opt_btftgg4h: "A fixed-shape status envelope preserves the 3 verified floor readings while giving the coordinator machine-readable `errorCategory`, `isRetryable`, and unchecked scope."
+    opt_6tc7amjz: "Unstructured plain text gives the coordinator no reliable fields to act on in code and throws away the 3 completed floor checks."
+    opt_c3mcgwzg: "Marking partial readings as `status: \"ok\"` without naming floors 4 and 5 makes the coordinator assume the full 5-floor check succeeded."
   explanation_summary: >
-    When a subagent hits an error partway through its work, return a structured failure envelope
-    carrying `status: "error"`, failure category, retry flag, attempted scope, and partial results.
+    When a subagent hits an error partway through its work, return a fixed-shape status envelope
+    carrying `status: "error"`, `errorCategory`, `isRetryable`, attempted scope, and partial findings.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

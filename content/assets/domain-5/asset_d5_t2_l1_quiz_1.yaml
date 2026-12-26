@@ -20,25 +20,25 @@ tutor_notes: >
   them to read raw transcripts or repeat lookups.
 prompt_markdown: >-
   Your support agent must escalate a damaged-laptop replacement request that falls outside its
-  60-day policy limit to a human specialist who cannot see the live chat. What should the
+  60-day return policy to a warranty specialist who cannot see the live chat. What should the
   handoff include?
 options:
   - option_id: opt_a3sx2zmn
-    label: "Only the raw forty-message chat transcript with a short note saying the customer needs warranty help"
-  - option_id: opt_3qv43g3g
-    label: "A one-line summary stating the customer sounds upset so the specialist can re-run every order lookup"
+    label: "Attach the full chat transcript, a summary of the customer's timeline, the ticket timestamp, and a note requesting warranty review"
   - option_id: opt_m9bpbdb4
-    label: "Verified order IDs, the 60-day policy limit versus the request, completed checks, and clear decision options"
+    label: "Include the verified order ID, the 60-day policy limit versus the request, completed damage checks, and clear decision options"
+  - option_id: opt_3qv43g3g
+    label: "Forward the customer's account email, the device serial number, a mood rating from the chat, and a note to re-verify coverage"
   - option_id: opt_9htks6ya
-    label: "Just the customer's name and email address so the specialist can ask the same questions from scratch"
+    label: "Send a brief escalation flag, the laptop model name, the purchase region, and a request for the specialist to restart intake"
 server_only:
   correct_option_ids:
     - opt_m9bpbdb4
   per_option_rationales:
-    opt_a3sx2zmn: "Forwarding an unedited chat dump forces the human specialist to read forty messages and re-query order details before acting."
-    opt_3qv43g3g: "Passing along customer mood without verified facts or completed checks pushes redundant discovery work onto the specialist."
+    opt_a3sx2zmn: "Forwarding an unedited chat dump forces the warranty specialist to read the full conversation and re-query order details before acting."
     opt_m9bpbdb4: "A structured handoff packet with verified IDs, the exact policy gap, completed checks, and clear decision options lets the specialist act right away."
-    opt_9htks6ya: "Sending only contact info omits the policy conflict and checks already completed, making the customer repeat everything."
+    opt_3qv43g3g: "Passing along customer mood while asking the specialist to re-verify coverage throws away completed work and pushes redundant lookups onto the reviewer."
+    opt_9htks6ya: "Sending a minimal flag without verified order IDs, policy conflict, or completed checks makes the customer repeat everything from scratch."
   explanation_summary: >
     Package escalations into a concise structured handoff containing verified entity IDs, the
     exact policy limit in conflict, checks and actions already completed, and clear decision

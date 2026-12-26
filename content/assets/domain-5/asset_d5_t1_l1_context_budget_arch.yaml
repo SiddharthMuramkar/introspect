@@ -1,9 +1,8 @@
 asset_id: asset_d5_t1_l1_context_budget_arch
 lesson_id: topic-5-1-lesson-1
-widget_kind: architecture_diagram
-title: "Static-First Context Budget & Progressive Disclosure Flow"
-subtitle: "Keep stable instructions and scoped schemas at the prefix; load detail on demand and trim verbose tool outputs."
-layout: sequence
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Managing Context in an Agent Request"
+subtitle: "Make three context-budget decisions for an outpatient clinic scheduling assistant."
 task_statement_ids:
   - "5.1"
 source_refs:
@@ -11,55 +10,118 @@ source_refs:
     ref_value: "claude-code/context-window"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "anthropic-articles/effective-context-engineering"
+    ref_value: "platform/define-tools"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/prompt-caching-overview"
-    scope_constraint: conceptual_only
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
 tutor_notes: >
-  Walk learners top-to-bottom through the numbered prompt-budget sequence: static prefix
-  first, lightweight progressive-disclosure index second, field-projected tool results
-  returning to the reasoning loop in the middle, and volatile per-turn state appended
-  strictly at the tail.
-nodes:
-  - id: static_prefix
-    label: "Immutable Prefix (System Rules + Scoped Tools)"
-    role: policy
-    detail: "Stable instructions and minimal role-scoped tool schemas stay byte-identical across turns for conceptual prefix reuse."
-  - id: disclosure_index
-    label: "Progressive Disclosure Index"
-    role: tool
-    detail: "Compact pointer catalog of runbooks and skills loaded only when the active user task requires a specific guide."
-  - id: agent_loop
-    label: "Active Reasoning Context"
-    role: agent
-    detail: "Assembles focused working context without upfront manual stuffing or redundant organization-wide schemas."
-  - id: tool_trimmer
-    label: "Tool Output Field Projection"
-    role: tool
-    detail: "Filters multi-kilobyte raw JSON and verbose logs down to task-relevant fields before entering conversation history."
-  - id: volatile_tail
-    label: "Per-Turn Volatile Tail State"
-    role: user
-    detail: "Current user message, live timestamps, and dynamic counters stay at the end so earlier prefix segments remain stable."
-edges:
-  - from: static_prefix
-    to: agent_loop
-    label: "Stable leading prefix"
-    kind: data
-  - from: disclosure_index
-    to: agent_loop
-    label: "Load specialized doc on demand"
-    kind: data
-  - from: agent_loop
-    to: tool_trimmer
-    label: "Invoke scoped tool"
-    kind: data
-  - from: tool_trimmer
-    to: agent_loop
-    label: "Return trimmed structured slice"
-    kind: data
-  - from: agent_loop
-    to: volatile_tail
-    label: "Append dynamic turn state at prompt tail"
-    kind: data
+  Guide the learner through three progressive request-repair decisions on the same outpatient
+  clinic scheduling assistant: scoping the bloated 36-tool catalog down to 4 concise role-scoped
+  tools, switching 14 pasted specialty prep manuals to progressive disclosure while retaining core
+  booking rules, and filtering 58-field EHR tool responses while placing active fasting rules first
+  or last so they are not lost in the middle.
+stages:
+  - stage_id: stage_scope_request_tools
+    title: "Decision 1: Trimming the Request Tool List"
+    context_note: "The clinic scheduling assistant checks open slots, books visits, and sends reminders, yet every request currently attaches 36 hospital tools with multi-paragraph sample responses."
+    prompt_markdown: >
+      Wrong tool picks climbed after the hospital added pharmacy inventory, lab billing, and
+      facility maintenance tools to the shared request builder. How should you repair the request's
+      `tools` array?
+    choices:
+      - choice_id: keep_catalog_strip_descriptions
+        label: "Keep 36 hospital tools registered so future workflows stay reachable, and delete parameter descriptions to reclaim startup space"
+        consequence_markdown: >
+          Stripping parameter descriptions shaves off text, yet leaves 32 unrelated tools crowding
+          selection and triggers malformed calls because Claude has to guess argument formats from
+          tool names alone.
+        tradeoff_note: "Removing parameter descriptions weakens tool contracts while leaving cross-department routing noise intact."
+        risk_level: high
+        next_stage_id: stage_load_prep_guides
+      - choice_id: scope_clinic_tools
+        label: "Attach the four scheduling tools this role uses, and trim verbose schema examples while keeping clear parameter descriptions"
+        consequence_markdown: >
+          Startup working space drops sharply and routing accuracy recovers because Claude chooses
+          among four well-documented scheduling tools without competing pharmacy or billing schemas.
+        tradeoff_note: "Role-scoped tool catalogs with concise, clear schemas protect both working headroom and accurate routing."
+        risk_level: low
+        next_stage_id: stage_load_prep_guides
+      - choice_id: prompt_ignore_non_scheduling
+        label: "Keep the 36 hospital tool schemas attached with shorter examples, and add a system rule instructing Claude to skip non-scheduling departments"
+        consequence_markdown: >
+          Trimming examples saves some space, yet every registered tool schema still consumes
+          working space before the patient sends a message, and the 32 extra definitions continue
+          competing for attention when tool names overlap.
+        tradeoff_note: "Shorter examples and prompt reminders do not eliminate context overhead or selection drift from unused schemas."
+        risk_level: medium
+        next_stage_id: stage_load_prep_guides
+
+  - stage_id: stage_load_prep_guides
+    title: "Decision 2: Delivering 14 Specialty Prep Manuals"
+    context_note: "Besides a one-page core booking policy required for every visit, the clinic maintains 14 long preparation manuals for procedures such as MRI sedation, fasting bloodwork, and allergy skin tests."
+    prompt_markdown: >
+      Right now the request pastes 14 full specialty manuals into the opening system instructions,
+      slowing routine check-in chats and causing cross-procedure mix-ups. How should you deliver
+      these manuals?
+    choices:
+      - choice_id: drop_core_and_manuals_until_asked
+        label: "Move both the core booking policy and the 14 specialty manuals into an index, fetching either on demand when a patient asks"
+        consequence_markdown: >
+          Deferring mandatory core booking policies leaves the assistant without identity-check and
+          cancellation rules on turn one, causing policy errors before any file lookup happens.
+        tradeoff_note: "Progressive disclosure defers rare specialty guides, not the core rules required on every session."
+        risk_level: high
+        next_stage_id: stage_trim_ehr_payload
+      - choice_id: summarize_all_fourteen_inline
+        label: "Condense the 14 specialty manuals into one brief overview inside the opening prompt, and retire the full procedure checklists"
+        consequence_markdown: >
+          Over-compressing 14 medical preparation guides drops exact fasting hours and medication
+          hold timings, producing unsafe patient instructions on specialized appointments.
+        tradeoff_note: "Compressing away exact procedure details sacrifices clinical accuracy instead of loading full guides on demand."
+        risk_level: medium
+        next_stage_id: stage_trim_ehr_payload
+      - choice_id: index_and_load_on_demand
+        label: "Keep the core booking policy and a short guide index at startup, and fetch a specialty manual when a visit matches that procedure"
+        consequence_markdown: >
+          Routine check-ins stay lean while keeping core booking rules active from turn one, and a
+          patient scheduling an MRI still receives the complete, unedited sedation checklist on
+          demand.
+        tradeoff_note: "Core rules plus a lightweight index paired with on-demand reads preserves both working room and exact details."
+        risk_level: low
+        next_stage_id: stage_trim_ehr_payload
+
+  - stage_id: stage_trim_ehr_payload
+    title: "Decision 3: Trimming Tool Results & Fact Placement"
+    context_note: "During multi-turn rebooking, `get_patient_visits` returns 58 raw fields including billing ledgers, audit IDs, and device logs, though rebooking needs visit ID, clinic room, and time slot."
+    prompt_markdown: >
+      After five visit lookups, the assistant overlooks a fasting requirement from turn two that
+      now sits buried in the middle of raw tool dumps. How should you repair the tool output and
+      context layout?
+    choices:
+      - choice_id: filter_fields_and_pin_rule
+        label: "Filter `get_patient_visits` in code to return the three needed fields while archiving raw logs, and place active fasting rules first or last"
+        consequence_markdown: >
+          Cutting 55 noisy fields stops clutter from compounding across lookups while keeping full
+          records archived in storage, and placing the fasting rule first or last avoids
+          lost-in-the-middle recall drops.
+        tradeoff_note: "Boundary filtering prevents context rot, and first-or-last placement keeps critical rules where attention stays strongest."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: keep_raw_payload_bigger_window
+        label: "Switch to a larger context window while keeping the 58 raw fields in chat history, and instruct Claude to watch earlier patient rules"
+        consequence_markdown: >
+          A bigger window still suffers from context rot and lost-in-the-middle recall drops as
+          unfiltered billing ledgers and audit logs accumulate around the turn-two fasting rule.
+        tradeoff_note: "Extra window capacity does not prevent attention dilution when noisy raw payloads remain in conversation history."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: drop_lookup_keep_middle_note
+        label: "Filter `get_patient_visits` down to the three needed fields in code, while leaving the turn-two fasting note in the middle of chat history"
+        consequence_markdown: >
+          Filtering the 58-field response cuts future noise, yet leaving the turn-two fasting rule
+          buried in the middle of a multi-turn visit thread still leaves it vulnerable to
+          lost-in-the-middle recall drops.
+        tradeoff_note: "Trimming noisy outputs helps, yet key constraints still need first-or-last placement to stay prominent."
+        risk_level: medium
+        next_stage_id: null

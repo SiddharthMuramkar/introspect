@@ -18,32 +18,33 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Verify that canUseTool enforces tool gates in code and should return an informative denial
-  message so Claude understands why the tool was blocked and adjusts instead of looping.
+  Verify that canUseTool pauses before execution to show proposed inputs to a human reviewer
+  and returns an informative denial message when rejected so Claude adjusts instead of looping.
 prompt_markdown: >-
-  Your Claude Agent SDK app uses `canUseTool` to block `issue_account_credit` whenever the
-  amount exceeds $350. When Claude tries to issue a $1,050 credit, what should the callback
-  return?
+  Your Claude Agent SDK app uses `canUseTool` to pause `purge_archive_records` whenever
+  `row_count` exceeds 500, showing the proposed inputs to an operations lead. Claude proposes
+  deleting 2,400 rows and the lead rejects it. What should the callback return?
 options:
-  - option_id: opt_4gc98wmf
-    label: "Allow the credit and add a system prompt note asking Claude not to exceed $350 next time"
-  - option_id: opt_dkf85c9g
-    label: "Remove `canUseTool` because prompt warnings alone always block over-limit tool calls"
-  - option_id: opt_fpawu69g
-    label: "Deny the call with an empty message so Claude does not learn your internal spending cap"
   - option_id: opt_62956yfv
-    label: "Deny the call with a clear message stating the $350 cap so Claude adjusts its next step"
+    label: "Return a deny result stating the 500-row limit and lead rejection, so Claude adjusts its next step"
+  - option_id: opt_fpawu69g
+    label: "Return a deny result with an empty message, so the internal row limit stays hidden from the model"
+  - option_id: opt_4gc98wmf
+    label: "Return an allow result for this batch, then append a prompt reminder asking Claude to cap future runs"
+  - option_id: opt_dkf85c9g
+    label: "Add this purge tool to allowedTools, then review the total deleted row count after the run ends"
 server_only:
   correct_option_ids:
     - opt_62956yfv
   per_option_rationales:
-    opt_4gc98wmf: "Allowing the call executes the unauthorized $1,050 credit immediately, and prompt notes do not enforce hard limits."
-    opt_dkf85c9g: "Prompt instructions alone can still fail under persistent user requests; code callbacks enforce the boundary."
-    opt_fpawu69g: "Denying without an explanation gives Claude no reason to change approach, so it often retries in circles."
-    opt_62956yfv: "Returning a deny result with a clear reason blocks the over-limit call and lets Claude adapt, such as escalating the credit."
+    opt_62956yfv: "Returning a deny result with a clear reason blocks the 2,400-row deletion and lets Claude adapt, such as proposing a smaller batch or escalating."
+    opt_fpawu69g: "Denying without an explanation gives Claude no reason to change approach, so it often retries the blocked call in circles."
+    opt_4gc98wmf: "Allowing the call deletes all 2,400 rows immediately, and prompt reminders alone do not enforce hard runtime limits."
+    opt_dkf85c9g: "Pre-approving purge_archive_records in allowedTools skips canUseTool altogether, and auditing afterward cannot restore deleted rows."
   explanation_summary: >
-    Use `canUseTool` to enforce runtime approval boundaries in code, and always include a clear
-    denial message when blocking a tool so Claude understands the rule and adjusts cleanly.
+    Use `canUseTool` to pause unapproved tools for human review before execution, and return a
+    clear denial message when a reviewer rejects the call so Claude understands the rule and
+    adjusts cleanly instead of looping.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/user-input"

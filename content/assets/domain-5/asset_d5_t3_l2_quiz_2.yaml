@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l2_quiz_2
 lesson_id: topic-5-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Handling Superseded Policies With Dates"
+title: "Quiz 2: Dates, Authority, and Non-Superseding Sources"
 check_id: chk_d5_t3_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_temporal_metadata
@@ -15,32 +15,36 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Verify that preserving publication dates and supersession notes lets synthesis state the active
-  policy clearly while documenting what older rule it replaced, never averaging the two.
+  Verify that learners check both dates and authority: a newer source replaces an older one
+  only if it explicitly says so or holds authority over the same rule; otherwise, preserve
+  dates and authority and show both rather than letting recency win or averaging.
 prompt_markdown: >-
-  Two company travel memos enter the prompt: a 2023 memo allowing $200/night hotels and a 2026
-  memo marked "Supersedes 2023 travel policy" allowing $250/night. How should the summary report
-  the hotel cap?
+  A maritime operations assistant retrieves two dated documents on harbor channel speed: a
+  2024 Port Authority Operating Order setting an 8-knot limit for commercial vessels, and a
+  March 2026 regional pilot-association guide recommending 11 knots for escort tugs. The 2026
+  guide holds no regulatory authority and does not say it replaces the order. How should the
+  summary report the speed limit?
 options:
-  - option_id: opt_naedxcph
-    label: "Average both policies and recommend a $225/night cap so neither memo is left out"
-  - option_id: opt_pddaawz6
-    label: "Strip the dates when splitting the memos into chunks so Claude compares only the dollar limits"
-  - option_id: opt_8y4ftsq9
-    label: "Report whichever limit appeared last in the prompt without mentioning any policy date"
   - option_id: opt_k6au7v9v
-    label: "State the active $250/night limit citing the 2026 memo and note it replaced the 2023 $200/night rule"
+    label: "Present both sources with dates and authority, citing the 2024 8-knot port order as binding beside the 2026 guide"
+  - option_id: opt_naedxcph
+    label: "Report 11 knots from the March 2026 pilot guide as current guidance, citing its newer publication date for crews"
+  - option_id: opt_pddaawz6
+    label: "Average both figures into a 9.5-knot speed target, citing the 2024 port order and 2026 pilot guide together"
+  - option_id: opt_8y4ftsq9
+    label: "Strip dates during chunking and state the 8-knot rule directly, dropping the 2026 pilot guide to keep the brief short"
 server_only:
   correct_option_ids:
     - opt_k6au7v9v
   per_option_rationales:
-    opt_naedxcph: "Averaging an obsolete figure with an active policy invents a $225 limit that neither memo authorizes."
-    opt_pddaawz6: "Stripping publication dates hides which memo is current and lets outdated rules compete with active policy."
-    opt_8y4ftsq9: "Prompt order is arbitrary and unreliable; readers need dated proof showing why the newer rule governs."
-    opt_k6au7v9v: "Keeping temporal metadata intact lets the summary present the active 2026 $250 limit while transparently noting the 2023 rule it replaced."
+    opt_k6au7v9v: "Because the 2026 guide neither says it replaces the 2024 order nor holds authority over port rules, keeping both dates and clearly marking the 2024 order as binding preserves accuracy without letting recency override authority."
+    opt_naedxcph: "A newer publication date overrides an older source only when it explicitly says so or holds authority over the same rule; the pilot guide cannot replace a binding Port Authority order."
+    opt_pddaawz6: "Averaging 8 knots and 11 knots invents a 9.5-knot rule that neither document authorizes and violates the binding 8-knot port order."
+    opt_8y4ftsq9: "Stripping publication dates breaks temporal provenance, and silently omitting the 2026 guide hides relevant operational context from maritime reviewers."
   explanation_summary: >
-    Keep publication dates, effective periods, and version notes attached to every passage so
-    synthesis cites the active superseding rule clearly while noting the older rule it replaced.
+    Keep dates, effective periods, and authority notes attached to every passage. A newer
+    source replaces an older one only if it explicitly says so or holds authority over the
+    same rule; otherwise, show both with clear dates and authority.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/citations"

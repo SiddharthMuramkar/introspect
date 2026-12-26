@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l2_quiz_2
 lesson_id: topic-5-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Empty Results vs. Execution Errors"
+title: "Quiz 2: Empty Results, 403 Denials, and 429/503 Errors"
 check_id: chk_d5_t2_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_empty_vs_error
@@ -15,31 +15,35 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Confirm why disguising a failed permission check (HTTP 403) as an empty ok result falsely
-  certifies an uninspected area as clean.
+  Confirm distinguishing a verified empty lookup (status ok with zero matches) from temporary
+  HTTP 429 rate limits and HTTP 503 outages (isRetryable: true within a cap) and a permanent
+  HTTP 403 permission denial (isRetryable: false, unverified).
 prompt_markdown: >-
-  A vendor-screening subagent receives an HTTP 403 permission error from a court archive and
-  returns `status: "ok"` with an empty matches list. Why is this dangerous?
+  Before morning dispatch, a school-district bus coordinator checks four external services.
+  Driver Licensing replies `status: "ok"` with zero violations, Toll Violations replies HTTP 429
+  (rate limited), Maintenance Logs replies HTTP 503 (service unavailable), and Insurance
+  Registry replies HTTP 403 (access denied). Which handling plan treats these responses accurately?
 options:
   - option_id: opt_mrdpftw2
-    label: "HTTP 403 means the archive had too many matches to fit inside a single response"
-  - option_id: opt_h8avm9vk
-    label: "It disguises an unrun check as a clean zero-match result, falsely clearing an uninspected vendor"
+    label: "Treat Driver Licensing as passing, count the 429, 503, and 403 replies as empty matches, and approve dispatch"
   - option_id: opt_7ctdgtsf
-    label: "The subagent should have retried HTTP 403 forever until the archive granted access"
+    label: "Treat Driver Licensing as passing, run capped retries on the 429, 503, and 403 replies, and wait for results"
   - option_id: opt_g9hyegyz
-    label: "An empty list is never valid even when a healthy database search finds zero issues"
+    label: "Treat Driver Licensing as unverified, skip retries on 429, 503, and 403, and list four coverage gaps"
+  - option_id: opt_h8avm9vk
+    label: "Treat Driver Licensing as passing, run capped retries on 429 and 503, and mark 403 unverified without retries"
 server_only:
   correct_option_ids:
     - opt_h8avm9vk
   per_option_rationales:
-    opt_mrdpftw2: "HTTP 403 is a permission denial, not a large result list; the lookup never ran."
-    opt_h8avm9vk: "Returning `ok` with zero matches makes the coordinator think the vendor passed court screening when no check actually happened."
-    opt_7ctdgtsf: "HTTP 403 is a permanent permission failure, so retrying forever only stalls the coordinator."
-    opt_g9hyegyz: "A healthy query that succeeds with zero matches is a valid verified empty result — the problem is pretending an error was a healthy search."
+    opt_mrdpftw2: "HTTP 429, 503, and 403 mean those services never completed a check; treating them as clean findings falsely clears uninspected buses."
+    opt_7ctdgtsf: "HTTP 403 is a permanent permission denial rather than a temporary outage or rate limit, so retrying it wastes time without restoring access."
+    opt_g9hyegyz: "A healthy lookup returning `status: \"ok\"` with zero matches is a valid verified empty result, and HTTP 429 and 503 are temporary errors that accept capped retries."
+    opt_h8avm9vk: "Driver Licensing confirmed zero violations cleanly, HTTP 429 and 503 are temporary (`isRetryable: true`) and accept capped retries, and HTTP 403 is permanent (`isRetryable: false`) and unverified."
   explanation_summary: >
-    A verified empty result means a healthy lookup confirmed zero issues, whereas an HTTP 403 or
-    503 error means the check never ran. Never return `status: "ok"` with an empty list on failure.
+    A healthy `status: "ok"` lookup with zero matches confirms clean coverage, temporary HTTP
+    429 rate limits and HTTP 503 outages (`isRetryable: true`) allow capped retries, and
+    permanent HTTP 403 permission errors (`isRetryable: false`) skip retries and stay unverified.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"
