@@ -64,11 +64,11 @@ teaching_beats:
         Your program runs that tool, puts the answer in a `tool_result` block with the matching ID, and sends it back on the next round.
 
         The common mistake is assuming Claude runs tools itself and waiting for live numbers without executing the request. That leaves the tool unanswered and stalls the loop.
-      try_it: "Pick Send user request and click Next, then step through Model returns stop_reason: \"tool_use\" and Execute tool & append tool_result."
+      try_it: "Pick Send user request and click Run event, then step through Model returns stop_reason: \"tool_use\" and Execute tool and append tool_result."
       opener: "Run the first three steps in the simulator. Who actually calls the inventory tool—Claude or your program?"
       starters:
         - "What sits inside a tool_use block?"
-        - "Why does the loop return to awaiting_model?"
+        - "Why does the loop return to Awaiting model?"
         - "Can Claude ask for several tools at once?"
 
   - beat_id: beat_2_error_recovery_loop
@@ -114,8 +114,8 @@ teaching_beats:
         Your loop should stop right away and return that answer to the user. For example, if an order lookup finishes on round two, you hand the customer their delivery date immediately.
 
         The common mistake is wrapping Claude in a fixed five-round loop that ignores `end_turn`. Keeping the loop going after Claude has already finished wastes time and money on pointless extra rounds.
-      try_it: "Step to Awaiting model response (click Reset first if finished), pick Model returns stop_reason: \"end_turn\", and click Next. Then click Reset, step to Tool invocation requested, choose Inject tool error (is_error: true), and step through the retry to Completed."
-      opener: "Reach Completed in the simulator, then reset and try the tool-error recovery path too. What signal tells your loop to exit cleanly?"
+      try_it: "Step to Awaiting model response (click Reset first if finished), pick Model returns stop_reason: \"end_turn\", and click Run event. Then click Reset, step to Tool invocation requested, choose Return tool error (is_error: true), retry once with Model adjusts arguments and retries tool_use, and fail a second time to finish with Stop retrying and explain the failure (end_turn) or Hand off to a human with error details."
+      opener: "Reach Completed in the simulator, then reset and try both single and repeated tool errors. How do you know when to stop retrying?"
       starters:
         - "What happens if a loop ignores end_turn?"
         - "How does error recovery end on end_turn?"
@@ -139,8 +139,8 @@ teaching_beats:
         On round one, Claude might write, "I'll check warehouse stock and say DONE when finished," while asking for `query_stock`. A text check spots `"DONE"` and exits before the lookup ever runs.
 
         The common mistake is trusting plain wording to control the loop. Always branch on the API's structured `stop_reason` field (`"tool_use"` versus `"end_turn"`), which never gets mixed up with Claude's sentences.
-      try_it: "Click Reset, step to Awaiting model response, choose Inject anti-pattern: parse prose for \"DONE\", and click Next to watch the loop fail."
-      opener: "Trigger the DONE fault in the simulator and expand Details in the trace timeline. Why did scanning Claude's words break the loop?"
+      try_it: "Click Reset, step to Awaiting model response, choose Stop loop by scanning reply text for \"DONE\", and click Run event. Then click Reset, step to Awaiting model response, pick Model returns stop_reason: \"max_tokens\" mid-tool-call, try Run the partial tool_use request as-is, and click Reset to recover with Raise max_tokens and re-send the turn."
+      opener: "Run Stop loop by scanning reply text for \"DONE\" in the simulator and expand Why in the trace timeline, then try Model returns stop_reason: \"max_tokens\" mid-tool-call too. Why is neither reply text nor a cut-off tool request safe to act on?"
       starters:
         - "Can one reply hold both text and a tool call?"
         - "Would prompting Claude not to say DONE fix this?"
