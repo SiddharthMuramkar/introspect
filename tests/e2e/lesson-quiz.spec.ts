@@ -17,6 +17,43 @@ const TEST_DB_URL =
 const E2E_RELEASE_ID = 'rel-e2e-t63-quiz-v1';
 const E2E_NAMESPACE = 'ns-e2e-t63-quiz-v1';
 
+/** The longest stretch of a content string that renders as plain text (no code or bold markers). */
+function longestPlainRun(markdown: string): string {
+  return markdown
+    .replace(/\s+/g, ' ')
+    .split(/[`*]/)
+    .map((run) => run.trim())
+    .reduce((longest, run) => (run.length > longest.length ? run : longest), '');
+}
+
+/** Reads the published explanations, so that rewording a quiz can't leave this spec checking old text. */
+async function readQuizRationales(quiz: 1 | 2 | 3): Promise<Record<string, string>> {
+  const file = path.join(
+    process.cwd(),
+    `content/assets/domain-1/asset_d1_t1_l1_quiz_${quiz}.yaml`
+  );
+  const asset = parseYaml(await fs.readFile(file, 'utf8')) as {
+    server_only: { per_option_rationales: Record<string, string> };
+  };
+  const rationales = Object.entries(asset.server_only.per_option_rationales).map(
+    ([optionId, text]) => [optionId, longestPlainRun(text)] as const
+  );
+  for (const [optionId, text] of rationales) {
+    if (text.length < 20) throw new Error(`No plain text to look for in ${optionId}`);
+  }
+  return Object.fromEntries(rationales);
+}
+
+async function readQuizPrompt(quiz: 1 | 2 | 3): Promise<string> {
+  const file = path.join(
+    process.cwd(),
+    `content/assets/domain-1/asset_d1_t1_l1_quiz_${quiz}.yaml`
+  );
+  return longestPlainRun(
+    (parseYaml(await fs.readFile(file, 'utf8')) as { prompt_markdown: string }).prompt_markdown
+  );
+}
+
 const Q1_CORRECT = 'opt_v3p9k6w4';
 const Q1_WRONG = 'opt_q7m4n2x8';
 const Q2_CORRECT = 'opt_j4v7b6q3';
@@ -322,7 +359,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await takeQuizBtn.click();
     await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible();
     await expect(page.getByTestId('quiz-progress-indicator')).toContainText('Question 1 of 3');
-    await expect(page.getByTestId('lesson-quiz-panel')).toContainText('stop_reason: "max_tokens"');
+    await expect(page.getByTestId('lesson-quiz-panel')).toContainText(await readQuizPrompt(1));
     expect(
       await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
     ).toBe('quiz-heading');
@@ -347,8 +384,16 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     const combinedPrePick = prePickPayloads.join('\n');
     expect(combinedPrePick).not.toContain('correctOptionId');
     expect(combinedPrePick).not.toContain('perOptionRationales');
-    expect(combinedPrePick).not.toContain("Don't run it or leave it unmatched in the history");
-    expect(combinedPrePick).not.toContain('your harness runs each tool Claude asks for');
+    const q1Rationales = await readQuizRationales(1);
+    const allRationales = [
+      ...Object.values(q1Rationales),
+      ...Object.values(await readQuizRationales(2)),
+      ...Object.values(await readQuizRationales(3)),
+    ];
+    expect(allRationales).toHaveLength(12);
+    for (const rationale of allRationales) {
+      expect(combinedPrePick).not.toContain(rationale);
+    }
 
     // Answer Q1 WRONG -> shows "Not quite.", why, and a link to Step 2
     pickedAnyAnswer = true;
@@ -356,7 +401,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await page.getByTestId('concept-check-submit').click();
     await expect(page.getByTestId('concept-check-feedback')).toContainText('Not quite.');
     await expect(page.getByTestId(`concept-check-option-${Q1_CORRECT}`)).toContainText(
-      "Don't run it or leave it unmatched in the history"
+      q1Rationales[Q1_CORRECT]
     );
     const missedStepLink = page.getByTestId('quiz-missed-step-link');
     await expect(missedStepLink).toBeVisible();
@@ -380,7 +425,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await page.getByTestId('step-menu-item-3').click();
     await page.getByTestId('take-quiz-button').click();
     await expect(page.getByTestId('quiz-progress-indicator')).toContainText('Question 2 of 3');
-    await expect(page.getByTestId('lesson-quiz-panel')).toContainText('two tools in one reply');
+    await expect(page.getByTestId('lesson-quiz-panel')).toContainText(await readQuizPrompt(2));
 
     // Answer Q2 RIGHT
     await page.getByTestId(`concept-check-option-${Q2_CORRECT}`).click();
@@ -391,7 +436,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     // Advance to Q3 and answer RIGHT
     await page.getByTestId('quiz-next-button').click();
     await expect(page.getByTestId('quiz-progress-indicator')).toContainText('Question 3 of 3');
-    await expect(page.getByTestId('lesson-quiz-panel')).toContainText('decide which tools to run');
+    await expect(page.getByTestId('lesson-quiz-panel')).toContainText(await readQuizPrompt(3));
 
     await page.getByTestId(`concept-check-option-${Q3_CORRECT}`).click();
     await page.getByTestId('concept-check-submit').click();
