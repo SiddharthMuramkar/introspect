@@ -182,6 +182,78 @@ async function closeTutorIfMobile(page: Page, isMobile: boolean): Promise<void> 
   }
 }
 
+async function jumpToStep(page: Page, beatIndex: number): Promise<void> {
+  const segment = page.getByTestId(`step-segment-${beatIndex}`);
+  if ((await segment.count()) > 0) {
+    await segment.click();
+    return;
+  }
+  await page.getByTestId('step-indicator').click();
+  await expect(page.getByTestId('step-menu-list')).toBeVisible();
+  await page.getByTestId(`step-menu-item-${beatIndex}`).click();
+}
+
+type VisibleTranscriptItem = {
+  kind: 'divider' | 'opener' | 'user' | 'reply';
+  text: string;
+};
+
+async function readVisibleTranscriptItems(
+  page: Page,
+  isMobile: boolean
+): Promise<VisibleTranscriptItem[]> {
+  const rootSelector = isMobile
+    ? '[data-testid="tutor-sheet"]'
+    : '[data-testid="workspace-tutor-pane"]';
+  return page.evaluate((selector) => {
+    const root = document.querySelector(selector);
+    if (!root) return [];
+    const nodes = root.querySelectorAll(
+      '[data-testid="tutor-step-divider"], [data-testid="message-assistant"], [data-testid="message-user"]'
+    );
+    return Array.from(nodes).map((el) => {
+      const testId = el.getAttribute('data-testid');
+      const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (testId === 'tutor-step-divider') {
+        return { kind: 'divider' as const, text };
+      }
+      if (testId === 'message-user') {
+        return { kind: 'user' as const, text };
+      }
+      const msgKind = el.getAttribute('data-message-kind');
+      return {
+        kind: msgKind === 'opener' ? ('opener' as const) : ('reply' as const),
+        text,
+      };
+    });
+  }, rootSelector);
+}
+
+async function assertLatestOpenerScrolledIntoView(
+  page: Page,
+  isMobile: boolean
+): Promise<void> {
+  const rootSelector = isMobile
+    ? '[data-testid="tutor-sheet"]'
+    : '[data-testid="workspace-tutor-pane"]';
+  await expect
+    .poll(async () =>
+      page.evaluate((selector) => {
+        const root = document.querySelector(selector);
+        const container = root?.querySelector('[data-testid="tutor-scroll-container"]');
+        const openers = root?.querySelectorAll(
+          '[data-testid="message-assistant"][data-message-kind="opener"]'
+        );
+        const latest = openers && openers.length > 0 ? openers[openers.length - 1] : null;
+        if (!container || !latest) return false;
+        const cRect = container.getBoundingClientRect();
+        const mRect = latest.getBoundingClientRect();
+        return mRect.top >= cRect.top - 2 && mRect.bottom <= cRect.bottom + 2;
+      }, rootSelector)
+    )
+    .toBe(true);
+}
+
 test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
   let fixtureCleanup: (() => Promise<void>) | null = null;
 
@@ -1272,5 +1344,409 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         Object.keys(localStorage).filter((k) => k.startsWith('introspect:draft:'))
       )
     ).toEqual([]);
+  });
+
+  test('hides older unanswered repeated Tutor openers on 1 -> 2 -> 3 -> 4 -> 1 across desktop, 390px sheet, reload, and screen-reader announcements while keeping stored messages & Tutor context intact (#97)', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    await authenticateLearner(page, `wos_e2e_t97_dedup_${testInfo.project.name}_${Date.now()}`);
+
+    const adapterStatus = await page.evaluate(async (namespace) => {
+      const res = await fetch('/api/tutor/test-adapter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reset: true,
+          namespace,
+          chunks: [
+            {
+              id: 'agent-sdk/agent-loop#overview#000',
+              chunkText:
+                'An agentic loop sends messages and tool schemas to Claude until stop_reason is end_turn.',
+              headingPath: 'Agent SDK > The Agent Loop',
+              sectionKey: 'agent-sdk/agent-loop#overview',
+              docSlug: 'agent-sdk/agent-loop',
+              docTitle: 'Agent loop',
+              citationUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop#overview',
+              docVersion: '2026-12-23',
+            },
+          ],
+          replies: [
+            {
+              matchUserText: 'What does the harness do?',
+              content:
+                'The harness executes tools Claude asks for and sends each result back into the loop [1].',
+              finishReason: 'stop',
+              delayMs: 25,
+            },
+          ],
+        }),
+      });
+      return res.status;
+    }, E2E_NAMESPACE);
+    expect(adapterStatus).toBe(200);
+
+    let tutorCalls = 0;
+    const countTutorCalls = (req: { url: () => string }) => {
+      if (new URL(req.url()).pathname === '/api/tutor') {
+        tutorCalls += 1;
+      }
+    };
+    page.on('request', countTutorCalls);
+
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+
+    const liveRegion = page.getByTestId('tutor-live-announcement');
+    await expect(liveRegion).toHaveAttribute('role', 'status');
+    await expect(liveRegion).toHaveAttribute('aria-live', 'polite');
+    await expect(liveRegion).toHaveAttribute('aria-atomic', 'true');
+    await expect(liveRegion).toHaveText('');
+
+    // Fresh Step 1 opens with a single opener and zero step dividers
+    await openTutorIfMobile(page, isMobile);
+    const initialItems = await readVisibleTranscriptItems(page, isMobile);
+    expect(initialItems).toHaveLength(1);
+    expect(initialItems[0]).toMatchObject({
+      kind: 'opener',
+      text: expect.stringContaining('Follow the arrows in the diagram'),
+    });
+    await closeTutorIfMobile(page, isMobile);
+
+    // Record every polite screen-reader announcement during 1 -> 2 -> 3 -> 4 -> 1
+    await page.evaluate(() => {
+      const announcements: string[] = [];
+      (window as unknown as { __t97Announcements?: string[] }).__t97Announcements = announcements;
+      const region = document.querySelector('[data-testid="tutor-live-announcement"]');
+      if (!region) return;
+      const observer = new MutationObserver(() => {
+        const text = (region.textContent ?? '').replace(/\u200B/g, '').trim();
+        if (text) announcements.push(text);
+      });
+      observer.observe(region, { childList: true, characterData: true, subtree: true });
+    });
+
+    // Step 1 -> Step 2 -> Step 3 -> Step 4 -> Step 1 without asking anything
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+    await expect(liveRegion).toContainText('The code in this step has a bug');
+
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
+    await expect(liveRegion).toContainText('Say Claude asks for two tools at once');
+
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
+    await expect(liveRegion).toContainText('A loop that stops after 3 rounds');
+
+    await jumpToStep(page, 0);
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(liveRegion).toContainText('Follow the arrows in the diagram');
+    expect(tutorCalls).toBe(0);
+
+    // Only the 4 newly entered openers were announced; hidden older Step 1 copy was never announced
+    const recordedAnnouncements = await page.evaluate(
+      () => (window as unknown as { __t97Announcements?: string[] }).__t97Announcements ?? []
+    );
+    expect(recordedAnnouncements).toHaveLength(4);
+    expect(recordedAnnouncements[0]).toContain('The code in this step has a bug');
+    expect(recordedAnnouncements[1]).toContain('Say Claude asks for two tools at once');
+    expect(recordedAnnouncements[2]).toContain('A loop that stops after 3 rounds');
+    expect(recordedAnnouncements[3]).toContain('Follow the arrows in the diagram');
+
+    // Re-selecting already-active Step 1 does not emit a spurious duplicate announcement
+    await jumpToStep(page, 0);
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __t97Announcements?: string[] }).__t97Announcements?.length ?? 0
+      )
+    ).toBe(4);
+
+    const assertFourDeduplicatedOpeners = async () => {
+      await openTutorIfMobile(page, isMobile);
+      const items = await readVisibleTranscriptItems(page, isMobile);
+      expect(items).toHaveLength(8);
+      expect(items[0]).toMatchObject({
+        kind: 'divider',
+        text: 'Step 2 · One field says what to do next',
+      });
+      expect(items[1]).toMatchObject({
+        kind: 'opener',
+        text: expect.stringContaining('The code in this step has a bug'),
+      });
+      expect(items[2]).toMatchObject({
+        kind: 'divider',
+        text: 'Step 3 · Match every answer to its request',
+      });
+      expect(items[3]).toMatchObject({
+        kind: 'opener',
+        text: expect.stringContaining('Say Claude asks for two tools at once'),
+      });
+      expect(items[4]).toMatchObject({
+        kind: 'divider',
+        text: 'Step 4 · A safety limit is not the finish line',
+      });
+      expect(items[5]).toMatchObject({
+        kind: 'opener',
+        text: expect.stringContaining('A loop that stops after 3 rounds'),
+      });
+      expect(items[6]).toMatchObject({
+        kind: 'divider',
+        text: 'Step 1 · An agent is a loop',
+      });
+      expect(items[7]).toMatchObject({
+        kind: 'opener',
+        text: expect.stringContaining('Follow the arrows in the diagram'),
+      });
+      await assertLatestOpenerScrolledIntoView(page, isMobile);
+    };
+
+    await assertFourDeduplicatedOpeners();
+
+    // Stored messages in the backend session remain untouched (all 5 raw step openers still persisted)
+    const fetchStoredMessages = () =>
+      page.evaluate(async () => {
+        const res = await fetch('/api/lesson/session?lessonId=topic-1-1-lesson-1', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        const data = (await res.json()) as {
+          messages?: Array<{ id: string; role: string }>;
+        };
+        return data.messages ?? [];
+      });
+
+    const storedBeforeReload = await fetchStoredMessages();
+    expect(storedBeforeReload).toHaveLength(5);
+    expect(storedBeforeReload[0].id).toMatch(/^step_opener_beat_1_loop_structure_\d+$/);
+    expect(storedBeforeReload[1].id).toMatch(/^step_opener_beat_2_stop_reason_branching_\d+$/);
+    expect(storedBeforeReload[2].id).toMatch(/^step_opener_beat_3_tool_result_feedback_\d+$/);
+    expect(storedBeforeReload[3].id).toMatch(/^step_opener_beat_4_termination_antipatterns_\d+$/);
+    expect(storedBeforeReload[4].id).toMatch(/^step_opener_beat_1_loop_structure_\d+$/);
+    expect(storedBeforeReload[4].id).not.toBe(storedBeforeReload[0].id);
+
+    // Reload shows the exact same deduplicated chat and stays silent in aria-live
+    await page.reload();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await expect(page.getByTestId('tutor-live-announcement')).toHaveText('');
+    await assertFourDeduplicatedOpeners();
+    expect(await fetchStoredMessages()).toHaveLength(5);
+
+    // Sending a Tutor question after dedup keeps the unchanged /api/tutor payload & all 5 stored openers
+    page.off('request', countTutorCalls);
+    await page.locator('#lesson-tutor-composer').fill('What does the harness do?');
+    const [tutorReq] = await Promise.all([
+      page.waitForRequest(
+        (req) => req.method() === 'POST' && new URL(req.url()).pathname === '/api/tutor'
+      ),
+      page.getByTestId('tutor-send-button').click(),
+    ]);
+    const sentPayload = tutorReq.postDataJSON() as {
+      sessionId?: string;
+      retry?: boolean;
+      messages?: Array<{ role?: string }>;
+    };
+    expect(sentPayload.sessionId).toEqual(expect.any(String));
+    expect(sentPayload.retry).toBe(false);
+    expect(sentPayload.messages).toHaveLength(1);
+    expect(sentPayload.messages?.[0]?.role).toBe('user');
+
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'executes tools Claude asks for',
+      { timeout: 10_000 }
+    );
+    await expect(page.getByTestId('tutor-send-button')).toBeVisible();
+    await expect(page.getByTestId('tutor-live-announcement')).toContainText(
+      'executes tools Claude asks for'
+    );
+
+    // 7 persisted messages (5 openers + 1 user + 1 reply), 6 visible messages (4 openers + 1 user + 1 reply)
+    expect(await fetchStoredMessages()).toHaveLength(7);
+    const afterAskItems = await readVisibleTranscriptItems(page, isMobile);
+    expect(afterAskItems.filter((item) => item.kind === 'opener')).toHaveLength(4);
+    expect(afterAskItems.filter((item) => item.kind === 'user')).toHaveLength(1);
+    expect(afterAskItems.filter((item) => item.kind === 'reply')).toHaveLength(1);
+    await closeTutorIfMobile(page, isMobile);
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test('preserves answered step openers with their step dividers while hiding unanswered duplicates across revisiting and reload on desktop and 390px sheet (#97)', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
+    await authenticateLearner(page, `wos_e2e_t97_answered_${testInfo.project.name}_${Date.now()}`);
+
+    const adapterStatus = await page.evaluate(async (namespace) => {
+      const res = await fetch('/api/tutor/test-adapter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reset: true,
+          namespace,
+          chunks: [
+            {
+              id: 'platform/handling-stop-reasons#values#000',
+              chunkText:
+                'Check stop_reason: tool_use runs tools, end_turn finishes, and max_tokens means the reply was cut off.',
+              headingPath: 'Messages API > Handling stop reasons',
+              sectionKey: 'platform/handling-stop-reasons#values',
+              docSlug: 'platform/handling-stop-reasons',
+              docTitle: 'Handling stop reasons',
+              citationUrl:
+                'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#values',
+              docVersion: '2026-12-23',
+            },
+          ],
+          replies: [
+            {
+              matchUserText: 'What is max_tokens for?',
+              content:
+                '`max_tokens` tells your harness Claude ran out of output space mid-reply, not that the task finished [1].',
+              finishReason: 'stop',
+              delayMs: 25,
+            },
+          ],
+        }),
+      });
+      return res.status;
+    }, E2E_NAMESPACE);
+    expect(adapterStatus).toBe(200);
+
+    // Phase A: 1 (unanswered) -> 2 (learner asks + Tutor replies) -> 3 -> 2
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+
+    await openTutorIfMobile(page, isMobile);
+    await page.locator('#lesson-tutor-composer').fill('What is max_tokens for?');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText(
+      'ran out of output space mid-reply',
+      { timeout: 10_000 }
+    );
+    await expect(page.getByTestId('tutor-send-button')).toBeVisible();
+    await closeTutorIfMobile(page, isMobile);
+
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
+    await page.getByTestId('step-back-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+
+    await openTutorIfMobile(page, isMobile);
+    const phaseAItems = await readVisibleTranscriptItems(page, isMobile);
+    expect(phaseAItems.map((item) => item.kind)).toEqual([
+      'opener', // Step 1 (single visit so far)
+      'divider', // Step 2
+      'opener', // Step 2 (older duplicate, KEPT because learner replied!)
+      'user', // Q1
+      'reply', // R1
+      'divider', // Step 3
+      'opener', // Step 3 (single visit so far)
+      'divider', // Step 2
+      'opener', // Step 2 (newest copy, last!)
+    ]);
+    expect(phaseAItems[1].text).toBe('Step 2 · One field says what to do next');
+    expect(phaseAItems[2].text).toContain('The code in this step has a bug');
+    expect(phaseAItems[3].text).toContain('What is max_tokens for?');
+    expect(phaseAItems[4].text).toContain('ran out of output space mid-reply');
+    expect(phaseAItems[8].text).toContain('The code in this step has a bug');
+    await assertLatestOpenerScrolledIntoView(page, isMobile);
+    await closeTutorIfMobile(page, isMobile);
+
+    // Phase B: Continue -> 4 -> 1 -> 3 (hides unanswered O1_1 & O3_5 while keeping answered O2_2 + its Step 2 divider AND O2_6's Step 2 divider!)
+    await jumpToStep(page, 3);
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
+    await jumpToStep(page, 0);
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
+    await jumpToStep(page, 2);
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
+    await expect(page.getByTestId('tutor-live-announcement')).toContainText(
+      'Say Claude asks for two tools at once'
+    );
+
+    const assertPhaseBTranscript = async () => {
+      await openTutorIfMobile(page, isMobile);
+      const items = await readVisibleTranscriptItems(page, isMobile);
+      expect(items.map((item) => item.kind)).toEqual([
+        'divider', // Step 2 · One field says what to do next (kept even after O1_1 hides!)
+        'opener', // Step 2 (answered older copy)
+        'user', // Q1
+        'reply', // R1
+        'divider', // Step 2 · One field says what to do next (separates O2_6 after R1 even after O3_5 hides!)
+        'opener', // Step 2 (newest copy)
+        'divider', // Step 4
+        'opener', // Step 4
+        'divider', // Step 1
+        'opener', // Step 1
+        'divider', // Step 3
+        'opener', // Step 3 (current step, last!)
+      ]);
+      expect(items[0].text).toBe('Step 2 · One field says what to do next');
+      expect(items[1].text).toContain('The code in this step has a bug');
+      expect(items[2].text).toContain('What is max_tokens for?');
+      expect(items[3].text).toContain('ran out of output space mid-reply');
+      expect(items[4].text).toBe('Step 2 · One field says what to do next');
+      expect(items[5].text).toContain('The code in this step has a bug');
+      expect(items[6].text).toBe('Step 4 · A safety limit is not the finish line');
+      expect(items[7].text).toContain('A loop that stops after 3 rounds');
+      expect(items[8].text).toBe('Step 1 · An agent is a loop');
+      expect(items[9].text).toContain('Follow the arrows in the diagram');
+      expect(items[10].text).toBe('Step 3 · Match every answer to its request');
+      expect(items[11].text).toContain('Say Claude asks for two tools at once');
+      await assertLatestOpenerScrolledIntoView(page, isMobile);
+      return items;
+    };
+
+    const phaseBBeforeReload = await assertPhaseBTranscript();
+
+    // All 9 messages remain persisted in the backend session (O1_1, O2_2, Q1, R1, O3_5, O2_6, O4_7, O1_8, O3_9)
+    const fetchStoredMessages = () =>
+      page.evaluate(async () => {
+        const res = await fetch('/api/lesson/session?lessonId=topic-1-1-lesson-1', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        const data = (await res.json()) as {
+          messages?: Array<{ id: string; role: string }>;
+        };
+        return data.messages ?? [];
+      });
+
+    const storedMessages = await fetchStoredMessages();
+    expect(storedMessages).toHaveLength(9);
+    expect(storedMessages[0].id).toMatch(/^step_opener_beat_1_loop_structure_\d+$/);
+    expect(storedMessages[1].id).toMatch(/^step_opener_beat_2_stop_reason_branching_\d+$/);
+    expect(storedMessages[2].role).toBe('user');
+    expect(storedMessages[3].role).toBe('assistant');
+    expect(storedMessages[3].id).not.toMatch(/^step_opener_/);
+    expect(storedMessages[4].id).toMatch(/^step_opener_beat_3_tool_result_feedback_\d+$/);
+    expect(storedMessages[5].id).toMatch(/^step_opener_beat_2_stop_reason_branching_\d+$/);
+    expect(storedMessages[6].id).toMatch(/^step_opener_beat_4_termination_antipatterns_\d+$/);
+    expect(storedMessages[7].id).toMatch(/^step_opener_beat_1_loop_structure_\d+$/);
+    expect(storedMessages[8].id).toMatch(/^step_opener_beat_3_tool_result_feedback_\d+$/);
+
+    // Phase C: Reload shows the exact same transcript and stays silent in aria-live
+    await page.reload();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
+    await expect(page.getByTestId('tutor-live-announcement')).toHaveText('');
+    const phaseBAfterReload = await assertPhaseBTranscript();
+    expect(phaseBAfterReload).toEqual(phaseBBeforeReload);
+    expect(await fetchStoredMessages()).toHaveLength(9);
+    await closeTutorIfMobile(page, isMobile);
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
   });
 });
