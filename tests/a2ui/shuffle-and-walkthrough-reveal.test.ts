@@ -45,7 +45,7 @@ import {
 } from '@/lib/ai/compaction';
 import {
   GUEST_SESSION_COOKIE_NAME,
-  claimGuestProgressForLearner,
+  transferGuestProgressToLearner,
 } from '@/lib/auth/guest';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
@@ -870,8 +870,10 @@ describe('Issue #105: ConceptCheck & ScenarioWalkthrough server shuffle, option_
         missedCount: 1,
         unansweredCount: 0,
         flaggedCount: 0,
+        elapsedSeconds: 120,
+        isPerfectScore: false,
       },
-      masteryDelta: { previousPct: null, currentPct: 75, deltaPct: null, masteryStatus: 'in_progress' },
+      masteryDelta: { appliesToMastery: true, topic: null, examDomain: null },
       topicBreakdown: [],
       taskStatementBreakdown: [],
       itemChips: [],
@@ -1093,7 +1095,7 @@ describe('Issue #105 Postgres integration: persisted order across reload, 2nd ta
        VALUES ('wos_t105_signed_up', 'signedup-105@example.com', FALSE)
        RETURNING id`
     );
-    const claimRes = await claimGuestProgressForLearner({
+    const claimRes = await transferGuestProgressToLearner({
       guestLearnerId: guestBody.learnerId,
       targetLearnerId: targetLearnerRes.rows[0].id,
     });
