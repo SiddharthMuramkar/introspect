@@ -182,7 +182,7 @@ describe('Widget color rules & diagnostics across all 211 real YAML assets', () 
   });
 
   it('draws a pipeline edge forward and only true loop-backs as back edges when a node has several inputs', () => {
-    const node = (id: string, role: string) => ({ id, label: id, role, detail: '' });
+    const node = <R extends string>(id: string, role: R) => ({ id, label: id, role, detail: '' });
     const nodes = [
       node('ci_trigger', 'user'),
       node('headless_cli', 'agent'),

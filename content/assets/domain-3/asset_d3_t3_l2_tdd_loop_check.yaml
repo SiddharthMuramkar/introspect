@@ -36,7 +36,7 @@ server_only:
   correct_option_ids:
     - opt_c3p7w5k9
   per_option_rationales:
-    opt_v8r4n2m6: "The failures only show that a file is missing. No test has checked a quoted phrase or an excluded term yet, so a test that could never fail for the right reason would go unnoticed."
+    opt_v8r4n2m6: "The failures only show that a file is missing. No test has checked a quoted phrase or an excluded term yet, so a broken test could slip through unnoticed."
     opt_j6x2t8b4: "A common mistake is leaning on mocks before seeing a real failure. A mocked parser can make tests pass while the real parsing is still broken."
     opt_c3p7w5k9: "With an empty function in place, each test runs and fails because the behavior is missing. That shows the test guards that behavior and gives Claude a real target."
     opt_h4q9f3d7: "Tests that come back after the code often repeat the code's own assumptions, and they never show that they would have caught a missing edge case."

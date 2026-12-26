@@ -133,7 +133,7 @@ teaching_beats:
       explain: |
         Engineers stop reading automated comments when a bot cries wolf or argues about spacing. Two guardrails in `REVIEW.md` keep reviews worth reading:
 
-        - **Leave style to CI tools**: skip formatting, whitespace, and import order. Linters and formatters such as ESLint and Prettier already enforce them, faster and with no false alarms.
+        - **Leave style to CI tools**: skip formatting, whitespace, and import order. Keep linters and formatters such as ESLint and Prettier for that; they're faster and rarely raise false alarms.
         - **Require concrete evidence**: ask for the exact `file:line` in the diff and the code that calls it, and have Claude check whether an earlier step already validates the input. Don't accept a guess from a variable name or a self-rated confidence score.
 
         On a warehouse export handler, for example, a useful finding names the exact line where one customer could read another customer's rows.

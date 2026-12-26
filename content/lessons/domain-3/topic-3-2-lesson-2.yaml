@@ -76,7 +76,7 @@ teaching_beats:
       try_it: "Run Check my work on Tab 1 first, inspect every flagged line in CLAUDE.md, then rewrite it with local repo docs imports and clear team verification commands until Tab 1 has zero errors or warnings."
       opener: "Run Check my work on `CLAUDE.md` first. Before editing, which flagged lines block loading and which ones confuse Claude during a run?"
       starters:
-        - "Do @imports shrink startup context?"
+        - "Can an @import point outside the repo?"
         - "Why move SQL notes out of CLAUDE.md?"
         - "How do I keep a personal note out of git?"
 
@@ -130,7 +130,7 @@ teaching_beats:
       try_it: "Open .claude/settings.json and click Check my work first, then tighten permissions across allow, ask, and deny and fix the hook event and command until all three tabs pass cleanly."
       opener: "Open `.claude/settings.json` and run Check my work. Which permission entries look too wide, and what two defects stop the current hook from firing before edits?"
       starters:
-        - "Which hook event fires before Edit and Write?"
+        - "How can I test a hook script on its own?"
         - "Why does the space before * matter in Bash rules?"
         - "How does the hook script tell Claude Code to block?"
 

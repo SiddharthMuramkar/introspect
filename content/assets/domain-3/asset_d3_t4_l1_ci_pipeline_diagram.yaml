@@ -2,7 +2,7 @@ asset_id: asset_d3_t4_l1_ci_pipeline_diagram
 lesson_id: topic-3-4-lesson-1
 widget_kind: scenario_walkthrough
 title: "Walkthrough: Hardening Harborline Docs CI Checks"
-subtitle: "Make three pipeline decisions for unattended execution, structured gating, and spend bounds"
+subtitle: "Make three decisions about CI jobs that run with nobody watching"
 task_statement_ids:
   - "3.6"
 source_refs:
@@ -94,7 +94,7 @@ stages:
         next_stage_id: stage_3_turn_budget_bounds
 
   - stage_id: stage_3_turn_budget_bounds
-    title: "Decision 3: Bound Both Loops and Spend"
+    title: "Decision 3: Prevent Last Week's Two Bad Runs"
     context_note: "Per-run spending target: $3. The runner stops any job after 30 minutes."
     prompt_markdown: >
       Harborline Docs runs its PR review in GitHub Actions without execution caps yet. Last week,

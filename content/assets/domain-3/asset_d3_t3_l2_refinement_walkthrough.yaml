@@ -109,7 +109,7 @@ stages:
       - choice_id: choice_commit_checkpoint_then_wire
         label: "Commit the passing parser in git, describe the validator and importer bugs in one detailed message, then change the report labels"
         consequence_markdown: >
-          Your git checkpoint protects the verified parser, describing the two linked bugs in
+          Your git commit protects the verified parser, describing the two linked bugs in
           one message lets Claude align types and integration tests coherently, and
           handling the separate billing report afterward keeps every diff small and reviewable.
         tradeoff_note: "Protects passing work in git, fixes linked bugs in one message, and keeps the separate edit apart."
@@ -127,9 +127,9 @@ stages:
       - choice_id: choice_bundle_unrelated_refactor
         label: "Leave the parser uncommitted for now, and describe the validator, the importer, and the report labels together in a single prompt"
         consequence_markdown: >
-          A common mistake is bundling an independent cleanup into an uncheckpointed diff. A
+          A common mistake is bundling an independent cleanup into an uncommitted diff. A
           regression in the weekly billing report breaks the suite, forcing you to untangle three
-          separate concerns without a clean git checkpoint protecting the verified parser.
-        tradeoff_note: "Skipping checkpoints and mixing independent changes makes regressions hard to isolate."
+          separate concerns without a clean git commit protecting the verified parser.
+        tradeoff_note: "Skipping commits and mixing independent changes makes regressions hard to isolate."
         risk_level: high
         next_stage_id: null

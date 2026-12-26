@@ -28,7 +28,7 @@ options:
   - option_id: opt_p6v3x9r2
     label: "Describe both migration bugs and the health-check typo in one combined prompt so Claude fixes the three in a single diff"
   - option_id: opt_r3w7n5b8
-    label: "Describe both linked migration bugs in one detailed message, checkpoint the green run, then fix the health-check typo next"
+    label: "Describe both linked migration bugs in one detailed message, commit the passing run, then fix the health-check typo next"
   - option_id: opt_k8m4t2c7
     label: "Fix the row normalizer first and commit it, fix the upsert query in a second turn, and fix the health-check typo in a third"
   - option_id: opt_f9j2h6q4
@@ -37,13 +37,13 @@ server_only:
   correct_option_ids:
     - opt_r3w7n5b8
   per_option_rationales:
-    opt_p6v3x9r2: "A common mistake is bundling an unrelated health-check edit into a migration diff without checkpointing, which makes regressions harder to isolate or revert."
-    opt_r3w7n5b8: "One detailed message aligns the shared null-default contract across both migration pieces, while checkpointing and fixing the separate typo next keeps diffs clean."
+    opt_p6v3x9r2: "A common mistake is bundling an unrelated health-check edit into a migration diff without a commit in between, which makes regressions harder to isolate or revert."
+    opt_r3w7n5b8: "One detailed message aligns the shared null-default contract across both migration pieces, while committing and then fixing the separate typo next keeps diffs clean."
     opt_k8m4t2c7: "Splitting two linked migration bugs across separate turns forces Claude to guess half the shared contract and often triggers rework on the next turn."
     opt_f9j2h6q4: "Pairing the unrelated health-check typo with half of a coupled migration contract mixes independent concerns while still splitting the linked null-handling bug."
   explanation_summary: >
     Provide linked, interacting bugs together in one detailed message so Claude coordinates the
-    shared contract cleanly, checkpoint the green run in git, and fix independent issues
+    shared contract cleanly, commit the passing run in git, and fix independent issues
     sequentially in separate turns.
   grading_source_refs:
     - ref_type: section_key

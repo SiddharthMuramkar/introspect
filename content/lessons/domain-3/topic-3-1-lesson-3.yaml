@@ -66,8 +66,8 @@ teaching_beats:
         Rules in `CLAUDE.md` are suggestions Claude reads and tries to follow, so it can still bend one while debugging a hard problem. Rules in `settings.json` and **command hooks**—shell scripts Claude Code runs at fixed moments—are enforced in code every time, such as right before a tool executes.
 
         Suppose a checkout repo stores live payment credentials in `.env` and forbids `rm -rf`. Uppercase warnings in `CLAUDE.md` never create a hard stop. Put non-negotiable bans in `permissions.deny` or a command hook, and keep live credentials out of committed `.claude/settings.json` so secrets stay out of shared git files.
-      try_it: "Scan .claude/settings.json below to spot every risky line, then remove the unsafe entry under env and click Check my work to confirm the secret error clears (you will fix the permission rules in Step 3)."
-      opener: "Before clicking Check my work, scan `.claude/settings.json`. Which lines look unsafe to commit for a shared repo, and what should you remove from `env` right now?"
+      try_it: "QuarryDB commits the .claude/settings.json below to git. Find the entry that shouldn't reach everyone who clones the repo, remove it, and click Check my work. Leave the other flagged lines for Step 3."
+      opener: "Suppose a contractor clones the QuarryDB repo tomorrow. What in `.claude/settings.json` would you not want them to have, and where should it live instead?"
       starters:
         - "When is CLAUDE.md still the right home?"
         - "What happens if a setting appears in two files?"
@@ -98,7 +98,7 @@ teaching_beats:
 
         When two levels set the same single-value key—such as an order-team repo's default `model`—the higher level wins, while list fields like `permissions.allow` merge across levels. Because user settings sit at level 5, personal defaults stay below team and organization rules.
       try_it: "Trace all four settings sources in the retention-policy scenario below to predict which cleanupPeriodDays value Claude Code applies."
-      opener: "When two settings levels configure the same workspace, how does a single-value key behave differently from a list like `permissions.allow`?"
+      opener: "Rank the four sources in the scenario before you read the options. Which one has the final say, and does this key hold a single value or a list?"
       starters:
         - "What belongs in settings.local.json?"
         - "How does --settings work for one run?"
@@ -123,9 +123,9 @@ teaching_beats:
 
         Keep `allow` narrow (such as `Bash(npm test *)`—the space before `*` prevents matching `npm test-all`), put interactive steps in `ask`, and block risky commands in `deny` (omitting the space on `Bash(git push --force*)` blocks `--force-with-lease` too). Remove wildcard `Bash(*)` and `defaultMode: "bypassPermissions"`—current Claude Code ignores `bypassPermissions` in project settings (older versions applied it anywhere), and bypass mode belongs only in disposable containers.
       try_it: "Repair QuarryDB's .claude/settings.json below (QuarryDB uses pnpm) so it allows safe read, test, and lint commands, prompts before commits, blocks destructive commands and secrets, and keeps credentials out of git. Click Check my work until zero errors and warnings remain."
-      opener: "Repair QuarryDB's `.claude/settings.json` until every error and warning clears. As you tighten `permissions.allow`, why does keeping a space before `*` in a Bash pattern matter?"
+      opener: "Read QuarryDB's permission lists as if you were Claude Code. Which entries would run a risky command without asking anyone, and which two entries disagree?"
       starters:
-        - "Why keep a space before * in Bash rules?"
+        - "How can I test a permission rule before relying on it?"
         - "Where can bypassPermissions actually take effect?"
         - "Can a local file override a repo's ask rule?"
 
@@ -162,7 +162,7 @@ teaching_beats:
         - **`0`**: no objection (normal checks run), unless `stdout` returns JSON `hookSpecificOutput.permissionDecision: "deny"`.
         - **Other non-zero (`1`)**: non-blocking error; normal checks continue.
       try_it: "Predict how Claude Code handles both the certificate rule and the Terraform guard hook in the release scenario below, then click Check answer."
-      opener: "Look at the five-line hook script in this step. Why does printing the reason to `stderr` (`>&2`) matter when the script exits with code `2`?"
+      opener: "In the release scenario below, one guard is a permission rule and the other is a script. What has to happen for each one to actually stop Claude?"
       starters:
         - "When should I use JSON output instead of exit 2?"
         - "What does a hook matcher like Edit|Write do?"

@@ -20,14 +20,14 @@ source_refs:
 tutor_notes: >
   Verifies that while linked bugs sharing a broken contract belong in one detailed message,
   a new multi-part feature should be built in small, independently tested slices with a clean
-  git checkpoint after each green slice.
+  git commit after each green slice.
 prompt_markdown: >
   Your team is adding an audit-log export made of three new layers: a date-range query helper, a
   JSONL archive builder, and an admin download endpoint. None of the layers exist yet. How should
   you sequence this work in Claude Code?
 options:
   - option_id: opt_n8zsvsfk
-    label: "Build and test the query helper and commit it first, then build and checkpoint the JSONL builder, and add the admin download endpoint last"
+    label: "Build and test the query helper and commit it first, then build and commit the JSONL builder, and add the admin download endpoint last"
   - option_id: opt_zdphb6y4
     label: "Describe the query helper, JSONL builder, and download endpoint in one detailed prompt so Claude builds and tests the three layers together"
   - option_id: opt_ygsmpxrk
@@ -44,7 +44,7 @@ server_only:
       or roll back.
     opt_zdphb6y4: >
       One combined message fits linked bugs sharing a broken contract; dumping three new feature
-      layers into one uncheckpointed pass creates a large diff where regressions are hard to isolate.
+      layers into one uncommitted pass creates a large diff where regressions are hard to isolate.
     opt_ygsmpxrk: >
       Deferring tests until the end lets subtle bugs in the query helper or archive format compound
       across downstream layers before anything fails.
@@ -53,7 +53,7 @@ server_only:
       contract verification and often forces endpoint rewrites once the real shapes land.
   explanation_summary: >
     Fix linked bugs together in one detailed message, but build a new multi-part feature in small,
-    checked slices—testing and checkpointing each layer in git before moving on to the next.
+    checked slices—testing each layer and committing it in git before moving on to the next.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"

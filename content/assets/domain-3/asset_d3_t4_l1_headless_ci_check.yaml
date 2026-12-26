@@ -38,7 +38,7 @@ server_only:
   correct_option_ids:
     - opt_4m6mghkv
   per_option_rationales:
-    opt_d4t29pzb: "`--allowedTools` approves `Edit` in advance, so only a prompt line stands between Claude and your files. A prompt guides Claude; it doesn't block a tool."
+    opt_d4t29pzb: "`--allowedTools` approves `Edit` in advance, so only a prompt line stands between Claude and your files. A prompt guides Claude; it doesn't block a tool. Grants such as `Edit`, `Write` or `Bash(*)` don't belong in a read-only job."
     opt_8sqjpyd7: "`--disallowedTools \"Bash\"` blocks every shell command, including `git show`, whatever the allow rules say. The check can't do its job."
     opt_4m6mghkv: "The job can read files and run `git show`, both caps are set, and any other tool call that needs approval is denied because the run uses `-p`. Edits stay out without a separate block."
     opt_txcszgkn: "`CLAUDE.local.md` is one developer's private notes file. It is kept out of git, so the CI runner never gets it, and it can't trigger a run or set limits. Caps belong on the command line."
