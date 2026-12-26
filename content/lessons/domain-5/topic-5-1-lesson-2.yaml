@@ -71,7 +71,7 @@ teaching_beats:
     exam_traps:
       - "Waiting until the API rejects the request for exceeding maximum context length"
       - "Using a bare FIFO sliding window alone on long tasks, silently erasing turn-one rules"
-    check_goal: "Learner triggers budget overflow in the compaction lab and predicts why a bare sliding window loses early rules compared with proactive compaction."
+    check_goal: "Learner works out what a four-turn window still holds on turn 8 of the kitchen chat, and says when compacting would have kept the budget and the wheelchair space."
     asset_ids:
       - asset_d5_t1_l2_window_check
     learner:
@@ -102,7 +102,7 @@ teaching_beats:
     exam_traps:
       - "Compacting older turns into vague narrative prose that rounds amounts or paraphrases IDs"
       - "Dropping unresolved edge-case constraints or open questions across repeated compactions"
-    check_goal: "Learner runs the short free-form prose branch in the lab, compares Before compaction against After compaction, observes Exact numbers preserved flip to false, and explains how pinned case facts prevent drift."
+    check_goal: "Learner compares four summaries of the repair chat with the original turns, spots the rounded limit, the merged decision and the question turned into a fact, and explains how a case facts block prevents this."
     asset_ids:
       - asset_d5_t1_l2_summary_check
     learner:
@@ -168,7 +168,7 @@ teaching_beats:
       explain: |
         In a large codebase, file reads and dead-end searches fill the window until Claude mixes up details.
 
-        Send noisy searches to a **subagent**, a helper with its own window, and ask for a short, checked list. Keep confirmed paths, rules and next steps in a **scratchpad**, a notes file such as `NOTES.md`. Subagents can't see your chat, so before the next phase, sum up those findings in their briefs.
+        Send noisy searches to a **subagent**, a helper with its own window, and ask for a short, checked list. Keep confirmed paths, rules and next steps in a **scratchpad**, a notes file such as `NOTES.md`. Subagents normally start without your chat, so before the next phase, sum up findings in their briefs.
 
         In Claude Code, `/compact` swaps the chat for a summary and you carry on. `/clear` starts an empty chat (`/resume` reopens the old one), so save your notes first. Clear when the next job doesn't need the old searching.
 

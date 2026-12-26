@@ -19,7 +19,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Tool search is already on, so the list isn't the problem. The search looks at names,
-  descriptions and inputs, and none of those share a word with what staff ask for.
+  descriptions and inputs, and none of those share a word with what the tenant wrote.
 prompt_markdown: >-
   An office building's assistant has 160 tools, with tool search turned on. A tenant writes,
   "The heating is broken." Claude searches for "heating" and finds nothing. The right tool

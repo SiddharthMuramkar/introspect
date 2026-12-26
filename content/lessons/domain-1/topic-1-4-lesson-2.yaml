@@ -186,7 +186,7 @@ teaching_beats:
 
         Before repeating a request that may have gone through, look it up in the outside system, or resend it with its saved key.
 
-        With several agents, each saves its progress to a known file. After a crash, the coordinator loads the **manifest** (a list of those files) and adds each agent's progress to its prompt.
+        With several agents, each saves its progress to a known file. After a crash, the coordinator loads the **manifest** (a list of those files) and puts each agent's progress in that agent's prompt.
       try_it: "Read the payroll case below, choose what the program should do first when it comes back, and click Check answer. Then suppose three agents had shared the 30 enrollments, and tell the Tutor what the coordinator should load first and what each agent's new prompt needs."
       opener: "In the payroll case, draw a line under the last thing you know for certain. What could have happened below that line?"
       starters:

@@ -69,7 +69,7 @@ teaching_beats:
 
         Use **role-scoped tool sets**: give each agent the tools its job needs (typically four or five), and delegate other roles' work to specialized subagents. A hotel-booking agent gets reservation tools, not payroll tools.
 
-        If a specialist often needs one narrow action from another role, like a drafting agent calling `verify_fact`, grant just that tool, not the whole catalog.
+        If a specialist often needs one narrow action from another role, like a drafting agent calling `verify_fact`, grant just that tool.
 
         Narrow what a tool accepts, too. `fetch_url` opens any web page. If the agent only reads hotel policies, give it `load_hotel_policy`, whose code rejects any other link.
       try_it: "In the garden-design app below, decide which tools Planting Planner should hold and which work it should pass on, then click Check answer. Then describe to the Tutor a narrower tool for an agent that has `run_sql` but only ever looks up one tenant's balance."

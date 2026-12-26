@@ -74,10 +74,10 @@ stages:
       - choice_id: expand_validation_overall
         label: "Label 1,000 more subcontracts picked at random, and automate payment dates if the field's score stays above 95%"
         consequence_markdown: >
-          A larger sample makes the 96% more certain, but it is still one number. About 880
-          of the new subcontracts follow standard templates, so weak results on custom
-          packages stay hidden in the average.
-        tradeoff_note: "More data can't show a weak format while the results stay combined in one average."
+          About 120 of the 1,000 are custom packages, so the average drops to about 92%. You
+          now know that something is wrong, but not where. Standard templates that are ready
+          to skip review have to wait.
+        tradeoff_note: "One average can show that there is a problem, but not which format causes it."
         risk_level: medium
         next_stage_id: stage_stratified_queue
       - choice_id: certify_from_aggregate_score

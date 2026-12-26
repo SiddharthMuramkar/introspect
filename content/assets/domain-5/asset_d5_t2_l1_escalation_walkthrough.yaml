@@ -117,10 +117,10 @@ stages:
     context_note: "The surgeon reads messages between operations."
     choices:
       - choice_id: emit_structured_packet
-        label: "Send a brief: `appt-318` still booked, Thursday's blood test canceled, the 48-hour rule, options to cancel, move or keep it"
+        label: "Send a brief: Dana wants to cancel `appt-318`, Thursday's blood test already canceled, the 48-hour rule, options to cancel, move or keep it"
         consequence_markdown: >
-          The surgeon sees the booking, the rule, what has been done and what she can
-          decide. She knows that the dog has no blood test at the moment, so keeping Friday
+          The surgeon sees the booking, what Dana wants, the rule, what has been done and
+          what she can decide. She knows that the dog has no blood test at the moment, so keeping Friday
           means booking a new one. She answers between two operations.
         tradeoff_note: "A structured handoff lets the reviewer decide without looking anything up."
         risk_level: low
