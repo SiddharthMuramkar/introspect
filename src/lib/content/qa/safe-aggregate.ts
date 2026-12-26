@@ -97,6 +97,7 @@ export interface SafeAggregateReleaseGatesReport {
   blockerCountsByCategory: Record<string, number>;
   warningCountsByCode: Record<string, number>;
   warningCountsByCategory: Record<string, number>;
+  guessingCheck?: SafeAggregateGuessingCheckReport;
 }
 
 function countByCode(findings: ReadonlyArray<QaFinding>): Record<string, number> {
@@ -372,6 +373,9 @@ export function toSafeAggregateReleaseGatesReport(
     blockerCountsByCategory: countByCategory(report.blockers),
     warningCountsByCode: countByCode(report.warnings),
     warningCountsByCategory: countByCategory(report.warnings),
+    ...(report.guessingCheck
+      ? { guessingCheck: toSafeAggregateGuessingCheckReport(report.guessingCheck) }
+      : {}),
   };
 
   assertNoSecretFields(safe, 'toSafeAggregateReleaseGatesReport');

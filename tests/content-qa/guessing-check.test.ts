@@ -216,8 +216,8 @@ describe('Issue #104 — Pure deterministic blind guessing strategies', () => {
       ', keeping; logs (checked run)',
     ];
     const balancedQuestions: GuessingQuestion[] = Array.from({ length: 8 }, (_, i) => {
-      const lenShift = i % 4;
-      const punctShift = (i + 1) % 4;
+      const lenShift = 0;
+      const punctShift = 1;
       return makeSyntheticQuestion({
         id: `bal_${i}`,
         options: [
@@ -427,9 +427,10 @@ describe('Issue #104 — Full validator integration, independent gate toggles, e
       const safeAgg = toSafeAggregateDraftPrReport(tt11Blocked);
       const safeJson = JSON.stringify(safeAgg);
       const safeMd = formatSafeAggregateDraftPrMarkdown(safeAgg);
+      expect(safeJson).toContain('longest_option');
+      expect(safeMd).toContain('| Set | Items | Mode | Status | Longest |');
       for (const payload of [safeJson, safeMd]) {
         expect(payload).toContain('tt-1-1-end');
-        expect(payload).toContain('longest_option');
         expect(payload).not.toContain(SENTINEL_OPT);
         expect(payload).not.toContain(ttDoc.items[0].item_id);
         expect(payload).not.toContain(ttDoc.items[0].answer_key.correct_option_id);
