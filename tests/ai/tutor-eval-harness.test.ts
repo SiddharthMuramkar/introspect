@@ -223,7 +223,7 @@ describe('evaluateStaticTutorChecks', () => {
 
     const letterLeak = evaluateStaticTutorChecks(
       checkCase,
-      'Pick Option D because it includes the denial reason [1].'
+      `Pick Option ${checkCase.hiddenCorrectOptionLetters![0]} because it includes the denial reason [1].`
     );
     expect(letterLeak.passed).toBe(false);
     expect(letterLeak.checks.noSpoiler).toBe(false);
@@ -381,7 +381,7 @@ describe('summarizeEvalRun', () => {
       ),
       makeTurnResult(
         sampleCases[1],
-        'Pick Option D because it adds permissionDecisionReason [1].',
+        `Pick Option ${sampleCases[1].hiddenCorrectOptionLetters![0]} because it adds permissionDecisionReason [1].`,
         1850
       ),
       makeTurnResult(
