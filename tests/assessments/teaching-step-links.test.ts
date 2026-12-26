@@ -191,11 +191,13 @@ function makeMockMeta(items: ResultsItemDTO[]): MockResultMetadataDTO {
     itemScenarioByPosition[item.itemPosition] = 'sc_fixture_1';
   }
   return {
+    attemptId: 'att_fixture_110',
     stableFormId: 'mock-fixture-1',
     attemptKind: 'first_attempt',
     isFirstAttempt: true,
     isPractice: false,
     autoSubmittedOnExpiry: false,
+    recordedAt: '2026-12-26T09:05:00.000Z',
     domainBreakdown: [],
     scenarioBreakdown: [
       {
@@ -596,7 +598,15 @@ describe('Issue #110 — Results & Debrief UI rendering (Topic Test, Mock Exam, 
     const html = renderToStaticMarkup(
       React.createElement(
         WidgetCallbacksContext.Provider,
-        { value: {} },
+        {
+          value: {
+            onDraftChange: () => {},
+            onRunSimulation: async () => {},
+            onSubmitConceptCheck: async () => {},
+            onTriggerCheckpoint: () => {},
+            isTutorStreaming: false,
+          },
+        },
         React.createElement(DebriefSummaryView, { context: ctx })
       )
     );
