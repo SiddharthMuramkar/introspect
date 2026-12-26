@@ -726,7 +726,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'enforce_pretooluse_deny',
-            label: 'Block process_refund over $500 in PreToolUse',
+            label: 'PreToolUse denies process_refund ($640 > $500)',
             kind: 'branch',
             description: 'Return PreToolUse permissionDecision: "deny" on over-cap refund.',
             toState: 'refund_denied',
@@ -744,7 +744,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'enforce_pretooluse_deny',
-            label: 'Block process_refund over $500 in PreToolUse',
+            label: 'PreToolUse denies process_refund ($640 > $500)',
             kind: 'normal',
             description: 'Return hookSpecificOutput with permissionDecision: "deny".',
             toState: 'refund_denied',

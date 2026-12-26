@@ -2,6 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  basicCatalog,
+  Catalog,
+  ComponentContext,
+  MessageProcessor,
+  type ComponentApi,
+  type ProcessableMessage,
+} from '@a2ui/web_core/v1_0';
 import { describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import {
@@ -12,7 +20,8 @@ import {
   executeDeclarativeSimulationStep,
 } from '@/lib/a2ui/simulations';
 import { compileSimulationLabSurface } from '@/lib/a2ui/server-compiler';
-import { renderA2uiSurface } from '@/components/a2ui/ccaf-catalog-react';
+import { getCcafReactCatalog, WidgetCallbacksContext } from '@/components/a2ui/ccaf-catalog-react';
+import { SimulationLabView } from '@/components/a2ui/widgets/SimulationLab';
 import { OUTCOME_META } from '@/components/a2ui/widgets/shared';
 import type { SimulationArchetype, SimulationMachineState } from '@/lib/contracts';
 
@@ -22,19 +31,35 @@ const NOW_ISO = '2026-12-26T09:20:00.000Z';
 function renderSimSurfaceHtml(createSurfaceMessage: Record<string, unknown>): string {
   const cs = createSurfaceMessage.createSurface as Record<string, unknown>;
   const surfaceId = String(cs.surfaceId);
-  const el = renderA2uiSurface({
-    surfaceId,
-    createSurfaceMessage,
-    callbacks: {
-      onDraftChange: () => {},
-      onRunSimulation: () => {},
-      onStepSimulation: () => {},
-      onSubmitConceptCheck: () => {},
-      onTriggerCheckpoint: () => {},
-      isTutorStreaming: false,
-    },
-  });
-  return renderToStaticMarkup(React.createElement(React.Fragment, null, el));
+  const processor = new MessageProcessor<ComponentApi>(
+    [basicCatalog as unknown as Catalog<ComponentApi>, getCcafReactCatalog()],
+    () => {},
+    { version: '1.0', reportErrorsOnly: true }
+  );
+  try {
+    processor.processMessages([createSurfaceMessage as unknown as ProcessableMessage]);
+    const model = processor.getSurface(surfaceId);
+    expect(model, `Surface ${surfaceId} failed to load into MessageProcessor`).toBeDefined();
+    const ctx = new ComponentContext(model!, 'root');
+    return renderToStaticMarkup(
+      React.createElement(
+        WidgetCallbacksContext.Provider,
+        {
+          value: {
+            onDraftChange: () => {},
+            onRunSimulation: () => {},
+            onStepSimulation: () => {},
+            onSubmitConceptCheck: () => {},
+            onTriggerCheckpoint: () => {},
+            isTutorStreaming: false,
+          },
+        },
+        React.createElement(SimulationLabView, { context: ctx })
+      )
+    );
+  } finally {
+    processor.dispose();
+  }
 }
 
 function stepMachine(
