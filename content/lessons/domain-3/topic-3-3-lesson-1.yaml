@@ -6,7 +6,7 @@ slug: topic-3-3-lesson-1-plan-mode-vs-direct
 display_order: 1
 is_lab: false
 learning_goal: >
-  Decide reliably when to enter read-only Plan Mode (and delegate verbose discovery to the
+  Decide reliably when to enter Plan Mode (and delegate verbose discovery to the
   built-in Explore subagent) for multi-file exploration, risk analysis, and architectural
   alignment versus executing directly on narrow, well-specified code changes.
 summary: >
@@ -47,18 +47,19 @@ quiz_asset_ids:
 
 teaching_beats:
   - beat_id: beat_1_plan_mode_readonly_boundary
-    title: "Read-Only Exploration Boundary in Plan Mode"
+    title: "Plan-Before-Edit Boundary in Plan Mode"
     target_concept: >
-      Plan Mode restricts Claude Code to read-only codebase inspection (Read, Grep, Glob, and
-      read-only checks) while synthesizing a concrete step-by-step design, ensuring zero accidental
-      file mutations before the engineer approves the approach.
+      Plan Mode tells Claude Code to explore the codebase (reading files and running
+      exploratory checks) and propose a concrete step-by-step plan before starting
+      implementation, blocking edits through Claude's file tools until you approve the edit
+      or plan (note that shell commands run during planning can still modify files).
     exam_traps:
       - "Assuming Plan Mode merely asks Claude to write a summary while still permitting background Edit and Write calls"
     check_goal: "Learner explains why Plan Mode eliminates partial broken edits during exploratory analysis."
     asset_ids:
       - asset_d3_t3_l1_plan_mode_walkthrough
     learner:
-      title: "Explore read-only before changing files"
+      title: "Explore and plan before changing files"
       explain: |
         When you switch to **Plan Mode**—by pressing `Shift+Tab` in a session until the status bar shows plan mode on, or starting with `claude --permission-mode plan`—Claude can search and read your repository and propose a step-by-step plan, without editing your code before you approve it.
 
@@ -78,8 +79,9 @@ teaching_beats:
       Enter Plan Mode when modifying unfamiliar subsystems, coordinating edits across multiple
       packages or shared interfaces, evaluating competing architectural tradeoffs, or resolving
       ambiguous requirements whose blast radius is unclear. For verbose multi-file discovery,
-      delegate searches to Claude Code's built-in read-only Explore subagent so raw file dumps
-      stay isolated and only concise summaries return to the main conversation context.
+      delegate searches to Claude Code's built-in Explore subagent (which excludes Edit, Write,
+      and NotebookEdit while still allowing Bash and MCP tools) so raw file dumps stay isolated
+      and only concise summaries return to the main conversation context.
     exam_traps:
       - "Jumping straight into direct execution on a cross-service contract refactor before mapping all callers and tests"
     check_goal: "Learner selects Plan Mode for ambiguous cross-cutting changes in the walkthrough."
@@ -94,7 +96,7 @@ teaching_beats:
         - Exploring an unfamiliar subsystem before editing
         - Weighing competing designs or resolving fuzzy requirements
 
-        For broad discovery, Claude can delegate noisy file searches to the built-in **Explore** subagent—a read-only worker that isolates raw search output and returns a short summary to protect your main context. For example, migrating an authentication layer shared by six booking services affects callers, headers, and tests across repos. A common mistake is editing straight away before locating every caller, leaving broken contracts to untangle afterward.
+        For broad discovery, Claude can delegate noisy searches to the built-in **Explore** subagent—a fast discovery worker (excluding `Edit`, `Write`, and `NotebookEdit`, while still allowing `Bash` and MCP tools) that isolates raw output and returns a short summary to protect your main context. For example, migrating an auth layer shared by six booking services affects callers, headers, and tests across repos. Editing straight away before locating every caller leaves broken contracts to untangle afterward.
       try_it: "Read the four queued tasks (A–D) below, pick the one that most strongly needs Plan Mode, and click Check answer."
       opener: "Compare tasks A, B, C, and D in this step. Which single task has hidden callers and design trade-offs that need mapping first?"
       starters:

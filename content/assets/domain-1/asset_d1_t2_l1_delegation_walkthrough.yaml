@@ -67,7 +67,7 @@ stages:
           `rollback_deploy` and `mutate_db_schema` out of reach with zero risk of accidental
           production mutation or recursive spawning—while concise cited returns preserve
           coordinator budget.
-        tradeoff_note: "Best-practice CCA-F design for safe, scalable multi-agent orchestration."
+        tradeoff_note: "Best-practice CCAR-F design for safe, scalable multi-agent orchestration."
         risk_level: low
         next_stage_id: null
       - choice_id: choice_shared_all_tools

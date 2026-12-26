@@ -10,9 +10,10 @@ learning_goal: >
   stop_reason values (tool_use, end_turn, max_tokens), preserves full assistant and
   tool_result history, and avoids brittle text-parsing termination traps.
 summary: >
-  Covers the canonical Messages API / Agent SDK tool-execution loop: evaluating stop_reason,
-  executing requested tools, appending tool_result blocks keyed by tool_use_id, and
-  handling max_tokens truncation and safety circuit breakers cleanly.
+  Covers the canonical Messages API (Client SDK) tool-execution loop—the same underlying
+  cycle automated by the Agent SDK: evaluating stop_reason, executing requested tools,
+  appending tool_result blocks keyed by tool_use_id, and handling max_tokens truncation and
+  safety circuit breakers cleanly.
 task_statement_ids:
   - "1.1"
 v1_2_flags: []

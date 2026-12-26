@@ -116,7 +116,7 @@ teaching_beats:
     learner:
       title: "Test schema faults and wrong math"
       explain: |
-        Even with a fixed schema, Helios Freight manifest `mfst_7419` can fail in two distinct ways. A **schema fault**—such as a missing required field or invalid choice—triggers one bounded self-repair attempt with the validator's exact error message. If that retry also fails, the system emits a safe fallback without touching saved records.
+        Even with a fixed schema, a non-strict extraction call for Helios Freight manifest `mfst_7419` can fail in two distinct ways. A **schema fault**—such as a missing required field or invalid choice when strict enforcement (`strict: true` / `output_config.format`) is off or interrupted—triggers one bounded self-repair attempt with the validator's exact error message. If that retry also fails, the system emits a safe fallback without touching saved records.
 
         A **meaning fault** is sneakier: the JSON passes every schema rule, yet the line items sum to `$17,950` while `declared_total_usd` is `$18,450`.
 

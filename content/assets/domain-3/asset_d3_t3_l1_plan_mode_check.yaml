@@ -38,8 +38,8 @@ server_only:
   per_option_rationales:
     opt_dmzd6f7x: >
       Migrating an unfamiliar shared billing webhook pipeline across five services carries
-      architectural ambiguity and cross-service blast radius; starting in read-only Plan Mode maps
-      callers and validates the design before mutating any files.
+      architectural ambiguity and cross-service blast radius; starting in Plan Mode maps
+      callers and validates the design before approving code edits.
     opt_sxdr7tsx: >
       A confirmed one-line currency-rounding typo in a single utility file is well-specified and
       localized, making direct execution faster without sacrificing safety.

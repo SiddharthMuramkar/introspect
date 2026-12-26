@@ -7,12 +7,13 @@ display_order: 2
 is_lab: false
 learning_goal: >
   Configure programmatic AgentDefinition subagent contracts, pass explicit curated context
-  across isolated subagent windows, enable Task tool dispatch, and execute independent
+  across isolated subagent windows, configure coordinator Task tool dispatch, and execute independent
   subagents concurrently in a single coordinator turn.
 summary: >
   Focuses on Task Statement 1.3 mechanics: why subagents start with isolated contexts,
-  declaring AgentDefinition (description, prompt, tools, model), enabling Task on the
-  coordinator while omitting it from leaf subagents, and parallel fan-out.
+  declaring AgentDefinition (description, prompt, tools, model), listing Task in the
+  coordinator's allowedTools (per Exam Guide v1.2, noting allowedTools auto-approves in
+  live SDK releases) while omitting it from leaf subagents, and parallel fan-out.
 task_statement_ids:
   - "1.3"
   - "1.2"
@@ -83,9 +84,12 @@ teaching_beats:
     target_concept: >
       Declaring subagents with distinct description, focused system prompt, minimal tools
       array, and appropriate model tier, while including 'Task' in the coordinator's
-      allowedTools (and omitting 'Task' from leaf subagents to prevent uncontrolled recursion).
+      allowedTools per Exam Guide v1.2 (clarifying that in live Agent SDK releases
+      allowedTools only auto-approves listed tools and Agent runs without prompting unless
+      removed via tools or disallowedTools) and omitting it from leaf subagents to prevent
+      uncontrolled recursion.
     exam_traps:
-      - "Forgetting to add 'Task' to the coordinator's allowedTools list"
+      - "Omitting 'Task' from the coordinator's allowedTools when tested on Exam Guide v1.2 coordinator wiring (or conflating allowedTools auto-approval with tool availability in live SDK releases)"
       - "Writing vague overlapping AgentDefinition descriptions across specialist subagents"
     check_goal: "Learner verifies required AgentDefinition and coordinator Task-tool wiring."
     asset_ids:
@@ -93,13 +97,13 @@ teaching_beats:
     learner:
       title: "Wire up AgentDefinition and the Task tool"
       explain: |
-        In the Claude Agent SDK, you define each specialist with an `AgentDefinition` containing a crisp `description` (telling the coordinator when to pick it), a focused `prompt`, a minimal `tools` list, and an optional `model` choice (such as a lighter model for fast scanning).
+        In the Claude Agent SDK, define each specialist with an `AgentDefinition`: a crisp `description` (telling the coordinator when to pick it), a focused `prompt`, a minimal `tools` list, and an optional `model` (such as a lighter model for fast scanning).
 
-        Declaring subagents in `agents` is only half the wiring. The exam guide also requires the coordinator to include the subagent-spawning tool—`"Agent"` in current SDK code, or its exam-guide alias `"Task"`—in its `allowedTools`.
+        For the CCAR-F exam, the exam guide also expects `"Task"` (renamed `"Agent"` in current SDK code) in the coordinator's `allowedTools`. In live SDK releases, `allowedTools` only auto-approves tools rather than enabling them—`Agent` runs without prompting unless blocked via `tools` or `disallowedTools`.
 
-        The common mistakes are leaving `"Agent"` / `"Task"` off the coordinator's `allowedTools`, writing overlapping descriptions, or giving subagent-spawning tools to leaf workers so they spawn runaway nested agents.
+        Common mistakes: omitting `"Task"` on exam wiring (or blocking `"Agent"` in `tools` / `disallowedTools`), writing overlapping descriptions, or giving spawning tools to leaf workers so they trigger runaway nested agents.
       try_it: "Check the two accurate statements about AgentDefinition and subagent rules below, then click Check answer."
-      opener: "Before you pick two statements in the Quick check, think about both halves of subagent setup: what lets the coordinator spawn workers, and what context do workers start with?"
+      opener: "Before you pick two statements in the Quick check, think about both halves of subagent setup: the exam guide's coordinator `allowedTools` wiring rule, and what context workers start with?"
       starters:
         - "How do I choose a subagent's tools?"
         - "How does the coordinator pick which specialist to call?"

@@ -49,8 +49,9 @@ teaching_beats:
     title: "Schema Enforcement vs. Prose JSON Instructions"
     target_concept: >
       Why natural-language reminders ("output ONLY raw JSON with no markdown fences")
-      remain probabilistic, whereas strict JSON Schema structured outputs and forced
-      typed tool schemas enforce exact keys, types, and enums syntactically.
+      remain probabilistic, whereas strict JSON Schema structured outputs
+      (`output_config.format`) and strict typed tool schemas (`strict: true` with
+      `additionalProperties: false`) enforce exact keys, types, and enums syntactically.
     exam_traps:
       - "Assuming markdown-fence stripping regexes make prose JSON prompts equivalent to strict schema enforcement"
     check_goal: "Learner chooses strict JSON Schema or typed tool input_schema for reliable structured extraction."

@@ -73,7 +73,7 @@ teaching_beats:
   - beat_id: beat_2_strict_input_schema
     title: "Anthropic input_schema & Strict Parameter Contracts"
     target_concept: >
-      Every Messages API tool declares `input_schema` (not `parameters` or `inputSchema`)
+      Every user-defined Messages API tool declares `input_schema` (not `parameters` or `inputSchema`)
       with `type: "object"`. Good schemas also set explicit property types, `enum` constraints
       for bounded vocabularies, array `items` definitions, units/formats in each property
       description, and a `required` list that names only defined properties.
@@ -86,7 +86,7 @@ teaching_beats:
     learner:
       title: "Use input_schema so Claude sends valid data"
       explain: |
-        Every tool in Claude's Messages API defines its argument shape in `input_schema`—a **JSON Schema** object with `"type": "object"`, a `properties` object defining each allowed field, and a `required` list naming the mandatory ones. List every required field under `properties` and give array fields like `status_filters` an `items` schema, so Claude knows what to send; Check my work flags both. Tool names allow only letters, numbers, underscores, and hyphens—no spaces.
+        Every custom (user-defined) tool in Claude's Messages API defines its argument shape in `input_schema`—a **JSON Schema** object with `"type": "object"`, a `properties` object defining each allowed field, and a `required` list naming the mandatory ones. List every required field under `properties` and give array fields like `status_filters` an `items` schema, so Claude knows what to send; Check my work flags both. Tool names allow only letters, numbers, underscores, and hyphens—no spaces.
 
         The common mistake is copying `parameters` from another API or camelCase `inputSchema` from an MCP (Model Context Protocol) tool server. The Messages API rejects both, along with tool names that contain spaces.
       try_it: "Fix the structural issues in both tabs—change parameters to input_schema, add shipment_id to properties, remove spaces from the second tool's name, and add items to status_filters—then click Check my work."
