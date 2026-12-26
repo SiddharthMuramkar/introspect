@@ -53,117 +53,143 @@ teaching_beats:
   - beat_id: beat_1_hook_events_and_matchers
     title: "Selecting Exact Case-Sensitive Lifecycle Hook Events"
     target_concept: >
-      Registering hooks using exact, case-sensitive official lifecycle event names
-      (PreToolUse before tool execution, PostToolUse after a tool returns) so enforcement
-      runs deterministically outside Claude's prompt instead of being silently ignored.
+      Hooks need an exact, case-sensitive lifecycle event name (PreToolUse before a tool
+      runs, PostToolUse after it succeeds) and a matcher that names the governed tool in
+      full, such as ^mcp__<server>__<tool>$, so the check runs on that tool and leaves the
+      others alone.
     exam_traps:
       - "Inventing event names like 'BeforeToolCall' or using wrong capitalization like 'preToolUse'"
-    check_goal: "Learner predicts which hook event in .claude/settings.json will never fire and repairs the event name."
+      - "Attaching a wildcard '.*' matcher that runs the check on harmless read tools too"
+    check_goal: >
+      Learner spots why the first hook never runs, corrects its event name, and narrows
+      its matcher to the billing server's issue_account_credit tool.
     asset_ids:
       - asset_d1_t3_l2_hooks_config
     learner:
-      title: "Pick the exact hook lifecycle event"
+      title: "Choose when a hook runs, and for which tool"
       explain: |
-        A **hook** is code or a shell command that runs automatically at a fixed moment in an agent's run, outside Claude's prompt—enforced in code, every time (the exam says *deterministic*).
+        Claude Code, Anthropic's coding agent, reads a project's hooks from `.claude/settings.json`. For each hook, the file says when it runs and for which tools.
 
-        Hooks only fire when you use an exact, case-sensitive event name: `PreToolUse` runs right before a tool executes, and `PostToolUse` runs right after it returns. Any invented name or wrong capitalization is silently ignored, so the rule never runs.
+        When: an **event name**, spelled exactly, capitals included. `PreToolUse` is before a tool runs. `PostToolUse` is after it succeeds. Any other spelling is ignored.
 
-        Each event holds a list of rules pairing a `matcher` (which filters tool names—more in Step 4) with the **handler** (the command or code to run).
-      try_it: "Read .claude/settings.json below and predict which hook event will never fire. Click Check my work to test your prediction, then repair that event name so the credit-limit hook runs before tool execution."
-      opener: "Scan the event names in .claude/settings.json before clicking Check my work. Which one looks invalid, and what happens if it stays as written?"
+        Which tools: a **matcher**. Tools from an MCP server (a connection to an outside system) are named `mcp__<server>__<tool>`, like `mcp__crm__delete_contact`. Use that full name, or a text pattern called a *regex*. In a regex, `.*` matches anything, `^` marks the start and `$` marks the end. So `^mcp__crm__delete_contact$` matches one tool and leaves the rest alone.
+      try_it: "Repair the first hook so that it runs before `issue_account_credit`, a tool on the `billing` server, and stays out of the way of every other tool. Click Check my work. If it still reports the empty command under `PostToolUse`, leave that for step 4."
+      opener: "Suppose Claude calls `issue_account_credit` right now. Going by the file, does the first hook run? What about a call to `lookup_customer`?"
       starters:
+        - "Can one matcher cover two tools?"
+        - "In what order do two hooks on one event run?"
         - "Do hooks add text to Claude's context window?"
-        - "What order do multiple hooks on one event run in?"
-        - "Can I use hooks in both Claude Code and the Agent SDK?"
 
   - beat_id: beat_2_pretooluse_deny_and_reason
     title: "Blocking via Exit Code 2 or JSON Deny, and Rewriting Inputs via updatedInput"
     target_concept: >
-      Blocking disallowed tool calls (including Bash commands) in PreToolUse either via exit
-      code 2 with stderr feedback or exit code 0 with JSON hookSpecificOutput
+      Blocking disallowed tool calls (including Bash commands) in PreToolUse either via
+      exit code 2 with stderr feedback or exit code 0 with JSON hookSpecificOutput
       (hookEventName: 'PreToolUse', permissionDecision: 'deny', actionable
       permissionDecisionReason), and rewriting caller-supplied IDs to session-bound values
       via updatedInput inside hookSpecificOutput.
     exam_traps:
       - "Denying a tool call with an empty permissionDecisionReason, causing blind retries"
       - "Printing plain text to stdout and exiting with code 0 expecting the runtime to block execution"
-    check_goal: "Learner identifies why the logging-only PreToolUse command fails to block and replaces it with a real enforcement script."
+    check_goal: >
+      Learner explains why the echo command can't block a credit and replaces it with a
+      script that can.
     asset_ids:
       - asset_d1_t3_l2_hooks_config
     learner:
-      title: "Block or rewrite a call in PreToolUse"
+      title: "Block a call, or change it"
       explain: |
-        A `PreToolUse` command hook reads tool input from `stdin` (piped input) and writes to `stdout` (normal output) or `stderr` (error output). Exit `0` alone lets the call run; on `Bash`, block risky commands either way:
+        A command hook reads the tool call as JSON and answers with an *exit code*, the number a program ends with. It can also write to `stdout` (normal output) or `stderr` (error output).
+
+        This one watches `Bash`, the tool that runs terminal commands. It shows both ways to block:
 
         ```sh
-        if grep -q "rm -rf"; then
-          echo "Use safe cleanup" >&2; exit 2  # stderr + exit 2
-          # Or JSON on stdout + exit 0:
-          # {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Use safe cleanup"}}
-        fi
+        call=$(cat)
+        case "$call" in
+        *"rm -rf"*) echo "Delete named files" >&2; exit 2;;
+        *"git push"*) echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Open a pull request"}}'; exit 0;;
+        esac
         ```
 
-        Give a clear reason so Claude adjusts instead of retrying blindly. To rewrite an argument instead—replacing `workspace_id` on `export_tickets` with the session's own ID—return `hookSpecificOutput` with `permissionDecision: "allow"` and `updatedInput` (keeping unchanged fields).
-      try_it: "Inspect the PreToolUse command in .claude/settings.json below and predict whether it stops an over-limit call. Replace it with a real script command (for example, a script under scripts/) and click Check my work to clear the warning."
-      opener: "Look at the command under the first hook in .claude/settings.json. Based on how shell hooks signal a block, what actually happens when it runs?"
+        First way: exit 2, with the reason on `stderr`. Second: exit 0, with a JSON `deny` on `stdout`. Plain text with exit 0 blocks nothing.
+
+        A hook can also change a call. This answer puts the session's own `workspace_id` into `export_tickets`:
+
+        ```json
+        {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":{"workspace_id":"ws_session","format":"csv"}}}
+        ```
+      try_it: "Look at the first hook's command. Would it stop a credit that's over the limit? If not, have it run a script that could, such as one in a `scripts/` folder (you don't have to write the script). Click Check my work. The empty `PostToolUse` command can still wait."
+      opener: "Follow the first hook's command as if you were the computer. What does it print, what is its exit code, and what happens to the credit?"
       starters:
-        - "What happens if a shell hook exits with code 1?"
-        - "What if two PreToolUse hooks return conflicting decisions?"
-        - "Why must updatedInput keep unchanged fields too?"
+        - "What happens if a hook exits with code 1?"
+        - "Why does updatedInput list format too?"
+        - "What makes a good reason for a block?"
 
   - beat_id: beat_3_posttooluse_normalization
     title: "Normalizing Raw Outputs in PostToolUse and Lifecycle Event Timing"
     target_concept: >
-      Distinguishing lifecycle timing across PreToolUse (before execution), PostToolUse (after
-      success), PostToolUseFailure (after tool errors), and Stop (after Claude finishes its
-      turn), and normalizing cryptic tool outputs—Unix timestamps, integer status codes, and
-      mixed currency units—inside PostToolUse via updatedToolOutput or additionalContext
-      before Claude reasons over them.
+      Distinguishing lifecycle timing across PreToolUse (before execution), PostToolUse
+      (after success), PostToolUseFailure (after tool errors), and Stop (after Claude
+      finishes its turn), and normalizing cryptic tool outputs—Unix timestamps, integer
+      status codes, and mixed currency units—inside PostToolUse via updatedToolOutput or
+      additionalContext before Claude reasons over them.
     exam_traps:
       - "Attempting to normalize raw response fields inside PreToolUse before the tool runs"
       - "Waiting until PostToolUse to block a financial payout that already executed"
       - "Deferring per-tool checks or cleanup to Stop after the turn is finished"
-    check_goal: "Learner traces execution timing across a fintech hook registration and identifies the lifecycle defect."
+    check_goal: >
+      Learner traces when each hook runs for a payout and for a lookup, and finds that the
+      two events are swapped.
     asset_ids:
       - asset_d1_t3_l2_hook_choice_check
     learner:
-      title: "Clean up raw tool outputs in PostToolUse"
+      title: "Fix data Claude would misread"
       explain: |
-        Both `PreToolUse` and `PostToolUse` receive structured tool data in code, at opposite moments. `PreToolUse` runs before execution to block or rewrite inputs, while `PostToolUse` runs right after a tool succeeds. (`PostToolUseFailure` runs after a tool error, and `Stop` fires only after Claude finishes its turn.)
+        Older systems often return data that's easy to misread: a time as `1766448000` (seconds since 1970), a status as `3`, an amount in cents with no label. A hook can translate it in code before Claude reads it.
 
-        Legacy backend tools often return cryptic fields—Unix timestamps (seconds since 1970, like `1766448000`), integer status codes (`1`, `2`, `3`), or mixed currency units. A `PostToolUse` hook translates them in code via `updatedToolOutput` or `additionalContext` before Claude reads the result.
-      try_it: "Read the TypeScript hook registration below, trace when each handler runs during a payout or lookup, choose what breaks in production, and click Check answer."
-      opener: "Trace one `submit_wire_transfer` call and one `fetch_account_ledger` call through the code below. When does each hook actually run?"
+        It has two ways to do that. `updatedToolOutput` replaces what the tool returned. `additionalContext` leaves it as it is and adds a note. Neither changes the inputs that the tool ran with.
+
+        Two more events are worth knowing. `PostToolUseFailure` runs when a tool call fails, and `Stop` runs when Claude finishes its turn.
+
+        In the Agent SDK, a hook can be a function in your program. The code below does it that way.
+      try_it: "Read the code below. Follow one payout and one ledger lookup through it, choose what goes wrong, and click Check answer."
+      opener: "Follow a `submit_wire_transfer` call for $5,000 through the code. At what moment does each hook run, and where is the money by then?"
       starters:
-        - "Can PostToolUse undo a side effect that already ran?"
-        - "When should I use updatedToolOutput vs additionalContext?"
-        - "What can a PostToolUseFailure hook do on a crash?"
+        - "When is a note better than replacing the output?"
+        - "What could a PostToolUseFailure hook do?"
+        - "What should the hook do with a code it doesn't know?"
 
   - beat_id: beat_4_hook_config_audit
     title: "Narrow MCP Regex Matchers, Config Locations, and Handler Audits"
     target_concept: >
-      Targeting MCP tools (mcp__<server>__<tool>) with narrow anchored regex matchers (^...$)
-      instead of broad wildcards that fire on read-only tools, placing hooks in the right file
-      (.claude/settings.json for project, ~/.claude/settings.json for user, hooks/hooks.json
-      for plugins), and verifying valid JSON, handler types ('command' | 'http' | 'mcp_tool' |
-      'prompt' | 'agent'), non-empty commands, and optional timeouts before production.
+      Placing hooks in the right file (.claude/settings.json for a project,
+      ~/.claude/settings.json for a user, hooks/hooks.json for a plugin) and auditing each
+      entry for valid JSON, an exact event name, a narrow matcher, a complete handler
+      ('command', 'http', 'mcp_tool', 'prompt' or 'agent') with a non-empty command, and
+      an optional timeout.
     exam_traps:
-      - "Attaching a wildcard '.*' PreToolUse matcher that triggers unnecessary checks on benign read tools"
-      - "Leaving incomplete command hook entries without a command string or shipping broken JSON"
-    check_goal: "Learner narrows the MCP matcher, supplies the PostToolUse normalization script, and produces a 0-error .claude/settings.json."
+      - "Leaving a command hook without a command string, or shipping broken JSON that stops hooks from loading"
+      - "Putting project hooks in hooks/hooks.json, which is for hooks bundled with a plugin"
+    check_goal: >
+      Learner gives the PostToolUse hook a real cleanup command, rereads both hooks, and
+      gets .claude/settings.json to pass with no errors.
     asset_ids:
       - asset_d1_t3_l2_hooks_config
     learner:
-      title: "Target one tool and finish settings.json"
+      title: "Finish the file and check it over"
       explain: |
-        External server tools (from **MCP**, the Model Context Protocol) appear to hooks as `mcp__<server>__<tool>`. Narrow each `matcher` with a text-matching pattern (a **regex**) using `^` and `$` anchors for an exact tool name, so guards skip read-only tools like `lookup_customer` instead of running on every call.
+        Hooks can live in three places:
 
-        In Claude Code, project hooks live in `.claude/settings.json`, personal hooks in `~/.claude/settings.json`, and `hooks/hooks.json` only inside a plugin.
+        - `.claude/settings.json`: this project's hooks
+        - `~/.claude/settings.json`: your own hooks, for all your projects
+        - `hooks/hooks.json`: hooks that come inside a plugin
 
-        Before shipping, verify valid JSON, an exact event name, a focused matcher, and a complete handler—like `"type": "command"` with a real script path (empty commands fail, and broken JSON stops hooks from loading), optional `"timeout"` in seconds, or `http`, `mcp_tool`, `prompt`, and `agent` handlers.
-      try_it: "Finish repairing .claude/settings.json below: narrow the PreToolUse matcher to target only the billing MCP server's issue_account_credit tool, and supply a real script command under PostToolUse for ledger cleanup. Click Check my work until zero errors or warnings remain, then compare with Reference diff."
-      opener: "Two items remain in .claude/settings.json: the first matcher is still broad, and the PostToolUse handler has no script. How will you write the exact MCP matcher for `issue_account_credit`?"
+        The part that does the work is the **handler**. `"type": "command"` runs a program, so it needs a `command`. Other types are `http` (sends the event to a web address), `mcp_tool` (calls a tool), and `prompt` and `agent` (ask a model to judge). You can also set a `timeout`, in seconds.
+
+        Before you ship, read each hook from top to bottom. Is the event name exact? Does the matcher pick the right tools? Is the handler complete? And is the JSON valid? One missing comma can stop your hooks from loading.
+      try_it: "Finish the file so that the billing agent also gets clean data from `fetch_ledger_entry`. Then read both hooks once more and click Check my work until no errors are left. Compare your file with the one under Reference diff."
+      opener: "Read `.claude/settings.json` from top to bottom like a reviewer. If this went live today, what would happen to a credit, and what would happen to a ledger entry?"
       starters:
-        - "How can one regex matcher target two tools?"
-        - "When should I use a prompt or agent hook over command?"
-        - "What happens if a hook script exceeds its timeout?"
+        - "When would a prompt hook beat a command hook?"
+        - "What happens when a hook runs past its timeout?"
+        - "Where would I put a hook just for me?"

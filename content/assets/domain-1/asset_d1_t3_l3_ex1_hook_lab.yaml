@@ -30,9 +30,8 @@ tutor_notes: >
   four structured handoff fields pass.
 scenario_summary: >
   Kestrel Outdoors customer Devon Alvarez (cust_7319) asks for a $680 warranty refund on
-  expedition tent order ord_4481, above the store's $500 self-serve limit. Goal: verify
-  the caller before order tools run, translate raw order fields before Claude reads them,
-  block refunds over $500 in code, and send a full four-field handoff to senior support.
+  expedition tent order ord_4481, above the store's $500 self-serve limit. Set up the
+  agent so that it follows the store's policy from the first question to the handoff.
 initial_state:
   customerName: "Devon Alvarez (cust_7319)"
   customerId: cust_7319

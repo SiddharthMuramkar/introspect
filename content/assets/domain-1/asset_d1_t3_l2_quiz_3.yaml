@@ -1,10 +1,10 @@
 asset_id: asset_d1_t3_l2_quiz_3
 lesson_id: topic-1-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Targeting One MCP Tool and Forcing a Session ID"
+title: "Quiz 3: The Hook That Stays Quiet"
 check_id: chk_d1_t3_l2_quiz_3
 check_kind: single_choice
-covers_beat_id: beat_4_hook_config_audit
+covers_beat_id: beat_1_hook_events_and_matchers
 task_statement_ids:
   - "1.5"
 source_refs:
@@ -15,32 +15,41 @@ source_refs:
     ref_value: "claude-code/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner combines exact case-sensitive PreToolUse, a narrow anchored MCP regex
-  matcher (^mcp__campus__submit_grade_change$), and updatedInput to enforce the signed-in
-  session ID without slowing down read-only tools.
+  Lead with the question of whether the hook runs at all. submit_grade_change isn't the tool's
+  full name, so it never matches. The event and updatedInput are already right.
 prompt_markdown: >-
-  A university agent connects to the `campus` MCP server, which exposes `submit_grade_change(instructor_id, grade)` plus four read-only tools like `list_courses`. You want every grade submission to use the signed-in session's `instructor_id` without checking read-only tools. Which hook setup works?
+  A university's agent uses a `campus` MCP server. A `PreToolUse` hook has the matcher
+  `submit_grade_change` and returns `updatedInput` with the signed-in teacher's
+  `instructor_id`. Grades still arrive with the wrong ID. What's the fix?
 options:
   - option_id: opt_x4r8d6f2
-    label: "Register under `PreToolUse` with matcher `\".*\"` and attach the session `instructor_id` via `additionalContext`"
-  - option_id: opt_z8t3g5h9
-    label: "Register under lowercase `preToolUse` with `\"^mcp__campus__submit_grade_change$\"` and set `updatedInput`"
-  - option_id: opt_b2v9j7k4
-    label: "Register under `PostToolUse` with `\"^mcp__campus__submit_grade_change$\"` and set `instructor_id` via `updatedToolOutput`"
+    label: "Return the ID in `additionalContext`, so that Claude can see which one to send"
   - option_id: opt_c6w4m3p8
-    label: "Register under `PreToolUse` with `\"^mcp__campus__submit_grade_change$\"` and set `instructor_id` via `updatedInput`"
+    label: "Change the matcher to the tool's full name, `mcp__campus__submit_grade_change`"
+  - option_id: opt_b2v9j7k4
+    label: "Move the hook to `PostToolUse`, and return the right ID in `updatedToolOutput`"
+  - option_id: opt_z8t3g5h9
+    label: "Set the matcher to `.*`, so that the hook runs for each tool on the server"
 server_only:
   correct_option_ids:
     - opt_c6w4m3p8
   per_option_rationales:
-    opt_x4r8d6f2: "A wildcard `.*` matcher runs on read-only tools too, and `additionalContext` only adds a note instead of overwriting the outgoing `instructor_id` argument."
-    opt_z8t3g5h9: "Hook event names are case-sensitive (`PreToolUse`, not `preToolUse`), so a lowercase key is silently ignored and never fires."
-    opt_b2v9j7k4: "`PostToolUse` runs after `submit_grade_change` has already executed, so `updatedToolOutput` cannot change the `instructor_id` sent to the server."
-    opt_c6w4m3p8: "Exact `PreToolUse` with anchored matcher `^mcp__campus__submit_grade_change$` fires before only that MCP tool and rewrites `instructor_id` via `updatedInput` (keeping unchanged fields) before execution."
+    opt_x4r8d6f2: >
+      `additionalContext` adds a note and leaves the input as it was. The hook also has to
+      run first, and with this matcher it doesn't.
+    opt_c6w4m3p8: >
+      A plain name has to match the whole tool name, and MCP tools include their server's
+      name. With the full name, the hook runs and `updatedInput` sets the right ID.
+    opt_b2v9j7k4: >
+      By then the grade has been submitted with the wrong ID. `updatedToolOutput` would
+      change what Claude reads, not what the school's system stored.
+    opt_z8t3g5h9: >
+      Now it runs, but for the server's read-only tools too, and for tools from anywhere
+      else. It would put an `instructor_id` into calls that don't use one.
   explanation_summary: >
-    Pair exact case-sensitive `PreToolUse` with a narrow anchored MCP regex matcher
-    (`^mcp__<server>__<tool>$`) and return `updatedInput` (keeping unchanged fields) to enforce
-    a session-bound ID before the tool executes while skipping unrelated read tools.
+    Match an MCP tool by its full name, `mcp__<server>__<tool>`, so the hook runs for that
+    tool and no other. Then a `PreToolUse` hook can use `updatedInput` to set an ID from the
+    session, keeping the other fields as they were.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l1_quiz_2
 lesson_id: topic-1-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Isolating Verification Under Concurrency"
+title: "Quiz 2: Released Without a Check"
 check_id: chk_d1_t3_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_session_scoped_state
@@ -15,31 +15,41 @@ source_refs:
     ref_value: "agent-sdk/permissions"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner traces cross-user verification leaks to shared worker-level state
-  and knows to key verification state by session_id.
+  Have the learner trace what the hook reads when Student B's call arrives. A single shared
+  variable answers for both students; a record per session_id doesn't.
 prompt_markdown: >-
-  A university registrar server handles many concurrent student chats in one worker process. Right after Student A passes `verify_student_id`, Student B triggers `release_transcript` without verifying. What caused the leak?
+  A university's server handles many student chats in one program. A hook blocks
+  `release_transcript` until the student passes `verify_student_id`. Student A passes. Seconds
+  later, Student B's chat releases a transcript with no check. What's the most likely cause?
 options:
   - option_id: opt_c8q2w6f5
-    label: "The Claude Messages API pools completed tool results across concurrent requests sent under the same university workspace"
-  - option_id: opt_d4r9x3g7
-    label: "Passing a canUseTool callback unlocked release_transcript globally for the worker after Student A's first approval"
-  - option_id: opt_f6t5z8h2
-    label: "The PreToolUse matcher applied to verify_student_id instead of running a separate PostToolUse check on both student IDs"
+    label: "Claude remembered Student A's result and applied it to Student B's chat, which was open at the same time"
   - option_id: opt_b3p7v4d9
-    label: "The worker stored verification in a shared global flag instead of keying session state by each student's session_id"
+    label: "The program saved the passed check in one variable, and the hook read that variable for both chats"
+  - option_id: opt_d4r9x3g7
+    label: "A `canUseTool` callback approved the tool for Student A, and that approval covered both chats"
+  - option_id: opt_f6t5z8h2
+    label: "The hook checked before `release_transcript` ran, and it should have checked again when it was done"
 server_only:
   correct_option_ids:
     - opt_b3p7v4d9
   per_option_rationales:
-    opt_c8q2w6f5: "API requests do not pool verification state across separate users; cross-session leaks come from shared state inside your own server code."
-    opt_d4r9x3g7: "`canUseTool` evaluates one tool call at a time and does not unlock downstream tools for unrelated sessions."
-    opt_f6t5z8h2: "Matching `verify_student_id` or adding `PostToolUse` does not cause Student A's verification to carry over into Student B's conversation."
-    opt_b3p7v4d9: "A module-level global variable or shared temp file leaks one student's verified status to other concurrent chats on the same worker; state must be keyed by each chat's `session_id`."
+    opt_c8q2w6f5: >
+      Each chat has its own messages, and Claude sees just those. It can't carry a result
+      from one student's chat to another's.
+    opt_b3p7v4d9: >
+      The hook asked "has someone passed?" when it should have asked "has this student
+      passed?" Keep one record per `session_id`.
+    opt_d4r9x3g7: >
+      `canUseTool` decides one call at a time. A yes for Student A's call says nothing
+      about Student B's.
+    opt_f6t5z8h2: >
+      Before the tool runs is the right moment. A second check afterwards would find the
+      problem once the transcript was out.
   explanation_summary: >
-    Always key prerequisite verification flags by each conversation's `session_id` (or ticket ID)
-    rather than a process-wide variable or shared file so concurrent users never unlock each
-    other's actions.
+    Many chats share one program, so keep the record of who was verified per `session_id` or
+    ticket ID. A shared variable or file lets one person's check unlock another person's
+    chat.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

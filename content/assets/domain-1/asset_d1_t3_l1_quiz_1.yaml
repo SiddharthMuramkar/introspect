@@ -15,31 +15,40 @@ source_refs:
     ref_value: "agent-sdk/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce why mandatory prerequisites require programmatic code/hook gates rather than
-  stronger wording in the system prompt or post-hoc logging.
+  Ask what would physically stop the call in each option. Only the PreToolUse gate does,
+  because it relies on state recorded by the program instead of Claude's word.
 prompt_markdown: >-
-  A card-services agent must run `verify_cardholder` before calling `raise_spending_limit`. Even with an uppercase warning in the system prompt, urgent chats still skip verification. What keeps the rule intact?
+  A bank's agent must run `verify_cardholder` before `raise_spending_limit`. The rule is in
+  capital letters in the system prompt, yet it gets skipped in some urgent chats. How do you
+  make sure the check happens first?
 options:
-  - option_id: opt_w2k6q4z8
-    label: "Block raise_spending_limit in application code or a PreToolUse hook until verify_cardholder succeeds for that chat"
   - option_id: opt_v7j3p9x4
-    label: "Repeat the verify_cardholder requirement in bold at the bottom of the system prompt alongside three urgent chat examples"
+    label: "Move the rule into the description of `raise_spending_limit`, with two examples of the right order"
   - option_id: opt_x9m4r7b5
-    label: "Enable bypassPermissions on the session so the agent transitions directly from verify_cardholder to raise_spending_limit"
+    label: "Add a `verified` input to `raise_spending_limit`, and have the tool refuse if Claude sets it to false"
+  - option_id: opt_w2k6q4z8
+    label: "Have a `PreToolUse` hook block `raise_spending_limit` until your code has recorded a passed check for that chat"
   - option_id: opt_z5n8t2c6
-    label: "Run a PostToolUse hook after raise_spending_limit finishes to flag any ticket where verify_cardholder was skipped"
+    label: "Review each chat when it ends, and reverse any increase that was made without the check"
 server_only:
   correct_option_ids:
     - opt_w2k6q4z8
   per_option_rationales:
-    opt_w2k6q4z8: "Application code or a `PreToolUse` hook checks session verification before the tool runs and blocks `raise_spending_limit` until `verify_cardholder` succeeds."
-    opt_v7j3p9x4: "Stronger prompt wording and examples improve average compliance, yet prompts still have a non-zero chance of skipping verification under pressure."
-    opt_x9m4r7b5: "`bypassPermissions` turns off interactive approval prompts and does not enforce step ordering between tools."
-    opt_z5n8t2c6: "Checking in `PostToolUse` happens after `raise_spending_limit` already raised the card limit without verification."
+    opt_v7j3p9x4: >
+      Claude may follow it more often, but a description is still text that it can
+      overlook. The call can still go through.
+    opt_x9m4r7b5: >
+      Claude fills in that input. If it skipped the check, it can still set `verified` to
+      true, and the tool has no way to know.
+    opt_w2k6q4z8: >
+      The hook runs before the tool and relies on what your code recorded, not on what
+      Claude says. No recorded check, no higher limit.
+    opt_z5n8t2c6: >
+      By then the limit was already raised, and the money may be spent. The check has to
+      come before the tool runs.
   explanation_summary: >
-    Mandatory compliance prerequisites must be enforced in application code or a `PreToolUse`
-    hook that blocks downstream actions until the prerequisite succeeds, rather than relying
-    on prompt wording or post-call logging.
+    When a step is mandatory, let code block the next tool until that step has passed.
+    Stronger wording leaves a gap, and a check afterwards comes too late.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"

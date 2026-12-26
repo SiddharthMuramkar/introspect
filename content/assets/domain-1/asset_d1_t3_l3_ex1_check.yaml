@@ -1,9 +1,10 @@
 asset_id: asset_d1_t3_l3_ex1_check
 lesson_id: topic-1-3-lesson-3
 widget_kind: concept_check
-title: "Quick check: Choosing a Useful PreToolUse Denial Reason"
+title: "Quick Check: What Should Claude Read?"
 check_id: chk_d1_t3_l3_ex1_deny_reason
 check_kind: single_choice
+covers_beat_id: beat_3_kestrel_pre_deny
 task_statement_ids:
   - "1.5"
   - "1.4"
@@ -15,43 +16,41 @@ source_refs:
     ref_value: "claude-code/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Help the learner evaluate each candidate permissionDecisionReason string: a useful denial
-  names the policy cap that fired, discourages retries or split payouts, and directs Claude
-  to the allowed escalation tool rather than leaving it guessing or closing the ticket.
-prompt_markdown: >
-  A home-audio store's support agent has a `$300` self-serve limit on `issue_store_refund`.
-  A customer asks for `$460` back on a defective amplifier, and your `PreToolUse` hook
-  returns `permissionDecision: "deny"`. Which `permissionDecisionReason` stops retry loops
-  and guides the right next step?
+  For each reason, ask what Claude would do next. The vague one leads to a retry, the per-call
+  one invites splitting, and the last one turns away a claim that a person could approve.
+prompt_markdown: >-
+  A home-audio store's agent can refund up to `$300` per order with `issue_store_refund`.
+  Larger claims go to a person through `handoff_to_specialist`. A customer wants `$460` back
+  for a faulty amplifier, and your hook denies the call. Which reason should it give Claude?
 options:
   - option_id: opt_sy3988s8
-    label: "\"The `$460` claim was blocked by store policy; review the order record and retry `issue_store_refund` with clearer notes.\""
+    label: "\"This refund was blocked by store policy. Check the order and the amount before you continue.\""
   - option_id: opt_tmbxq7ty
-    label: "\"The `$460` claim exceeds the `$300` per-call cap, so send two partial `issue_store_refund` payouts below the cap.\""
+    label: "\"`$460` is too much for one refund. Each `issue_store_refund` call can be `$300` at most.\""
   - option_id: opt_4q632p9t
-    label: "\"The `$460` claim is over the `$300` self-serve cap. Call `handoff_to_specialist` rather than retrying or splitting.\""
+    label: "\"`$460` is over this order's `$300` limit. Use `handoff_to_specialist` so a person can decide.\""
   - option_id: opt_ggzzf9dp
-    label: "\"The `$460` refund exceeds the `$300` self-serve cap, so tell the customer it is declined and close the chat.\""
+    label: "\"`$460` is over this order's `$300` limit. Tell the customer that this refund can't be made.\""
 server_only:
   correct_option_ids:
     - opt_4q632p9t
   per_option_rationales:
     opt_sy3988s8: >
-      A vague policy message that invites another attempt causes Claude to loop retrying
-      `issue_store_refund` with reworded notes instead of escalating.
+      Claude can't tell which policy, or what to do about it. It may check the order, find
+      nothing wrong and send the same refund again.
     opt_tmbxq7ty: >
-      Splitting a `$460` refund into smaller calls under `$300` bypasses the spending ceiling,
-      which is why hooks should forbid splitting and track each order's running total.
+      This reads like advice to send two smaller refunds. The limit is for the order, so
+      the reason should say so, and the hook should check the running total.
     opt_4q632p9t: >
-      Naming the `$300` ceiling, barring retries or splitting, and pointing directly to
-      `handoff_to_specialist` gives Claude the exact policy context and permitted fallback.
+      Claude learns which limit it hit and what it's allowed to do instead. It has no
+      cause to retry, and the customer's claim keeps moving.
     opt_ggzzf9dp: >
-      An over-cap warranty claim should be routed to a human specialist for review rather than
-      refused outright with a closed support ticket.
+      The limit is right, but the next step isn't. The store does pay larger claims once a
+      person has approved them, so this customer would be turned away wrongly.
   explanation_summary: >
-    Pair `PreToolUse` `permissionDecision: "deny"` with a specific `permissionDecisionReason`
-    that names the cap, bars retries or splitting, and directs Claude to the allowed human
-    handoff tool.
+    A useful `permissionDecisionReason` says which limit was hit and what Claude may do
+    instead. A vague reason leads to retries, and a careless one can suggest splitting the
+    refund.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

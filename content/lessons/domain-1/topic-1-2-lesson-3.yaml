@@ -86,7 +86,7 @@ teaching_beats:
         - `coverage_verifier` checks sources, dates and gaps
 
         If the coordinator could read filings too, raw pages would soon crowd the window it needs for the report.
-      try_it: "Get `filing_extractor` ready to cover PJM. In the first file, leave it the tools its job needs. In the second, write a brief that works for someone who never saw the analyst's request. The analyst wants a source link and an effective date for each finding, and has heard that some filings were amended this year. Click Check my work to test both files."
+      try_it: "Get `filing_extractor` ready to cover PJM. In the first file, keep only the tools its job needs. In the second, write a brief that works for someone who never saw the analyst's request. The analyst wants a source link and an effective date for each finding, and has heard that some filings were amended this year. Click Check my work to test both files."
       opener: "You're setting up `filing_extractor` to cover PJM. Start with its tools: for each one in the file, what in this worker's job would need it?"
       starters:
         - "Why keep docket tools off the coordinator?"

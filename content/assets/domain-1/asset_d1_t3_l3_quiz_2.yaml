@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l3_quiz_2
 lesson_id: topic-1-3-lesson-3
 widget_kind: concept_check
-title: "Quiz 2: Stopping Split Refunds With a Running Total"
+title: "Quiz 2: Two Small Refunds"
 check_id: chk_d1_t3_l3_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_kestrel_pre_deny
@@ -15,32 +15,40 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner recognizes that checking a single call's amount lets split payouts bypass
-  a financial ceiling; PreToolUse must check the cumulative running total per order, whereas
-  warn-only logging, prompt reminders, and PostToolUse all allow over-cap payouts through.
+  Have the learner run both $160 calls through each option, then try a fair case: $30 followed
+  by $20. The running total gets both right.
 prompt_markdown: >-
-  An event-ticketing agent has a `PreToolUse` hook blocking any `refund_ticket_order` call over `$200`. After a `$320` request is denied, the agent submits two `$160` partial refunds for the same order, and both succeed. How should the hook close this gap?
+  A ticket seller's hook denies any `refund_ticket_order` call over `$200`. A `$320` refund is
+  denied. The agent then makes two calls for `$160` on the same order, and both go through.
+  How should the hook change?
 options:
   - option_id: opt_j8d4t7w2
-    label: "Keep the `$200` single-call cap, and let `PreToolUse` log a warning on repeat `refund_ticket_order` calls for review."
-  - option_id: opt_k5f9v3x6
-    label: "Keep the `$200` single-call `PreToolUse` check, and add a prompt rule telling Claude not to split `refund_ticket_order`."
-  - option_id: opt_n7h3x5b9
-    label: "Check settled order totals in `PostToolUse` after `refund_ticket_order` runs to reverse payouts over `$200`."
+    label: "Lower the limit to `$100` per call, so that two calls can't add up to more than `$200`"
   - option_id: opt_m2g6w8z4
-    label: "Track each order's running total in `PreToolUse` and deny `refund_ticket_order` whenever prior plus new passes `$200`."
+    label: "Add the new amount to what the order was refunded before, and deny if that passes `$200`"
+  - option_id: opt_k5f9v3x6
+    label: "Deny a second refund on the same order, whatever the amounts of the two refunds are"
+  - option_id: opt_n7h3x5b9
+    label: "Move the check to `PostToolUse`, where it can see what was paid and reverse the excess"
 server_only:
   correct_option_ids:
     - opt_m2g6w8z4
   per_option_rationales:
-    opt_j8d4t7w2: "Logging a warning still lets the second `$160` payout execute, breaking the `$200` cap just like any warn-only action."
-    opt_k5f9v3x6: "A prompt rule against splitting payouts is not enforced in code, so repeated partial calls can still slip past the ceiling."
-    opt_n7h3x5b9: "`PostToolUse` runs after `refund_ticket_order` has already moved the money and cannot reliably undo a settled payout."
-    opt_m2g6w8z4: "Comparing the order's cumulative refunded total plus the new request against `$200` in `PreToolUse` blocks split payouts before money leaves."
+    opt_j8d4t7w2: >
+      Three calls can, and customers who are owed `$150` would now need a person. The hook
+      still wouldn't know what the order has already been paid.
+    opt_m2g6w8z4: >
+      The second `$160` would bring the order to `$320`, so it's denied before any money
+      leaves. Smaller refunds within the limit still work.
+    opt_k5f9v3x6: >
+      This stops the split, but also a fair `$20` refund after an earlier one of `$30`.
+      The limit is about the total, not the number of refunds.
+    opt_n7h3x5b9: >
+      The money has left by then, and it may not come back. The hook has to decide before
+      the tool runs.
   explanation_summary: >
-    Enforce spending caps against the cumulative running total in `PreToolUse` (blocking
-    before execution), rather than checking single calls alone, logging warnings, or waiting
-    for `PostToolUse`.
+    Check a limit on money against the running total for the order, in `PreToolUse`, before
+    the call runs. A check on single calls can be passed in small steps.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

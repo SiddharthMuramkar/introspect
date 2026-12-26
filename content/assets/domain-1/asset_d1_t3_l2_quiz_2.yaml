@@ -1,7 +1,7 @@
 asset_id: asset_d1_t3_l2_quiz_2
 lesson_id: topic-1-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Choosing the Right Hook Event for Cleanup"
+title: "Quiz 2: Lab Results Claude Misreads"
 check_id: chk_d1_t3_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_posttooluse_normalization
@@ -15,32 +15,40 @@ source_refs:
     ref_value: "claude-code/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Ensure the learner assigns raw output translation to PostToolUse (after the tool succeeds
-  and before Claude reads the result), distinguishing it from PreToolUse, PostToolUseFailure,
-  and Stop.
+  Ask two questions about each event: is there a result yet, and has Claude read it yet?
+  PostToolUse is the one where the answers are yes and no.
 prompt_markdown: >-
-  A clinic scheduling agent calls `lookup_lab_panel`, which returns raw millisecond timestamps and numeric flag codes (`401`, `402`) that Claude keeps misreading. Which hook event should translate those fields into readable dates and labels?
+  A clinic's agent calls `lookup_lab_panel`. The call succeeds, but the result has times like
+  `1766448000000` and flags like `402`, and Claude keeps misreading them. Which hook fixes
+  this?
 options:
-  - option_id: opt_v5p6x2b9
-    label: "`PostToolUse`, which runs right after the tool returns and updates the output before Claude reads it"
   - option_id: opt_r2m7v4x8
-    label: "`PreToolUse`, which runs right before the tool executes and rewrites the fields via `updatedInput`"
-  - option_id: opt_t9n3w8z5
-    label: "`Stop`, which runs when the turn finishes and reformats the raw numbers in Claude's final reply"
+    label: "A `PreToolUse` hook that returns readable dates and labels in `updatedInput`"
   - option_id: opt_w7q2z4c3
-    label: "`PostToolUseFailure`, which catches unreadable numeric flags from legacy tools and maps them to labels"
+    label: "A `PostToolUseFailure` hook that adds dates and labels in `additionalContext`"
+  - option_id: opt_v5p6x2b9
+    label: "A `PostToolUse` hook that returns readable dates and labels in `updatedToolOutput`"
+  - option_id: opt_t9n3w8z5
+    label: "A `Stop` hook that puts readable dates and labels into Claude's final reply"
 server_only:
   correct_option_ids:
     - opt_v5p6x2b9
   per_option_rationales:
-    opt_v5p6x2b9: "`PostToolUse` fires right after the tool returns and can replace or enrich raw fields (via `updatedToolOutput` or `additionalContext`) before Claude reasons over them."
-    opt_r2m7v4x8: "`PreToolUse` runs before the tool executes, when no response payload exists yet to translate, and `updatedInput` edits outgoing arguments rather than returned data."
-    opt_t9n3w8z5: "`Stop` fires after Claude has finished its turn, too late to fix the data Claude reasoned over."
-    opt_w7q2z4c3: "`PostToolUseFailure` runs only when a tool call errors; a successful legacy response containing raw integers triggers `PostToolUse` instead."
+    opt_r2m7v4x8: >
+      `updatedInput` changes what goes into the tool. At that point the lab system hasn't
+      returned anything to translate.
+    opt_w7q2z4c3: >
+      This event is for calls that fail. The lookup succeeds, so the hook would never run.
+    opt_v5p6x2b9: >
+      The hook gets the result, translates it in code and hands Claude the readable
+      version. Claude never has to guess what `402` means.
+    opt_t9n3w8z5: >
+      By then Claude has already reasoned over the raw values, so its conclusions may be
+      wrong however the reply is worded.
   explanation_summary: >
-    Use `PostToolUse` (returning `updatedToolOutput` or `additionalContext`) to translate cryptic
-    tool outputs—like Unix timestamps and numeric status codes—after the tool returns and before
-    Claude reasons over them.
+    Translate a tool's raw output in `PostToolUse`: the result is there, and Claude hasn't
+    read it yet. Return `updatedToolOutput` to replace it, or `additionalContext` to add a
+    note.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

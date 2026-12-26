@@ -1,9 +1,10 @@
 asset_id: asset_d1_t3_l2_hook_choice_check
 lesson_id: topic-1-3-lesson-2
 widget_kind: concept_check
-title: "Spot the Bug: Fintech Hook Registration"
+title: "Spot the Bug: Payouts and Ledger Lookups"
 check_id: chk_d1_t3_l2_swapped_hooks
 check_kind: spot_the_bug
+covers_beat_id: beat_3_posttooluse_normalization
 task_statement_ids:
   - "1.5"
 source_refs:
@@ -14,13 +15,13 @@ source_refs:
     ref_value: "claude-code/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Have the learner trace when PreToolUse runs versus PostToolUse on each tool call,
-  and why placing wire-transfer checks after execution and ledger cleanup before execution
-  breaks both rules.
-prompt_markdown: >
-  A fintech operations agent uses the hook registration below for wire payouts (capped at
-  $1,000 without human sign-off) and legacy ledger lookups (which return unlabeled cent
-  amounts and numeric country codes). Why does this hook setup fail in production?
+  Have the learner write a timeline for each tool: hook, tool, Claude reads the result. The
+  payout check sits after the transfer and the ledger cleanup sits before the lookup, so the
+  two events are swapped.
+prompt_markdown: >-
+  A finance agent has two tools. Payouts over $1,000 must be stopped. Ledger lookups return
+  cents and country numbers that Claude misreads. The team registers these hooks. What goes
+  wrong?
 code_language: typescript
 code_snippet: |
   const hooks = {
@@ -35,38 +36,35 @@ code_snippet: |
   };
 options:
   - option_id: opt_wttw7npt
-    label: "Both handlers belong in PostToolUseFailure because blocked payouts and raw codes count as tool errors"
-    detail: "PreToolUse and PostToolUse skip calls that return error status codes or exceed policy caps."
-  - option_id: opt_ck3rwbb4
-    label: "The two events are swapped because payout checks belong in PreToolUse and ledger cleanup in PostToolUse"
-    detail: "PreToolUse runs before side effects happen while PostToolUse transforms returned tool data."
+    label: "The payout check works, but the ledger hook runs when Claude has already read the raw data"
   - option_id: opt_g82g2wsb
-    label: "Both handlers should run inside a single Stop hook so the runtime checks them once per completed turn"
-    detail: "Running checks when Claude finishes its turn prevents payout caps from clashing with lookups."
+    label: "The ledger hook works, but the payout check runs at the end of Claude's turn, which is too late"
+  - option_id: opt_ck3rwbb4
+    label: "The payout check runs once the money has moved, and the ledger hook runs with no data to clean"
   - option_id: opt_cxgdrbs7
-    label: "SDK hooks inspect tool names without reading numeric fields so dollar caps belong in the system prompt"
-    detail: "The hook runtime strips input arguments and response payloads before invoking your callbacks."
+    label: "Both hooks run at the right moment, but a matcher without `^` and `$` won't find these tools"
 server_only:
   correct_option_ids:
     - opt_ck3rwbb4
   per_option_rationales:
     opt_wttw7npt: >
-      PostToolUseFailure fires only after a tool call fails with an error; a successful ledger
-      lookup returning raw status integers still triggers PostToolUse, and payout blocking must
-      happen before the transfer runs.
-    opt_ck3rwbb4: >
-      PreToolUse intercepts outgoing arguments before tool execution (so denyIfAmountExceeds1000
-      must run there before money moves), whereas PostToolUse inspects returned tool results (so
-      formatCentsAndCountryCodes must run after fetch_account_ledger returns).
+      The payout check is under `PostToolUse`, so it doesn't work: the money has left. The
+      ledger hook has the opposite problem. It runs too early, before there is any data.
     opt_g82g2wsb: >
-      Stop fires after Claude finishes its turn, which is too late to prevent an over-cap wire
-      transfer or clean up ledger output before Claude reasons over it.
+      The payout check does run too late, but right after the transfer, not at the end of
+      the turn. The ledger hook doesn't work either: it runs before the lookup has
+      returned anything.
+    opt_ck3rwbb4: >
+      The two events are swapped. The payout check belongs under `PreToolUse`, where it
+      can stop the call. The ledger cleanup belongs under `PostToolUse`, where there is a
+      result to translate.
     opt_cxgdrbs7: >
-      Both PreToolUse and PostToolUse receive structured tool input and output payloads in code,
-      enabling exact numeric threshold checks and field translation.
+      A plain name is a valid matcher when it's the tool's full name, and here it is. The
+      problem is when each hook runs.
   explanation_summary: >
-    Policy blocking must run in PreToolUse before a mutating tool executes, while output cleanup
-    must run in PostToolUse right after the tool returns raw data.
+    To stop or change a call, use `PreToolUse`: the tool hasn't run yet. To clean up a
+    result, use `PostToolUse`: now there is one. Swap them, and both hooks run without
+    helping.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"
