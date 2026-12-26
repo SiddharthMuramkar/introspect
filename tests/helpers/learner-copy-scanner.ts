@@ -2,6 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { parse as parseYaml } from 'yaml';
+import {
+  evaluateLessonExamWords,
+  isExamWordRule,
+  type ExamWordTextSlice,
+} from '@/lib/content/qa/exam-words';
 
 /**
  * Shared AST + YAML scanner helper for Ticket #64 AC 1 & Glossary plain-words gates.
@@ -716,6 +721,7 @@ function extractLearnerStringsFromLessonYaml(file: string, rawYaml: string): Ext
     | {
         learner_title?: unknown;
         teaching_beats?: Array<{
+          beat_id?: unknown;
           learner?: {
             title?: unknown;
             explain?: unknown;
@@ -743,6 +749,92 @@ function extractLearnerStringsFromLessonYaml(file: string, rawYaml: string): Ext
     for (const s of beat.learner.starters ?? []) pushStr(s);
   }
   return out;
+}
+
+/**
+ * Scans a single Lesson YAML file's learner-facing strings, applying #104's exam-word rule:
+ * each exam word (`deterministic`, `probabilistic`, `orthogonal`, `brittle`, `DAG`) is
+ * allowed at most once per Lesson when paired with a plain-English explanation; used alone
+ * or twice+ in the same Lesson, it produces a violation. All other banned rules remain strict.
+ */
+export function scanLessonYamlForBannedTerms(
+  file: string,
+  rawYaml: string
+): { stringsScanned: number; violations: BannedViolation[] } {
+  const parsed = parseYaml(rawYaml) as
+    | {
+        learner_title?: unknown;
+        teaching_beats?: Array<{
+          beat_id?: unknown;
+          learner?: {
+            title?: unknown;
+            explain?: unknown;
+            try_it?: unknown;
+            opener?: unknown;
+            starters?: unknown[];
+          };
+        }>;
+      }
+    | null;
+  if (!parsed || typeof parsed !== 'object') {
+    return { stringsScanned: 0, violations: [] };
+  }
+
+  const slices: Array<ExamWordTextSlice & { entry: ExtractedString }> = [];
+  const pushSlice = (field: string, val: unknown) => {
+    if (typeof val === 'string' && val.trim()) {
+      const text = val.trim();
+      slices.push({
+        field,
+        text,
+        entry: { file, line: 1, text, followedByInterpolation: false },
+      });
+    }
+  };
+
+  pushSlice('learner_title', parsed.learner_title);
+  const beats = parsed.teaching_beats ?? [];
+  for (let i = 0; i < beats.length; i++) {
+    const beat = beats[i];
+    if (!beat?.learner) continue;
+    const prefix =
+      typeof beat.beat_id === 'string' && beat.beat_id.trim()
+        ? `teaching_beats[${beat.beat_id.trim()}].learner`
+        : `teaching_beats[${i}].learner`;
+    pushSlice(`${prefix}.title`, beat.learner.title);
+    pushSlice(`${prefix}.explain`, beat.learner.explain);
+    pushSlice(`${prefix}.try_it`, beat.learner.try_it);
+    pushSlice(`${prefix}.opener`, beat.learner.opener);
+    const starters = beat.learner.starters ?? [];
+    for (let s = 0; s < starters.length; s++) {
+      pushSlice(`${prefix}.starters[${s}]`, starters[s]);
+    }
+  }
+
+  const violations: BannedViolation[] = [];
+
+  // 1. Strictly enforce all non-exam-word banned patterns on every Lesson field
+  for (const slice of slices) {
+    for (const rule of checkLearnerStringForBannedTerms(slice.entry)) {
+      if (isExamWordRule(rule)) continue;
+      violations.push({ file, line: 1, rule, text: slice.text });
+    }
+  }
+
+  // 2. Enforce #104 exam-word rule across the whole Lesson (once per Lesson, next to plain explanation)
+  const examWordResult = evaluateLessonExamWords(
+    slices.map((s) => ({ field: s.field, text: s.text }))
+  );
+  for (const v of examWordResult.violations) {
+    violations.push({
+      file,
+      line: 1,
+      rule: v.word,
+      text: `${v.field}: ${v.message}`,
+    });
+  }
+
+  return { stringsScanned: slices.length, violations };
 }
 
 export function extractLearnerStringsFromSyllabusYaml(
@@ -822,13 +914,9 @@ export function scanAllLearnerVisibleStrings(): {
 
   for (const rel of lessonFiles) {
     const raw = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
-    const extracted = extractLearnerStringsFromLessonYaml(rel, raw);
-    stringsScanned += extracted.length;
-    for (const item of extracted) {
-      for (const rule of checkLearnerStringForBannedTerms(item)) {
-        violations.push({ file: item.file, line: item.line, rule, text: item.text });
-      }
-    }
+    const lessonScan = scanLessonYamlForBannedTerms(rel, raw);
+    stringsScanned += lessonScan.stringsScanned;
+    violations.push(...lessonScan.violations);
   }
 
   if (hasSyllabus) {

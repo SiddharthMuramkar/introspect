@@ -367,6 +367,74 @@ const WidgetAssetBaseFields = {
   section_17_boundary_note: z.string().trim().min(1).optional(),
 };
 
+const ConfigValidationRuleBaseFields = {
+  id: z.string().trim().min(1),
+  file_id: z.string().trim().min(1).optional(),
+  beat_ids: z.array(z.string().trim().min(1)).min(1).optional(),
+  message: z.string().trim().min(1),
+};
+
+export const ConfigValidationRuleSchema = z.discriminatedUnion('type', [
+  z
+    .object({
+      ...ConfigValidationRuleBaseFields,
+      type: z.literal('value_present'),
+      path: z.string().trim().min(1).optional(),
+      any_of_paths: z.array(z.string().trim().min(1)).min(1).optional(),
+      equals: z.unknown().optional(),
+      one_of: z.array(z.unknown()).min(1).optional(),
+      contains: z.array(z.unknown()).min(1).optional(),
+      contains_any_pattern: z.array(z.string().min(1)).min(1).optional(),
+      pattern: z.string().min(1).optional(),
+      all_patterns: z.array(z.string().min(1)).min(1).optional(),
+      min_length: z.number().int().min(1).optional(),
+      nullable: z.boolean().optional(),
+      all_items_not_pattern: z.string().min(1).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      ...ConfigValidationRuleBaseFields,
+      type: z.literal('value_absent'),
+      path: z.string().trim().min(1).optional(),
+      equals: z.unknown().optional(),
+      pattern: z.string().min(1).optional(),
+      no_hardcoded_secrets: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      ...ConfigValidationRuleBaseFields,
+      type: z.literal('glob_matches'),
+      must_match: z.array(z.string().trim().min(1)).min(1),
+      must_reject: z.array(z.string().trim().min(1)).min(1),
+    })
+    .strict(),
+  z
+    .object({
+      ...ConfigValidationRuleBaseFields,
+      type: z.literal('hook_exists'),
+      event: z.string().trim().min(1),
+      matcher_must_match: z.array(z.string().trim().min(1)).min(1).optional(),
+      matcher_must_reject: z.array(z.string().trim().min(1)).min(1).optional(),
+      require_command: z.boolean().optional(),
+      disallow_echo_only: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      ...ConfigValidationRuleBaseFields,
+      type: z.literal('section_exists'),
+      heading_pattern: z.string().min(1),
+      content_pattern: z.string().min(1).optional(),
+      content_all_patterns: z.array(z.string().min(1)).min(1).optional(),
+      min_content_chars: z.number().int().min(1).optional(),
+    })
+    .strict(),
+]);
+
+export type ConfigValidationRuleDocument = z.infer<typeof ConfigValidationRuleSchema>;
+
 export const ConfigInspectorAssetSchema = z
   .object({
     ...WidgetAssetBaseFields,
@@ -398,7 +466,7 @@ export const ConfigInspectorAssetSchema = z
           .strict()
       )
       .min(1),
-    validation_rules: z.array(z.record(z.string(), z.unknown())).default([]),
+    validation_rules: z.array(ConfigValidationRuleSchema).default([]),
     reference_solution: z.record(z.string(), z.string()).optional(),
   })
   .strict();
@@ -882,6 +950,15 @@ function refineGradedItem(
   }
 }
 
+export const TeachingStepRefSchema = z
+  .object({
+    lesson_id: z.string().trim().min(1),
+    beat_id: z.string().trim().min(1),
+  })
+  .strict();
+
+export type TeachingStepRef = z.infer<typeof TeachingStepRefSchema>;
+
 const BaseGradedItemFields = {
   item_id: z.string().trim().min(1),
   content_version: z.number().int().min(1).default(1),
@@ -891,6 +968,7 @@ const BaseGradedItemFields = {
   difficulty: z.enum(ITEM_DIFFICULTIES),
   stem_markdown: z.string().trim().min(10),
   source_refs: z.array(SourceRefSchema).default([]),
+  teaching_steps: z.array(TeachingStepRefSchema).min(1).max(2).optional(),
   status: z.enum(['active', 'retired']).default('active'),
   section_17_boundary_note: z.string().trim().min(1).optional(),
   options: z.array(GradedOptionSchema).length(4, 'Graded items must have exactly 4 options (A-D)'),

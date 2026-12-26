@@ -12,6 +12,7 @@ import { getServerClock } from '@/lib/testing/adapters';
 import {
   validateConfigFiles,
   type ConfigFileTabMeta,
+  type ConfigValidationRule,
 } from './config-inspector';
 import {
   ScenarioWalkthroughError,
@@ -404,10 +405,32 @@ function handleValidateConfig(params: {
     }
   }
 
+  // Read validationRules strictly from serverSecrets ONLY (never client args or public state).
+  const secretValidationRules =
+    surface.serverSecrets &&
+    typeof surface.serverSecrets === 'object' &&
+    !Array.isArray(surface.serverSecrets) &&
+    Array.isArray(surface.serverSecrets.validationRules)
+      ? (surface.serverSecrets.validationRules as ConfigValidationRule[])
+      : undefined;
+
+  let beatId: string | undefined;
+  if (args.beatId !== undefined && args.beatId !== null) {
+    if (typeof args.beatId !== 'string' || args.beatId.length > 120) {
+      throw new RpcValidationError('args.beatId must be a string up to 120 characters', 400);
+    }
+    const trimmedBeat = args.beatId.trim();
+    if (trimmedBeat) beatId = trimmedBeat;
+  } else if (typeof surface.beatId === 'string' && surface.beatId.trim()) {
+    beatId = surface.beatId.trim();
+  }
+
   const result = validateConfigFiles({
     files: filesInput,
     tabs,
     referenceFiles,
+    validationRules: secretValidationRules,
+    beatId,
     submissionId,
     nowIso,
   });

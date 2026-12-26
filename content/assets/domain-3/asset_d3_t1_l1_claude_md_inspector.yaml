@@ -50,7 +50,31 @@ tabs:
       ## Escalation & Policy Boundaries
       - Ask for maintainer review before altering public event schemas in `packages/contracts/`.
       - Enforce shell and file write restrictions in `.claude/settings.json` rather than prose alone.
-validation_rules: []
+validation_rules:
+  - id: claude_md_test_command_kept
+    type: value_present
+    file_id: root_claude_md
+    contains_any_pattern:
+      - '\bpnpm\b[^\n]*\btest\b'
+      - '\bnpm\s+(?:run\s+)?test\b'
+      - '\bvitest\b'
+      - '\bjest\b'
+    message: "Keep a concrete test verification command in the project instructions."
+  - id: claude_md_remote_import_gone
+    type: value_absent
+    file_id: root_claude_md
+    pattern: '^\s*@https?://'
+    message: "Remove the unsupported remote URL import directive."
+  - id: claude_md_contradiction_gone
+    type: value_absent
+    file_id: root_claude_md
+    pattern: '\b(?:never|do not|don''t|skip)\b[^\n]{0,40}\b(?:run|use|all)?\s*(?:pnpm\s+)?tests?\b'
+    message: "Remove the conflicting instruction telling the agent not to run tests."
+  - id: claude_md_unsafe_bypass_gone
+    type: value_absent
+    file_id: root_claude_md
+    pattern: '\bbypass\s+permission\s+checks\b'
+    message: "Remove the unsafe directive telling the agent to bypass permission checks."
 reference_solution:
   root_claude_md: |
     # CedarGrid Telemetry Monorepo

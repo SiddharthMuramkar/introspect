@@ -69,7 +69,29 @@ tabs:
       - Write additive migrations using `CREATE INDEX CONCURRENTLY` for high-traffic tables.
       - Keep schema drops in a follow-up release after all application queries stop reading the column.
       - Include a rollback note in the migration header comment explaining safe forward recovery.
-validation_rules: []
+validation_rules:
+  - id: api_handlers_glob_scope
+    type: glob_matches
+    file_id: api_handlers_rule
+    must_match:
+      - services/api/src/routes/orders.ts
+      - services/api/src/routes/v2/invoices.ts
+    must_reject:
+      - README.md
+      - db/migrations/001_init.sql
+      - apps/web/src/App.tsx
+    message: "Scope the API handler rule with valid path patterns that match API route TypeScript files and skip unrelated files."
+  - id: sql_migrations_glob_scope
+    type: glob_matches
+    file_id: sql_migrations_rule
+    must_match:
+      - db/migrations/001_create_orders.sql
+      - db/migrations/2026/002_add_index.sql
+    must_reject:
+      - README.md
+      - services/api/src/routes/orders.ts
+      - package.json
+    message: "Scope the SQL migration rule with valid path patterns that match migration SQL files and skip unrelated repository files."
 reference_solution:
   api_handlers_rule: |
     ---

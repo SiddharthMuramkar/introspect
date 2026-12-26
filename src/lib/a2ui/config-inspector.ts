@@ -76,10 +76,75 @@ export interface ConfigFileTabMeta {
   referenceContent?: string;
 }
 
+export type ConfigValidationRule =
+  | {
+      id: string;
+      type: 'value_present';
+      file_id?: string;
+      beat_ids?: string[];
+      path?: string;
+      any_of_paths?: string[];
+      equals?: unknown;
+      one_of?: unknown[];
+      contains?: unknown[];
+      contains_any_pattern?: string[];
+      pattern?: string;
+      all_patterns?: string[];
+      min_length?: number;
+      nullable?: boolean;
+      all_items_not_pattern?: string;
+      message: string;
+    }
+  | {
+      id: string;
+      type: 'value_absent';
+      file_id?: string;
+      beat_ids?: string[];
+      path?: string;
+      equals?: unknown;
+      pattern?: string;
+      no_hardcoded_secrets?: boolean;
+      message: string;
+    }
+  | {
+      id: string;
+      type: 'glob_matches';
+      file_id?: string;
+      beat_ids?: string[];
+      must_match: string[];
+      must_reject: string[];
+      message: string;
+    }
+  | {
+      id: string;
+      type: 'hook_exists';
+      file_id?: string;
+      beat_ids?: string[];
+      event: string;
+      matcher_must_match?: string[];
+      matcher_must_reject?: string[];
+      require_command?: boolean;
+      disallow_echo_only?: boolean;
+      message: string;
+    }
+  | {
+      id: string;
+      type: 'section_exists';
+      file_id?: string;
+      beat_ids?: string[];
+      heading_pattern: string;
+      content_pattern?: string;
+      content_all_patterns?: string[];
+      min_content_chars?: number;
+      message: string;
+    };
+
 export interface ValidateConfigFilesParams {
   files: ConfigFileInput[] | Record<string, string>;
   tabs?: ConfigFileTabMeta[];
   referenceFiles?: Record<string, string>;
+  validationRules?: readonly ConfigValidationRule[];
+  beatId?: string | null;
   submissionId?: string;
   nowIso?: string;
 }
@@ -2391,6 +2456,608 @@ export function computeLineReferenceDiff(params: {
 }
 
 // ============================================================================
+// 8. Exercise Validation Rules Evaluator (server-only, 5 compact rule types)
+// ============================================================================
+
+function deepEqualJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== typeof b) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((item, idx) => deepEqualJson(item, b[idx]));
+  }
+  if (isPlainObject(a) && isPlainObject(b)) {
+    const keysA = Object.keys(a);
+    const keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) return false;
+    return keysA.every((k) => k in b && deepEqualJson(a[k], b[k]));
+  }
+  return false;
+}
+
+function resolveJsonPath(root: unknown, dotPath: string): { found: boolean; value: unknown } {
+  const segments = dotPath.split('.').filter(Boolean);
+  let curr: unknown = root;
+  for (const seg of segments) {
+    if (Array.isArray(curr)) {
+      const idx = Number(seg);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= curr.length) {
+        return { found: false, value: undefined };
+      }
+      curr = curr[idx];
+    } else if (isPlainObject(curr) && seg in curr) {
+      curr = curr[seg];
+    } else {
+      return { found: false, value: undefined };
+    }
+  }
+  return { found: true, value: curr };
+}
+
+function isNullableSchemaNode(node: unknown): boolean {
+  if (!isPlainObject(node)) return false;
+  if (Array.isArray(node.type)) {
+    const hasNull = node.type.includes('null');
+    const hasNonNull = node.type.some(
+      (t) => typeof t === 'string' && t !== 'null' && VALID_JSON_SCHEMA_TYPES.has(t)
+    );
+    if (hasNull && hasNonNull) return true;
+  }
+  for (const combKey of ['anyOf', 'oneOf'] as const) {
+    const branches = node[combKey];
+    if (Array.isArray(branches)) {
+      const hasNull = branches.some((b) => isPlainObject(b) && b.type === 'null');
+      const hasNonNull = branches.some(
+        (b) =>
+          isPlainObject(b) &&
+          typeof b.type === 'string' &&
+          b.type !== 'null' &&
+          VALID_JSON_SCHEMA_TYPES.has(b.type)
+      );
+      if (hasNull && hasNonNull) return true;
+    }
+  }
+  return false;
+}
+
+function hasAnyHardcodedSecretInJson(node: unknown, parentKey = ''): boolean {
+  if (typeof node === 'string') {
+    if (parentKey && looksLikeHardcodedSecret(parentKey, node)) return true;
+    return looksLikeHardcodedArgSecret(node);
+  }
+  if (Array.isArray(node)) {
+    return node.some((item) => hasAnyHardcodedSecretInJson(item, parentKey));
+  }
+  if (isPlainObject(node)) {
+    for (const [k, v] of Object.entries(node)) {
+      if (hasAnyHardcodedSecretInJson(v, k)) return true;
+    }
+  }
+  return false;
+}
+
+function expandGlobBraces(pattern: string, limit = 32): string[] {
+  const open = pattern.indexOf('{');
+  if (open === -1) return [pattern];
+  let depth = 0;
+  let close = -1;
+  for (let i = open; i < pattern.length; i++) {
+    if (pattern[i] === '{') depth += 1;
+    else if (pattern[i] === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        close = i;
+        break;
+      }
+    }
+  }
+  if (close === -1) return [pattern];
+  const prefix = pattern.slice(0, open);
+  const suffix = pattern.slice(close + 1);
+  const inner = pattern.slice(open + 1, close);
+
+  const alts: string[] = [];
+  let curr = '';
+  let innerDepth = 0;
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i];
+    if (ch === '{') innerDepth += 1;
+    else if (ch === '}') innerDepth -= 1;
+    if (ch === ',' && innerDepth === 0) {
+      alts.push(curr);
+      curr = '';
+    } else {
+      curr += ch;
+    }
+  }
+  alts.push(curr);
+
+  const out: string[] = [];
+  for (const alt of alts) {
+    for (const expanded of expandGlobBraces(`${prefix}${alt}${suffix}`, limit - out.length)) {
+      out.push(expanded);
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
+}
+
+function singleGlobToRegExp(rawGlob: string): RegExp | null {
+  let glob = rawGlob.trim();
+  if (!glob || hasUnbalancedBrackets(glob) || glob.includes('\\') || glob.includes('***')) {
+    return null;
+  }
+  if (glob.startsWith('./')) glob = glob.slice(2);
+  if (glob.startsWith('/')) glob = glob.slice(1);
+
+  let re = '^';
+  for (let i = 0; i < glob.length; i++) {
+    const ch = glob[i];
+    if (ch === '*') {
+      if (glob[i + 1] === '*') {
+        if (glob[i + 2] === '/') {
+          re += '(?:.*/)?';
+          i += 2;
+        } else {
+          re += '.*';
+          i += 1;
+        }
+      } else {
+        re += '[^/]*';
+      }
+    } else if (ch === '?') {
+      re += '[^/]';
+    } else if (ch === '[') {
+      const end = glob.indexOf(']', i + 1);
+      if (end === -1) return null;
+      let cls = glob.slice(i + 1, end);
+      if (cls.startsWith('!')) cls = `^${cls.slice(1)}`;
+      re += `[${cls}]`;
+      i = end;
+    } else if ('^$.|+()\\{}'.includes(ch)) {
+      re += `\\${ch}`;
+    } else {
+      re += ch;
+    }
+  }
+  re += '$';
+  try {
+    return new RegExp(re);
+  } catch {
+    return null;
+  }
+}
+
+export function matchConfigGlob(glob: string, samplePath: string): boolean {
+  const normalizedSample = samplePath.replace(/^\.?\//, '');
+  if (!glob || hasUnbalancedBrackets(glob) || glob.includes('\\') || glob.includes('***')) {
+    return false;
+  }
+  const expanded = expandGlobBraces(glob.trim());
+  for (const candidate of expanded) {
+    const regex = singleGlobToRegExp(candidate);
+    if (regex && regex.test(normalizedSample)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function extractRulesFrontmatterPaths(content: string): string[] {
+  const lines = content.split(/\r?\n/);
+  if (lines.length === 0 || lines[0].trim() !== '---') return [];
+  let closingIndex = -1;
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i].trim() === '---') {
+      closingIndex = i;
+      break;
+    }
+  }
+  if (closingIndex === -1) return [];
+  const rawYaml = lines.slice(1, closingIndex).join('\n');
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(rawYaml);
+  } catch {
+    return [];
+  }
+  if (!isPlainObject(parsed) || !('paths' in parsed)) return [];
+  const rawPaths = parsed.paths;
+  let entries: unknown[] = [];
+  if (Array.isArray(rawPaths)) {
+    entries = rawPaths;
+  } else if (typeof rawPaths === 'string' && rawPaths.trim().length > 0) {
+    entries = splitCommaSeparatedGlobs(rawPaths);
+  }
+  return entries
+    .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    .map((item) => item.trim())
+    .filter((g) => !hasUnbalancedBrackets(g) && !g.includes('\\') && !g.includes('***'));
+}
+
+interface ParsedMarkdownSection {
+  level: number;
+  heading: string;
+  line: number;
+  bodyLines: string[];
+}
+
+function parseMarkdownSections(content: string): ParsedMarkdownSection[] {
+  const lines = content.split(/\r?\n/);
+  const sections: ParsedMarkdownSection[] = [];
+  const stack: ParsedMarkdownSection[] = [];
+  let inCodeFence = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const trimmed = raw.trim();
+    if (/^```/.test(trimmed)) {
+      inCodeFence = !inCodeFence;
+      for (const open of stack) open.bodyLines.push(raw);
+      continue;
+    }
+    if (!inCodeFence) {
+      const headingMatch = trimmed.match(/^(#{1,6})\s+(.+?)\s*#*$/);
+      if (headingMatch) {
+        const level = headingMatch[1].length;
+        const heading = headingMatch[2].trim();
+        while (stack.length > 0 && stack[stack.length - 1].level >= level) {
+          stack.pop();
+        }
+        const sec: ParsedMarkdownSection = {
+          level,
+          heading,
+          line: i + 1,
+          bodyLines: [],
+        };
+        sections.push(sec);
+        stack.push(sec);
+        continue;
+      }
+    }
+    for (const open of stack) {
+      open.bodyLines.push(raw);
+    }
+  }
+  return sections;
+}
+
+function matchesValuePresentPredicates(
+  value: unknown,
+  rule: Extract<ConfigValidationRule, { type: 'value_present' }>
+): boolean {
+  const hasExplicitPredicate =
+    rule.equals !== undefined ||
+    rule.one_of !== undefined ||
+    rule.contains !== undefined ||
+    rule.contains_any_pattern !== undefined ||
+    rule.pattern !== undefined ||
+    rule.all_patterns !== undefined ||
+    rule.min_length !== undefined ||
+    rule.nullable !== undefined ||
+    rule.all_items_not_pattern !== undefined;
+
+  if (!hasExplicitPredicate) {
+    if (value === undefined || value === null) return false;
+    if (typeof value === 'string') return value.trim().length > 0;
+    if (Array.isArray(value)) return value.length > 0;
+    if (isPlainObject(value)) return Object.keys(value).length > 0;
+    return true;
+  }
+
+  if (rule.equals !== undefined && !deepEqualJson(value, rule.equals)) {
+    return false;
+  }
+  if (rule.one_of !== undefined) {
+    if (!rule.one_of.some((candidate) => deepEqualJson(value, candidate))) return false;
+  }
+  if (rule.contains !== undefined) {
+    if (!Array.isArray(value)) return false;
+    for (const requiredItem of rule.contains) {
+      if (!value.some((entry) => deepEqualJson(entry, requiredItem))) return false;
+    }
+  }
+  if (rule.contains_any_pattern !== undefined) {
+    const regexes = rule.contains_any_pattern.map((p) => new RegExp(p, 'i'));
+    if (Array.isArray(value)) {
+      const matched = value.some(
+        (entry) => typeof entry === 'string' && regexes.some((re) => re.test(entry))
+      );
+      if (!matched) return false;
+    } else if (typeof value === 'string') {
+      if (!regexes.some((re) => re.test(value))) return false;
+    } else {
+      return false;
+    }
+  }
+  if (rule.pattern !== undefined) {
+    if (typeof value !== 'string') return false;
+    if (!new RegExp(rule.pattern, 'i').test(value)) return false;
+  }
+  if (rule.all_patterns !== undefined) {
+    if (typeof value !== 'string') return false;
+    for (const p of rule.all_patterns) {
+      if (!new RegExp(p, 'i').test(value)) return false;
+    }
+  }
+  if (rule.min_length !== undefined) {
+    const len =
+      typeof value === 'string'
+        ? value.trim().length
+        : Array.isArray(value)
+          ? value.length
+          : isPlainObject(value)
+            ? Object.keys(value).length
+            : -1;
+    if (len < rule.min_length) return false;
+  }
+  if (rule.nullable === true && !isNullableSchemaNode(value)) {
+    return false;
+  }
+  if (rule.all_items_not_pattern !== undefined) {
+    if (!Array.isArray(value)) return false;
+    const forbiddenRe = new RegExp(rule.all_items_not_pattern, 'i');
+    for (const item of value) {
+      if (typeof item !== 'string' || item.trim().length === 0) return false;
+      if (forbiddenRe.test(item.trim())) return false;
+    }
+  }
+  return true;
+}
+
+export function selectValidationRulesForBeat(
+  rules: readonly ConfigValidationRule[],
+  beatId?: string | null
+): ConfigValidationRule[] {
+  const trimmedBeat = typeof beatId === 'string' ? beatId.trim() : '';
+  if (!trimmedBeat) return [...rules];
+
+  const scopedRules = rules.filter(
+    (r) => Array.isArray(r.beat_ids) && r.beat_ids.length > 0
+  );
+  const recognizesBeat = scopedRules.some((r) => r.beat_ids!.includes(trimmedBeat));
+  if (!recognizesBeat) return [...rules];
+
+  return rules.filter(
+    (r) =>
+      !Array.isArray(r.beat_ids) ||
+      r.beat_ids.length === 0 ||
+      r.beat_ids.includes(trimmedBeat)
+  );
+}
+
+function evaluateSingleValidationRule(
+  rule: ConfigValidationRule,
+  filesById: Map<string, { file: ConfigFileInput; format: ConfigFileFormat }>,
+  defaultFile: { file: ConfigFileInput; format: ConfigFileFormat } | undefined
+): ConfigDiagnostic | null {
+  const entry = rule.file_id ? filesById.get(rule.file_id) : defaultFile;
+  if (!entry) {
+    return {
+      fileId: rule.file_id ?? defaultFile?.file.fileId ?? 'config',
+      path: rule.file_id ?? defaultFile?.file.path ?? 'config',
+      format: defaultFile?.format ?? 'settings_json',
+      line: 1,
+      severity: 'error',
+      code: `CONFIG_RULE_${rule.type.toUpperCase()}`,
+      message: rule.message,
+    };
+  }
+
+  const { file, format } = entry;
+  const lines = file.content.split(/\r?\n/);
+
+  const makeFailure = (line = 1): ConfigDiagnostic => ({
+    fileId: file.fileId,
+    path: file.path,
+    format,
+    line: Math.max(1, Math.min(line, Math.max(1, lines.length))),
+    severity: 'error',
+    code: `CONFIG_RULE_${rule.type.toUpperCase()}`,
+    message: rule.message,
+  });
+
+  switch (rule.type) {
+    case 'value_present': {
+      if (file.content.trim().length === 0) return makeFailure(1);
+      if (rule.path || (rule.any_of_paths && rule.any_of_paths.length > 0)) {
+        const parsed = parseJsonWithLineInfo(file.content);
+        if (!parsed.ok) return makeFailure(parsed.line);
+        const pathsToCheck =
+          rule.any_of_paths && rule.any_of_paths.length > 0
+            ? rule.any_of_paths
+            : rule.path
+              ? [rule.path]
+              : [];
+        const passed = pathsToCheck.some((p) => {
+          const resolved = resolveJsonPath(parsed.value, p);
+          return resolved.found && matchesValuePresentPredicates(resolved.value, rule);
+        });
+        if (!passed) {
+          const lastSegment = (rule.path ?? pathsToCheck[0] ?? '').split('.').pop() ?? '';
+          const line = lastSegment ? findJsonKeyLine(lines, lastSegment, 1) : 1;
+          return makeFailure(line);
+        }
+        return null;
+      }
+      if (!matchesValuePresentPredicates(file.content, rule)) {
+        return makeFailure(1);
+      }
+      return null;
+    }
+
+    case 'value_absent': {
+      if (file.content.trim().length === 0) return null;
+      if (rule.no_hardcoded_secrets) {
+        const parsed = parseJsonWithLineInfo(file.content);
+        if (!parsed.ok) return null;
+        const target = rule.path ? resolveJsonPath(parsed.value, rule.path) : { found: true, value: parsed.value };
+        if (target.found && hasAnyHardcodedSecretInJson(target.value)) {
+          return makeFailure(1);
+        }
+        return null;
+      }
+      if (rule.path) {
+        const parsed = parseJsonWithLineInfo(file.content);
+        if (!parsed.ok) return null;
+        const resolved = resolveJsonPath(parsed.value, rule.path);
+        if (!resolved.found) return null;
+        const lastSegment = rule.path.split('.').pop() ?? '';
+        const line = lastSegment ? findJsonKeyLine(lines, lastSegment, 1) : 1;
+        if (rule.equals === undefined && rule.pattern === undefined) {
+          return makeFailure(line);
+        }
+        if (rule.equals !== undefined && deepEqualJson(resolved.value, rule.equals)) {
+          return makeFailure(line);
+        }
+        if (rule.pattern !== undefined) {
+          const re = new RegExp(rule.pattern, 'i');
+          if (typeof resolved.value === 'string' && re.test(resolved.value)) {
+            return makeFailure(line);
+          }
+          if (
+            Array.isArray(resolved.value) &&
+            resolved.value.some((v) => typeof v === 'string' && re.test(v.trim()))
+          ) {
+            return makeFailure(line);
+          }
+        }
+        return null;
+      }
+      if (rule.pattern !== undefined) {
+        const re = new RegExp(rule.pattern, 'im');
+        const match = re.exec(file.content);
+        if (match) {
+          const { line } = offsetToLineColumn(file.content, match.index);
+          return makeFailure(line);
+        }
+      }
+      return null;
+    }
+
+    case 'glob_matches': {
+      const globs = extractRulesFrontmatterPaths(file.content);
+      if (globs.length === 0) {
+        return makeFailure(1);
+      }
+      for (const sample of rule.must_match) {
+        if (!globs.some((g) => matchConfigGlob(g, sample))) {
+          return makeFailure(findLiteralLine(lines, 'paths:', 1));
+        }
+      }
+      for (const sample of rule.must_reject) {
+        if (globs.some((g) => matchConfigGlob(g, sample))) {
+          return makeFailure(findLiteralLine(lines, 'paths:', 1));
+        }
+      }
+      return null;
+    }
+
+    case 'hook_exists': {
+      const parsed = parseJsonWithLineInfo(file.content);
+      if (!parsed.ok || !isPlainObject(parsed.value)) {
+        return makeFailure(parsed.ok ? 1 : parsed.line);
+      }
+      const hooksObj = isPlainObject(parsed.value.hooks)
+        ? parsed.value.hooks
+        : format === 'hooks_json'
+          ? parsed.value
+          : null;
+      if (!hooksObj) {
+        return makeFailure(1);
+      }
+      const rawEventEntries = hooksObj[rule.event];
+      if (!Array.isArray(rawEventEntries) || rawEventEntries.length === 0) {
+        return makeFailure(findJsonKeyLine(lines, 'hooks', 1));
+      }
+
+      const requireCommand = rule.require_command !== false;
+      const disallowEchoOnly =
+        rule.disallow_echo_only ?? rule.event === 'PreToolUse';
+
+      const matchesRule = rawEventEntries.some((entry) => {
+        if (!isPlainObject(entry)) return false;
+        const matcher = typeof entry.matcher === 'string' ? entry.matcher : null;
+        let matcherRegex: RegExp | null = null;
+        if (matcher !== null && matcher.length > 0) {
+          try {
+            matcherRegex = new RegExp(matcher);
+          } catch {
+            return false;
+          }
+        }
+        const toolMatches = (sampleTool: string): boolean =>
+          matcherRegex ? matcherRegex.test(sampleTool) : true;
+
+        if (rule.matcher_must_match) {
+          for (const sampleTool of rule.matcher_must_match) {
+            if (!toolMatches(sampleTool)) return false;
+          }
+        }
+        if (rule.matcher_must_reject) {
+          for (const sampleTool of rule.matcher_must_reject) {
+            if (toolMatches(sampleTool)) return false;
+          }
+        }
+
+        if (!requireCommand) return true;
+        const handlers: unknown[] = Array.isArray(entry.hooks)
+          ? entry.hooks
+          : 'type' in entry || 'command' in entry
+            ? [entry]
+            : [];
+        return handlers.some((handler) => {
+          if (!isPlainObject(handler)) return false;
+          if (handler.type !== 'command') return false;
+          if (typeof handler.command !== 'string' || handler.command.trim().length === 0) {
+            return false;
+          }
+          if (disallowEchoOnly) {
+            const cmd = handler.command.trim();
+            const isEchoOnly =
+              /^echo\b/i.test(cmd) &&
+              !/permissionDecision|hookSpecificOutput|exit\s+2/i.test(cmd);
+            if (isEchoOnly) return false;
+          }
+          return true;
+        });
+      });
+
+      if (!matchesRule) {
+        return makeFailure(findJsonKeyLine(lines, rule.event, 1));
+      }
+      return null;
+    }
+
+    case 'section_exists': {
+      if (file.content.trim().length === 0) return makeFailure(1);
+      const sections = parseMarkdownSections(file.content);
+      const headingRe = new RegExp(rule.heading_pattern, 'i');
+      const minChars = rule.min_content_chars ?? 15;
+
+      const found = sections.some((sec) => {
+        if (!headingRe.test(sec.heading)) return false;
+        const body = sec.bodyLines.join('\n').trim();
+        const meaningful = body.replace(/[#>*_`~-]/g, '').replace(/\s+/g, ' ').trim();
+        if (meaningful.length < minChars) return false;
+        if (rule.content_pattern && !new RegExp(rule.content_pattern, 'i').test(body)) {
+          return false;
+        }
+        if (rule.content_all_patterns) {
+          for (const p of rule.content_all_patterns) {
+            if (!new RegExp(p, 'i').test(body)) return false;
+          }
+        }
+        return true;
+      });
+
+      if (!found) return makeFailure(1);
+      return null;
+    }
+  }
+}
+
+// ============================================================================
 // Public Entry Point: `validateConfigFiles` (also used by #38 Content QA CLI)
 // ============================================================================
 
@@ -2454,6 +3121,7 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
 
   const diagnostics: ConfigDiagnostic[] = [];
   const referenceDiff: ConfigFileDiff[] = [];
+  const filesById = new Map<string, { file: ConfigFileInput; format: ConfigFileFormat }>();
 
   for (const file of normalizedFiles) {
     const format = inferConfigFileFormat({
@@ -2461,6 +3129,7 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
       path: file.path,
       fileId: file.fileId,
     });
+    filesById.set(file.fileId, { file, format });
 
     let fileDiags: ConfigDiagnostic[];
     switch (format) {
@@ -2502,6 +3171,17 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
           referenceContent: file.referenceContent,
         })
       );
+    }
+  }
+
+  if (Array.isArray(params.validationRules) && params.validationRules.length > 0) {
+    const activeRules = selectValidationRulesForBeat(params.validationRules, params.beatId);
+    const defaultEntry = normalizedFiles[0] ? filesById.get(normalizedFiles[0].fileId) : undefined;
+    for (const rule of activeRules) {
+      const ruleDiag = evaluateSingleValidationRule(rule, filesById, defaultEntry);
+      if (ruleDiag) {
+        diagnostics.push(ruleDiag);
+      }
     }
   }
 
