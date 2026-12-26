@@ -1,7 +1,7 @@
 asset_id: asset_d2_t4_l1_quiz_3
 lesson_id: topic-2-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Using Bash for Verification, Not File Patching"
+title: "Quiz 3: Pairing File Tools, Permissions, and Bash"
 check_id: chk_d2_t4_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_scoped_bash
@@ -12,31 +12,35 @@ source_refs:
     ref_value: "claude-code/tools-reference"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce reserving Bash for running targeted tests, builds, and git commands while using
-  Edit/Read/Glob/Grep for structured file inspection and patching.
+  Confirm the learner combines Read(...) permission scoping for read-only discovery with
+  targeted Edit patching plus Bash verification rather than shell text pipelines or full-file
+  Write overwrites.
 prompt_markdown: >-
-  You just fixed a 4-line bug in `checkout.ts` using `Edit` and want to confirm the fix works
-  without risking accidental changes to unrelated code. What should you do next?
+  Your team sets up two Claude Code workflows for a Rust repository: a read-only auditor that
+  searches and inspects code without shell access, and a fixer that patches a 5-line bug in
+  `crates/parser/src/lexer.rs` and verifies the change. Which tool and permission setup fits
+  both workflows?
 options:
-  - option_id: opt_9wd944gc
-    label: "Run `Bash` with `sed -i` across `src/` to re-apply the replacement everywhere"
   - option_id: opt_gkgg8kw5
-    label: "Use `Bash` to run the targeted checkout test file and typecheck"
+    label: "Scope the auditor with `Read(...)` for `Glob`, `Grep`, and `Read`; have the fixer patch `lexer.rs` with `Edit` and run targeted `cargo test` via `Bash`"
+  - option_id: opt_9wd944gc
+    label: "Scope the auditor with `Read(...)` for `Glob`, `Grep`, and `Read`; have the fixer patch `lexer.rs` with `Bash` `sed -i` and run targeted `cargo test` via `Bash`"
   - option_id: opt_25xjfzkk
-    label: "Use `Write` to overwrite `checkout.ts` from scratch so the file is fresh"
+    label: "Scope the auditor with `Bash(...)` for `find`, `grep`, and `cat`; have the fixer patch `lexer.rs` with `Edit` and run targeted `cargo test` via `Bash`"
   - option_id: opt_wtbb4cs9
-    label: "Use `Grep` to execute the unit tests inside `checkout.test.ts`"
+    label: "Scope the auditor with `Bash(...)` for `find`, `grep`, and `cat`; have the fixer patch `lexer.rs` with `Bash` `sed -i` and run targeted `cargo test` via `Bash`"
 server_only:
   correct_option_ids:
     - opt_gkgg8kw5
   per_option_rationales:
-    opt_9wd944gc: "Running `sed -i` across `src/` skips `Edit`'s uniqueness check and risks corrupting unrelated duplicate lines."
-    opt_gkgg8kw5: "Running targeted tests, typechecks, builds, and `git` commands is exactly what `Bash` is meant for after a clean `Edit`."
-    opt_25xjfzkk: "Overwriting the whole file with `Write` after a 4-line `Edit` risks dropping untouched code unnecessarily."
-    opt_wtbb4cs9: "`Grep` searches text inside files; it cannot run test suites."
+    opt_gkgg8kw5: "`Read(...)` covers `Read`, `Grep`, `Glob`, and `LSP` without granting shell access, while `Edit` applies a surgical patch and `Bash` runs the targeted `cargo test` verification."
+    opt_9wd944gc: "Patching `lexer.rs` through `Bash` `sed -i` skips `Edit`'s exact-match uniqueness guard and risks mutating unrelated matching lines."
+    opt_25xjfzkk: "Granting `Bash(...)` to a read-only auditor opens broad shell execution and produces unstructured output when `Read(...)` covers dedicated search and read tools cleanly."
+    opt_wtbb4cs9: "This gives the read-only auditor broad shell access and patches `lexer.rs` with `Bash` `sed -i`, skipping both `Read(...)` boundaries and `Edit`'s uniqueness check."
   explanation_summary: >
-    Use dedicated file tools (`Glob`, `Grep`, `Read`, `Edit`, `Write`) for locating and
-    modifying code, and reserve `Bash` for running targeted tests, builds, linters, and `git`.
+    Use path-based `Read(...)` permissions for read-only `Glob`, `Grep`, `Read`, and `LSP`
+    discovery, apply surgical source changes with `Edit`, and reserve `Bash` for targeted
+    tests, typechecks, builds, linters, and `git`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/tools-reference"

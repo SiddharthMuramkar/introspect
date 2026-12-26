@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l2_quiz_3
 lesson_id: topic-2-3-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Scaling Large Catalogs With URI Templates"
+title: "Quiz 3: Scaling Large Catalogs and Pairing Actions"
 check_id: chk_d2_t3_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_resource_templates
@@ -11,33 +11,43 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "mcp/spec-server-resources"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
 tutor_notes: >
-  Reinforce pairing a small index resource with a parameterized URI template via
-  resources/templates/list instead of enumerating thousands of entries in resources/list.
+  Two-linked-decisions check verifying the learner pairs a compact index Resource and RFC 6570
+  URI template via resources/templates/list for a large read-only catalog while keeping a
+  state-changing compliance sign-off action as a typed MCP Tool via tools/call.
 prompt_markdown: >-
-  An internal catalog stores 3,000 service manifests, and developers usually need only one or
-  two during a debugging session. What is the cleanest way to expose them in MCP?
+  An aerospace maintenance MCP server must support two jobs: (1) browsing 4,200 read-only
+  fastener torque-spec sheets where engineers inspect one or two parts per repair, and (2)
+  recording a signed inspection entry (`record_part_inspection`) in the compliance database.
+  Which combined MCP design handles both cleanly?
 options:
-  - option_id: opt_czqq5ff9
-    label: "Return all 3,000 individual static service manifest URIs inside every `resources/list` discovery response"
-  - option_id: opt_z4sftn7d
-    label: "Register 3,000 separate MCP Tools in `tools/list`, creating one dedicated read tool per service manifest"
   - option_id: opt_v3hd5ws3
-    label: "Pair a compact index Resource with a URI template via `resources/templates/list` for on-demand `resources/read`"
+    label: "Pair a compact index Resource with an RFC 6570 URI template in `resources/templates/list` for `resources/read`, and publish `record_part_inspection` as a `tools/call` Tool"
+  - option_id: opt_czqq5ff9
+    label: "List the 4,200 torque-spec sheets as static URIs in `resources/list` for direct `resources/read`, and publish `record_part_inspection` as a `tools/call` Tool"
+  - option_id: opt_z4sftn7d
+    label: "Register 4,200 dedicated torque-lookup Tools inside `tools/list`, and place `record_part_inspection` in `tools/list` so reads and writes run via `tools/call`"
   - option_id: opt_r2nk4mtn
-    label: "Concatenate all 3,000 service manifests into a single large text Resource loaded automatically at every session start"
+    label: "Bundle the 4,200 torque-spec sheets into one `resources/list` archive (for `resources/read`), and submit `record_part_inspection` via a parameterized `resources/read` URI"
 server_only:
   correct_option_ids:
     - opt_v3hd5ws3
   per_option_rationales:
-    opt_czqq5ff9: "Enumerating 3,000 individual static entries floods discovery results and buries the items a developer actually wants."
-    opt_z4sftn7d: "Creating 3,000 tools overwhelms tool selection when read-only reference manifests belong in Resources."
-    opt_v3hd5ws3: "A compact index paired with a parameterized URI template via `resources/templates/list` lets clients construct exact URIs and fetch only the needed manifests with `resources/read`."
-    opt_r2nk4mtn: "Loading all 3,000 manifests at once wastes massive context space when only one or two services matter."
+    opt_v3hd5ws3: "A compact index paired with an RFC 6570 URI template via `resources/templates/list` lets clients fetch one or two torque sheets on demand with `resources/read` without flooding discovery, while `record_part_inspection` stays a model-controlled MCP Tool (`tools/call`) with schema validation and approval gates."
+    opt_czqq5ff9: "Keeping `record_part_inspection` as an MCP Tool is sound, but enumerating 4,200 static entries inside `resources/list` floods discovery results and buries the parts an engineer actually needs."
+    opt_z4sftn7d: "Registering 4,200 read-only lookup tools in `tools/list` crowds every turn's prompt and hurts tool-selection accuracy when MCP Resources and URI templates already handle large read-only catalogs."
+    opt_r2nk4mtn: "Combining 4,200 sheets into a single Resource wastes huge context space when one or two parts matter, and recording a compliance sign-off inside `resources/read` breaks MCP's read-only Resource contract."
   explanation_summary: >
-    For large inventories, expose a lightweight index Resource alongside a parameterized URI
-    template through `resources/templates/list` so clients read individual entries on demand.
+    For large read-only inventories paired with state-changing writes, expose a lightweight
+    index Resource alongside an RFC 6570 URI template via `resources/templates/list` for
+    on-demand `resources/read`, and keep mutations in typed MCP Tools (`tools/call`).
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-resources"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
       scope_constraint: standard

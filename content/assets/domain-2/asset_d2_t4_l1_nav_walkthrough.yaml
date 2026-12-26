@@ -20,33 +20,36 @@ stages:
     prompt_markdown: >
       A bug report states that mid-cycle seat downgrades in a 900-file TypeScript monorepo
       over-credit annual plans inside `calculateProratedSeatDelta`. You do not yet know which
-      file defines the function or where it is called. Which built-in tool should you run first?
-    context_note: "Reading all files under `packages/billing/` would inject ~140,000 tokens of unrelated code."
+      file defines the function or where it is called. Which built-in tool call should you run
+      first?
+    context_note: "`packages/billing/` holds 85 TypeScript files covering invoices, taxes, ledgers, and seat changes."
     choices:
-      - choice_id: ch_s1_grep_symbol
-        label: "Run `Grep` for `calculateProratedSeatDelta` scoped to `packages/billing`"
-        summary: "Content search pinpoints the definition and every caller with exact file paths and line numbers."
-        consequence_markdown: >
-          `Grep` returns 4 exact matches in milliseconds: the definition at
-          `packages/billing/src/proration.ts:184` and 3 call sites across `checkout.ts` and tests.
-        tradeoff_note: "Best choice: `Grep` searches file contents directly with minimal token footprint."
-        risk_level: low
-        next_stage_id: stage_2_inspect_context
       - choice_id: ch_s1_glob_contents
-        label: "Run `Glob` with pattern `*calculateProratedSeatDelta*`"
-        summary: "Matches filenames only, missing symbols inside differently named files."
+        label: "Run `Glob` with `*calculateProratedSeatDelta*` under `packages/billing` to find matching source files"
+        summary: "Searches file paths and names rather than code inside files."
         consequence_markdown: >
-          `Glob` searches paths and filenames, not file contents, so it returns zero matches
-          because the function lives inside `proration.ts`.
+          `Glob` checks paths and filenames, not file contents, so it returns zero matches
+          because `calculateProratedSeatDelta` lives inside `proration.ts`. Passing a function
+          name to `Glob` is a common mistake when you need content search.
         tradeoff_note: "Use `Glob` for file-path patterns (`**/*.test.ts`) and `Grep` for code content."
         risk_level: medium
         next_stage_id: stage_2_inspect_context
-      - choice_id: ch_s1_read_all_files
-        label: "Use `Glob` to list every `.ts` file under `packages/billing` and call `Read` on all 85 files"
-        summary: "Loads the entire billing package into context before checking matches."
+      - choice_id: ch_s1_grep_symbol
+        label: "Run `Grep` for `calculateProratedSeatDelta` scoped to `packages/billing` to locate code references"
+        summary: "Searches file contents directly and pinpoints the definition and callers."
         consequence_markdown: >
-          Dumping 85 files saturates the context window with unrelated invoice, tax, and ledger
-          modules before you even inspect the buggy function.
+          `Grep` returns 4 exact matches in milliseconds: the definition at
+          `packages/billing/src/proration.ts:184` and 3 call sites across `checkout.ts` and test
+          files.
+        tradeoff_note: "Best choice: `Grep` searches inside file contents with exact file paths and line numbers."
+        risk_level: low
+        next_stage_id: stage_2_inspect_context
+      - choice_id: ch_s1_read_all_files
+        label: "Run `Glob` for `packages/billing/**/*.ts` and call `Read` on those 85 files to inspect code"
+        summary: "Loads dozens of unrelated billing files into working memory before checking matches."
+        consequence_markdown: >
+          Reading 85 files before running one `Grep` crowds the context window with unrelated
+          invoice, tax, and ledger code before you even inspect the buggy function.
         tradeoff_note: "Avoid broad speculative `Read` loops; narrow down with `Grep` first."
         risk_level: high
         next_stage_id: stage_2_inspect_context
@@ -55,62 +58,72 @@ stages:
     title: "Decision 2: Inspect the Buggy Logic Inside a 1,400-Line File"
     prompt_markdown: >
       `Grep` shows `calculateProratedSeatDelta` starts at line 184 of `packages/billing/src/proration.ts`
-      (1,400 lines total) and references helper `computeRemainingCycleRatio` at line 212.
+      (1,400 lines total) and calls helper `computeRemainingCycleRatio` at line 212.
       How should you inspect the implementation?
-    context_note: "Lines 400–1400 contain legacy quarterly migration helpers unrelated to seat downgrades."
+    context_note: "`packages/billing/src/proration.ts` contains active seat-change handlers alongside legacy migration helpers."
     choices:
-      - choice_id: ch_s2_sliced_read
-        label: "Call `Read` on `proration.ts` with targeted `offset`/`limit` around lines 170–260, then `Grep` for `computeRemainingCycleRatio`"
-        summary: "Loads only the relevant function window and traces dependencies incrementally."
-        consequence_markdown: >
-          You see the off-by-one day-count clamp on line 204 immediately while consuming less
-          than 10% of the tokens required to load the full file.
-        tradeoff_note: "Optimal incremental navigation: read targeted line ranges and follow symbols on demand."
-        risk_level: low
-        next_stage_id: stage_3_apply_and_verify
       - choice_id: ch_s2_bash_cat
-        label: "Run `Bash` with `cat packages/billing/src/proration.ts` to print the entire file"
-        summary: "Bypasses structured `Read` slicing and dumps all 1,400 lines via shell stdout."
+        label: "Run `Bash` with `cat packages/billing/src/proration.ts`, then inspect output for `computeRemainingCycleRatio`"
+        summary: "Prints the 1,400-line file through shell output instead of bounded Read slicing."
         consequence_markdown: >
           A file this long can pass `Bash`'s default inline limit of roughly 30,000 characters.
           Claude then gets a saved-file path and a preview of up to 2,000 characters, which may not
           reach line 184. If the output does fit, over a thousand unrelated lines come with it.
-        tradeoff_note: "Prefer structured `Read` slices over `Bash` `cat` commands."
+        tradeoff_note: "Prefer structured `Read` slices over `Bash` `cat` commands when inspecting known line ranges."
         risk_level: high
+        next_stage_id: stage_3_apply_and_verify
+      - choice_id: ch_s2_read_full_module
+        label: "Call `Read` on `proration.ts` without `offset`/`limit`, then read nearby billing files for `computeRemainingCycleRatio`"
+        summary: "Pulls huge unrelated sections into working memory instead of targeting the matched lines."
+        consequence_markdown: >
+          Dumping a 1,400-line file and sibling files upfront crowds working memory with unrelated
+          legacy code and risks hitting read-size limits before you isolate line 184.
+        tradeoff_note: "Avoid full-file or full-folder reads upfront; slice around `Grep` line numbers first."
+        risk_level: high
+        next_stage_id: stage_3_apply_and_verify
+      - choice_id: ch_s2_sliced_read
+        label: "Call `Read` on `proration.ts` with `offset`/`limit` for lines 170 to 260, then `Grep` for `computeRemainingCycleRatio`"
+        summary: "Loads only the target function window and traces its helper on demand."
+        consequence_markdown: >
+          You see the off-by-one day-count clamp on line 204 right away while loading less than
+          10% of the file into working memory, then jump straight to the helper definition.
+        tradeoff_note: "Best choice: read targeted line ranges and follow helper symbols incrementally."
+        risk_level: low
         next_stage_id: stage_3_apply_and_verify
 
   - stage_id: stage_3_apply_and_verify
     title: "Decision 3: Apply the 3-Line Fix and Verify Regression Tests"
     prompt_markdown: >
-      You have identified the exact 3-line bug in `packages/billing/src/proration.ts` (lines
-      203–205). A short 1-line replacement anchor appears twice in the file, but including 4
-      surrounding lines makes it unique. How should you apply and verify the fix?
-    context_note: "Unit tests live in `packages/billing/src/proration.test.ts`."
+      You found a 3-line defect in `packages/billing/src/proration.ts` at lines 203 to 205
+      (loaded in your line 170 to 260 slice). The expression on line 204 also appears near
+      line 980 in an unrelated migration helper, whereas the surrounding function lines differ.
+      How should you apply and verify the change?
+    context_note: "Regression tests for seat proration live in `packages/billing/src/proration.test.ts`."
     choices:
       - choice_id: ch_s3_edit_and_bash_test
-        label: "Use `Edit` with the unique 5-line surrounding anchor, then run the targeted test file via `Bash`"
-        summary: "Surgical diff on the existing file followed by focused test verification."
+        label: "Call `Edit` with lines 201 to 207 as `old_string`, then run `proration.test.ts` via `Bash`"
+        summary: "Applies a surgical diff on the existing file and runs focused test verification."
         consequence_markdown: >
-          `Edit` patches lines 203–205 cleanly without touching the rest of the 1,400-line file,
+          `Edit` patches lines 203 to 205 cleanly without disturbing the rest of the 1,400-line file,
           and `Bash` confirms the targeted proration test suite passes in under two seconds.
-        tradeoff_note: "Best practice: unique-anchor `Edit` for existing files + scoped `Bash` for tests."
+        tradeoff_note: "Best choice: unique-anchor `Edit` for existing files plus scoped `Bash` for tests."
         risk_level: low
         next_stage_id: null
       - choice_id: ch_s3_full_write
-        label: "Call `Write` to overwrite all 1,400 lines of `proration.ts` from memory"
-        summary: "Rewrites the entire file for a 3-line patch."
+        label: "Call `Write` on `proration.ts` with lines 170 to 260 patched, then run `proration.test.ts` via `Bash`"
+        summary: "Overwrites the existing 1,400-line file from partial context for a 3-line patch."
         consequence_markdown: >
-          Overwriting a large existing file risks silently dropping untouched functions from lines
-          you did not read and produces massive error-prone output.
-        tradeoff_note: "Reserve `Write` for new files or intentional complete rewrites; use `Edit` with enough context."
+          Calling `Write` from partial context erases untouched functions from the unread sections
+          of `proration.ts` and breaks the rest of the module.
+        tradeoff_note: "Reserve `Write` for brand-new files or intentional rewrites after reading the full file."
         risk_level: high
         next_stage_id: null
       - choice_id: ch_s3_bash_sed
-        label: "Run `Bash` with `sed -i` to regex-replace the line globally across `proration.ts`"
-        summary: "Mutates both duplicate occurrences blindly via shell regex."
+        label: "Run `Bash` with `sed -i` on line 204's expression, then run `proration.test.ts` via `Bash`"
+        summary: "Rewrites matching lines via shell regex without checking anchor uniqueness."
         consequence_markdown: >
-          Because the short pattern appeared twice in `proration.ts`, global `sed -i` silently
-          corrupts an unrelated calculation further down the file.
-        tradeoff_note: "Never use `Bash` `sed` for source edits when `Edit` enforces unique anchor matching."
+          Using `Bash` `sed -i` skips `Edit`'s uniqueness check. Because line 204's expression
+          also appears near line 980, `sed -i` silently corrupts the unrelated migration helper.
+        tradeoff_note: "Avoid `Bash` `sed -i` for source edits when `Edit` enforces exact-match anchor safety."
         risk_level: high
         next_stage_id: null

@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l1_quiz_3
 lesson_id: topic-2-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Multi-Server Tool Discovery and Naming"
+title: "Quiz 3: Multi-Server Hygiene and Vague Third-Party Tools"
 check_id: chk_d2_t3_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_existing_vs_custom_servers
@@ -18,32 +18,38 @@ source_refs:
     ref_value: "mcp/architecture-overview"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner knows project and user MCP servers load simultaneously into one session
-  using the mcp__<server>__<tool> naming convention.
+  Verify the learner understands that project and user MCP servers merge into one shared
+  `mcp__<server>__<tool>` list, why unused servers should be turned off to avoid context
+  clutter and noisy routing, and how to wrap or replace a vague third-party tool they do not
+  own.
 prompt_markdown: >-
-  Your project `.mcp.json` configures a server named `billing` with a tool called
-  `check_invoice`, and your `~/.claude.json` configures a personal server named `notes` with
-  `search_notes`. How does Claude Code expose these tools in a session?
+  A mobile team has seven MCP servers enabled across `.mcp.json` and `~/.claude.json`—five
+  are for dormant projects, one is an internal `release` server (`mcp__release__check_build`),
+  and one is a third-party `telemetry` server whose crash-lookup tool
+  (`mcp__telemetry__fetch`) has a one-word description that Claude keeps passing over. Which
+  two changes address both problems?
 options:
   - option_id: opt_rfxzhfck
-    label: "Both servers load together into one session list as `mcp__billing__check_invoice` and `mcp__notes__search_notes`"
+    label: 'Disable the five dormant servers to trim context clutter, and wrap `telemetry` in a thin server with clear descriptions'
   - option_id: opt_cg9dm36p
-    label: "Only `billing` loads because `.mcp.json` automatically disables all servers in `~/.claude.json`"
+    label: 'Disable the five dormant servers to trim context clutter, and move `telemetry` to the top of `.mcp.json` so it loads first'
   - option_id: opt_9sqkgnnn
-    label: "Both tools drop their server prefixes and appear simply as `check_invoice` and `search_notes`"
+    label: 'Move the five dormant servers into `~/.claude.json` out of the repo, and wrap `telemetry` in a thin server with clear descriptions'
   - option_id: opt_mq7trxvb
-    label: "Claude Code refuses to start unless both servers are moved into the same JSON file"
+    label: 'Keep the five dormant servers on for future work, and shorten `mcp__release__check_build` so both tools match in detail'
 server_only:
   correct_option_ids:
     - opt_rfxzhfck
   per_option_rationales:
-    opt_rfxzhfck: "Claude Code connects to all enabled project and user MCP servers at once and exposes their tools under `mcp__<server>__<tool>`."
-    opt_cg9dm36p: "Project and user scopes complement each other; defining a project server does not turn off unrelated personal servers in `~/.claude.json`."
-    opt_9sqkgnnn: "MCP tool names are prefixed with `mcp__<server>__` so tools from different servers stay clearly namespaced."
-    opt_mq7trxvb: "Keeping team servers in `.mcp.json` and personal servers in `~/.claude.json` is the intended multi-scope workflow."
+    opt_rfxzhfck: "Every enabled server loads its tool definitions into the shared `mcp__<server>__<tool>` list, so disabling dormant servers saves context space and reduces routing noise, while wrapping `telemetry` in a thin custom server gives Claude clear boundary descriptions to pick `fetch`."
+    opt_cg9dm36p: "Disabling dormant servers trims context clutter, yet all enabled project and user MCP servers merge into one shared list regardless of JSON key order—reordering `.mcp.json` does not fix `fetch`'s one-word description."
+    opt_9sqkgnnn: "Wrapping `telemetry` in a thin server with clear descriptions fixes `fetch`, yet moving the five dormant servers into `~/.claude.json` still loads them into every session's shared list and keeps the context cluttered."
+    opt_mq7trxvb: "Keeping dormant servers enabled wastes context space on unused schemas, and weakening clear descriptions on a healthy internal tool degrades selection accuracy overall."
   explanation_summary: >
-    Claude Code discovers tools from all enabled project and user MCP servers simultaneously
-    and names them `mcp__<server>__<tool>` inside the shared session tool list.
+    Claude Code loads tools from all enabled project and user MCP servers into one shared
+    `mcp__<server>__<tool>` list. Turn off unused servers to keep context lean and routing
+    focused, and wrap or replace any third-party tool you do not own when a vague description
+    causes Claude to pass it over.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/mcp"

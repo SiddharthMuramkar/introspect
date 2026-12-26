@@ -18,29 +18,29 @@ tutor_notes: >
   Verify the learner knows resources/list returns lightweight URI metadata while full bodies
   are fetched on demand through resources/read.
 prompt_markdown: >-
-  Your MCP server exposes 40 engineering runbooks as Resources. What should the server return
-  when a client calls `resources/list`?
+  Your internal design-system MCP server exposes 35 frontend accessibility specifications as
+  Resources. What should the server return when a client calls `resources/list`?
 options:
   - option_id: opt_ddqx6fk7
-    label: "The complete markdown text of all 40 runbooks embedded directly inside the `resources/list` response payload"
-  - option_id: opt_2q9qgkv4
-    label: "Lightweight metadata (`uri`, `name`, `description`, `mimeType`) so clients fetch full text via `resources/read`"
+    label: "The full Markdown body of those 35 accessibility specs inside `resources/list`, letting clients skip calling `resources/read`"
   - option_id: opt_pfqxmz83
-    label: "Forty separate MCP Tools—one per engineering runbook—so Claude invokes `tools/call` to read each document"
+    label: "Thirty-five zero-argument doc-reader Tools in `tools/list` so Claude fetches each accessibility spec via `tools/call`"
   - option_id: opt_8h6kp433
-    label: "Only the single highest-priority runbook, withholding the other 39 entries until the user enters each URI from memory"
+    label: "One merged Resource URI in `resources/list` combining those 35 accessibility specs into a single `resources/read` file"
+  - option_id: opt_2q9qgkv4
+    label: "Compact metadata per spec in `resources/list` so clients load only a chosen accessibility doc via `resources/read`"
 server_only:
   correct_option_ids:
     - opt_2q9qgkv4
   per_option_rationales:
-    opt_ddqx6fk7: "Stuffing all 40 full runbooks into `resources/list` wastes context on unrelated docs before the session even begins."
-    opt_2q9qgkv4: "`resources/list` returns compact metadata (such as `uri`, `name`, `description`, and `mimeType`), and `resources/read` fetches only the specific runbook needed."
-    opt_pfqxmz83: "Turning 40 static docs into zero-argument tools clutters the tool list when MCP Resources already handle read-only reference catalogs cleanly."
-    opt_8h6kp433: "Hiding available resources defeats discovery; `resources/list` exists to advertise the catalog concisely."
+    opt_ddqx6fk7: "Embedding all 35 full specs into `resources/list` wastes context on unrelated guides before the task even starts."
+    opt_pfqxmz83: "Exposing 35 static reference documents as zero-argument tools clutters `tools/list` when MCP Resources already handle read-only catalogs cleanly."
+    opt_8h6kp433: "Combining all 35 specs into one Resource forces every `resources/read` to load 34 unrelated guides alongside the one needed."
+    opt_2q9qgkv4: "`resources/list` returns compact metadata (`uri`, `name`, `description`, and `mimeType`) so the host surfaces the catalog concisely and calls `resources/read` for just the specific spec needed."
   explanation_summary: >
-    Return lightweight metadata (such as `uri`, `name`, `description`, and `mimeType`) from
-    `resources/list` and deliver full payloads only when a client requests a specific URI via
-    `resources/read`.
+    Return lightweight metadata (`uri`, `name`, `description`, and `mimeType`) from
+    `resources/list` and deliver full payloads on demand when a client requests a specific URI
+    via `resources/read`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-resources"

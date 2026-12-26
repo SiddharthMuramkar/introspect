@@ -1,9 +1,10 @@
 asset_id: asset_d2_t1_l2_concept_check
 lesson_id: topic-2-1-lesson-2
 widget_kind: concept_check
-title: "Quick check: Mandatory First Tool & tool_choice Lifecycle"
+title: "Quick check: Forcing a Specific Turn in a Loop"
 check_id: chk_d2_t1_l2_tool_choice
-check_kind: single_choice
+check_kind: spot_the_bug
+covers_beat_id: beat_3_forced_first_step_sequencing
 task_statement_ids:
   - "2.3"
 source_refs:
@@ -17,42 +18,63 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded check confirming the learner distinguishes `tool_choice: { type: "tool", name }`
-  on the opening turn from `any` or permanently pinning a forced tool across every iteration.
+  Ungraded spot-the-bug check confirming the learner can force a specific middle or late turn
+  with tool_choice: { type: "tool", name } and then reset back to { type: "auto" } on the
+  next iteration so the agent does not loop endlessly on the forced tool.
 prompt_markdown: >
-  An insurance intake agent has 4 scoped tools: `extract_claim_fields`, `lookup_policy`,
-  `check_deductible`, and `flag_adjuster_review`. Every intake session (on a model that
-  supports forced tool use, without manual extended thinking) MUST execute
-  `extract_claim_fields` on the very first model turn, after which Claude should decide
-  freely which follow-up tools to call before finishing. How should you configure `tool_choice`?
+  Inspect the release-readiness loop above (running without manual extended thinking, covered
+  in Step 4, on a model that supports forced tool use). Claude should explore freely with
+  `read_changelog` and `check_open_bugs`, then—once checks pass—it must invoke
+  `record_release_signoff` on the signoff turn, and afterward decide freely whether to call
+  `notify_release_channel` or finish in text. What breaks in this loop, and how should you
+  fix it?
+code_language: typescript
+code_snippet: |
+  // Release-readiness loop (without manual extended thinking)
+  let toolChoice = { type: "auto" };
+
+  for (let step = 0; step < maxSteps; step++) {
+    if (checksPassed(state) && !state.signedOff) {
+      toolChoice = { type: "tool", name: "record_release_signoff" };
+    }
+    const res = await client.messages.create({
+      model, tools, messages, tool_choice: toolChoice,
+    });
+    if (res.stop_reason === "end_turn") break;
+    state = appendToolResults(messages, res);
+  }
 options:
   - option_id: opt_fnqw322c
-    label: "Set `tool_choice: { type: \"any\" }` on every turn of the agent loop"
+    label: "`tool_choice` cannot change from `{ type: \"auto\" }` mid-loop; force `record_release_signoff` on step 0 and use `auto` on later turns"
   - option_id: opt_6x2qqpb2
-    label: "Pin `tool_choice: { type: \"tool\", name: \"extract_claim_fields\" }` on every iteration until max turns"
+    label: "Named tool forcing blocks follow-up tools in a loop; pass `{ type: \"any\" }` on the signoff turn so Claude logs signoff and finishes"
   - option_id: opt_z3pjqnq4
-    label: "Set `tool_choice: { type: \"tool\", name: \"extract_claim_fields\" }` on turn 1, then switch to `tool_choice: { type: \"auto\" }` on subsequent turns"
+    label: "`toolChoice` stays pinned after signoff completes; reset `toolChoice` to `{ type: \"auto\" }` afterward so Claude can notify or finish"
   - option_id: opt_x3gnr4p5
-    label: "Pass `tool_choice: { type: \"sequence\", order: [\"extract_claim_fields\"] }` on turn 1"
+    label: "`toolChoice` remains active after signoff completes; switch `toolChoice` to `{ type: \"none\" }` afterward so the loop exits without extra calls"
 server_only:
   correct_option_ids:
     - opt_z3pjqnq4
   per_option_rationales:
     opt_fnqw322c: >
-      `type: "any"` guarantees that some tool is called, not specifically `extract_claim_fields`,
-      and leaving it active on every turn prevents Claude from ever finishing with `end_turn`.
+      `tool_choice` is sent on each request, so you can force a specific tool on whichever turn
+      needs it—first, middle, or last; forcing `record_release_signoff` on step 0 would run
+      signoff before checks even happen.
     opt_6x2qqpb2: >
-      Pinning a named tool across all turns traps the loop into repeatedly invoking
-      `extract_claim_fields` and blocks follow-up tools and final prose answers.
+      `{ type: "any" }` guarantees some tool runs rather than `record_release_signoff`
+      specifically, and leaving `any` active also stops Claude from finishing with `end_turn`.
     opt_z3pjqnq4: >
-      Forcing `{ type: "tool", name: "extract_claim_fields" }` guarantees the mandatory first
-      tool on turn 1, and switching to `{ type: "auto" }` afterward lets Claude call follow-up
-      tools as needed and terminate cleanly with `end_turn`.
+      Because `toolChoice` is declared outside the loop and never cleared, leaving
+      `{ type: "tool", name: "record_release_signoff" }` pinned traps Claude into calling
+      signoff repeatedly; resetting it to `{ type: "auto" }` on the next turn lets Claude call
+      `notify_release_channel` or finish cleanly with `stop_reason: "end_turn"`.
     opt_x3gnr4p5: >
-      `tool_choice` supports only `auto`, `any`, `tool`, and `none`—there is no `sequence` mode.
+      Setting `{ type: "none" }` after signoff prevents Claude from choosing
+      `notify_release_channel`, which the workflow still permits before finishing.
   explanation_summary: >
-    Use `{ type: "tool", name: "<tool>" }` on the turn that must invoke a specific tool,
-    then restore `{ type: "auto" }` on subsequent turns so the loop can branch and finish normally.
+    Set `tool_choice: { type: "tool", name: "<tool>" }` on the exact turn that requires that
+    tool—first, middle, or last—and reset to `{ type: "auto" }` on the following turn so the
+    loop does not stay trapped repeating the forced tool.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

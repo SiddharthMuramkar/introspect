@@ -1,7 +1,7 @@
 asset_id: asset_d2_t2_l1_quiz_1
 lesson_id: topic-2-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Reporting a Policy Rejection in MCP"
+title: "Quiz 1: Reporting a Licensing Rejection in MCP"
 check_id: chk_d2_t2_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_protocol_vs_tool_errors
@@ -15,33 +15,36 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce returning business policy rejections as MCP tool execution errors (isError: true
-  with structured error content like errorCategory: "business" and isRetryable: false) rather
-  than JSON-RPC protocol errors or isError: false responses.
+  Verify the learner reports domain licensing rejections as MCP tool execution errors
+  (`isError: true` with `errorCategory: "business"` and `isRetryable: false`) rather than
+  JSON-RPC protocol errors (`-32602`/`-32603`), `isError: false` responses, or retryable
+  transient errors.
 prompt_markdown: >-
-  A customer asks to cancel an order that already shipped, which violates store policy. How
-  should your MCP tool handler report this rejection?
+  A publishing MCP server exposes `grant_translation_rights(manuscript_id, territory)`. When
+  an editor's agent requests French rights that are already under an exclusive contract, the
+  handler throws a JSON-RPC `-32603` internal error. The MCP client omits the error from
+  Claude's context and the workflow stalls. How should the handler report this rejection?
 options:
   - option_id: opt_dtmzf8w7
-    label: "Return a JSON-RPC protocol error (`-32603`) as if the server hit an internal protocol fault"
+    label: "Throw a JSON-RPC `-32602` invalid-params error naming `territory: \"FR\"`, `reason: \"exclusive\"`, and the contract holder so the client passes it cleanly"
   - option_id: opt_926wjk4w
-    label: "Return `isError: false` with a plain sentence saying the cancellation was refused"
-  - option_id: opt_cbxmb39z
-    label: "Return a tool result with `isError: true` and structured error content (`errorCategory: \"business\"`, `isRetryable: false`) explaining why the shipped order cannot be cancelled"
+    label: "Send a tool result with `isError: false`, `status: \"refused\"`, and a note listing open territories so the client keeps the session running"
   - option_id: opt_kcwvqgmj
-    label: "Return `isError: true` with `isRetryable: true` in its content so Claude retries the cancellation later"
+    label: "Send a tool result with `isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`, and `retryAfterMs: 5000` so Claude rechecks the license"
+  - option_id: opt_cbxmb39z
+    label: "Send a tool result with `isError: true`, `errorCategory: \"business\"`, and `isRetryable: false` stating the French exclusivity and open territories"
 server_only:
   correct_option_ids:
     - opt_cbxmb39z
   per_option_rationales:
-    opt_dtmzf8w7: "JSON-RPC protocol errors are meant for unknown tools or malformed requests; models are less likely to recover from them than from tool execution errors."
-    opt_926wjk4w: "Setting `isError: false` tells the caller the tool call succeeded, hiding the refusal."
-    opt_cbxmb39z: "Returning `isError: true` with structured business-error details in the content gives Claude clear context to explain the policy and offer valid next steps."
-    opt_kcwvqgmj: "Marking a hard policy rule as retryable causes wasted retries on a call that will keep failing."
+    opt_dtmzf8w7: "JSON-RPC `-32602` is still a protocol error meant for malformed requests; clients are not required to pass protocol errors to the model, and `\"FR\"` was a valid parameter."
+    opt_926wjk4w: "Returning `isError: false` signals a successful tool call to the client and agent, risking downstream steps treating the rejected grant as approved."
+    opt_kcwvqgmj: "An active exclusive contract is a hard business rule rather than a brief outage; setting `isRetryable: true` causes futile retry loops."
+    opt_cbxmb39z: "Returning `isError: true` (mapped to `is_error: true` in Messages API) with `errorCategory: \"business\"`, `isRetryable: false`, and available territories lets Claude explain the block and propose valid markets."
   explanation_summary: >
-    Report business-rule rejections inside a tool result with `isError: true` and structured
-    error content (`errorCategory: "business"`, `isRetryable: false`, and a clear explanation)
-    so Claude can explain the block instead of failing to recover or retrying blindly.
+    Report domain contract rejections inside a tool result with `isError: true`,
+    `errorCategory: "business"`, `isRetryable: false`, and eligible alternatives so clients
+    pass the failure to Claude cleanly instead of dropping a JSON-RPC protocol error.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-tools"

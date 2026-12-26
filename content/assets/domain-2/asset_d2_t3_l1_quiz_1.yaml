@@ -1,7 +1,7 @@
 asset_id: asset_d2_t3_l1_quiz_1
 lesson_id: topic-2-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Safe Environment Variable Expansion in .mcp.json"
+title: "Quiz 1: Handling a Committed Key and Overridable Setting in .mcp.json"
 check_id: chk_d2_t3_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_env_var_expansion
@@ -15,33 +15,35 @@ source_refs:
     ref_value: "agent-sdk/mcp"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner uses ${VAR} (with no hardcoded fallback) for secrets in .mcp.json headers
-  and ${VAR:-default} only for non-secret overridable values such as a default endpoint URL.
+  Confirm the learner handles both linked decisions: (1) revoke and replace an already-committed
+  key at its source rather than merely removing it from `.mcp.json`, and (2) use `${VAR}` with
+  no literal fallback for secrets and `${VAR:-default}` for non-secret overridable values.
 prompt_markdown: >-
-  Your team is adding a shared remote HTTP MCP server to project `.mcp.json`. It needs each
-  developer's personal API key in an `Authorization` header, plus a default staging URL
-  (`https://catalog.internal.example/mcp`) that teammates can override with an environment
-  variable. How should you write those two values?
+  A teammate accidentally pushed a commit to your team repository whose `.mcp.json` contains
+  a live `ALERT_API_KEY` inside the `pager-alerts` server's `headers`, alongside a non-secret
+  default region (`us-west`) that engineers sometimes override locally. Which fix handles
+  both the exposure and the config?
 options:
   - option_id: opt_gf7vjdpf
-    label: "Paste a shared literal key in `headers` and the URL in `url`, because `.mcp.json` is automatically ignored by git"
+    label: 'Remove the key line from `.mcp.json`, replace it with `${ALERT_API_KEY}` in `headers`, and set `${ALERT_REGION:-us-west}` for the region'
   - option_id: opt_n3kfvdth
-    label: 'Use `"Bearer ${CATALOG_API_TOKEN}"` in `headers` for the secret and `"${CATALOG_MCP_URL:-https://catalog.internal.example/mcp}"` in `url` for the overridable default'
+    label: 'Replace the exposed key at the alert provider, set `${ALERT_API_KEY}` in `headers`, and use `${ALERT_REGION:-us-west}` for the region'
   - option_id: opt_v87kvfzd
-    label: "Move the literal API key from `headers` into `args` so git does not expose it"
+    label: 'Replace the exposed key at the alert provider, keep `${ALERT_API_KEY:-dev-shared-key}` in `headers`, and use `${ALERT_REGION}` for the region'
   - option_id: opt_fqf6x87s
-    label: 'Use `"Bearer ${CATALOG_API_TOKEN:-sk-team-shared}"` so teammates do not have to set a local environment variable'
+    label: 'Add `.mcp.json` to `.gitignore`, move the key to `${ALERT_API_KEY}` in `env`, and require teammates to set `ALERT_REGION` locally'
 server_only:
   correct_option_ids:
     - opt_n3kfvdth
   per_option_rationales:
-    opt_gf7vjdpf: "`.mcp.json` is meant to be checked into version control, not gitignored, so pasting a literal key exposes it to everyone with repository access."
-    opt_n3kfvdth: "`${CATALOG_API_TOKEN}` pulls each developer's secret from their local environment at runtime, while `${CATALOG_MCP_URL:-...}` provides a safe non-secret fallback URL."
-    opt_v87kvfzd: "A literal key inside `args` is still stored in plain text inside `.mcp.json` in git."
-    opt_fqf6x87s: "Putting a literal fallback key inside `:-default` still commits a real secret into `.mcp.json`; reserve `:-default` for safe non-secret values."
+    opt_gf7vjdpf: "Removing the literal key from `.mcp.json` leaves the old credential exposed in git history; you must also revoke and replace the leaked key at the alert provider."
+    opt_n3kfvdth: "Revoking and replacing the key at its source closes the git-history exposure, `${ALERT_API_KEY}` reads each engineer's secret at runtime, and `${ALERT_REGION:-us-west}` keeps the non-secret default overridable."
+    opt_v87kvfzd: "Putting a literal fallback key inside `:-default` still commits a real secret into `.mcp.json`; reserve `:-default` for safe non-secret values like the default region."
+    opt_fqf6x87s: "`.mcp.json` is meant to be shared in git rather than gitignored, and ignoring it after a push neither removes the leaked key from git history nor rotates it at the source."
   explanation_summary: >
-    In committed `.mcp.json` files, use `${VAR}` for required secrets (never literal values or
-    secret defaults) and `${VAR:-default}` only for safe non-secret fallbacks such as URLs.
+    When a real key is committed to `.mcp.json`, revoke and replace it at its source because
+    git history retains the leak. Then use `${VAR}` (with no fallback) for required secrets
+    and `${VAR:-default}` only for non-secret overridable settings.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/mcp"

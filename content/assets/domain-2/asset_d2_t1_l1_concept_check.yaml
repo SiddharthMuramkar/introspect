@@ -1,9 +1,9 @@
 asset_id: asset_d2_t1_l1_concept_check
 lesson_id: topic-2-1-lesson-1
 widget_kind: concept_check
-title: "Quick check: Diagnosing Overlapping Tool Descriptions"
+title: "Quick check: Sizing a Fleet Tool Set"
 check_id: chk_d2_t1_l1_tool_boundary
-check_kind: spot_the_bug
+check_kind: single_choice
 task_statement_ids:
   - "2.1"
 source_refs:
@@ -14,70 +14,85 @@ source_refs:
     ref_value: "platform/how-tool-use-works"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check testing whether the learner recognizes that overlapping
-  tool names with terse descriptions—rather than missing model temperature tweaks—cause
-  systematic misrouting.
+  Ungraded comprehension check testing the merge-vs-split rule: merge redundant lookups that
+  share the same lookup key and return the same result, while keeping a permanent write with
+  distinct required fields as a separate strictly typed tool.
 prompt_markdown: >
-  Inspect these two freight-agent tool definitions. In production, Claude calls
-  `get_account_info` when it actually needs live invoice balances, and calls
-  `lookup_billing_account` when it only needs contact emails. What is the highest-impact
-  architectural fix?
+  A fleet-maintenance assistant exposes these three tools. Both `get_vehicle_record` and
+  `lookup_fleet_unit` query the same vehicle table by `vin` and return identical service
+  history, so Claude picks inconsistently between them. Meanwhile, `retire_vehicle`
+  permanently removes a vehicle from service. Which redesign fixes the mix-up cleanly?
 code_language: json
 code_snippet: |
   [
     {
-      "name": "get_account_info",
-      "description": "Gets account details.",
+      "name": "get_vehicle_record",
+      "description": "Gets vehicle details.",
       "input_schema": {
         "type": "object",
-        "properties": { "id": { "type": "string" } },
-        "required": ["id"]
+        "properties": { "vin": { "type": "string" } },
+        "required": ["vin"]
       }
     },
     {
-      "name": "lookup_billing_account",
-      "description": "Looks up billing account information.",
+      "name": "lookup_fleet_unit",
+      "description": "Looks up fleet unit info.",
       "input_schema": {
         "type": "object",
-        "properties": { "id": { "type": "string" } },
-        "required": ["id"]
+        "properties": { "vin": { "type": "string" } },
+        "required": ["vin"]
+      }
+    },
+    {
+      "name": "retire_vehicle",
+      "description": "Permanently retires a fleet vehicle from service after verifying no open repair orders remain.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "vin": { "type": "string" },
+          "odometer_km": { "type": "integer" },
+          "retire_reason": { "type": "string", "enum": ["mileage_cap", "collision_loss", "lease_end"] }
+        },
+        "required": ["vin", "odometer_km", "retire_reason"]
       }
     }
   ]
 options:
   - option_id: opt_qnn7m9zf
-    label: "Merge both tools into one generic `query_data(type, payload)` dispatcher"
-    detail: "Accepts an arbitrary string type and untyped JSON payload object."
-  - option_id: opt_nznjcwfg
-    label: "Rewrite both descriptions with explicit return fields, preconditions, and cross-tool boundaries—or consolidate them if they share one lookup key"
-    detail: "Clarifies exact input ID format, fields returned, and when to prefer the sibling tool."
+    label: "Combine the three tools into one `run_fleet_action(action, payload)` tool with a shared payload object"
+    detail: "Routes vehicle lookups and permanent vehicle retirements through one action string and flexible object."
   - option_id: opt_vjcdt7tj
-    label: "Duplicate the two tool definitions under `system` prompt bullet points without modifying the schemas"
-    detail: "Leaves both schemas minimal while adding reminders in conversational instructions."
+    label: "Keep both lookup tools unchanged and add system-prompt rules ranking which one Claude prefers"
+    detail: "Leaves both read schemas untouched and relies on prompt notes to guide which lookup Claude picks."
+  - option_id: opt_nznjcwfg
+    label: "Merge the two vehicle lookups into one single read tool and keep `retire_vehicle` as its own tool"
+    detail: "Replaces the two vehicle read tools with one lookup while keeping retirement on its own typed schema."
   - option_id: opt_7m5hh68z
-    label: "Pass `strict_routing: true` on each tool object so the API resolves overlaps automatically"
-    detail: "Enables an automatic API-side disambiguation flag across sibling tools."
+    label: "Keep `get_vehicle_record` for history and fold retirement into an optional flag on `lookup_fleet_unit`"
+    detail: "Turns one lookup into a dual read-or-retire tool while leaving the second lookup tool as a plain read."
 server_only:
   correct_option_ids:
     - opt_nznjcwfg
   per_option_rationales:
     opt_qnn7m9zf: >
-      Collapsing distinct reads into an untyped generic dispatcher weakens JSON Schema
-      enforcement and increases malformed parameter arguments.
-    opt_nznjcwfg: >
-      Claude primarily selects tools using names, descriptions, and parameter schemas;
-      stating exact returned fields, ID formats, and explicit exclusion boundaries—or
-      consolidating redundant lookups—directly resolves tool confusion.
+      Collapsing safe vehicle reads and permanent retirements into one untyped catch-all
+      tool strips away per-action parameter schemas and blurs safety boundaries, increasing
+      malformed arguments.
     opt_vjcdt7tj: >
-      Leaving terse, overlapping tool schemas untouched forces the model to reconcile
-      conflicting metadata at every turn rather than making selection self-evident at the
-      tool interface itself.
+      Leaving two identical lookup tools untouched forces Claude to reconcile overlapping
+      definitions on every turn instead of eliminating the duplicate at the tool interface.
+    opt_nznjcwfg: >
+      Tools that perform the same lookup and return the same result should be merged into
+      one clearly described read tool, while actions with different effects and required
+      fields like `retire_vehicle` should stay separate with their own strict schema.
     opt_7m5hh68z: >
-      No `strict_routing` property exists in the Messages API tool specification; clarity
-      must be authored directly in tool names, descriptions, and `input_schema`.
+      Folding a permanent retirement with extra required fields (`odometer_km`, `retire_reason`)
+      into an optional flag on a read tool mixes a safe lookup with an irreversible write and
+      weakens parameter requirements.
   explanation_summary: >
-    Tool selection accuracy depends on unambiguous names, boundary-explicit descriptions
-    specifying inputs, outputs, and exclusions, and eliminating redundant overlapping tools.
+    Apply the merge-vs-split rule directly: merge redundant lookups that take the same key
+    and return the same result, and keep actions with different effects or required fields
+    as separate strictly typed tools.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

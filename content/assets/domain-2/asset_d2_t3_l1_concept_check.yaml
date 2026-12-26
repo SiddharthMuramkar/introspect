@@ -4,6 +4,7 @@ widget_kind: concept_check
 title: "Quick check: Project .mcp.json vs User ~/.claude.json Scoping"
 check_id: chk_d2_t3_l1_mcp_scoping
 check_kind: single_choice
+covers_beat_id: beat_1_project_vs_user_scoping
 task_statement_ids:
   - "2.4"
 source_refs:
@@ -18,43 +19,45 @@ tutor_notes: >
   in version-controlled `.mcp.json` while keeping personal cross-project tooling in
   user-level `~/.claude.json`.
 prompt_markdown: >
-  An engineering team wants every contributor in a monorepo to share an internal Jira MCP
-  server while one senior engineer also uses a personal note-taking MCP server across all of
-  her repositories. Where should each server be configured?
+  A platform team wants every contributor in a monorepo to share a team Jira MCP server,
+  while one engineer also uses a personal note-taking MCP server across several unrelated
+  repositories. Where should each server live?
 options:
   - option_id: opt_463h3dhp
-    label: "Configure both the shared Jira server and the personal note-taking server in project `.mcp.json`"
-    detail: "Places both servers in project scope at the repository root."
+    label: "Declare both the shared Jira server and the personal note-taking server inside project `.mcp.json`"
+    detail: "Keeps both server definitions in project scope at the repository root."
   - option_id: opt_kwp2f59n
-    label: "Configure both the shared Jira server and the personal note-taking server in each developer's `~/.claude.json`"
-    detail: "Places both servers in user scope inside each developer's home directory."
+    label: "Declare both the shared Jira server and the personal note-taking server in each user's `~/.claude.json`"
+    detail: "Keeps both server definitions in user scope in each home directory."
   - option_id: opt_vn57zv7h
-    label: "Configure the shared Jira server in `~/.claude.json` and commit the personal note-taking server into project `.mcp.json`"
-    detail: "Places the team tracker in user scope and the personal notes tool in project scope."
+    label: "Declare the shared Jira server in `~/.claude.json` and the personal note-taking server in `.mcp.json`"
+    detail: "Maps the team tracker to user scope and the note-taking server to project scope."
   - option_id: opt_sb8vnz54
-    label: "Configure the shared Jira server in project `.mcp.json` and keep the personal note-taking server in `~/.claude.json`"
-    detail: "Places the team tracker in project scope and the personal notes tool in user scope."
+    label: "Declare the shared Jira server in `.mcp.json` and the personal note-taking server in `~/.claude.json`"
+    detail: "Maps the team tracker to project scope and the note-taking server to user scope."
 server_only:
   correct_option_ids:
     - opt_sb8vnz54
   per_option_rationales:
     opt_463h3dhp: >
-      Putting a personal note-taking server into version-controlled `.mcp.json` pollutes the
-      team's shared project configuration with one engineer's individual tooling.
+      Committing a personal note-taking server or machine-specific paths into version-controlled
+      `.mcp.json` pollutes the team's shared project configuration with one engineer's
+      individual setup.
     opt_kwp2f59n: >
-      Forcing every contributor to hand-configure a shared project MCP server in `~/.claude.json`
-      causes configuration drift across the team.
+      Asking every contributor to copy a shared project Jira MCP server into `~/.claude.json` by
+      hand causes configuration drift across teammates' machines.
     opt_vn57zv7h: >
-      This inverts the scopes: team-wide repository integrations belong in `.mcp.json`, whereas
-      personal cross-project servers belong in `~/.claude.json`.
+      This inverts the scopes: team-shared repository servers like Jira belong in `.mcp.json`,
+      whereas personal cross-project note-taking servers belong in `~/.claude.json`.
     opt_sb8vnz54: >
-      Project-root `.mcp.json` distributes shared team MCP servers to every contributor via git,
-      while user-level `~/.claude.json` keeps personal cross-project servers isolated to one
+      Project-root `.mcp.json` shares the team Jira server consistently via git, while
+      user-level `~/.claude.json` keeps the personal note-taking server isolated to one
       engineer.
   explanation_summary: >
     Check shared team MCP servers into project-root `.mcp.json` so every contributor receives
-    the same definitions via git, and configure personal cross-project servers in user-level
-    `~/.claude.json`.
+    the same definitions via git (avoiding manual drift in `~/.claude.json`), and place
+    personal cross-project servers in user-level `~/.claude.json` so they do not pollute
+    shared project config.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/mcp"

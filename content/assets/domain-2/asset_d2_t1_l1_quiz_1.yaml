@@ -18,28 +18,29 @@ tutor_notes: >
   Reinforce that Anthropic's Messages API requires snake_case input_schema, whereas MCP servers
   use camelCase inputSchema and other APIs use parameters.
 prompt_markdown: >-
-  You copied a working tool definition from an MCP server directly into a Claude Messages API
-  request, and the API rejects it. Which field name must you change?
+  You copy a working calendar-search tool definition from an MCP server directly into a
+  Claude Messages API `tools` array, and the request is rejected. Which schema edit makes
+  the tool definition valid for the Messages API?
 options:
-  - option_id: opt_8z7cb8md
-    label: "Change `inputSchema` to `input_schema`"
   - option_id: opt_3pbctd2f
-    label: "Change `inputSchema` to `parameters`"
+    label: "Rename the top-level `inputSchema` key to `parameters` so Claude's Messages API parses the tool"
+  - option_id: opt_8z7cb8md
+    label: "Rename the top-level `inputSchema` key to `input_schema` while keeping its object schema"
   - option_id: opt_82rdn3zj
-    label: "Change `properties` to `arguments`"
+    label: "Rename `properties` inside the schema to `arguments` so Claude binds named parameters"
   - option_id: opt_q4d6n4dz
-    label: "Change `required` to `mandatory`"
+    label: "Rename `required` inside the schema to `mandatory` so Claude enforces required inputs"
 server_only:
   correct_option_ids:
     - opt_8z7cb8md
   per_option_rationales:
+    opt_3pbctd2f: "`parameters` is used by other model APIs, not Claude's Messages API, which rejects it."
     opt_8z7cb8md: "MCP servers spell the schema field `inputSchema`, while Claude's Messages API requires snake_case `input_schema`."
-    opt_3pbctd2f: "`parameters` is used by other APIs, not Claude's Messages API, which rejects it."
-    opt_82rdn3zj: "JSON Schema uses `properties` to list parameter definitions; renaming it to `arguments` breaks the schema."
-    opt_q4d6n4dz: "JSON Schema uses `required` to name required parameters; `mandatory` is not a valid JSON Schema keyword."
+    opt_82rdn3zj: "JSON Schema uses `properties` to declare parameter fields; renaming it to `arguments` breaks the schema."
+    opt_q4d6n4dz: "JSON Schema uses `required` for mandatory fields (`mandatory` is invalid), and leaving `inputSchema` unchanged still gets rejected by the Messages API."
   explanation_summary: >
-    MCP server tool definitions use camelCase `inputSchema`, but Claude's Messages API expects
-    snake_case `input_schema` (never `parameters` or `inputSchema`).
+    MCP server tool definitions use camelCase `inputSchema`, whereas Claude's Messages API
+    requires snake_case `input_schema` (never `parameters` or `inputSchema`).
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

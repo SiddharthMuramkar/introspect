@@ -1,8 +1,8 @@
 asset_id: asset_d2_t3_l1_mcp_config_inspector
 lesson_id: topic-2-3-lesson-1
 widget_kind: config_inspector
-title: "MCP Server Scoping & Secret Hygiene Inspector"
-subtitle: "Repair team .mcp.json and personal ~/.claude.json server configs using safe environment variable expansion"
+title: "MCP Server Configuration Inspector"
+subtitle: "Audit team .mcp.json and personal ~/.claude.json server configs for safe secrets and valid transports"
 config_format: json
 task_statement_ids:
   - "2.4"
@@ -17,18 +17,20 @@ source_refs:
     ref_value: "mcp/architecture-overview"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner to inspect both tabs: project-scoped `.mcp.json` (version-controlled for
-  the whole team) and user-scoped `~/.claude.json` (personal cross-project tooling). Have
-  them remove hardcoded credentials in favor of `${ENV_VAR}` expansion, fix invalid `args`
-  types, and ensure every server entry defines exactly one valid transport (`command` for
-  stdio or `url` for HTTP).
+  Guide the learner to diagnose both tabs themselves using Check my work before hinting at
+  specific lines: project-scoped `.mcp.json` (version-controlled for the whole team) and
+  user-scoped `~/.claude.json` (personal cross-project tooling). In Step 2, have them fix
+  hardcoded credentials with `${ENV_VAR}` expansion and remind them that any secret already
+  committed to git must also be revoked and replaced at its source. In Step 3, have them fix
+  invalid `args` types and ensure every server entry defines one valid transport (`command`
+  for stdio or `"type": "http"` + `url` for remote HTTP).
 tabs:
   - id: project_mcp_json
     label: ".mcp.json (Project Scope)"
     file_kind: mcp_json
     path: ".mcp.json"
     language: json
-    summary: "Shared repository MCP config with hardcoded token, malformed args, and missing transport"
+    summary: "Shared repository MCP config checked into git (remote service-catalog endpoint: https://catalog-mcp.internal.example/mcp)."
     content: |
       {
         "mcpServers": {
@@ -40,6 +42,7 @@ tabs:
             }
           },
           "service-catalog": {
+            "url": "https://catalog-mcp.internal.example/mcp",
             "headers": {
               "Authorization": "Bearer ${CATALOG_API_TOKEN}"
             }
@@ -70,7 +73,7 @@ tabs:
     file_kind: claude_json
     path: "~/.claude.json"
     language: json
-    summary: "Personal user-scoped MCP servers with ambiguous dual transport and literal secret"
+    summary: "Personal user-scoped MCP config stored in your home directory"
     content: |
       {
         "mcpServers": {
@@ -91,8 +94,7 @@ tabs:
             "command": "npx",
             "args": ["-y", "@meridian/mcp-local-notes"],
             "env": {
-              "NOTES_API_KEY": "${NOTES_API_KEY}",
-              "NOTES_WORKSPACE_DIR": "${NOTES_WORKSPACE_DIR:-./notes}"
+              "NOTES_API_KEY": "${NOTES_API_KEY}"
             }
           }
         }
@@ -113,7 +115,7 @@ validation_rules:
       - beat_2_env_var_expansion
       - beat_3_transport_declarations
     path: mcpServers.issue-tracker.env.TRACKER_API_TOKEN
-    pattern: '^\$\{[A-Z0-9_]+\}$'
+    pattern: '^\$\{[A-Z0-9_]+(?::-)?\}$'
     message: "Read the issue-tracker credential from an environment variable instead of embedding a literal token or deleting it."
   - id: project_no_hardcoded_secrets
     type: value_absent
@@ -149,9 +151,12 @@ validation_rules:
     beat_ids:
       - beat_2_env_var_expansion
       - beat_3_transport_declarations
-    path: mcpServers.personal-scratchpad.env.NOTES_API_KEY
-    pattern: '^\$\{[A-Z0-9_]+\}$'
-    message: "Read the personal-scratchpad API key from an environment variable instead of embedding a literal secret."
+    any_of_paths:
+      - mcpServers.personal-scratchpad.env.NOTES_API_KEY
+      - mcpServers.personal-scratchpad.headers.Authorization
+      - mcpServers.personal-scratchpad.headers.X-API-Key
+    pattern: '^(?:Bearer\s+)?\$\{[A-Z0-9_]+(?::-)?\}$'
+    message: "Read the personal-scratchpad API key from an environment variable instead of embedding a literal secret or dropping it."
   - id: user_server_transport_kept
     type: value_present
     file_id: user_claude_mcp
@@ -188,8 +193,7 @@ reference_solution:
           "command": "npx",
           "args": ["-y", "@meridian/mcp-local-notes"],
           "env": {
-            "NOTES_API_KEY": "${NOTES_API_KEY}",
-            "NOTES_WORKSPACE_DIR": "${NOTES_WORKSPACE_DIR:-./notes}"
+            "NOTES_API_KEY": "${NOTES_API_KEY}"
           }
         }
       }

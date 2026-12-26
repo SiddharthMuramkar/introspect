@@ -18,32 +18,34 @@ source_refs:
     ref_value: "mcp/architecture-overview"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce adopting trusted existing/official MCP servers for standard external services like
-  GitHub while building custom MCP servers for proprietary internal workflows with strict business rules.
+  Reinforce adopting trusted existing/official MCP servers for standard external services
+  while building custom MCP servers for proprietary internal workflows that enforce strict
+  company rules.
 prompt_markdown: >-
-  A retail engineering team wants Claude Code to inspect GitHub pull requests and also run
-  their proprietary store-refund eligibility engine, which enforces regional tax rules. What
-  is the cleanest MCP server plan?
+  A logistics engineering team wants Claude Code to search team pages in Confluence and also
+  schedule freight dispatches through an internal routing service that enforces carrier weight
+  and route-permit rules. Which MCP server plan fits both needs?
 options:
   - option_id: opt_4xmcfv7j
-    label: "Build custom MCP servers from scratch for both GitHub and the refund engine so everything shares one repo"
+    label: "Build custom MCP servers from scratch for both Confluence and freight dispatch so one repository owns both schemas"
   - option_id: opt_wfjvfq8q
-    label: "Connect a generic database MCP server with full write access so Claude runs raw SQL against the refund tables"
+    label: "Use a vetted Confluence server for wiki search and a community database server with direct writes to dispatch tables"
   - option_id: opt_r98cdcdt
-    label: "Connect the trusted GitHub MCP server for pull requests, and build a custom MCP server for the proprietary refund engine"
+    label: "Adopt a vetted Confluence MCP server for wiki search and build a custom MCP server for freight dispatch rules"
   - option_id: opt_pfwkztn4
-    label: "Connect only GitHub because Claude Code can load at most one MCP server per session"
+    label: "Wrap Confluence inside a custom dispatch server so Claude talks to one combined endpoint for both systems"
 server_only:
   correct_option_ids:
     - opt_r98cdcdt
   per_option_rationales:
-    opt_4xmcfv7j: "Rebuilding a custom GitHub server wastes effort when a maintained official GitHub MCP server already exists."
-    opt_wfjvfq8q: "Giving raw write access to refund tables bypasses your regional tax rules instead of enforcing them inside structured tools."
-    opt_r98cdcdt: "Adopting a trusted existing server for GitHub avoids reinventing standard integrations, while a custom MCP server enforces your proprietary refund rules cleanly."
-    opt_pfwkztn4: "Claude Code connects to multiple project and user MCP servers at once, naming each tool `mcp__<server>__<tool>`."
+    opt_4xmcfv7j: "Rebuilding a custom Confluence server wastes engineering effort when a maintained, trusted MCP server for standard wiki search already exists."
+    opt_wfjvfq8q: "Using a vetted Confluence server handles wiki search, yet giving raw database write access bypasses your carrier weight and route-permit rules instead of enforcing them inside validated domain tools."
+    opt_r98cdcdt: "Adopting a vetted existing server avoids reinventing Confluence search, while a focused custom MCP server enforces your proprietary freight dispatch rules directly."
+    opt_pfwkztn4: "Claude Code loads tools from multiple MCP servers together under `mcp__<server>__<tool>`, so combining Confluence into a custom dispatch server adds unnecessary API maintenance."
   explanation_summary: >
-    Use trusted existing MCP servers for standard external services like GitHub, and reserve
-    custom MCP server engineering for proprietary internal workflows that enforce your own business rules.
+    Adopt vetted existing MCP servers for standard external platforms (after checking you trust
+    the source), and build a custom MCP server for proprietary internal workflows that must
+    enforce company rules instead of exposing raw database writes.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/mcp"

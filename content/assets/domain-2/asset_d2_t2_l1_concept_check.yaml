@@ -1,7 +1,7 @@
 asset_id: asset_d2_t2_l1_concept_check
 lesson_id: topic-2-2-lesson-1
 widget_kind: concept_check
-title: "Quick check: Empty Query Results vs Transient MCP Errors"
+title: "Quick check: Separating Empty Results From Outages"
 check_id: chk_d2_t2_l1_mcp_iserror
 check_kind: single_choice
 task_statement_ids:
@@ -14,43 +14,50 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check verifying the critical Domain 2.2 distinction between a
-  transient upstream timeout (`isError: true`, retryable) and a valid zero-match result
-  (`isError: false`, empty list).
+  Ungraded comprehension check verifying the two-way Domain 2.2 boundary on a building-safety
+  elevator inspection tool: transient database timeouts must return isError: true with
+  retryable transient metadata, while verified zero-match lookups must return isError: false
+  with an explicit empty collection.
 prompt_markdown: >
-  A medical-device support MCP server runs `find_recall_notices(serial_number)`. During a
-  brief database connection drop, the handler catches the timeout and returns
-  `{ "notices": [], "count": 0 }` with `isError: false`. Why is this response design dangerous,
-  and how should it be fixed?
+  A building-safety MCP server exposes `list_open_violations(elevator_id)`. When the
+  inspection database answers normally in 30 ms, compliant elevators return zero rows.
+  During a brief network drop, however, the current handler catches the timeout and returns
+  `{ "violations": [], "totalCount": 0 }` with `isError: false`. A teammate suggests fixing
+  this by returning `isError: true` whenever `violations` is empty. Which response contract
+  handles both situations accurately?
 options:
-  - option_id: opt_vqy32kf6
-    label: "It disguises an outage as zero active recalls; return `isError: true` with `errorCategory: \"transient\"` and `isRetryable: true` on timeouts, reserving `isError: false` empty arrays for verified zero matches"
-  - option_id: opt_vdmydrr7
-    label: "Empty arrays are ambiguous in MCP tool responses; return `isError: true` with `errorCategory: \"transient\"` for both database timeouts and verified zero-match recall queries so Claude always double-checks"
   - option_id: opt_mmwbvgty
-    label: "The empty payload shape is fine on timeouts, but Claude needs guidance; keep `isError: false` with an empty array and add a system-prompt rule telling Claude that empty results might indicate an outage"
+    label: "Keep `isError: false`, `violations: []`, and `totalCount: 0` for timeouts and zero-row lookups, adding a prompt note to check for drops"
+  - option_id: opt_vqy32kf6
+    label: "Return `isError: true` (`transient`, `isRetryable: true`) on timeouts, and `isError: false` with `violations: []` and `totalCount: 0` on zero rows"
+  - option_id: opt_vdmydrr7
+    label: "Return `isError: true`, `errorCategory: \"transient\"`, and `isRetryable: true` on both timeouts and zero-row queries, adding `totalCount: 0` to recheck"
   - option_id: opt_22rbr4mx
-    label: "Returning any result during a database drop hides server health; exit the MCP server process immediately on query timeouts so the host drops the session and starts a fresh connection before retrying"
+    label: "Raise JSON-RPC `code: -32603` on database timeouts, and return `isError: false` with `violations: []` and `totalCount: 0` on verified zero-row lookups"
 server_only:
   correct_option_ids:
     - opt_vqy32kf6
   per_option_rationales:
-    opt_vqy32kf6: >
-      Returning `notices: []` with `isError: false` during an outage misleads the agent into
-      certifying a device has no active recalls. Flagging `isError: true` with transient
-      retryability metadata keeps failures distinct from verified zero-match results.
-    opt_vdmydrr7: >
-      Valid queries that find zero matching recalls are normal domain data and should return
-      `isError: false` with an empty array so the agent does not waste retries or raise false outages.
     opt_mmwbvgty: >
-      Prompt rules cannot let Claude distinguish a verified empty query from a silent timeout
-      when both return the exact same `isError: false` empty payload shape.
+      Prompt instructions cannot tell a verified zero-violation elevator apart from a dropped
+      database connection when both return the exact same `isError: false` empty payload, so
+      Claude can still certify an unchecked elevator as clear.
+    opt_vqy32kf6: >
+      Returning `isError: true` with `errorCategory: "transient"` and `isRetryable: true` on
+      timeouts stops false safety clearance, while returning `isError: false` with an explicit
+      empty list on verified zero-row queries avoids wasted retries and false outage alerts.
+    opt_vdmydrr7: >
+      Flagging valid zero-violation lookups as transient errors causes unnecessary retries and
+      phantom outage warnings on every compliant elevator.
     opt_22rbr4mx: >
-      Exiting the MCP server process turns a recoverable transient query timeout into a full
-      session outage across every tool on that server.
+      Returning `isError: false` with `violations: []` and `totalCount: 0` handles verified
+      zero-row lookups well, yet raising JSON-RPC `-32603` on database timeouts uses a
+      protocol error that clients may omit instead of a retryable `isError: true` tool result.
   explanation_summary: >
-    Always distinguish verified zero-match results (`isError: false` with empty records) from
-    execution failures (`isError: true` with explicit category and retryability fields).
+    Separate verified empty results (`isError: false` with an explicit empty collection and
+    `totalCount: 0`) from backend timeouts (`isError: true` with `errorCategory: "transient"`
+    and `isRetryable: true`) so Claude neither certifies missed checks as clear nor retries
+    healthy empty lookups.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-tools"

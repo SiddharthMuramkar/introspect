@@ -6,13 +6,12 @@ slug: topic-2-1-lesson-2-scoped-tools-and-tool-choice
 display_order: 2
 is_lab: true
 learning_goal: >
-  Scope tool inventories strictly to each agent's role to prevent selection drift and excess
-  privilege, and configure Messages API tool_choice modes (auto, any, tool, none) safely
-  alongside reasoning requirements.
+  Scope tool inventories strictly to each agent's role—granting a single narrow cross-role
+  tool when needed instead of an entire catalog—and configure Messages API tool_choice modes
+  (auto, any, tool, none) across turns safely alongside manual and adaptive thinking.
 summary: >
-  Interactive routing lab comparing minimal per-agent tool budgets and explicit
-  tool_choice modes for guaranteed first-step execution, structured routing, and thinking
-  compatibility.
+  Interactive routing lab comparing minimal per-agent tool budgets, narrow cross-role tool
+  grants, per-turn forced tool_choice sequencing, and thinking compatibility.
 task_statement_ids:
   - "2.3"
   - "2.1"
@@ -51,27 +50,30 @@ teaching_beats:
     target_concept: >
       Exposing 15 to 25 tools to a single agent increases selection errors, bloats every
       request with unused schema definitions, and widens blast radius. Give each agent or
-      subagent only the 4 to 5 tools directly required for its role, delegating cross-domain
-      tasks to specialized subagents with their own narrow tool lists.
+      subagent only the 4 to 5 tools directly required for its role, delegate broader
+      cross-domain work to specialized subagents, and when a specialist occasionally needs
+      one action from another role (such as `verify_fact`), grant just that narrow tool
+      rather than attaching the other role's entire catalog.
     exam_traps:
       - "Giving every subagent the full shared MCP tool catalog and relying on system prompts to tell it which tools to ignore"
-    check_goal: "Learner explains how role-scoped tool assignment improves both accuracy and least-privilege safety."
+      - "Attaching another role's entire toolset when a specialist only needs one narrow cross-role lookup such as verify_fact"
+    check_goal: "Learner selects a minimal role-scoped tool set plus one narrow cross-role lookup over full catalogs or prompt-only exclusions."
     asset_ids:
       - asset_d2_t1_l2_scoped_tools_check
     learner:
       title: "Give each agent a small, role-focused tool list"
       explain: |
-        Every tool you pass in `tools` is added to the prompt Claude reads on every turn. Giving one agent 20 tools across unrelated jobs crowds the prompt, increases selection ambiguity, and lets it call actions outside its role.
+        Every tool you pass in `tools` is added to the prompt Claude reads on each turn. Giving one agent 15 to 25 tools across unrelated jobs crowds the prompt, causes mix-ups, and widens what it can change outside its role.
 
-        Use **role-scoped tool sets** instead: give each agent only the small set—typically around four or five tools—it truly needs. For example, a billing intake agent gets invoice and policy tools, not warehouse shipping tools.
+        Use **role-scoped tool sets** instead: give each agent the small set—typically four or five tools—its job needs, and delegate other roles' work to specialized subagents. A hotel-booking agent gets reservation tools, not payroll tools.
 
-        The common mistake is handing every agent the full shared catalog and writing a prompt rule telling it to ignore half of them. Prompt notes don't clear the clutter or block out-of-role calls.
-      try_it: "Read the multi-agent support scenario in the quick check below, pick the best fix, and click Check answer."
-      opener: "Think about a customer-support agent that can also see HR and DevOps tools. How does Claude decide which one to call?"
+        If a specialist occasionally needs one narrow action from another role—like a drafting agent calling `verify_fact`—grant just that single tool instead of attaching the whole catalog.
+      try_it: "Weigh how to assign the 24 shared tools in the property-management scenario below so Leasing Coordinator stops calling wrong departments, then click Check answer."
+      opener: "In the property-management check, Leasing Coordinator occasionally needs repair status before booking a tour. What changes as you give it more versus fewer tools?"
       starters:
-        - "How many tools per agent works best?"
-        - "Why do extra tools hurt accuracy?"
-        - "What if an agent needs another team's tool?"
+        - "Should read and write tools from another role be treated differently?"
+        - "How can I tell when an agent has too many tools?"
+        - "When is a subagent handoff better than adding one narrow tool?"
 
   - beat_id: beat_2_tool_choice_modes
     title: "Comparing tool_choice: auto, any, tool, and none"
@@ -80,79 +82,89 @@ teaching_beats:
       tools; `{ type: "any" }` guarantees at least one tool call while letting Claude pick
       which tool fits; `{ type: "tool", name: "<tool>" }` forces one specific tool on that
       turn; `{ type: "none" }` prohibits tool calls while preserving tool context in history.
+      Some newer Claude models reject forced modes (`any` and `tool`), requiring `auto` or `none`.
     exam_traps:
-      - "Using `tool_choice: { type: \"any\" }` when a specific mandatory first tool must always execute"
+      - "Using `tool_choice: { type: \"any\" }` when a specific mandatory tool must execute on that turn"
       - "Removing tool definitions mid-conversation instead of setting `tool_choice: { type: \"none\" }` when disabling calls temporarily"
-    check_goal: "Learner steps through all four tool_choice branches in the SimulationLab and maps each to its exact dispatch contract."
+    check_goal: "Learner picks the matching tool_choice modes for contrasting routing requirements in SimulationLab and verifies each trace."
     asset_ids:
       - asset_d2_t1_l2_tool_choice_sim
     learner:
       title: "Control when Claude calls tools with tool_choice"
       explain: |
-        `tool_choice` controls whether Claude answers in text or calls a tool:
+        `tool_choice` controls whether Claude replies in text or calls a tool on that request:
 
-        - `{"type": "auto"}`: default when tools exist; Claude picks text or tools.
-        - `{"type": "any"}`: Claude must call a tool and chooses which—great for routing an invoice across structured tools.
-        - `{"type": "tool", "name": "..."}`: Claude must call that named tool.
-        - `{"type": "none"}`: Claude replies in text only while keeping tool definitions in context.
+        - `{"type": "auto"}`: default when tools are attached; Claude chooses text or tools.
+        - `{"type": "any"}`: Claude must call at least one tool and picks which fits.
+        - `{"type": "tool", "name": "..."}`: Claude must call that exact named tool.
+        - `{"type": "none"}`: Claude replies in text only while keeping tool definitions in context so earlier tool turns stay intact.
 
-        Some newer Claude models reject forced modes (`any` and `tool`), so use `auto` (or `none` when disabling tool calls). The common mistake is using `any` when one exact tool must run, or stripping `tools` out mid-chat instead of setting `none`, which drops tool context from the conversation.
-      try_it: "Try each of the four tool_choice modes in the simulator—pick a mode, click Run event until the trace finishes, then click Reset to compare another."
-      opener: "Pick Set tool_choice: { type: \"any\" } in the simulator and click Run event. How does it behave differently from auto?"
+        Some newer Claude models do not support forced modes (`any` and `tool`); on those models, use `auto`—or `none` when pausing tool calls.
+      try_it: "Suppose every incoming invoice must trigger one of the agent's scoped tools—never plain text—while Claude chooses which fits. Pick the matching mode, click Run event until the trace finishes (the thinking indicator is covered in Step 4), then click Reset and test a mode that produces a text-only reply without dropping tool context."
+      opener: "Before you click Run event, predict which mode guarantees a tool call without locking Claude into `extract_invoice`—and what `auto` allows in principle that `any` does not?"
       starters:
-        - "When should I use type: any?"
-        - "Why use none instead of removing tools?"
-        - "Which models reject forced tool use?"
+        - "Can Claude call two tools in one turn under auto or any?"
+        - "How do I check if my model rejects forced tool_choice?"
+        - "With type: none, can Claude still reference earlier tool results?"
 
   - beat_id: beat_3_forced_first_step_sequencing
-    title: "Using Forced tool_choice for Mandatory First Steps"
+    title: "Forcing the Specific Turn That Needs a Tool"
     target_concept: >
-      When a workflow must always run a specific initial extraction or lookup before deciding
-      follow-up actions, set `tool_choice: { type: "tool", name: "..." }` on turn 1, then
-      switch back to `tool_choice: { type: "auto" }` on subsequent turns so the agent can
-      complete the task or return `end_turn`.
+      Because `tool_choice` is passed per API request, you can force a specific tool with
+      `tool_choice: { type: "tool", name: "..." }` on whichever turn requires it—first,
+      middle, or last—and use `tool_choice: { type: "auto" }` on all other turns so the
+      agent can explore, call follow-up tools, and finish cleanly with `end_turn`.
     exam_traps:
-      - "Leaving `tool_choice: { type: \"tool\", name: ... }` pinned across every loop iteration, trapping the agent in an infinite call loop"
-    check_goal: "Learner distinguishes single-turn forced tool_choice from persistent loop-wide pinning."
+      - "Assuming forced tool_choice can only be used on turn 1 rather than on a middle or final turn"
+      - "Leaving `tool_choice: { type: \"tool\", name: ... }` pinned across later loop iterations, trapping the agent in an endless call loop"
+    check_goal: "Learner traces a multi-turn loop forcing a middle/late signoff tool and diagnoses the pinned tool_choice bug."
     asset_ids:
       - asset_d2_t1_l2_concept_check
     learner:
-      title: "Force turn 1, then switch back to auto"
+      title: "Force only the turn that needs a specific tool"
       explain: |
-        Sometimes a workflow must run one exact step first—for example, calling `extract_claim_fields` on every new insurance claim before checking policies or deductibles.
+        Because `tool_choice` is sent per API request, you can change it from turn to turn—forcing a tool on the **first**, **middle**, or **last** turn of a workflow.
 
-        On models that support forced tool use (when manual thinking is off), set `tool_choice: {"type": "tool", "name": "extract_claim_fields"}` on **turn 1 only**. After returning that tool's result, switch `tool_choice` back to `{"type": "auto"}` on later turns so Claude can pick follow-up tools and finish with a normal final answer (`stop_reason: "end_turn"`).
+        On models supporting forced tool use (without manual extended thinking, covered in Step 4), pass `tool_choice: {"type": "tool", "name": "..."}` only on the turn that requires it:
 
-        The common mistake is leaving `{"type": "tool", "name": "..."}` pinned on every loop turn. That traps Claude into calling the same tool endlessly, blocking follow-ups and any final reply.
-      try_it: "Read the insurance intake question below, pick the tool_choice setup that meets every requirement, and click Check answer."
-      opener: "The intake agent must extract claim fields first, then choose its own next steps. What should tool_choice do on each turn?"
+        - **First turn**: guarantee an initial lookup like `extract_applicant_budget`.
+        - **Middle turn**: run a required audit step after earlier lookups finish.
+        - **Last turn**: emit a structured final report once research ends.
+
+        On other turns—and right after the forced tool returns—switch back to `{"type": "auto"}` so Claude picks follow-ups freely and finishes with `stop_reason: "end_turn"`.
+      try_it: "Trace how `toolChoice` changes across iterations in the release-readiness loop below, find what breaks, and click Check answer."
+      opener: "Trace the release-readiness loop in this step across three moments: before checks pass, on the signoff turn, and on the iteration right after signoff. Does each turn behave as required?"
       starters:
-        - "What does type: any guarantee?"
-        - "Can tool_choice change between turns?"
-        - "What if my model rejects forced tools?"
+        - "Can I force two different tools on consecutive turns?"
+        - "What happens if a forced tool returns an error?"
+        - "Should I pair forced tool_choice with a max-turn safety cap?"
 
   - beat_id: beat_4_thinking_compatibility
-    title: "Forced tool_choice and Extended Thinking Compatibility"
+    title: "Forced tool_choice and Manual Extended Thinking Compatibility"
     target_concept: >
-      Extended thinking is compatible with `tool_choice: { type: "auto" }` and `{ type: "none" }`,
-      whereas forcing a tool call (`any` or `tool`) conflicts with extended thinking. When deep
-      reasoning is required before tool dispatch, keep `tool_choice: { type: "auto" }`.
+      Manual extended thinking (`thinking: { type: "enabled" }`, where thinking is turned on
+      for every turn) is compatible only with `tool_choice: { type: "auto" }` and `{ type: "none" }`,
+      and returns an API request error when combined with forced modes (`any` or `tool`).
+      Adaptive thinking (`thinking: { type: "adaptive" }`, where Claude decides each turn whether
+      to think) accepts forced modes on supporting models by skipping thinking on that turn, while
+      some newer models reject forced modes altogether.
     exam_traps:
-      - "Enabling extended thinking together with `tool_choice: { type: \"tool\", name: ... }` on the same Messages API call"
-    check_goal: "Learner triggers the thinking-conflict branch in SimulationLab and identifies why auto is required with thinking."
+      - "Enabling manual extended thinking (`thinking: { type: \"enabled\" }`) together with `tool_choice: { type: \"tool\", name: ... }` or `{ type: \"any\" }` on the same Messages API call"
+      - "Expecting adaptive thinking to run reasoning on a forced tool turn instead of skipping thinking on that turn"
+    check_goal: "Learner triggers the manual-thinking conflict in SimulationLab and recovers by running a compatible tool_choice mode."
     asset_ids:
       - asset_d2_t1_l2_tool_choice_sim
     learner:
-      title: "Manual extended thinking needs auto or none"
+      title: "Manual and adaptive thinking with tool_choice"
       explain: |
-        **Extended thinking** lets Claude reason step by step before acting—for example, checking a complex vendor invoice before calling a billing tool. When you enable manual extended thinking (`thinking: {"type": "enabled"}`), the API only accepts `tool_choice: {"type": "auto"}` or `{"type": "none"}`.
+        **Extended thinking** lets Claude reason step by step before acting. In **manual thinking** (`thinking: {"type": "enabled"}`), you switch thinking on for every turn. In **adaptive thinking** (`thinking: {"type": "adaptive"}`), Claude decides each turn whether and how much to think.
 
-        Forcing a tool with `{"type": "any"}` or `{"type": "tool", "name": "..."}` conflicts with manual extended thinking and returns a request error. (Adaptive thinking accepts forced modes on supporting models by skipping thinking on that turn, and some newer models reject forced modes altogether.)
+        Manual thinking works only with `tool_choice: {"type": "auto"}` or `{"type": "none"}`; forcing a tool (`any` or `tool`) causes a request error. Adaptive thinking allows forced modes on supporting models by skipping thinking on that turn, while some newer Claude models do not support forced modes at all.
 
-        The common mistake is combining `thinking: {"type": "enabled"}` with forced `tool_choice`. Leave `tool_choice` as `auto` and ask for the needed tool in your prompt.
-      try_it: "Click Reset if needed, pick Set tool_choice: { type: \"tool\", name: \"extract_invoice\" }, click Run event, then pick Enable manual extended thinking with forced tool_choice and click Run event. Click Reset and try Set tool_choice: { type: \"auto\" }."
-      opener: "Run Enable manual extended thinking with forced tool_choice in the simulator. Which two tool_choice modes still work with manual extended thinking?"
+        When you need manual thinking before a tool call, keep `tool_choice` on `auto` and guide tool selection in your prompt.
+      try_it: "Click Reset if needed, choose `Set tool_choice: { type: \"tool\", name: \"extract_invoice\" }`, and click Run event. Next, choose `Enable manual extended thinking with forced tool_choice` and click Run event. Then click Reset, choose `Set tool_choice: { type: \"auto\" }`, and click Run event until the trace finishes."
+      opener: "After running `Enable manual extended thinking with forced tool_choice`, click Reset and test `Set tool_choice: { type: \"any\" }` with manual thinking too. If an invoice review needs deep reasoning before extraction, what changes when you switch to `auto`?"
       starters:
-        - "How does adaptive thinking differ here?"
-        - "How do I steer tools while thinking is on?"
-        - "Does type: none work with thinking?"
+        - "Since adaptive thinking skips thinking on a forced turn, when should I avoid forcing?"
+        - "How do I reliably steer Claude toward a tool while using auto?"
+        - "Can I turn manual thinking off for one forced turn and back on next turn?"
