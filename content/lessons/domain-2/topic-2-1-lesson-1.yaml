@@ -36,6 +36,7 @@ out_of_scope_guardrails:
       GUI coordinate actions or multimodal image payloads.
 
 widget_asset_ids:
+  - asset_d2_t1_l1_description_inspector
   - asset_d2_t1_l1_tool_schema_inspector
   - asset_d2_t1_l1_concept_check
 
@@ -60,7 +61,7 @@ teaching_beats:
       - "Leaving broad system-prompt wording that pushes Claude toward a tool even after tightening its description"
     check_goal: "Learner identifies what belongs in a high-precision tool description (including irreversible effects, prerequisites, and boundaries) and spots conflicting system-prompt pull."
     asset_ids:
-      - asset_d2_t1_l1_tool_schema_inspector
+      - asset_d2_t1_l1_description_inspector
     learner:
       title: "Descriptions tell Claude which tool to pick"
       explain: |
@@ -69,8 +70,8 @@ teaching_beats:
         A clear description covers six things: what the tool does, what inputs it needs, what it returns, any side effects that can't be undone, any call that must come first, and when to use another tool instead. For example, `void_ticket` should note that voiding is permanent, requires `get_order_status` first, and should not be used for seat changes.
 
         Brief descriptions on similar tools cause mix-ups, and system-prompt notes won't rescue them. Worse, broad wording in your system prompt can pull Claude toward a tool even when its description says not to call it.
-      try_it: "Focus on the first tab (issue_freight_credit.schema.json) only. Run Check my work, revise the description using the tab summary and six points above, and re-check (leave structural and second-tab findings for Step 2)."
-      opener: "Start on issue_freight_credit.schema.json and click Check my work. If an agent saw only this description, when might it call the tool by mistake or skip an important check?"
+      try_it: "Read the team notes above the pickup tool. Decide which facts Claude needs before it chooses this tool, rewrite the description, and click Check my work. Keep editing until it passes, then compare with Reference diff."
+      opener: "If Claude could read only this tool's current description, what could go wrong when a customer asks about a pickup?"
       starters:
         - "How do I audit a system prompt for tool conflicts?"
         - "Should exclusion boundaries go on both sibling tools?"
@@ -100,8 +101,8 @@ teaching_beats:
         - Keep tool names to letters, numbers, underscores, and hyphens—no spaces.
         - Define every field named in `required` under `properties`.
         - Give every array field an `items` schema describing its elements.
-      try_it: "Open both tabs now and run Check my work. Fix every red Error across both files—including expanding the top-level description on query_customs_holds.schema.json—and leave yellow format Warnings for Step 3."
-      opener: "Open both tabs and click Check my work. Which red structural, naming, or description errors show up in each file?"
+      try_it: "Two freight tools are open below, one per tab. Decide which of the four rules each file breaks, then click Check my work to test your guess. Fix every red Error in both files, and leave yellow Warnings for Step 3."
+      opener: "Before you click Check my work, compare each file with the four rules. Which rules do you think each file breaks?"
       starters:
         - "Why does MCP spell the schema field differently?"
         - "Can a tool accept nested objects inside properties?"
@@ -128,8 +129,8 @@ teaching_beats:
         - Put units, date formats, and optional defaults in each field's `description`—like integer US cents (`18900` for `$189.00`), ISO-8601 UTC timestamps (`"2026-04-15T14:30:00Z"`), or `"defaults to 10"`.
 
         Without these rules in the schema, Claude guesses formats like `"$189.00"` or `"tomorrow"`, causing rejected calls.
-      try_it: "Review every parameter across both tabs using each tab's format summary, add `enum`, `pattern`, and unit descriptions until Check my work clears every error and warning, then compare in Reference diff."
-      opener: "Look at every parameter across both tabs before editing. Which open fields could let Claude send the wrong format, unit, or value?"
+      try_it: "Read the data rules above each tab. Decide where each rule belongs in the schema, add it, and click Check my work until no Errors or Warnings remain. Then compare your version in Reference diff."
+      opener: "Look at every parameter in both tabs before you edit. Where could Claude still send a wrong format, unit, or value?"
       starters:
         - "Does the API enforce pattern automatically or just guide Claude?"
         - "Can I include concrete input examples in a tool definition?"

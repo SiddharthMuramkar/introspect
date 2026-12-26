@@ -191,7 +191,7 @@ stages:
         risk_level: high
         next_stage_id: null
       - choice_id: ch_s4_partial_scoped_retry
-        label: "Return `isError: true` with saved `LT-4821` and VPN plus the failed `transient` seat and `isRetryable: true` to retry that seat"
+        label: "Return `isError: true` listing saved `LT-4821` and VPN, plus the design-app seat as `transient` with `isRetryable: true`"
         summary: "Lists saved items, marks the failed seat transient and retryable, and scopes retry to the seat."
         consequence_markdown: >
           Claude preserves laptop `LT-4821` and the VPN profile, retries the design-app license

@@ -18,12 +18,10 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Guide the learner step by step without listing fixes before they run Check my work.
-  In Step 1, focus on issue_freight_credit.schema.json alone so they diagnose what is missing
-  from its description (what it does, irreversible credit effect, prerequisite get_shipment_status
-  call, return shape, and exclusion boundaries against cancel_pickup and get_shipment_status).
-  In Step 2, expand to both tabs so they diagnose structural and naming errors (`parameters` ->
+  This lab serves Steps 2 and 3 (Step 1 has its own one-tab description exercise).
+  In Step 2, work across both tabs so they diagnose structural and naming errors (`parameters` ->
   `input_schema`, undeclared required `shipment_id`, space in `query customs holds`, missing
-  `items` on `status_filters`). In Step 3, guide them to tighten parameter contracts with
+  `items` on `status_filters`) and rewrite the short customs-holds description using Step 1. In Step 3, guide them to tighten parameter contracts with
   `pattern` for fixed ID formats (`^SHP-[0-9]{8}$`, `^[A-Z]{3}$`), `enum` for fixed choices,
   explicit units (integer US cents), and optional defaults in property descriptions.
 tabs:
@@ -32,11 +30,11 @@ tabs:
     file_kind: tool_schema_json
     path: "tools/issue_freight_credit.schema.json"
     language: json
-    summary: "Posts permanent billing credits to delivered freight invoices (requires get_shipment_status first; never cancels pickups). Formats: SHP-######## ID, USD cents, reason_code enum (carrier_delay, damaged_pallet, billing_overcharge)."
+    summary: "Adds billing credits to delivered freight invoices. Data rules: shipment IDs look like SHP-20481736, amounts are in US cents, and finance accepts three reasons: carrier_delay, damaged_pallet, or billing_overcharge."
     content: |
       {
         "name": "issue_freight_credit",
-        "description": "Issue credit",
+        "description": "Posts a permanent billing credit to a delivered freight shipment invoice; this action cannot be undone. Always call get_shipment_status first to verify delivery and obtain the shipment ID. Do not use this tool to cancel pending pickups or check delivery status; use cancel_pickup or get_shipment_status instead. Returns the created credit ledger ID and updated invoice balance in integer cents.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -80,7 +78,7 @@ tabs:
     file_kind: tool_schema_json
     path: "tools/query_customs_holds.schema.json"
     language: json
-    summary: "Read-only lookup of customs clearance holds for a port warehouse (not for releasing holds). Formats: 3-letter uppercase warehouse_code (e.g., LAX), status_filters enum (awaiting_invoice, inspection_pending, tariff_review)."
+    summary: "Looks up customs holds at one port warehouse. It can't release them. Data rules: warehouse codes are three capital letters, like LAX, and a hold is awaiting_invoice, inspection_pending, or tariff_review."
     content: |
       {
         "name": "query customs holds",
@@ -127,7 +125,6 @@ validation_rules:
     type: value_present
     file_id: issue_freight_credit
     beat_ids:
-      - beat_1_boundary_descriptions
       - beat_2_strict_input_schema
       - beat_3_format_and_units
     path: description
@@ -165,6 +162,22 @@ validation_rules:
       - beat_3_format_and_units
     path: input_schema.properties.shipment_id.type
     message: "Declare the missing required shipment identifier parameter in the schema properties."
+  - id: credit_shipment_id_pattern
+    type: value_present
+    file_id: issue_freight_credit
+    beat_ids:
+      - beat_3_format_and_units
+    path: input_schema.properties.shipment_id.pattern
+    min_length: 3
+    message: "Add a rule that only accepts shipment IDs in the fixed format."
+  - id: credit_amount_unit
+    type: value_present
+    file_id: issue_freight_credit
+    beat_ids:
+      - beat_3_format_and_units
+    path: input_schema.properties.amount_cents.description
+    pattern: 'cent|usd|dollar|penn|currency|\$'
+    message: "State the unit for the credit amount where Claude will read it."
   - id: credit_reason_code_enum
     type: value_present
     file_id: issue_freight_credit
@@ -195,6 +208,16 @@ validation_rules:
     contains:
       - warehouse_code
     message: "Keep the port warehouse code required on the customs-holds schema."
+  - id: holds_warehouse_code_format
+    type: value_present
+    file_id: query_customs_holds
+    beat_ids:
+      - beat_3_format_and_units
+    any_of_paths:
+      - input_schema.properties.warehouse_code.pattern
+      - input_schema.properties.warehouse_code.enum
+    min_length: 2
+    message: "Limit the warehouse code to its fixed format or to the known codes."
   - id: holds_status_filters_items
     type: value_present
     file_id: query_customs_holds

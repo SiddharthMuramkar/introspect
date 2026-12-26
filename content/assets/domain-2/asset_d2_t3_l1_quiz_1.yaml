@@ -25,7 +25,7 @@ prompt_markdown: >-
   both the exposure and the config?
 options:
   - option_id: opt_gf7vjdpf
-    label: 'Remove the key line from `.mcp.json`, replace it with `${ALERT_API_KEY}` in `headers`, and set `${ALERT_REGION:-us-west}` for the region'
+    label: 'Swap the key for `${ALERT_API_KEY}` in `headers`, push the cleaned `.mcp.json`, and use `${ALERT_REGION:-us-west}` for the region'
   - option_id: opt_n3kfvdth
     label: 'Replace the exposed key at the alert provider, set `${ALERT_API_KEY}` in `headers`, and use `${ALERT_REGION:-us-west}` for the region'
   - option_id: opt_v87kvfzd
@@ -36,10 +36,10 @@ server_only:
   correct_option_ids:
     - opt_n3kfvdth
   per_option_rationales:
-    opt_gf7vjdpf: "Removing the literal key from `.mcp.json` leaves the old credential exposed in git history; you must also revoke and replace the leaked key at the alert provider."
+    opt_gf7vjdpf: "Cleaning the key out of `.mcp.json` leaves the old credential exposed in git history; you must also revoke and replace the leaked key at the alert provider."
     opt_n3kfvdth: "Revoking and replacing the key at its source closes the git-history exposure, `${ALERT_API_KEY}` reads each engineer's secret at runtime, and `${ALERT_REGION:-us-west}` keeps the non-secret default overridable."
     opt_v87kvfzd: "Putting a literal fallback key inside `:-default` still commits a real secret into `.mcp.json`; reserve `:-default` for safe non-secret values like the default region."
-    opt_fqf6x87s: "`.mcp.json` is meant to be shared in git rather than gitignored, and ignoring it after a push neither removes the leaked key from git history nor rotates it at the source."
+    opt_fqf6x87s: "`.mcp.json` is meant to be shared in git rather than gitignored, and ignoring it after a push neither removes the leaked key from git history nor replaces it at the source."
   explanation_summary: >
     When a real key is committed to `.mcp.json`, revoke and replace it at its source because
     git history retains the leak. Then use `${VAR}` (with no fallback) for required secrets

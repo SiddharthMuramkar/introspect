@@ -61,7 +61,7 @@ tabs:
           },
           "service-catalog": {
             "type": "http",
-            "url": "${CATALOG_MCP_URL:-https://catalog-mcp.internal.example/mcp}",
+            "url": "https://catalog-mcp.internal.example/mcp",
             "headers": {
               "Authorization": "Bearer ${CATALOG_API_TOKEN}"
             }
@@ -179,7 +179,7 @@ reference_solution:
         },
         "service-catalog": {
           "type": "http",
-          "url": "${CATALOG_MCP_URL:-https://catalog-mcp.internal.example/mcp}",
+          "url": "https://catalog-mcp.internal.example/mcp",
           "headers": {
             "Authorization": "Bearer ${CATALOG_API_TOKEN}"
           }

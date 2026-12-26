@@ -157,13 +157,13 @@ teaching_beats:
     learner:
       title: "Manual and adaptive thinking with tool_choice"
       explain: |
-        **Extended thinking** lets Claude reason step by step before acting. In **manual thinking** (`thinking: {"type": "enabled"}`), you switch thinking on for every turn. In **adaptive thinking** (`thinking: {"type": "adaptive"}`), Claude decides each turn whether and how much to think.
+        **Extended thinking** lets Claude reason step by step before acting. With **manual thinking** (`thinking: {"type": "enabled"}`), you turn it on yourself in the request. With **adaptive thinking** (`thinking: {"type": "adaptive"}`), Claude decides each turn whether and how much to think.
 
         Manual thinking works only with `tool_choice: {"type": "auto"}` or `{"type": "none"}`; forcing a tool (`any` or `tool`) causes a request error. Adaptive thinking allows forced modes on supporting models by skipping thinking on that turn, while some newer Claude models do not support forced modes at all.
 
         When you need manual thinking before a tool call, keep `tool_choice` on `auto` and guide tool selection in your prompt.
-      try_it: "Click Reset if needed, choose `Set tool_choice: { type: \"tool\", name: \"extract_invoice\" }`, and click Run event. Next, choose `Enable manual extended thinking with forced tool_choice` and click Run event. Then click Reset, choose `Set tool_choice: { type: \"auto\" }`, and click Run event until the trace finishes."
-      opener: "After running `Enable manual extended thinking with forced tool_choice`, click Reset and test `Set tool_choice: { type: \"any\" }` with manual thinking too. If an invoice review needs deep reasoning before extraction, what changes when you switch to `auto`?"
+      try_it: "First see the problem: choose `Set tool_choice: { type: \"tool\", name: \"extract_invoice\" }`, click Run event, then run `Enable manual extended thinking with forced tool_choice`. Next, predict which of these keeps manual thinking and still runs: `Set tool_choice: { type: \"any\" }` or `Set tool_choice: { type: \"auto\" }`. Click Reset and test your pick, turning manual thinking on if the lab offers it."
+      opener: "An invoice review needs careful reasoning before extraction. Which `tool_choice` mode would you use on that turn, and what do you give up by choosing it?"
       starters:
         - "Since adaptive thinking skips thinking on a forced turn, when should I avoid forcing?"
         - "How do I reliably steer Claude toward a tool while using auto?"

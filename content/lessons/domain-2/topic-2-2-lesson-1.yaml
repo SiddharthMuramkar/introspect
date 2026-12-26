@@ -64,7 +64,7 @@ teaching_beats:
       explain: |
         An **MCP server** exposes tools to an **MCP client** (such as Claude Code) over **JSON-RPC** (a structured JSON message format for requests and replies).
 
-        MCP separates failures into two paths. **Protocol errors** are JSON-RPC error objects (standard codes like `-32602` for bad arguments or `-32603` for internal faults) for unknown tools, malformed requests, or broken **transport** (the client-server connection); clients *may* pass them to Claude, so recovery is unreliable. **Tool execution errors** return a normal result with `isError: true` (mapped to `is_error: true` in Messages API `tool_result` blocks), which clients *should* pass to Claude—like a sold-out date—so it can self-correct.
+        MCP separates failures into two paths. **Protocol errors** are JSON-RPC error objects (with codes like `-32602` for an invalid request or `-32603` for an internal fault) for unknown tools, malformed requests, or broken **transport** (the client-server connection); clients *may* pass them to Claude, so recovery is unreliable. **Tool execution errors** return a normal result with `isError: true` (mapped to `is_error: true` in Messages API `tool_result` blocks), which clients *should* pass to Claude—like a sold-out date—so it can self-correct.
       try_it: "In Decision 1 below, compare how each option reports the directory outage, click Choose to inspect the outcomes, then stop and advance to Step 2."
       opener: "In Decision 1, reserve_loaner_laptop cannot reach the asset directory. Which response path gives Claude reliable visibility into what happened?"
       starters:

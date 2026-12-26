@@ -172,9 +172,10 @@ describe('topic-2-3-lesson-1 content audit regressions (F3, F5, F6)', () => {
       expect(text, `Unexpected token forward reference in: ${text}`).not.toMatch(/\btokens?\b/i);
     }
 
-    // Preserves scoping contrast: Jira in .mcp.json, personal note-taking in ~/.claude.json.
-    expect(conceptCheck.prompt_markdown).toMatch(/Jira/i);
-    expect(conceptCheck.prompt_markdown).toMatch(/note-taking/i);
+    // Preserves scoping contrast: the team's build-status server in .mcp.json, one engineer's
+    // bookmark server in ~/.claude.json.
+    expect(conceptCheck.prompt_markdown).toMatch(/build-status/i);
+    expect(conceptCheck.prompt_markdown).toMatch(/bookmark/i);
     expect(conceptCheck.server_only.correct_option_ids).toEqual(['opt_sb8vnz54']);
 
     const correctOpt = conceptCheck.options.find((o) => o.option_id === 'opt_sb8vnz54');

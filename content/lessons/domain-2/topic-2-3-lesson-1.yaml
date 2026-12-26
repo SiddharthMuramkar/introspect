@@ -100,12 +100,12 @@ teaching_beats:
         - `${VAR:-default}` falls back to `default` when unset—use it only for non-secret values like a staging URL.
 
         If a real key is committed, deleting it is not enough: git history retains it, so revoke and replace it at its source.
-      try_it: "Inspect both config tabs below and run Check my work. Fix the two hardcoded secret errors across both files and re-check so both credential errors clear (leave the remaining transport and args errors for Step 3)."
-      opener: "Before editing anything, inspect both tabs and run Check my work. Which values would be risky to commit, and what extra step is needed if they were already pushed?"
+      try_it: "Read both config tabs and decide which values should not sit in a file. Click Check my work, fix whatever it reports about credentials in each file, and check again. Leave any finding about transport (how a server connects) for Step 3."
+      opener: "Before you click Check my work, look at both tabs. Which values would you not want in git, and what else would you have to do if they were already pushed?"
       starters:
         - "What happens if a ${VAR} is not set?"
         - "Which config fields support ${VAR} expansion?"
-        - "Should personal ~/.claude.json also avoid literal keys?"
+        - "How can I check git history for a leaked key?"
 
   - beat_id: beat_3_transport_declarations
     title: "Configuring Local `stdio` vs Remote `http` Transports"

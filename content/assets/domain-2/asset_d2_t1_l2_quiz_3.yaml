@@ -27,7 +27,7 @@ options:
   - option_id: opt_wrgg28f3
     label: "The request errors because forced modes conflict with manual thinking; switch `tool_choice` to `{ type: \"any\" }` so reasoning stays active"
   - option_id: opt_kzxrs48m
-    label: "The request errors because forced modes conflict with manual thinking; switch `tool_choice` to `{ type: \"auto\" }` and guide it in the prompt"
+    label: "The request errors because forced modes conflict with manual thinking; switch `tool_choice` to `{ type: \"auto\" }` and guide tool use in the prompt"
   - option_id: opt_shqvz828
     label: "The request skips thinking to run the forced tool; switch to `thinking: { type: \"adaptive\" }` with forced `tool` so reasoning runs first"
   - option_id: opt_v96pzg5w
