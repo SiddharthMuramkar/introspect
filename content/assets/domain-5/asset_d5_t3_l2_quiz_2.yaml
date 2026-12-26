@@ -39,7 +39,7 @@ server_only:
     opt_k6au7v9v: "Because the 2026 guide neither says it replaces the 2024 order nor holds authority over port rules, keeping both dates and clearly marking the 2024 order as binding preserves accuracy without letting recency override authority."
     opt_naedxcph: "A newer publication date overrides an older source only when it explicitly says so or holds authority over the same rule; the pilot guide cannot replace a binding Port Authority order."
     opt_pddaawz6: "Averaging 8 knots and 11 knots invents a 9.5-knot rule that neither document authorizes and violates the binding 8-knot port order."
-    opt_8y4ftsq9: "The number is right, but without its source and date nobody can check it, and a crew holding the 2026 guide won't know why the two disagree."
+    opt_8y4ftsq9: "The number is right, but without its source and date nobody can check it, and a crew holding the 2026 guide won't know why the two disagree. Dates are easily lost when documents are split into chunks, so keep them attached to each passage."
   explanation_summary: >
     Keep dates, effective periods, and authority notes attached to every passage. A newer
     source replaces an older one only if it explicitly says so or holds authority over the

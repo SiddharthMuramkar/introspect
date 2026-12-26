@@ -79,10 +79,10 @@ teaching_beats:
         Four written triggers call for a person: a policy exception or gap beyond the agent's authority, an irreversible high-impact action, missing required evidence, or a customer asking directly for a human. That last one holds even when the agent could finish the task itself: hand them over right away.
 
         A customer's tone is not on the list. For instance, a shopper who asks very politely for a price match the policy doesn't cover still needs a person, because the agent has no authority to grant it.
-      try_it: "Read the three travel support requests below and pick which routing follows the written escalation policy."
+      try_it: "Read the three travel support requests below, pick which routing follows the written escalation policy, and click Check answer."
       opener: "Look at the three travel requests in this step. For each traveler, what decides whether the agent handles it or hands it to a person?"
       starters:
-        - "What if someone asks for a human mid-task?"
+        - "What if no person is available right now?"
         - "How should the agent reply while transferring?"
         - "Should escalation rules live in prompts or code?"
 
@@ -104,7 +104,7 @@ teaching_beats:
       explain: |
         Sometimes a user's goal is clear, yet their account holds more than one matching record. Suppose a team member says, "Archive the Q3 report," and your read-only lookup finds three active folders: `Q3-Finance-Final`, `Q3-Draft-Notes`, and `Q3-Board-Slides`.
 
-        Acting on a guess risks modifying or removing the wrong live record, while sending a simple question to human support adds avoidable wait time. Before any state-changing tool runs, list the concrete matching options with enough detail to tell them apart and ask one targeted clarifying question. Once the user confirms the exact target, the agent can proceed safely in the next turn.
+        The person who asked knows which one they mean. Before running any tool that changes data, list the matching options with enough detail to tell them apart, and ask one clear question. Once the user confirms the target, the agent can go ahead on the next turn.
       try_it: "Read Decision 1 in the release walkthrough below, choose how the assistant should respond first, click Choose, and stop after Decision 1."
       opener: "Look at Decision 1. Three checkout deployments are active right now. What could go wrong with each of the three ways the assistant might respond?"
       starters:

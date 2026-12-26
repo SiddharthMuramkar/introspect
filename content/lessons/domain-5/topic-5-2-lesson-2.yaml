@@ -61,16 +61,18 @@ teaching_beats:
     asset_ids:
       - asset_d5_t2_l2_error_propagation_arch
     learner:
-      title: "Return a structured failure report, never silence"
+      title: "What a failing subagent should send back"
       explain: |
-        In a multi-agent setup, a coordinator splits work across helper agents called **subagents**, each in its own context window. When a subagent hits a timeout, outage, or blocked permission, it needs a fixed-shape **status envelope** the coordinator can read reliably in code.
+        In a multi-agent setup, a coordinator splits work across helper agents called **subagents**, each with its own context window. When a subagent hits a timeout, an outage or a blocked permission, it should send back a **status envelope**: a report with the same fields every time, so the coordinator's code can read it.
 
-        Include five fields: `status: "error"`, `errorCategory`, an `isRetryable` flag, the scope attempted, and any partial findings gathered. Note that `isError` (MCP) or `is_error` (Messages API) is the protocol flag, while payload keys like `errorCategory` and `isRetryable` are app-defined conventions. If an airport subagent checks six airports before timing out on two more, those fields show what finished and what stalled.
+        The envelope has five parts: `status: "error"`, an `errorCategory`, an `isRetryable` flag, what the subagent tried to cover, and any partial findings.
+
+        The protocols define just one error flag, `isError` in MCP and `is_error` in the Messages API. Your app chooses the other field names. If an airport subagent checks six airports and then times out on two, the envelope shows both halves.
       try_it: "Work through Decision 1 in the incident review walkthrough below, choose what the Metrics Subagent should return after the data store times out, and stop after Decision 1."
       opener: "Look at Decision 1 in the walkthrough. The Metrics Subagent finished four database servers before timing out on three more — what does the coordinator need back?"
       starters:
-        - "How should nested subagents bubble errors up?"
-        - "Should every worker share one envelope schema?"
+        - "How do errors get passed up from a subagent's own helpers?"
+        - "Can I add my own fields to the envelope?"
         - "What if a subagent crashes before replying?"
 
   - beat_id: beat_2_empty_vs_error
@@ -116,7 +118,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t2_l2_error_propagation_arch
     learner:
-      title: "Keep healthy work when one worker fails"
+      title: "When one worker fails and the others finish"
       explain: |
         Parallel subagents often check separate domains at the same time. When one worker hits a temporary error like a timeout, HTTP 503 outage, or HTTP 429 rate limit, let it run a small, capped number of local retries. Permanent errors like HTTP 403 skip retries right away.
 
@@ -144,7 +146,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t2_l2_error_prop_concept_check
     learner:
-      title: "Report gaps honestly instead of hiding them"
+      title: "Before the coordinator signs off"
       explain: |
         Before publishing a final report or approving a release, the coordinator must check every subagent's status envelope in code rather than skimming plain text. If any required check came back with `status: "error"`, hold back an "all clear" verdict.
 

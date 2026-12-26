@@ -89,7 +89,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t3_l1_calibration_walkthrough
     learner:
-      title: "One overall average hides broken fields"
+      title: "What one overall average can hide"
       explain: |
         A high overall accuracy score can hide serious errors on the fields that matter most. Imagine pulling ten fields from research grant applications: eight are simple headers like applicant name and department (99% right), while two are complex rules like indirect-cost caps and multi-column budget tables (66% right).
 
@@ -117,7 +117,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t3_l1_calibration_walkthrough
     learner:
-      title: "Split audits across risk tiers and routine work"
+      title: "Choosing which documents people check"
       explain: |
         Reviewers can rarely check every document, so how you pick their sample matters. Dividing your review budget across distinct groups — called **stratified sampling** — lets you cover different kinds of risk inside one fixed budget.
 
@@ -145,7 +145,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t3_l1_calibration_concept_check
     learner:
-      title: "Route risky cases and recalibrate on change"
+      title: "Keep review working as documents change"
       explain: |
         Turn your calibrated cutoffs into **targeted audit queues** that send the right work to humans while verified high-confidence fields run straight through. Route extractions with low calibrated confidence, **ambiguous or contradictory source documents** (such as two attachments listing different expiry dates), weak fields, and unfamiliar layouts to reviewers first.
 

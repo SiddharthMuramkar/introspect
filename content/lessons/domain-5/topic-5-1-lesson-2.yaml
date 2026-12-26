@@ -129,14 +129,14 @@ teaching_beats:
     asset_ids:
       - asset_d5_t1_l2_compaction_sim
     learner:
-      title: "Compact only the prompt, never your saved log"
+      title: "What compaction should leave alone"
       explain: |
         Compaction reshapes just the active prompt sent to Claude on the next turn. Your database is a separate thing. It holds the full, unedited conversation for audits, disputes and replay.
 
         The start of the prompt matters too. Your fixed system rules and tool definitions should come through compaction unchanged, so **prompt caching** (reusing work on a matching opening) still applies and Claude doesn't have to start cold.
 
         For instance, a clinic intake app compacts a 45-turn allergy check to stay focused. The next prompt is short and opens with the same rules as before, and every original message is still in storage.
-      try_it: "Try three ways to compact. Before each, click Reset and run Append verbose tool outputs. Run Overwrite saved database turns with the summary, then Add live timestamp to the start of the system prompt, then Compact prompt only with structured case facts. Note what each one breaks."
+      try_it: "Try three ways to compact. Before each, click Reset and run Append verbose tool outputs. Run Overwrite saved database turns with the summary, then Add live timestamp to the start of the system prompt, then Compact prompt only with structured case facts. Note what each one breaks, if anything."
       opener: "Run Overwrite saved database turns with the summary in the lab. The next reply may still look fine, so who gets hurt later, and when would you notice?"
       starters:
         - "How does an app track compaction without editing old rows?"

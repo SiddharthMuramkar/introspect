@@ -67,7 +67,7 @@ teaching_beats:
     learner:
       title: "Every tool definition uses up working space"
       explain: |
-        Before a user types a message, Claude's working space, called the **context window**, already holds your opening instructions (the system prompt), any preloaded files, and the definition of every registered tool. A tool definition, or **schema**, says what the tool does and explains each input (its parameter descriptions). All of it takes up room on every turn.
+        Before a user types a message, Claude's working space, called the **context window**, already holds your opening instructions (the system prompt), any preloaded files, and the definition of every registered tool. A tool definition, or **schema**, says what the tool does and explains each input (its parameter descriptions). All of it takes up room on every turn (each back-and-forth exchange).
 
         Imagine a refund agent that needs five order tools, yet your app registers all fifty company tools on every request. The extra definitions crowd the window and make similar tools harder to tell apart, so Claude picks the wrong one more often.
 
@@ -122,7 +122,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t1_l1_context_budget_arch
     learner:
-      title: "Trim noisy results and keep key facts out of the middle"
+      title: "What noisy tool results do to recall"
       explain: |
         Even inside a large context window, raw tool results pile up quickly and stretch Claude's focus thin. This drop in recall is called **context rot**. Facts in the middle of a long history are the easiest to miss (**lost in the middle**), so put key rules and facts first or last.
 

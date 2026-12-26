@@ -61,13 +61,13 @@ teaching_beats:
     asset_ids:
       - asset_d5_t3_l2_provenance_walkthrough
     learner:
-      title: "Tie every single claim to its exact source"
+      title: "Where did this claim come from?"
       explain: |
         Tracking where each fact came from is called **provenance**. Putting eighteen reference links at the bottom of a report does not tell a reader which link backs a specific number or warning.
 
         Instead, bind each individual claim directly to its source document ID, exact section or location anchor, and supporting quote. In the Claude API, turning on built-in citations (`citations.enabled`) attaches quoted source locations right next to each claim — or you can require direct quote checks for every statement.
 
-        Suppose a food-safety brief states a nut-trace limit: an auditor should jump straight to the exact lab clause rather than hunting through unlinked URLs or loose paraphrases.
+        Suppose a food-safety brief states a nut-trace limit: an auditor should jump straight to the exact lab clause and read the words for themselves.
       try_it: "Work through Decision 1 below to pick a citation format that keeps every claim verifiable, and stop after Decision 1."
       opener: "Open Decision 1 in the walkthrough. When a safety brief draws from twelve bulletins, what needs to travel with each claim so an engineer can verify it quickly?"
       starters:
@@ -120,7 +120,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t3_l2_provenance_concept_check
     learner:
-      title: "Show conflicting sources side by side"
+      title: "When two reliable sources disagree"
       explain: |
         Two reliable sources can genuinely disagree because they measure different groups, timeframes or rules. When neither one replaces the other, neither number cancels the other out.
 
@@ -155,7 +155,7 @@ teaching_beats:
       explain: |
         Even when a specialist subagent finds exact clauses, source attribution vanishes if it passes plain text to a coordinator or if a long thread goes through **compaction** (shrinking older turns into a summary).
 
-        Keep provenance intact end to end by requiring every subagent to emit structured **claim-evidence** records — claim, source ID or link, publication date, section anchor, and exact quote — and preserving those bindings with custom compaction instructions.
+        Keep provenance intact end to end by requiring every subagent to emit structured **claim-evidence** records — claim, source ID or link, publication date, section anchor, and exact quote. Tell compaction, in its custom instructions, to keep those records as they are.
 
         In the Claude API, built-in citations (`citations.enabled`) cannot share a request with strict JSON formatting (`output_config.format`), which returns an HTTP 400 error. Pass structured records between subagents and run built-in citations in a separate pass.
       try_it: "Return to the walkthrough below for Decision 3 and pick a multi-agent design for a long thread that needs verified citations."
