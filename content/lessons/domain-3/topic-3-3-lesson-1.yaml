@@ -53,23 +53,23 @@ teaching_beats:
       claude --permission-mode plan) tells Claude Code to explore the codebase (reading files
       and running exploratory checks) and propose a concrete step-by-step plan before starting
       implementation, blocking edits through Claude's file tools until you approve the edit or
-      plan (the exam treats Plan Mode as read-only; in practice, shell commands run during
-      planning can still modify files).
+      plan (the exam guide describes Plan Mode as safe exploration before you
+      commit to changes; in practice, shell commands run during planning can still modify files).
     exam_traps:
       - "Assuming Plan Mode merely asks Claude to write a summary while still permitting background Edit and Write calls"
     check_goal: "Learner explains how Plan Mode prevents broken partial edits during exploratory analysis and chooses how to start a multi-service migration."
     asset_ids:
       - asset_d3_t3_l1_plan_mode_walkthrough
     learner:
-      title: "Explore and plan before changing files"
+      title: "What Plan Mode does"
       explain: |
         Switch to **Plan Mode** by pressing `Shift+Tab` inside a session until the status bar shows plan mode on, or start from your terminal with `claude --permission-mode plan`.
 
-        In Plan Mode, Claude searches and reads your codebase and drafts a step-by-step plan before changing code. The exam treats Plan Mode as read-only; in practice, Claude blocks its file-editing tools until you approve, though shell commands run during planning can still modify files.
+        In Plan Mode, Claude searches and reads your codebase and drafts a step-by-step plan before changing code. The exam guide describes it as safe exploration before you commit to changes. In practice, Claude's file-editing tools stay blocked until you approve, though shell commands run during planning can still modify files.
 
-        For example, before migrating a session-store interface shared by an app's API routes and background jobs, planning first maps callers and tests without leaving broken partial edits on disk.
+        For example, asked to change a session-store interface, Claude in Plan Mode reads the interface and the code that calls it, then replies with an ordered list of changes and tests.
       try_it: "Read Decision 1 of the Northstar Logistics walkthrough below, pick how you want to start the session, and click Choose to see the outcome. Stop there: you'll come back for the other decisions in Step 4."
-      opener: "Look at Decision 1 in this step. What parts of the rate-limiter migration are still unknown before editing starts?"
+      opener: "What does Decision 1 tell you about the rate-limiter package and the code that uses it?"
       starters:
         - "Can I switch into Plan Mode halfway through a session?"
         - "Which shell commands should I avoid approving during planning?"
@@ -123,7 +123,7 @@ teaching_beats:
     asset_ids:
       - asset_d3_t3_l1_direct_exec_check
     learner:
-      title: "Just do small, clear fixes directly"
+      title: "Plan first or edit directly?"
       explain: |
         Plan Mode adds an extra planning and approval round, so skip it when a change is localized and clearly specified. Use **direct execution** (letting Claude edit right away) for tasks like fixing a confirmed missing `null` check on line 42 of an invoice helper, renaming a local variable, correcting a CLI help typo, or adding a unit test with known inputs and outputs.
 
@@ -150,13 +150,13 @@ teaching_beats:
     asset_ids:
       - asset_d3_t3_l1_plan_mode_walkthrough
     learner:
-      title: "Challenge the draft plan before approval"
+      title: "Check a draft plan"
       explain: |
         The biggest payoff of Plan Mode comes *before* you leave it. Audit Claude's draft plan the way you would review code. Look for callers it left out, compatibility promises it breaks (such as a response key an older mobile app still reads), and tests it doesn't mention.
 
-        Revising a draft inside Plan Mode takes seconds, and there are no file changes to roll back. Ask for as many revisions as you need. Once every caller and test is accounted for, approve the plan. That takes you out of Plan Mode, and Claude starts on the approved steps. Have it work in small steps and test as it goes.
+        Revising a draft inside Plan Mode takes seconds, and there are no file changes to roll back. Revise as often as you need, then approve the plan. That takes you out of Plan Mode, and Claude starts on the approved steps. Have it work in small steps and test as it goes. Keep unrelated fixes out of the planned work, so its diff stays easy to review.
       try_it: "Return to the Northstar Logistics walkthrough below. Compare Claude's draft plan in Decision 2 with the requirements from Decision 1, pick your next move, then finish Decision 3. If the walkthrough shows something else or is already finished, click Start over."
-      opener: "Compare Claude's draft plan in Decision 2 against the original requirements from Decision 1. Does anything look missing or under-tested?"
+      opener: "Take the draft plan in Decision 2 line by line. How would you check each line against the facts from Decision 1?"
       starters:
         - "How do I leave Plan Mode without approving the plan?"
         - "How do I recover if premature edits already broke several files?"

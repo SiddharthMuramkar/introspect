@@ -65,7 +65,7 @@ stages:
       While iterating against the CSV edge-case tests, Claude has spent two failed runs adjusting a
       dense 140-character regex for escaped double quotes inside CSV fields. Long terminal traces
       and conflicting diffs from both attempts now fill the conversation. What do you do next?
-    context_note: "Two failed test runs and lengthy regex diffs are sitting in the active session."
+    context_note: "Status: the escaped-quote test is failing; the other edge-case tests pass."
     choices:
       - choice_id: choice_keep_patching_regex
         label: "Paste the latest escaped-quote failure into the same thread, ask Claude to adjust the regex lookahead, and re-run `pnpm test` again"

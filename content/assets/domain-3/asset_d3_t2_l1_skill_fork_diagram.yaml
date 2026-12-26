@@ -2,7 +2,7 @@ asset_id: asset_d3_t2_l1_skill_fork_diagram
 lesson_id: topic-3-2-lesson-1
 widget_kind: scenario_walkthrough
 title: "Decision Walkthrough: Building Harborline Freight's /snapshot-verify Skill"
-subtitle: "Choose how to package a parameterized workflow, then isolate a noisy multi-file scan"
+subtitle: "Make two decisions as the team turns a checklist into /snapshot-verify"
 task_statement_ids:
   - "3.2"
 source_refs:
@@ -20,12 +20,12 @@ tutor_notes: >
   subagent transcript and returns only a concise summary).
 stages:
   - stage_id: stage_1_package_workflow
-    title: "Decision 1: Package & Parameterize /snapshot-verify"
+    title: "Decision 1: Where the Checklist Lives"
     prompt_markdown: >
       Harborline Freight engineers run a 180-line database snapshot checklist paired with a helper
       verification script, passing a cluster and region each time (such as
       `/snapshot-verify prod-eu-1 eu-west`). How should the team package this workflow?
-    context_note: "Needs a bundled script, two runtime inputs, and lean startup context on unrelated bug fixes."
+    context_note: "The team runs this checklist a few times a week. Most sessions in this repo are bug fixes."
     choices:
       - choice_id: choice_root_claude_md
         label: "Paste the 180-line checklist and the script commands into root `CLAUDE.md`, under a heading of their own"
@@ -62,12 +62,12 @@ stages:
         next_stage_id: stage_2_isolate_noisy_scan
 
   - stage_id: stage_2_isolate_noisy_scan
-    title: "Decision 2: Isolate a Noisy 45-File Scan"
+    title: "Decision 2: The 45-File Scan"
     prompt_markdown: >
       Harborline Freight expands `/snapshot-verify` to inspect 45 Terraform and SQL files for drift
       before sign-off. When engineers run it mid-bugfix, thousands of lines of raw file output fill
       the main chat and crowd out earlier debugging notes. What change fixes the skill?
-    context_note: "Raw file inspection noise needs to stay out of the active conversation transcript."
+    context_note: "The skill runs in whatever chat the engineer has open."
     choices:
       - choice_id: choice_prose_forget_inline
         label: "Keep the skill inline and add a final instruction asking Claude to discard earlier file reads before summarizing"

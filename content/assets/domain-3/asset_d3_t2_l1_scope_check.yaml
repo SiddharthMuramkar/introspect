@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l1_scope_check
 lesson_id: topic-3-2-lesson-1
 widget_kind: concept_check
-title: "Quick Check: Project vs. Personal Skill Scope"
+title: "Quick Check: One Laptop, Different Results"
 check_id: chk_d3_t2_l1_scope
 check_kind: single_choice
 covers_beat_id: beat_2_project_vs_personal_scope
@@ -12,33 +12,34 @@ source_refs:
     ref_value: "claude-code/skills"
     scope_constraint: standard
 tutor_notes: >
-  Verifies that shared team workflows belong in committed .claude/skills/<name>/SKILL.md while
-  private cross-repository shortcuts belong in ~/.claude/skills/<name>/SKILL.md.
+  Tests which copy of a skill runs when a personal and a project skill share a name: the
+  personal one. Do not hint at a second copy before they answer.
 prompt_markdown: >-
-  At Linden Books, you author two workflows: `/seed-fixtures` so teammates and CI builds populate
-  the same test data, and `/commit-notes` matching your own personal commit style across every
-  repository on your laptop. Where should each skill live?
+  Linden Books commits a `/seed-fixtures` skill to its repo. CI and most engineers get 200 test
+  orders from it. Priya gets 20 on her laptop, and her clone is up to date. What explains the
+  difference?
 options:
   - option_id: opt_k3r8m5x2
-    label: "Commit both in `.claude/skills/` and add a root `CLAUDE.md` note telling teammates not to run `/commit-notes`"
+    label: "Her `./CLAUDE.local.md` has notes about test data, and private notes replace a project skill on that topic"
   - option_id: opt_j4f7d2h9
-    label: "Save both in `~/.claude/skills/` and point root `CLAUDE.md` to `seed-fixtures/SKILL.md` with an `@import` line"
+    label: "The skill sits in `.claude/skills/`, which only CI reads, so her laptop falls back to a built-in version"
   - option_id: opt_v9p2n4c7
-    label: "Commit `seed-fixtures/SKILL.md` in `.claude/skills/` and save `commit-notes/SKILL.md` under `~/.claude/skills/`"
+    label: "She has her own `seed-fixtures` skill in `~/.claude/skills/`, and it runs instead of the project's version"
   - option_id: opt_w6b3t8q5
-    label: "Put `seed-fixtures` in root `CLAUDE.local.md` for shared runs and commit `commit-notes.md` in `.claude/commands/`"
+    label: "Claude Code copies project skills once, when a repo is cloned, so she still has the version from that day"
 server_only:
   correct_option_ids:
     - opt_v9p2n4c7
   per_option_rationales:
-    opt_k3r8m5x2: "Committing `/commit-notes` under `.claude/skills/` still distributes your personal habit to every teammate and CI clone, and prose in `CLAUDE.md` does not keep a committed skill private."
-    opt_j4f7d2h9: "Files inside `~/.claude/skills/` stay on your local machine, so teammates and CI runners cannot resolve a home-directory import or invoke `/seed-fixtures`."
-    opt_v9p2n4c7: "Project scope (`.claude/skills/`) distributes `/seed-fixtures` through git to every teammate and CI run, while personal scope (`~/.claude/skills/`) keeps `/commit-notes` private across all your local repositories."
-    opt_w6b3t8q5: "`CLAUDE.local.md` is gitignored for personal repo notes rather than shared CI skills, and committing `.claude/commands/` shares `/commit-notes` with the whole team."
+    opt_k3r8m5x2: "Claude reads `CLAUDE.local.md` as extra notes. It doesn't replace a skill."
+    opt_j4f7d2h9: "Everyone who clones the repo gets `.claude/skills/`, engineers and CI alike. That is why team skills belong there."
+    opt_v9p2n4c7: "When a personal and a project skill share a name, the personal one runs. It lives in her home folder, so git, CI, and her teammates never see it. Renaming hers fixes the clash."
+    opt_w6b3t8q5: "Claude Code reads the skill files in the working copy, so an up-to-date clone has the current version."
   explanation_summary: >
-    A common mistake is saving a shared team workflow under `~/.claude/skills/`, where teammates
-    and CI cannot receive it. Commit team skills in `.claude/skills/<name>/SKILL.md` and keep
-    personal cross-repo shortcuts in `~/.claude/skills/<name>/SKILL.md`.
+    Commit team skills to `.claude/skills/<name>/SKILL.md`, so teammates and CI share them. Keep
+    personal ones in `~/.claude/skills/<name>/SKILL.md`, where nobody else receives them, and
+    give them different names: a personal skill runs instead of a project skill with the same
+    name.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"

@@ -42,8 +42,8 @@ server_only:
     opt_h4q9f3d7: "Tests that come back after the code often repeat the code's own assumptions, and they never show that they would have caught a missing edge case."
   explanation_summary: >
     A test is ready when it fails because the behavior is missing, not because of a setup error.
-    Then have Claude iterate against real command output until the suite passes, instead of
-    checking samples by eye or trusting a summary.
+    Then have Claude iterate against real command output until the suite passes, instead of checking samples by eye or trusting a summary. Never delete or turn off a
+    failing test to get to green; that hides the bug.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/best-practices"

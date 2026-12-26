@@ -1,7 +1,7 @@
 asset_id: asset_d3_t4_l2_quiz_3
 lesson_id: topic-3-4-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Tests That Repeat Themselves"
+title: "Quiz 3: Repeats Despite the Test Folder"
 check_id: chk_d3_t4_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_fresh_context_reviewer
@@ -21,33 +21,32 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Checks that automated test generation in a fresh instance needs the existing tests as input,
-  so Claude covers gaps instead of duplicating scenarios.
+  Checks that existing tests help only if the fresh run gets the relevant ones: some are missing
+  here, and passing hundreds of unrelated files is not the answer.
 prompt_markdown: >-
-  At a chart-export library, a nightly CI job starts a new `claude -p` run that writes unit
-  tests for recently changed files. Most of the new tests repeat cases that `tests/` already
-  covers. What should the team change?
+  A CI job asks a fresh Claude to add tests for `refunds.ts`. Its prompt includes that file and
+  everything in `tests/unit/refunds/`. Half of the new tests still repeat cases the team has.
+  Those cases are in `tests/e2e/`, a folder of 600 files. What should the team change?
 options:
   - option_id: opt_b9t5m3k7
-    label: "Give the run the current test files as input, and ask for tests only where a behavior isn't covered yet"
+    label: "Find the files in `tests/e2e/` that touch refunds, and add those to the prompt beside the unit tests"
   - option_id: opt_r2n6w8p4
-    label: "Run the job in the session that wrote the code, so that Claude remembers which behaviors have tests by now"
+    label: "Add all of `tests/e2e/` to the prompt, so that Claude has seen each case before it writes a new test"
   - option_id: opt_c7v4x2j8
-    label: "Set a low `--max-turns` on the job, so that Claude runs out of rounds before it gets to the covered cases"
+    label: "Have the session that wrote `refunds.ts` add the tests, since it knows which cases it had in mind"
   - option_id: opt_f3h9q5d2
-    label: "Add a rule to `REVIEW.md` that marks a duplicate test as Important, so that the job stops writing them"
+    label: "Tell Claude in the prompt that the team has more tests elsewhere, and that it must not repeat them"
 server_only:
   correct_option_ids:
     - opt_b9t5m3k7
   per_option_rationales:
-    opt_b9t5m3k7: "A new run starts with no idea of what is already tested. With the existing tests in its input, Claude can see the gaps and write only what is missing."
-    opt_r2n6w8p4: "The writing session knows only the tests it happened to read, and it brings its own assumptions about how the code should behave. A nightly job needs a fresh run with the right input."
-    opt_c7v4x2j8: "`--max-turns` limits how many rounds Claude takes, not what it writes in them. The job could stop after the duplicates and before the useful tests."
-    opt_f3h9q5d2: "`REVIEW.md` guides pull request reviews. It could flag the duplicates later, but the job would still write them because it can't see what exists."
+    opt_b9t5m3k7: "A fresh run knows only what you pass in. With the refund cases from both folders in view, it can look for what is missing."
+    opt_r2n6w8p4: "The refund cases would be in there, buried among hundreds of files about other things. That costs more and makes them easier to miss."
+    opt_c7v4x2j8: "That session knows its own code, not what is in `tests/e2e/`. It also tends to test the cases it already thought of."
+    opt_f3h9q5d2: "Claude can't avoid repeating a test it hasn't seen. The instruction names the problem but leaves out the information."
   explanation_summary: >
-    A fresh run knows only what you give it. Pass existing tests to a test-generation job so it
-    fills gaps, just as you pass earlier findings to a repeat review so it reports only what's
-    new or still open.
+    For test generation in CI, pass in the existing tests that cover the same code, wherever
+    they live, and ask for the gaps. Leave out files that have nothing to do with it.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/code-review-customize"

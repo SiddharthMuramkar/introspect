@@ -50,24 +50,27 @@ teaching_beats:
   - beat_id: beat_1_headless_print_mode
     title: "Non-Interactive Execution with `claude -p`"
     target_concept: >
-      CI runners have no interactive terminal; invoking `claude -p "<prompt>"` (print/headless
-      mode) processes piped diffs or prompt input cleanly and exits once finished (`0` on success)
-      instead of blocking on interactive TUI input. Pair `-p` with `--append-system-prompt` to
-      extend Claude Code's default prompt with CI role instructions while keeping defaults, or
+      In CI nobody can type, so run `claude -p "<prompt>"` (print/headless mode): it processes
+      piped diffs or prompt input and exits once finished (`0` on success). The exam guide's
+      reason for `-p` is to prevent interactive input hangs. In current Claude Code, bare
+      `claude` needs stdout to be a terminal to start the interactive UI and runs
+      non-interactively otherwise, so `-p` states the intent and gives the same behavior even
+      where a terminal is attached. Pair `-p` with `--append-system-prompt` to extend Claude
+      Code's default prompt with CI role instructions while keeping defaults, or
       `--system-prompt` to replace the default prompt completely (also omitting the default git
       status snapshot).
     exam_traps:
-      - "Launching interactive `claude` inside a GitHub Actions step where no TTY exists, causing the job to hang until timeout"
+      - "Relying on terminal detection instead of passing `-p`, so a job that does have a terminal opens an interactive chat and waits for input"
       - "Passing `--system-prompt` when CI still needs Claude Code's default instructions and git status snapshot"
-    check_goal: "Learner chooses `-p` headless mode and `--append-system-prompt` vs `--system-prompt` for non-interactive CI automation."
+    check_goal: "Learner runs CI jobs explicitly with `-p` and chooses how to add instructions: `--append-system-prompt`, `--system-prompt`, or a file the runner never receives."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
     learner:
-      title: "Run without a terminal using -p"
+      title: "Run Claude without a terminal"
       explain: |
-        Plain `claude` opens an interactive chat waiting for keystrokes. Inside a **CI** (continuous integration) runner—such as a GitHub Actions pull-request check—nobody is at a keyboard.
+        In a **CI** (continuous integration) runner, such as a GitHub Actions pull-request check, nobody is there to type.
 
-        Adding `-p` (or `--print`) switches Claude Code into **headless** mode: it reads a prompt or piped input (`git diff main | claude -p "List schema changes"`), prints the result, and exits (`0` on success).
+        Adding `-p` (or `--print`) runs Claude Code in **headless** mode: it reads a prompt or piped input (`git diff main | claude -p "List schema changes"`), prints the result, and exits (`0` on success). The exam guide uses `-p` to stop a job from hanging while it waits for input. Current Claude Code also runs this way when its output isn't a terminal, but `-p` makes sure of it on every runner.
 
         Pair `-p` with `--append-system-prompt` to add CI role instructions while keeping Claude Code's defaults, or `--system-prompt` to replace the entire default prompt (which also drops the default git status snapshot).
       try_it: "Read Decision 1 below for Harborline Docs, choose the command for their nightly link check, and click Choose to see what happens. Stop there: Decision 2 belongs to Step 2."
@@ -92,7 +95,7 @@ teaching_beats:
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
     learner:
-      title: "Get machine-readable JSON for CI gates"
+      title: "Let a script read the result"
       explain: |
         A merge gate is an automated check that can block a pull request. It needs the same answer from the same findings every time (the exam says *deterministic*).
 
@@ -102,7 +105,7 @@ teaching_beats:
 
         Your own fields, such as severity counts and `file:line` locations, sit inside `structured_output`. Check `is_error` first, so an API or sign-in failure isn't mistaken for a clean run, and confirm that `structured_output` is there. A script can then read `.structured_output.blocking_count` with **`jq`**, a command-line tool that picks fields out of JSON.
       try_it: "Go on to Decision 2 in the Harborline Docs walkthrough below, pick how the merge gate should read Claude's result, and click Choose. Stop there: Decision 3 belongs to Step 3. If you've already finished it, click Start over."
-      opener: "In Decision 2, the gate should block a merge only when undocumented error codes are found. What does the script need to know before it can trust Claude's answer?"
+      opener: "In Decision 2, what does the workflow do with Claude's output once the run ends?"
       starters:
         - "Why might structured_output be missing?"
         - "What does a small JSON Schema look like?"
@@ -124,7 +127,7 @@ teaching_beats:
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
     learner:
-      title: "Cap turns and spend in unattended jobs"
+      title: "Set limits for unattended jobs"
       explain: |
         In an interactive session you can press `Esc` when Claude gets stuck. In a CI job at 2 a.m. nobody is watching, so set limits up front. Both of these work only with `-p`:
 
@@ -133,7 +136,7 @@ teaching_beats:
 
         In GitHub Actions, flags like these go in `claude_args`.
       try_it: "Finish Decision 3 in the Harborline Docs walkthrough below: choose what to change after last week's two bad runs, then click Choose."
-      opener: "In Decision 3, Harborline Docs had two bad runs last week. What got out of control in each one?"
+      opener: "In Decision 3, describe each of last week's bad runs in a few words. How are they different?"
       starters:
         - "What happens to work done before a cap stops the run?"
         - "How do I pick a turn limit for a new job?"
@@ -156,7 +159,7 @@ teaching_beats:
     asset_ids:
       - asset_d3_t4_l1_headless_ci_check
     learner:
-      title: "Grant only the tools the CI job needs"
+      title: "Choose tools for a CI job"
       explain: |
         Nobody can answer an approval prompt in CI. With `-p`, a tool call that would normally ask for approval is denied unless you approved it in advance. (`--permission-mode dontAsk` sets the same behavior by name.)
 

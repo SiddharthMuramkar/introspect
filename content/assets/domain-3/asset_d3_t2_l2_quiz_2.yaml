@@ -1,7 +1,7 @@
 asset_id: asset_d3_t2_l2_quiz_2
 lesson_id: topic-3-2-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Fixing a Broken Hook Event"
+title: "Quiz 2: A Guard With a Gap"
 check_id: chk_d3_t2_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_enforce_settings_and_hooks
@@ -15,34 +15,33 @@ source_refs:
     ref_value: "claude-code/settings"
     scope_constraint: standard
 tutor_notes: >
-  Confirms that an unknown hook event name or empty command never blocks tool execution;
-  pre-execution guards must register under PreToolUse in .claude/settings.json with an
-  executable script exiting 2 on violations.
+  Checks that a hook matcher filters by tool name: a guard registered only for Write misses Edit
+  calls.
 prompt_markdown: >-
-  Pinecrest Transit registered a `Bash` deploy guard in `.claude/settings.json` under
-  `"hooks": { "BeforeToolExec": [...] }` with `"matcher": "Bash"` and `"command": ""`.
-  Claude still runs `kubectl apply` unblocked. What fixes the guard?
+  Pinecrest Transit protects old database migrations with a `PreToolUse` hook. Its matcher is
+  `Write`, and its script exits with `2` for any path in `db/migrations/`. Claude can't create a
+  file there, but it can still change lines in an old migration. Which change closes the gap?
 options:
   - option_id: opt_k6p3v8r4
-    label: "Keep `BeforeToolExec`, set `command` to `scripts/guard.sh`, and add `Bash(*)` to `permissions.allow` so it runs"
+    label: "Set the matcher to `db/migrations/*`, since the matcher picks the files that a hook protects"
   - option_id: opt_b8n4w2c7
-    label: "Move the `BeforeToolExec` rule and `scripts/guard.sh` command into root `CLAUDE.md` so every run loads them"
+    label: "Move the hook to `PostToolUse`, since the script can check a change only after it is in the file"
   - option_id: opt_f5q9h3d6
-    label: "Rename `BeforeToolExec` to `PreToolUse`, set `command` to `scripts/guard.sh`, and exit `1` on deploy calls"
+    label: "Exit with `1` for old files, since `2` blocks only the calls that would create a brand-new file"
   - option_id: opt_m2j7t5x9
-    label: "Rename `BeforeToolExec` to `PreToolUse` and set `command` to a guard script exiting `2` on deploy calls"
+    label: "Set the matcher to `Edit|Write`, since changing lines in a file goes through a different tool"
 server_only:
   correct_option_ids:
     - opt_m2j7t5x9
   per_option_rationales:
-    opt_k6p3v8r4: "Granting `Bash(*)` weakens repo security, and keeping the unknown `BeforeToolExec` event name means Claude Code still skips the hook with a settings warning."
-    opt_b8n4w2c7: "Command hooks are configured in JSON settings files such as `.claude/settings.json`, never inside Markdown `CLAUDE.md` files, and `BeforeToolExec` is not a valid hook event."
-    opt_f5q9h3d6: "Renaming to `PreToolUse` and supplying a real command fixes registration, but exiting `1` counts as a non-blocking hook error rather than blocking execution—use exit code `2`."
-    opt_m2j7t5x9: "Claude Code skips unknown event names like `BeforeToolExec` with a settings warning and ignores empty commands; registering a real exit-code-2 guard under `PreToolUse` blocks disallowed calls before they run."
+    opt_k6p3v8r4: "For `PreToolUse`, the matcher filters by tool name, not by file. The script already checks the path."
+    opt_b8n4w2c7: "`PostToolUse` runs after the edit, which is too late to stop it. The call's input already says which file it will change."
+    opt_f5q9h3d6: "Exit `2` blocks any call the hook runs for. Exit `1` counts as a hook error and lets the call go on."
+    opt_m2j7t5x9: "`Write` creates or replaces a whole file, and `Edit` changes part of one. With `Edit|Write`, the hook runs for both, and its script blocks both."
   explanation_summary: >
-    Register pre-execution guards under the valid `PreToolUse` event in `.claude/settings.json`
-    with an executable command script that exits `2` on policy violations—unknown event names
-    are skipped with a warning and empty commands do nothing.
+    A `PreToolUse` hook runs only for tools its matcher names, so list every tool that can make
+    the change. Check the rest of the registration too: Claude Code skips an unknown event name
+    with a settings warning, and an empty `command` does nothing.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/hooks"
