@@ -1382,5 +1382,43 @@ describe('Issue #107 — Config validation_rules across all 10 exercises', () =>
       expect(matchConfigGlob('/*.md', 'README.md')).toBe(true);
       expect(matchConfigGlob('/*.md', 'docs/README.md')).toBe(false);
     });
+
+    it('matches single stars, question marks, classes and nested folders like a glob should', () => {
+      expect(matchConfigGlob('src/*.ts', 'src/a.ts')).toBe(true);
+      expect(matchConfigGlob('src/*.ts', 'src/lib/a.ts')).toBe(false);
+      expect(matchConfigGlob('**/*.test.ts', 'a.test.ts')).toBe(true);
+      expect(matchConfigGlob('**/*.test.ts', 'src/lib/a.test.ts')).toBe(true);
+      expect(matchConfigGlob('src/**', 'src/lib/a.ts')).toBe(true);
+      expect(matchConfigGlob('src/**', 'tests/a.ts')).toBe(false);
+      expect(matchConfigGlob('src/**/a.ts', 'src/xa.ts')).toBe(false);
+      expect(matchConfigGlob('file?.md', 'file1.md')).toBe(true);
+      expect(matchConfigGlob('file?.md', 'file/.md')).toBe(false);
+      expect(matchConfigGlob('[a-c]*.md', 'b1.md')).toBe(true);
+      expect(matchConfigGlob('[!a-c]*.md', 'b1.md')).toBe(false);
+      expect(matchConfigGlob('a+b(1).md', 'a+b(1).md')).toBe(true);
+    });
+
+    it('answers quickly for hostile globs and headings a Learner could type', () => {
+      const path = 'packages/web/src/features/checkout/components/Button.test.tsx';
+      const started = performance.now();
+      for (const glob of [`${'**?'.repeat(40)}zz`, '*a'.repeat(120), '**/'.repeat(100) + 'zz', '{a,b}'.repeat(80)]) {
+        expect(matchConfigGlob(glob, path)).toBe(false);
+      }
+      const spaces = `# a${' '.repeat(9000)}\r${' '.repeat(9000)}b`;
+      validateConfigFiles({
+        files: { md: spaces },
+        tabs: [{ id: 'md', label: 'CLAUDE.md', path: 'CLAUDE.md', fileKind: 'claude_md' }],
+        validationRules: [
+          {
+            id: 'testing_section',
+            type: 'section_exists',
+            file_id: 'md',
+            heading_pattern: 'testing',
+            message: 'Add a testing section',
+          },
+        ],
+      });
+      expect(performance.now() - started).toBeLessThan(1000);
+    });
   });
 });

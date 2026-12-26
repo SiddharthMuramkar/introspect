@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { parseLessonDeepLinkSearchParams } from '@/lib/assessments/teaching-steps';
+import {
+  buildLessonReturnTo,
+  parseLessonDeepLinkSearchParams,
+} from '@/lib/assessments/teaching-steps';
 import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
@@ -21,14 +24,7 @@ export default async function LessonPage(props: {
   const isGuest = !learner && isGuestAllowedLessonId(lessonId);
 
   if (!learner && !isGuest) {
-    const returnParams = new URLSearchParams();
-    if (initialBeatId) {
-      returnParams.set('beat', initialBeatId);
-    } else if (initialStepNumber !== null) {
-      returnParams.set('step', String(initialStepNumber));
-    }
-    const qs = returnParams.toString();
-    const returnTo = `/lessons/${encodeURIComponent(lessonId)}${qs ? `?${qs}` : ''}`;
+    const returnTo = buildLessonReturnTo(lessonId, { initialBeatId, initialStepNumber });
     redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
   }
 

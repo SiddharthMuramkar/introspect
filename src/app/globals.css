@@ -562,7 +562,7 @@
     cursor: default;
   }
 
-  .choice:has(:disabled):not(:has(:checked)):not([data-result="missed"]) {
+  .choice:has(:disabled):not(:has(:checked)):not([data-result="missed"], [data-result="tried"]) {
     border-color: var(--color-line);
     background-color: transparent;
   }

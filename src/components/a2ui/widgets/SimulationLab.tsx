@@ -251,10 +251,13 @@ const TRACE_OUTCOME_GLOSS: Record<string, string> = {
   escalate: 'handed to human',
   retry: 'recovered & retried',
   tool_error: 'tool failed; model can recover',
-  over_budget: 'hit output or prompt ceiling',
+  over_budget: 'prompt above input limit',
   violation: 'rule broken',
   policy_violation: 'rule broken',
 };
+
+/** `max_tokens` caps Claude's reply, not the prompt, so it needs its own wording. */
+const MAX_TOKENS_GLOSS = 'reply hit its max_tokens output limit';
 
 interface MeterVariableItem {
   kind: 'meter';
@@ -272,6 +275,26 @@ interface ScalarVariableItem {
 }
 
 type DisplayVariableItem = MeterVariableItem | ScalarVariableItem;
+
+/**
+ * What the readings panel shows for `validation_retry`: the line sum is unknown until the total
+ * check runs, and it equals the declared total once that check passes (also for older saved runs).
+ */
+function resolveValidationReadings(
+  variables: Record<string, unknown>,
+  trace: readonly { event: string }[]
+): Record<string, unknown> {
+  if (!('computedLineSumUsd' in variables)) return variables;
+  if (variables.semanticValid === true) {
+    return typeof variables.declaredTotalUsd === 'number'
+      ? { ...variables, computedLineSumUsd: variables.declaredTotalUsd }
+      : variables;
+  }
+  if (trace.some((entry) => entry.event === 'inject_semantic_mismatch')) return variables;
+  return Object.fromEntries(
+    Object.entries(variables).filter(([key]) => key !== 'computedLineSumUsd')
+  );
+}
 
 function buildDisplayVariables(variables: Record<string, unknown>): DisplayVariableItem[] {
   const consumed = new Set<string>(['summaryBefore', 'summaryAfter']);
@@ -857,8 +880,15 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
   };
 
   const displayVariables = useMemo(
-    () => (machine?.variables ? buildDisplayVariables(machine.variables) : []),
-    [machine?.variables]
+    () =>
+      machine?.variables
+        ? buildDisplayVariables(
+            archetype === 'validation_retry'
+              ? resolveValidationReadings(machine.variables, machine.trace)
+              : machine.variables
+          )
+        : [],
+    [archetype, machine?.variables, machine?.trace]
   );
 
   const summaryBefore =
@@ -1251,7 +1281,10 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
               >
                 {presentTraceOutcomes.map((outcomeKey) => {
                   const meta = getOutcomeMeta(outcomeKey);
-                  const gloss = TRACE_OUTCOME_GLOSS[outcomeKey];
+                  const gloss =
+                    outcomeKey === 'over_budget' && archetype === 'agentic_loop'
+                      ? MAX_TOKENS_GLOSS
+                      : TRACE_OUTCOME_GLOSS[outcomeKey];
                   return (
                     <span key={outcomeKey} className="inline-flex items-center gap-1.5">
                       <span

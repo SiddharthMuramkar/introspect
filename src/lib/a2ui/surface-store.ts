@@ -21,6 +21,7 @@ import { CCAF_CATALOG_ID } from './ccaf-catalog-shared';
 import {
   assertZeroSecretsSerialized,
   redactSecretsDeep,
+  stripUnrevealedScenarioOutcomes,
 } from './redaction';
 import { extractSurfaceState, validateA2uiMessages } from './server-compiler';
 
@@ -183,14 +184,28 @@ export function toPublicProductionSurfaceDto(
     'session_id' in row ? mapInternalRow(row) : row;
 
   const allowGradedFeedbackSlice = internal.widgetKind === 'concept_check';
-  const safeSnapshot = redactSecretsDeep(internal.publicSnapshot, {
+  let safeSnapshot = redactSecretsDeep(internal.publicSnapshot, {
     allowGradedFeedbackSlice,
   });
-  const safeState = redactSecretsDeep(internal.state, {
+  let safeState = redactSecretsDeep(internal.state, {
     allowGradedFeedbackSlice,
   });
 
   const cs = safeSnapshot.createSurface as Record<string, unknown> | undefined;
+  if (internal.widgetKind === 'scenario_walkthrough') {
+    safeState = stripUnrevealedScenarioOutcomes(safeState);
+    if (cs?.dataModel && typeof cs.dataModel === 'object' && !Array.isArray(cs.dataModel)) {
+      const dataModel = Object.fromEntries(
+        Object.entries(cs.dataModel).map(([key, slice]) => [
+          key,
+          slice && typeof slice === 'object' && !Array.isArray(slice)
+            ? stripUnrevealedScenarioOutcomes(slice as Record<string, unknown>)
+            : slice,
+        ])
+      );
+      safeSnapshot = { ...safeSnapshot, createSurface: { ...cs, dataModel } };
+    }
+  }
   const catalogId =
     typeof cs?.catalogId === 'string' ? cs.catalogId : CCAF_CATALOG_ID;
 

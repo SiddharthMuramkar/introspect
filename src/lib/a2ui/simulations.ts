@@ -1353,15 +1353,37 @@ export function isSimulationArchetype(value: unknown): value is SimulationArchet
   );
 }
 
+const DEFAULT_TOTAL_GAP_USD = 500;
+
+/**
+ * The declared total and the faulty line sum the total check catches. Equal amounts would make the
+ * mismatch path report a $0 difference, so they fall back to a real gap.
+ */
+function resolveMismatchedTotals(
+  variables?: Record<string, unknown> | null
+): { declared: number; computed: number } | null {
+  const declared = Number(variables?.declaredTotalUsd);
+  const computed = Number(variables?.computedLineSumUsd);
+  if (!Number.isFinite(declared) || !Number.isFinite(computed) || declared <= 0 || computed <= 0) {
+    return null;
+  }
+  if (Math.round(declared) !== Math.round(computed)) return { declared, computed };
+  return {
+    declared,
+    computed:
+      declared > DEFAULT_TOTAL_GAP_USD
+        ? declared - DEFAULT_TOTAL_GAP_USD
+        : declared + DEFAULT_TOTAL_GAP_USD,
+  };
+}
+
 function formatValidationText(
   text: string,
   variables?: Record<string, unknown> | null
 ): string {
-  const declared = Number(variables?.declaredTotalUsd);
-  const computed = Number(variables?.computedLineSumUsd);
-  if (!Number.isFinite(declared) || !Number.isFinite(computed) || declared <= 0 || computed <= 0) {
-    return text;
-  }
+  const totals = resolveMismatchedTotals(variables);
+  if (!totals) return text;
+  const { declared, computed } = totals;
   const declaredFmt = `$${Math.round(declared).toLocaleString('en-US')}`;
   const computedFmt = `$${Math.round(computed).toLocaleString('en-US')}`;
   const diffFmt = `$${Math.round(Math.abs(declared - computed)).toLocaleString('en-US')}`;
@@ -1642,6 +1664,16 @@ export function executeDeclarativeSimulationStep(params: {
     archetype === 'validation_retry'
       ? { ...(params.initialVariables ?? {}), ...nextVariables }
       : null;
+  if (mergedValidationVars) {
+    // `mergedValidationVars` keeps the caught mismatch for the step text; the saved readings follow
+    // the result, so a passed total check never shows two different totals.
+    const totals = resolveMismatchedTotals(mergedValidationVars);
+    if (totals && chosenTransition.event === 'inject_semantic_mismatch') {
+      nextVariables.computedLineSumUsd = totals.computed;
+    } else if (totals && nextVariables.semanticValid === true) {
+      nextVariables.computedLineSumUsd = totals.declared;
+    }
+  }
 
   const formatStepText = (text: string) =>
     scenario

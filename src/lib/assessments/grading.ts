@@ -1,5 +1,9 @@
 import type { Pool, PoolClient } from 'pg';
-import type { DbQueryable } from '@/lib/content/projections';
+import {
+  isPoolInstance,
+  registerImmutableReleaseCacheClearer,
+  type DbQueryable,
+} from '@/lib/content/projections';
 import {
   formatAssessmentName,
   formatLearnerTitle,
@@ -34,6 +38,7 @@ import type {
   DisplayLetter,
   ResultsItemDTO,
   ResultsOptionDTO,
+  ResultsTeachingStepDTO,
   ResultsVerifiedSourceRefDTO,
   TaskStatementBreakdownRowDTO,
   TopicBreakdownRowDTO,
@@ -49,14 +54,9 @@ const releaseTeachingCatalogPoolCache = new WeakMap<
   Map<string, ReadonlyMap<string, LessonTeachingCatalogEntry>>
 >();
 
-function isPgPool(db: DbQueryable): db is Pool {
-  return (
-    typeof db === 'object' &&
-    db !== null &&
-    'totalCount' in db &&
-    typeof (db as Pool).connect === 'function'
-  );
-}
+registerImmutableReleaseCacheClearer((pool) => {
+  releaseTeachingCatalogPoolCache.delete(pool);
+});
 
 /**
  * Loads the immutable lesson teaching-step catalog for a published `content_release_id`.
@@ -67,7 +67,7 @@ async function loadReleaseLessonTeachingCatalog(
   db: DbQueryable,
   releaseId: string
 ): Promise<ReadonlyMap<string, LessonTeachingCatalogEntry>> {
-  const poolHandle = isPgPool(db) ? db : null;
+  const poolHandle = isPoolInstance(db) ? db : null;
   if (poolHandle) {
     const cached = releaseTeachingCatalogPoolCache.get(poolHandle)?.get(releaseId);
     if (cached) return cached;
@@ -118,6 +118,32 @@ async function loadReleaseLessonTeachingCatalog(
   }
 
   return catalog;
+}
+
+/**
+ * Returns a function that turns an item's stored `teaching_steps_json` into step links. It checks
+ * every Lesson and step against both the attempt's own release and `targetReleaseId` (the live
+ * one), so an older attempt never links to a step that is gone. Loads nothing when no item has any.
+ * Only call it for submitted or expired attempts.
+ */
+export async function loadTeachingStepResolver(
+  db: DbQueryable,
+  params: {
+    pinnedReleaseId: string;
+    targetReleaseId: string | null | undefined;
+    rawRefs: readonly unknown[];
+  }
+): Promise<(rawRefs: unknown) => ResultsTeachingStepDTO[]> {
+  if (!params.rawRefs.some((raw) => extractRawTeachingStepRefs(raw).length > 0)) return () => [];
+
+  const targetReleaseId = params.targetReleaseId ?? params.pinnedReleaseId;
+  const [targetCatalog, pinnedCatalog] = await Promise.all([
+    loadReleaseLessonTeachingCatalog(db, targetReleaseId),
+    targetReleaseId === params.pinnedReleaseId
+      ? null
+      : loadReleaseLessonTeachingCatalog(db, params.pinnedReleaseId),
+  ]);
+  return (raw) => resolveTeachingStepRefsFromCatalog(raw, targetCatalog, pinnedCatalog);
 }
 
 export type GradingIntegrityErrorCode = 'MISSING_PINNED_ITEMS' | 'OPTION_KEY_MISMATCH';
@@ -1442,37 +1468,12 @@ export async function getAttemptResultsForLearner(
     };
   }
 
-  // Resolve authored `teaching_steps_json` strictly for finalized (submitted/expired) attempts.
-  // Raw refs are loaded in `queryOutcomeItems` (gated by `a.status IN ('submitted', 'expired')`);
-  // lesson beat catalogs are only fetched when at least one item carries teaching_steps_json
-  // and are memoized per (Pool, releaseId) so warm Results & Debrief reads incur zero extra
-  // `lessons` queries. Verifies each referenced Lesson & beat exists in the active release
-  // (falling back to the pinned release when no active release exists) so older attempts never
-  // emit broken links.
-  const hasAnyTeachingStepRefs = itemsRes.rows.some(
-    (row) => extractRawTeachingStepRefs(row.raw_teaching_steps_json).length > 0
-  );
-  let targetCatalog: ReadonlyMap<string, LessonTeachingCatalogEntry> | null = null;
-  let verifyPinnedCatalog: ReadonlyMap<string, LessonTeachingCatalogEntry> | null = null;
-
-  if (hasAnyTeachingStepRefs) {
-    const activeReleaseId =
-      itemsRes.rows[0]?.target_release_id ?? attempt.pinned_content_release_id;
-    if (activeReleaseId !== attempt.pinned_content_release_id) {
-      const [pinnedCat, activeCat] = await Promise.all([
-        loadReleaseLessonTeachingCatalog(db, attempt.pinned_content_release_id),
-        loadReleaseLessonTeachingCatalog(db, activeReleaseId),
-      ]);
-      targetCatalog = activeCat;
-      verifyPinnedCatalog = pinnedCat;
-    } else {
-      targetCatalog = await loadReleaseLessonTeachingCatalog(
-        db,
-        attempt.pinned_content_release_id
-      );
-      verifyPinnedCatalog = null;
-    }
-  }
+  // Only finalized attempts get here, and `queryOutcomeItems` checks the status again.
+  const resolveTeachingSteps = await loadTeachingStepResolver(db, {
+    pinnedReleaseId: attempt.pinned_content_release_id,
+    targetReleaseId: itemsRes.rows[0]?.target_release_id,
+    rawRefs: itemsRes.rows.map((row) => row.raw_teaching_steps_json),
+  });
 
   const items: ResultsItemDTO[] = itemsRes.rows.map((row) => {
     const rawSources = Array.isArray(row.pinned_grading_source_refs_json)
@@ -1482,14 +1483,6 @@ export async function getAttemptResultsForLearner(
     const verifiedSources = rawSources.filter(
       (s) => s && typeof s.url === 'string' && isAllowedOfficialUrl(s.url)
     );
-
-    const teachingSteps = targetCatalog
-      ? resolveTeachingStepRefsFromCatalog(
-          row.raw_teaching_steps_json,
-          targetCatalog,
-          verifyPinnedCatalog
-        )
-      : [];
 
     return {
       itemPosition: Number(row.item_position),
@@ -1510,7 +1503,7 @@ export async function getAttemptResultsForLearner(
       options: Array.isArray(row.pinned_options_json) ? row.pinned_options_json : [],
       explanationSummary: row.pinned_explanation_summary,
       sourceRefs: verifiedSources,
-      teachingSteps,
+      teachingSteps: resolveTeachingSteps(row.raw_teaching_steps_json),
     };
   });
 

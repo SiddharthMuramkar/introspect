@@ -28,11 +28,13 @@ import {
 } from '@a2ui/web_core/v1_0';
 import { getCcafReactCatalog, WidgetCallbacksContext } from '@/components/a2ui/ccaf-catalog-react';
 import { DebriefSummaryView } from '@/components/a2ui/widgets/DebriefSummary';
+import { FocusedItemStepLinks } from '@/components/debrief/FocusedItemStepLinks';
 import { MockExamResultsView } from '@/components/results/MockExamResultsView';
 import { TopicTestResultsView } from '@/components/results/TopicTestResultsView';
 import { compileDebriefSummarySurface } from '@/lib/a2ui/server-compiler';
 import {
   buildItemTeachingStepPlan,
+  buildLessonReturnTo,
   buildLessonTeachingCatalogEntry,
   buildTeachingStepHref,
   deduplicateMissedTeachingSteps,
@@ -47,11 +49,20 @@ import type {
   ResultsItemDTO,
   ResultsTeachingStepDTO,
 } from '@/lib/assessments/types';
-import { assertNoSecretFields, SecretLeakageError } from '@/lib/content/projections';
+import {
+  assertNoSecretFields,
+  clearImmutableReleaseCachesForTests,
+  SecretLeakageError,
+} from '@/lib/content/projections';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
-import { closeDbPools, dbQuery } from '@/lib/db/pool';
+import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
-import { buildDebriefSummaryDTO, startOrResumeDebriefSession } from '@/lib/debrief/service';
+import {
+  buildDebriefSummaryDTO,
+  reprojectDebriefSummarySurface,
+  startOrResumeDebriefSession,
+} from '@/lib/debrief/service';
+import type { PersistedSurfaceDTO } from '@/lib/contracts';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
 import {
   TEST_SESSION_COOKIE_NAME,
@@ -400,6 +411,15 @@ describe('Issue #110 — Teaching-step helpers, deduplication, deep-link parsing
     expect(resolveDeepLinkBeatIndex(beats, { beatId: 'missing_beat', stepNumber: 99 })).toBeNull();
   });
 
+  it('keeps both ?beat= and its ?step= fallback in the address used after sign-in', () => {
+    expect(
+      buildLessonReturnTo('topic-1-3-lesson-3', { initialBeatId: 'beat_x', initialStepNumber: 2 })
+    ).toBe('/lessons/topic-1-3-lesson-3?beat=beat_x&step=2');
+    expect(buildLessonReturnTo('l1', { initialBeatId: null, initialStepNumber: null })).toBe(
+      '/lessons/l1'
+    );
+  });
+
   it('blocks teaching_steps keys inside assertNoSecretFields for pre-submit/public DTOs', () => {
     expect(() =>
       assertNoSecretFields({ items: [{ teachingSteps: [{ lessonId: 'l', beatId: 'b' }] }] }, 'test')
@@ -613,6 +633,43 @@ describe('Issue #110 — Results & Debrief UI rendering (Topic Test, Mock Exam, 
     expect(html).toContain('/lessons/topic-1-3-lesson-3?beat=beat_3_pre_tool_denial');
     expect(html).toContain('Questions 1, 2');
     expect(html).toContain('Question 3');
+
+    // Reopened after a release that removed step3: no stale link stays in the saved chips
+    const fresh = buildDebriefSummaryDTO(
+      makeAttemptResults({
+        accuracyPct: 33.3,
+        items: [
+          makeResultsItem(0, { teachingSteps: [step1] }),
+          makeResultsItem(1, { teachingSteps: [step1] }),
+          makeResultsItem(2, { isUnanswered: true, teachingSteps: [] }),
+        ],
+      }),
+      []
+    );
+    const saved = {
+      surfaceId: compiled.surfaceId,
+      widgetKind: 'debrief_summary',
+      state: compiled.state,
+      createSurfaceMessage: compiled.createSurfaceMessage,
+    } as unknown as PersistedSurfaceDTO;
+    expect(JSON.stringify(saved)).toContain('beat_3_pre_tool_denial');
+    const reopened = reprojectDebriefSummarySurface(saved, fresh);
+    expect(JSON.stringify(reopened)).not.toContain('beat_3_pre_tool_denial');
+    const chips = (reopened.state as { itemChips: Array<Record<string, unknown>> }).itemChips;
+    expect(chips).toHaveLength(3);
+    expect(chips[0].teachingSteps).toEqual([step1]);
+    expect(chips[2]).toMatchObject({ questionNumber: 3, isUnanswered: true });
+  });
+
+  it('links the focused Debrief question to its step only when it was missed', () => {
+    const render = (isCorrect: boolean) =>
+      renderToStaticMarkup(
+        React.createElement(FocusedItemStepLinks, {
+          item: { isCorrect, teachingSteps: [makeStep()] },
+        })
+      );
+    expect(render(false)).toContain('href="/lessons/topic-1-3-lesson-3?beat=beat_1_identity_gate"');
+    expect(render(true)).toBe('');
   });
 });
 
@@ -925,5 +982,21 @@ describe('Issue #110 — Server/DB end-to-end verification (zero leak in active 
     expect(upgradedItem01.teachingSteps?.[0]?.beatId).toBe('beat_1_identity_gate');
     // Removed beat is omitted -> zero broken links!
     expect(upgradedItem03.teachingSteps).toEqual([]);
+
+    // Clearing the release caches also clears the step catalog
+    await dbQuery(
+      `UPDATE lessons SET blueprint_json = jsonb_set(blueprint_json, '{teaching_beats}', '[]'::jsonb)
+        WHERE content_release_id = $1 AND lesson_id = 'topic-1-3-lesson-3'`,
+      [RELEASE_V2]
+    );
+    clearImmutableReleaseCachesForTests(await getDbPool());
+    const recheckRes = await attemptResultsGet(
+      new Request(`${APP_ORIGIN}/api/attempts/${attemptId}/results`, {
+        headers: { Cookie: cookieHeader(token) },
+      }),
+      { params: Promise.resolve({ attemptId }) }
+    );
+    const recheck = (await recheckRes.json()) as AttemptResultsDTO;
+    expect(recheck.items.flatMap((i) => i.teachingSteps ?? [])).toEqual([]);
   });
 });

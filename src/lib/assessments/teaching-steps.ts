@@ -321,6 +321,19 @@ export function parseLessonDeepLinkSearchParams(
   return { initialBeatId, initialStepNumber };
 }
 
+/** The Lesson address to return to after sign-in, with the linked step kept. */
+export function buildLessonReturnTo(
+  lessonId: string,
+  link: { initialBeatId: string | null; initialStepNumber: number | null }
+): string {
+  const params = new URLSearchParams();
+  if (link.initialBeatId) params.set('beat', link.initialBeatId);
+  // `step` is also the fallback for a `beat` that no longer exists, so keep both
+  if (link.initialStepNumber !== null) params.set('step', String(link.initialStepNumber));
+  const query = params.toString();
+  return `/lessons/${encodeURIComponent(lessonId)}${query ? `?${query}` : ''}`;
+}
+
 /**
  * Resolves a `?beat=` or `?step=` deep-link target against a lesson's loaded beats.
  * `?beat=<beatId>` takes precedence over `?step=<1..N>` when both are present.
