@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l1_quiz_2
 lesson_id: topic-5-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Clarifying Multiple Matches Before Acting"
+title: "Quiz 2: Moving a Swim Lesson"
 check_id: chk_d5_t2_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_resolving_ambiguity
@@ -21,25 +21,26 @@ tutor_notes: >
   Reinforce listing matched records and asking one targeted clarifying question before running a
   state-changing tool, rather than guessing or prematurely escalating to human support.
 prompt_markdown: >-
-  A customer writes, "Please cancel my order," and your lookup finds two open orders placed this
-  week: Order 401 ($45) and Order 402 ($890). What should the agent do next?
+  A parent messages a swim school's assistant: "Please move Leo's lesson to Saturday." Its
+  read-only lookup finds that Leo has two weekly lessons: a beginner group on Tuesday at 4:00
+  and a private session on Thursday at 5:30. What should the assistant do next?
 options:
   - option_id: opt_wvzmdpsj
-    label: "Cancel the most recent order automatically to save the customer an extra reply"
+    label: "Move the Thursday private session, since one-to-one lessons are easier to fit into a full Saturday timetable"
   - option_id: opt_a7st7h3b
-    label: "Transfer the chat straight to a human manager without asking which order they meant"
-  - option_id: opt_h9fm3mdq
-    label: "List Order 401 ($45) and Order 402 ($890) and ask which specific order to cancel"
+    label: "Pass the message to the front desk, so a staff member can look at the bookings and call the parent back"
   - option_id: opt_9akqmm72
-    label: "Cancel both orders right away so neither package ships before the customer replies"
+    label: "Move the Tuesday beginner group, since it comes first in the week and can be moved back if that was wrong"
+  - option_id: opt_h9fm3mdq
+    label: "Name the Tuesday group and the Thursday private session, then ask which one to move before changing either"
 server_only:
   correct_option_ids:
     - opt_h9fm3mdq
   per_option_rationales:
-    opt_wvzmdpsj: "Guessing among multiple matching records risks canceling the wrong order before confirming."
-    opt_a7st7h3b: "A human manager would still have to ask the same question, adding unnecessary delay for a simple clarification."
-    opt_h9fm3mdq: "Presenting the concrete matched orders and asking one targeted clarifying question resolves ambiguity safely before changing data."
-    opt_9akqmm72: "Canceling both orders destroys an order the customer still wanted."
+    opt_wvzmdpsj: "Being easier to schedule doesn't make it the lesson the parent meant. A wrong guess could give up a private slot the family wanted to keep."
+    opt_a7st7h3b: "The front desk would have to ask the parent the same question. That adds a wait for something the assistant can clear up in one message."
+    opt_9akqmm72: "Being able to undo a change doesn't make the guess right. Leo's group place could go to another child before anyone notices."
+    opt_h9fm3mdq: "Both lessons fit the request, so the assistant shows the two real choices and asks one short question. Nothing changes until the parent answers."
   explanation_summary: >
     When a user request matches multiple records, list the concrete options and ask one targeted
     clarifying question before invoking any tool that changes state.

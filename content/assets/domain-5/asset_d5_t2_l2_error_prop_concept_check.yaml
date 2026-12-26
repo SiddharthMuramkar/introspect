@@ -1,7 +1,7 @@
 asset_id: asset_d5_t2_l2_error_prop_concept_check
 lesson_id: topic-5-2-lesson-2
 widget_kind: concept_check
-title: "Quick check: Subagent Failure Envelopes & Coverage Gaps"
+title: "Quick check: Handling a Failed Mandatory Check"
 check_id: chk_d5_t2_l2_error_prop
 check_kind: single_choice
 task_statement_ids:
@@ -14,47 +14,45 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check verifying how coordinators handle one failing specialist
-  subagent without either masking the outage or discarding valid peer findings.
+  Ungraded comprehension check verifying how coordinators inspect typed status envelopes in
+  code, skip retries on permanent errors such as HTTP 401 with a revoked key, preserve valid peer findings, block false
+  all-clear sign-offs, and disclose coverage gaps transparently.
 prompt_markdown: >
-  A coordinator launches four parallel due-diligence subagents covering patents, litigation,
-  financials, and export-sanctions screening. Three return verified outputs, while the
-  sanctions subagent hits a permanent HTTP 403 permission rejection from the screening service.
-  How should the subagent and coordinator handle this failure?
+  A toy maker's coordinator runs five required subagents before approving a wooden train set
+  for sale: Paint, Small Parts, Labels, Packaging, and Magnets. The first four return
+  `status: "ok"` with passing results. Magnets gets an HTTP 401 error because the test lab
+  revoked its access key. How should the subagent and coordinator respond?
 options:
-  - option_id: opt_fpgx5396
-    label: "Return a typed non-retryable error envelope from the sanctions subagent, preserve the three verified outputs, and flag sanctions screening as incomplete"
-    detail: "Keeps completed peer work while surfacing the exact failed coverage area."
   - option_id: opt_8cmn5xmg
-    label: "Have the sanctions subagent return an empty list of sanctions matches with ok status so the report finishes smoothly"
-    detail: "Treats the blocked lookup as zero discovered sanctions issues."
+    label: "Record Magnets as finding no problems, approve the train set on schedule, and attach the 401 warning for the lab team"
   - option_id: opt_k5nbjv5f
-    label: "Abort the entire pipeline immediately and discard the completed patent, litigation, and financial analyses"
-    detail: "Enforces all-or-nothing execution with zero partial-result retention."
+    label: "Hold the approval and the four finished reports until the lab issues a new key, then rerun the five checks together"
+  - option_id: opt_fpgx5396
+    label: "Mark Magnets as a permanent error, publish the four results, and hold the approval with magnets listed as unchecked"
   - option_id: opt_yfm59kfn
-    label: "Loop indefinitely retrying the HTTP 403 request inside the sanctions subagent until access succeeds"
-    detail: "Applies unbounded retries to a permanent authorization rejection."
+    label: "Hold the approval, publish the four results, and retry the magnet query every few minutes until the lab accepts the key"
 server_only:
   correct_option_ids:
     - opt_fpgx5396
   per_option_rationales:
-    opt_fpgx5396: >
-      Propagating a structured non-retryable error prevents misrepresenting an access failure
-      as a clean bill of health while allowing the coordinator to retain the three completed
-      investigations and disclose the unverified sanctions gap transparently.
     opt_8cmn5xmg: >
-      Swallowing the 403 error into an empty matches list falsely certifies that sanctions
-      screening found zero issues when no screening actually ran.
+      "No problems found" is only true if the check ran. Recording the refused request that way
+      approves the toy with its magnets never tested, and a note does not undo the approval.
     opt_k5nbjv5f: >
-      Throwing away three finished specialist analyses wastes latency and work when partial
-      verified coverage paired with explicit gap reporting is far more useful.
+      Holding the approval is right, but the paint, small-parts, label and packaging results
+      are finished and verified. Keeping them back, then running them again, wastes good work
+      while the key is sorted out.
+    opt_fpgx5396: >
+      An error envelope with `isRetryable: false` tells the coordinator not to repeat the
+      request. Its code sees that a required check failed, so it holds the approval, keeps the
+      four finished reports, and names magnets as the gap.
     opt_yfm59kfn: >
-      HTTP 403 indicates a permanent permissions error that retries cannot resolve; infinite
-      retries stall the coordinator indefinitely.
+      A revoked key stays revoked, so the same request keeps failing until someone replaces it.
+      Retrying adds delay and hides the fact that a person has to step in.
   explanation_summary: >
-    Subagents must distinguish permanent errors from retryable outages and empty results,
-    returning structured failure envelopes so coordinators preserve partial successes and
-    disclose coverage gaps transparently.
+    When a required check fails for good, return an error envelope with `isRetryable: false`.
+    The coordinator checks each status in code, holds the all-clear, keeps the verified
+    results, and reports the missing check as a coverage gap.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/multi-agent-research-system"
