@@ -20,13 +20,15 @@ source_refs:
     ref_value: "platform/prompt-caching-overview"
     scope_constraint: conceptual_only
 tutor_notes: >
-  Guide the learner through both the happy path (prompt-only compaction keeping the static
-  prefix identical and preserving exact IDs/amounts) and the two fault branches (mutating
-  the leading prefix and producing a vague prose summary that drops exact numeric values).
+  Guide the learner to compare Before compaction and After compaction text across both the
+  clean path (prompt-only compaction with structured case facts keeping the static prefix
+  identical) and the failure branches (rewriting the system prefix, short free-form prose
+  summary dropping ord_9042 / cust_4821 / $640 / $500, and overwriting saved history).
 scenario_summary: >
   A long-running account investigation accumulates 28,000 tokens of raw tool outputs and
-  crosses its 32,768-token prompt budget. Step through compaction to keep durable history
-  intact, maintain conceptual prefix stability, and preserve exact order IDs and policy amounts.
+  crosses its 32,768-token prompt ceiling. Step through compaction to compare the summary
+  before and after, keep durable history intact, preserve prefix stability, and retain exact
+  order IDs and policy amounts.
 initial_state:
   currentState: healthy_window
   promptTokens: 6400
