@@ -124,6 +124,8 @@ const FORBIDDEN_PUBLIC_KEY_NAMES = new Set([
   'serveronly',
   'server_secrets',
   'serversecrets',
+  'validation_rules',
+  'validationrules',
 ]);
 
 /**

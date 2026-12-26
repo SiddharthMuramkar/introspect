@@ -348,8 +348,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
             const isMissedCorrect = isCorrectOpt && !wasPicked;
             const isWrongPick = Boolean(grading && wasPicked && !isCorrectOpt);
             const isUnselectedDistractor = Boolean(grading && !isCorrectOpt && !wasPicked);
-            const letterBadge =
-              opt.id.length <= 2 ? opt.id.toUpperCase() : String.fromCharCode(65 + idx);
+            const letterBadge = String.fromCharCode(65 + idx);
             // SECURITY INVARIANT: Never expose opt.detail or any rationale before grading exists.
             const optionRationale = grading ? grading.perOptionRationales?.[opt.id] : undefined;
 
@@ -376,6 +375,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                 key={opt.id}
                 className={`choice min-w-0 transition-colors ${isUnselectedDistractor ? 'opacity-80' : ''}`}
                 data-testid={`concept-check-option-${opt.id}`}
+                data-display-letter={letterBadge}
                 data-result={resultAttr}
               >
                 <input
@@ -397,6 +397,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                 </span>
                 <span className="min-w-0 flex-1 text-ui break-words">
                   <span className="block text-ink">
+                    <span className="sr-only">Option {letterBadge}: </span>
                     <InlineText text={opt.label} />
                   </span>
                   {isRightPicked && (

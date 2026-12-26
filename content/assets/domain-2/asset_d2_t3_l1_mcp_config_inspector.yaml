@@ -97,7 +97,70 @@ tabs:
           }
         }
       }
-validation_rules: []
+validation_rules:
+  - id: team_server_kept
+    type: value_present
+    file_id: project_mcp_json
+    beat_ids:
+      - beat_2_env_var_expansion
+      - beat_3_transport_declarations
+    path: mcpServers.issue-tracker.command
+    message: "Keep the shared issue-tracker server entry in the project MCP configuration."
+  - id: team_server_secret_from_env
+    type: value_present
+    file_id: project_mcp_json
+    beat_ids:
+      - beat_2_env_var_expansion
+      - beat_3_transport_declarations
+    path: mcpServers.issue-tracker.env.TRACKER_API_TOKEN
+    pattern: '^\$\{[A-Z0-9_]+\}$'
+    message: "Read the issue-tracker credential from an environment variable instead of embedding a literal token or deleting it."
+  - id: project_no_hardcoded_secrets
+    type: value_absent
+    file_id: project_mcp_json
+    beat_ids:
+      - beat_2_env_var_expansion
+      - beat_3_transport_declarations
+    no_hardcoded_secrets: true
+    message: "Remove all hardcoded credentials from the project MCP configuration."
+  - id: remote_server_transport_type
+    type: value_present
+    file_id: project_mcp_json
+    beat_ids:
+      - beat_3_transport_declarations
+    path: mcpServers.service-catalog.type
+    one_of:
+      - http
+      - streamable-http
+      - sse
+      - ws
+    message: "Declare an explicit remote transport type on the service-catalog server."
+  - id: remote_server_url_present
+    type: value_present
+    file_id: project_mcp_json
+    beat_ids:
+      - beat_3_transport_declarations
+    path: mcpServers.service-catalog.url
+    pattern: '^(?:https?://|wss?://|\$\{[A-Z0-9_]+)'
+    message: "Configure a remote endpoint URL for the service-catalog server."
+  - id: user_server_secret_from_env
+    type: value_present
+    file_id: user_claude_mcp
+    beat_ids:
+      - beat_2_env_var_expansion
+      - beat_3_transport_declarations
+    path: mcpServers.personal-scratchpad.env.NOTES_API_KEY
+    pattern: '^\$\{[A-Z0-9_]+\}$'
+    message: "Read the personal-scratchpad API key from an environment variable instead of embedding a literal secret."
+  - id: user_server_transport_kept
+    type: value_present
+    file_id: user_claude_mcp
+    beat_ids:
+      - beat_3_transport_declarations
+    any_of_paths:
+      - mcpServers.personal-scratchpad.command
+      - mcpServers.personal-scratchpad.url
+    message: "Keep the personal-scratchpad server configured with one valid transport."
 reference_solution:
   project_mcp_json: |
     {

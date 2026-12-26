@@ -111,6 +111,13 @@ _Avoid_: Progress, score, readiness
 
 Internal engineering labels and shorthand never appear in learner-facing text:
 
-- `$0`, `tokens` (as a cost or billing unit), `deterministic`, `probabilistic`, `orthogonal`, `brittle`, `DAG`, `TS 1.1`, software/widget version numbers (e.g. `v1.0.0`), `"synced"` — _Learner label_: (never shown)
+- `$0`, `tokens` (as a cost or billing unit), `TS 1.1`, software/widget version numbers (e.g. `v1.0.0`), `"synced"` — _Learner label_: (never shown)
+
+### Exam words in Lessons
+
+Technical terms that appear on the exam (`deterministic`, `probabilistic`, `orthogonal`, `brittle`, `DAG`) never appear bare in learner-facing interface copy or Lesson text.
+
+- **Allowed once per Lesson with a plain explanation:** A **Lesson** may introduce an exam word at most once, strictly next to a plain-English explanation—for example: `"enforced in code, every time (the exam says *deterministic*)"`.
+- **Disallowed:** Using an exam word alone without a plain explanation, using the same exam word more than once in a **Lesson**, or using it anywhere in UI chrome outside Lesson prose.
 
 > **Exam blueprint identifier exception:** The official exam blueprint code `(CCAR-F v1.2)` is distinct from software and widget version numbers and may appear at most once on the Landing page and at most once on the **About the exam** page.

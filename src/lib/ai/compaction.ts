@@ -363,6 +363,7 @@ ${widgetAssetsOutline}
 - Answer the learner's question first, in plain words.
 - Hard limit: stay within 120 words (aim for 60–100 words, 3–5 short sentences) unless the learner asks for more detail or a longer example. Skip filler openings, extra headings, and long lists.
 - Point directly at what is on the learner's screen—the current step's text and the open widget state provided in the live lesson context—so your answer helps them act right away.
+- When the learner refers to an option or choice by letter (for example "why not B?"), use the on-screen letter order in \`onScreenOptions\` or \`onScreenChoices\` from the open widget state.
 - Ask at most one question back (keep it short, or skip it when a direct answer finishes the point).
 - Explain new technical terms plainly the first time they come up. Avoid internal engineering labels or IDs unless the learner asks about an exact API name or flag.
 - If you must call search_docs for a detail not already in the loaded sources, write one brief sentence first saying what you are checking so the learner sees a response immediately.
@@ -395,6 +396,159 @@ ${sec17Lines}
 
 ## Preloaded Official CCA-F Sources (Immutable Prefix)
 ${sourcesBlock}`;
+}
+
+function indexToDisplayLetter(index: number): string {
+  return String.fromCharCode(65 + index);
+}
+
+function buildPromptSurfaceSummary(projection: SurfaceProjection): Record<string, unknown> {
+  const raw =
+    projection.summary && typeof projection.summary === 'object' && !Array.isArray(projection.summary)
+      ? projection.summary
+      : {};
+
+  if (projection.widgetKind === 'concept_check') {
+    const rawOptions = Array.isArray(raw.options) ? raw.options : [];
+    const onScreenOptions: Array<{ letter: string; id: string; label: string }> = [];
+    const letterByOptionId = new Map<string, string>();
+    for (let i = 0; i < rawOptions.length; i++) {
+      const opt = rawOptions[i];
+      if (!opt || typeof opt !== 'object' || Array.isArray(opt)) continue;
+      const o = opt as Record<string, unknown>;
+      if (typeof o.id !== 'string' || typeof o.label !== 'string') continue;
+      const letter = indexToDisplayLetter(onScreenOptions.length);
+      onScreenOptions.push({ letter, id: o.id, label: o.label });
+      letterByOptionId.set(o.id, letter);
+    }
+
+    const selectedIds: string[] = Array.isArray(raw.selectedOptionIds)
+      ? raw.selectedOptionIds.filter((id): id is string => typeof id === 'string')
+      : typeof raw.selectedOptionId === 'string' && raw.selectedOptionId
+        ? [raw.selectedOptionId]
+        : [];
+    const selectedLetters = selectedIds
+      .map((id) => letterByOptionId.get(id))
+      .filter((letter): letter is string => Boolean(letter));
+
+    const out: Record<string, unknown> = {};
+    if (onScreenOptions.length > 0) {
+      out.onScreenOptions = onScreenOptions;
+    }
+    if (selectedLetters.length > 0) {
+      out.selectedLetters = selectedLetters;
+    }
+
+    const grading =
+      raw.grading && typeof raw.grading === 'object' && !Array.isArray(raw.grading)
+        ? (raw.grading as Record<string, unknown>)
+        : null;
+    if (grading && typeof grading.isCorrect === 'boolean') {
+      const correctIds = Array.isArray(grading.correctOptionIds)
+        ? grading.correctOptionIds.filter((id): id is string => typeof id === 'string')
+        : typeof grading.correctOptionId === 'string' && grading.correctOptionId
+          ? [grading.correctOptionId]
+          : [];
+      const correctLetters = correctIds
+        .map((id) => letterByOptionId.get(id))
+        .filter((letter): letter is string => Boolean(letter));
+      if (correctLetters.length > 0) {
+        out.correctLetters = correctLetters;
+      }
+    }
+
+    for (const [k, v] of Object.entries(raw)) {
+      if (k === 'options' && onScreenOptions.length > 0) continue;
+      out[k] = v;
+    }
+    return out;
+  }
+
+  if (projection.widgetKind === 'scenario_walkthrough') {
+    const currentStage =
+      raw.currentStage && typeof raw.currentStage === 'object' && !Array.isArray(raw.currentStage)
+        ? (raw.currentStage as Record<string, unknown>)
+        : null;
+    const legacyStages = Array.isArray(raw.stages) ? raw.stages : [];
+    const currentStageId = typeof raw.currentStageId === 'string' ? raw.currentStageId : '';
+    const activeStage =
+      currentStage ??
+      (legacyStages.find(
+        (s) =>
+          s &&
+          typeof s === 'object' &&
+          !Array.isArray(s) &&
+          ((s as Record<string, unknown>).stageId === currentStageId ||
+            (s as Record<string, unknown>).stage_id === currentStageId)
+      ) as Record<string, unknown> | undefined) ??
+      (legacyStages[0] && typeof legacyStages[0] === 'object' && !Array.isArray(legacyStages[0])
+        ? (legacyStages[0] as Record<string, unknown>)
+        : null);
+
+    const rawChoices = Array.isArray(activeStage?.choices) ? activeStage.choices : [];
+    const onScreenChoices: Array<{ letter: string; choiceId: string; label: string }> = [];
+    const letterByChoiceId = new Map<string, string>();
+    for (let i = 0; i < rawChoices.length; i++) {
+      const choice = rawChoices[i];
+      if (!choice || typeof choice !== 'object' || Array.isArray(choice)) continue;
+      const c = choice as Record<string, unknown>;
+      const choiceId =
+        typeof c.choiceId === 'string'
+          ? c.choiceId
+          : typeof c.choice_id === 'string'
+            ? c.choice_id
+            : '';
+      const label = typeof c.label === 'string' ? c.label : '';
+      if (!choiceId || !label) continue;
+      const letter = indexToDisplayLetter(onScreenChoices.length);
+      onScreenChoices.push({ letter, choiceId, label });
+      letterByChoiceId.set(choiceId, letter);
+    }
+
+    const selectedChoiceId =
+      typeof raw.selectedChoiceId === 'string' ? raw.selectedChoiceId : null;
+    const selectedLetter = selectedChoiceId ? letterByChoiceId.get(selectedChoiceId) : undefined;
+
+    const out: Record<string, unknown> = {};
+    if (onScreenChoices.length > 0) {
+      out.onScreenChoices = onScreenChoices;
+    }
+    if (selectedLetter) {
+      out.selectedLetter = selectedLetter;
+    }
+    for (const [k, v] of Object.entries(raw)) {
+      if (k === 'stages') continue;
+      if (k === 'currentStage' && activeStage) {
+        out.currentStage = {
+          ...(typeof activeStage.stageId === 'string' ? { stageId: activeStage.stageId } : {}),
+          ...(typeof activeStage.title === 'string' ? { title: activeStage.title } : {}),
+          ...(typeof activeStage.prompt === 'string' ? { prompt: activeStage.prompt } : {}),
+          ...(typeof activeStage.contextNote === 'string'
+            ? { contextNote: activeStage.contextNote }
+            : {}),
+        };
+        continue;
+      }
+      out[k] = v;
+    }
+    return out;
+  }
+
+  return raw;
+}
+
+function formatSurfaceProjectionLine(projection: SurfaceProjection, maxChars: number): string {
+  const safeId = sanitizeSurfaceIdForPrompt(projection.surfaceId);
+  const enrichedSummary = buildPromptSurfaceSummary(projection);
+  const limit =
+    projection.widgetKind === 'concept_check' || projection.widgetKind === 'scenario_walkthrough'
+      ? Math.max(maxChars, 1600)
+      : maxChars;
+  const safeSummary = escapeClosingTag(
+    JSON.stringify(enrichedSummary).slice(0, limit),
+    'widget_state'
+  );
+  return `- <widget_state surface_id="${safeId}" widget_kind="${projection.widgetKind}" rev="${projection.revision}">${safeSummary}</widget_state>`;
 }
 
 function buildDynamicContextTail(params: {
@@ -436,15 +590,15 @@ function buildDynamicContextTail(params: {
 
   if (params.surfaceProjections && params.surfaceProjections.length > 0) {
     lines.push('surface_projections:');
-    for (const p of params.surfaceProjections.slice(0, 6)) {
-      const safeId = sanitizeSurfaceIdForPrompt(p.surfaceId);
-      const safeSummary = escapeClosingTag(
-        JSON.stringify(p.summary).slice(0, 1200),
-        'widget_state'
-      );
-      lines.push(
-        `- <widget_state surface_id="${safeId}" widget_kind="${p.widgetKind}" rev="${p.revision}">${safeSummary}</widget_state>`
-      );
+    const orderedForView =
+      lessonView === 'quiz'
+        ? [...params.surfaceProjections].sort(
+            (a, b) =>
+              Number(b.widgetKind === 'concept_check') - Number(a.widgetKind === 'concept_check')
+          )
+        : params.surfaceProjections;
+    for (const p of orderedForView.slice(0, 12)) {
+      lines.push(formatSurfaceProjectionLine(p, 1200));
     }
   }
 
@@ -1012,14 +1166,7 @@ function buildDebriefDynamicContextTail(params: {
   if (params.surfaceProjections && params.surfaceProjections.length > 0) {
     lines.push('surface_projections:');
     for (const p of params.surfaceProjections.slice(0, 6)) {
-      const safeId = sanitizeSurfaceIdForPrompt(p.surfaceId);
-      const safeSummary = escapeClosingTag(
-        JSON.stringify(p.summary).slice(0, 400),
-        'widget_state'
-      );
-      lines.push(
-        `- <widget_state surface_id="${safeId}" widget_kind="${p.widgetKind}" rev="${p.revision}">${safeSummary}</widget_state>`
-      );
+      lines.push(formatSurfaceProjectionLine(p, 400));
     }
   }
 

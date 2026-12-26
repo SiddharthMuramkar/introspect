@@ -46,6 +46,17 @@ function extractSurfaceGrading(
   return null;
 }
 
+function extractSurfaceOptionSignature(surface: PersistedSurfaceDTO | undefined): string {
+  if (!surface || surface.widgetKind !== 'concept_check') return '';
+  const state = isRecord(surface.state) ? surface.state : null;
+  const options = Array.isArray(state?.options) ? state.options : [];
+  return options
+    .filter(isRecord)
+    .map((opt) => (typeof opt.id === 'string' ? opt.id : ''))
+    .filter(Boolean)
+    .join(',');
+}
+
 function extractSurfacePrompt(surface: PersistedSurfaceDTO | undefined): string {
   if (!surface) return '';
   const cs = isRecord(surface.createSurfaceMessage.createSurface)
@@ -350,7 +361,7 @@ export function LessonQuizPanel({
 
       {currentSurface ? (
         <div
-          key={`${currentSurface.surfaceId}:${retakeEpoch}`}
+          key={`${currentSurface.surfaceId}:${retakeEpoch}:${extractSurfaceOptionSignature(currentSurface)}`}
           data-testid={`quiz-surface-${currentSurface.surfaceId}`}
           data-surface-id={currentSurface.surfaceId}
           className="min-w-0"

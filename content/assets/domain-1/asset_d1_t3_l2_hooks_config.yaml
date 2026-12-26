@@ -81,7 +81,49 @@ tabs:
           ]
         }
       }
-validation_rules: []
+validation_rules:
+  - id: pretooluse_credit_cap_matcher
+    type: hook_exists
+    file_id: hooks_config
+    beat_ids:
+      - beat_1_hook_events_and_matchers
+    event: PreToolUse
+    matcher_must_match:
+      - mcp__billing__issue_account_credit
+    matcher_must_reject:
+      - mcp__billing__lookup_customer
+      - Read
+    require_command: true
+    disallow_echo_only: false
+    message: "Register a PreToolUse hook narrowly scoped to the account-credit tool so unrelated tools are left alone."
+  - id: pretooluse_credit_cap_enforced
+    type: hook_exists
+    file_id: hooks_config
+    beat_ids:
+      - beat_2_pretooluse_deny_and_reason
+      - beat_4_hook_config_audit
+    event: PreToolUse
+    matcher_must_match:
+      - mcp__billing__issue_account_credit
+    matcher_must_reject:
+      - mcp__billing__lookup_customer
+      - Read
+    require_command: true
+    disallow_echo_only: true
+    message: "Configure a PreToolUse command hook scoped to the account-credit tool using an enforcement command instead of a logging-only command."
+  - id: posttooluse_ledger_normalization
+    type: hook_exists
+    file_id: hooks_config
+    beat_ids:
+      - beat_4_hook_config_audit
+    event: PostToolUse
+    matcher_must_match:
+      - mcp__billing__fetch_ledger_entry
+    matcher_must_reject:
+      - mcp__billing__issue_account_credit
+      - Read
+    require_command: true
+    message: "Configure a PostToolUse command hook scoped to the ledger-entry tool with a non-empty normalization command."
 reference_solution:
   hooks_config: |
     {

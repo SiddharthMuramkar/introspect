@@ -163,6 +163,7 @@ export function compileAuthoredWidgetAsset(params: {
         summary: tab.summary,
       })),
       referenceFiles: asset.reference_solution,
+      validationRules: asset.validation_rules,
       citations: citationIndices,
     });
     return {

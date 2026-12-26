@@ -24,6 +24,7 @@ const NORMALIZED_SECRET_KEYS = new Set([
   'itemkeys',
   'gradingsourcerefs',
   'gradingsourcerefsjson',
+  'validationrules',
 ]);
 
 /**
@@ -41,6 +42,7 @@ const ALWAYS_FORBIDDEN_NORMALIZED_KEYS = new Set([
   'itemkeys',
   'gradingsourcerefs',
   'gradingsourcerefsjson',
+  'validationrules',
 ]);
 
 const CONCEPT_CHECK_TOOL_NAMES = new Set([
@@ -50,17 +52,24 @@ const CONCEPT_CHECK_TOOL_NAMES = new Set([
 
 /** Choice fields the server reveals only after the Learner commits to a choice. */
 const HIDDEN_SCENARIO_CHOICE_KEYS = new Set([
+  'summary',
   'consequence',
   'consequenceMarkdown',
+  'consequence_markdown',
   'tradeoffNote',
+  'tradeoff_note',
   'riskLevel',
+  'risk_level',
   'nextStageId',
+  'next_stage_id',
 ]);
 
 const HIDDEN_CONFIG_REFERENCE_KEYS = new Set([
   'referenceFiles',
   'referenceContent',
   'referenceSolution',
+  'validationRules',
+  'validation_rules',
 ]);
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -162,6 +171,7 @@ const SECRET_FIELD_KEY_WORDS: ReadonlyArray<readonly string[]> = [
   ['item', 'keys'],
   ['grading', 'source', 'refs'],
   ['grading', 'source', 'refs', 'json'],
+  ['validation', 'rules'],
 ];
 
 const SECRET_FIELD_KEY_SOURCE = SECRET_FIELD_KEY_WORDS.map((words) => words.join('[_-]?')).join('|');

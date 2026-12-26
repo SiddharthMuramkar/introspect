@@ -22,6 +22,9 @@ import {
   type FingerprintCandidateItem,
   type SampleQuestionFingerprint,
 } from './fingerprints';
+import { evaluateLessonExamWords, type ExamWordTextSlice } from './exam-words';
+import type { QaGateMode } from './gate-config';
+import { evaluateReleaseGuessingChecks } from './guessing-check';
 import { runWidgetAssetQaDryRun } from './rpc-dry-run';
 import { scanSection17Exclusions, type Section17ScanInput } from './section17-scanner';
 import type {
@@ -62,6 +65,11 @@ export interface ValidateContentReleaseOptions {
    * private graded banks, approvals, or sample fingerprints. Forbidden with `releaseMode`.
    */
   publicOnly?: boolean;
+  /**
+   * Optional per-set gate overrides (`'warning' | 'blocker'`) for blind guessing checks.
+   * Defaults to `GUESSING_CHECK_MODE` from `./gate-config`.
+   */
+  guessingGateOverrides?: Readonly<Record<string, QaGateMode>>;
 }
 
 async function fileExists(p: string): Promise<boolean> {
@@ -148,6 +156,7 @@ export function runDraftPrQaOnLoadedRelease(
     nearDuplicateThreshold?: number;
     releaseMode?: boolean;
     publicOnly?: boolean;
+    guessingGateOverrides?: Readonly<Record<string, QaGateMode>>;
   }
 ): DraftPrQaReport {
   const blockers: QaFinding[] = [];
@@ -411,6 +420,49 @@ export function runDraftPrQaOnLoadedRelease(
           });
         }
       }
+    }
+
+    // 1c. Lesson exam-word rule (#104): exam words allowed at most once per Lesson,
+    // strictly next to a plain-English explanation.
+    const learnerSlices: ExamWordTextSlice[] = [];
+    if (lesson.learner_title) {
+      learnerSlices.push({ field: 'learner_title', text: lesson.learner_title });
+    }
+    for (let i = 0; i < lesson.teaching_beats.length; i++) {
+      const beat = lesson.teaching_beats[i];
+      if (!beat.learner) continue;
+      const prefix = `teaching_beats[${beat.beat_id}].learner`;
+      learnerSlices.push(
+        { field: `${prefix}.title`, text: beat.learner.title },
+        { field: `${prefix}.explain`, text: beat.learner.explain },
+        { field: `${prefix}.try_it`, text: beat.learner.try_it },
+        { field: `${prefix}.opener`, text: beat.learner.opener }
+      );
+      if (Array.isArray(beat.learner.starters)) {
+        for (let s = 0; s < beat.learner.starters.length; s++) {
+          learnerSlices.push({
+            field: `${prefix}.starters[${s}]`,
+            text: beat.learner.starters[s],
+          });
+        }
+      }
+    }
+    const examWordEval = evaluateLessonExamWords(learnerSlices);
+    for (const v of examWordEval.violations) {
+      blockers.push({
+        code: 'LESSON_EXAM_WORD_VIOLATION',
+        severity: 'blocker',
+        category: 'exam_words',
+        targetType: 'lesson',
+        targetId: lesson.lesson_id,
+        message: `Lesson "${lesson.lesson_id}": ${v.message}`,
+        detail: {
+          word: v.word,
+          reason: v.reason,
+          count: v.count,
+          field: v.field,
+        },
+      });
     }
   }
 
@@ -1043,6 +1095,17 @@ export function runDraftPrQaOnLoadedRelease(
     }
   }
 
+  // ============================================================================
+  // 6. Blind Guessing Checks (Topic Tests, Mock Exams, Lesson Sets & Bank Totals)
+  // ============================================================================
+  const guessingResult = evaluateReleaseGuessingChecks(loaded, {
+    releaseMode: options?.releaseMode,
+    gateModeOverrides: options?.guessingGateOverrides,
+    includeLocalItemDetails: Boolean(options?.privateDir),
+  });
+  blockers.push(...guessingResult.blockers);
+  warnings.push(...guessingResult.warnings);
+
   const topicTestItemsCount = loaded.topicTests.reduce(
     (sum, tt) => sum + tt.items.filter((i) => i.status === 'active').length,
     0
@@ -1105,6 +1168,7 @@ export function runDraftPrQaOnLoadedRelease(
       nearDuplicates: dupScan.nearDuplicates,
       section17BoundaryFlags,
     },
+    guessingCheck: guessingResult.report,
   };
 }
 
@@ -1382,5 +1446,6 @@ export async function validateContentRelease(
     nearDuplicateThreshold: options.nearDuplicateThreshold,
     releaseMode: options.releaseMode,
     publicOnly: options.publicOnly,
+    guessingGateOverrides: options.guessingGateOverrides,
   });
 }
