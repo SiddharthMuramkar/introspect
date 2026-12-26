@@ -44,6 +44,7 @@ export const EDITORIAL_MOCK_DIFFICULTY_TOLERANCE = 0.08 as const; // +/- 8 perce
 const NEGATIVE_STEM_UPPERCASE_RE = /\b(?:NOT|EXCEPT|LEAST|FALSE)\b/;
 const NEGATIVE_STEM_PHRASE_RE =
   /\b(?:which\b[^?.!]*\b(?:not|except|least|false)|all of the following[^?.!]*except|least likely|least effective|least appropriate|is false|are false)\b/i;
+const SIMULATION_LAB_STALE_NEXT_RE = /\bclick\s+["'“”‘`]?next\b(?!\s+step\b)/i;
 
 export interface ValidateContentReleaseOptions {
   publicDir: string;
@@ -317,6 +318,29 @@ export function runDraftPrQaOnLoadedRelease(
             });
           }
           seenStepConceptCheckIds.add(aid);
+        }
+      }
+
+      const referencesSimulationLab = (beat.asset_ids ?? []).some(
+        (aid) => assetById.get(aid)?.widget_kind === 'simulation_lab'
+      );
+      if (referencesSimulationLab && learner) {
+        const simCopyFields: Array<['learner.try_it' | 'learner.opener', unknown]> = [
+          ['learner.try_it', learner.try_it],
+          ['learner.opener', learner.opener],
+        ];
+        for (const [field, text] of simCopyFields) {
+          if (typeof text === 'string' && SIMULATION_LAB_STALE_NEXT_RE.test(text)) {
+            blockers.push({
+              code: 'SIMULATION_LAB_STALE_NEXT_COPY',
+              severity: 'blocker',
+              category: 'structural_integrity',
+              targetType: 'lesson',
+              targetId: lesson.lesson_id,
+              message: `Lesson "${lesson.lesson_id}" teaching beat "${beat.beat_id}" (${field}) tells learners to "click Next" on a simulation_lab Interactive Widget; use the on-screen control label (e.g., "click Run event") instead`,
+              detail: { beatId: beat.beat_id, field },
+            });
+          }
         }
       }
     }
