@@ -34,7 +34,7 @@ server_only:
     - opt_k2w6p9n4
   per_option_rationales:
     opt_t5m8r3v7: "Approving a known-incomplete plan often forces a second rewrite of shared types once the omitted caller breaks."
-    opt_k2w6p9n4: "Updating the draft plan while still read-only in Plan Mode takes seconds with zero file rollbacks and ensures backward compatibility before code changes."
+    opt_k2w6p9n4: "Updating the draft plan while still in Plan Mode takes seconds with zero file rollbacks and ensures backward compatibility before code changes."
     opt_x8c4j2b5: "Deleting tests hides a real breaking change instead of preserving compatibility."
     opt_d7f3h6q9: "Editing the same codebase in parallel with an incomplete plan risks conflicting changes and broken contracts."
   explanation_summary: >

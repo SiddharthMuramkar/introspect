@@ -17,15 +17,16 @@ source_refs:
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
-  Multi-select check (2 correct answers). Confirm the learner recognizes BOTH that the
-  coordinator needs the subagent-spawning tool ('Task' / 'Agent') in allowedTools AND that
-  subagents have isolated context windows requiring explicit context passing.
+  Multi-select check (2 correct answers). Confirm the learner recognizes BOTH that under
+  Exam Guide v1.2 the coordinator lists the subagent-spawning tool ('Task' / 'Agent') in
+  allowedTools (noting live SDK allowedTools only auto-approves tools) AND that subagents
+  have isolated context windows requiring explicit context passing.
 prompt_markdown: >
   Select the **two** accurate statements about configuring and invoking subagents with
-  `AgentDefinition` in the Claude Agent SDK.
+  `AgentDefinition` under the CCAR-F exam guide and Claude Agent SDK.
 options:
   - option_id: opt_wcctcntg
-    label: "The coordinator must include the subagent-spawning tool ('Task' / 'Agent') in its allowedTools to invoke declared subagents"
+    label: "Per the CCAR-F exam guide, the coordinator includes the subagent-spawning tool ('Task' / 'Agent') in its allowedTools to invoke declared subagents"
     detail: "Dispatch flows through the built-in tool ('Task' in the exam guide / 'Agent' in current SDK releases)."
   - option_id: opt_y3wcvf95
     label: "Subagents start with isolated context and need explicit curated inputs in the invocation prompt"
@@ -42,9 +43,11 @@ server_only:
     - opt_y3wcvf95
   per_option_rationales:
     opt_wcctcntg: >
-      Correct: the coordinator invokes AgentDefinition subagents via the subagent-spawning tool
-      ('Task' in the exam guide / 'Agent' in current SDK releases), so it must be enabled in the
-      coordinator's allowedTools configuration.
+      Correct: per the CCAR-F exam guide, the coordinator lists the subagent-spawning tool
+      ('Task' in the exam guide / 'Agent' in current SDK releases) in its allowedTools to
+      dispatch AgentDefinition subagents. In live Agent SDK releases, allowedTools only
+      auto-approves listed tools rather than enabling availability—Agent runs without
+      prompting unless restricted via tools or disallowedTools.
     opt_y3wcvf95: >
       Correct: each subagent executes in an isolated context window without implicit access to
       the coordinator's history, so required facts and constraints must be passed explicitly.
@@ -55,10 +58,12 @@ server_only:
       Incorrect: leaf subagents typically omit the subagent-spawning tool ('Task' / 'Agent') to
       prevent uncontrolled recursive spawning and preserve hub-and-spoke governance.
   explanation_summary: >
-    In the Claude Agent SDK, the coordinator enables the subagent-spawning tool ('Task' in the
-    exam guide / 'Agent' in current SDK releases) in allowedTools to spawn AgentDefinition
-    subagents, and each subagent runs with an isolated context window requiring explicit input
-    context rather than implicit parent or sibling history.
+    Per the CCAR-F exam guide, the coordinator lists the subagent-spawning tool ('Task' in the
+    exam guide / 'Agent' in current SDK releases) in allowedTools to dispatch AgentDefinition
+    subagents (in live SDK releases, allowedTools only auto-approves tools and Agent runs
+    without prompting unless removed via tools or disallowedTools), and each subagent runs
+    with an isolated context window requiring explicit input context rather than implicit
+    parent or sibling history.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

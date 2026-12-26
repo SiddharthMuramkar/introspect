@@ -1,11 +1,11 @@
 syllabus_scope: full
 course_id: ccar-f-v1.2
 title: "Claude Certified Architect – Foundations (CCAR-F v1.2)"
-exam_code: CCA-F
+exam_code: CCAR-F
 exam_guide_version: "1.2"
 summary: >
   Full official syllabus for Anthropic's Claude Certified Architect – Foundations
-  (CCA-F / CCAR-F v1.2) certification covering all 5 weighted Exam Domains
+  (CCAR-F v1.2) certification covering all 5 weighted Exam Domains
   (27% / 18% / 20% / 20% / 15%), 19 Topics, 30 Task Statements (including v1.2
   additions 3.1, 3.6, and 5.1), and explicit §17 out-of-scope guardrails.
 
@@ -83,7 +83,7 @@ task_statements:
 
   - task_statement_id: "1.5"
     domain_id: d1
-    title: "Apply Claude Agent SDK hooks for deterministic tool interception and data normalization"
+    title: "Apply Agent SDK hooks for tool call interception and data normalization"
     description: >
       Configure PreToolUse and PostToolUse hooks to deterministically block policy
       violations, enforce runtime compliance boundaries, and normalize heterogeneous
@@ -121,7 +121,7 @@ task_statements:
   # Domain 2 — Tool Design & MCP Integration (18%)
   - task_statement_id: "2.1"
     domain_id: d2
-    title: "Design clear tool interfaces with effective descriptions"
+    title: "Design effective tool interfaces with clear descriptions and boundaries"
     description: >
       Write unambiguous tool names, boundary-clarifying descriptions, and strict JSON
       Schema parameter definitions so models select the intended tool reliably and avoid
@@ -178,9 +178,9 @@ task_statements:
   # Domain 3 — Claude Code Configuration & Workflows (20%)
   - task_statement_id: "3.1"
     domain_id: d3
-    title: "Configure CLAUDE.md hierarchy and enforced settings"
+    title: "Configure CLAUDE.md files with appropriate hierarchy, scoping, and modular organization"
     description: >
-      Organize user, project, and local CLAUDE.md files with @import modularity, and
+      Organize user, project, and directory-level CLAUDE.md files with @import modularity, and
       enforce mandatory team guardrails deterministically through settings.json
       allow/ask/deny permission precedence and command hooks (exit code 2).
     exam_guide_version: "1.2"
@@ -189,7 +189,7 @@ task_statements:
 
   - task_statement_id: "3.2"
     domain_id: d3
-    title: "Create and configure custom slash commands and Agent Skills"
+    title: "Create and configure custom slash commands and skills"
     description: >
       Author reusable project and personal slash commands and modular SKILL.md Agent
       Skills using YAML frontmatter, context: fork isolation, allowed-tools scoping,
@@ -200,7 +200,7 @@ task_statements:
 
   - task_statement_id: "3.3"
     domain_id: d3
-    title: "Apply path-specific rules for conditional context loading"
+    title: "Apply path-specific rules for conditional convention loading"
     description: >
       Define modular .claude/rules/ markdown files with YAML glob frontmatter so
       domain-specific standards load automatically only when editing matching paths.
@@ -222,7 +222,7 @@ task_statements:
 
   - task_statement_id: "3.5"
     domain_id: d3
-    title: "Apply iterative refinement techniques for effective collaboration"
+    title: "Apply iterative refinement techniques for progressive improvement"
     description: >
       Guide Claude Code efficiently through concrete input/output examples,
       test-driven iteration, the interview pattern before implementing in unfamiliar
@@ -259,7 +259,7 @@ task_statements:
 
   - task_statement_id: "4.2"
     domain_id: d4
-    title: "Apply few-shot prompting to improve output consistency and handle edge cases"
+    title: "Apply few-shot prompting to improve output consistency and quality"
     description: >
       Curate targeted, realistic few-shot examples demonstrating tricky boundary cases,
       abstention behavior, and exact formatting to stabilize model classification and
@@ -270,7 +270,7 @@ task_statements:
 
   - task_statement_id: "4.3"
     domain_id: d4
-    title: "Enforce structured output using JSON schemas and tool use"
+    title: "Enforce structured output using tool use and JSON schemas"
     description: >
       Constrain model responses to strict JSON Schemas and typed tool inputs, modeling
       nullable or unknown fields explicitly so the model reports missing data instead
@@ -292,7 +292,7 @@ task_statements:
 
   - task_statement_id: "4.5"
     domain_id: d4
-    title: "Design efficient batch processing strategies with the Message Batches API"
+    title: "Design efficient batch processing strategies"
     description: >
       Identify latency-tolerant workloads suited for asynchronous 24-hour Message
       Batches processing (50% cost savings, no multi-turn tool calling) versus
@@ -318,13 +318,13 @@ task_statements:
   # Domain 5 — Context Management & Reliability (15%)
   - task_statement_id: "5.1"
     domain_id: d5
-    title: "Manage context window budgets, tool overhead, and progressive disclosure"
+    title: "Manage conversation context to preserve critical information across long interactions"
     description: >
       Preserve critical information across long conversations by pinning transactional
       facts (IDs, amounts, dates, statuses) in a persistent case-facts block outside
       summarized history, trimming verbose tool outputs, managing sliding windows and
-      tool-definition overhead, ordering aggregated inputs against lost-in-the-middle
-      effects, and maintaining stable prompt prefixes.
+      tool-definition overhead, and ordering aggregated inputs against lost-in-the-middle
+      effects.
     exam_guide_version: "1.2"
     is_v1_2_addition: true
     display_order: 25
@@ -353,7 +353,7 @@ task_statements:
 
   - task_statement_id: "5.4"
     domain_id: d5
-    title: "Manage context preservation, compaction, and codebase exploration"
+    title: "Manage context effectively in large codebase exploration"
     description: >
       Manage context across large codebase explorations using scratchpad files for
       verified findings, subagent delegation to isolate verbose discovery, structured
@@ -378,7 +378,7 @@ task_statements:
 
   - task_statement_id: "5.6"
     domain_id: d5
-    title: "Preserve information provenance and handle conflicting sources in synthesis"
+    title: "Preserve information provenance and handle uncertainty in multi-source synthesis"
     description: >
       Maintain claim-level source attribution and temporal metadata across synthesis
       steps, and surface conflicting authoritative sources explicitly rather than
@@ -587,8 +587,7 @@ topics:
     learner_title: "Managing context"
     summary: >
       Manage conversation context budgets, pinned case-facts blocks, sliding windows,
-      tool-definition overhead, prefix-caching stability, /compact, and codebase
-      exploration scratchpads.
+      tool-definition overhead, /compact, and codebase exploration scratchpads.
     task_statement_ids:
       - "5.1"
       - "5.4"
@@ -656,15 +655,60 @@ out_of_scope_rules:
       - vector_index
 
   - rule_id: sec17_oauth_billing_cloud
-    title: "OAuth, Billing Math, Cloud Infra & MCP Hosting"
+    title: "Auth, Key Rotation, Billing/Quotas, Cloud Infra & MCP Hosting"
     section_ref: "CCAR-F v1.2 §17"
     description: >
-      Third-party cloud providers (Bedrock/Vertex/Foundry), OAuth server implementation,
-      Enterprise SSO/SAML/SCIM, rate-limit billing arithmetic, and production MCP server
-      hosting infrastructure are out of scope.
+      Claude API authentication, account management, API key rotation, OAuth and
+      authentication protocol details, third-party cloud provider configurations
+      (AWS/GCP/Azure, Bedrock/Vertex/Foundry), Enterprise SSO/SAML/SCIM, rate limiting,
+      quotas, API pricing and billing calculations, and deploying or hosting MCP servers
+      (infrastructure, networking, container orchestration) are out of scope.
     redirect_concept: "Deterministic SDK permission evaluation, settings precedence, and hook enforcement (Task Statements 1.4, 1.5, 3.1)"
     keywords:
       - oauth
       - rate_limit_math
       - vpc
       - mcp_hosting
+      - api_key_rotation
+      - account_management
+
+  - rule_id: sec17_prompt_caching_and_tokenization
+    title: "Prompt Caching Implementation & Tokenization Specifics"
+    section_ref: "CCAR-F v1.2 §17"
+    description: >
+      Prompt caching implementation details (beyond knowing it exists) and token
+      counting algorithms or tokenization specifics are out of scope.
+    redirect_concept: "Conversation context management, tool-output trimming, and sliding windows (Task Statement 5.1)"
+    keywords:
+      - cache_control
+      - ephemeral_cache
+      - count_tokens
+      - tiktoken
+      - bpe_tokenizer
+
+  - rule_id: sec17_model_internals_and_safety_training
+    title: "Model Internals, Weights & Safety Training Methodologies"
+    section_ref: "CCAR-F v1.2 §17"
+    description: >
+      Claude's internal architecture, training process, or model weights, as well as
+      Constitutional AI, RLHF, or safety training methodologies, are out of scope.
+    redirect_concept: "Prompt engineering criteria, structured outputs, and runtime reliability patterns (Domains 4 and 5)"
+    keywords:
+      - model_weights
+      - constitutional_ai
+      - rlhf
+      - transformer_weights
+
+  - rule_id: sec17_benchmarking_and_framework_details
+    title: "Model Benchmarking & Language/Framework Internals"
+    section_ref: "CCAR-F v1.2 §17"
+    description: >
+      Performance benchmarking or model comparison metrics, and detailed implementation
+      of specific programming languages or frameworks (beyond what is needed for tool
+      and schema configuration), are out of scope.
+    redirect_concept: "Tool interface design, JSON Schema contracts, and multi-pass verification (Domains 2 and 4)"
+    keywords:
+      - swe_bench
+      - mmlu
+      - model_benchmark
+      - framework_internals

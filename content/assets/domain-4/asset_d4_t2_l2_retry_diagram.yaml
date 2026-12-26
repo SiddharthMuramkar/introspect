@@ -21,11 +21,11 @@ nodes:
   - id: extractor_agent
     label: "Structured Extractor"
     role: agent
-    detail: "Generates JSON payload conforming to strict schema from source document."
+    detail: "Generates candidate JSON payload from source document using the target extraction schema (non-strict extraction, or strict mode checked for stop_reason and API-unenforced rules)."
   - id: schema_validator
     label: "Schema Validator"
     role: policy
-    detail: "Verifies JSON syntax, required keys, types, enums, and nullable contracts."
+    detail: "Checks stop_reason before parsing and verifies JSON syntax, required keys, types, enums, nullable contracts, and API-unenforced rules (such as string lengths) on non-strict or interrupted outputs."
   - id: semantic_checker
     label: "Semantic Invariant Gate"
     role: policy

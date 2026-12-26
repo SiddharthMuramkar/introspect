@@ -1,7 +1,7 @@
 asset_id: asset_d3_t3_l1_quiz_1
 lesson_id: topic-3-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Starting Read-Only in Plan Mode"
+title: "Quiz 1: Starting in Plan Mode"
 check_id: chk_d3_t3_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_plan_mode_readonly_boundary
@@ -33,13 +33,14 @@ server_only:
   correct_option_ids:
     - opt_w3k9m5c2
   per_option_rationales:
-    opt_w3k9m5c2: "`claude --permission-mode plan` (or `Shift+Tab` inside a session) keeps Claude read-only so it can inspect files and draft a plan without modifying code before you approve."
+    opt_w3k9m5c2: "`claude --permission-mode plan` (or `Shift+Tab` inside a session) puts Claude in Plan Mode so it inspects the codebase and drafts a plan while blocking edits through Claude's file tools until you approve (note that shell commands run during planning can still modify files)."
     opt_r7v4p8n6: "`--continue` resumes your last session rather than enabling Plan Mode, and Plan Mode does not edit files first."
     opt_j2t6x4b9: "Asking in normal edit mode is only prose advice—Claude can still jump ahead and mutate files."
     opt_f8q3h5d7: "Plan Mode allows read-only searching and reading so Claude can map callers before proposing a plan."
   explanation_summary: >
     Start Plan Mode with `claude --permission-mode plan` (or press `Shift+Tab` in a session) so
-    Claude inspects code read-only and proposes a plan before modifying any files.
+    Claude researches the codebase and proposes a plan while blocking file-tool edits until you
+    approve (shell commands run during planning can still modify files).
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/common-workflows"

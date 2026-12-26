@@ -11,7 +11,7 @@ learning_goal: >
   reasoning degrades, and structuring stable prompt prefixes for conceptual prefix-caching
   awareness.
 summary: >
-  Covers CCA-F v1.2 addition Task Statement 5.1: designing lean context windows that prevent
+  Covers CCAR-F v1.2 addition Task Statement 5.1: designing lean context windows that prevent
   tool-schema bloat, attention dilution across noisy payloads, and avoidable prefix-cache
   invalidations across multi-turn agent sessions.
 task_statement_ids:
