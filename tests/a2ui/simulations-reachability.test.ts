@@ -558,7 +558,7 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
     expect(cleanAfter).toContain('$500');
   });
 
-  it('enforces neutral event labels across ALL 5 archetypes (no spoiler words) and preserves every legacy event ID', () => {
+  it('enforces neutral labels, descriptions, badges and accessible names across ALL 5 archetypes (no spoiler words) and preserves every legacy event ID', () => {
     const spoilerPatterns: Array<{ name: string; re: RegExp }> = [
       { name: 'Inject fault', re: /\binject\s+fault\b/i },
       { name: 'Inject anti-pattern', re: /\binject\s+anti-?pattern\b/i },
@@ -583,12 +583,48 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
         for (const tr of spec.transitions) {
           allEventIdsByArchetype[archetype].add(tr.event);
           for (const pat of spoilerPatterns) {
-            expect(
-              pat.re.test(tr.label),
-              `${archetype}.${stateId} event "${tr.event}" label "${tr.label}" leaks outcome via "${pat.name}"`
-            ).toBe(false);
+            for (const text of [tr.label, tr.description]) {
+              expect(
+                pat.re.test(text),
+                `${archetype}.${stateId} event "${tr.event}" text "${text}" leaks outcome via "${pat.name}"`
+              ).toBe(false);
+            }
           }
         }
+      }
+
+      // On screen, in every state: each choice's accessible name is its label plus "Step" or
+      // "Branch", and a fault carries the badge of an ordinary step
+      for (const [stateId, machine] of discoverReachableMachines(archetype)) {
+        if (machine.isTerminal) continue;
+        const html = renderSimSurfaceHtml(
+          compileSimulationLabSurface({
+            surfaceId: `sim_neutral_${archetype}_${stateId}`,
+            archetype,
+            machine,
+          }).createSurfaceMessage
+        );
+        // The refund lab shows its rules form instead of choices
+        if (archetype === 'hook_lifecycle') {
+          expect(html).not.toContain('data-event-kind');
+          continue;
+        }
+        const textOf = (id: string) =>
+          html
+            .match(new RegExp(`<span id="${id}"[^>]*>([\\s\\S]*?)</span>(?=<span|</span>)`))![1]
+            .replace(/<[^>]+>/g, '')
+            .replace(/&quot;/g, '"')
+            .replace(/&gt;/g, '>')
+            .replace(/&#x27;/g, "'")
+            .replace(/&amp;/g, '&');
+        const names = [...html.matchAll(/aria-labelledby="([^" ]+-label) ([^" ]+-kind)"/g)].map(
+          ([, labelId, kindId]) => `${textOf(labelId)} ${textOf(kindId)}`
+        );
+        expect(names.sort(), `${archetype}.${stateId}`).toEqual(
+          machine.availableEvents
+            .map((ev) => `${ev.label} ${ev.kind === 'branch' ? 'Branch' : 'Step'}`)
+            .sort()
+        );
       }
     }
 

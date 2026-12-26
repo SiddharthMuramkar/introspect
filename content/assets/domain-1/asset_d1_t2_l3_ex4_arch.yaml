@@ -111,7 +111,7 @@ validation_rules:
     contains_any_pattern:
       - '\b(?:limits?|only|exclude|excluding|skip|avoid|never|do not|leave out|out of scope|read-only|without|nothing else)\b'
       - "\\bdon['\u2019]t\\b"
-    message: "The brief sets no limits, so the worker can't tell what to leave alone."
+    message: "The brief doesn't tell the worker what to leave alone."
   - id: brief_names_output_fields
     type: value_present
     file_id: worker_brief
