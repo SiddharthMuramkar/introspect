@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_budget_concept_check
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Spot the Bug: A Slow Lease-Review Request"
+title: "Spot the Bug: A Slow Translation Assistant"
 check_id: chk_d5_t1_l1_budget
 check_kind: spot_the_bug
 task_statement_ids:
@@ -17,64 +17,62 @@ source_refs:
     ref_value: "platform/prompt-caching-overview"
     scope_constraint: conceptual_only
 tutor_notes: >
-  Ungraded spot-the-bug comprehension check verifying conceptual prefix-caching stability under
-  Task Statement 5.1 (fixed tool order + static policy and handbook first; volatile clock, turn
-  number, and queue count moved to the tail) without touching low-level caching API syntax.
-prompt_markdown: >
-  A commercial lease review assistant runs multi-turn sessions over a stable 14-page clause
-  handbook with four scoped tools. Response speed stays slow on every turn because prefix reuse
-  keeps missing. Inspect the request builder below and choose the fix that restores prefix reuse
-  across turns.
+  Ungraded spot-the-bug check on prefix reuse under Task Statement 5.1. The text is the same
+  on every request, but the parts of the guide are joined in the order in which they finish
+  loading, so the prefix changes. No low-level caching syntax is needed.
+prompt_markdown: >-
+  A translation agency's assistant works from a house style guide in twelve parts. Prompt
+  caching is switched on, and the guide hasn't changed for months, but every turn is slow
+  because Claude reads the guide again. Inspect the request builder below and choose the
+  fix.
 code_language: typescript
 code_snippet: |
-  function buildLeaseRequest(turn: number, openCases: number, messages: Message[]) {
-    const orderedTools = sortByRecentUse(leaseTools);
-    const systemPrompt = [
-      `Clock: ${new Date().toISOString()} | Turn ${turn} | Open queue: ${openCases}`,
-      STATIC_LEASE_POLICY,
-      STATIC_CLAUSE_HANDBOOK,
-    ].join("\n\n");
+  async function buildRequest(messages: Message[]) {
+    const guide: string[] = [];
+    await Promise.all(
+      GUIDE_PARTS.map(async (name) => {
+        const text = await loadPart(name); // one file each
+        guide.push(text);
+      }),
+    );
 
     return {
       model: MODEL_ID,
-      tools: orderedTools,
-      system: systemPrompt,
+      tools: translationTools, // a fixed list
+      system: [HOUSE_RULES, ...guide].join("\n\n"),
       messages,
     };
   }
 options:
   - option_id: opt_fpprynym
-    label: "Keep leaseTools in a fixed order alongside static policy and handbook text at the front, and append live turn metadata at the end"
+    label: "Join the twelve parts in the order of `GUIDE_PARTS` on each request, and leave the tools, rules and messages where they are"
   - option_id: opt_xz3jnc6m
-    label: "Move STATIC_CLAUSE_HANDBOOK after the latest user message on each request, and keep the dynamic turn counter at the top of systemPrompt"
+    label: "Move `HOUSE_RULES` to the end of the system prompt, after the guide, and go on adding each part as soon as it has loaded"
   - option_id: opt_d3ytscwq
-    label: "Move the live clock, turn, and queue line to the end of messages, while still sorting leaseTools by recent frequency between turns"
+    label: "Move the twelve parts into the latest user message on each request, and go on adding each part as soon as it has loaded"
   - option_id: opt_zk2mkckv
-    label: "Keep leaseTools in a fixed order at the front of the request, and reset messages to a single fresh turn before calling the model"
+    label: "Leave the system prompt as it is, and start `messages` again with a single new turn each time before you call the model"
 server_only:
   correct_option_ids:
     - opt_fpprynym
   per_option_rationales:
-    opt_d3ytscwq: >
-      Moving the changing clock line to the end fixes systemPrompt, yet reordering tool
-      definitions between turns still alters the very start of the request and breaks prefix
-      reuse for everything that follows.
-    opt_xz3jnc6m: >
-      Leaving the changing turn counter on line 1 still breaks prefix reuse at the very first
-      line, and placing the large static handbook after changing user messages stops it from
-      being part of the stable leading prefix.
     opt_fpprynym: >
-      Keeping tool definitions in a fixed order followed by unchanging policy and handbook text
-      creates an identical leading prefix across turns, while moving the live clock, turn number,
-      and queue count to the end preserves turn awareness without breaking reuse.
+      The files finish loading in a different order each time, so the guide's text moves
+      around. A fixed order makes the start of each request the same, and Claude can reuse
+      the tools, the rules, the guide and the earlier turns.
+    opt_xz3jnc6m: >
+      The guide would still come in a different order, and now the changes start even
+      earlier. The rules after it can't be reused either.
+    opt_d3ytscwq: >
+      The tools and rules could be reused, but the guide would be new text at the end of
+      each request, so Claude would still read it again on every turn.
     opt_zk2mkckv: >
-      A chat that just grows at its end can still be reused, so resetting it gains nothing
-      and loses the earlier review. The live clock line is also still at the top of
-      systemPrompt, so the policy and handbook are read again on every call.
+      A chat that just grows at its end can be reused, so starting again gains nothing and
+      loses the earlier turns. The guide still changes order.
   explanation_summary: >
-    Prefix reuse covers the longest identical start of a prompt. Keep tool schemas in a fixed
-    order together with static rules and stable reference text at the front, and place volatile
-    per-turn metadata such as timestamps, turn counts, and queue sizes at the end.
+    Prefix reuse covers the longest identical start of a prompt, and order counts as much as
+    wording. Keep tools, rules and reference text in one fixed order at the front, and put
+    anything that changes on each turn at the end.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"

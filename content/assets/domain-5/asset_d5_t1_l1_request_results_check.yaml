@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_request_results_check
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Spot the Bug: The Lookups in a Clinic Request"
+title: "Spot the Bug: The Report in a Clinic Request"
 check_id: chk_d5_t1_l1_request_results
 check_kind: spot_the_bug
 task_statement_ids:
@@ -14,55 +14,66 @@ source_refs:
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
 tutor_notes: >
-  Repair 3 of 3 on the same clinic request file: shorten the visit lookup result to three
-  fields in code and put the fasting rule at the end, where it is not lost in the middle.
-prompt_markdown: >
-  The tools and system prompt are repaired, so look at the lookup and `messages`. To move a
-  visit, Claude needs its ID, room and time. After five lookups, it offers a blood test right
-  after lunch. What should you change?
+  Repair 3 of 3 on the same clinic request file. Two jobs belong in the tool's code: count
+  the missed visits, and pick the fields that the manager needs. One wrong option trims but
+  leaves the counting to Claude, one counts but still sends every full record, and one trims
+  away the phone numbers. The full records stay in the clinic's own storage.
+prompt_markdown: >-
+  The tools and system prompt are repaired, so look at the report. The clinic manager asks
+  how many visits were missed in May for each doctor, and which patients to phone. Claude's
+  totals change each time it answers, and for some patients it gives the emergency contact's
+  number. What should you change?
 code_language: typescript
 code_snippet: |
   // clinicRequest.ts
-  async function runVisitLookup(patientId: string) {
-    const visits = await getPatientVisits(patientId);
-    // 58 fields per visit: billing, audit IDs, device logs...
+  async function runVisitReport(month: string) {
+    // About 400 visits. Each has 45 fields, such as doctor, status,
+    // patient, phone, emergency contact, insurance and visit notes.
+    const visits = await getVisits(month);
     return JSON.stringify(visits);
   }
 
   const messages = [
-    turn1,          // "Please move my visits to next week."
-    turn2,          // "I can't eat for 12 hours before my blood test."
-    ...lookupTurns, // 5 results from runVisitLookup
-    latestTurn,     // "What times are free on Tuesday?"
+    ...earlierTurns,
+    {
+      role: "user",
+      content: [
+        { type: "text", text: await runVisitReport("May") },
+        { type: "text", text: "Missed visits by doctor? Who do we phone?" },
+      ],
+    },
   ];
 options:
   - option_id: opt_f3zhn8vc
-    label: "Switch to a model with a larger context window, and add a system rule to remember what patients said earlier"
+    label: "Cut each visit to its doctor, status, patient and phone in `runVisitReport`, and have Claude count the missed ones by doctor"
   - option_id: opt_y7btk5qd
-    label: "Return those three fields from `runVisitLookup`, and leave the fasting rule in turn two where the patient said it"
+    label: "Count the missed visits by doctor in `runVisitReport`, and return those totals along with the full record of each visit in May"
   - option_id: opt_g4mwx2pj
-    label: "Keep the full visit records in the chat for reference, and repeat the fasting rule at the end of `messages`"
+    label: "Count the missed visits by doctor in `runVisitReport`, and return those totals along with the doctor and date of each missed visit"
   - option_id: opt_k9cvr6hs
-    label: "Return those three fields from `runVisitLookup`, and repeat the fasting rule at the end of `messages`"
+    label: "Count the missed visits by doctor in `runVisitReport`, and return those totals along with the name and phone of each missed patient"
 server_only:
   correct_option_ids:
     - opt_k9cvr6hs
   per_option_rationales:
     opt_f3zhn8vc: >
-      More room doesn't restore focus. The raw records keep piling up around the fasting
-      rule, and recall still drops (context rot).
+      Trimming fixes the phone numbers, because the emergency contact is gone. Claude still
+      has to count its way through 400 visits, though, so the totals can go on changing.
     opt_y7btk5qd: >
-      Shorter results cut the noise, but the rule still sits in the middle of a growing
-      chat, where facts are easiest to miss.
+      The totals are now right. The 400 full records still fill the window with 45 fields
+      each (context rot), and the emergency contact's number is still there to be mixed up
+      with the patient's.
     opt_g4mwx2pj: >
-      The rule is now in a good place, but 58 fields per visit still pile up with each
-      lookup and stretch Claude's focus. The full records can stay in your own storage.
+      The totals are right and the result is short, but the manager can't phone anyone from
+      it. Trim to the fields that the question needs, and no further.
     opt_k9cvr6hs: >
-      Dropping 55 unneeded fields stops the clutter from building up, and a rule at the
-      end is hard to miss. The full records can stay in your own storage.
+      Code counts the same way every time, and the result holds just what the manager asked
+      for. There is no second number to mix up, and the full records stay in your own
+      storage.
   explanation_summary: >
-    Shorten tool results in code before they reach Claude, and put key facts first or last.
-    Noise causes context rot even in a large window, and facts in the middle get lost.
+    Before a tool result reaches Claude, use code to do any counting and to keep just the
+    fields that the question needs. Extra fields take up room and get mixed up with the ones
+    that matter. Cutting too far leaves the question unanswered.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/context-window"

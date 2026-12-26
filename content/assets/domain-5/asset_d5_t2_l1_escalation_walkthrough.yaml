@@ -1,8 +1,8 @@
 asset_id: asset_d5_t2_l1_escalation_walkthrough
 lesson_id: topic-5-2-lesson-1
 widget_kind: scenario_walkthrough
-title: "Walkthrough: A Checkout Incident"
-subtitle: "Make three calls as a release assistant handles a live checkout incident."
+title: "Walkthrough: An Operation on Friday"
+subtitle: "Make three calls for a vet clinic's assistant when an owner wants to cancel an operation."
 task_statement_ids:
   - "5.2"
 source_refs:
@@ -25,127 +25,120 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner through three progressive engineering decisions: disambiguating three
-  active checkout-api deployments before rolling back, gating a production drop_migration_table
-  call via canUseTool so a release lead inspects the inputs and waits to approve or deny, and
-  assembling a structured handoff packet for database reviewers who cannot see the live session.
+  Guide the learner through three decisions: asking for one more detail when no record
+  matches and a near match belongs to someone else; finding out why canUseTool was never
+  called (the tool is pre-approved in allowedTools) and fixing it so that the vet sees each
+  surgery cancellation; and sending the surgeon, who can't see the chat, a structured
+  handoff that includes what has already been done.
 stages:
   - stage_id: stage_ambiguous_target
-    title: "Decision 1: A Rollback Request"
+    title: "Decision 1: A Message From Dana"
     prompt_markdown: >
-      An engineer messages the release assistant: "Roll back the checkout service right away."
-      A read-only lookup finds three active deployments of `checkout-api`: `deploy-942`
-      (US-East test rollout, 10% live traffic, pushed 12 minutes ago), `deploy-939` (EU-West
-      production, 100% traffic, pushed 3 hours ago), and `deploy-931` (Staging QA, pushed
-      yesterday). What should the assistant do first?
-    context_note: "A rollback takes about two minutes and restarts that deployment's servers."
+      A pet owner writes to a vet clinic's assistant: "It's Dana. Please cancel Milo's
+      operation on Friday." A read-only lookup finds no patient called Milo. The closest
+      entry is Mylo, a cat booked for dental surgery on Friday, with the owner listed as D.
+      Okafor. What should the assistant do first?
+    context_note: "Three other animals are waiting for a place on Friday's list."
     choices:
       - choice_id: rollback_newest_canary
-        label: "Roll back deploy-942 now, since it is the newest push and affects ten percent test traffic"
+        label: "Cancel Mylo's surgery, since the day, the sound of the name and the owner's initial match the message"
         consequence_markdown: >
-          Guessing the newest or smallest deployment risks rolling back the wrong cluster when
-          the outage is actually in EU-West production (`deploy-939`). Even when a guess happens
-          to match, running an unconfirmed rollback violates safe ambiguity handling.
-        tradeoff_note: "Saving one question puts live traffic at risk."
+          Mylo belongs to another family. His surgery is gone, his place goes to an animal
+          on the waiting list, and Dana's dog is still booked. Three small likenesses are
+          not proof of whose booking it is.
+        tradeoff_note: "Saving one question costs the wrong animal its operation."
         risk_level: high
         next_stage_id: stage_can_use_tool_gate
       - choice_id: ask_targeted_clarification
-        label: "Show the three deployment IDs with their targets, and ask the engineer which one to roll back"
+        label: "Say that no Milo turned up, and ask Dana for the phone number or surname on the booking"
         consequence_markdown: >
-          The engineer confirms `deploy-942` (the US-East test rollout) in seconds,
-          and also asks the assistant to drop a blocking migration table in
-          production. Asking first kept EU-West production untouched and settled the
-          target in one turn.
-        tradeoff_note: "Costs one short reply while preventing accidental disruption to the wrong cluster."
+          Dana sends her number in seconds. It leads to `appt-318`, a hernia operation for
+          her dog, who is registered as Milord. Mylo keeps his place. Dana also asks to
+          cancel the dog's blood test on Thursday.
+        tradeoff_note: "Costs one short reply, and nobody else's booking is touched."
         risk_level: low
         next_stage_id: stage_can_use_tool_gate
       - choice_id: escalate_release_lead
-        label: "Page the on-call release lead right away, so a human can confirm which deployment should roll back"
+        label: "Pass the message to the practice manager, since no patient by that name is on Friday's list"
         consequence_markdown: >
-          The release lead still has to message the engineer to ask which deployment they meant,
-          adding unnecessary delay and pulling an on-call lead into a question the assistant
-          could resolve directly in one turn.
-        tradeoff_note: "Escalating simple user-resolvable ambiguity adds queue delay and noise."
+          The manager has to write back and ask Dana the same question. The assistant could
+          have settled it in one message, and Dana waits longer for an answer.
+        tradeoff_note: "Sending on a question that the user can answer adds delay and noise."
         risk_level: medium
         next_stage_id: stage_can_use_tool_gate
 
   - stage_id: stage_can_use_tool_gate
-    title: "Decision 2: A Production Table Removal"
+    title: "Decision 2: The Vet Saw Nothing"
     prompt_markdown: >
-      The engineer confirmed `deploy-942` for rollback and also asks the assistant to run
-      `drop_migration_table` on `legacy_orders_v1` in production to clear a lock. Release
-      policy allows automated test-rollout rollbacks, while removing a production database
-      table requires a release lead to inspect the exact inputs and approve before it runs.
-      How should your Agent SDK app govern `drop_migration_table`?
-    context_note: "A release lead is on call and usually answers within a few minutes."
+      Dana's booking is `appt-318`, a hernia operation. By clinic policy, the vet on duty
+      sees the details of each surgery cancellation and approves it before it runs. The
+      clinic's Agent SDK app has a `canUseTool` function that shows calls to the vet. In
+      yesterday's test, though, `cancel_surgery` ran at once and the vet saw nothing. The
+      tool is listed in `allowedTools`, and the prompt tells Claude to check with the vet.
+      What should the team change?
+    context_note: "The vet on duty usually answers within a few minutes."
     choices:
       - choice_id: prompt_only_warning
-        label: "Add a prompt rule telling Claude to print the `drop_migration_table` inputs, then wait for the lead's reply in chat"
+        label: "Make the prompt rule firmer, so that Claude waits for the vet's yes in the chat before it calls `cancel_surgery`"
         consequence_markdown: >
-          Under urgent incident pressure from an engineer, prompt reminders alone can still give
-          way and execute `drop_migration_table` before a release lead verifies backups. Prompts
-          guide behavior, but they do not enforce a hard runtime lock.
-        tradeoff_note: "Prompt instructions alone cannot replace a code-enforced approval gate."
+          Claude may follow the firmer rule most of the time. When an owner presses hard, it
+          can still call the tool, and nothing in the code stops it. A prompt guides Claude,
+          but it isn't a lock.
+        tradeoff_note: "Prompt instructions alone can't replace an approval step in code."
         risk_level: high
         next_stage_id: stage_handoff_packet
       - choice_id: preapprove_with_post_log
-        label: "Put `drop_migration_table` in `allowedTools` and keep `canUseTool` in place, so the lead is asked about each risky call"
+        label: "Keep `cancel_surgery` in `allowedTools`, and have `canUseTool` refuse the call until the vet has said yes"
         consequence_markdown: >
-          Tools listed in `allowedTools` are approved in advance, so `canUseTool` is
-          never called for them. The same goes for `bypassPermissions` and unattended
-          `dontAsk` runs. `drop_migration_table` runs right away, and the lead finds
-          out after the production table is gone.
-        tradeoff_note: "Approving a risky tool in advance skips canUseTool, and nothing sent afterward can undo a table removal."
+          Tools in `allowedTools` are approved in advance, so `canUseTool` is never called
+          for them, whatever it says inside. It isn't called in `bypassPermissions` or
+          `dontAsk` mode either. The surgery is canceled, and the vet finds out on Friday.
+        tradeoff_note: "Code in canUseTool can't help if the call never reaches it."
         risk_level: high
         next_stage_id: stage_handoff_packet
       - choice_id: intercept_can_use_tool
-        label: "Keep `drop_migration_table` out of `allowedTools`, so `canUseTool` shows the inputs to a lead first"
+        label: "Take `cancel_surgery` out of `allowedTools`, so that `canUseTool` shows each call to the vet before it runs"
         consequence_markdown: >
-          `canUseTool` pauses before `drop_migration_table` runs, displays `legacy_orders_v1`
-          and its arguments to the release lead, and waits. The lead rejects the call with a
-          clear reason noting the missing change-control ticket and backup check, so Claude
-          finishes the allowed `deploy-942` rollback and escalates the table drop instead of
-          retrying in circles. When an unconditional limit must hold even under `allowedTools`,
-          `bypassPermissions`, or headless `dontAsk`, enforce it in a `PreToolUse` hook.
-        tradeoff_note: "Code-enforced interactive gates pause risky calls before execution; add a PreToolUse hook for unconditional hard limits."
+          The next call pauses, and the vet sees `appt-318` with its details. She says no
+          and gives the reason: the operation is less than 48 hours away, so the surgeon has
+          to decide. Claude reads the reason and prepares a handover, with no second try. A
+          limit that must hold in every mode belongs in a `PreToolUse` hook.
+        tradeoff_note: "The call waits for a person, and a refusal with a reason tells Claude what to do next."
         risk_level: low
         next_stage_id: stage_handoff_packet
 
   - stage_id: stage_handoff_packet
-    title: "Decision 3: What the Database Team Receives"
+    title: "Decision 3: What the Surgeon Receives"
     prompt_markdown: >
-      The release lead denied `drop_migration_table` in `canUseTool` because production table
-      removals need a change-control ticket and verified backup, and the assistant finished
-      rolling back `deploy-942`. Now it must hand the remaining lock request to the database
-      engineering queue, whose reviewers cannot see this session. Which handoff should it send?
-    context_note: "The queue accepts text, links and attachments."
+      The vet on duty said no in `canUseTool`, because the surgeon decides on cancellations
+      less than 48 hours before an operation. The assistant has already canceled Thursday's
+      blood test, as Dana asked. Now it must hand `appt-318` to the surgeon, who can't see
+      the chat. Which handoff should it send?
+    context_note: "The surgeon reads messages between operations."
     choices:
       - choice_id: emit_structured_packet
-        label: "Send a brief: `deploy-942` rolled back, `legacy_orders_v1` untouched, ticket and backup missing, options to approve, schedule or deny"
+        label: "Send a brief: `appt-318` still booked, Thursday's blood test canceled, the 48-hour rule, options to cancel, move or keep it"
         consequence_markdown: >
-          The database reviewer sees verified `deploy-942` and `legacy_orders_v1` IDs, the
-          missing change-control ticket and backup rule, confirmation that the test-rollout
-          rollback already succeeded, and clear choices to verify backups and approve, schedule
-          a maintenance window, or deny—acting in seconds without re-running lookups.
-        tradeoff_note: "High-signal structured handoffs eliminate redundant lookups and cut human handle time."
+          The surgeon sees the booking, the rule, what has been done and what she can
+          decide. She knows that the dog has no blood test at the moment, so keeping Friday
+          means booking a new one. She answers between two operations.
+        tradeoff_note: "A structured handoff lets the reviewer decide without looking anything up."
         risk_level: low
         next_stage_id: null
       - choice_id: dump_transcript_only
-        label: "Attach the full session transcript, with the engineer's name, a link to the database and a note asking for a decision on the table"
+        label: "Attach the full chat, with Dana's name, a link to the booking and a note asking for a decision about Friday's operation"
         consequence_markdown: >
-          The database reviewer must read through the entire troubleshooting log and re-query
-          cluster deployment state to figure out whether the rollback already ran and which
-          policy requirement blocked the table removal.
-        tradeoff_note: "Raw transcripts push avoidable reading and re-verification work onto human reviewers."
+          The surgeon has to read the whole chat to find out which rule applies and whether
+          anything has been canceled already. Dana waits until the end of the day.
+        tradeoff_note: "A raw transcript moves the reading and checking onto the reviewer."
         risk_level: medium
         next_stage_id: null
       - choice_id: minimal_ticket_pointer
-        label: "Send a brief: `drop_migration_table` denied on `legacy_orders_v1`, ticket and backup missing, options to approve, schedule or deny"
+        label: "Send a brief: Dana wants to cancel `appt-318`, no decision yet, the 48-hour rule, options to cancel, move or keep it"
         consequence_markdown: >
-          The table, the blocking rule and the options are all there, but the finished
-          rollback isn't. The database engineer can't tell whether the incident is
-          still live, so they have to check `deploy-942` themselves before deciding
-          how urgent this is.
-        tradeoff_note: "A tidy brief still sends the reviewer back to work if it leaves out what is already done."
+          The booking, the rule and the options are there, but the canceled blood test
+          isn't. If the surgeon keeps Friday, the dog arrives without the test and the
+          operation can't start.
+        tradeoff_note: "A tidy brief still causes trouble if it leaves out what is already done."
         risk_level: medium
         next_stage_id: null

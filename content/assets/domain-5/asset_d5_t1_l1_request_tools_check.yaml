@@ -14,61 +14,59 @@ source_refs:
     ref_value: "platform/define-tools"
     scope_constraint: standard
 tutor_notes: >
-  Repair 1 of 3 on one clinic request file: cut 36 registered tools to the four this role
-  uses. The learner sees the long system prompt too, but that is the repair in step 2.
-prompt_markdown: >
-  This file builds every request for a clinic scheduling assistant. It checks open slots,
-  books and moves visits, and sends reminders. Since the hospital added the other three groups
-  of tools, Claude often picks the wrong one. Which change to `tools` fixes that?
+  Repair 1 of 3 on one clinic request file. The four tools are the right ones; the pages of
+  sample responses are what fills the window. Cut the samples and keep the parameter
+  descriptions. The learner sees the long system prompt too, but that is the repair in step
+  2.
+prompt_markdown: >-
+  This file builds every request for a clinic scheduling assistant, which uses each of its
+  four tools in most chats. Claude picks the right one, but long chats run out of room, and
+  the four definitions take up a fifth of the window. Which change to `tools` fixes that?
 code_language: typescript
 code_snippet: |
   // clinicRequest.ts
-  // Every tool carries a two-page sample response.
   const request = {
     model: MODEL_ID,
     tools: [
+      // Each definition: half a page on what the tool does and
+      // what each input means, then six pages of sample responses.
       findOpenSlots,
       bookVisit,
       moveVisit,
       sendReminder,
-      ...pharmacyTools,   // 11 tools: stock, refills
-      ...labBillingTools, // 12 tools: invoices, claims
-      ...facilityTools,   // 9 tools: repairs, cleaning
     ],
     system: [BOOKING_POLICY, ...PREP_MANUALS].join("\n\n"),
     messages,
   };
 options:
   - option_id: opt_q7mzk3wd
-    label: "Keep the four scheduling tools, and cut each definition down to its name to free up as much room as possible"
+    label: "Keep the four tools, and cut each definition down to its name to free up as much room as possible"
   - option_id: opt_h4vtr8xn
-    label: "Keep the 36 tools with shorter sample responses, and add a system rule telling Claude to skip other departments"
+    label: "Keep the four definitions as they are, and add a system rule telling Claude to skip the sample responses"
   - option_id: opt_c9wfp2jb
-    label: "Keep the four scheduling tools, and shorten their sample responses while leaving parameter descriptions alone"
+    label: "Keep the four tools, and cut the sample responses to a line or two while leaving parameter descriptions alone"
   - option_id: opt_n3xgd6ty
-    label: "Merge the 36 tools into one `clinicAction` tool, and list what it can do for each department in its description"
+    label: "Merge the four tools into one `clinicAction` tool, and move the sample responses into its description"
 server_only:
   correct_option_ids:
     - opt_c9wfp2jb
   per_option_rationales:
     opt_q7mzk3wd: >
-      The four tools are right, but a bare name isn't enough. Claude has to guess what
-      each input should look like, so calls fail.
+      This frees the most room, but a bare name isn't enough. Claude has to guess what each
+      input should look like, so calls fail.
     opt_h4vtr8xn: >
-      Shorter samples save some room, but every registered tool still takes up space on
-      each turn. Claude can still call tools from a long list, but it picks wrong more
-      often, and a reminder doesn't stop that.
+      The samples still take up room on every turn, whether or not Claude is told to skip
+      them. A rule can't take anything out of the window.
     opt_c9wfp2jb: >
-      Claude now chooses among four well-described tools that fit the job. The request
-      starts with far more room, and nothing from pharmacy or billing can be picked by
-      mistake.
+      Nearly all of the space goes to samples. Claude picks tools and fills in inputs from
+      the half page that stays, so the calls keep working and the window has far more room.
     opt_n3xgd6ty: >
-      Grouping closely related actions can help. This packs four departments into one
-      definition, so Claude still has to sort through everything it doesn't need.
+      The same pages of samples are still there, now in one long definition. Claude also has
+      to work out which of four actions each input belongs to.
   explanation_summary: >
-    Every registered tool definition takes up room on every turn. Send the few tools this
-    role needs, shorten long samples, and keep the parameter descriptions so calls stay
-    accurate.
+    Every registered tool definition takes up room on every turn. Give the agent the tools
+    its job needs, and keep each definition to what Claude uses: what the tool does and what
+    each input means.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/context-window"

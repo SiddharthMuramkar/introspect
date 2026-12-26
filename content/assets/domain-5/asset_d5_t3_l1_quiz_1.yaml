@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l1_quiz_1
 lesson_id: topic-5-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: The Registrar's Score Table"
+title: "Quiz 1: The Seed Bank's Score Table"
 check_id: chk_d5_t3_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_uncalibrated_confidence_trap
@@ -18,48 +18,48 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  The learner reads a calibration table and picks the lowest cutoff at which every band above
-  it meets the target.
-prompt_markdown: >
-  A university registrar extracts transfer credits from student transcripts. Staff checked a
-  labeled sample and grouped it by the model's confidence score. The office will auto-approve
-  a score band if at least 95% of it was right. Where should the cutoff go?
+  The learner reads a calibration table and notices the number checked. Eight packets can't
+  show how often the top band is right, so the next step is more labels in that band.
+prompt_markdown: >-
+  A seed bank extracts the harvest year from handwritten packets. Staff checked a labeled
+  sample and grouped it by the model's confidence score. The bank will auto-approve a score
+  band once it is shown to be right at least 95% of the time. Where should the cutoff go?
 code_language: markdown
 code_snippet: |
   | Score     | Checked | Right | Accuracy |
   | --------- | ------- | ----- | -------- |
-  | 95 to 100 | 150     | 147   | 98%      |
-  | 90 to 94  | 100     | 96    | 96%      |
-  | 85 to 89  | 110     | 88    | 80%      |
-  | 80 to 84  | 100     | 64    | 64%      |
+  | 95 to 100 | 8       | 8     | 100%     |
+  | 85 to 94  | 240     | 209   | 87%      |
+  | 75 to 84  | 230     | 161   | 70%      |
 options:
   - option_id: opt_zvgvbjwc
-    label: "At 95, since the cutoff score should match the 95% accuracy that the office wants to see"
+    label: "At 95, since the top band was right each time, which is better than the 95% that the bank asks for"
   - option_id: opt_cvddufth
-    label: "At 90, since the two bands from there upward each met the target when staff checked them"
+    label: "Nowhere yet, since eight packets are too few to show how often the top band is right, so check more"
   - option_id: opt_q2fnb73u
-    label: "At 85, since fields scored 85 or higher were right 92% of the time when added together"
+    label: "At 98, since a stricter score inside the top band makes up for the small number that was checked"
   - option_id: opt_3jjbbhdc
-    label: "Nowhere yet, since a model's own scores can't be trusted even after people have checked them"
+    label: "Nowhere at all, since a model's own scores can't be trusted even after people have checked them"
 server_only:
   correct_option_ids:
     - opt_cvddufth
   per_option_rationales:
     opt_zvgvbjwc: >
-      The score is a label from the model, not a percentage right. The 90 to 94 band was
-      96% right, so a cutoff of 95 sends good work to staff for no reason.
+      Eight out of eight looks perfect, but it could be luck. A band that is wrong one time
+      in ten still gets eight in a row right more than 40% of the time.
     opt_cvddufth: >
-      The 90 to 94 band was right 96% of the time and the top band 98%. The next band down
-      falls to 80%, so the cutoff belongs at 90.
+      The other bands miss the target, and the top one hasn't been tested enough. Once staff
+      have checked a few hundred packets there, the bank can set a cutoff it can trust.
     opt_q2fnb73u: >
-      92% misses the target, and adding the bands together hides the weak one: from 85 to
-      89, one field in five was wrong.
+      This is a guess. Even fewer of the checked packets scored 98 or more, so there is less
+      evidence for this cutoff than for 95.
     opt_3jjbbhdc: >
       Untested scores can't be trusted. Once people have measured how often each band is
-      right, the scores become useful for routing work.
+      right, on enough examples, the scores become useful for routing work.
   explanation_summary: >
-    Calibration means finding out how often each score band is really right. Then set the
-    cutoff from those measurements, not from the score itself.
+    Calibration means finding out how often each score band is really right. The answer is
+    as good as the number of examples behind it, so look at how many were checked before you
+    set a cutoff.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"

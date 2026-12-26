@@ -1,7 +1,7 @@
 asset_id: asset_d5_t3_l2_provenance_concept_check
 lesson_id: topic-5-3-lesson-2
 widget_kind: concept_check
-title: "Quick check: Two Uptime Figures"
+title: "Quick check: Who Recycles Glass?"
 check_id: chk_d5_t3_l2_provenance
 check_kind: single_choice
 task_statement_ids:
@@ -14,46 +14,48 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check confirming that a newer source does not replace an older one
-  unless it says so or holds authority over the same rule, and that conflicting authoritative
-  sources with different scopes must be shown side by side with dates and scope.
-prompt_markdown: >
-  A telecommunications research brief retrieves two published reliability studies: a 2024
-  National Broadband Audit reporting 99.2% uptime across rural and urban exchanges, and a
-  2026 Metro Fiber Survey reporting 99.8% uptime across downtown fiber hubs. Neither document
-  states that it replaces the other. How should the executive summary report network uptime?
+  Ungraded check: a newer source doesn't replace an older one unless it says so or has
+  authority over the same rule. Two reliable figures that differ because of method are shown
+  side by side in the section for disputed findings. The shared finding about distance
+  belongs in the other section.
+prompt_markdown: >-
+  A town's waste report draws on two studies of how many homes recycle glass. In 2024,
+  council staff looked into bins and found 61%. In 2026, a university asked people in a
+  survey and found 78%. Neither study says that it replaces the other. Both say that homes
+  far from a collection point recycle least. The report has two sections, "Agreed findings"
+  and "Disputed findings". How should it give the share of homes?
 options:
   - option_id: opt_znvpcsp7
-    label: "Report a blended 99.5% average across both studies, citing the 2024 audit and 2026 survey together"
+    label: "Under agreed findings: about 70%, the average of the two studies, citing the 2024 bin check and the 2026 survey together"
   - option_id: opt_kbmtrsb4
-    label: "Report 99.2% from the 2024 audit and 99.8% from the 2026 survey, stating each source's date and scope"
+    label: "Under disputed findings: 61% from the 2024 bin check and 78% from the 2026 survey, saying how each one was measured"
   - option_id: opt_mjk64rwx
-    label: "Report 99.8% from the 2026 survey as the current benchmark, citing its newer publication date for executive clarity"
+    label: "Under agreed findings: 78% from the 2026 survey as the current share of homes, citing its newer publication date"
   - option_id: opt_kvqd6cxp
-    label: "Report a general reliability summary without figures, placing both study URLs together in a report footer"
+    label: "Under disputed findings: a note that the two studies give different shares, with links to both of them in a footer"
 server_only:
   correct_option_ids:
     - opt_kbmtrsb4
   per_option_rationales:
     opt_znvpcsp7: >
-      Averaging 99.2% and 99.8% invents a 99.5% figure found in neither study and hides a
-      material scope difference between nationwide exchanges and downtown fiber hubs.
+      Neither study found 70%, and the average hides the reason they differ: one looked in
+      bins, and the other took people's word for it. The two studies don't agree on this
+      point.
     opt_kbmtrsb4: >
-      Because the 2026 survey measures a narrower downtown fiber scope and does not supersede
-      the 2024 national audit, reporting both figures side by side with dates and scope lets
-      decision-makers see why two reliable numbers differ.
+      Readers see both figures and why they may differ: people often say that they recycle
+      more than they do. The section heading tells them that this point isn't settled,
+      unlike the one about distance.
     opt_mjk64rwx: >
-      A newer publication date replaces an older source when it says so or has authority
-      over the same rule. Here the 2026 survey covers a different scope, so dropping the
-      2024 nationwide audit misleads readers. Picking whichever source happened to come
-      last in the prompt has the same problem.
+      A newer study replaces an older one when it says so or has authority over the same
+      rule. This one doesn't, and it measured in another way, so dropping the 61% misleads
+      readers.
     opt_kvqd6cxp: >
-      Removing concrete uptime figures and placing URLs in an unlinked footer loses both
-      quantitative accuracy and claim-level provenance.
+      The section is right, but without the figures readers can't see how far apart the
+      studies are, and links in a footer don't show which study says what.
   explanation_summary: >
-    A newer date alone does not replace an older source unless it explicitly supersedes it or
-    holds authority over the same rule. When authoritative sources disagree because of scope or
-    methodology, show both figures side by side with their attribution, dates, and scope.
+    When reliable sources disagree and neither replaces the other, show both figures side by
+    side with their source, date, scope and method. Put them in a section apart from the
+    findings that the sources agree on.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/citations"

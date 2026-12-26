@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_quiz_3
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: The Exclusion Claude Missed"
+title: "Quiz 3: Twelve Jury Reports"
 check_id: chk_d5_t1_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_trimming_raw_tool_outputs
@@ -15,45 +15,43 @@ source_refs:
     ref_value: "platform/define-tools"
     scope_constraint: standard
 tutor_notes: >
-  Verify both halves of Step 3: filtering verbose multi-field tool responses in code to only
-  task-relevant fields while archiving raw logs, and placing key constraints first or last so
-  they are not lost in the middle of a long conversation.
+  Nothing here can be cut, so the answer is in the layout: key findings at the start, where
+  they are hard to miss, and a heading for each result so that details stay with the right
+  film.
 prompt_markdown: >-
-  An insurance claims assistant calls `fetch_policy_record` across several policies in one
-  review. Each response returns 52 raw fields, including agent commission tables and old audit
-  logs. The review needs four of them: deductible, coverage limit, active status and
-  exclusions. Partway through, the assistant misses a water-damage exclusion that was in the
-  middle of those outputs. What is the best fix?
+  A film festival's assistant compares twelve jury reports. Your code joins them into one
+  long message, one after another, with nothing in between. Each report is half a page, and
+  the comparison needs all of it. Claude gives one film's budget to another, and it misses a
+  music rights problem in the seventh report. How should you put the message together?
 options:
   - option_id: opt_5a34myzh
-    label: "Move the workflow to a larger context window while keeping the 52 raw fields, and remind Claude to check earlier policy rules"
+    label: "The twelve full reports in one block, as they are now, sent to a model with a larger context window"
   - option_id: opt_eeu6fvug
-    label: "Trim the tool response in code to the four needed policy fields while archiving raw logs, and place key exclusions first or last"
+    label: "A short list of the key findings, then each full report under a heading with the title of the film"
   - option_id: opt_qnrxgegs
-    label: "Return the 52 raw underwriting fields for auditability, and repeat the water-damage exclusion inside each raw tool result"
+    label: "The first three lines of each report, each one under a heading with the title of the film"
   - option_id: opt_yq9uhweb
-    label: "Truncate each fetch_policy_record response after the first 25 fields in code, and leave earlier exclusions where they appeared"
+    label: "Each full report under a heading with the title of the film, in order of the date it was written"
 server_only:
   correct_option_ids:
     - opt_eeu6fvug
   per_option_rationales:
     opt_5a34myzh: >
-      Even inside a larger context window, accumulating 52-field raw dumps drives context rot and
-      leaves earlier exclusions vulnerable to being overlooked in the middle of noisy history.
+      The message already fits. A larger window doesn't show where one report ends, or move
+      the rights problem out of the middle.
     opt_eeu6fvug: >
-      Filtering in your tool code removes 48 noisy fields and keeps the exclusions, while
-      the raw records stay in storage. Placing key exclusions first or last keeps them
-      from being lost in the middle.
+      The rights problem is now at the start, where it is hard to miss. The headings tie
+      each budget to its film, and nothing has been left out.
     opt_qnrxgegs: >
-      Repeating the exclusion inside every raw result still floods the chat with
-      underwriting details the review doesn't need.
+      Headings help, but the comparison needs the full reports. The budget or the rights
+      problem may be in the part that was cut.
     opt_yq9uhweb: >
-      Blindly slicing after the first 25 fields can drop needed fields depending on field order
-      and still leaves critical exclusions buried in the middle of cluttered history.
+      The headings stop the mix-up between films. The rights problem is still somewhere in
+      the middle, though, where facts are easiest to miss.
   explanation_summary: >
-    Bloated tool results drive context rot even in large windows, and facts buried in the middle
-    get missed (lost in the middle). Filter tool responses in code to return only task-relevant
-    fields while archiving raw logs, and place key constraints first or last.
+    Facts in the middle of a long input are easy to miss (lost in the middle). When you join
+    several results, open with a short summary of the key findings and give each result its
+    own heading.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"

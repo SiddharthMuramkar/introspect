@@ -163,7 +163,9 @@ teaching_beats:
       Persisting the SDK session_id early from the init message alongside durable external
       workflow checkpoints (completed item IDs, pending targets, and idempotency keys) and
       verifying mid-request state so post-crash restarts know exactly which external
-      writes already landed before resuming.
+      writes already landed before resuming. With several agents, each one saves its state to
+      a known file, and on restart the coordinator loads a manifest (the list of those files)
+      and puts each agent's saved state in its new prompt.
     exam_traps:
       - "Relying solely on transcript memory to guess whether an external write committed before a crash"
       - "Replaying an entire batch from item 1 without tracking records or idempotency keys"
@@ -175,14 +177,16 @@ teaching_beats:
     learner:
       title: "Restart after a crash"
       explain: |
-        Save the `session_id` as soon as the first message (`init`) arrives. If the program crashes, there won't be a final one.
+        Save the `session_id` when the first message (`init`) arrives. After a crash, there's no final one.
 
-        The session tells you what Claude was doing. It can't tell you whether a request to another system went through just before the crash.
+        The session shows what Claude was doing, not whether its last outside requests went through.
 
-        Two things help. An **external checkpoint** is a progress list in your own database. An **idempotency key** is an ID you save there and send with a request. If the same key arrives twice, the other system knows it's a repeat and doesn't act again.
+        An **external checkpoint** is a progress list in your database. An **idempotency key** is an ID you save there and send with a request. If it arrives twice, the other system acts once.
 
-        Before you repeat an action that may already have gone through, look it up in the outside system. Or send it again with the same key, if you saved one.
-      try_it: "Read the payroll case below, choose what the program should do first when it comes back, and click Check answer."
+        Before repeating a request that may have gone through, look it up in the outside system, or resend it with its saved key.
+
+        With several agents, each saves its progress to a known file. After a crash, the coordinator loads the **manifest** (a list of those files) and adds each agent's progress to its prompt.
+      try_it: "Read the payroll case below, choose what the program should do first when it comes back, and click Check answer. Then suppose three agents had shared the 30 enrollments, and tell the Tutor what the coordinator should load first and what each agent's new prompt needs."
       opener: "In the payroll case, draw a line under the last thing you know for certain. What could have happened below that line?"
       starters:
         - "When should each checkpoint be written?"

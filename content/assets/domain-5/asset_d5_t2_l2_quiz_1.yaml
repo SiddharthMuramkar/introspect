@@ -15,7 +15,8 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  The learner inspects a returned envelope and spots the missing attempted scope.
+  The learner inspects a returned envelope and spots the missing attempted scope. The
+  `alternatives` field is a good extra: it gives the coordinator another route if a retry fails.
 prompt_markdown: >
   A subagent was asked to test the fire-alarm panels on all 5 floors of a hotel. The building
   system disconnected partway through, and the subagent sent this back. The coordinator writes
@@ -30,7 +31,8 @@ code_snippet: |
       { "floor": 1, "result": "pass" },
       { "floor": 2, "result": "pass" },
       { "floor": 3, "result": "panel 3B silent" }
-    ]
+    ],
+    "alternatives": ["Ask the caretaker to test panels by hand"]
   }
 options:
   - option_id: opt_pmk64fb7
@@ -49,7 +51,8 @@ server_only:
       Two floors were not tested, so the job didn't finish. An `ok` status would tell the
       coordinator that the whole hotel was covered.
     opt_btftgg4h: >
-      The reply has the status, the category, the retry flag and the partial findings.
+      The reply has the status, the category, the retry flag and the partial findings. It
+      even suggests another way to test, which helps if a retry fails.
       Without the scope it attempted, floors 4 and 5 drop out of the report and nobody
       notices.
     opt_6tc7amjz: >
@@ -61,7 +64,8 @@ server_only:
   explanation_summary: >
     An error report needs five things: the error status, the kind of failure, whether to
     retry, what the subagent tried to cover, and any partial findings. Leave out the scope,
-    and the gap becomes invisible.
+    and the gap becomes invisible. If the subagent knows another way to get the answer, it
+    should add that too.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

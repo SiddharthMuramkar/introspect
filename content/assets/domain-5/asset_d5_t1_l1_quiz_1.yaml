@@ -1,7 +1,7 @@
 asset_id: asset_d5_t1_l1_quiz_1
 lesson_id: topic-5-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: One Assistant for the Whole Office"
+title: "Quiz 1: The Tool That Never Turns Up"
 check_id: chk_d5_t1_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_tool_definition_overhead
@@ -18,42 +18,41 @@ source_refs:
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
 tutor_notes: >
-  The learner meets a case where every tool is needed by someone, so cutting the list isn't
-  the answer. Tool search keeps definitions out of the window until Claude looks for them.
-prompt_markdown: >
-  One assistant serves every team in a company. It has 160 tools. Each tool gets used by
-  somebody most days, but a single chat needs two or three. Nearly half the context window is
-  full before the first message, and Claude often picks a similar tool by mistake. How should
-  you fix this and keep all 160 tools available?
+  Tool search is already on, so the list isn't the problem. The search looks at names,
+  descriptions and inputs, and none of those share a word with what staff ask for.
+prompt_markdown: >-
+  An office building's assistant has 160 tools, with tool search turned on. A tenant writes,
+  "The heating is broken." Claude searches for "heating" and finds nothing. The right tool
+  is `create_wo_mech`, and its description says "Opens a WO for the mechanical team." What
+  should you change?
 options:
   - option_id: opt_hcx5js5k
-    label: "Leave the setup as it is, since a definition enters the window when Claude first calls that tool and not before"
+    label: "Turn tool search off, so that the 160 definitions load at the start and Claude can compare them"
   - option_id: opt_fc2jz6tc
-    label: "Cut the 160 definitions down to bare tool names, so that the whole list fits in a small part of the window"
+    label: "Shorten the 160 descriptions to a few words each, so that the search has less text to look through"
   - option_id: opt_ppfvsybx
-    label: "Make sure the 160 definitions are sent in the `tools` parameter, since that doesn't count toward the window"
+    label: "Add a system rule that tells Claude to run the same search again when the first one finds nothing"
   - option_id: opt_fphsgd5t
-    label: "Turn on tool search, so that most definitions stay out of the window until Claude looks for a matching tool"
+    label: "Rewrite the description with words that tenants use, such as \"broken heating\" and \"repair request\""
 server_only:
   correct_option_ids:
     - opt_fphsgd5t
   per_option_rationales:
     opt_hcx5js5k: >
-      Definitions normally load before the first message, whether or not a tool gets
-      called. That is why the window is already half full.
+      Claude might spot the tool, but 160 definitions would now take up room on every turn,
+      and similar tools get mixed up more often.
     opt_fc2jz6tc: >
-      Names take less room, but Claude then has to guess what each input should look like,
-      so calls fail. Similar names are still easy to mix up.
+      Shorter descriptions leave the search fewer words to match. Tools that are found today
+      could go missing too.
     opt_ppfvsybx: >
-      Tool definitions do count, even when they are sent in the `tools` parameter. They
-      aren't free background settings.
+      The same word meets the same descriptions, so the second search finds nothing either.
     opt_fphsgd5t: >
-      Each chat loads the few definitions it needs. Claude has fewer similar tools to
-      choose between, and the other tools are still there when another team asks.
+      The search looks for words in names, descriptions and inputs. Once "heating" is there,
+      this tool turns up, and the other 159 stay out of the window.
   explanation_summary: >
-    Registered tool definitions normally take up room on every turn, used or not. Claude can
-    still call tools from a long list, but it picks wrong more often. Give each agent the
-    small set its job needs, and use tool search when the job really does need a long list.
+    Tool search keeps definitions out of the window until Claude looks for them. It can find
+    a tool only if the name, the description or the inputs share words with the request, so
+    write them in the words that people use.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/context-window"

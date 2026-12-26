@@ -96,7 +96,9 @@ teaching_beats:
       omit concrete file paths or edge-case constraints, and degrade further across repeated
       compactions. Pair explicit compaction instructions with a persistent case-facts block
       kept outside summarized history so exact identifiers, numeric thresholds, dates, rules,
-      approved decisions, and open questions survive repeated compactions verbatim.
+      approved decisions, and open questions survive repeated compactions verbatim. In a
+      session that covers several issues, keep a separate structured record for each issue
+      (its own ID, amount, status and open questions) so details never get mixed up.
     exam_traps:
       - "Compacting older turns into vague narrative prose that rounds amounts or paraphrases IDs"
       - "Dropping unresolved edge-case constraints or open questions across repeated compactions"
@@ -106,9 +108,9 @@ teaching_beats:
     learner:
       title: "What a summary needs to hold"
       explain: |
-        A loose prose recap loses precision fast. If turn two records "Contract L-318 carries a $4,250 security deposit and a 15-day notice cutoff," a vague summary like "the client reviewed lease terms" drops the exact figures, IDs, file paths, and edge-case rules Claude needs next — and each later compaction erodes narrative prose even further.
+        A loose prose recap loses precision fast. If turn two records "Contract L-318 carries a $4,250 security deposit and a 15-day notice cutoff," a vague summary like "the client reviewed lease terms" drops the exact figures, IDs, file paths, and edge-case rules Claude needs next. Each later compaction loses a little more.
 
-        Give compaction explicit instructions to copy exact IDs, amounts, dates, rules, agreed decisions, and open questions word for word. Better yet, pin those key facts in a persistent **case facts** block kept outside the summarized history so repeated compactions never paraphrase or round them.
+        Instruct compaction to copy exact IDs, amounts, dates, rules, agreed decisions, and open questions word for word. Better, pin those key facts in a persistent **case facts** block kept outside the summarized history so repeated compactions never paraphrase or round them. If one chat covers several issues, such as a refund and a missing parcel, keep a separate record for each, with its own ID, amount and status.
       try_it: "Compare each of the four summaries below with the original turns, pick the one Claude can carry on from, and click Check answer."
       opener: "Read the car repair turns in this step. If you had to brief a colleague in two lines, what would you write down exactly?"
       starters:
@@ -150,28 +152,29 @@ teaching_beats:
     target_concept: >
       During extended multi-module codebase investigations, isolate broad noisy searches in a
       subagent that returns a short verified list, persist confirmed file paths, architecture
-      rules, decisions, and next steps to an external scratchpad file (such as NOTES.md), use
+      rules, decisions, and next steps to an external scratchpad file (such as NOTES.md), sum
+      up one phase's key findings in the briefs of the subagents that start the next phase, use
       /compact when continuing the same session with condensed progress, and run /clear
       before reading notes back when switching phases. For structured crash-recovery state
       manifests, link to Lesson 1.4.2 step 4 (topic-1-4-lesson-2).
     exam_traps:
       - "Cramming hours of noisy codebase exploration into one bloated session without scratchpad notes or subagent isolation"
       - "Clearing a saturated session before writing verified file paths and rules to a persistent notes file"
-    check_goal: "Learner matches /compact to continuing the same investigation, and saved notes plus /clear to starting a new phase."
+    check_goal: "Learner matches /compact to continuing the same work and /clear to an unrelated next job, and says when notes must be saved first."
     asset_ids:
       - asset_d5_t1_l2_compaction_concept_check
     learner:
       title: "Keep a large codebase investigation clean"
       explain: |
-        In Claude Code, file reads and dead-end searches in a large codebase fill the window until Claude mixes up details.
+        In a large codebase, file reads and dead-end searches fill the window until Claude mixes up details.
 
-        Send noisy searches to a **subagent**, a helper with its own window, and ask for a short, checked list back. Keep confirmed file paths, rules and next steps in a notes file, or **scratchpad**, such as `NOTES.md`.
+        Send noisy searches to a **subagent**, a helper with its own window, and ask for a short, checked list. Keep confirmed paths, rules and next steps in a **scratchpad**, a notes file such as `NOTES.md`. Subagents can't see your chat, so before the next phase, sum up those findings in their briefs.
 
-        Two commands free up room. `/compact` swaps the chat so far for a summary and you carry on. `/clear` starts an empty chat (`/resume` reopens the old one), so save what you need first. Clear when the next job no longer needs the old searching.
+        In Claude Code, `/compact` swaps the chat for a summary and you carry on. `/clear` starts an empty chat (`/resume` reopens the old one), so save your notes first. Clear when the next job doesn't need the old searching.
 
-        To recover after a crash, see step 4 of *Resume, fork or restart a session* in Topic 1.4.
-      try_it: "Read the two moments in the bug hunt below, choose what fits each one, and click Check answer."
-      opener: "In the check below, one bug hunt reaches two different moments. What has changed between them?"
+        For crashes, see step 4 of *Resume, fork or restart a session*.
+      try_it: "Read the two moments below, choose what fits each one, and click Check answer. Then suppose three subagents will write help texts in the app to match the guide, and tell the Tutor what you'd put in their briefs."
+      opener: "In the check below, one session reaches two different moments. What has changed between them?"
       starters:
         - "Should scratchpad files be committed to Git?"
         - "Can I give /compact custom focus instructions?"
