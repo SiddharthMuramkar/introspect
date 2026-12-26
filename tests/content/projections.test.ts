@@ -8,6 +8,7 @@ import {
   activateRelease,
   publishRelease,
 } from '@/lib/content/release-cli';
+import { loadPersistedReleaseForGates } from '@/lib/content/qa/release-gates';
 import { loadContentRelease } from '@/lib/content/loader';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { DISTRACTOR_FLAW_TYPES } from '@/lib/content/schemas';
@@ -303,6 +304,112 @@ describe('Explicit public read projections & secret-leakage defense-in-depth (re
       expect(clientQuerySpy).toHaveBeenCalledTimes(2);
     } finally {
       client.release();
+    }
+  });
+
+  it('Issue #112: persists after_lesson_id, round-trips manifest_hash via loadPersistedReleaseForGates, and suggests mid-topic test before next lesson in getPublicLesson', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-112-proj-'));
+    try {
+      await fs.cp(MILESTONE_1_DIR, tmpDir, { recursive: true });
+      const manifestPath = path.join(tmpDir, 'release-manifest.yaml');
+      const rawManifest = await fs.readFile(manifestPath, 'utf8');
+      await fs.writeFile(
+        manifestPath,
+        rawManifest.replace('milestone-1-fixture-v1', 'milestone-1-after-lesson-v1'),
+        'utf8'
+      );
+      const ttPath = path.join(tmpDir, 'topic-tests/tt-1-3-end.yaml');
+      const rawTt = await fs.readFile(ttPath, 'utf8');
+      await fs.writeFile(
+        ttPath,
+        rawTt
+          .replace('form_id: tt-1-3-end', 'form_id: tt-1-3-mid')
+          .replace('stable_form_id: tt-1-3-end', 'stable_form_id: tt-1-3-mid')
+          .replace('slug: tt-1-3-end', 'slug: tt-1-3-mid')
+          .replace(
+            'form_role: end_of_topic',
+            'form_role: mid_topic\nafter_lesson_id: topic-1-3-lesson-3'
+          ),
+        'utf8'
+      );
+
+      const pub = await publishRelease({
+        dir: tmpDir,
+        releaseId: 'rel-112-after-lesson',
+        namespace: 'ns-112-after-lesson',
+        actor: 'test',
+        databaseUrl: db.connectionString,
+      });
+
+      // Exact manifest_hash round-trip through Postgres (after_lesson_id preserved losslessly)
+      const gateClient = await pool.connect();
+      try {
+        const persisted = await loadPersistedReleaseForGates(gateClient, 'rel-112-after-lesson');
+        expect(persisted.loaded.topicTests[0].after_lesson_id).toBe('topic-1-3-lesson-3');
+        expect(persisted.loaded.manifestHash).toBe(pub.manifestHash);
+      } finally {
+        gateClient.release();
+      }
+
+      // getCourseOutline and getPublicAssessmentForm expose afterLessonId
+      const outline = await getCourseOutline(pool, 'rel-112-after-lesson');
+      expect(outline?.examDomains[0].topics[0].topicTests[0]).toMatchObject({
+        formId: 'tt-1-3-mid',
+        formRole: 'mid_topic',
+        afterLessonId: 'topic-1-3-lesson-3',
+      });
+      const form = await getPublicAssessmentForm(pool, 'tt-1-3-mid', 'rel-112-after-lesson');
+      expect(form?.afterLessonId).toBe('topic-1-3-lesson-3');
+
+      // Add a follow-up lesson (display_order 4) + end_of_topic test (display_order 2) in the same Topic
+      // and verify getPublicLesson on Lesson 3 suggests tt-1-3-mid (Topic test 1 of 2) BEFORE Lesson 4!
+      await pool.query(
+        `INSERT INTO lessons (
+           content_release_id, lesson_id, topic_id, title, slug,
+           display_order, is_lab, blueprint_json, content_sha256
+         )
+         VALUES (
+           'rel-112-after-lesson', 'topic-1-3-lesson-4', 'topic-1-3',
+           'Follow-up lesson', 'topic-1-3-lesson-4', 4, false, '{}'::jsonb, $1
+         )`,
+        ['b'.repeat(64)]
+      );
+      await pool.query(
+        `INSERT INTO assessment_forms (
+           content_release_id, form_id, form_kind, stable_form_id, topic_id,
+           after_lesson_id, title, slug, time_limit_seconds, display_order, form_role, description
+         )
+         VALUES (
+           'rel-112-after-lesson', 'tt-1-3-end', 'topic_test', 'tt-1-3-end', 'topic-1-3',
+           NULL, 'End-of-topic test', 'tt-1-3-end', NULL, 2, 'end_of_topic', ''
+         )`
+      );
+
+      // Query via PoolClient to bypass immutable release cache populated above
+      const client = await pool.connect();
+      try {
+        const lesson3 = await getPublicLesson(client, 'topic-1-3-lesson-3', 'rel-112-after-lesson');
+        expect(lesson3?.nextStep).toMatchObject({
+          kind: 'topic_test',
+          formId: 'tt-1-3-mid',
+          label: 'Take the topic test',
+          href: '/topics/topic-1-3/tests/tt-1-3-mid',
+        });
+        expect(lesson3?.nextStep?.title).toContain('Topic test 1 of 2');
+
+        const lesson4 = await getPublicLesson(client, 'topic-1-3-lesson-4', 'rel-112-after-lesson');
+        expect(lesson4?.nextStep).toMatchObject({
+          kind: 'topic_test',
+          formId: 'tt-1-3-end',
+          label: 'Take the topic test',
+          href: '/topics/topic-1-3/tests/tt-1-3-end',
+        });
+        expect(lesson4?.nextStep?.title).toContain('Topic test 2 of 2');
+      } finally {
+        client.release();
+      }
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
     }
   });
 });

@@ -562,7 +562,7 @@
     cursor: default;
   }
 
-  .choice:has(:disabled):not(:has(:checked)):not([data-result="missed"]) {
+  .choice:has(:disabled):not(:has(:checked)):not([data-result="missed"], [data-result="tried"]) {
     border-color: var(--color-line);
     background-color: transparent;
   }
@@ -575,6 +575,11 @@
   .choice[data-result="wrong"] {
     border-color: var(--color-bad);
     background-color: rgb(251 113 133 / 0.09);
+  }
+
+  .choice[data-result="tried"] {
+    border-color: rgb(251 113 133 / 0.45);
+    background-color: rgb(251 113 133 / 0.05);
   }
 
   .choice[data-result="missed"] {

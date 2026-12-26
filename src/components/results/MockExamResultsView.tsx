@@ -2,10 +2,14 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ExternalLink, Flag, MessageSquare } from 'lucide-react';
+import { BookOpen, ChevronDown, ExternalLink, Flag, MessageSquare } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
+import {
+  buildItemTeachingStepPlan,
+  type ItemTeachingStepPlan,
+} from '@/lib/assessments/teaching-steps';
 import type {
   AttemptResultsDTO,
   ResultsFilterTab,
@@ -116,6 +120,7 @@ interface MockQuestionReviewCardProps {
   scenarioId: string | null;
   scenarioNumber: number | null;
   debriefUrl: string;
+  teachingStepPlan?: ItemTeachingStepPlan;
   renderItemActions?: (item: ResultsItemDTO) => React.ReactNode;
   collapsible: boolean;
   isExpanded: boolean;
@@ -127,6 +132,7 @@ function MockQuestionReviewCardImpl({
   scenarioId,
   scenarioNumber,
   debriefUrl,
+  teachingStepPlan,
   renderItemActions,
   collapsible,
   isExpanded,
@@ -366,6 +372,56 @@ function MockQuestionReviewCardImpl({
             </div>
           )}
 
+          {!item.isCorrect &&
+            teachingStepPlan &&
+            (teachingStepPlan.offerSteps.length > 0 ||
+              teachingStepPlan.sharedSteps.length > 0) && (
+              <div
+                data-testid={`results-item-teaching-steps-${item.itemPosition}`}
+                className="mt-4 border-t border-line pt-3.5"
+              >
+                {teachingStepPlan.offerSteps.length > 0 && (
+                  <ul className="flex flex-wrap gap-2">
+                    {teachingStepPlan.offerSteps.map((step) => (
+                      <li
+                        key={`${step.lessonId}::${step.beatId}`}
+                        className="max-w-full"
+                      >
+                        <Link
+                          href={step.href}
+                          data-testid={`results-review-step-link-${item.itemPosition}`}
+                          data-lesson-id={step.lessonId}
+                          data-beat-id={step.beatId}
+                          className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-lg border border-accent/35 bg-raised px-3 py-2 text-note font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+                        >
+                          <BookOpen
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0 text-accent"
+                          />
+                          <span className="text-accent">Review this:</span>
+                          <span className="break-words">{step.stepTitle}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {teachingStepPlan.sharedSteps.length > 0 && (
+                  <p
+                    data-testid={`results-review-step-shared-${item.itemPosition}`}
+                    className={`${teachingStepPlan.offerSteps.length > 0 ? 'mt-2' : ''} text-note text-ink-faint`}
+                  >
+                    {teachingStepPlan.sharedSteps.map((s, idx) => (
+                      <span key={`${s.step.lessonId}::${s.step.beatId}`}>
+                        {idx > 0 ? ' · ' : ''}
+                        Review step already listed on Question {s.firstQuestionNumber}:{' '}
+                        {s.step.stepTitle}
+                      </span>
+                    ))}
+                  </p>
+                )}
+              </div>
+            )}
+
           <div className="mt-4 border-t border-line pt-3.5">
             {renderItemActions ? (
               renderItemActions(item)
@@ -509,6 +565,11 @@ export function MockExamResultsView({
     }
     return scenarioScopedItems;
   }, [activeFilter, scenarioScopedItems]);
+
+  const itemTeachingStepPlan = useMemo(
+    () => buildItemTeachingStepPlan(visibleItems),
+    [visibleItems]
+  );
 
   const isLargeList = visibleItems.length > RESULTS_LARGE_LIST_THRESHOLD;
   const totalPages = isLargeList
@@ -1226,6 +1287,7 @@ export function MockExamResultsView({
                       scenarioId={scenarioId}
                       scenarioNumber={scenarioInfo?.number ?? null}
                       debriefUrl={results.debriefUrl}
+                      teachingStepPlan={itemTeachingStepPlan.get(item.itemPosition)}
                       renderItemActions={renderItemActions}
                       collapsible={isLargeList}
                       isExpanded={expanded}

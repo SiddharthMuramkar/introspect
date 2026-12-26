@@ -145,7 +145,81 @@ tabs:
           ]
         }
       }
-validation_rules: []
+validation_rules:
+  - id: meridian_claude_test_cmd
+    type: value_present
+    file_id: meridian_claude_md
+    beat_ids:
+      - beat_1_refactor_root_claude_md
+      - beat_3_enforce_settings_and_hooks
+    contains_any_pattern:
+      - '\bpnpm\b[^\n]*\btest\b'
+      - '\bnpm\s+(?:run\s+)?test\b'
+      - '\bvitest\b'
+      - '\bjest\b'
+    message: "Keep a concrete test verification command in the workspace instructions."
+  - id: meridian_claude_remote_import_gone
+    type: value_absent
+    file_id: meridian_claude_md
+    beat_ids:
+      - beat_1_refactor_root_claude_md
+      - beat_3_enforce_settings_and_hooks
+    pattern: '^\s*@https?://'
+    message: "Remove the unsupported remote URL import from the workspace instructions."
+  - id: meridian_claude_contradiction_gone
+    type: value_absent
+    file_id: meridian_claude_md
+    beat_ids:
+      - beat_1_refactor_root_claude_md
+      - beat_3_enforce_settings_and_hooks
+    pattern: '\b(?:never|do not|don''t|skip)\b[^\n]{0,40}\b(?:run|use|all)?\s*(?:pnpm\s+)?tests?\b'
+    message: "Remove conflicting or skip-tests directives from the workspace instructions."
+  - id: meridian_rules_match_migrations
+    type: glob_matches
+    file_id: meridian_rules_md
+    beat_ids:
+      - beat_2_extract_path_rules
+      - beat_3_enforce_settings_and_hooks
+    must_match:
+      - db/migrations/001_ledger.sql
+      - db/migrations/2026/002_indexes.sql
+    must_reject:
+      - README.md
+      - apps/marketing/index.html
+      - package.json
+    message: "Define valid path patterns that match SQL migration files and skip unrelated files."
+  - id: meridian_settings_deny_or_ask
+    type: value_present
+    file_id: meridian_settings_json
+    beat_ids:
+      - beat_3_enforce_settings_and_hooks
+    any_of_paths:
+      - permissions.deny
+      - permissions.ask
+    min_length: 1
+    message: "Configure at least one deny or ask permission rule in project settings."
+  - id: meridian_settings_no_wildcard_allow
+    type: value_absent
+    file_id: meridian_settings_json
+    beat_ids:
+      - beat_3_enforce_settings_and_hooks
+    path: permissions.allow
+    pattern: '^(?:\*|Bash|Bash\(\s*\*(?:\s+\*)?\s*\))$'
+    message: "Replace wildcard shell allow permissions with narrower command rules."
+  - id: meridian_settings_working_hook
+    type: hook_exists
+    file_id: meridian_settings_json
+    beat_ids:
+      - beat_3_enforce_settings_and_hooks
+    event: PreToolUse
+    matcher_must_match:
+      - Edit
+      - Write
+    matcher_must_reject:
+      - Read
+    require_command: true
+    disallow_echo_only: true
+    message: "Configure a working PreToolUse command hook protecting edit and write operations."
 reference_solution:
   meridian_claude_md: |
     # Meridian Ledger Monorepo

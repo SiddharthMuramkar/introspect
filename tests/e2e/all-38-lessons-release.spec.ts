@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Pool } from 'pg';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease, type LoadedLessonBundle } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
@@ -128,6 +128,12 @@ async function authenticateLearner(page: Page, workosUserId: string): Promise<vo
     return res.status;
   }, workosUserId);
   expect(status).toBe(200);
+}
+
+/** Authored YAML; its shape is checked by the content schema tests. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function readAsset(relPath: string): Promise<any> {
+  return parseYaml(await fs.readFile(path.join(PUBLIC_CONTENT_DIR, 'assets', relPath), 'utf8'));
 }
 
 async function openTutorIfMobile(page: Page, isMobile: boolean): Promise<void> {
@@ -372,6 +378,146 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
     // keep a generous non-hang guard under `next dev` so CI runner jitter does not flake.
     const maxAllowedP75Ms = process.env.PLAYWRIGHT_STRICT_PERF === '1' ? 2_500 : 10_000;
     expect(p75).toBeLessThanOrEqual(maxAllowedP75Ms);
+  });
+
+  test('Issue #105: a walkthrough and a step check mark nothing before the answer, keep their order on reload, and show outcomes after', async ({
+    page,
+  }, testInfo) => {
+    const walkthrough = await readAsset('domain-3/asset_d3_t3_l1_plan_mode_walkthrough.yaml');
+    const check = await readAsset('domain-3/asset_d3_t3_l1_plan_mode_check.yaml');
+    const firstStage = walkthrough.stages[0];
+    const squash = (text: string) => text.replace(/[`*]/g, '').replace(/\s+/g, ' ').trim();
+
+    const apiBodies: string[] = [];
+    page.on('response', async (res) => {
+      if (new URL(res.url()).pathname.startsWith('/api/')) {
+        apiBodies.push(await res.text().catch(() => ''));
+      }
+    });
+    /** Every option looks the same apart from its letter and text. */
+    const expectNothingMarked = async (options: Locator, count: number) => {
+      await expect(options).toHaveCount(count);
+      const looks = await options.evaluateAll((els) =>
+        els.map((el) => `${el.className}|${el.querySelectorAll('svg').length}`)
+      );
+      expect(new Set(looks).size, looks.join('\n')).toBe(1);
+      await expect(options.locator('input:checked')).toHaveCount(0);
+    };
+    const orderOf = (options: Locator) =>
+      options.evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
+
+    await authenticateLearner(page, `wos_e2e_i105_${testInfo.project.name}_${Date.now()}`);
+    await page.goto('/lessons/topic-3-3-lesson-1');
+
+    // 1. Walkthrough, before a choice
+    const widget = page.getByTestId('scenario-walkthrough-widget');
+    const choices = widget.locator('label[data-testid^="scenario-choice-"]');
+    await expectNothingMarked(choices, firstStage.choices.length);
+    await expect(widget.locator('[data-risk-level]')).toHaveCount(0);
+    await expect(widget.getByTestId('scenario-latest-outcome')).toHaveCount(0);
+    await page.waitForLoadState('networkidle');
+    const beforeChoice = squash([...apiBodies, await page.content()].join('\n'));
+    expect(squash(apiBodies.join('\n'))).toContain(squash(firstStage.choices[0].label).slice(0, 14));
+    for (const choice of firstStage.choices) {
+      expect(beforeChoice).not.toContain(squash(choice.summary));
+      expect(beforeChoice).not.toContain(squash(choice.tradeoff_note));
+      expect(beforeChoice).not.toContain(squash(choice.consequence_markdown).slice(0, 40));
+    }
+
+    const shownOrder = await orderOf(choices);
+    await page.reload();
+    await expect(choices).toHaveCount(firstStage.choices.length);
+    expect(await orderOf(choices)).toEqual(shownOrder);
+
+    // 2. Walkthrough, after a choice: every outcome shows and the Learner's own is named in text
+    const picked = firstStage.choices[0].choice_id;
+    await widget.getByTestId(`scenario-choice-${picked}`).click();
+    await widget.getByTestId('scenario-commit-choice').click();
+    const latest = widget.getByTestId('scenario-latest-outcome');
+    await expect(latest).toBeVisible();
+    for (const choice of firstStage.choices) {
+      const outcome = latest.getByTestId(`scenario-latest-choice-outcome-${choice.choice_id}`);
+      await expect(outcome).toContainText(squash(choice.consequence_markdown).slice(0, 40));
+      await expect(outcome.locator('[data-risk-level]')).toHaveCount(1);
+      await expect(outcome.getByText('Your choice')).toHaveCount(
+        choice.choice_id === picked ? 1 : 0
+      );
+    }
+
+    // 3. Step check, before and after the answer
+    await page.getByTestId('step-next-button').click();
+    const card = page.getByTestId('concept-check-card');
+    const options = card.locator('[data-testid^="concept-check-option-"]');
+    await expectNothingMarked(options, check.options.length);
+    await expect(card.getByTestId('concept-check-feedback')).toBeEmpty();
+    await page.waitForLoadState('networkidle');
+    const beforeAnswer = squash([...apiBodies, await page.content()].join('\n'));
+    const explanation = squash(check.server_only.explanation_summary).slice(0, 40);
+    for (const hidden of [
+      check.server_only.explanation_summary,
+      ...Object.values<string>(check.server_only.per_option_rationales),
+    ]) {
+      expect(beforeAnswer).not.toContain(squash(hidden).slice(0, 40));
+    }
+
+    const checkOrder = await orderOf(options);
+    await page.reload();
+    await expect(options).toHaveCount(check.options.length);
+    expect(await orderOf(options)).toEqual(checkOrder);
+
+    await card
+      .getByTestId(`concept-check-option-${check.server_only.correct_option_ids[0]}`)
+      .click();
+    await card.getByTestId('concept-check-submit').click();
+    await expect(card.getByTestId('concept-check-feedback')).toContainText(explanation);
+
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    ).toBeLessThanOrEqual(1);
+  });
+
+  test('Issue #107: an emptied config file fails Check my work and the repaired file passes', async ({
+    page,
+  }, testInfo) => {
+    const asset = await readAsset('domain-3/asset_d3_t1_l1_claude_md_inspector.yaml');
+    await authenticateLearner(page, `wos_e2e_i107_${testInfo.project.name}_${Date.now()}`);
+    await page.goto('/lessons/topic-3-1-lesson-1');
+
+    // The last step asks for the whole repair.
+    for (const step of [2, 3, 4]) {
+      await page.getByTestId('step-next-button').click();
+      await expect(page.getByTestId('step-indicator')).toHaveText(`Step ${step} of 4`);
+    }
+
+    const widget = page.getByTestId('config-inspector-widget');
+    const editor = widget.getByTestId('config-inspector-editor');
+    const summary = widget.getByTestId('config-validation-summary');
+    const check = async (content?: string) => {
+      if (content !== undefined) await editor.fill(content);
+      const checked = page.waitForResponse(
+        (r) =>
+          new URL(r.url()).pathname === '/api/a2ui/rpc' &&
+          r.request().postDataJSON()?.fn === 'validateConfig'
+      );
+      await widget.getByTestId('config-inspector-validate-btn').click();
+      const body = (await (await checked).json()) as {
+        result: { valid: boolean; diagnostics: Array<{ code: string; severity: string }> };
+      };
+      return body.result;
+    };
+
+    // Starting file, then the emptied file: both fail
+    expect((await check()).valid).toBe(false);
+    const emptied = await check('# Project notes\n');
+    expect(emptied.valid).toBe(false);
+    expect(emptied.diagnostics.some((d) => d.code.startsWith('CONFIG_RULE_'))).toBe(true);
+    await expect(summary).toContainText(/[1-9]\d* errors?/);
+
+    // Repaired file: passes with nothing left to fix
+    const repaired = await check(asset.reference_solution.root_claude_md);
+    expect(repaired.valid).toBe(true);
+    expect(repaired.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    await expect(summary).not.toContainText(/[1-9]\d* errors?/);
   });
 
   test('new guest completes Lesson 1.1.1 quiz on the full 38-Lesson release, signs up, and lands on Lesson 1.1.2 with progress kept', async ({

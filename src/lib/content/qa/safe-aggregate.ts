@@ -1,6 +1,52 @@
 import { assertZeroSecretsSerialized } from '@/lib/a2ui/redaction';
 import { assertNoSecretFields } from '@/lib/content/projections';
+import type {
+  BlindGuessingStrategyId,
+  GuessingCheckReport,
+  GuessingLimitKind,
+  GuessingSetScore,
+} from './guessing-check';
+import type { QaGateMode } from './gate-config';
 import type { DraftPrQaReport, QaFinding, ReleaseGatesReport } from './types';
+
+export interface SafeAggregateGuessingRuleScore {
+  strategy: BlindGuessingStrategyId;
+  applicable: boolean;
+  correctCount: number;
+  totalCount: number;
+  rate: number;
+  exceeded: boolean;
+}
+
+export interface SafeAggregateGuessingSetScore {
+  setId: string;
+  label: string;
+  kind: GuessingSetScore['kind'];
+  itemCount: number;
+  stepCheckCount?: number;
+  lessonQuizCount?: number;
+  shuffled: boolean;
+  limitKind: GuessingLimitKind;
+  limitCount?: number;
+  limitRate?: number;
+  gateMode: QaGateMode;
+  passed: boolean;
+  status: 'pass' | 'warning' | 'blocker';
+  rules: SafeAggregateGuessingRuleScore[];
+}
+
+export interface SafeAggregateGuessingCheckReport {
+  topicTests: SafeAggregateGuessingSetScore[];
+  mockExams: SafeAggregateGuessingSetScore[];
+  lessonSets: SafeAggregateGuessingSetScore[];
+  bankTotals: {
+    allTopicTests: SafeAggregateGuessingSetScore;
+    allMockExams: SafeAggregateGuessingSetScore;
+    allLessonQuestions: SafeAggregateGuessingSetScore;
+    lessonStepChecks: SafeAggregateGuessingSetScore;
+    lessonQuizQuestions: SafeAggregateGuessingSetScore;
+  };
+}
 
 export interface SafeAggregateDraftPrReport {
   mode: 'safe_aggregate_only';
@@ -34,6 +80,7 @@ export interface SafeAggregateDraftPrReport {
     nearDuplicates: number;
     section17BoundaryFlags: number;
   };
+  guessingCheck?: SafeAggregateGuessingCheckReport;
 }
 
 export interface SafeAggregateReleaseGatesReport {
@@ -50,6 +97,7 @@ export interface SafeAggregateReleaseGatesReport {
   blockerCountsByCategory: Record<string, number>;
   warningCountsByCode: Record<string, number>;
   warningCountsByCategory: Record<string, number>;
+  guessingCheck?: SafeAggregateGuessingCheckReport;
 }
 
 function countByCode(findings: ReadonlyArray<QaFinding>): Record<string, number> {
@@ -66,6 +114,60 @@ function countByCategory(findings: ReadonlyArray<QaFinding>): Record<string, num
     out[f.category] = (out[f.category] ?? 0) + 1;
   }
   return out;
+}
+
+function sanitizeGuessingSetScore(
+  setScore: GuessingSetScore
+): SafeAggregateGuessingSetScore {
+  return {
+    setId: String(setScore.setId),
+    label: String(setScore.label),
+    kind: setScore.kind,
+    itemCount: Number(setScore.itemCount),
+    ...(setScore.stepCheckCount !== undefined
+      ? { stepCheckCount: Number(setScore.stepCheckCount) }
+      : {}),
+    ...(setScore.lessonQuizCount !== undefined
+      ? { lessonQuizCount: Number(setScore.lessonQuizCount) }
+      : {}),
+    shuffled: Boolean(setScore.shuffled),
+    limitKind: setScore.limitKind,
+    ...(setScore.limitCount !== undefined ? { limitCount: Number(setScore.limitCount) } : {}),
+    ...(setScore.limitRate !== undefined ? { limitRate: Number(setScore.limitRate) } : {}),
+    gateMode: setScore.gateMode,
+    passed: Boolean(setScore.passed),
+    status: setScore.status,
+    rules: setScore.rules.map((r) => ({
+      strategy: r.strategy,
+      applicable: Boolean(r.applicable),
+      correctCount: Number(r.correctCount),
+      totalCount: Number(r.totalCount),
+      rate: Number(r.rate),
+      exceeded: Boolean(r.exceeded),
+    })),
+  };
+}
+
+/**
+ * Strictly allowlisted safe-aggregate projection of a GuessingCheckReport.
+ * Emits ONLY form/set IDs, strategy names, and numeric counts/rates/statuses —
+ * NEVER item IDs, option IDs, question wording, option text, keys, or localItemDetails.
+ */
+export function toSafeAggregateGuessingCheckReport(
+  report: GuessingCheckReport
+): SafeAggregateGuessingCheckReport {
+  return {
+    topicTests: report.topicTests.map(sanitizeGuessingSetScore),
+    mockExams: report.mockExams.map(sanitizeGuessingSetScore),
+    lessonSets: report.lessonSets.map(sanitizeGuessingSetScore),
+    bankTotals: {
+      allTopicTests: sanitizeGuessingSetScore(report.bankTotals.allTopicTests),
+      allMockExams: sanitizeGuessingSetScore(report.bankTotals.allMockExams),
+      allLessonQuestions: sanitizeGuessingSetScore(report.bankTotals.allLessonQuestions),
+      lessonStepChecks: sanitizeGuessingSetScore(report.bankTotals.lessonStepChecks),
+      lessonQuizQuestions: sanitizeGuessingSetScore(report.bankTotals.lessonQuizQuestions),
+    },
+  };
 }
 
 /**
@@ -126,6 +228,9 @@ export function toSafeAggregateDraftPrReport(
       nearDuplicates: report.adjudicationFlags.nearDuplicates.length,
       section17BoundaryFlags: report.adjudicationFlags.section17BoundaryFlags.length,
     },
+    ...(report.guessingCheck
+      ? { guessingCheck: toSafeAggregateGuessingCheckReport(report.guessingCheck) }
+      : {}),
   };
 
   assertNoSecretFields(safe, 'toSafeAggregateDraftPrReport');
@@ -174,6 +279,44 @@ export function formatSafeAggregateDraftPrMarkdown(report: SafeAggregateDraftPrR
       lines.push(
         `| \`${formKey}\` | ${split.d1} | ${split.d2} | ${split.d3} | ${split.d4} | ${split.d5} |`
       );
+    }
+  }
+
+  if (report.guessingCheck) {
+    const gc = report.guessingCheck;
+    const rows: SafeAggregateGuessingSetScore[] = [
+      ...gc.topicTests,
+      ...gc.mockExams,
+      ...gc.lessonSets,
+      ...(gc.bankTotals.allTopicTests.itemCount > 0 ? [gc.bankTotals.allTopicTests] : []),
+      ...(gc.bankTotals.allMockExams.itemCount > 0 ? [gc.bankTotals.allMockExams] : []),
+      ...(gc.bankTotals.allLessonQuestions.itemCount > 0
+        ? [
+            gc.bankTotals.allLessonQuestions,
+            gc.bankTotals.lessonStepChecks,
+            gc.bankTotals.lessonQuizQuestions,
+          ]
+        : []),
+    ];
+    if (rows.length > 0) {
+      lines.push(
+        '',
+        '## Blind Guessing Check Scores (Safe Aggregate)',
+        '',
+        '| Set | Items | Mode | Status | Longest | Shortest | Punctuation | Fewest Absolutes | Position |',
+        '| --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |'
+      );
+      for (const row of rows) {
+        const byStrat = new Map(row.rules.map((r) => [r.strategy, r]));
+        const cell = (s: BlindGuessingStrategyId): string => {
+          const r = byStrat.get(s);
+          if (!r || !r.applicable) return 'n/a';
+          return `${r.correctCount}/${r.totalCount} (${(r.rate * 100).toFixed(1)}%)${r.exceeded ? ' !' : ''}`;
+        };
+        lines.push(
+          `| \`${row.setId}\` | ${row.itemCount} | \`${row.gateMode}\` | ${row.status.toUpperCase()} | ${cell('longest_option')} | ${cell('shortest_option')} | ${cell('most_joining_punctuation')} | ${cell('fewest_absolute_words')} | ${cell('authored_position')} |`
+        );
+      }
     }
   }
 
@@ -230,6 +373,9 @@ export function toSafeAggregateReleaseGatesReport(
     blockerCountsByCategory: countByCategory(report.blockers),
     warningCountsByCode: countByCode(report.warnings),
     warningCountsByCategory: countByCategory(report.warnings),
+    ...(report.guessingCheck
+      ? { guessingCheck: toSafeAggregateGuessingCheckReport(report.guessingCheck) }
+      : {}),
   };
 
   assertNoSecretFields(safe, 'toSafeAggregateReleaseGatesReport');
@@ -266,6 +412,44 @@ export function formatSafeAggregateReleaseGatesMarkdown(
     `| Gate 2: Approvals & Adjudications | ${report.gates.approvalsAndAdjudications.passed ? 'PASS' : 'FAIL'} | ${report.gates.approvalsAndAdjudications.blockerCount} |`,
     `| Gate 3: Pinecone Anchors & Golden Eval | ${report.gates.pineconeAnchorsAndEval.passed ? 'PASS' : 'FAIL'} | ${report.gates.pineconeAnchorsAndEval.blockerCount} |`,
   ];
+
+  if (report.guessingCheck) {
+    const gc = report.guessingCheck;
+    const rows: SafeAggregateGuessingSetScore[] = [
+      ...gc.topicTests,
+      ...gc.mockExams,
+      ...gc.lessonSets,
+      ...(gc.bankTotals.allTopicTests.itemCount > 0 ? [gc.bankTotals.allTopicTests] : []),
+      ...(gc.bankTotals.allMockExams.itemCount > 0 ? [gc.bankTotals.allMockExams] : []),
+      ...(gc.bankTotals.allLessonQuestions.itemCount > 0
+        ? [
+            gc.bankTotals.allLessonQuestions,
+            gc.bankTotals.lessonStepChecks,
+            gc.bankTotals.lessonQuizQuestions,
+          ]
+        : []),
+    ];
+    if (rows.length > 0) {
+      lines.push(
+        '',
+        '## Blind Guessing Check Scores (Safe Aggregate)',
+        '',
+        '| Set | Items | Mode | Status | Longest | Shortest | Punctuation | Fewest Absolutes | Position |',
+        '| --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |'
+      );
+      for (const row of rows) {
+        const byStrat = new Map(row.rules.map((r) => [r.strategy, r]));
+        const cell = (s: BlindGuessingStrategyId): string => {
+          const r = byStrat.get(s);
+          if (!r || !r.applicable) return 'n/a';
+          return `${r.correctCount}/${r.totalCount} (${(r.rate * 100).toFixed(1)}%)${r.exceeded ? ' !' : ''}`;
+        };
+        lines.push(
+          `| \`${row.setId}\` | ${row.itemCount} | \`${row.gateMode}\` | ${row.status.toUpperCase()} | ${cell('longest_option')} | ${cell('shortest_option')} | ${cell('most_joining_punctuation')} | ${cell('fewest_absolute_words')} | ${cell('authored_position')} |`
+        );
+      }
+    }
+  }
 
   const blockerCodes = Object.entries(report.blockerCountsByCode).sort(([a], [b]) =>
     a.localeCompare(b)

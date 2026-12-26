@@ -85,6 +85,7 @@ import {
   wasMessageSaved,
   type DraftBase,
 } from './debrief-client';
+import { FocusedItemStepLinks } from './FocusedItemStepLinks';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -2001,6 +2002,8 @@ export function DebriefWorkspace({
                       />
                     </div>
                   )}
+
+                  <FocusedItemStepLinks item={focusedItem} />
 
                   {focusedScenario && (
                     <details

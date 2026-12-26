@@ -28,6 +28,10 @@ export interface WidgetCallbacksValue {
     selected: string | string[],
     submissionId?: string
   ) => Promise<void> | void;
+  onRevealConceptAnswer?: (
+    surfaceId: string,
+    submissionId?: string
+  ) => Promise<void> | void;
   onValidateConfig?: (
     surfaceId: string,
     args: { files: Record<string, string>; activeFileId: string | null }

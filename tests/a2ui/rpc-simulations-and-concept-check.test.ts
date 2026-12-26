@@ -2012,12 +2012,23 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
         path: [],
       },
       {
-        label: 'agentic_loop: awaiting_model (multi-choice Step + Branch + Fault)',
+        label: 'agentic_loop: awaiting_model (multi-choice Step + 2 Branch + Fault)',
         archetype: 'agentic_loop',
         expectedState: 'awaiting_model',
+        expectedCount: 4,
+        expectedKinds: ['normal', 'branch', 'branch', 'fault'],
+        path: [{ action: 'step', event: 'send_user_request' }],
+      },
+      {
+        label: 'agentic_loop: truncated_tool_use (multi-choice Step + Branch + Fault)',
+        archetype: 'agentic_loop',
+        expectedState: 'truncated_tool_use',
         expectedCount: 3,
         expectedKinds: ['normal', 'branch', 'fault'],
-        path: [{ action: 'step', event: 'send_user_request' }],
+        path: [
+          { action: 'step', event: 'send_user_request' },
+          { action: 'step', event: 'model_returns_max_tokens' },
+        ],
       },
       {
         label: 'agentic_loop: tool_use_requested (multi-choice Step + Fault)',
@@ -2039,6 +2050,20 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
         path: [
           { action: 'step', event: 'send_user_request' },
           { action: 'step', event: 'model_returns_tool_use' },
+          { action: 'inject', event: 'inject_tool_error' },
+        ],
+      },
+      {
+        label: 'agentic_loop: repeated_tool_error (multi-choice Step + Branch)',
+        archetype: 'agentic_loop',
+        expectedState: 'repeated_tool_error',
+        expectedCount: 2,
+        expectedKinds: ['normal', 'branch'],
+        path: [
+          { action: 'step', event: 'send_user_request' },
+          { action: 'step', event: 'model_returns_tool_use' },
+          { action: 'inject', event: 'inject_tool_error' },
+          { action: 'step', event: 'model_retries_with_fixed_args' },
           { action: 'inject', event: 'inject_tool_error' },
         ],
       },
@@ -2114,6 +2139,29 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
         path: [
           { action: 'step', event: 'generate_candidate' },
           { action: 'inject', event: 'inject_schema_error' },
+        ],
+      },
+      {
+        label: 'validation_retry: semantic_violation (multi-choice Step + Branch)',
+        archetype: 'validation_retry',
+        expectedState: 'semantic_violation',
+        expectedCount: 2,
+        expectedKinds: ['normal', 'branch'],
+        path: [
+          { action: 'step', event: 'generate_candidate' },
+          { action: 'inject', event: 'inject_semantic_mismatch' },
+        ],
+      },
+      {
+        label: 'validation_retry: semantic_retrying_once (multi-choice Step + Branch)',
+        archetype: 'validation_retry',
+        expectedState: 'semantic_retrying_once',
+        expectedCount: 2,
+        expectedKinds: ['normal', 'branch'],
+        path: [
+          { action: 'step', event: 'generate_candidate' },
+          { action: 'inject', event: 'inject_semantic_mismatch' },
+          { action: 'step', event: 'repair_semantic_with_difference' },
         ],
       },
 

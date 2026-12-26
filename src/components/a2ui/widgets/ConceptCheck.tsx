@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import { Bug, CheckCircle2, Code2, XCircle } from 'lucide-react';
 import type {
+  ConceptCheckFirstAttempt,
   ConceptCheckGradingResult,
   ConceptCheckKind,
   ConceptCheckOption,
@@ -98,38 +99,85 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       )
     : [];
 
-  const grading = (ccState?.grading ?? ccState?.result ?? ccState?.lastResult) as
-    | ConceptCheckGradingResult
-    | undefined;
+  const rawGrading = ccState?.grading ?? ccState?.result ?? ccState?.lastResult;
+  const grading: ConceptCheckGradingResult | undefined =
+    isRecord(rawGrading) &&
+    (typeof rawGrading.submissionId === 'string' || typeof rawGrading.isCorrect === 'boolean')
+      ? (rawGrading as unknown as ConceptCheckGradingResult)
+      : undefined;
+
+  const rawFirstAttempt = ccState?.firstAttempt;
+  const firstAttempt: ConceptCheckFirstAttempt | undefined =
+    isRecord(rawFirstAttempt) &&
+    typeof rawFirstAttempt.submissionId === 'string' &&
+    rawFirstAttempt.submissionId.length > 0 &&
+    typeof rawFirstAttempt.feedback === 'string'
+      ? (rawFirstAttempt as unknown as ConceptCheckFirstAttempt)
+      : undefined;
+
+  const isFinished = Boolean(grading);
+  const isBetweenTries = Boolean(!isFinished && firstAttempt);
+
+  const triedOptionIds = useMemo<string[]>(() => {
+    if (!firstAttempt) return [];
+    if (Array.isArray(firstAttempt.selectedOptionIds) && firstAttempt.selectedOptionIds.length > 0) {
+      return firstAttempt.selectedOptionIds.filter((v): v is string => typeof v === 'string');
+    }
+    return firstAttempt.selectedOptionId ? [firstAttempt.selectedOptionId] : [];
+  }, [firstAttempt]);
+  const triedSet = useMemo(() => new Set<string>(triedOptionIds), [triedOptionIds]);
 
   const overlay = callbacks.dirtyDraftOverlay?.[surfaceId];
   const initialSelectedIds = useMemo<string[]>(() => {
+    if (grading) {
+      if (grading.selectedOptionIds && grading.selectedOptionIds.length > 0) {
+        return grading.selectedOptionIds;
+      }
+      if (grading.selectedOptionId) {
+        return [grading.selectedOptionId];
+      }
+      return [];
+    }
+
+    const filterSingleTried = (ids: string[]) =>
+      isBetweenTries && checkKind !== 'multi_select'
+        ? ids.filter((id) => !triedSet.has(id))
+        : ids;
+
     if (Array.isArray(overlay?.selectedOptionIds)) {
-      return overlay.selectedOptionIds.filter((v): v is string => typeof v === 'string');
+      return filterSingleTried(
+        overlay.selectedOptionIds.filter((v): v is string => typeof v === 'string')
+      );
     }
     if (typeof overlay?.selectedOptionId === 'string' && overlay.selectedOptionId) {
-      return [overlay.selectedOptionId];
+      return filterSingleTried([overlay.selectedOptionId]);
     }
-    if (Array.isArray(ccState?.selectedOptionIds) && ccState.selectedOptionIds.length > 0) {
-      return ccState.selectedOptionIds.filter((v): v is string => typeof v === 'string');
+    // On a select-all question an empty saved list is the learner's own choice: they cleared it.
+    if (
+      Array.isArray(ccState?.selectedOptionIds) &&
+      (ccState.selectedOptionIds.length > 0 || checkKind === 'multi_select')
+    ) {
+      return filterSingleTried(
+        ccState.selectedOptionIds.filter((v): v is string => typeof v === 'string')
+      );
     }
     if (typeof ccState?.selectedOptionId === 'string' && ccState.selectedOptionId) {
-      return [ccState.selectedOptionId];
+      return filterSingleTried([ccState.selectedOptionId]);
     }
-    if (grading?.selectedOptionIds && grading.selectedOptionIds.length > 0) {
-      return grading.selectedOptionIds;
-    }
-    if (grading?.selectedOptionId) {
-      return [grading.selectedOptionId];
+    if (isBetweenTries && checkKind === 'multi_select' && triedOptionIds.length > 0) {
+      return triedOptionIds;
     }
     return [];
   }, [
+    grading,
+    isBetweenTries,
+    checkKind,
+    triedSet,
+    triedOptionIds,
     overlay?.selectedOptionIds,
     overlay?.selectedOptionId,
     ccState?.selectedOptionIds,
     ccState?.selectedOptionId,
-    grading?.selectedOptionIds,
-    grading?.selectedOptionId,
   ]);
 
   const [selectedIds, setSelectedIds] = useState<string[]>(initialSelectedIds);
@@ -138,22 +186,49 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
   }, [initialSelectedIds]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRevealing, setIsRevealing] = useState(false);
   const [rpcError, setRpcError] = useState<string | null>(null);
 
   const groupName = useId();
   const resultRef = useRef<HTMLDivElement | null>(null);
   const answeredHereRef = useRef(false);
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const focusBeforeRequestRef = useRef<HTMLElement | null>(null);
   const submittingRef = useRef(false);
   const pendingSubmissionRef = useRef<{ key: string; submissionId: string } | null>(null);
+  const pendingRevealRef = useRef<{ key: string; submissionId: string } | null>(null);
 
+  // Depends on which result is shown, not on its object: a refresh that brings the first try again
+  // must not use up the focus move meant for the second.
+  const shownResultKey = grading
+    ? `graded:${grading.submissionId ?? ''}`
+    : firstAttempt
+      ? `first:${firstAttempt.submissionId}`
+      : null;
   useEffect(() => {
-    if (grading && answeredHereRef.current) {
+    if (shownResultKey && answeredHereRef.current) {
       answeredHereRef.current = false;
       resultRef.current?.focus();
     }
-  }, [grading]);
+  }, [shownResultKey]);
+
+  const isBusy = isSubmitting || isRevealing;
+
+  // The controls are disabled during a request, which drops keyboard focus. Give it back on failure.
+  const rememberFocus = () => {
+    const active = document.activeElement;
+    focusBeforeRequestRef.current =
+      active instanceof HTMLElement && formRef.current?.contains(active) ? active : null;
+  };
+  useEffect(() => {
+    if (!rpcError || isBusy) return;
+    if (!document.activeElement || document.activeElement === document.body) {
+      focusBeforeRequestRef.current?.focus();
+    }
+  }, [rpcError, isBusy]);
 
   const handleSelectSingle = (optionId: string) => {
+    if (isFinished || isBusy || (isBetweenTries && triedSet.has(optionId))) return;
     setSelectedIds([optionId]);
     context.dataContext.dataModel.set(`${statePath}/selectedOptionId`, optionId);
     context.dataContext.dataModel.set(`${statePath}/selectedOptionIds`, [optionId]);
@@ -164,6 +239,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
   };
 
   const handleToggleMulti = (optionId: string) => {
+    if (isFinished || isBusy) return;
     const next = selectedIds.includes(optionId)
       ? selectedIds.filter((id) => id !== optionId)
       : [...selectedIds, optionId];
@@ -175,15 +251,32 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
     });
   };
 
+  const isSameAsFirstTry = useMemo(() => {
+    if (!isBetweenTries || triedOptionIds.length === 0) return false;
+    if (selectedIds.length !== triedOptionIds.length) return false;
+    const a = [...selectedIds].sort();
+    const b = [...triedOptionIds].sort();
+    return a.every((val, i) => val === b[i]);
+  }, [isBetweenTries, selectedIds, triedOptionIds]);
+
   const handleSubmit = async () => {
-    if (selectedIds.length === 0 || submittingRef.current || isSubmitting || Boolean(grading)) {
+    if (
+      selectedIds.length === 0 ||
+      isSameAsFirstTry ||
+      submittingRef.current ||
+      isSubmitting ||
+      isRevealing ||
+      isFinished
+    ) {
       return;
     }
     submittingRef.current = true;
+    rememberFocus();
     setRpcError(null);
     setIsSubmitting(true);
     answeredHereRef.current = true;
-    const selectionKey = `${surfaceId}:${[...selectedIds].sort().join(',')}`;
+    const attemptTag = firstAttempt?.submissionId ?? 'try1';
+    const selectionKey = `${surfaceId}:${attemptTag}:${[...selectedIds].sort().join(',')}`;
     if (!pendingSubmissionRef.current || pendingSubmissionRef.current.key !== selectionKey) {
       pendingSubmissionRef.current = {
         key: selectionKey,
@@ -205,12 +298,46 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
     }
   };
 
+  const handleRevealAnswer = async () => {
+    if (
+      !isBetweenTries ||
+      !callbacks.onRevealConceptAnswer ||
+      submittingRef.current ||
+      isSubmitting ||
+      isRevealing ||
+      isFinished
+    ) {
+      return;
+    }
+    submittingRef.current = true;
+    rememberFocus();
+    setRpcError(null);
+    setIsRevealing(true);
+    answeredHereRef.current = true;
+    const revealKey = `${surfaceId}:${firstAttempt?.submissionId ?? 'none'}:reveal`;
+    if (!pendingRevealRef.current || pendingRevealRef.current.key !== revealKey) {
+      pendingRevealRef.current = {
+        key: revealKey,
+        submissionId: makeSubmissionId('cc_rev'),
+      };
+    }
+    try {
+      await callbacks.onRevealConceptAnswer(surfaceId, pendingRevealRef.current.submissionId);
+    } catch (err) {
+      answeredHereRef.current = false;
+      setRpcError(err instanceof Error ? err.message : 'Could not show the answer. Please try again.');
+    } finally {
+      submittingRef.current = false;
+      setIsRevealing(false);
+    }
+  };
+
   const handleDiscuss = () => {
     callbacks.onTriggerCheckpoint({
       name: 'discuss_concept_check',
       surfaceId,
       sourceComponentId: context.componentModel.id,
-      submissionId: grading?.submissionId ?? makeSubmissionId('cc_chk'),
+      submissionId: grading?.submissionId ?? firstAttempt?.submissionId ?? makeSubmissionId('cc_chk'),
       context: {
         checkId,
         checkKind,
@@ -251,14 +378,16 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
 
   return (
     <form
+      ref={formRef}
       aria-label="Quick check"
       data-testid="concept-check-card"
       data-surface-id={surfaceId}
       data-check-kind={checkKind}
+      data-attempt-state={isFinished ? 'finished' : isBetweenTries ? 'second_try' : 'unanswered'}
       className="panel min-w-0 p-4 sm:p-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!grading && !isSubmitting) void handleSubmit();
+        if (!isFinished && !isBusy) void handleSubmit();
       }}
     >
       {showHeaderRow && (
@@ -281,7 +410,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
               </span>
             )}
           </div>
-          {!isLessonQuiz && !grading && (
+          {!isLessonQuiz && !isFinished && (
             <span
               data-testid="concept-check-ungraded-badge"
               className="text-note text-ink-faint"
@@ -333,7 +462,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       )}
 
       <fieldset
-        disabled={Boolean(grading)}
+        disabled={isFinished || isBusy}
         className={`${showHeaderRow || Boolean(codeSnippet && codeLanguageMeta) ? 'mt-4 ' : ''}min-w-0 w-full`}
       >
         <legend className="text-body leading-snug font-medium break-words text-ink">
@@ -348,9 +477,10 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
             const isMissedCorrect = isCorrectOpt && !wasPicked;
             const isWrongPick = Boolean(grading && wasPicked && !isCorrectOpt);
             const isUnselectedDistractor = Boolean(grading && !isCorrectOpt && !wasPicked);
-            const letterBadge =
-              opt.id.length <= 2 ? opt.id.toUpperCase() : String.fromCharCode(65 + idx);
-            // SECURITY INVARIANT: Never expose opt.detail or any rationale before grading exists.
+            const isTriedBetween = Boolean(isBetweenTries && triedSet.has(opt.id));
+            const isSingleTriedLocked = isTriedBetween && checkKind !== 'multi_select';
+            const letterBadge = String.fromCharCode(65 + idx);
+            // SECURITY INVARIANT: Never expose opt.detail or any unsubmitted rationale before grading exists.
             const optionRationale = grading ? grading.perOptionRationales?.[opt.id] : undefined;
 
             const resultAttr = isRightPicked
@@ -359,7 +489,9 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                 ? 'missed'
                 : isWrongPick
                   ? 'wrong'
-                  : undefined;
+                  : isSingleTriedLocked
+                    ? 'tried'
+                    : undefined;
 
             const chipClass = isRightPicked
               ? 'border-ok/50 bg-ok/20 text-ok'
@@ -367,22 +499,29 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                 ? 'border-ok/45 bg-ok/15 text-ok'
                 : isWrongPick
                   ? 'border-bad/50 bg-bad/20 text-bad'
-                  : !grading && isChecked
-                    ? 'border-accent/60 bg-accent/20 text-accent'
-                    : 'border-line bg-raised text-ink-faint';
+                  : isSingleTriedLocked
+                    ? 'border-bad/40 bg-bad/12 text-bad'
+                    : !grading && isChecked
+                      ? 'border-accent/60 bg-accent/20 text-accent'
+                      : 'border-line bg-raised text-ink-faint';
 
             return (
               <label
                 key={opt.id}
-                className={`choice min-w-0 transition-colors ${isUnselectedDistractor ? 'opacity-80' : ''}`}
+                className={`choice min-w-0 transition-colors ${
+                  isUnselectedDistractor || isSingleTriedLocked ? 'opacity-80' : ''
+                }`}
                 data-testid={`concept-check-option-${opt.id}`}
+                data-display-letter={letterBadge}
                 data-result={resultAttr}
+                data-tried={isTriedBetween ? 'true' : undefined}
               >
                 <input
                   type={checkKind === 'multi_select' ? 'checkbox' : 'radio'}
                   name={groupName}
                   value={opt.id}
                   checked={isChecked}
+                  disabled={isFinished || isSingleTriedLocked}
                   onChange={() =>
                     checkKind === 'multi_select'
                       ? handleToggleMulti(opt.id)
@@ -397,6 +536,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                 </span>
                 <span className="min-w-0 flex-1 text-ui break-words">
                   <span className="block text-ink">
+                    <span className="sr-only">Option {letterBadge}: </span>
                     <InlineText text={opt.label} />
                   </span>
                   {isRightPicked && (
@@ -417,6 +557,23 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                       Your selection
                     </span>
                   )}
+                  {isSingleTriedLocked && (
+                    <span
+                      data-testid={`concept-check-tried-badge-${opt.id}`}
+                      className="mt-1.5 inline-flex items-center gap-1 rounded border border-bad/35 bg-bad/10 px-1.5 py-0.5 text-note leading-none font-semibold text-bad"
+                    >
+                      <XCircle aria-hidden="true" className="size-3.5" />
+                      Tried
+                    </span>
+                  )}
+                  {isTriedBetween && checkKind === 'multi_select' && (
+                    <span
+                      data-testid={`concept-check-tried-badge-${opt.id}`}
+                      className="mt-1.5 inline-flex items-center gap-1 rounded border border-line bg-raised px-1.5 py-0.5 text-note leading-none font-medium text-ink-muted"
+                    >
+                      Tried
+                    </span>
+                  )}
                   {optionRationale && (
                     <span className="mt-2 block border-t border-line/70 pt-1.5 text-note text-ink-muted">
                       <InlineText text={optionRationale} />
@@ -432,10 +589,26 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       <div
         ref={resultRef}
         role="status"
+        aria-live="polite"
+        aria-atomic="true"
         tabIndex={-1}
         data-testid="concept-check-feedback"
         className="outline-none"
       >
+        {isBetweenTries && firstAttempt && (
+          <div className="mt-5 flex items-start gap-3 rounded-lg border border-bad/40 bg-bad/[0.08] px-4 py-3">
+            <XCircle className="mt-0.5 size-5 shrink-0 text-bad" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="text-body font-semibold text-bad">
+                Not quite — try once more.
+              </p>
+              <p className="mt-1 max-w-[68ch] text-ui break-words text-ink-muted">
+                <InlineText text={firstAttempt.feedback} />
+              </p>
+            </div>
+          </div>
+        )}
+
         {grading && (
           <div
             className={`mt-5 flex items-start gap-3 rounded-lg border px-4 py-3 ${
@@ -455,7 +628,11 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                   grading.isCorrect ? 'text-ok' : 'text-bad'
                 }`}
               >
-                {grading.isCorrect ? 'Correct.' : 'Not quite.'}
+                {grading.isCorrect
+                  ? 'Correct.'
+                  : grading.revealedAnswer
+                    ? 'Answer shown.'
+                    : 'Not quite.'}
               </p>
               <p className="mt-1 max-w-[68ch] text-ui break-words text-ink-muted">
                 <InlineText text={grading.rationale} />
@@ -487,7 +664,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
         </div>
       )}
 
-      <div className="mt-5">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
         {grading ? (
           <button
             key="discuss"
@@ -499,15 +676,29 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
             Discuss with tutor
           </button>
         ) : (
-          <button
-            key="check"
-            type="submit"
-            disabled={selectedIds.length === 0 || isSubmitting}
-            data-testid="concept-check-submit"
-            className="btn-primary"
-          >
-            {isSubmitting ? 'Checking…' : 'Check answer'}
-          </button>
+          <>
+            <button
+              key="check"
+              type="submit"
+              disabled={selectedIds.length === 0 || isSameAsFirstTry || isBusy}
+              data-testid="concept-check-submit"
+              className="btn-primary"
+            >
+              {isSubmitting ? 'Checking…' : 'Check answer'}
+            </button>
+            {isBetweenTries && (
+              <button
+                key="show-answer"
+                type="button"
+                onClick={() => void handleRevealAnswer()}
+                disabled={isBusy || !callbacks.onRevealConceptAnswer}
+                data-testid="concept-check-show-answer"
+                className="btn-secondary"
+              >
+                {isRevealing ? 'Showing answer…' : 'Show the answer'}
+              </button>
+            )}
+          </>
         )}
       </div>
     </form>

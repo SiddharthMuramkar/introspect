@@ -2206,7 +2206,7 @@ async function runProductionTutorTurnRegistered(
         // 4. open_scenario_walkthrough (Stage)
         open_scenario_walkthrough: tool({
           description:
-            'Open a persistent Stage ScenarioWalkthrough widget with multi-stage authored branching enterprise decisions, deterministic consequences, trade-off notes, and risk levels. EVERY stage MUST include a non-empty choices array (2-4 choices, each with consequenceMarkdown); keep to 2-3 concise stages so every stage has complete choices, and keep tutorAnnotation/explanationNote <= 550 chars.',
+            'Open a persistent Stage ScenarioWalkthrough widget with multi-stage authored branching enterprise decisions, deterministic consequences, trade-off notes, and risk levels. EVERY stage MUST include a non-empty choices array (2-4 choices, each with consequenceMarkdown); keep to 2-3 concise stages so every stage has complete choices, and keep tutorAnnotation/explanationNote <= 550 chars. Never refer to choices by letter or position in consequences, trade-off notes or explanations: choices are shuffled on screen, so name what the choice does.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             scenarioId: z.string().min(1).max(60).optional(),
@@ -2338,7 +2338,7 @@ async function runProductionTutorTurnRegistered(
         // 5. open_concept_check (Inline — ungraded, excludedFromMastery: true, server-only secrets)
         open_concept_check: tool({
           description:
-            'Emit an ungraded inline ConceptCheck (single_choice A-D, multi_select, or spot_the_bug; max 1 per turn; excluded from Mastery). Keep prompt <= 550 chars, option labels <= 240 chars, and rationale <= 950 chars. Server strips answerKey, correctOptionIds, rationales, and flawTypes into server-only storage before compiling or streaming.',
+            'Emit an ungraded inline ConceptCheck (single_choice A-D, multi_select, or spot_the_bug; max 1 per turn; excluded from Mastery). Keep prompt <= 550 chars, option labels <= 240 chars, and rationale <= 950 chars. Server strips answerKey, correctOptionIds, rationales, and flawTypes into server-only storage before compiling or streaming. Never refer to options by letter or position in the prompt, rationale or perOptionRationales: options are shuffled on screen, so name what the option says.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             checkId: z.string().min(2).max(60).optional(),
@@ -2422,6 +2422,7 @@ async function runProductionTutorTurnRegistered(
                   useInlinePrefix: true,
                   checkId,
                   checkKind: input.checkKind,
+                  maxAttempts: !isDebrief && loadedSession.lessonView !== 'quiz' ? 2 : 1,
                   prompt: input.prompt,
                   codeSnippet: input.codeSnippet,
                   codeLanguage: input.codeLanguage,

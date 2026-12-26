@@ -1,9 +1,11 @@
 import type { UIMessage } from 'ai';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  addressWithoutLinkedStep,
   learnerMessageWasSaved,
   reconcileDrafts,
   requestLessonSession,
+  requestLinkedStep,
   resolveSaveConflict,
   type DraftBase,
 } from '@/components/lesson/lesson-workspace-logic';
@@ -59,6 +61,47 @@ describe('requestLessonSession', () => {
       '/api/lesson/session?lessonId=topic-1-1-lesson-1',
       expect.objectContaining({ method: 'POST', credentials: 'same-origin' })
     );
+  });
+});
+
+describe('requestLinkedStep', () => {
+  const reply = (status: number, body: unknown) => () =>
+    Promise.resolve(new Response(JSON.stringify(body), { status }));
+  const run = async (...answers: Array<() => Promise<Response>>) => {
+    const fetchMock = vi.fn(() => answers.shift()!());
+    vi.stubGlobal('fetch', fetchMock);
+    return { outcome: await requestLinkedStep('s', 2, 0), calls: fetchMock.mock.calls.length };
+  };
+
+  it('tries once more after a dropped connection or a server error', async () => {
+    const ok = reply(200, { lessonView: 'step' });
+    const moved = { kind: 'moved', body: { lessonView: 'step' } };
+    expect(await run(() => Promise.reject(new TypeError('offline')), ok)).toEqual({
+      outcome: moved,
+      calls: 2,
+    });
+    expect(await run(reply(500, {}), ok)).toEqual({ outcome: moved, calls: 2 });
+    expect(await run(reply(500, {}), reply(503, {}))).toEqual({
+      outcome: { kind: 'failed' },
+      calls: 2,
+    });
+    expect(await run(reply(404, {}))).toEqual({ outcome: { kind: 'failed' }, calls: 1 });
+  });
+
+  it('passes on the running assessment when it locks the Lesson', async () => {
+    const body = { error: 'assessment_lock_active', attemptId: 'att_1' };
+    expect(await run(reply(403, body))).toEqual({ outcome: { kind: 'locked', body }, calls: 1 });
+  });
+});
+
+describe('addressWithoutLinkedStep', () => {
+  it('removes only the linked step, and only on this Lesson', () => {
+    const at = (pathname: string, search: string) => ({ pathname, search, hash: '#x' });
+    expect(addressWithoutLinkedStep('l1', at('/lessons/l1', '?beat=b&step=2&keep=1'))).toBe(
+      '/lessons/l1?keep=1#x'
+    );
+    expect(addressWithoutLinkedStep('l1', at('/lessons/l1', '?keep=1'))).toBeNull();
+    expect(addressWithoutLinkedStep('l1', at('/lessons/l2', '?beat=b'))).toBeNull();
   });
 });
 
@@ -134,6 +177,18 @@ describe('resolveSaveConflict', () => {
     expect(
       resolveSaveConflict({ base, patch, server: server({ notes: 'theirs', other: 1 }) })
     ).toMatchObject({ kind: 'conflict', conflicts: [{ path: 'notes', localValue: 'mine' }] });
+  });
+
+  it('never re-sends or asks about a selection on a check that was just answered', () => {
+    const open: DraftBase = { revision: 1, state: { selectedOptionId: null } };
+    const pick = { selectedOptionId: 'B' };
+    const tried = { selectedOptionId: null, firstAttempt: { selectedOptionId: 'B' } };
+    const graded = { selectedOptionId: 'A', grading: { isCorrect: false } };
+    for (const state of [tried, graded]) {
+      expect(resolveSaveConflict({ base: open, patch: pick, server: server(state) })).toEqual({
+        kind: 'already-saved',
+      });
+    }
   });
 });
 

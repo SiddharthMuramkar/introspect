@@ -11,6 +11,7 @@ import type {
   DebriefMockSummaryDTO,
   DebriefOverallScoreDTO,
   DebriefRecommendedLessonDTO,
+  DebriefRecommendedStepDTO,
   DebriefSummaryItemChipDTO,
 } from '@/lib/debrief/types';
 import type {
@@ -174,6 +175,11 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
     summaryState?.recommendedLessons
   )
     ? (summaryState.recommendedLessons as DebriefRecommendedLessonDTO[])
+    : [];
+  const recommendedSteps: DebriefRecommendedStepDTO[] = Array.isArray(
+    summaryState?.recommendedSteps
+  )
+    ? (summaryState.recommendedSteps as DebriefRecommendedStepDTO[])
     : [];
   const mockSummary = isRecord(summaryState?.mockSummary)
     ? (summaryState.mockSummary as unknown as DebriefMockSummaryDTO)
@@ -639,6 +645,50 @@ export function DebriefSummaryView({ context }: { context: ComponentContext }) {
               })}
             </div>
           )}
+        </section>
+      )}
+
+      {/* Targeted Lesson steps for missed/blank questions (deduplicated) */}
+      {recommendedSteps.length > 0 && (
+        <section
+          aria-label="Lesson steps to review"
+          data-testid="debrief-recommended-steps"
+          className="space-y-3 border-t border-line pt-4"
+        >
+          <div>
+            <h3 className="text-ui font-medium text-ink">Steps to review</h3>
+            <p className="mt-0.5 text-note text-ink-faint">
+              Jump straight to the lesson step that teaches each missed idea. Your review stays
+              saved.
+            </p>
+          </div>
+
+          <ul className="space-y-2">
+            {recommendedSteps.map((step) => (
+              <li key={`${step.lessonId}::${step.beatId}`}>
+                <Link
+                  href={step.href}
+                  data-testid={`debrief-recommended-step-${step.lessonId}-${step.beatId}`}
+                  className="flex items-start justify-between gap-3 rounded-lg border border-accent/35 bg-raised px-3.5 py-3 text-ui transition-colors hover:border-accent"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <BookOpen aria-hidden="true" className="size-4 shrink-0 text-accent" />
+                      <span className="text-note font-medium text-accent">Review this:</span>
+                      <span className="font-medium text-ink break-words">{step.stepTitle}</span>
+                    </div>
+                    <p className="mt-1 text-note text-ink-muted">
+                      {step.lessonTitle} · Step {step.stepNumber}
+                      {step.questionNumbers.length > 0
+                        ? ` · ${step.questionNumbers.length === 1 ? `Question ${step.questionNumbers[0]}` : `Questions ${step.questionNumbers.join(', ')}`}`
+                        : ''}
+                    </p>
+                  </div>
+                  <ArrowUpRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

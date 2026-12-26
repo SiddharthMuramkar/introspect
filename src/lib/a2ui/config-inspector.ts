@@ -76,10 +76,75 @@ export interface ConfigFileTabMeta {
   referenceContent?: string;
 }
 
+export type ConfigValidationRule =
+  | {
+      id: string;
+      type: 'value_present';
+      file_id?: string;
+      beat_ids?: string[];
+      path?: string;
+      any_of_paths?: string[];
+      equals?: unknown;
+      one_of?: unknown[];
+      contains?: unknown[];
+      contains_any_pattern?: string[];
+      pattern?: string;
+      all_patterns?: string[];
+      min_length?: number;
+      nullable?: boolean;
+      all_items_not_pattern?: string;
+      message: string;
+    }
+  | {
+      id: string;
+      type: 'value_absent';
+      file_id?: string;
+      beat_ids?: string[];
+      path?: string;
+      equals?: unknown;
+      pattern?: string;
+      no_hardcoded_secrets?: boolean;
+      message: string;
+    }
+  | {
+      id: string;
+      type: 'glob_matches';
+      file_id?: string;
+      beat_ids?: string[];
+      must_match: string[];
+      must_reject: string[];
+      message: string;
+    }
+  | {
+      id: string;
+      type: 'hook_exists';
+      file_id?: string;
+      beat_ids?: string[];
+      event: string;
+      matcher_must_match?: string[];
+      matcher_must_reject?: string[];
+      require_command?: boolean;
+      disallow_echo_only?: boolean;
+      message: string;
+    }
+  | {
+      id: string;
+      type: 'section_exists';
+      file_id?: string;
+      beat_ids?: string[];
+      heading_pattern: string;
+      content_pattern?: string;
+      content_all_patterns?: string[];
+      min_content_chars?: number;
+      message: string;
+    };
+
 export interface ValidateConfigFilesParams {
   files: ConfigFileInput[] | Record<string, string>;
   tabs?: ConfigFileTabMeta[];
   referenceFiles?: Record<string, string>;
+  validationRules?: readonly ConfigValidationRule[];
+  beatId?: string | null;
   submissionId?: string;
   nowIso?: string;
 }
@@ -1585,6 +1650,22 @@ const DANGEROUS_ALLOW_PATTERNS: RegExp[] = [
   /^\*$/,
 ];
 
+function isProjectOrLocalSettingsPath(filePath: string): boolean {
+  const normalized = filePath.trim().replace(/\\/g, '/');
+  if (!/(?:^|\/)\.claude\/settings(?:\.local)?\.json$/i.test(normalized)) {
+    return false;
+  }
+  if (
+    /^(?:~\/|\$HOME\/|%USERPROFILE%\/|\/etc\/|\/Library\/|\/ProgramData\/|[A-Za-z]:\/ProgramData\/)/i.test(
+      normalized
+    ) ||
+    /^\/(?:Users|home)\/[^/]+\/\.claude\/settings(?:\.local)?\.json$/i.test(normalized)
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function validateSettingsOrClaudeJson(
   file: ConfigFileInput,
   format: ConfigFileFormat
@@ -1651,6 +1732,7 @@ function validateSettingsOrClaudeJson(
     } else {
       const perms = root.permissions;
       if (perms.defaultMode === 'bypassPermissions') {
+        const isProjectOrLocal = isProjectOrLocalSettingsPath(file.path);
         diagnostics.push({
           fileId: file.fileId,
           path: file.path,
@@ -1658,7 +1740,9 @@ function validateSettingsOrClaudeJson(
           line: findJsonKeyLine(lines, 'defaultMode', permLine),
           severity: 'error',
           code: 'SETTINGS_UNGUARDED_BYPASS_MODE',
-          message: 'Unguarded `defaultMode: "bypassPermissions"` disables interactive permission gates.',
+          message: isProjectOrLocal
+            ? 'Project and local settings ignore `defaultMode: "bypassPermissions"` (in older Claude Code versions it disabled permission gates); remove it—bypass mode belongs only in disposable containers.'
+            : 'Unguarded `defaultMode: "bypassPermissions"` disables interactive permission gates; restrict bypass mode to disposable isolated containers.',
           suggestion: 'Use scoped `permissions.allow` + explicit `permissions.deny` rules instead of global bypass.',
         });
       }
@@ -2391,6 +2475,937 @@ export function computeLineReferenceDiff(params: {
 }
 
 // ============================================================================
+// 8. Exercise Validation Rules Evaluator (server-only, 5 compact rule types)
+// ============================================================================
+
+function deepEqualJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== typeof b) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((item, idx) => deepEqualJson(item, b[idx]));
+  }
+  if (isPlainObject(a) && isPlainObject(b)) {
+    const keysA = Object.keys(a);
+    const keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) return false;
+    return keysA.every((k) => k in b && deepEqualJson(a[k], b[k]));
+  }
+  return false;
+}
+
+function resolveJsonPath(root: unknown, dotPath: string): { found: boolean; value: unknown } {
+  const segments = dotPath.split('.').filter(Boolean);
+  let curr: unknown = root;
+  for (const seg of segments) {
+    if (Array.isArray(curr)) {
+      const idx = Number(seg);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= curr.length) {
+        return { found: false, value: undefined };
+      }
+      curr = curr[idx];
+    } else if (isPlainObject(curr) && seg in curr) {
+      curr = curr[seg];
+    } else {
+      return { found: false, value: undefined };
+    }
+  }
+  return { found: true, value: curr };
+}
+
+function isNullableSchemaNode(node: unknown): boolean {
+  if (!isPlainObject(node)) return false;
+  if (Array.isArray(node.type)) {
+    const hasNull = node.type.includes('null');
+    const hasNonNull = node.type.some(
+      (t) => typeof t === 'string' && t !== 'null' && VALID_JSON_SCHEMA_TYPES.has(t)
+    );
+    if (hasNull && hasNonNull) return true;
+  }
+  if (node.type === undefined && Array.isArray(node.enum)) {
+    const hasNull = node.enum.includes(null);
+    const hasNonNull = node.enum.some((v) => v !== null);
+    if (hasNull && hasNonNull) return true;
+  }
+  for (const combKey of ['anyOf', 'oneOf'] as const) {
+    const branches = node[combKey];
+    if (Array.isArray(branches)) {
+      const hasNull = branches.some(
+        (b) =>
+          isPlainObject(b) &&
+          (b.type === 'null' ||
+            (b.type === undefined && 'const' in b && b.const === null) ||
+            (b.type === undefined &&
+              Array.isArray(b.enum) &&
+              b.enum.length > 0 &&
+              b.enum.every((v) => v === null)))
+      );
+      const hasNonNull = branches.some((b) => {
+        if (!isPlainObject(b)) return false;
+        if (typeof b.type === 'string') {
+          return b.type !== 'null' && VALID_JSON_SCHEMA_TYPES.has(b.type);
+        }
+        if (Array.isArray(b.type)) {
+          return b.type.some(
+            (t) => typeof t === 'string' && t !== 'null' && VALID_JSON_SCHEMA_TYPES.has(t)
+          );
+        }
+        if (b.type === undefined) {
+          if (Array.isArray(b.enum) && b.enum.some((v) => v !== null)) {
+            return true;
+          }
+          if ('const' in b && b.const !== null && b.const !== undefined) {
+            return true;
+          }
+        }
+        return false;
+      });
+      if (hasNull && hasNonNull) return true;
+    }
+  }
+  return false;
+}
+
+function hasAnyHardcodedSecretInJson(node: unknown, parentKey = ''): boolean {
+  if (typeof node === 'string') {
+    if (parentKey && looksLikeHardcodedSecret(parentKey, node)) return true;
+    return looksLikeHardcodedArgSecret(node);
+  }
+  if (Array.isArray(node)) {
+    return node.some((item) => hasAnyHardcodedSecretInJson(item, parentKey));
+  }
+  if (isPlainObject(node)) {
+    for (const [k, v] of Object.entries(node)) {
+      if (hasAnyHardcodedSecretInJson(v, k)) return true;
+    }
+  }
+  return false;
+}
+
+const MAX_GLOB_BRACE_DEPTH = 12;
+const MAX_GLOB_BRACE_PAIRS = 12;
+const MAX_GLOB_LENGTH = 512;
+
+function expandGlobBraces(
+  pattern: string,
+  limit = 32,
+  depth = 0,
+  maxDepth = MAX_GLOB_BRACE_DEPTH
+): string[] {
+  if (limit <= 0 || depth > maxDepth) return [];
+  if (depth === 0) {
+    let openCount = 0;
+    for (let i = 0; i < pattern.length; i++) {
+      if (pattern[i] === '{') {
+        openCount += 1;
+        if (openCount > MAX_GLOB_BRACE_PAIRS) return [];
+      }
+    }
+  }
+  const open = pattern.indexOf('{');
+  if (open === -1) return [pattern];
+  if (depth >= maxDepth) return [];
+  let braceDepth = 0;
+  let close = -1;
+  for (let i = open; i < pattern.length; i++) {
+    if (pattern[i] === '{') braceDepth += 1;
+    else if (pattern[i] === '}') {
+      braceDepth -= 1;
+      if (braceDepth === 0) {
+        close = i;
+        break;
+      }
+    }
+  }
+  if (close === -1) return [pattern];
+  const prefix = pattern.slice(0, open);
+  const suffix = pattern.slice(close + 1);
+  const inner = pattern.slice(open + 1, close);
+
+  const alts: string[] = [];
+  let curr = '';
+  let innerDepth = 0;
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i];
+    if (ch === '{') innerDepth += 1;
+    else if (ch === '}') innerDepth -= 1;
+    if (ch === ',' && innerDepth === 0) {
+      alts.push(curr);
+      curr = '';
+      if (alts.length >= limit) break;
+    } else {
+      curr += ch;
+    }
+  }
+  if (alts.length < limit) {
+    alts.push(curr);
+  }
+
+  const out: string[] = [];
+  for (const alt of alts) {
+    if (out.length >= limit) return out;
+    for (const expanded of expandGlobBraces(
+      `${prefix}${alt}${suffix}`,
+      limit - out.length,
+      depth + 1,
+      maxDepth
+    )) {
+      out.push(expanded);
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
+}
+
+type GlobToken =
+  | { kind: 'char'; test: (ch: string) => boolean }
+  | { kind: 'segment-star' }
+  | { kind: 'any-star' }
+  | { kind: 'any-dirs' };
+
+function tokenizeGlob(rawGlob: string): GlobToken[] | null {
+  let glob = rawGlob.trim();
+  if (
+    !glob ||
+    glob.length > MAX_GLOB_LENGTH ||
+    hasUnbalancedBrackets(glob) ||
+    glob.includes('\\') ||
+    glob.includes('***')
+  ) {
+    return null;
+  }
+  glob = glob.replace(/\/{2,}/g, '/');
+  if (glob.startsWith('./')) glob = glob.slice(2);
+  if (glob.startsWith('/')) glob = glob.slice(1);
+
+  const tokens: GlobToken[] = [];
+  for (let i = 0; i < glob.length; i++) {
+    const ch = glob[i];
+    if (ch === '*') {
+      if (glob[i + 1] !== '*') {
+        tokens.push({ kind: 'segment-star' });
+      } else if (glob[i + 2] === '/') {
+        tokens.push({ kind: 'any-dirs' });
+        i += 2;
+      } else {
+        tokens.push({ kind: 'any-star' });
+        i += 1;
+      }
+    } else if (ch === '?') {
+      tokens.push({ kind: 'char', test: (c) => c !== '/' });
+    } else if (ch === '[') {
+      const end = glob.indexOf(']', i + 1);
+      if (end === -1) return null;
+      let cls = glob.slice(i + 1, end);
+      if (cls.startsWith('!')) cls = `^${cls.slice(1)}`;
+      let classRe: RegExp;
+      try {
+        // A lone character class tested on one character cannot backtrack.
+        classRe = new RegExp(`^[${cls}]$`);
+      } catch {
+        return null;
+      }
+      tokens.push({ kind: 'char', test: (c) => classRe.test(c) });
+      i = end;
+    } else {
+      tokens.push({ kind: 'char', test: (c) => c === ch });
+    }
+  }
+  return tokens;
+}
+
+/**
+ * Matches a glob one token at a time against every reachable position, so the work is
+ * at most tokens x path length. Learners type these globs: a regular expression built
+ * from one can backtrack for seconds.
+ */
+function globMatchesPath(rawGlob: string, path: string): boolean {
+  const tokens = tokenizeGlob(rawGlob);
+  if (!tokens) return false;
+  const n = path.length;
+  let reachable: boolean[] = new Array<boolean>(n + 1).fill(false);
+  reachable[0] = true;
+  for (const token of tokens) {
+    const next: boolean[] = new Array<boolean>(n + 1).fill(false);
+    let open = false;
+    for (let i = 0; i <= n; i++) {
+      switch (token.kind) {
+        case 'char':
+          if (i < n && reachable[i] && token.test(path[i])) next[i + 1] = true;
+          break;
+        case 'segment-star':
+          if (i > 0 && path[i - 1] === '/') open = false;
+          open = open || reachable[i];
+          next[i] = open;
+          break;
+        case 'any-star':
+          open = open || reachable[i];
+          next[i] = open;
+          break;
+        case 'any-dirs':
+          // Zero directories, or everything up to and including a slash.
+          next[i] = reachable[i] || (open && path[i - 1] === '/');
+          open = open || reachable[i];
+          break;
+      }
+    }
+    reachable = next;
+  }
+  return reachable[n];
+}
+
+const MAX_MATCHER_REGEX_LENGTH = 256;
+const MAX_MATCHER_GROUP_DEPTH = 8;
+const MAX_MATCHER_BRANCH_UNBOUNDED = 3;
+const MAX_MATCHER_QUANTIFIER_BOUND = 64;
+
+interface MatcherRegexGroupFrame {
+  hasQuantifier: boolean;
+  hasAlternation: boolean;
+  hasLookaround: boolean;
+  branchUnbounded: number;
+  maxBranchUnbounded: number;
+}
+
+function isSafeMatcherRegex(pattern: string): boolean {
+  if (pattern.length > MAX_MATCHER_REGEX_LENGTH) return false;
+
+  const stack: MatcherRegexGroupFrame[] = [
+    {
+      hasQuantifier: false,
+      hasAlternation: false,
+      hasLookaround: false,
+      branchUnbounded: 0,
+      maxBranchUnbounded: 0,
+    },
+  ];
+
+  let lastAtom: 'none' | 'char' | 'group' = 'none';
+  let lastClosedGroup: MatcherRegexGroupFrame | null = null;
+
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+
+    if (ch === '\\') {
+      if (i + 1 >= pattern.length) return false;
+      const next = pattern[i + 1];
+      if ((next >= '1' && next <= '9') || next === 'k') {
+        return false;
+      }
+      i += 1;
+      if ((next === 'u' || next === 'p' || next === 'P') && pattern[i + 1] === '{') {
+        const closeBrace = pattern.indexOf('}', i + 2);
+        if (closeBrace === -1) return false;
+        i = closeBrace;
+      }
+      lastAtom = 'char';
+      lastClosedGroup = null;
+      continue;
+    }
+
+    if (ch === '[') {
+      let closed = false;
+      for (let j = i + 1; j < pattern.length; j++) {
+        if (pattern[j] === '\\') {
+          j += 1;
+          continue;
+        }
+        if (pattern[j] === ']') {
+          i = j;
+          closed = true;
+          break;
+        }
+      }
+      if (!closed) return false;
+      lastAtom = 'char';
+      lastClosedGroup = null;
+      continue;
+    }
+
+    if (ch === '(') {
+      if (stack.length > MAX_MATCHER_GROUP_DEPTH) return false;
+      let isLookaround = false;
+      if (pattern[i + 1] === '?') {
+        const prefix2 = pattern.slice(i + 1, i + 3);
+        const prefix3 = pattern.slice(i + 1, i + 4);
+        if (prefix3 === '?<=' || prefix3 === '?<!') {
+          isLookaround = true;
+          i += 3;
+        } else if (prefix2 === '?=' || prefix2 === '?!') {
+          isLookaround = true;
+          i += 2;
+        } else if (prefix2 === '?:') {
+          i += 2;
+        } else if (prefix2 === '?<') {
+          const nameEnd = pattern.indexOf('>', i + 3);
+          if (nameEnd === -1) return false;
+          i = nameEnd;
+        }
+      }
+      stack.push({
+        hasQuantifier: false,
+        hasAlternation: false,
+        hasLookaround: isLookaround,
+        branchUnbounded: 0,
+        maxBranchUnbounded: 0,
+      });
+      lastAtom = 'none';
+      lastClosedGroup = null;
+      continue;
+    }
+
+    if (ch === ')') {
+      if (stack.length <= 1) return false;
+      const closed = stack.pop()!;
+      closed.maxBranchUnbounded = Math.max(closed.maxBranchUnbounded, closed.branchUnbounded);
+      const parent = stack[stack.length - 1];
+      if (closed.hasQuantifier) parent.hasQuantifier = true;
+      if (closed.hasAlternation) parent.hasAlternation = true;
+      if (closed.hasLookaround) parent.hasLookaround = true;
+      parent.branchUnbounded += closed.maxBranchUnbounded;
+      if (parent.branchUnbounded > MAX_MATCHER_BRANCH_UNBOUNDED) return false;
+      lastAtom = 'group';
+      lastClosedGroup = closed;
+      continue;
+    }
+
+    if (ch === '|') {
+      const top = stack[stack.length - 1];
+      top.hasAlternation = true;
+      top.maxBranchUnbounded = Math.max(top.maxBranchUnbounded, top.branchUnbounded);
+      top.branchUnbounded = 0;
+      lastAtom = 'none';
+      lastClosedGroup = null;
+      continue;
+    }
+
+    if (ch === '*' || ch === '+' || ch === '?' || ch === '{') {
+      let isQuantifier = false;
+      let isRepeating = false;
+      let isUnbounded = false;
+
+      if (ch === '*' || ch === '+') {
+        isQuantifier = true;
+        isRepeating = true;
+        isUnbounded = true;
+      } else if (ch === '?') {
+        isQuantifier = true;
+        isRepeating = false;
+        isUnbounded = false;
+      } else {
+        const braceMatch = /^\{(\d+)(?:,(\d*))?\}/.exec(pattern.slice(i));
+        if (braceMatch) {
+          isQuantifier = true;
+          const min = Number(braceMatch[1]);
+          const max =
+            braceMatch[2] === undefined
+              ? min
+              : braceMatch[2] === ''
+                ? Infinity
+                : Number(braceMatch[2]);
+          if (
+            min > MAX_MATCHER_QUANTIFIER_BOUND ||
+            (Number.isFinite(max) && max > MAX_MATCHER_QUANTIFIER_BOUND)
+          ) {
+            return false;
+          }
+          isRepeating = max > 1;
+          isUnbounded = max === Infinity || max > 10;
+          i += braceMatch[0].length - 1;
+        }
+      }
+
+      if (isQuantifier) {
+        if (lastAtom === 'none') return false;
+        if (pattern[i + 1] === '?') {
+          i += 1;
+        }
+        if (
+          lastAtom === 'group' &&
+          lastClosedGroup &&
+          isRepeating &&
+          (lastClosedGroup.hasQuantifier ||
+            lastClosedGroup.hasAlternation ||
+            lastClosedGroup.hasLookaround ||
+            lastClosedGroup.maxBranchUnbounded > 0)
+        ) {
+          return false;
+        }
+        const top = stack[stack.length - 1];
+        top.hasQuantifier = true;
+        if (isUnbounded) {
+          top.branchUnbounded += 1;
+          if (top.branchUnbounded > MAX_MATCHER_BRANCH_UNBOUNDED) return false;
+        }
+        lastAtom = 'none';
+        lastClosedGroup = null;
+        continue;
+      }
+    }
+
+    lastAtom = ch === '^' || ch === '$' ? 'none' : 'char';
+    lastClosedGroup = null;
+  }
+
+  return stack.length === 1;
+}
+
+function compileSafeMatcherRegExp(matcher: string): RegExp | null {
+  if (!isSafeMatcherRegex(matcher)) return null;
+  try {
+    return new RegExp(matcher);
+  } catch {
+    return null;
+  }
+}
+
+export function matchConfigGlob(glob: string, samplePath: string): boolean {
+  const normalizedSample = samplePath.replace(/^\.?\//, '');
+  if (!glob || hasUnbalancedBrackets(glob) || glob.includes('\\') || glob.includes('***')) {
+    return false;
+  }
+  if (glob.length > MAX_GLOB_LENGTH) return false;
+  const expanded = expandGlobBraces(glob.trim());
+  for (const candidate of expanded) {
+    if (globMatchesPath(candidate, normalizedSample)) return true;
+  }
+  return false;
+}
+
+function extractRulesFrontmatterPaths(content: string): string[] {
+  const lines = content.split(/\r?\n/);
+  if (lines.length === 0 || lines[0].trim() !== '---') return [];
+  let closingIndex = -1;
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i].trim() === '---') {
+      closingIndex = i;
+      break;
+    }
+  }
+  if (closingIndex === -1) return [];
+  const rawYaml = lines.slice(1, closingIndex).join('\n');
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(rawYaml);
+  } catch {
+    return [];
+  }
+  if (!isPlainObject(parsed) || !('paths' in parsed)) return [];
+  const rawPaths = parsed.paths;
+  let entries: unknown[] = [];
+  if (Array.isArray(rawPaths)) {
+    entries = rawPaths;
+  } else if (typeof rawPaths === 'string' && rawPaths.trim().length > 0) {
+    entries = splitCommaSeparatedGlobs(rawPaths);
+  }
+  return entries
+    .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    .map((item) => item.trim())
+    .filter((g) => !hasUnbalancedBrackets(g) && !g.includes('\\') && !g.includes('***'));
+}
+
+interface ParsedMarkdownSection {
+  level: number;
+  heading: string;
+  line: number;
+  bodyLines: string[];
+}
+
+function stripClosingHashes(text: string): string {
+  let end = text.trimEnd().length;
+  while (end > 0 && text[end - 1] === '#') end -= 1;
+  return text.slice(0, end).trim();
+}
+
+function parseMarkdownSections(content: string): ParsedMarkdownSection[] {
+  const lines = content.split(/\r\n|\n|\r/);
+  const sections: ParsedMarkdownSection[] = [];
+  const stack: ParsedMarkdownSection[] = [];
+  let inCodeFence = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const trimmed = raw.trim();
+    if (/^```/.test(trimmed)) {
+      inCodeFence = !inCodeFence;
+      for (const open of stack) open.bodyLines.push(raw);
+      continue;
+    }
+    if (!inCodeFence) {
+      const headingMatch = /^(#{1,6})\s/.exec(trimmed);
+      const heading = headingMatch ? stripClosingHashes(trimmed.slice(headingMatch[1].length)) : '';
+      if (headingMatch && heading) {
+        const level = headingMatch[1].length;
+        while (stack.length > 0 && stack[stack.length - 1].level >= level) {
+          stack.pop();
+        }
+        const sec: ParsedMarkdownSection = {
+          level,
+          heading,
+          line: i + 1,
+          bodyLines: [],
+        };
+        sections.push(sec);
+        stack.push(sec);
+        continue;
+      }
+    }
+    for (const open of stack) {
+      open.bodyLines.push(raw);
+    }
+  }
+  return sections;
+}
+
+function matchesValuePresentPredicates(
+  value: unknown,
+  rule: Extract<ConfigValidationRule, { type: 'value_present' }>
+): boolean {
+  const hasExplicitPredicate =
+    rule.equals !== undefined ||
+    rule.one_of !== undefined ||
+    rule.contains !== undefined ||
+    rule.contains_any_pattern !== undefined ||
+    rule.pattern !== undefined ||
+    rule.all_patterns !== undefined ||
+    rule.min_length !== undefined ||
+    rule.nullable !== undefined ||
+    rule.all_items_not_pattern !== undefined;
+
+  if (!hasExplicitPredicate) {
+    if (value === undefined || value === null) return false;
+    if (typeof value === 'string') return value.trim().length > 0;
+    if (Array.isArray(value)) return value.length > 0;
+    if (isPlainObject(value)) return Object.keys(value).length > 0;
+    return true;
+  }
+
+  if (rule.equals !== undefined && !deepEqualJson(value, rule.equals)) {
+    return false;
+  }
+  if (rule.one_of !== undefined) {
+    if (!rule.one_of.some((candidate) => deepEqualJson(value, candidate))) return false;
+  }
+  if (rule.contains !== undefined) {
+    if (!Array.isArray(value)) return false;
+    for (const requiredItem of rule.contains) {
+      if (!value.some((entry) => deepEqualJson(entry, requiredItem))) return false;
+    }
+  }
+  if (rule.contains_any_pattern !== undefined) {
+    const regexes = rule.contains_any_pattern.map((p) => new RegExp(p, 'i'));
+    if (Array.isArray(value)) {
+      const matched = value.some(
+        (entry) => typeof entry === 'string' && regexes.some((re) => re.test(entry))
+      );
+      if (!matched) return false;
+    } else if (typeof value === 'string') {
+      if (!regexes.some((re) => re.test(value))) return false;
+    } else {
+      return false;
+    }
+  }
+  if (rule.pattern !== undefined) {
+    if (typeof value !== 'string') return false;
+    if (!new RegExp(rule.pattern, 'i').test(value)) return false;
+  }
+  if (rule.all_patterns !== undefined) {
+    if (typeof value !== 'string') return false;
+    for (const p of rule.all_patterns) {
+      if (!new RegExp(p, 'i').test(value)) return false;
+    }
+  }
+  if (rule.min_length !== undefined) {
+    const len =
+      typeof value === 'string'
+        ? value.trim().length
+        : Array.isArray(value)
+          ? value.length
+          : isPlainObject(value)
+            ? Object.keys(value).length
+            : -1;
+    if (len < rule.min_length) return false;
+  }
+  if (rule.nullable === true && !isNullableSchemaNode(value)) {
+    return false;
+  }
+  if (rule.all_items_not_pattern !== undefined) {
+    if (!Array.isArray(value)) return false;
+    const forbiddenRe = new RegExp(rule.all_items_not_pattern, 'i');
+    for (const item of value) {
+      if (typeof item !== 'string' || item.trim().length === 0) return false;
+      if (forbiddenRe.test(item.trim())) return false;
+    }
+  }
+  return true;
+}
+
+export function selectValidationRulesForBeat(
+  rules: readonly ConfigValidationRule[],
+  beatId?: string | null
+): ConfigValidationRule[] {
+  const trimmedBeat = typeof beatId === 'string' ? beatId.trim() : '';
+  if (!trimmedBeat) return [...rules];
+
+  const scopedRules = rules.filter(
+    (r) => Array.isArray(r.beat_ids) && r.beat_ids.length > 0
+  );
+  const recognizesBeat = scopedRules.some((r) => r.beat_ids!.includes(trimmedBeat));
+  if (!recognizesBeat) return [...rules];
+
+  return rules.filter(
+    (r) =>
+      !Array.isArray(r.beat_ids) ||
+      r.beat_ids.length === 0 ||
+      r.beat_ids.includes(trimmedBeat)
+  );
+}
+
+function evaluateSingleValidationRule(
+  rule: ConfigValidationRule,
+  filesById: Map<string, { file: ConfigFileInput; format: ConfigFileFormat }>,
+  defaultFile: { file: ConfigFileInput; format: ConfigFileFormat } | undefined
+): ConfigDiagnostic | null {
+  const entry = rule.file_id ? filesById.get(rule.file_id) : defaultFile;
+  if (!entry) {
+    return {
+      fileId: rule.file_id ?? defaultFile?.file.fileId ?? 'config',
+      path: rule.file_id ?? defaultFile?.file.path ?? 'config',
+      format: defaultFile?.format ?? 'settings_json',
+      line: 1,
+      severity: 'error',
+      code: `CONFIG_RULE_${rule.type.toUpperCase()}`,
+      message: rule.message,
+    };
+  }
+
+  const { file, format } = entry;
+  const lines = file.content.split(/\r?\n/);
+
+  const makeFailure = (line = 1): ConfigDiagnostic => ({
+    fileId: file.fileId,
+    path: file.path,
+    format,
+    line: Math.max(1, Math.min(line, Math.max(1, lines.length))),
+    severity: 'error',
+    code: `CONFIG_RULE_${rule.type.toUpperCase()}`,
+    message: rule.message,
+  });
+
+  switch (rule.type) {
+    case 'value_present': {
+      if (file.content.trim().length === 0) return makeFailure(1);
+      if (rule.path || (rule.any_of_paths && rule.any_of_paths.length > 0)) {
+        const parsed = parseJsonWithLineInfo(file.content);
+        if (!parsed.ok) return makeFailure(parsed.line);
+        const pathsToCheck =
+          rule.any_of_paths && rule.any_of_paths.length > 0
+            ? rule.any_of_paths
+            : rule.path
+              ? [rule.path]
+              : [];
+        const passed = pathsToCheck.some((p) => {
+          const resolved = resolveJsonPath(parsed.value, p);
+          return resolved.found && matchesValuePresentPredicates(resolved.value, rule);
+        });
+        if (!passed) {
+          const lastSegment = (rule.path ?? pathsToCheck[0] ?? '').split('.').pop() ?? '';
+          const line = lastSegment ? findJsonKeyLine(lines, lastSegment, 1) : 1;
+          return makeFailure(line);
+        }
+        return null;
+      }
+      if (!matchesValuePresentPredicates(file.content, rule)) {
+        return makeFailure(1);
+      }
+      return null;
+    }
+
+    case 'value_absent': {
+      if (file.content.trim().length === 0) return null;
+      if (rule.no_hardcoded_secrets) {
+        const parsed = parseJsonWithLineInfo(file.content);
+        if (!parsed.ok) return null;
+        const target = rule.path ? resolveJsonPath(parsed.value, rule.path) : { found: true, value: parsed.value };
+        if (target.found && hasAnyHardcodedSecretInJson(target.value)) {
+          return makeFailure(1);
+        }
+        return null;
+      }
+      if (rule.path) {
+        const parsed = parseJsonWithLineInfo(file.content);
+        if (!parsed.ok) return null;
+        const resolved = resolveJsonPath(parsed.value, rule.path);
+        if (!resolved.found) return null;
+        const lastSegment = rule.path.split('.').pop() ?? '';
+        const line = lastSegment ? findJsonKeyLine(lines, lastSegment, 1) : 1;
+        if (rule.equals === undefined && rule.pattern === undefined) {
+          return makeFailure(line);
+        }
+        if (rule.equals !== undefined && deepEqualJson(resolved.value, rule.equals)) {
+          return makeFailure(line);
+        }
+        if (rule.pattern !== undefined) {
+          const re = new RegExp(rule.pattern, 'i');
+          if (typeof resolved.value === 'string' && re.test(resolved.value)) {
+            return makeFailure(line);
+          }
+          if (
+            Array.isArray(resolved.value) &&
+            resolved.value.some((v) => typeof v === 'string' && re.test(v.trim()))
+          ) {
+            return makeFailure(line);
+          }
+        }
+        return null;
+      }
+      if (rule.pattern !== undefined) {
+        const re = new RegExp(rule.pattern, 'im');
+        const match = re.exec(file.content);
+        if (match) {
+          const { line } = offsetToLineColumn(file.content, match.index);
+          return makeFailure(line);
+        }
+      }
+      return null;
+    }
+
+    case 'glob_matches': {
+      const globs = extractRulesFrontmatterPaths(file.content);
+      if (globs.length === 0) {
+        return makeFailure(1);
+      }
+      for (const sample of rule.must_match) {
+        if (!globs.some((g) => matchConfigGlob(g, sample))) {
+          return makeFailure(findLiteralLine(lines, 'paths:', 1));
+        }
+      }
+      for (const sample of rule.must_reject) {
+        if (globs.some((g) => matchConfigGlob(g, sample))) {
+          return makeFailure(findLiteralLine(lines, 'paths:', 1));
+        }
+      }
+      return null;
+    }
+
+    case 'hook_exists': {
+      const parsed = parseJsonWithLineInfo(file.content);
+      if (!parsed.ok || !isPlainObject(parsed.value)) {
+        return makeFailure(parsed.ok ? 1 : parsed.line);
+      }
+      const hooksObj = isPlainObject(parsed.value.hooks)
+        ? parsed.value.hooks
+        : format === 'hooks_json'
+          ? parsed.value
+          : null;
+      if (!hooksObj) {
+        return makeFailure(1);
+      }
+      const rawEventEntries = hooksObj[rule.event];
+      if (!Array.isArray(rawEventEntries) || rawEventEntries.length === 0) {
+        return makeFailure(findJsonKeyLine(lines, 'hooks', 1));
+      }
+
+      const requireCommand = rule.require_command !== false;
+      const disallowEchoOnly =
+        rule.disallow_echo_only ?? rule.event === 'PreToolUse';
+
+      const qualifyingMatchers: Array<(sampleTool: string) => boolean> = [];
+
+      for (const entry of rawEventEntries) {
+        if (!isPlainObject(entry)) continue;
+        if ('matcher' in entry && entry.matcher !== undefined && typeof entry.matcher !== 'string') {
+          continue;
+        }
+        const matcher = typeof entry.matcher === 'string' ? entry.matcher : null;
+        let matcherRegex: RegExp | null = null;
+        if (matcher !== null && matcher.length > 0) {
+          matcherRegex = compileSafeMatcherRegExp(matcher);
+          if (!matcherRegex) continue;
+        }
+        const toolMatches = (sampleTool: string): boolean =>
+          matcherRegex ? matcherRegex.test(sampleTool) : true;
+
+        if (rule.matcher_must_reject) {
+          let rejectedMatched = false;
+          for (const sampleTool of rule.matcher_must_reject) {
+            if (toolMatches(sampleTool)) {
+              rejectedMatched = true;
+              break;
+            }
+          }
+          if (rejectedMatched) continue;
+        }
+
+        if (requireCommand) {
+          const handlers: unknown[] = Array.isArray(entry.hooks)
+            ? entry.hooks
+            : 'type' in entry || 'command' in entry
+              ? [entry]
+              : [];
+          const hasValidCommand = handlers.some((handler) => {
+            if (!isPlainObject(handler)) return false;
+            if (handler.type !== 'command') return false;
+            if (typeof handler.command !== 'string' || handler.command.trim().length === 0) {
+              return false;
+            }
+            if (disallowEchoOnly) {
+              const cmd = handler.command.trim();
+              const isEchoOnly =
+                /^echo\b/i.test(cmd) &&
+                !/permissionDecision|hookSpecificOutput|exit\s+2/i.test(cmd);
+              if (isEchoOnly) return false;
+            }
+            return true;
+          });
+          if (!hasValidCommand) continue;
+        }
+
+        qualifyingMatchers.push(toolMatches);
+      }
+
+      const matchesRule =
+        qualifyingMatchers.length > 0 &&
+        (!rule.matcher_must_match ||
+          rule.matcher_must_match.every((sampleTool) =>
+            qualifyingMatchers.some((toolMatches) => toolMatches(sampleTool))
+          ));
+
+      if (!matchesRule) {
+        return makeFailure(findJsonKeyLine(lines, rule.event, 1));
+      }
+      return null;
+    }
+
+    case 'section_exists': {
+      if (file.content.trim().length === 0) return makeFailure(1);
+      const sections = parseMarkdownSections(file.content);
+      const headingRe = new RegExp(rule.heading_pattern, 'i');
+      const minChars = rule.min_content_chars ?? 15;
+
+      const found = sections.some((sec) => {
+        if (!headingRe.test(sec.heading)) return false;
+        const body = sec.bodyLines.join('\n').trim();
+        const meaningful = body.replace(/[#>*_`~-]/g, '').replace(/\s+/g, ' ').trim();
+        if (meaningful.length < minChars) return false;
+        if (rule.content_pattern && !new RegExp(rule.content_pattern, 'i').test(body)) {
+          return false;
+        }
+        if (rule.content_all_patterns) {
+          for (const p of rule.content_all_patterns) {
+            if (!new RegExp(p, 'i').test(body)) return false;
+          }
+        }
+        return true;
+      });
+
+      if (!found) return makeFailure(1);
+      return null;
+    }
+  }
+}
+
+// ============================================================================
 // Public Entry Point: `validateConfigFiles` (also used by #38 Content QA CLI)
 // ============================================================================
 
@@ -2454,6 +3469,7 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
 
   const diagnostics: ConfigDiagnostic[] = [];
   const referenceDiff: ConfigFileDiff[] = [];
+  const filesById = new Map<string, { file: ConfigFileInput; format: ConfigFileFormat }>();
 
   for (const file of normalizedFiles) {
     const format = inferConfigFileFormat({
@@ -2461,6 +3477,7 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
       path: file.path,
       fileId: file.fileId,
     });
+    filesById.set(file.fileId, { file, format });
 
     let fileDiags: ConfigDiagnostic[];
     switch (format) {
@@ -2502,6 +3519,17 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
           referenceContent: file.referenceContent,
         })
       );
+    }
+  }
+
+  if (Array.isArray(params.validationRules) && params.validationRules.length > 0) {
+    const activeRules = selectValidationRulesForBeat(params.validationRules, params.beatId);
+    const defaultEntry = normalizedFiles[0] ? filesById.get(normalizedFiles[0].fileId) : undefined;
+    for (const rule of activeRules) {
+      const ruleDiag = evaluateSingleValidationRule(rule, filesById, defaultEntry);
+      if (ruleDiag) {
+        diagnostics.push(ruleDiag);
+      }
     }
   }
 

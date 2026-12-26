@@ -116,10 +116,16 @@ const FORBIDDEN_PUBLIC_KEY_NAMES = new Set([
   'grading_source_refs',
   'gradingsourcerefs',
   'grading_source_refs_json',
+  'teaching_steps',
+  'teachingsteps',
+  'teaching_steps_json',
+  'teachingstepsjson',
   'server_only',
   'serveronly',
   'server_secrets',
   'serversecrets',
+  'validation_rules',
+  'validationrules',
 ]);
 
 /**
@@ -232,6 +238,7 @@ export interface CourseOutlineDTO {
         title: string;
         slug: string;
         formRole: 'end_of_topic' | 'mid_topic';
+        afterLessonId?: string | null;
         displayOrder: number;
         itemCount: number;
       }>;
@@ -313,6 +320,7 @@ export interface PublicAssessmentFormDTO {
   formKind: 'topic_test' | 'mock_exam';
   formRole: 'end_of_topic' | 'mid_topic' | 'mock';
   topicId: string | null;
+  afterLessonId?: string | null;
   title: string;
   slug: string;
   timeLimitSeconds: number | null;
@@ -518,6 +526,7 @@ export async function getCourseOutline(
       form_kind: 'topic_test' | 'mock_exam';
       form_role: 'end_of_topic' | 'mid_topic' | 'mock';
       topic_id: string | null;
+      after_lesson_id: string | null;
       title: string;
       slug: string;
       time_limit_seconds: number | null;
@@ -532,6 +541,8 @@ export async function getCourseOutline(
          af.form_kind,
          af.form_role,
          af.topic_id,
+         -- Read through to_jsonb so pages keep working on a database without migration 0019.
+         to_jsonb(af) ->> 'after_lesson_id' AS after_lesson_id,
          af.title,
          af.slug,
          af.time_limit_seconds,
@@ -637,6 +648,7 @@ export async function getCourseOutline(
         title: form.title,
         slug: form.slug,
         formRole: form.form_role as 'end_of_topic' | 'mid_topic',
+        afterLessonId: form.after_lesson_id ?? null,
         displayOrder: form.display_order,
         itemCount: Number(form.item_count),
       });
@@ -783,6 +795,7 @@ export async function getPublicLesson(
     content_sha256: string;
     lesson_refs_json: RawSourceRefJson[];
     assets_json: RawAssetJson[];
+    after_lesson_test_json: RawTopicTestJson;
     next_lesson_json: RawNextLessonJson;
     topic_test_json: RawTopicTestJson;
   }>(
@@ -870,6 +883,39 @@ export async function getPublicLesson(
        ) AS assets_json,
        (
          SELECT json_build_object(
+           'form_id', ranked.form_id,
+           'form_role', ranked.form_role,
+           'test_number', ranked.test_number,
+           'total_tests_in_topic', ranked.total_tests_in_topic
+         )
+         FROM (
+           SELECT
+             af.form_id,
+             af.form_role,
+             to_jsonb(af) ->> 'after_lesson_id' AS after_lesson_id,
+             ROW_NUMBER() OVER (
+               ORDER BY
+                 CASE
+                   WHEN af.form_role = 'mid_topic' THEN 0
+                   WHEN af.form_role = 'end_of_topic' THEN 1
+                   ELSE 2
+                 END ASC,
+                 af.display_order ASC,
+                 af.stable_form_id ASC,
+                 af.form_id ASC
+             )::int AS test_number,
+             COUNT(*) OVER ()::int AS total_tests_in_topic
+           FROM assessment_forms af
+           WHERE af.content_release_id = l.content_release_id
+             AND af.form_kind = 'topic_test'
+             AND af.topic_id = l.topic_id
+         ) ranked
+         WHERE ranked.after_lesson_id = l.lesson_id
+         ORDER BY ranked.test_number ASC
+         LIMIT 1
+       ) AS after_lesson_test_json,
+       (
+         SELECT json_build_object(
            'lesson_id', nl.lesson_id,
            'title', nl.title,
            'learner_title', NULLIF(BTRIM(nl.blueprint_json->>'learner_title'), '')
@@ -886,28 +932,37 @@ export async function getPublicLesson(
        ) AS next_lesson_json,
        (
          SELECT json_build_object(
-           'form_id', af.form_id,
-           'form_role', af.form_role,
-           'test_number', ROW_NUMBER() OVER (
-             ORDER BY
-               CASE
-                 WHEN af.form_role = 'mid_topic' THEN 0
-                 WHEN af.form_role = 'end_of_topic' THEN 1
-                 ELSE 2
-               END ASC,
-               af.display_order ASC,
-               af.stable_form_id ASC,
-               af.form_id ASC
-           )::int,
-           'total_tests_in_topic', COUNT(*) OVER ()::int
+           'form_id', ranked.form_id,
+           'form_role', ranked.form_role,
+           'test_number', ranked.test_number,
+           'total_tests_in_topic', ranked.total_tests_in_topic
          )
-         FROM assessment_forms af
-         WHERE af.content_release_id = l.content_release_id
-           AND af.form_kind = 'topic_test'
-           AND af.topic_id = l.topic_id
-         ORDER BY CASE WHEN af.form_role = 'end_of_topic' THEN 0 ELSE 1 END,
-                  af.display_order ASC,
-                  af.form_id ASC
+         FROM (
+           SELECT
+             af.form_id,
+             af.form_role,
+             to_jsonb(af) ->> 'after_lesson_id' AS after_lesson_id,
+             ROW_NUMBER() OVER (
+               ORDER BY
+                 CASE
+                   WHEN af.form_role = 'mid_topic' THEN 0
+                   WHEN af.form_role = 'end_of_topic' THEN 1
+                   ELSE 2
+                 END ASC,
+                 af.display_order ASC,
+                 af.stable_form_id ASC,
+                 af.form_id ASC
+             )::int AS test_number,
+             COUNT(*) OVER ()::int AS total_tests_in_topic
+           FROM assessment_forms af
+           WHERE af.content_release_id = l.content_release_id
+             AND af.form_kind = 'topic_test'
+             AND af.topic_id = l.topic_id
+         ) ranked
+         -- Tests placed after an earlier Lesson are offered there, not at the end of the Topic.
+         WHERE ranked.after_lesson_id IS NULL
+         ORDER BY CASE WHEN ranked.form_role = 'end_of_topic' THEN 0 ELSE 1 END,
+                  ranked.test_number ASC
          LIMIT 1
        ) AS topic_test_json
      FROM lessons l
@@ -955,7 +1010,24 @@ export async function getPublicLesson(
       : undefined;
 
   let nextStep: LessonNextStepDTO;
-  if (lessonRow.next_lesson_json && lessonRow.next_lesson_json.lesson_id) {
+  if (lessonRow.after_lesson_test_json && lessonRow.after_lesson_test_json.form_id) {
+    const tt = lessonRow.after_lesson_test_json;
+    const cleanTitle = formatTopicTestName({
+      scope: 'global',
+      topicTitle: lessonRow.topic_title,
+      topicLearnerTitle: lessonRow.topic_learner_title,
+      formRole: tt.form_role,
+      testNumber: tt.test_number,
+      totalTestsInTopic: tt.total_tests_in_topic,
+    });
+    nextStep = {
+      kind: 'topic_test',
+      href: `/topics/${encodeURIComponent(lessonRow.topic_id)}/tests/${encodeURIComponent(tt.form_id)}`,
+      label: 'Take the topic test',
+      title: cleanTitle,
+      formId: tt.form_id,
+    };
+  } else if (lessonRow.next_lesson_json && lessonRow.next_lesson_json.lesson_id) {
     const cleanTitle = formatLearnerTitle(
       lessonRow.next_lesson_json.title,
       lessonRow.next_lesson_json.learner_title
@@ -1147,6 +1219,7 @@ export async function getPublicAssessmentForm(
     form_kind: 'topic_test' | 'mock_exam';
     form_role: 'end_of_topic' | 'mid_topic' | 'mock';
     topic_id: string | null;
+    after_lesson_id: string | null;
     title: string;
     slug: string;
     time_limit_seconds: number | null;
@@ -1155,6 +1228,7 @@ export async function getPublicAssessmentForm(
   }>(
     `SELECT
        form_id, stable_form_id, form_kind, form_role, topic_id,
+       to_jsonb(assessment_forms) ->> 'after_lesson_id' AS after_lesson_id,
        title, slug, time_limit_seconds, display_order, description
      FROM assessment_forms
     WHERE content_release_id = $1 AND form_id = $2`,
@@ -1261,6 +1335,7 @@ export async function getPublicAssessmentForm(
     formKind: formRow.form_kind,
     formRole: formRow.form_role,
     topicId: formRow.topic_id,
+    afterLessonId: formRow.after_lesson_id ?? null,
     title: formRow.title,
     slug: formRow.slug,
     timeLimitSeconds: formRow.time_limit_seconds,

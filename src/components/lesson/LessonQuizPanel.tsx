@@ -46,6 +46,17 @@ function extractSurfaceGrading(
   return null;
 }
 
+function extractSurfaceOptionSignature(surface: PersistedSurfaceDTO | undefined): string {
+  if (!surface || surface.widgetKind !== 'concept_check') return '';
+  const state = isRecord(surface.state) ? surface.state : null;
+  const options = Array.isArray(state?.options) ? state.options : [];
+  return options
+    .filter(isRecord)
+    .map((opt) => (typeof opt.id === 'string' ? opt.id : ''))
+    .filter(Boolean)
+    .join(',');
+}
+
 function extractSurfacePrompt(surface: PersistedSurfaceDTO | undefined): string {
   if (!surface) return '';
   const cs = isRecord(surface.createSurfaceMessage.createSurface)
@@ -350,7 +361,7 @@ export function LessonQuizPanel({
 
       {currentSurface ? (
         <div
-          key={`${currentSurface.surfaceId}:${retakeEpoch}`}
+          key={`${currentSurface.surfaceId}:${retakeEpoch}:${extractSurfaceOptionSignature(currentSurface)}`}
           data-testid={`quiz-surface-${currentSurface.surfaceId}`}
           data-surface-id={currentSurface.surfaceId}
           className="min-w-0"
@@ -449,6 +460,13 @@ export function LessonEndScreen({
         ? 'Take the topic test'
         : effectiveNextStep.label || 'Back to course';
 
+  const guestNoteText =
+    effectiveNextStep.kind === 'topic_test'
+      ? 'Save your progress and take the topic test.'
+      : effectiveNextStep.kind === 'course_home'
+        ? 'Save your progress and continue the course.'
+        : 'Save your progress and continue to the next lesson.';
+
   const nextStepBesideText =
     !isGuest &&
     (effectiveNextStep.kind === 'next_lesson' || effectiveNextStep.kind === 'topic_test') &&
@@ -536,7 +554,7 @@ export function LessonEndScreen({
                   data-testid="lesson-end-guest-note"
                   className="min-w-0 max-w-[44ch] text-ui text-ink-muted"
                 >
-                  Save your progress and continue to the next lesson.
+                  {guestNoteText}
                 </p>
               </>
             ) : (

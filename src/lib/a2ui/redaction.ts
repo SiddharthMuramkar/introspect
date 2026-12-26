@@ -24,6 +24,7 @@ const NORMALIZED_SECRET_KEYS = new Set([
   'itemkeys',
   'gradingsourcerefs',
   'gradingsourcerefsjson',
+  'validationrules',
 ]);
 
 /**
@@ -41,6 +42,7 @@ const ALWAYS_FORBIDDEN_NORMALIZED_KEYS = new Set([
   'itemkeys',
   'gradingsourcerefs',
   'gradingsourcerefsjson',
+  'validationrules',
 ]);
 
 const CONCEPT_CHECK_TOOL_NAMES = new Set([
@@ -50,17 +52,24 @@ const CONCEPT_CHECK_TOOL_NAMES = new Set([
 
 /** Choice fields the server reveals only after the Learner commits to a choice. */
 const HIDDEN_SCENARIO_CHOICE_KEYS = new Set([
+  'summary',
   'consequence',
   'consequenceMarkdown',
+  'consequence_markdown',
   'tradeoffNote',
+  'tradeoff_note',
   'riskLevel',
+  'risk_level',
   'nextStageId',
+  'next_stage_id',
 ]);
 
 const HIDDEN_CONFIG_REFERENCE_KEYS = new Set([
   'referenceFiles',
   'referenceContent',
   'referenceSolution',
+  'validationRules',
+  'validation_rules',
 ]);
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -115,6 +124,29 @@ export function stripServerOnlyToolInput(toolName: string, input: unknown): unkn
   };
 }
 
+/** Outcome fields only: older saved widgets still need `nextStageId` to count what is left. */
+const HIDDEN_SAVED_CHOICE_KEYS = new Set(
+  [...HIDDEN_SCENARIO_CHOICE_KEYS].filter((k) => k !== 'nextStageId' && k !== 'next_stage_id')
+);
+
+/**
+ * Removes choice outcomes from the stage on screen and from any full stage list in the state of a
+ * ScenarioWalkthrough saved before #105. Committed outcomes stay readable in `history`.
+ */
+export function stripUnrevealedScenarioOutcomes(
+  state: Record<string, unknown>
+): Record<string, unknown> {
+  const stripStage = (stage: unknown): unknown =>
+    isPlainRecord(stage) && Array.isArray(stage.choices)
+      ? { ...stage, choices: stage.choices.map((c) => omitKeys(c, HIDDEN_SAVED_CHOICE_KEYS)) }
+      : stage;
+  return {
+    ...state,
+    ...('currentStage' in state ? { currentStage: stripStage(state.currentStage) } : {}),
+    ...(Array.isArray(state.stages) ? { stages: state.stages.map(stripStage) } : {}),
+  };
+}
+
 /**
  * Structural identifier keys whose values are widget/option/file IDs rather than prose.
  * Skipping literal-prose scrubbing on these prevents model-generated ConceptCheck prose
@@ -162,6 +194,7 @@ const SECRET_FIELD_KEY_WORDS: ReadonlyArray<readonly string[]> = [
   ['item', 'keys'],
   ['grading', 'source', 'refs'],
   ['grading', 'source', 'refs', 'json'],
+  ['validation', 'rules'],
 ];
 
 const SECRET_FIELD_KEY_SOURCE = SECRET_FIELD_KEY_WORDS.map((words) => words.join('[_-]?')).join('|');

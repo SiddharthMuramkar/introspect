@@ -123,7 +123,88 @@ tabs:
           "required": ["warehouse_code"]
         }
       }
-validation_rules: []
+validation_rules:
+  - id: credit_description_purpose_and_boundary
+    type: value_present
+    file_id: issue_freight_credit
+    beat_ids:
+      - beat_1_boundary_descriptions
+      - beat_2_strict_input_schema
+      - beat_3_format_and_units
+    path: description
+    min_length: 45
+    all_patterns:
+      - 'credit|invoice|shipment'
+      - 'do not|don''t|instead|only|after|when|use this|not for|avoid'
+    message: "Expand the freight-credit tool description to explain what it does and when to use or avoid it."
+  - id: credit_input_schema_object
+    type: value_present
+    file_id: issue_freight_credit
+    beat_ids:
+      - beat_2_strict_input_schema
+      - beat_3_format_and_units
+    path: input_schema.type
+    equals: object
+    message: "Define the freight-credit parameters inside a valid top-level input schema object."
+  - id: credit_required_fields
+    type: value_present
+    file_id: issue_freight_credit
+    beat_ids:
+      - beat_2_strict_input_schema
+      - beat_3_format_and_units
+    path: input_schema.required
+    contains:
+      - shipment_id
+      - amount_cents
+      - reason_code
+    message: "Keep the core freight-credit parameters declared in the required list."
+  - id: credit_shipment_id_declared
+    type: value_present
+    file_id: issue_freight_credit
+    beat_ids:
+      - beat_2_strict_input_schema
+      - beat_3_format_and_units
+    path: input_schema.properties.shipment_id.type
+    message: "Declare the missing required shipment identifier parameter in the schema properties."
+  - id: credit_reason_code_enum
+    type: value_present
+    file_id: issue_freight_credit
+    beat_ids:
+      - beat_3_format_and_units
+    path: input_schema.properties.reason_code.enum
+    min_length: 2
+    message: "Constrain the credit reason code parameter to a closed list of allowed values."
+  - id: holds_description_purpose_and_boundary
+    type: value_present
+    file_id: query_customs_holds
+    beat_ids:
+      - beat_1_boundary_descriptions
+      - beat_2_strict_input_schema
+      - beat_3_format_and_units
+    path: description
+    min_length: 45
+    all_patterns:
+      - 'hold|customs|warehouse'
+      - 'do not|don''t|instead|only|when|use this|read-only|not for|avoid'
+    message: "Expand the customs-holds tool description to state what it retrieves and when to use or avoid it."
+  - id: holds_required_warehouse
+    type: value_present
+    file_id: query_customs_holds
+    beat_ids:
+      - beat_2_strict_input_schema
+      - beat_3_format_and_units
+    path: input_schema.required
+    contains:
+      - warehouse_code
+    message: "Keep the port warehouse code required on the customs-holds schema."
+  - id: holds_status_filters_items
+    type: value_present
+    file_id: query_customs_holds
+    beat_ids:
+      - beat_2_strict_input_schema
+      - beat_3_format_and_units
+    path: input_schema.properties.status_filters.items.type
+    message: "Specify the element schema for the status filters array parameter."
 reference_solution:
   issue_freight_credit: |
     {

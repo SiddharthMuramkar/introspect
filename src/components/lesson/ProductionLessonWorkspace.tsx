@@ -51,6 +51,7 @@ import {
 import {
   describeRequestError,
   readTutorStream,
+  shouldApplyRevision,
   TUTOR_REPLY_INTERRUPTED_MESSAGE,
 } from '@/lib/a2ui/workspace-client';
 import { DynamicA2uiSurface } from '@/components/a2ui/DynamicA2uiSurface';
@@ -64,6 +65,7 @@ import type {
   ActiveAssessmentAttemptSummary,
   AssessmentGateStatusDTO,
 } from '@/lib/assessments/types';
+import { resolveDeepLinkBeatIndex } from '@/lib/assessments/teaching-steps';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import {
   extractStepOpenerBeatId,
@@ -84,12 +86,15 @@ import {
 import { LessonStepMenu } from './LessonStepMenu';
 import { LessonSourcesStrip } from './LessonSourcesStrip';
 import {
+  addressWithoutLinkedStep,
   draftBaseFromSurface,
   learnerMessageWasSaved,
   reconcileDrafts,
   requestLessonSession,
+  requestLinkedStep,
   resolveSaveConflict,
   type DraftBase,
+  type LinkedStepOutcome,
 } from './lesson-workspace-logic';
 import { SOURCE_CARD_ID, SourceCard } from './SourceCard';
 import {
@@ -841,6 +846,8 @@ export interface ProductionLessonWorkspaceProps {
   learnerEmail: string | null;
   isGuest?: boolean;
   stillWorkingDelayMs?: number;
+  initialBeatId?: string | null;
+  initialStepNumber?: number | null;
 }
 
 export function ProductionLessonWorkspace({
@@ -848,6 +855,8 @@ export function ProductionLessonWorkspace({
   learnerEmail,
   isGuest = false,
   stillWorkingDelayMs = 10_000,
+  initialBeatId = null,
+  initialStepNumber = null,
 }: ProductionLessonWorkspaceProps) {
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
@@ -949,6 +958,8 @@ export function ProductionLessonWorkspace({
   const savedFocusBeforeSheetRef = useRef<HTMLElement | null>(null);
   const hasHydratedRef = useRef<boolean>(false);
   const lastAnnouncedMessageIdRef = useRef<string | null>(null);
+  const appliedDeepLinkKeyRef = useRef<string | null>(null);
+  const linkedStepRequestRef = useRef<Promise<LinkedStepOutcome> | null>(null);
 
   // Also true while the server is still writing a reply that was started before a reload
   const tutorBusy = isStreaming || runningTurn !== null;
@@ -1009,6 +1020,13 @@ export function ProductionLessonWorkspace({
     },
     [cancelDraftSave, replaceDraftOverlay]
   );
+
+  // A save and an answer can finish in any order. Only the newest saved version is shown.
+  const isNewestSurface = useCallback((surfaceId: string, revision: number): boolean => {
+    const shown = stateRef.current.surfaces.find((s) => s.surfaceId === surfaceId)?.revision;
+    const base = draftBaseStateRef.current[surfaceId]?.revision;
+    return shouldApplyRevision(shown, revision) && shouldApplyRevision(base, revision);
+  }, []);
 
   // Shows a full set of server surfaces and keeps the unsaved edits that still apply to them
   const applyServerSurfaces = useCallback(
@@ -1203,56 +1221,6 @@ export function ProductionLessonWorkspace({
     }
   }, [visibleMessages]);
 
-  /** A silent refresh that fails leaves the Lesson on screen and only shows a notice. */
-  const fetchSession = useCallback(
-    async (silent = false): Promise<SessionStateResponse | 'failed' | 'superseded'> => {
-      const epoch = navigationEpochRef.current;
-      let failure = silent
-        ? "We couldn't refresh this lesson. You can keep working."
-        : "We couldn't open this lesson. Check your connection, then try again.";
-      if (!silent) {
-        setLoading(true);
-        setSessionError(null);
-      }
-      try {
-        const { status, body } = silent
-          ? await requestLessonSession(lessonId, 'GET')
-          : await fetchLessonSessionOnce(lessonId, isGuest);
-        if (epoch !== navigationEpochRef.current) return 'superseded';
-        if (status === 401) {
-          window.location.href = `/sign-in?returnTo=${encodeURIComponent(`/lessons/${lessonId}`)}`;
-          return 'failed';
-        }
-        if (status >= 200 && status < 300 && body) {
-          hydrateFromSession(body as SessionStateResponse);
-          setRefreshError(null);
-          return body as SessionStateResponse;
-        }
-        failure = describeRequestError(body, failure, status);
-        const notice = silent ? extractDegradationNotice(body) : null;
-        if (notice) {
-          setDegradationNotice(notice);
-          return 'failed';
-        }
-      } catch {
-        // Connection problem: `failure` already says so
-      } finally {
-        if (!silent) setLoading(false);
-      }
-      if (silent) setRefreshError(failure);
-      else setSessionError(failure);
-      return 'failed';
-    },
-    [lessonId, isGuest, hydrateFromSession]
-  );
-
-  // After a reload during a reply, check back until the server has finished it
-  useEffect(() => {
-    if (!runningTurn || isStreaming) return;
-    const timer = setTimeout(() => void fetchSession(true), 4_000);
-    return () => clearTimeout(timer);
-  }, [runningTurn, isStreaming, fetchSession]);
-
   const extractAssessmentLockFrom403 = useCallback(
     (body: Record<string, unknown> | null): ActiveAssessmentAttemptSummary | null => {
       if (!body || body.error !== 'assessment_lock_active') return null;
@@ -1271,6 +1239,158 @@ export function ProductionLessonWorkspace({
     },
     []
   );
+
+  // Once the linked step is open, or the learner went elsewhere, a reload must not go back to it
+  const removeLinkedStepFromAddress = useCallback(() => {
+    const next = addressWithoutLinkedStep(lessonId, window.location);
+    if (next) window.history.replaceState(window.history.state, '', next);
+  }, [lessonId]);
+
+  /** A silent refresh that fails leaves the Lesson on screen and only shows a notice. */
+  const fetchSession = useCallback(
+    async (silent = false): Promise<SessionStateResponse | 'failed' | 'superseded'> => {
+      const epoch = navigationEpochRef.current;
+      let failure = silent
+        ? "We couldn't refresh this lesson. You can keep working."
+        : "We couldn't open this lesson. Check your connection, then try again.";
+      if (!silent) {
+        setLoading(true);
+        setSessionError(null);
+      }
+      try {
+        const { status, body } = silent
+          ? await requestLessonSession(lessonId, 'GET')
+          : await fetchLessonSessionOnce(lessonId, isGuest);
+        if (epoch !== navigationEpochRef.current) return 'superseded';
+        if (status === 401) {
+          const returnTo = `/lessons/${encodeURIComponent(lessonId)}${window.location.search}`;
+          window.location.href = `/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
+          return 'failed';
+        }
+        if (status >= 200 && status < 300 && body) {
+          const sessionData = body as SessionStateResponse;
+          hydrateFromSession(sessionData);
+          setRefreshError(null);
+
+          // Open the step named by `?beat=<beatId>` or `?step=<1..N>` once, on the first load
+          const deepLinkKey = `${lessonId}::${initialBeatId ?? ''}::${initialStepNumber ?? ''}`;
+          const targetBeatIndex =
+            silent || appliedDeepLinkKeyRef.current === deepLinkKey
+              ? null
+              : resolveDeepLinkBeatIndex(sessionData.beats ?? [], {
+                  beatId: initialBeatId,
+                  stepNumber: initialStepNumber,
+                });
+          if (targetBeatIndex !== null) {
+            const alreadyOnTarget =
+              (sessionData.lessonView ?? 'step') === 'step' &&
+              (sessionData.progress?.currentBeatIndex ?? 0) === targetBeatIndex;
+            let outcome: LinkedStepOutcome | null = null;
+            if (!alreadyOnTarget) {
+              if (stateRef.current.assessmentLock) {
+                outcome = { kind: 'locked', body: {} };
+              } else {
+                // Both StrictMode mounts wait for the same request
+                linkedStepRequestRef.current ??= requestLinkedStep(
+                  sessionData.sessionId,
+                  targetBeatIndex
+                ).finally(() => {
+                  linkedStepRequestRef.current = null;
+                });
+                outcome = await linkedStepRequestRef.current;
+                if (epoch !== navigationEpochRef.current) return 'superseded';
+              }
+            }
+
+            if (outcome?.kind === 'failed') {
+              // The address keeps the step, so a reload tries again
+              setProgressError(
+                "We couldn't open the step you followed a link to. Reload the page to try again, or choose the step from the step menu."
+              );
+              return sessionData;
+            }
+
+            appliedDeepLinkKeyRef.current = deepLinkKey;
+            navigationEpochRef.current += 1;
+            setProgressError(null);
+            if (outcome?.kind === 'locked') {
+              // The step is readable but not saved, so the address keeps it for a later reload
+              const lockInfo = extractAssessmentLockFrom403(outcome.body);
+              if (lockInfo) setAssessmentLock(lockInfo);
+              setLessonView('step');
+              setProgress((prev) =>
+                prev
+                  ? { ...prev, currentBeatIndex: targetBeatIndex }
+                  : {
+                      learnerId: sessionData.learnerId,
+                      lessonId,
+                      status: 'in_progress',
+                      currentBeatIndex: targetBeatIndex,
+                      totalBeats: Math.max(1, (sessionData.beats ?? []).length),
+                      completedBeats: [],
+                      completedAt: null,
+                      updatedAt: new Date().toISOString(),
+                    }
+              );
+            } else {
+              removeLinkedStepFromAddress();
+            }
+            if (outcome?.kind === 'moved') {
+              const { body: moved } = outcome;
+              // Changing the step stops a reply the server was still writing
+              setRunningTurn(null);
+              if (moved.progress) setProgress(moved.progress);
+              setLessonView(moved.lessonView ?? 'step');
+              if (typeof moved.quizQuestionIndex === 'number') {
+                setQuizQuestionIndex(moved.quizQuestionIndex);
+              }
+              if (Array.isArray(moved.messages)) setMessages(moved.messages);
+              if (Array.isArray(moved.surfaces)) {
+                applyServerSurfaces(moved.surfaces, moved.widgetErrors ?? [], sessionData);
+              } else if (moved.widgetErrors !== undefined) {
+                setWidgetErrors(moved.widgetErrors);
+              }
+              if (moved.pinnedContentReleaseId) setPinnedReleaseId(moved.pinnedContentReleaseId);
+            }
+            pendingHeadingFocusRef.current = true;
+            setFocusRequestSeq((n) => n + 1);
+          }
+
+          return sessionData;
+        }
+        failure = describeRequestError(body, failure, status);
+        const notice = silent ? extractDegradationNotice(body) : null;
+        if (notice) {
+          setDegradationNotice(notice);
+          return 'failed';
+        }
+      } catch {
+        // Connection problem: `failure` already says so
+      } finally {
+        if (!silent) setLoading(false);
+      }
+      if (silent) setRefreshError(failure);
+      else setSessionError(failure);
+      return 'failed';
+    },
+    [
+      lessonId,
+      isGuest,
+      initialBeatId,
+      initialStepNumber,
+      hydrateFromSession,
+      applyServerSurfaces,
+      extractAssessmentLockFrom403,
+      removeLinkedStepFromAddress,
+    ]
+  );
+
+  // After a reload during a reply, check back until the server has finished it
+  useEffect(() => {
+    if (!runningTurn || isStreaming) return;
+    const timer = setTimeout(() => void fetchSession(true), 4_000);
+    return () => clearTimeout(timer);
+  }, [runningTurn, isStreaming, fetchSession]);
 
   const checkAssessmentLockStatus = useCallback(async () => {
     setCheckingLock(true);
@@ -1401,14 +1521,16 @@ export function ProductionLessonWorkspace({
 
         if (res.ok) {
           const okBody = (await res.json()) as SurfaceStatePatchResponse;
-          setSurfaces((prev) =>
-            prev.map((s) => (s.surfaceId === surfaceId ? okBody.surface : s))
-          );
-          draftBaseStateRef.current[surfaceId] = {
-            ...draftBaseFromSurface(okBody.surface),
-            revision: okBody.revision,
-            ...(okBody.state ? { state: okBody.state } : {}),
-          };
+          if (isNewestSurface(surfaceId, okBody.revision)) {
+            setSurfaces((prev) =>
+              prev.map((s) => (s.surfaceId === surfaceId ? okBody.surface : s))
+            );
+            draftBaseStateRef.current[surfaceId] = {
+              ...draftBaseFromSurface(okBody.surface),
+              revision: okBody.revision,
+              ...(okBody.state ? { state: okBody.state } : {}),
+            };
+          }
           setDraftConflicts((prev) => {
             if (!prev[surfaceId]) return prev;
             const next = { ...prev };
@@ -1448,8 +1570,24 @@ export function ProductionLessonWorkspace({
             ...(conflictBody.currentState ? { state: conflictBody.currentState } : {}),
           };
           // The learner may have typed more while this save was on its way
-          const latestPatch =
-            stateRef.current.dirtyDraftOverlay[surfaceId] ?? patchToSend ?? {};
+          const latestPatch = stateRef.current.dirtyDraftOverlay[surfaceId];
+          const baseNow = draftBaseStateRef.current[surfaceId] ?? baseEntry;
+          if (
+            baseNow.revision > baseEntry.revision &&
+            !isNewestSurface(surfaceId, server.revision)
+          ) {
+            // An answer saved after this conflict is already on screen. Save what is left on top.
+            if (latestPatch) await syncSurfaceDraft(surfaceId);
+            return;
+          }
+          if (!latestPatch) {
+            // An answer used the edit up while this save was on its way, so don't bring it back
+            setSurfaces((prev) =>
+              prev.map((s) => (s.surfaceId === surfaceId ? conflictBody.surface : s))
+            );
+            draftBaseStateRef.current[surfaceId] = server;
+            return;
+          }
           const outcome = resolveSaveConflict({ base: baseEntry, patch: latestPatch, server });
 
           if (outcome.kind === 'conflict') {
@@ -1486,7 +1624,7 @@ export function ProductionLessonWorkspace({
         // Keep local draft intact in browser storage for retry
       }
     },
-    [extractAssessmentLockFrom403, clearDraft]
+    [extractAssessmentLockFrom403, clearDraft, isNewestSurface]
   );
 
   const scheduleDraftSave = useCallback(
@@ -1666,11 +1804,13 @@ export function ProductionLessonWorkspace({
         }
 
         succeeded = true;
-        setSurfaces((prev) => prev.map((s) => (s.surfaceId === surfaceId ? body.surface : s)));
-        draftBaseStateRef.current[surfaceId] = {
-          ...draftBaseFromSurface(body.surface),
-          revision: body.revision,
-        };
+        if (isNewestSurface(surfaceId, body.revision)) {
+          setSurfaces((prev) => prev.map((s) => (s.surfaceId === surfaceId ? body.surface : s)));
+          draftBaseStateRef.current[surfaceId] = {
+            ...draftBaseFromSurface(body.surface),
+            revision: body.revision,
+          };
+        }
         if (
           options?.usesDraft &&
           (draftVersionCounterRef.current[surfaceId] ?? 0) === versionAtStart
@@ -1688,6 +1828,7 @@ export function ProductionLessonWorkspace({
       fetchSession,
       cancelDraftSave,
       clearDraft,
+      isNewestSurface,
       scheduleDraftSave,
     ]
   );
@@ -1730,11 +1871,11 @@ export function ProductionLessonWorkspace({
   );
 
   const handleSubmitConceptCheck = useCallback(
-    async (surfaceId: string, selected: string | string[]) => {
+    async (surfaceId: string, selected: string | string[], submissionId?: string) => {
       await invokeSurfaceRpc(
         {
           surfaceId,
-          submissionId: makeClientId('cc_sub'),
+          submissionId: submissionId ?? makeClientId('cc_sub'),
           fn: 'checkConceptAnswer',
           args: Array.isArray(selected)
             ? { selectedOptionIds: selected }
@@ -1746,6 +1887,23 @@ export function ProductionLessonWorkspace({
     [invokeSurfaceRpc]
   );
 
+  const handleRevealConceptAnswer = useCallback(
+    async (surfaceId: string, submissionId?: string) => {
+      await invokeSurfaceRpc(
+        {
+          surfaceId,
+          submissionId: submissionId ?? makeClientId('cc_rev'),
+          fn: 'checkConceptAnswer',
+          args: { action: 'reveal_answer' },
+        },
+        { usesDraft: true }
+      );
+    },
+    [invokeSurfaceRpc]
+  );
+
+  const currentBeatIdRef = useRef<string | null>(null);
+
   // The server checks these files but does not save them, so the draft stays and saves as usual
   const handleValidateConfig = useCallback(
     (surfaceId: string, args: { files: Record<string, string>; activeFileId: string | null }) =>
@@ -1753,7 +1911,7 @@ export function ProductionLessonWorkspace({
         surfaceId,
         submissionId: makeClientId('cfg_val'),
         fn: 'validateConfig',
-        args,
+        args: currentBeatIdRef.current ? { ...args, beatId: currentBeatIdRef.current } : args,
       }),
     [invokeSurfaceRpc]
   );
@@ -2164,6 +2322,7 @@ export function ProductionLessonWorkspace({
       stoppedReply: boolean
     ) => {
       navigationEpochRef.current += 1;
+      removeLinkedStepFromAddress();
       setRunningTurn(null);
       const { sessionId: sid, learnerId: lid, pinnedReleaseId: releaseId } = stateRef.current;
       if (Array.isArray(body?.surfaces)) {
@@ -2178,7 +2337,7 @@ export function ProductionLessonWorkspace({
       setPinnedReleaseId(nextReleaseId);
       if (stoppedReply || nextReleaseId !== releaseId) void fetchSession(true);
     },
-    [applyServerSurfaces, fetchSession]
+    [applyServerSurfaces, fetchSession, removeLinkedStepFromAddress]
   );
 
   const applyLocalReadOnlyStep = useCallback(
@@ -2440,6 +2599,7 @@ export function ProductionLessonWorkspace({
       onRunSimulation: handleRunSimulation,
       onStepSimulation: handleStepSimulation,
       onSubmitConceptCheck: handleSubmitConceptCheck,
+      onRevealConceptAnswer: handleRevealConceptAnswer,
       onValidateConfig: handleValidateConfig,
       onCommitScenarioStage: handleCommitScenarioStage,
       onResetScenarioWalkthrough: handleResetScenarioWalkthrough,
@@ -2456,6 +2616,7 @@ export function ProductionLessonWorkspace({
       handleRunSimulation,
       handleStepSimulation,
       handleSubmitConceptCheck,
+      handleRevealConceptAnswer,
       handleValidateConfig,
       handleCommitScenarioStage,
       handleResetScenarioWalkthrough,
@@ -2471,6 +2632,7 @@ export function ProductionLessonWorkspace({
   const currentBeatIndex = progress?.currentBeatIndex ?? 0;
   const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
   const currentBeat = beats[currentBeatIndex] ?? beats[0];
+  currentBeatIdRef.current = currentBeat?.beatId ?? null;
   const displayLessonTitle = useMemo(
     () => formatLearnerTitle(lessonTitle, lessonLearnerTitle),
     [lessonTitle, lessonLearnerTitle]

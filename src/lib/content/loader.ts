@@ -327,6 +327,7 @@ export async function loadContentRelease(
   // 3. Lessons
   const lessons: LoadedLessonBundle[] = [];
   const lessonIds = new Set<string>();
+  const lessonTopicById = new Map<string, string>();
   const lessonSlugs = new Set<string>();
   const referencedAssetIds = new Set<string>();
 
@@ -338,6 +339,7 @@ export async function loadContentRelease(
       crossIssues.push(`Duplicate lesson_id "${lesson.lesson_id}"`);
     }
     lessonIds.add(lesson.lesson_id);
+    lessonTopicById.set(lesson.lesson_id, lesson.topic_id);
 
     if (lessonSlugs.has(lesson.slug)) {
       crossIssues.push(`Duplicate lesson slug "${lesson.slug}"`);
@@ -534,6 +536,18 @@ export async function loadContentRelease(
     const topic = topicById.get(tt.topic_id);
     if (!topic) {
       crossIssues.push(`Topic Test "${tt.form_id}" references unknown topic_id "${tt.topic_id}"`);
+    }
+    if (tt.after_lesson_id !== undefined) {
+      const afterLessonTopicId = lessonTopicById.get(tt.after_lesson_id);
+      if (!afterLessonTopicId) {
+        crossIssues.push(
+          `Topic Test "${tt.form_id}" references unknown after_lesson_id "${tt.after_lesson_id}"`
+        );
+      } else if (afterLessonTopicId !== tt.topic_id) {
+        crossIssues.push(
+          `Topic Test "${tt.form_id}" declares after_lesson_id "${tt.after_lesson_id}" which belongs to Topic "${afterLessonTopicId}", not "${tt.topic_id}"`
+        );
+      }
     }
     const topicTsSet = topic ? new Set(topic.task_statement_ids) : undefined;
 

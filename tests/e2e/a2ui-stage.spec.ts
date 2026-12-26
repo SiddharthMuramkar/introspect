@@ -690,7 +690,7 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     await expect(simPanel.getByTestId('sim-step-button')).toHaveText('Run event');
     await expect(simPanel.getByTestId('sim-reset-button')).toBeDisabled();
 
-    // 2. Step into multi-choice state (`awaiting_model`): zero legend, all 3 choices carry Step / Branch / Fault + accessible names
+    // 2. Step into multi-choice state (`awaiting_model`): zero legend, all 4 choices carry Step / Branch / Fault + accessible names
     await simPanel.getByTestId('sim-step-button').click();
     await expect(simPanel.getByTestId('simulation-current-state')).toHaveAttribute(
       'data-state-id',
@@ -723,10 +723,16 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
         accessibleName: 'Model returns stop_reason: "end_turn" Branch',
       },
       {
+        id: 'model_returns_max_tokens',
+        kind: 'branch',
+        typeLabel: 'Branch',
+        accessibleName: 'Model returns stop_reason: "max_tokens" mid-tool-call Branch',
+      },
+      {
         id: 'inject_parse_text_antipattern',
         kind: 'fault',
         typeLabel: 'Fault',
-        accessibleName: 'Inject anti-pattern: parse prose for "DONE" Fault',
+        accessibleName: 'Stop loop by scanning reply text for "DONE" Fault',
       },
     ];
 

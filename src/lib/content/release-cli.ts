@@ -218,6 +218,9 @@ function buildItemHashFidelity(
   if (omittedFlawOptionIds.length > 0) {
     fidelity.omitted_flaw_option_ids = omittedFlawOptionIds;
   }
+  if (item.teaching_steps !== undefined) {
+    fidelity.teaching_steps_present = true;
+  }
   return fidelity;
 }
 
@@ -270,6 +273,7 @@ interface AssessmentFormRow {
   formKind: 'topic_test' | 'mock_exam';
   stableFormId: string;
   topicId: string | null;
+  afterLessonId: string | null;
   title: string;
   slug: string;
   timeLimitSeconds: number | null;
@@ -519,16 +523,16 @@ async function batchInsertAssessmentForms(
     await client.query(
       `INSERT INTO assessment_forms (
          content_release_id, form_id, form_kind, stable_form_id, topic_id,
-         title, slug, time_limit_seconds, display_order, form_role, description
+         after_lesson_id, title, slug, time_limit_seconds, display_order, form_role, description
        )
        SELECT $1::text, u.form_id, u.form_kind, u.stable_form_id, u.topic_id,
-              u.title, u.slug, u.time_limit_seconds, u.display_order, u.form_role, u.description
+              u.after_lesson_id, u.title, u.slug, u.time_limit_seconds, u.display_order, u.form_role, u.description
          FROM unnest(
            $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
-           $7::text[], $8::int4[], $9::int4[], $10::text[], $11::text[]
+           $7::text[], $8::text[], $9::int4[], $10::int4[], $11::text[], $12::text[]
          ) AS u(
-           form_id, form_kind, stable_form_id, topic_id, title,
-           slug, time_limit_seconds, display_order, form_role, description
+           form_id, form_kind, stable_form_id, topic_id, after_lesson_id,
+           title, slug, time_limit_seconds, display_order, form_role, description
          )`,
       [
         releaseId,
@@ -536,6 +540,7 @@ async function batchInsertAssessmentForms(
         chunk.map((r) => r.formKind),
         chunk.map((r) => r.stableFormId),
         chunk.map((r) => r.topicId ?? null),
+        chunk.map((r) => r.afterLessonId ?? null),
         chunk.map((r) => r.title),
         chunk.map((r) => r.slug),
         chunk.map((r) => r.timeLimitSeconds ?? null),
@@ -634,6 +639,7 @@ async function batchInsertGradedItems(
          difficulty,
          stem_markdown,
          source_refs_json,
+         teaching_steps_json,
          status,
          hash_fidelity_json
        )
@@ -653,19 +659,21 @@ async function batchInsertGradedItems(
               u.difficulty,
               u.stem_markdown,
               u.source_refs_json::jsonb,
+              u.teaching_steps_json::jsonb,
               u.status,
               u.hash_fidelity_json::jsonb
          FROM unnest(
            $2::text[], $3::int4[], $4::text[], $5::text[], $6::text[],
            $7::text[], $8::text[], $9::text[], $10::timestamptz[], $11::text[],
            $12::text[], $13::text[], $14::text[], $15::text[], $16::text[],
-           $17::text[], $18::text[]
+           $17::text[], $18::text[], $19::text[]
          ) AS u(
            item_id, content_version, content_sha256, item_kind, slot_id,
            supersedes_item_id, supersedes_reason, supersedes_confirmed_by,
            supersedes_confirmed_at, supersedes_notes,
            primary_task_statement_id, secondary_task_statement_ids_json,
-           difficulty, stem_markdown, source_refs_json, status, hash_fidelity_json
+           difficulty, stem_markdown, source_refs_json, teaching_steps_json,
+           status, hash_fidelity_json
          )`,
       [
         releaseId,
@@ -684,6 +692,7 @@ async function batchInsertGradedItems(
         chunk.map((r) => r.item.difficulty),
         chunk.map((r) => r.item.stem_markdown),
         chunk.map((r) => JSON.stringify(r.item.source_refs)),
+        chunk.map((r) => JSON.stringify(r.item.teaching_steps ?? [])),
         chunk.map((r) => r.item.status),
         chunk.map((r) => JSON.stringify(buildItemHashFidelity(r.item))),
       ]
@@ -1363,6 +1372,7 @@ export async function publishRelease(
         formKind: 'topic_test',
         stableFormId: tt.stable_form_id,
         topicId: tt.topic_id,
+        afterLessonId: tt.after_lesson_id ?? null,
         title: tt.title,
         slug: tt.slug,
         timeLimitSeconds: null,
@@ -1390,6 +1400,7 @@ export async function publishRelease(
         formKind: 'mock_exam',
         stableFormId: mock.stable_form_id,
         topicId: null,
+        afterLessonId: null,
         title: mock.title,
         slug: mock.slug,
         timeLimitSeconds: mock.time_limit_seconds,

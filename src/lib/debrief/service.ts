@@ -7,6 +7,7 @@ import {
   upsertProductionSurface,
 } from '@/lib/a2ui/surface-store';
 import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
+import { deduplicateMissedTeachingSteps } from '@/lib/assessments/teaching-steps';
 import type {
   ActiveAssessmentAttemptSummary,
   AttemptResultsDTO,
@@ -59,6 +60,7 @@ import {
   type DebriefFocusedScenarioDTO,
   type DebriefPreloadedItemDTO,
   type DebriefRecommendedLessonDTO,
+  type DebriefRecommendedStepDTO,
   type DebriefSessionApiResponse,
   type DebriefSessionMetaDTO,
   type DebriefSummaryDTO,
@@ -340,8 +342,24 @@ export function buildDebriefSummaryDTO(
       flagged: item.flagged,
       stemPreview: makeStemPreview(item.stemMarkdown),
       ...(scenarioId ? { scenarioId, scenarioNumber } : {}),
+      ...(item.teachingSteps && item.teachingSteps.length > 0
+        ? { teachingSteps: item.teachingSteps }
+        : {}),
     };
   });
+
+  const recommendedSteps: DebriefRecommendedStepDTO[] = deduplicateMissedTeachingSteps(
+    results.items
+  ).map(({ step, questionNumbers }) => ({
+    lessonId: step.lessonId,
+    lessonTitle: step.lessonTitle,
+    beatId: step.beatId,
+    beatIndex: step.beatIndex,
+    stepNumber: step.stepNumber,
+    stepTitle: step.stepTitle,
+    href: step.href,
+    questionNumbers,
+  }));
 
   const isMockExam = results.formKind === 'mock_exam';
   const mockSummary =
@@ -379,6 +397,7 @@ export function buildDebriefSummaryDTO(
     taskStatementBreakdown: results.taskStatementBreakdown,
     itemChips,
     recommendedLessons,
+    recommendedSteps,
     resultsUrl: `/attempts/${encodeURIComponent(results.attemptId)}/results`,
     topicUrl: results.topicUrl,
     ungradedDrillsNote: isMockExam
@@ -417,6 +436,7 @@ export function reprojectDebriefSummarySurface(
     masteryDelta: structuredClone(debriefSummary.masteryDelta),
     topicBreakdown: structuredClone(debriefSummary.topicBreakdown),
     recommendedLessons: structuredClone(debriefSummary.recommendedLessons),
+    recommendedSteps: structuredClone(debriefSummary.recommendedSteps ?? []),
     ungradedDrillsNote: debriefSummary.ungradedDrillsNote,
     serverBuiltNotice: debriefSummary.serverBuiltNotice,
     ...(debriefSummary.mockSummary
@@ -428,10 +448,28 @@ export function reprojectDebriefSummarySurface(
       : {}),
   };
 
+  // Scores in the saved chips stay as they are. Only their step links are checked again, so none
+  // points to a step that a newer release removed.
+  const freshStepsByPosition = new Map(
+    debriefSummary.itemChips.map((chip) => [chip.itemPosition, chip.teachingSteps ?? []])
+  );
+  const withFreshChipSteps = (slice: Record<string, unknown>): Record<string, unknown> =>
+    Array.isArray(slice.itemChips)
+      ? {
+          itemChips: slice.itemChips.map((chip: unknown) => {
+            if (!isPlainRecord(chip)) return chip;
+            const { teachingSteps: _stale, ...rest } = chip;
+            const steps = freshStepsByPosition.get(Number(chip.itemPosition)) ?? [];
+            return steps.length > 0 ? { ...rest, teachingSteps: structuredClone(steps) } : rest;
+          }),
+        }
+      : {};
+
   const existingState = isPlainRecord(surface.state) ? surface.state : {};
   const nextState: Record<string, unknown> = {
     ...existingState,
     ...freshProjection,
+    ...withFreshChipSteps(existingState),
   };
 
   let nextCreateSurfaceMessage = surface.createSurfaceMessage;
@@ -460,6 +498,7 @@ export function reprojectDebriefSummarySurface(
       dataModel.debriefSummary = {
         ...existingSlice,
         ...structuredClone(freshProjection),
+        ...withFreshChipSteps(existingSlice),
       };
       cs.dataModel = dataModel;
     }

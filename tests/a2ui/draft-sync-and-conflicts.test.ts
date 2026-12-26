@@ -421,6 +421,25 @@ describe('Local drafts pinned to the content they were written against (release-
     ).toBe('restore');
   });
 
+  it('drops a quick check selection that is already settled', () => {
+    const pick = (id: string) => ({
+      dirty: true,
+      patch: { selectedOptionId: id, selectedOptionIds: [id] },
+    });
+    const open = { checkKind: 'single_choice', selectedOptionId: null, selectedOptionIds: [] };
+    const tried = { ...open, firstAttempt: { selectedOptionId: 'B', selectedOptionIds: ['B'] } };
+    const graded = { ...tried, selectedOptionId: 'A', grading: { isCorrect: true } };
+
+    expect(decideStoredDraft(pick('B'), { state: open })).toBe('restore');
+    expect(decideStoredDraft(pick('B'), { state: tried })).toBe('adopt-server');
+    expect(decideStoredDraft(pick('C'), { state: tried })).toBe('restore');
+    expect(decideStoredDraft(pick('C'), { state: graded })).toBe('adopt-server');
+    // On a select-all question a tried option can be picked again
+    expect(
+      decideStoredDraft(pick('B'), { state: { ...tried, checkKind: 'multi_select' } })
+    ).toBe('restore');
+  });
+
   it('purges a draft whose surface is gone or whose content was replaced', () => {
     const draft = { dirty: true, patch: { notes: 'mine' }, authoredContentSha256: HASH_V1 };
     expect(decideStoredDraft(draft, null)).toBe('purge');

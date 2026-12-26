@@ -83,6 +83,19 @@ export interface ConfigValidationResult {
 
 export type ScenarioRiskLevel = 'low' | 'medium' | 'high';
 
+export interface ScenarioChoiceOutcome {
+  choiceId: string;
+  label: string;
+  summary?: string;
+  consequence: string;
+  consequenceMarkdown: string;
+  tradeoffNote?: string;
+  riskLevel?: ScenarioRiskLevel;
+  citations?: Array<string | number>;
+  isSelected: boolean;
+  displayLetter?: string;
+}
+
 export interface ScenarioHistoryEntry {
   stageId: string;
   stageTitle: string;
@@ -93,6 +106,7 @@ export interface ScenarioHistoryEntry {
   tradeoffNote?: string;
   riskLevel?: ScenarioRiskLevel;
   citations?: Array<string | number>;
+  choiceOutcomes?: ScenarioChoiceOutcome[];
   nextStageId: string | null;
   committedAt: string;
   submissionId: string;
@@ -109,6 +123,7 @@ export interface ScenarioCommitResult {
   tradeoffNote?: string;
   riskLevel?: ScenarioRiskLevel;
   citations?: Array<string | number>;
+  choiceOutcomes?: ScenarioChoiceOutcome[];
   nextStageId: string | null;
   currentStageId: string;
   completed: boolean;
@@ -372,6 +387,20 @@ export interface ConceptCheckOption {
   detail?: string;
 }
 
+export interface ConceptCheckFirstAttempt {
+  submissionId: string;
+  checkKind: ConceptCheckKind;
+  selectedOptionId: string;
+  selectedOptionIds: string[];
+  isCorrect: false;
+  feedback: string;
+  attemptNumber: 1;
+  maxAttempts: 2;
+  attemptsRemaining: 1;
+  excludedFromMastery: true;
+  scoredAt: string;
+}
+
 export interface ConceptCheckGradingResult {
   submissionId: string;
   checkKind?: ConceptCheckKind;
@@ -384,8 +413,14 @@ export interface ConceptCheckGradingResult {
   perOptionRationales?: Record<string, string>;
   citationIndices: number[];
   excludedFromMastery?: true;
+  attemptNumber?: number;
+  revealedAnswer?: boolean;
   scoredAt: string;
 }
+
+export type ConceptCheckRpcResult =
+  | ConceptCheckGradingResult
+  | ConceptCheckFirstAttempt;
 
 export interface SurfaceProjection {
   surfaceId: string;
@@ -502,6 +537,7 @@ export interface RpcResponse {
     | SimulationRunResult
     | SimulationMachineState
     | ConceptCheckGradingResult
+    | ConceptCheckFirstAttempt
     | ConfigValidationResult
     | ScenarioCommitResult
     | Record<string, unknown>;

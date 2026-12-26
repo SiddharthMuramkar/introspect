@@ -367,6 +367,93 @@ const WidgetAssetBaseFields = {
   section_17_boundary_note: z.string().trim().min(1).optional(),
 };
 
+/** Regex source that compiles, so a typo fails here instead of when a Learner checks their work. */
+const RegexSourceSchema = z
+  .string()
+  .min(1)
+  .refine(
+    (source) => {
+      try {
+        new RegExp(source);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: 'Invalid regular expression' }
+  );
+
+const ConfigValidationRuleBaseFields = {
+  id: z.string().trim().min(1),
+  file_id: z.string().trim().min(1).optional(),
+  beat_ids: z.array(z.string().trim().min(1)).min(1).optional(),
+  message: z.string().trim().min(1),
+};
+
+export const ConfigValidationRuleSchema = z.discriminatedUnion('type', [
+  z
+    .object({
+      ...ConfigValidationRuleBaseFields,
+      type: z.literal('value_present'),
+      path: z.string().trim().min(1).optional(),
+      any_of_paths: z.array(z.string().trim().min(1)).min(1).optional(),
+      equals: z.unknown().optional(),
+      one_of: z.array(z.unknown()).min(1).optional(),
+      contains: z.array(z.unknown()).min(1).optional(),
+      contains_any_pattern: z.array(RegexSourceSchema).min(1).optional(),
+      pattern: RegexSourceSchema.optional(),
+      all_patterns: z.array(RegexSourceSchema).min(1).optional(),
+      min_length: z.number().int().min(1).optional(),
+      nullable: z.boolean().optional(),
+      all_items_not_pattern: RegexSourceSchema.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      ...ConfigValidationRuleBaseFields,
+      type: z.literal('value_absent'),
+      path: z.string().trim().min(1).optional(),
+      equals: z.unknown().optional(),
+      pattern: RegexSourceSchema.optional(),
+      no_hardcoded_secrets: z.boolean().optional(),
+    })
+    .strict()
+    .refine((rule) => rule.path || rule.pattern || rule.no_hardcoded_secrets, {
+      message: 'value_absent needs a path, a pattern or no_hardcoded_secrets, or it always passes',
+    }),
+  z
+    .object({
+      ...ConfigValidationRuleBaseFields,
+      type: z.literal('glob_matches'),
+      must_match: z.array(z.string().trim().min(1)).min(1),
+      must_reject: z.array(z.string().trim().min(1)).min(1),
+    })
+    .strict(),
+  z
+    .object({
+      ...ConfigValidationRuleBaseFields,
+      type: z.literal('hook_exists'),
+      event: z.string().trim().min(1),
+      matcher_must_match: z.array(z.string().trim().min(1)).min(1).optional(),
+      matcher_must_reject: z.array(z.string().trim().min(1)).min(1).optional(),
+      require_command: z.boolean().optional(),
+      disallow_echo_only: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      ...ConfigValidationRuleBaseFields,
+      type: z.literal('section_exists'),
+      heading_pattern: RegexSourceSchema,
+      content_pattern: RegexSourceSchema.optional(),
+      content_all_patterns: z.array(RegexSourceSchema).min(1).optional(),
+      min_content_chars: z.number().int().min(1).optional(),
+    })
+    .strict(),
+]);
+
+export type ConfigValidationRuleDocument = z.infer<typeof ConfigValidationRuleSchema>;
+
 export const ConfigInspectorAssetSchema = z
   .object({
     ...WidgetAssetBaseFields,
@@ -398,7 +485,7 @@ export const ConfigInspectorAssetSchema = z
           .strict()
       )
       .min(1),
-    validation_rules: z.array(z.record(z.string(), z.unknown())).default([]),
+    validation_rules: z.array(ConfigValidationRuleSchema).default([]),
     reference_solution: z.record(z.string(), z.string()).optional(),
   })
   .strict();
@@ -789,9 +876,23 @@ function refineGradedItem(
     secondary_task_statement_ids: string[];
     options: Array<z.infer<typeof GradedOptionSchema>>;
     answer_key: z.infer<typeof ItemAnswerKeySchema>;
+    teaching_steps?: Array<{ lesson_id: string; beat_id: string }>;
   },
   ctx: z.RefinementCtx
 ): void {
+  const stepKeys = new Set<string>();
+  for (const [i, step] of (val.teaching_steps ?? []).entries()) {
+    const key = JSON.stringify([step.lesson_id, step.beat_id]);
+    if (stepKeys.has(key)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['teaching_steps', i],
+        message: `Duplicate teaching step "${step.beat_id}" in lesson "${step.lesson_id}"`,
+      });
+    }
+    stepKeys.add(key);
+  }
+
   if (val.supersedes && val.supersedes.item_id === val.item_id) {
     ctx.addIssue({
       code: 'custom',
@@ -882,6 +983,15 @@ function refineGradedItem(
   }
 }
 
+export const TeachingStepRefSchema = z
+  .object({
+    lesson_id: z.string().trim().min(1),
+    beat_id: z.string().trim().min(1),
+  })
+  .strict();
+
+export type TeachingStepRef = z.infer<typeof TeachingStepRefSchema>;
+
 const BaseGradedItemFields = {
   item_id: z.string().trim().min(1),
   content_version: z.number().int().min(1).default(1),
@@ -891,6 +1001,7 @@ const BaseGradedItemFields = {
   difficulty: z.enum(ITEM_DIFFICULTIES),
   stem_markdown: z.string().trim().min(10),
   source_refs: z.array(SourceRefSchema).default([]),
+  teaching_steps: z.array(TeachingStepRefSchema).min(1).max(2).optional(),
   status: z.enum(['active', 'retired']).default('active'),
   section_17_boundary_note: z.string().trim().min(1).optional(),
   options: z.array(GradedOptionSchema).length(4, 'Graded items must have exactly 4 options (A-D)'),
@@ -924,6 +1035,7 @@ export const TopicTestSchema = z
     form_kind: z.literal('topic_test'),
     form_role: z.enum(['end_of_topic', 'mid_topic']),
     topic_id: z.string().trim().min(1),
+    after_lesson_id: z.string().trim().min(1).optional(),
     title: z.string().trim().min(1),
     slug: z
       .string()
@@ -935,6 +1047,13 @@ export const TopicTestSchema = z
   })
   .strict()
   .superRefine((val, ctx) => {
+    if (val.after_lesson_id !== undefined && val.form_role !== 'mid_topic') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['after_lesson_id'],
+        message: `Topic Test "${val.form_id}" declares after_lesson_id "${val.after_lesson_id}" but has form_role "${val.form_role}" (only mid_topic tests may declare after_lesson_id)`,
+      });
+    }
     const itemIds = new Set<string>();
     const activeSlotIds = new Set<string>();
     for (let i = 0; i < val.items.length; i++) {

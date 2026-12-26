@@ -112,7 +112,47 @@ tabs:
           "additionalProperties": false
         }
       }
-validation_rules: []
+validation_rules:
+  - id: contract_input_schema_object
+    type: value_present
+    file_id: vendor_contract_schema
+    path: input_schema.type
+    equals: object
+    message: "Define the extraction schema inside a top-level input schema object."
+  - id: contract_renewal_nullable
+    type: value_present
+    file_id: vendor_contract_schema
+    path: input_schema.properties.renewal_notice_days
+    nullable: true
+    message: "Allow null for the optional renewal notice period so absent clauses are not fabricated."
+  - id: contract_termination_fee_nullable
+    type: value_present
+    file_id: vendor_contract_schema
+    path: input_schema.properties.termination_fee_usd
+    nullable: true
+    message: "Allow null for the optional termination fee so absent fees are not guessed."
+  - id: contract_required_fields_kept
+    type: value_present
+    file_id: vendor_contract_schema
+    path: input_schema.required
+    contains:
+      - vendor_name
+      - billing_cadence
+      - renewal_notice_days
+      - termination_fee_usd
+      - covered_regions
+    message: "Keep core and nullable contract fields required so missing facts are emitted explicitly as null."
+  - id: contract_array_items_defined
+    type: value_present
+    file_id: vendor_contract_schema
+    path: input_schema.properties.covered_regions.items.type
+    message: "Define an element schema for the covered regions array."
+  - id: contract_no_additional_properties
+    type: value_present
+    file_id: vendor_contract_schema
+    path: input_schema.additionalProperties
+    equals: false
+    message: "Disallow unexpected extra properties on the top-level extraction object."
 reference_solution:
   vendor_contract_schema: |
     {

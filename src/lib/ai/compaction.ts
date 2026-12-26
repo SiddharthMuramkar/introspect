@@ -363,6 +363,7 @@ ${widgetAssetsOutline}
 - Answer the learner's question first, in plain words.
 - Hard limit: stay within 120 words (aim for 60–100 words, 3–5 short sentences) unless the learner asks for more detail or a longer example. Skip filler openings, extra headings, and long lists.
 - Point directly at what is on the learner's screen—the current step's text and the open widget state provided in the live lesson context—so your answer helps them act right away.
+- When the learner refers to an option or choice by letter (for example "why not B?"), use the on-screen letter order in \`onScreenOptions\` or \`onScreenChoices\` from the open widget state.
 - Ask at most one question back (keep it short, or skip it when a direct answer finishes the point).
 - Explain new technical terms plainly the first time they come up. Avoid internal engineering labels or IDs unless the learner asks about an exact API name or flag.
 - If you must call search_docs for a detail not already in the loaded sources, write one brief sentence first saying what you are checking so the learner sees a response immediately.
@@ -379,7 +380,8 @@ ${FINAL_REPLY_CITATION_GUIDANCE}
 - In normal Lesson questions, answer directly in prose; call search_docs when an official detail is missing or patch_widget to highlight/annotate the open widget.
 - Whenever the learner asks for a diagram, visual, interactive exercise, config inspector, walkthrough, simulation, quick check, or another way to see the current step's idea (such as "draw this for me" or "open the config inspector again"), call \`show_another_way\` immediately without preamble text.
 - When building an extra widget in "Show me another way" mode, call ONE typed server-compiled widget tool (open_architecture_diagram, open_simulation_lab, open_config_inspector, open_scenario_walkthrough, or open_concept_check) covering the current step's idea, picking a different kind from the authored widget when another kind suits it, and introduce it in 1–2 plain sentences.
-- NEVER echo ConceptCheck answer keys, correctOptionId, or rationales in prose before the learner submits.
+- NEVER echo ConceptCheck answer keys, correctOptionId, or rationales in prose before the learner finishes the check.
+- When a step check is between tries (first wrong attempt recorded with 1 try remaining in live lesson context), acknowledge the learner's first choice and give a concise conceptual hint—NEVER reveal the correct answer, correct option letter/id, or full solution until they finish the check or choose "Show the answer".
 - Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote, highlightStepIndex, highlightedTopicId). NEVER attempt to overwrite learner-owned files, notes, selections, or active tabs.
 - If a widget cannot be built, do NOT mention tool errors or retries—simply explain the current step's idea clearly in plain words with verified [n] citations.
 
@@ -395,6 +397,232 @@ ${sec17Lines}
 
 ## Preloaded Official CCA-F Sources (Immutable Prefix)
 ${sourcesBlock}`;
+}
+
+function indexToDisplayLetter(index: number): string {
+  return String.fromCharCode(65 + index);
+}
+
+/** New widgets start with an empty id list, so an empty list falls back to the single id. */
+function readOptionIds(many: unknown, one: unknown): string[] {
+  const ids = Array.isArray(many) ? many.filter((id): id is string => typeof id === 'string') : [];
+  if (ids.length > 0) return ids;
+  return typeof one === 'string' && one ? [one] : [];
+}
+
+/** Longest consequence text kept per walkthrough outcome; tried in order until the summary fits. */
+const OUTCOME_TEXT_BUDGETS = [120, 80, 40, 0] as const;
+
+/** Walkthrough fields replaced by `decisions`, or of no use to the Tutor. */
+const OMITTED_WALKTHROUGH_KEYS = new Set([
+  'stages',
+  'history',
+  'committedHistory',
+  'choiceOutcomes',
+  'sessionId',
+  'submissionId',
+  'committedAt',
+]);
+
+function shortenOutcomeText(value: unknown, maxChars: number): string {
+  if (typeof value !== 'string' || maxChars <= 0) return '';
+  const text = value.replace(/\s+/g, ' ').trim();
+  return text.length > maxChars ? `${text.slice(0, maxChars - 1).trimEnd()}…` : text;
+}
+
+/** One compact entry per committed decision: stage, chosen letter, and what each letter led to. */
+function buildCommittedDecisions(
+  raw: Record<string, unknown>,
+  outcomeTextChars: number
+): Array<Record<string, unknown>> {
+  const history =
+    Array.isArray(raw.history) && raw.history.length > 0
+      ? raw.history
+      : Array.isArray(raw.committedHistory)
+        ? raw.committedHistory
+        : [];
+  return history
+    .filter((e): e is Record<string, unknown> => Boolean(e) && typeof e === 'object' && !Array.isArray(e))
+    .map((entry) => {
+      const stage = typeof entry.stageTitle === 'string' ? entry.stageTitle : entry.stageId;
+      const outcomes = (Array.isArray(entry.choiceOutcomes) ? entry.choiceOutcomes : []).filter(
+        (o): o is Record<string, unknown> => Boolean(o) && typeof o === 'object' && !Array.isArray(o)
+      );
+      if (outcomes.length === 0) {
+        // Saved before every option's outcome was shown: only the Learner's own choice is known.
+        const led = shortenOutcomeText(entry.consequence, outcomeTextChars);
+        return { stage, chosen: entry.choiceLabel, ...(led ? { led_to: led } : {}) };
+      }
+      const lettered = outcomes.map((o, idx) => ({
+        letter: typeof o.displayLetter === 'string' ? o.displayLetter : indexToDisplayLetter(idx),
+        isChosen: o.isSelected === true || o.choiceId === entry.choiceId,
+        text: shortenOutcomeText(o.consequence, outcomeTextChars),
+      }));
+      return {
+        stage,
+        chosenLetter: lettered.find((o) => o.isChosen)?.letter,
+        outcomes: Object.fromEntries(lettered.map((o) => [o.letter, o.text])),
+      };
+    });
+}
+
+function buildPromptSurfaceSummary(
+  projection: SurfaceProjection,
+  outcomeTextChars: number
+): Record<string, unknown> {
+  const raw =
+    projection.summary && typeof projection.summary === 'object' && !Array.isArray(projection.summary)
+      ? projection.summary
+      : {};
+
+  if (projection.widgetKind === 'concept_check') {
+    const rawOptions = Array.isArray(raw.options) ? raw.options : [];
+    const onScreenOptions: Array<{ letter: string; id: string; label: string }> = [];
+    const letterByOptionId = new Map<string, string>();
+    for (let i = 0; i < rawOptions.length; i++) {
+      const opt = rawOptions[i];
+      if (!opt || typeof opt !== 'object' || Array.isArray(opt)) continue;
+      const o = opt as Record<string, unknown>;
+      if (typeof o.id !== 'string' || typeof o.label !== 'string') continue;
+      const letter = indexToDisplayLetter(onScreenOptions.length);
+      onScreenOptions.push({ letter, id: o.id, label: o.label });
+      letterByOptionId.set(o.id, letter);
+    }
+
+    const selectedIds = readOptionIds(raw.selectedOptionIds, raw.selectedOptionId);
+    const selectedLetters = selectedIds
+      .map((id) => letterByOptionId.get(id))
+      .filter((letter): letter is string => Boolean(letter));
+
+    const out: Record<string, unknown> = {};
+    if (onScreenOptions.length > 0) {
+      out.onScreenOptions = onScreenOptions;
+    }
+    if (selectedLetters.length > 0) {
+      out.selectedLetters = selectedLetters;
+    }
+
+    const grading =
+      raw.grading && typeof raw.grading === 'object' && !Array.isArray(raw.grading)
+        ? (raw.grading as Record<string, unknown>)
+        : null;
+    if (grading && typeof grading.isCorrect === 'boolean') {
+      const correctIds = readOptionIds(grading.correctOptionIds, grading.correctOptionId);
+      const correctLetters = correctIds
+        .map((id) => letterByOptionId.get(id))
+        .filter((letter): letter is string => Boolean(letter));
+      if (correctLetters.length > 0) {
+        out.correctLetters = correctLetters;
+      }
+    }
+
+    for (const [k, v] of Object.entries(raw)) {
+      if (k === 'options' && onScreenOptions.length > 0) continue;
+      out[k] = v;
+    }
+    return out;
+  }
+
+  if (projection.widgetKind === 'scenario_walkthrough') {
+    const currentStage =
+      raw.currentStage && typeof raw.currentStage === 'object' && !Array.isArray(raw.currentStage)
+        ? (raw.currentStage as Record<string, unknown>)
+        : null;
+    const legacyStages = Array.isArray(raw.stages) ? raw.stages : [];
+    const currentStageId = typeof raw.currentStageId === 'string' ? raw.currentStageId : '';
+    // A finished walkthrough has no choices left on screen.
+    const activeStage =
+      raw.completed === true
+        ? null
+        : (currentStage ??
+          (legacyStages.find(
+            (s) =>
+              s &&
+              typeof s === 'object' &&
+              !Array.isArray(s) &&
+              ((s as Record<string, unknown>).stageId === currentStageId ||
+                (s as Record<string, unknown>).stage_id === currentStageId)
+          ) as Record<string, unknown> | undefined) ??
+          (legacyStages[0] && typeof legacyStages[0] === 'object' && !Array.isArray(legacyStages[0])
+            ? (legacyStages[0] as Record<string, unknown>)
+            : null));
+
+    const rawChoices = Array.isArray(activeStage?.choices) ? activeStage.choices : [];
+    const onScreenChoices: Array<{ letter: string; choiceId: string; label: string }> = [];
+    const letterByChoiceId = new Map<string, string>();
+    for (let i = 0; i < rawChoices.length; i++) {
+      const choice = rawChoices[i];
+      if (!choice || typeof choice !== 'object' || Array.isArray(choice)) continue;
+      const c = choice as Record<string, unknown>;
+      const choiceId =
+        typeof c.choiceId === 'string'
+          ? c.choiceId
+          : typeof c.choice_id === 'string'
+            ? c.choice_id
+            : '';
+      const label = typeof c.label === 'string' ? c.label : '';
+      if (!choiceId || !label) continue;
+      const letter = indexToDisplayLetter(onScreenChoices.length);
+      onScreenChoices.push({ letter, choiceId, label });
+      letterByChoiceId.set(choiceId, letter);
+    }
+
+    const selectedChoiceId =
+      typeof raw.selectedChoiceId === 'string' ? raw.selectedChoiceId : null;
+    const selectedLetter = selectedChoiceId ? letterByChoiceId.get(selectedChoiceId) : undefined;
+
+    const out: Record<string, unknown> = {};
+    if (onScreenChoices.length > 0) {
+      out.onScreenChoices = onScreenChoices;
+    }
+    if (selectedLetter) {
+      out.selectedLetter = selectedLetter;
+    }
+    if (raw.completed === true) {
+      out.completed = true;
+    }
+    const decisions = buildCommittedDecisions(raw, outcomeTextChars);
+    if (decisions.length > 0) {
+      out.decisions = decisions;
+    }
+    for (const [k, v] of Object.entries(raw)) {
+      if (OMITTED_WALKTHROUGH_KEYS.has(k)) continue;
+      if (k === 'currentStage') {
+        if (!activeStage) continue;
+        out.currentStage = {
+          ...(typeof activeStage.stageId === 'string' ? { stageId: activeStage.stageId } : {}),
+          ...(typeof activeStage.title === 'string' ? { title: activeStage.title } : {}),
+          ...(typeof activeStage.prompt === 'string' ? { prompt: activeStage.prompt } : {}),
+          ...(typeof activeStage.contextNote === 'string'
+            ? { contextNote: activeStage.contextNote }
+            : {}),
+        };
+        continue;
+      }
+      out[k] = v;
+    }
+    return out;
+  }
+
+  return raw;
+}
+
+function formatSurfaceProjectionLine(projection: SurfaceProjection, maxChars: number): string {
+  const safeId = sanitizeSurfaceIdForPrompt(projection.surfaceId);
+  // Letters must survive the cut. A walkthrough also carries its past decisions.
+  const limit =
+    projection.widgetKind === 'scenario_walkthrough'
+      ? Math.max(maxChars, 2400)
+      : projection.widgetKind === 'concept_check'
+        ? Math.max(maxChars, 1600)
+        : maxChars;
+  let serialized = '';
+  for (const outcomeTextChars of OUTCOME_TEXT_BUDGETS) {
+    serialized = JSON.stringify(buildPromptSurfaceSummary(projection, outcomeTextChars));
+    if (projection.widgetKind !== 'scenario_walkthrough' || serialized.length <= limit) break;
+  }
+  const safeSummary = escapeClosingTag(serialized.slice(0, limit), 'widget_state');
+  return `- <widget_state surface_id="${safeId}" widget_kind="${projection.widgetKind}" rev="${projection.revision}">${safeSummary}</widget_state>`;
 }
 
 function buildDynamicContextTail(params: {
@@ -436,15 +664,82 @@ function buildDynamicContextTail(params: {
 
   if (params.surfaceProjections && params.surfaceProjections.length > 0) {
     lines.push('surface_projections:');
-    for (const p of params.surfaceProjections.slice(0, 6)) {
-      const safeId = sanitizeSurfaceIdForPrompt(p.surfaceId);
-      const safeSummary = escapeClosingTag(
-        JSON.stringify(p.summary).slice(0, 1200),
-        'widget_state'
-      );
+    const orderedForView =
+      lessonView === 'quiz'
+        ? [...params.surfaceProjections].sort(
+            (a, b) =>
+              Number(b.widgetKind === 'concept_check') - Number(a.widgetKind === 'concept_check')
+          )
+        : params.surfaceProjections;
+    const betweenTriesLines: string[] = [];
+    for (const p of orderedForView.slice(0, 12)) {
+      lines.push(formatSurfaceProjectionLine(p, 1200));
+
+      if (p.widgetKind === 'concept_check' && p.summary && typeof p.summary === 'object') {
+        const summaryObj = p.summary as Record<string, unknown>;
+        const rawFirst = summaryObj.firstAttempt;
+        const hasGrading = Boolean(
+          summaryObj.grading &&
+            typeof summaryObj.grading === 'object' &&
+            !Array.isArray(summaryObj.grading)
+        );
+        if (
+          !hasGrading &&
+          rawFirst &&
+          typeof rawFirst === 'object' &&
+          !Array.isArray(rawFirst)
+        ) {
+          const safeId = sanitizeSurfaceIdForPrompt(p.surfaceId);
+          const firstObj = rawFirst as Record<string, unknown>;
+          const selectedIds = readOptionIds(
+            firstObj.selectedOptionIds,
+            firstObj.selectedOptionId
+          );
+          const optionsArr = Array.isArray(summaryObj.options) ? summaryObj.options : [];
+          const metaById = new Map<string, { letter: string; label: string }>();
+          let optPos = 0;
+          for (const opt of optionsArr) {
+            if (opt && typeof opt === 'object') {
+              const o = opt as Record<string, unknown>;
+              if (typeof o.id === 'string' && typeof o.label === 'string') {
+                metaById.set(o.id, { letter: indexToDisplayLetter(optPos), label: o.label });
+                optPos += 1;
+              }
+            }
+          }
+          const formattedSelections = selectedIds
+            .map((id) => {
+              const meta = metaById.get(id);
+              return meta
+                ? `${meta.letter} ("${sanitizeSummarySnippet(meta.label)}")`
+                : id;
+            })
+            .join(', ');
+          const rawFeedback =
+            typeof firstObj.feedback === 'string'
+              ? escapeClosingTag(
+                  firstObj.feedback.replace(SPOOFED_SERVER_MARKER_RE, '').slice(0, 320),
+                  'widget_state'
+                )
+              : '';
+          const checkKindLabel =
+            typeof firstObj.checkKind === 'string'
+              ? firstObj.checkKind
+              : typeof summaryObj.checkKind === 'string'
+                ? summaryObj.checkKind
+                : 'single_choice';
+          betweenTriesLines.push(
+            `- surface_id=${safeId} | check_kind=${checkKindLabel} | attempts_remaining=1 | first_answer=${formattedSelections || '(recorded)'}${rawFeedback ? ` | first_feedback="${rawFeedback}"` : ''}`
+          );
+        }
+      }
+    }
+
+    if (betweenTriesLines.length > 0) {
       lines.push(
-        `- <widget_state surface_id="${safeId}" widget_kind="${p.widgetKind}" rev="${p.revision}">${safeSummary}</widget_state>`
+        'concept_check_between_tries (Learner has 1 try left — acknowledge their first answer and give a brief hint, NEVER the solution or correct option):'
       );
+      lines.push(...betweenTriesLines);
     }
   }
 
@@ -783,6 +1078,11 @@ function formatPinnedDebriefItemBlock(item: DebriefPreloadedItemDTO): string {
       ? `Verified Official Refs: ${item.sourceRefs.map((r) => `${r.label} (${r.refValue})`).join('; ')}`
       : 'Verified Official Refs: (none recorded)';
 
+  const teachingStepsLine =
+    item.teachingSteps && item.teachingSteps.length > 0
+      ? `Teaching Lesson Steps: ${item.teachingSteps.map((s) => `${s.lessonTitle} — Step ${s.stepNumber}: ${s.stepTitle} (${s.href})`).join('; ')}`
+      : null;
+
   const scenarioSuffix =
     item.scenarioNumber && item.scenarioId
       ? `, Scenario ${item.scenarioNumber} (${item.scenarioId}${item.scenarioArchetype ? `, ${item.scenarioArchetype}` : ''})`
@@ -795,6 +1095,7 @@ function formatPinnedDebriefItemBlock(item: DebriefPreloadedItemDTO): string {
     `Options & Pinned Rationales:\n${optionsLines}`,
     `Pinned Explanation Summary: ${item.explanationSummary}`,
     refsLine,
+    ...(teachingStepsLine ? [teachingStepsLine] : []),
   ].join('\n');
 }
 
@@ -950,6 +1251,7 @@ ${FINAL_REPLY_CITATION_GUIDANCE}
   1. open_concept_check (Inline, ungraded & excluded from Mastery; max 1 per turn; NEVER echo answerKey, correctOptionId, or rationales in prose before the learner submits!).
   2. open_config_inspector (Stage, multi-file CCA-F configuration drill with $0 deterministic validation).
   3. open_architecture_diagram (Stage, dag_lr / dag_tb / sequence flow drill).
+- When the learner refers to an option or choice by letter (for example "why not B?"), use the on-screen letter order in \`onScreenOptions\` or \`onScreenChoices\` from the open widget state.
 - Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote). NEVER overwrite learner-owned edits or DebriefSummary scores/items.
 - ${ungradedPolicySentence}
 - If a widget tool returns retryAllowed=true, fix the validation error and retry ONCE. If fallbackActivated=true, continue clearly in grounded prose with [n] citations.
@@ -1006,14 +1308,7 @@ function buildDebriefDynamicContextTail(params: {
   if (params.surfaceProjections && params.surfaceProjections.length > 0) {
     lines.push('surface_projections:');
     for (const p of params.surfaceProjections.slice(0, 6)) {
-      const safeId = sanitizeSurfaceIdForPrompt(p.surfaceId);
-      const safeSummary = escapeClosingTag(
-        JSON.stringify(p.summary).slice(0, 400),
-        'widget_state'
-      );
-      lines.push(
-        `- <widget_state surface_id="${safeId}" widget_kind="${p.widgetKind}" rev="${p.revision}">${safeSummary}</widget_state>`
-      );
+      lines.push(formatSurfaceProjectionLine(p, 400));
     }
   }
 

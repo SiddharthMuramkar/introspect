@@ -827,7 +827,7 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
     expect(homeNew.primaryAction.kind).toBe('start_lesson');
     expect(homeNew.primaryAction.ctaHref).toBe('/lessons/topic-1-1-lesson-1');
 
-    // Level 4 (returning): complete Lesson 1.1 -> next incomplete Topic Lesson 2.1
+    // Level 4 (due Topic Test): complete Lesson 1.1 -> due Topic Test tt-1-1-end before Topic 2.1
     await upsertTestLessonProgress({
       connectionString: db.connectionString,
       learnerId: learner.id,
@@ -835,6 +835,12 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
       status: 'completed',
       updatedAtIso: clock.now().toISOString(),
     });
+    const homeDueTest = await fetchHome();
+    expect(homeDueTest.primaryAction.kind).toBe('take_topic_test');
+    expect(homeDueTest.primaryAction.ctaHref).toBe('/topics/topic-1-1/tests/tt-1-1-end');
+
+    // Take tt-1-1-end -> next incomplete Topic Lesson 2.1
+    await completeAssessmentWithRule(token, 'tt-1-1-end', () => true);
     const homeNext = await fetchHome();
     expect(homeNext.primaryAction.kind).toBe('next_lesson');
     expect(homeNext.primaryAction.ctaHref).toBe('/lessons/topic-2-1-lesson-1');

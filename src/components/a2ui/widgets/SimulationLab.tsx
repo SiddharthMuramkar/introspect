@@ -56,6 +56,14 @@ const VARIABLE_LABELS: Record<string, string> = {
   forcedToolName: 'Forced tool',
   promptTokens: 'Prompt size',
   budgetTokens: 'Context ceiling',
+  truncatedToolCall: 'Truncated tool call',
+  consecutiveToolErrors: 'Consecutive tool errors',
+  maxToolRetries: 'Tool retry limit',
+  handedOff: 'Handed off',
+  feedbackSent: 'Repair feedback',
+  sourceContradiction: 'Source contradiction',
+  summaryBefore: 'Summary before compaction',
+  summaryAfter: 'Summary after compaction',
 };
 
 const STATE_ID_LABELS: Record<string, string> = {
@@ -63,6 +71,10 @@ const STATE_ID_LABELS: Record<string, string> = {
   awaiting_model: 'Awaiting model',
   tool_use_requested: 'Tool requested',
   tool_error_reported: 'Tool error reported',
+  repeated_tool_error: 'Repeated tool failure',
+  truncated_tool_use: 'Reply cut off (max_tokens)',
+  truncated_tool_violation: 'Unsafe truncated call',
+  escalated_to_human: 'Handed off to human',
   max_iterations_reached: 'Max iterations reached',
   antipattern_violation: 'Policy violation',
   completed: 'Completed',
@@ -87,8 +99,9 @@ const STATE_ID_LABELS: Record<string, string> = {
   schema_ready: 'Schema ready',
   validating: 'Validating',
   retrying_once: 'Retrying once',
-  semantic_violation: 'Semantic violation',
-  fallback_emitted: 'Fallback emitted',
+  semantic_violation: 'Total mismatch',
+  semantic_retrying_once: 'Repairing total (retry 1)',
+  fallback_emitted: 'Human review quarantine',
   accepted: 'Accepted',
 };
 
@@ -198,9 +211,9 @@ function resolveEventKind(ev: SimulationMachineEventOption): SimulationMachineEv
 }
 
 const NEGATIVE_BOOLEAN_KEYS =
-  /anti.?pattern|violation|error|loop.?exceeded|failed|stale|overflow/i;
+  /anti.?pattern|violation|error|loop.?exceeded|failed|stale|overflow|truncated|contradiction/i;
 const POSITIVE_BOOLEAN_KEYS =
-  /complete|passed|safe|valid|verified|resolved|succeeded|normalized|preserved|intact|cache.?hit|refund.?blocked|fallback.?emitted/i;
+  /complete|passed|safe|valid|verified|resolved|succeeded|normalized|preserved|intact|cache.?hit|refund.?blocked|fallback.?emitted|handed.?off/i;
 
 function getBooleanBadgeClass(key: string, value: boolean): string {
   if (NEGATIVE_BOOLEAN_KEYS.test(key)) {
@@ -238,10 +251,13 @@ const TRACE_OUTCOME_GLOSS: Record<string, string> = {
   escalate: 'handed to human',
   retry: 'recovered & retried',
   tool_error: 'tool failed; model can recover',
-  over_budget: 'prompt above token ceiling',
+  over_budget: 'prompt above input limit',
   violation: 'rule broken',
   policy_violation: 'rule broken',
 };
+
+/** `max_tokens` caps Claude's reply, not the prompt, so it needs its own wording. */
+const MAX_TOKENS_GLOSS = 'reply hit its max_tokens output limit';
 
 interface MeterVariableItem {
   kind: 'meter';
@@ -260,13 +276,34 @@ interface ScalarVariableItem {
 
 type DisplayVariableItem = MeterVariableItem | ScalarVariableItem;
 
+/**
+ * What the readings panel shows for `validation_retry`: the line sum is unknown until the total
+ * check runs, and it equals the declared total once that check passes (also for older saved runs).
+ */
+function resolveValidationReadings(
+  variables: Record<string, unknown>,
+  trace: readonly { event: string }[]
+): Record<string, unknown> {
+  if (!('computedLineSumUsd' in variables)) return variables;
+  if (variables.semanticValid === true) {
+    return typeof variables.declaredTotalUsd === 'number'
+      ? { ...variables, computedLineSumUsd: variables.declaredTotalUsd }
+      : variables;
+  }
+  if (trace.some((entry) => entry.event === 'inject_semantic_mismatch')) return variables;
+  return Object.fromEntries(
+    Object.entries(variables).filter(([key]) => key !== 'computedLineSumUsd')
+  );
+}
+
 function buildDisplayVariables(variables: Record<string, unknown>): DisplayVariableItem[] {
-  const consumed = new Set<string>();
+  const consumed = new Set<string>(['summaryBefore', 'summaryAfter']);
   const items: DisplayVariableItem[] = [];
 
   const capPairs: Array<{ valueKey: string; capKey: string; label: string }> = [
     { valueKey: 'promptTokens', capKey: 'budgetTokens', label: 'Context window' },
     { valueKey: 'iterations', capKey: 'maxIterations', label: 'Loop iterations' },
+    { valueKey: 'consecutiveToolErrors', capKey: 'maxToolRetries', label: 'Tool error retries' },
   ];
 
   for (const pair of capPairs) {
@@ -843,9 +880,27 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
   };
 
   const displayVariables = useMemo(
-    () => (machine?.variables ? buildDisplayVariables(machine.variables) : []),
-    [machine?.variables]
+    () =>
+      machine?.variables
+        ? buildDisplayVariables(
+            archetype === 'validation_retry'
+              ? resolveValidationReadings(machine.variables, machine.trace)
+              : machine.variables
+          )
+        : [],
+    [archetype, machine?.variables, machine?.trace]
   );
+
+  const summaryBefore =
+    typeof machine?.variables?.summaryBefore === 'string' && machine.variables.summaryBefore.trim()
+      ? machine.variables.summaryBefore.trim()
+      : null;
+  const summaryAfter =
+    typeof machine?.variables?.summaryAfter === 'string' && machine.variables.summaryAfter.trim()
+      ? machine.variables.summaryAfter.trim()
+      : null;
+  const hasSummaryComparison = summaryBefore !== null || summaryAfter !== null;
+  const exactNumbersLost = machine?.variables?.exactNumbersPreserved === false;
 
   const presentTraceOutcomes = useMemo(() => {
     const entries = machine?.trace ?? [];
@@ -1065,6 +1120,45 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
             </dl>
           )}
 
+          {/* Memory Lab Before/After Summary Comparison */}
+          {hasSummaryComparison && (
+            <div
+              data-testid="simulation-summary-comparison"
+              className="grid grid-cols-1 gap-2.5 border-t border-line/70 pt-3 @md:grid-cols-2"
+            >
+              <div
+                data-testid="simulation-summary-before"
+                className="min-w-0 rounded-lg border border-line/80 bg-canvas/70 px-3 py-2.5"
+              >
+                <p className="text-note font-medium text-ink-faint">Before compaction</p>
+                <p className="mt-1 text-ui leading-snug text-ink wrap-anywhere">
+                  <InlineText text={summaryBefore ?? '—'} />
+                </p>
+              </div>
+              <div
+                data-testid="simulation-summary-after"
+                className={`min-w-0 rounded-lg border px-3 py-2.5 ${
+                  summaryAfter === null
+                    ? 'border-line/80 bg-canvas/50'
+                    : exactNumbersLost
+                      ? 'border-bad/45 bg-bad/[0.06]'
+                      : 'border-ok/35 bg-ok/[0.05]'
+                }`}
+              >
+                <p className="text-note font-medium text-ink-faint">After compaction</p>
+                {summaryAfter ? (
+                  <p className="mt-1 text-ui leading-snug text-ink wrap-anywhere">
+                    <InlineText text={summaryAfter} />
+                  </p>
+                ) : (
+                  <p className="mt-1 text-note text-ink-faint">
+                    Not compacted yet — run a compaction option below to compare.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Semantic Event Cards */}
           {availableEvents.length > 0 && (
             <fieldset className="min-w-0 space-y-2.5 border-t border-line pt-4">
@@ -1187,7 +1281,10 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
               >
                 {presentTraceOutcomes.map((outcomeKey) => {
                   const meta = getOutcomeMeta(outcomeKey);
-                  const gloss = TRACE_OUTCOME_GLOSS[outcomeKey];
+                  const gloss =
+                    outcomeKey === 'over_budget' && archetype === 'agentic_loop'
+                      ? MAX_TOKENS_GLOSS
+                      : TRACE_OUTCOME_GLOSS[outcomeKey];
                   return (
                     <span key={outcomeKey} className="inline-flex items-center gap-1.5">
                       <span
@@ -1335,8 +1432,8 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                         type="radio"
                         name={`${surfaceId}-action`}
                         label={label}
-                        badgeText={badgeText}
-                        badgeClass={badgeClass}
+                        badgeText={runResult ? badgeText : undefined}
+                        badgeClass={runResult ? badgeClass : undefined}
                         effect={effect}
                         checked={isChecked}
                         onSelect={() => applyDraftUpdate({ preToolUseAction: value })}

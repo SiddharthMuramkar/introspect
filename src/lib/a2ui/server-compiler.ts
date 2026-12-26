@@ -1,5 +1,6 @@
 import { RendererState } from '@a2ui/agent';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
+import { cryptoShuffle } from '@/lib/assessments/shuffle';
 import {
   CCAF_CATALOG_ID,
   assertValidUax31Identifier,
@@ -9,6 +10,7 @@ import {
   makeUax31Id,
 } from './ccaf-catalog-shared';
 import { sanitizeForA2uiDataModel } from './client-surface-utils';
+import { dropSettledSelection } from './draft-sync';
 import {
   assertZeroSecretsSerialized,
   findForbiddenSecretKeyPath,
@@ -16,6 +18,7 @@ import {
 } from './redaction';
 import {
   inferConfigFileFormat,
+  type ConfigValidationRule,
 } from './config-inspector';
 import {
   computeRemainingStageRange,
@@ -36,6 +39,7 @@ import {
 } from './simulations';
 import type {
   ArchitectureLayout,
+  ConceptCheckFirstAttempt,
   ConceptCheckGradingResult,
   ConceptCheckKind,
   ConceptCheckOption,
@@ -69,6 +73,7 @@ export interface ConceptCheckServerSecrets {
   perOptionRationales: Record<string, string>;
   flawTypes?: Record<string, string>;
   citationIndices: number[];
+  maxAttempts?: 1 | 2;
 }
 
 export interface ConfigInspectorTab {
@@ -467,6 +472,7 @@ export function compileConceptCheckSurface(params: {
   useInlinePrefix?: boolean;
   checkId: string;
   checkKind?: ConceptCheckKind;
+  maxAttempts?: 1 | 2;
   prompt: string;
   codeSnippet?: string;
   codeLanguage?: string;
@@ -542,6 +548,8 @@ export function compileConceptCheckSurface(params: {
     throw new Error('spot_the_bug ConceptCheck requires a non-empty codeSnippet.');
   }
 
+  const maxAttempts: 1 | 2 = params.maxAttempts === 2 ? 2 : 1;
+
   // Extract ALL secrets strictly into serverSecrets before constructing public surface!
   const serverSecrets: ConceptCheckServerSecrets = {
     checkKind,
@@ -551,9 +559,11 @@ export function compileConceptCheckSurface(params: {
     perOptionRationales: params.perOptionRationales ?? {},
     ...(params.flawTypes ? { flawTypes: params.flawTypes } : {}),
     citationIndices: params.citationIndices,
+    ...(maxAttempts === 2 ? { maxAttempts: 2 } : {}),
   };
 
-  const sanitizedOptions = params.options.map((opt) => ({
+  const shuffledOptions = cryptoShuffle(params.options);
+  const sanitizedOptions = shuffledOptions.map((opt) => ({
     id: opt.id,
     label: opt.label,
   }));
@@ -562,6 +572,7 @@ export function compileConceptCheckSurface(params: {
     checkId: cleanCheckId,
     checkKind,
     excludedFromMastery: true,
+    ...(maxAttempts === 2 ? { maxAttempts: 2, firstAttempt: null } : {}),
     ...(params.codeSnippet ? { codeSnippet: params.codeSnippet } : {}),
     ...(params.codeLanguage ? { codeLanguage: params.codeLanguage } : {}),
     options: sanitizedOptions,
@@ -623,6 +634,7 @@ export function compileConceptCheckSurface(params: {
 
 export interface ConfigInspectorServerSecrets {
   referenceFiles: Record<string, string>;
+  validationRules?: ConfigValidationRule[];
 }
 
 export function compileConfigInspectorSurface(params: {
@@ -638,6 +650,7 @@ export function compileConfigInspectorSurface(params: {
     | ConfigFileFormat;
   tabs: ConfigInspectorTab[];
   referenceFiles?: Record<string, string>;
+  validationRules?: readonly ConfigValidationRule[];
   activeTab?: string;
   activeFileId?: string;
   tutorAnnotation?: string;
@@ -717,8 +730,18 @@ export function compileConfigInspectorSurface(params: {
     files[tab.id] = tab.content;
   }
 
-  const serverSecrets: ConfigInspectorServerSecrets | null =
-    Object.keys(referenceFiles).length > 0 ? { referenceFiles } : null;
+  const validationRules =
+    Array.isArray(params.validationRules) && params.validationRules.length > 0
+      ? deepClone([...params.validationRules])
+      : undefined;
+
+  const hasSecrets = Object.keys(referenceFiles).length > 0 || Boolean(validationRules);
+  const serverSecrets: ConfigInspectorServerSecrets | null = hasSecrets
+    ? {
+        referenceFiles,
+        ...(validationRules ? { validationRules } : {}),
+      }
+    : null;
 
   const state: Record<string, unknown> = {
     title,
@@ -994,19 +1017,23 @@ export function compileScenarioWalkthroughSurface(params: {
   serverSecrets: ScenarioWalkthroughServerSecrets;
 } {
   const normalizedStages = normalizeScenarioStages(params.stages);
+  const shuffledStages: NormalizedScenarioStage[] = normalizedStages.map((stage) => ({
+    ...stage,
+    choices: cryptoShuffle(stage.choices),
+  }));
 
   const scenarioId = params.scenarioId?.trim() || 'scenario_1';
   const surfaceId = makeStageSurfaceId(params.surfaceId || `scenario_${scenarioId}`);
   const title = params.title.trim();
 
-  const firstStage = normalizedStages[0];
+  const firstStage = shuffledStages[0];
   const state: Record<string, unknown> = {
     scenarioId,
     title,
     ...(params.sessionId ? { sessionId: params.sessionId } : {}),
-    stageCount: normalizedStages.length,
+    stageCount: shuffledStages.length,
     activeStageNumber: 1,
-    remainingStageRange: computeRemainingStageRange(normalizedStages, firstStage.stageId),
+    remainingStageRange: computeRemainingStageRange(shuffledStages, firstStage.stageId),
     currentStage: projectPublicScenarioStage(firstStage),
     currentStageId: firstStage.stageId,
     selectedChoiceId: null,
@@ -1048,7 +1075,7 @@ export function compileScenarioWalkthroughSurface(params: {
     title,
     state,
     createSurfaceMessage,
-    serverSecrets: { stages: normalizedStages },
+    serverSecrets: { stages: shuffledStages },
   };
 }
 
@@ -1088,6 +1115,7 @@ export function compileDebriefSummarySurface(summary: DebriefSummaryDTO): {
     taskStatementBreakdown: deepClone(summary.taskStatementBreakdown),
     itemChips: deepClone(summary.itemChips),
     recommendedLessons: deepClone(summary.recommendedLessons),
+    recommendedSteps: deepClone(summary.recommendedSteps ?? []),
     resultsUrl: summary.resultsUrl,
     topicUrl: summary.topicUrl,
     ungradedDrillsNote: summary.ungradedDrillsNote,
@@ -1319,8 +1347,13 @@ export function applyLearnerDraftMerge(
   const hasSelectedOptionIds =
     'selectedOptionIds' in draftPatch && draftPatch.selectedOptionIds !== undefined;
 
+  // A late save must not change a check that is graded, or bring back an option already tried.
+  const applicablePatch =
+    componentName === 'ConceptCheck' ? dropSettledSelection(draftPatch, stateObj) : draftPatch;
+
   const flatSimPatch: Record<string, unknown> = {};
   for (const [key, value] of entries) {
+    if (!(key in applicablePatch)) continue;
     if (FLAT_SIM_CONFIG_KEYS.has(key)) {
       flatSimPatch[key] = value;
     } else if (key === 'config') {
@@ -1459,6 +1492,7 @@ export function applyRpcResultToSurface(
     | SimulationRunResult
     | SimulationMachineState
     | ConceptCheckGradingResult
+    | ConceptCheckFirstAttempt
     | ConfigValidationResult
     | ScenarioCommitResult
     | Record<string, unknown>,
@@ -1495,10 +1529,29 @@ export function applyRpcResultToSurface(
       stateObj.lastRun = result as SimulationRunResult;
     }
   } else if (kind === 'concept_check') {
-    const grading = result as ConceptCheckGradingResult;
-    stateObj.selectedOptionId = grading.selectedOptionId;
-    stateObj.selectedOptionIds = grading.selectedOptionIds ?? [grading.selectedOptionId];
-    stateObj.grading = grading;
+    const rawResult = result as Record<string, unknown>;
+    const isRetryableFirstAttempt =
+      typeof rawResult.attemptsRemaining === 'number' &&
+      rawResult.attemptsRemaining > 0 &&
+      !('correctOptionId' in rawResult) &&
+      !('rationale' in rawResult);
+    if (isRetryableFirstAttempt) {
+      const firstAttempt = result as ConceptCheckFirstAttempt;
+      stateObj.firstAttempt = firstAttempt;
+      stateObj.grading = null;
+      if (firstAttempt.checkKind === 'multi_select') {
+        stateObj.selectedOptionId = firstAttempt.selectedOptionId;
+        stateObj.selectedOptionIds = [...firstAttempt.selectedOptionIds];
+      } else {
+        stateObj.selectedOptionId = null;
+        stateObj.selectedOptionIds = [];
+      }
+    } else {
+      const grading = result as ConceptCheckGradingResult;
+      stateObj.selectedOptionId = grading.selectedOptionId;
+      stateObj.selectedOptionIds = grading.selectedOptionIds ?? [grading.selectedOptionId];
+      stateObj.grading = grading;
+    }
   } else if (kind === 'config_inspector') {
     const r = result as Record<string, unknown>;
     if (Array.isArray(r.diagnostics)) {

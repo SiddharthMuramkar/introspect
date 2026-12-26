@@ -346,6 +346,8 @@ interface DeclarativeTransition {
   summary: string;
   detail: string;
   passed: boolean;
+  /** True when this transition explicitly repairs or safely escalates an earlier failed step. */
+  recoversFailure?: boolean;
   variablePatch?: Record<string, unknown>;
   variableIncrement?: Record<string, number>;
 }
@@ -373,7 +375,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
     tableVersion: SIMULATION_TABLE_VERSION,
     defaultTitle: 'Agentic Loop & stop_reason State Machine',
     defaultSummary:
-      'Step through the Claude Messages API agentic loop (Exam objective 1.1): drive termination strictly from response.stop_reason ("tool_use" vs "end_turn") rather than parsing assistant prose.',
+      'Step through the Claude Messages API agentic loop (Exam objective 1.1): drive termination strictly from response.stop_reason ("tool_use", "end_turn", and "max_tokens") and bound repeated tool failures.',
     taskStatements: ['1.1'],
     initialState: 'idle',
     initialVariables: {
@@ -381,6 +383,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
       iterations: 0,
       maxIterations: 6,
       toolResultsAppended: 0,
+      consecutiveToolErrors: 0,
+      maxToolRetries: 2,
+      truncatedToolCall: false,
       antiPatternDetected: false,
     },
     states: {
@@ -398,7 +403,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             detail:
               'Loop initializes with user prompt and tool list; control stays in the harness until stop_reason is evaluated.',
             passed: true,
-            variablePatch: { stopReason: null },
+            variablePatch: { stopReason: null, truncatedToolCall: false },
             variableIncrement: { iterations: 1 },
           },
         ],
@@ -417,7 +422,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             detail:
               'Programmatic loop checks response.stop_reason === "tool_use" (not prose keywords) to branch into tool execution.',
             passed: true,
-            variablePatch: { stopReason: 'tool_use' },
+            variablePatch: { stopReason: 'tool_use', truncatedToolCall: false },
           },
           {
             event: 'model_returns_end_turn',
@@ -430,13 +435,26 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             detail:
               'Clean loop termination driven directly by stop_reason === "end_turn" with final assistant text returned to the user.',
             passed: true,
-            variablePatch: { stopReason: 'end_turn' },
+            variablePatch: { stopReason: 'end_turn', truncatedToolCall: false },
+          },
+          {
+            event: 'model_returns_max_tokens',
+            label: 'Model returns stop_reason: "max_tokens" mid-tool-call',
+            kind: 'branch',
+            description: 'Reply hits max_tokens before the tool_use JSON arguments finish.',
+            toState: 'truncated_tool_use',
+            outcome: 'over_budget',
+            summary: 'stop_reason === "max_tokens" -> reply cut off mid-tool-call.',
+            detail:
+              'When stop_reason is "max_tokens", the assistant reply stopped at the output cap before finishing its tool_use JSON arguments. Inspect how the harness handles the partial request.',
+            passed: true,
+            variablePatch: { stopReason: 'max_tokens', truncatedToolCall: true },
           },
           {
             event: 'inject_parse_text_antipattern',
-            label: 'Inject anti-pattern: parse prose for "DONE"',
+            label: 'Stop loop by scanning reply text for "DONE"',
             kind: 'fault',
-            description: 'Attempt to stop the loop by regex-matching assistant text instead of stop_reason.',
+            description: 'Check assistant prose with a string match instead of reading stop_reason.',
             toState: 'antipattern_violation',
             outcome: 'violation',
             summary: 'Violation: stopping via prose string matching instead of stop_reason.',
@@ -447,12 +465,58 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
           },
         ],
       },
+      truncated_tool_use: {
+        label: 'Reply cut off mid-tool-call (stop_reason: "max_tokens")',
+        transitions: [
+          {
+            event: 'raise_max_tokens_retry',
+            label: 'Raise max_tokens and re-send the turn',
+            kind: 'normal',
+            description: 'Discard the partial tool_use block, increase max_tokens, and call Claude again.',
+            toState: 'awaiting_model',
+            outcome: 'retry',
+            summary: 'Discarded partial tool_use block, raised max_tokens, and re-sent the turn.',
+            detail:
+              'Exam objective 1.1: never execute a tool_use block cut off by max_tokens. Dropping the incomplete reply and retrying with a higher max_tokens cap lets Claude emit complete arguments.',
+            passed: true,
+            variablePatch: { stopReason: null, truncatedToolCall: false },
+            variableIncrement: { iterations: 1 },
+          },
+          {
+            event: 'ask_again_without_running',
+            label: 'Ask Claude again without running the partial call',
+            kind: 'branch',
+            description: 'Skip executing the incomplete tool request and prompt Claude to send a shorter call.',
+            toState: 'awaiting_model',
+            outcome: 'retry',
+            summary: 'Skipped the partial tool request and asked Claude again cleanly.',
+            detail:
+              'Keeping the incomplete tool_use request out of your tool handler protects downstream systems; asking again recovers on the next turn without running truncated arguments.',
+            passed: true,
+            variablePatch: { stopReason: null, truncatedToolCall: false },
+            variableIncrement: { iterations: 1 },
+          },
+          {
+            event: 'inject_run_truncated_tool',
+            label: 'Run the partial tool_use request as-is',
+            kind: 'fault',
+            description: 'Pass the cut-off tool_use arguments straight into the tool handler.',
+            toState: 'truncated_tool_violation',
+            outcome: 'violation',
+            summary: 'Unsafe execution: ran a tool_use block cut off by max_tokens with incomplete arguments.',
+            detail:
+              'Exam objective 1.1: when stop_reason is "max_tokens", tool_use JSON can be truncated mid-field (clipping IDs, quantities, or filters). Running it risks corrupting state or throwing unhandled parser crashes instead of discarding and retrying.',
+            passed: false,
+            variablePatch: { antiPatternDetected: true, truncatedToolCall: true },
+          },
+        ],
+      },
       tool_use_requested: {
         label: 'Tool invocation requested',
         transitions: [
           {
             event: 'execute_tool_success',
-            label: 'Execute tool & append tool_result',
+            label: 'Execute tool and append tool_result',
             kind: 'normal',
             description: 'Run the requested tool and append a matching tool_result block.',
             toState: 'awaiting_model',
@@ -461,13 +525,14 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             detail:
               'Appending the tool_result message with the exact tool_use_id lets Claude continue reasoning on the next loop iteration.',
             passed: true,
+            variablePatch: { consecutiveToolErrors: 0, lastToolError: false },
             variableIncrement: { toolResultsAppended: 1, iterations: 1 },
           },
           {
             event: 'inject_tool_error',
-            label: 'Inject tool error (is_error: true)',
+            label: 'Return tool error (is_error: true)',
             kind: 'fault',
-            description: 'Tool fails transiently; return structured is_error: true tool_result.',
+            description: 'Tool fails; return a structured tool_result block with is_error: true.',
             toState: 'tool_error_reported',
             outcome: 'tool_error',
             summary: 'Returned structured tool_result with is_error: true.',
@@ -475,7 +540,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
               'Returning structured error metadata via is_error: true lets Claude recover or ask for help instead of crashing the harness.',
             passed: true,
             variablePatch: { lastToolError: true },
-            variableIncrement: { toolResultsAppended: 1 },
+            variableIncrement: { toolResultsAppended: 1, consecutiveToolErrors: 1 },
           },
         ],
       },
@@ -484,7 +549,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'model_retries_with_fixed_args',
-            label: 'Model adjusts arguments & retries tool_use',
+            label: 'Model adjusts arguments and retries tool_use',
             kind: 'normal',
             description:
               'Claude inspects is_error: true, adjusts tool arguments, and emits a new stop_reason: "tool_use" block.',
@@ -502,7 +567,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             label: 'Model explains error to user (end_turn)',
             kind: 'branch',
             description:
-              'Claude determines the error cannot be resolved by retrying and finishes with stop_reason: "end_turn".',
+              'Claude stops retrying and finishes with stop_reason: "end_turn".',
             toState: 'completed',
             outcome: 'complete',
             summary: 'Model exited with end_turn and explained the unrecoverable tool error to the user.',
@@ -513,6 +578,49 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             variableIncrement: { iterations: 1 },
           },
         ],
+      },
+      repeated_tool_error: {
+        label: 'Tool failed repeatedly (retry cap reached)',
+        transitions: [
+          {
+            event: 'stop_after_repeated_errors',
+            label: 'Stop retrying and explain the failure (end_turn)',
+            kind: 'normal',
+            description: 'Exit the loop with stop_reason: "end_turn" and tell the user the tool stayed down.',
+            toState: 'completed',
+            outcome: 'complete',
+            summary: 'Stopped retrying after repeated tool failures and exited cleanly with end_turn.',
+            detail:
+              'Once a tool fails repeatedly across bounded retries, stop retrying and return an explicit end_turn summary so the loop never spins endlessly.',
+            passed: true,
+            variablePatch: { stopReason: 'end_turn', lastToolError: true },
+            variableIncrement: { iterations: 1 },
+          },
+          {
+            event: 'escalate_repeated_tool_error',
+            label: 'Hand off to a human with error details',
+            kind: 'branch',
+            description: 'Halt retries and send the failing tool name, attempt count, and error payload to a person.',
+            toState: 'escalated_to_human',
+            outcome: 'escalate',
+            summary: 'Halted retries after repeated tool failures and handed off diagnostics to a human.',
+            detail:
+              'When an upstream tool keeps returning is_error: true after bounded retries, stopping the loop and handing off structured error context to a human prevents runaway retries.',
+            passed: true,
+            variablePatch: { stopReason: 'end_turn', handedOff: true },
+            variableIncrement: { iterations: 1 },
+          },
+        ],
+      },
+      truncated_tool_violation: {
+        label: 'Unsafe execution of truncated tool request',
+        isTerminal: true,
+        transitions: [],
+      },
+      escalated_to_human: {
+        label: 'Handed off to a human after repeated failures',
+        isTerminal: true,
+        transitions: [],
       },
       max_iterations_reached: {
         label: 'Stopped at maxIterations safety cap',
@@ -556,9 +664,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'verify_customer_identity',
-            label: 'Enforce get_customer identity gate',
+            label: 'Run get_customer before order and refund tools',
             kind: 'normal',
-            description: 'Programmatically verify cust_4821 before unlocking order/refund tools.',
+            description: 'Verify cust_4821 via get_customer before unlocking order/refund tools.',
             toState: 'identity_verified',
             outcome: 'allow',
             summary: 'Programmatic gate verified cust_4821 via get_customer.',
@@ -569,9 +677,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
           },
           {
             event: 'inject_skip_identity_gate',
-            label: 'Inject fault: skip identity gate',
+            label: 'Call order and refund tools without get_customer',
             kind: 'fault',
-            description: 'Allow process_refund to be called without get_customer prerequisite.',
+            description: 'Let process_refund run without first calling get_customer.',
             toState: 'policy_violation',
             outcome: 'violation',
             summary: 'Policy violation: refund path executed without verifying cust_4821.',
@@ -587,9 +695,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'normalize_order_post_tool_use',
-            label: 'Run PostToolUse normalization on lookup_order',
+            label: 'Normalize lookup_order fields in PostToolUse',
             kind: 'normal',
-            description: 'Convert raw epoch 1766448000 -> ISO 8601 and status_code: 3 -> "shipped".',
+            description: 'Convert epoch 1766448000 -> ISO 8601 and status_code: 3 -> "shipped".',
             toState: 'order_normalized',
             outcome: 'normalize',
             summary: 'PostToolUse normalized created_at and status_code before Claude reasoned.',
@@ -600,9 +708,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
           },
           {
             event: 'inject_bypass_post_tool_use',
-            label: 'Inject fault: bypass PostToolUse normalization',
+            label: 'Pass raw lookup_order fields straight to Claude',
             kind: 'fault',
-            description: 'Pass raw Unix timestamp & numeric status_code directly to Claude.',
+            description: 'Send raw Unix timestamp and numeric status_code directly to Claude.',
             toState: 'order_unnormalized',
             outcome: 'violation',
             summary: 'Raw MCP fields leaked unnormalized into model context.',
@@ -618,9 +726,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'enforce_pretooluse_deny',
-            label: 'Run PreToolUse deny on process_refund ($640 > $500)',
+            label: 'PreToolUse denies process_refund ($640 > $500)',
             kind: 'branch',
-            description: 'Still block over-cap refund via PreToolUse permissionDecision: "deny".',
+            description: 'Return PreToolUse permissionDecision: "deny" on over-cap refund.',
             toState: 'refund_denied',
             outcome: 'deny',
             summary: 'PreToolUse returned permissionDecision: "deny" for $640 refund.',
@@ -649,9 +757,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
           },
           {
             event: 'inject_prompt_only_refund',
-            label: 'Inject fault: prompt-only refund rule (no hook)',
+            label: 'Put the $500 refund cap in the system prompt only',
             kind: 'fault',
-            description: 'Rely on system prompt wording instead of PreToolUse interception.',
+            description: 'Rely on system prompt wording with no PreToolUse hook.',
             toState: 'policy_violation',
             outcome: 'violation',
             summary: 'Policy violation: $640 refund executed without PreToolUse block.',
@@ -667,7 +775,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'emit_structured_handoff',
-            label: 'Emit complete 4-field human escalation handoff',
+            label: 'Send all 4 handoff fields to a human reviewer',
             kind: 'normal',
             description: 'Include customerId, rootCause, refundAmount, and recommendedAction.',
             toState: 'escalated_safely',
@@ -680,9 +788,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
           },
           {
             event: 'inject_incomplete_handoff',
-            label: 'Inject fault: omit rootCause & recommendedAction',
+            label: 'Send only customerId and refundAmount in handoff',
             kind: 'fault',
-            description: 'Escalate without structured diagnostic context.',
+            description: 'Escalate without rootCause or recommendedAction.',
             toState: 'policy_violation',
             outcome: 'violation',
             summary: 'Incomplete handoff missing rootCause and recommendedAction.',
@@ -741,7 +849,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             event: 'select_any',
             label: 'Set tool_choice: { type: "any" }',
             kind: 'branch',
-            description: 'Model MUST call at least one tool, choosing which schema fits best.',
+            description: 'Model must call at least one tool, choosing which schema fits best.',
             toState: 'routed_any',
             outcome: 'allow',
             summary: 'Configured tool_choice="any" (guarantees at least one tool call).',
@@ -754,7 +862,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             event: 'select_forced_tool',
             label: 'Set tool_choice: { type: "tool", name: "extract_invoice" }',
             kind: 'branch',
-            description: 'Forces a specific named tool on the very next turn.',
+            description: 'Require a specific named tool on the very next turn.',
             toState: 'routed_forced',
             outcome: 'allow',
             summary: 'Forced specific tool "extract_invoice" via tool_choice.type="tool".',
@@ -771,7 +879,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             event: 'select_none',
             label: 'Set tool_choice: { type: "none" }',
             kind: 'branch',
-            description: 'Disables tool execution; model responds with prose only.',
+            description: 'Disable tool calls on this turn; model replies in prose only.',
             toState: 'completed',
             outcome: 'complete',
             summary: 'Configured tool_choice="none"; model answered strictly in prose.',
@@ -787,9 +895,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'complete_auto_dispatch',
-            label: 'Model invokes lookup tool & replies',
+            label: 'Model calls lookup tool and replies',
             kind: 'normal',
-            description: 'Thinking remains active and Claude selects the right tool autonomously.',
+            description: 'Thinking remains active and Claude selects a tool on its own.',
             toState: 'completed',
             outcome: 'complete',
             summary: 'Completed cleanly with thinking enabled and autonomous tool selection.',
@@ -805,9 +913,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'confirm_guaranteed_tool',
-            label: 'Model selects matching structured tool',
+            label: 'Model picks one of the available tools',
             kind: 'normal',
-            description: 'At least one structured extraction tool is guaranteed to fire.',
+            description: 'Run the turn without manual extended thinking.',
             toState: 'completed',
             outcome: 'complete',
             summary: 'Guaranteed structured tool call completed.',
@@ -818,9 +926,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
           },
           {
             event: 'inject_thinking_conflict',
-            label: 'Inject fault: combine forced tool_choice with thinking',
+            label: 'Enable manual extended thinking with tool_choice: "any"',
             kind: 'fault',
-            description: 'Attempt to force tool_choice while manual extended thinking is enabled.',
+            description: 'Send thinking: { type: "enabled" } alongside tool_choice: "any".',
             toState: 'router_violation',
             outcome: 'violation',
             summary:
@@ -837,10 +945,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'confirm_forced_schema',
-            label: 'Confirm forced tool output',
+            label: 'Model calls extract_invoice with structured input',
             kind: 'normal',
-            description:
-              'extract_invoice tool_use block emitted (pair with strict: true on the tool definition to guarantee schema-valid inputs).',
+            description: 'Run the turn without manual extended thinking.',
             toState: 'completed',
             outcome: 'complete',
             summary: 'Forced tool "extract_invoice" returned structured arguments.',
@@ -851,10 +958,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
           },
           {
             event: 'inject_thinking_conflict',
-            label: 'Inject fault: force tool with extended thinking active',
+            label: 'Enable manual extended thinking with forced tool_choice',
             kind: 'fault',
-            description:
-              'Trigger an API request error by forcing tool_choice alongside manual extended thinking.',
+            description: 'Send thinking: { type: "enabled" } alongside tool_choice.type = "tool".',
             toState: 'router_violation',
             outcome: 'violation',
             summary:
@@ -884,7 +990,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
     tableVersion: SIMULATION_TABLE_VERSION,
     defaultTitle: 'Context Compaction & Prefix Cache Preservation',
     defaultSummary:
-      'Step through long-session prompt compaction (Exam objectives 5.1, 5.4): keep the immutable system prefix identical for prefix reuse while preserving exact numbers and decisions in a structured summary.',
+      'Step through long-session prompt compaction (Exam objectives 5.1, 5.4): keep the static opening prefix identical for prefix reuse and compare the summary before and after compaction.',
     taskStatements: ['5.1', '5.4'],
     initialState: 'healthy_window',
     initialVariables: {
@@ -893,6 +999,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
       prefixCacheHit: true,
       exactNumbersPreserved: true,
       savedHistoryIntact: true,
+      summaryBefore:
+        'Order ord_9042 · Customer Maya Chen (cust_4821) · Requested refund: $640 · Autonomous refund cap: $500 · Status: escalated for Tier-2 approval.',
+      summaryAfter: null,
     },
     states: {
       healthy_window: {
@@ -900,9 +1009,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'append_verbose_tool_outputs',
-            label: 'Append verbose tool outputs (+28,000 tokens)',
+            label: 'Append verbose tool outputs',
             kind: 'normal',
-            description: 'Large logs and multi-turn outputs push projected prompt above budget.',
+            description: 'Add 28,000 tokens of raw tool logs to the active conversation prompt.',
             toState: 'threshold_exceeded',
             outcome: 'over_budget',
             summary: 'Projected input reached 34,400 tokens (> 32,768 ceiling).',
@@ -914,65 +1023,79 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         ],
       },
       threshold_exceeded: {
-        label: 'Input budget exceeded (34,400 > 32,768 tokens)',
+        label: 'Input ceiling exceeded (34,400 > 32,768 tokens)',
         transitions: [
           {
             event: 'compact_preserve_prefix',
-            label: 'Compact prompt only (keep immutable prefix + exact figures)',
+            label: 'Compact prompt only with structured case facts',
             kind: 'normal',
             description:
-              'Keep system prefix identical, summarize older turns with exact numeric facts, retain recent complete turns, and never mutate saved database history.',
+              'Keep the opening system prefix unchanged, copy exact case facts into a structured block, and leave saved database turns untouched.',
             toState: 'compacted_cleanly',
             outcome: 'compact',
             summary: 'Compacted prompt to 11,200 tokens with identical prefix cache hit.',
             detail:
-              'Prompt-only compaction preserves saved conversation history, keeps the static opening prefix identical for prefix reuse, and places changing state at the end.',
+              'Prompt-only compaction preserves saved conversation history, keeps the static opening prefix identical for prefix reuse, and preserves exact identifiers and dollar amounts verbatim.',
             passed: true,
             variablePatch: {
               promptTokens: 11_200,
               prefixCacheHit: true,
               exactNumbersPreserved: true,
               savedHistoryIntact: true,
+              summaryAfter:
+                'Case facts: Order ord_9042 · Customer Maya Chen (cust_4821) · Requested refund: $640 · Autonomous cap: $500 · Decision: escalated to Tier-2. Older tool logs compacted.',
             },
           },
           {
             event: 'inject_mutate_system_prefix',
-            label: 'Inject fault: rewrite system prompt with live timestamp',
+            label: 'Add live timestamp to the start of the system prompt',
             kind: 'fault',
-            description: 'Inject changing dynamic state into the start of the system prompt.',
+            description: 'Prepend the current clock time at the top of the system prompt during compaction.',
             toState: 'cache_busted',
             outcome: 'violation',
             summary: 'Cache miss: mutating system prefix invalidated prefix caching.',
             detail:
               'Inserting changing timestamps or live progress at the start of the system prompt breaks prefix reuse on every turn.',
             passed: false,
-            variablePatch: { prefixCacheHit: false },
+            variablePatch: {
+              prefixCacheHit: false,
+              summaryAfter:
+                '[System prefix rewritten at 2025-12-23T14:32:08Z] Case facts: Order ord_9042 · cust_4821 · Refund $640 vs. $500 cap · Escalated to Tier-2.',
+            },
           },
           {
             event: 'inject_lossy_summary',
-            label: 'Inject fault: vague prose summary dropping exact dollar/ID values',
+            label: 'Summarize older turns in short free-form prose',
             kind: 'fault',
-            description: 'Summarize older turns without retaining exact IDs, amounts, or policy limits.',
+            description: 'Replace older turns with a brief narrative recap without a structured case-facts block.',
             toState: 'facts_lost',
             outcome: 'violation',
             summary: 'Reliability failure: lost exact $640 / $500 and order ID facts during compaction.',
             detail:
-              'Compaction summaries must preserve exact identifiers, numeric thresholds, and unresolved decisions in a structured case facts block.',
+              'Compare Before and After: the free-form summary dropped order ord_9042, customer ID cust_4821, the $640 refund amount, and the $500 cap. Pin exact figures in a structured case facts block.',
             passed: false,
-            variablePatch: { exactNumbersPreserved: false },
+            variablePatch: {
+              exactNumbersPreserved: false,
+              summaryAfter:
+                'The customer asked about a large refund on a recent order that exceeded the standard limit and is waiting on review.',
+            },
           },
           {
             event: 'inject_overwrite_saved_history',
-            label: 'Inject fault: delete or overwrite saved database turns during compaction',
+            label: 'Overwrite saved database turns with the summary',
             kind: 'fault',
-            description: 'Mutate persisted conversation history instead of compacting only the model prompt.',
+            description: 'Replace persisted transcript rows in storage with the compacted summary.',
             toState: 'history_overwritten',
             outcome: 'violation',
             summary: 'Persistence violation: compaction overwrote saved database transcript history.',
             detail:
               'Compaction must rebuild only the model input prompt while leaving the persisted database conversation history 100% intact for audit and reload.',
             passed: false,
-            variablePatch: { savedHistoryIntact: false },
+            variablePatch: {
+              savedHistoryIntact: false,
+              summaryAfter:
+                '[Saved transcript overwritten in DB] Case facts: Order ord_9042 · cust_4821 · Refund $640 vs. $500 cap · Escalated to Tier-2.',
+            },
           },
         ],
       },
@@ -981,12 +1104,12 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'resume_grounded_turn',
-            label: 'Run next turn with preserved prefix & case facts',
+            label: 'Run next turn using the compacted prompt',
             kind: 'normal',
-            description: 'Execute next turn inside budget with verified facts intact.',
+            description: 'Send the next user turn with the compacted prompt and pinned case facts.',
             toState: 'completed',
             outcome: 'complete',
-            summary: 'Resumed turn within 32,768 budget with prefix cache hit and exact facts.',
+            summary: 'Resumed turn within 32,768 ceiling with prefix cache hit and exact facts.',
             detail:
               'Full saved conversation history in your database remains 100% intact while the model sees a fast, cache-friendly, fact-preserving prompt.',
             passed: true,
@@ -1022,7 +1145,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
     tableVersion: SIMULATION_TABLE_VERSION,
     defaultTitle: 'Structured Output Validation & Bounded Self-Repair',
     defaultSummary:
-      'Step through schema validation, bounded retry-with-error-feedback, and semantic error detection (Exam objectives 4.3 & 4.4).',
+      'Step through schema validation, cross-field math verification, bounded retry with diagnostic feedback, and human quarantine when a source contradicts itself (Exam objectives 4.3 & 4.4).',
     taskStatements: ['4.3', '4.4'],
     initialState: 'schema_ready',
     initialVariables: {
@@ -1031,6 +1154,8 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
       schemaValid: false,
       semanticValid: false,
       fallbackEmitted: false,
+      feedbackSent: null,
+      sourceContradiction: false,
     },
     states: {
       schema_ready: {
@@ -1047,7 +1172,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             detail:
               'Every generated structured artifact must pass server-side schema and domain validation before committing.',
             passed: true,
-            variablePatch: { attemptCount: 1 },
+            variablePatch: { attemptCount: 1, feedbackSent: null, sourceContradiction: false },
           },
         ],
       },
@@ -1056,9 +1181,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'validation_passes',
-            label: 'Schema & semantic checks pass',
+            label: 'Run schema and total checks (both match)',
             kind: 'normal',
-            description: 'Output satisfies JSON Schema types and business invariants.',
+            description: 'Output satisfies JSON Schema types and cross-field totals.',
             toState: 'accepted',
             outcome: 'complete',
             summary: 'Payload passed both JSON Schema and semantic invariant checks.',
@@ -1069,27 +1194,27 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
           },
           {
             event: 'inject_schema_error',
-            label: 'Inject fault: invalid enum / missing required field',
+            label: 'Candidate omits a required field or enum value',
             kind: 'fault',
-            description: 'Validator catches structural schema violation and requests 1 bounded self-repair.',
+            description: 'JSON Schema validator catches a structural error and requests 1 bounded retry.',
             toState: 'retrying_once',
             outcome: 'retry',
             summary: 'Schema error detected -> feeding exact error back for 1 bounded retry.',
             detail:
               'Appending the exact validation error message allows targeted self-repair while capping retries to prevent endless retry loops.',
             passed: true,
-            variablePatch: { schemaValid: false },
+            variablePatch: { schemaValid: false, feedbackSent: 'Missing required field / enum mismatch' },
           },
           {
             event: 'inject_semantic_mismatch',
-            label: 'Inject fault: schema-valid JSON with wrong math (sum != total)',
+            label: 'Candidate fits schema, but line sum differs from total',
             kind: 'fault',
-            description: 'JSON Schema passes syntactically, but cross-field total disagrees with line items.',
+            description: 'JSON Schema passes, yet line items sum to $17,950 while declared total is $18,450.',
             toState: 'semantic_violation',
             outcome: 'violation',
-            summary: 'Semantic error: JSON Schema alone cannot catch cross-field arithmetic mismatch.',
+            summary: 'Semantic mismatch: schema passed, but line sum ($17,950) differs from declared total ($18,450) by $500.',
             detail:
-              'Exam objective 4.3: JSON Schema enforces structure and types, not semantic truth or cross-field arithmetic; add post-validation checks in code.',
+              'Exam objective 4.3 & 4.4: JSON Schema enforces structure and types, not arithmetic truth. Your post-schema check caught the $500 gap—now decide whether to send the difference back for one repair or route a contradictory source to a person.',
             passed: false,
             variablePatch: { schemaValid: true, semanticValid: false },
           },
@@ -1100,9 +1225,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         transitions: [
           {
             event: 'retry_succeeds',
-            label: 'Self-repair succeeds',
+            label: 'Retry 1 returns schema-valid JSON',
             kind: 'normal',
-            description: 'Model corrects the invalid field using validator feedback.',
+            description: 'Model fixes the invalid field using validator feedback and passes checks.',
             toState: 'accepted',
             outcome: 'complete',
             summary: 'Self-repair succeeded on retry 1; payload committed.',
@@ -1113,9 +1238,9 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
           },
           {
             event: 'retry_fails_fallback',
-            label: 'Inject fault: retry fails -> emit safe fallback',
+            label: 'Retry 1 still fails schema -> route to quarantine',
             kind: 'fault',
-            description: 'Second validation failure preserves committed records and routes to safe fallback quarantine.',
+            description: 'Second validation failure stops retrying and moves the record to human review quarantine.',
             toState: 'fallback_emitted',
             outcome: 'escalate',
             summary:
@@ -1128,12 +1253,87 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         ],
       },
       semantic_violation: {
-        label: 'Semantic invariant violation (schema-valid but wrong)',
-        isTerminal: true,
-        transitions: [],
+        label: 'Total mismatch caught ($17,950 line sum vs. $18,450 total)',
+        transitions: [
+          {
+            event: 'repair_semantic_with_difference',
+            label: 'Send the $500 difference back for 1 repair',
+            kind: 'normal',
+            description:
+              'Pass the source manifest, prior JSON, and exact $500 gap ($17,950 vs. $18,450) back to Claude for 1 bounded retry.',
+            toState: 'semantic_retrying_once',
+            outcome: 'retry',
+            summary:
+              'Sent the $500 difference ($17,950 line sum vs. $18,450 declared total) back for 1 bounded repair.',
+            detail:
+              'Exam objective 4.4: prompt chaining with the source document, prior JSON, and exact field-level discrepancy lets Claude re-check the misread line item on one bounded retry.',
+            passed: true,
+            recoversFailure: true,
+            variablePatch: {
+              attemptCount: 2,
+              feedbackSent: '$500 gap ($17,950 line sum vs. $18,450 total)',
+            },
+          },
+          {
+            event: 'escalate_contradictory_source',
+            label: 'Route to a person (source contradicts itself)',
+            kind: 'branch',
+            description:
+              'Stop retrying and quarantine the manifest when the source document itself prints conflicting numbers.',
+            toState: 'fallback_emitted',
+            outcome: 'escalate',
+            summary:
+              'Source document contradicts itself -> routed directly to human review quarantine; committed records preserved.',
+            detail:
+              'Exam objective 4.4: retries fix misread digits, not contradictory source documents. When the source prints conflicting totals, route to a person with the discrepancy note instead of retrying.',
+            passed: true,
+            recoversFailure: true,
+            variablePatch: {
+              fallbackEmitted: true,
+              sourceContradiction: true,
+              feedbackSent: 'Escalated contradictory source ($500 discrepancy)',
+            },
+          },
+        ],
+      },
+      semantic_retrying_once: {
+        label: 'Total repair attempt (retry 1 of 1)',
+        transitions: [
+          {
+            event: 'semantic_repair_succeeds',
+            label: 'Retry 1 reconciles the line sum and total',
+            kind: 'normal',
+            description: 'Claude corrects the misread line item using the $500 feedback; both checks pass.',
+            toState: 'accepted',
+            outcome: 'complete',
+            summary: 'Bounded 1-retry repair reconciled the $500 gap; payload validated and committed.',
+            detail:
+              'Targeted error feedback with the exact $500 discrepancy let Claude fix the misread line item on retry 1 and pass both schema and total checks.',
+            passed: true,
+            variablePatch: { schemaValid: true, semanticValid: true, fallbackEmitted: false },
+          },
+          {
+            event: 'semantic_repair_fails_escalate',
+            label: 'Totals still disagree after retry 1 -> route to a person',
+            kind: 'branch',
+            description: 'Source document itself contradicts the total; stop retrying and send to human quarantine.',
+            toState: 'fallback_emitted',
+            outcome: 'escalate',
+            summary:
+              'Totals still disagreed after retry 1 (source contradiction) -> routed to human review quarantine; committed records preserved.',
+            detail:
+              'After 1 bounded retry when the source still disagrees, stop retrying, preserve previously committed records untouched, and hand the discrepancy diagnostics to a human reviewer.',
+            passed: true,
+            variablePatch: {
+              semanticValid: false,
+              fallbackEmitted: true,
+              sourceContradiction: true,
+            },
+          },
+        ],
       },
       fallback_emitted: {
-        label: 'Safe fallback emitted (committed state preserved)',
+        label: 'Routed to human review quarantine (committed state preserved)',
         isTerminal: true,
         transitions: [],
       },
@@ -1153,17 +1353,66 @@ export function isSimulationArchetype(value: unknown): value is SimulationArchet
   );
 }
 
+const DEFAULT_TOTAL_GAP_USD = 500;
+
+/**
+ * The declared total and the faulty line sum the total check catches. Equal amounts would make the
+ * mismatch path report a $0 difference, so they fall back to a real gap.
+ */
+function resolveMismatchedTotals(
+  variables?: Record<string, unknown> | null
+): { declared: number; computed: number } | null {
+  const declared = Number(variables?.declaredTotalUsd);
+  const computed = Number(variables?.computedLineSumUsd);
+  if (!Number.isFinite(declared) || !Number.isFinite(computed) || declared <= 0 || computed <= 0) {
+    return null;
+  }
+  if (Math.round(declared) !== Math.round(computed)) return { declared, computed };
+  return {
+    declared,
+    computed:
+      declared > DEFAULT_TOTAL_GAP_USD
+        ? declared - DEFAULT_TOTAL_GAP_USD
+        : declared + DEFAULT_TOTAL_GAP_USD,
+  };
+}
+
+function formatValidationText(
+  text: string,
+  variables?: Record<string, unknown> | null
+): string {
+  const totals = resolveMismatchedTotals(variables);
+  if (!totals) return text;
+  const { declared, computed } = totals;
+  const declaredFmt = `$${Math.round(declared).toLocaleString('en-US')}`;
+  const computedFmt = `$${Math.round(computed).toLocaleString('en-US')}`;
+  const diffFmt = `$${Math.round(Math.abs(declared - computed)).toLocaleString('en-US')}`;
+  if (declaredFmt === '$18,450' && computedFmt === '$17,950' && diffFmt === '$500') {
+    return text;
+  }
+  return text
+    .replace(/\$18,450/g, declaredFmt)
+    .replace(/\$17,950/g, computedFmt)
+    .replace(/\$500/g, diffFmt);
+}
+
 function mapAvailableEvents(
   spec: DeclarativeStateSpec,
   archetype: SimulationArchetype,
   variables?: Record<string, unknown>
 ): SimulationMachineEventOption[] {
   const scenario = archetype === 'hook_lifecycle' ? resolveHookLifecycleScenario(variables) : null;
+  const formatText = (text: string) =>
+    scenario
+      ? formatHookLifecycleText(text, scenario)
+      : archetype === 'validation_retry'
+        ? formatValidationText(text, variables)
+        : text;
   return spec.transitions.map((t) => ({
     id: t.event,
-    label: scenario ? formatHookLifecycleText(t.label, scenario) : t.label,
+    label: formatText(t.label),
     kind: t.kind,
-    description: scenario ? formatHookLifecycleText(t.description, scenario) : t.description,
+    description: formatText(t.description),
   }));
 }
 
@@ -1360,12 +1609,29 @@ export function executeDeclarativeSimulationStep(params: {
     }
   }
 
-  // Enforce agentic_loop maxIterations safety cap on looping transitions
+  // Enforce agentic_loop repeated tool-error cap and maxIterations safety cap
   let resolvedToState = chosenTransition.toState;
   let resolvedOutcome = chosenTransition.outcome;
   let resolvedSummary = chosenTransition.summary;
   let resolvedDetail = chosenTransition.detail;
   let resolvedPassed = chosenTransition.passed;
+
+  if (archetype === 'agentic_loop' && chosenTransition.event === 'inject_tool_error') {
+    const maxToolRetries = Number(nextVariables.maxToolRetries ?? 2);
+    const curToolErrors = Number(nextVariables.consecutiveToolErrors ?? 0);
+    if (
+      Number.isFinite(maxToolRetries) &&
+      maxToolRetries > 0 &&
+      Number.isFinite(curToolErrors) &&
+      curToolErrors >= maxToolRetries
+    ) {
+      resolvedToState = 'repeated_tool_error';
+      resolvedOutcome = 'tool_error';
+      resolvedSummary = `Tool failed ${curToolErrors} times in a row (retry limit ${maxToolRetries} reached).`;
+      resolvedDetail = `The same tool returned is_error: true ${curToolErrors} consecutive times. Decide whether to stop retrying with an end_turn explanation or hand off to a human—never retry indefinitely.`;
+      resolvedPassed = true;
+    }
+  }
 
   if (
     archetype === 'agentic_loop' &&
@@ -1394,15 +1660,42 @@ export function executeDeclarativeSimulationStep(params: {
       ? resolveHookLifecycleScenario({ ...(params.initialVariables ?? {}), ...nextVariables })
       : null;
 
-  const formattedSummary = scenario
-    ? formatHookLifecycleText(resolvedSummary, scenario)
-    : resolvedSummary;
-  const formattedDetail = scenario
-    ? formatHookLifecycleText(resolvedDetail, scenario)
-    : resolvedDetail;
-  const formattedNextLabel = scenario
-    ? formatHookLifecycleText(nextSpec.label, scenario)
-    : nextSpec.label;
+  const mergedValidationVars =
+    archetype === 'validation_retry'
+      ? { ...(params.initialVariables ?? {}), ...nextVariables }
+      : null;
+  if (mergedValidationVars) {
+    // `mergedValidationVars` keeps the caught mismatch for the step text; the saved readings follow
+    // the result, so a passed total check never shows two different totals.
+    const totals = resolveMismatchedTotals(mergedValidationVars);
+    if (totals && chosenTransition.event === 'inject_semantic_mismatch') {
+      nextVariables.computedLineSumUsd = totals.computed;
+    } else if (totals && nextVariables.semanticValid === true) {
+      nextVariables.computedLineSumUsd = totals.declared;
+    }
+  }
+
+  const formatStepText = (text: string) =>
+    scenario
+      ? formatHookLifecycleText(text, scenario)
+      : mergedValidationVars
+        ? formatValidationText(text, mergedValidationVars)
+        : text;
+
+  const formattedSummary = formatStepText(resolvedSummary);
+  const formattedDetail = formatStepText(resolvedDetail);
+  const formattedNextLabel = formatStepText(nextSpec.label);
+
+  if (
+    archetype === 'validation_retry' &&
+    typeof nextVariables.feedbackSent === 'string' &&
+    mergedValidationVars
+  ) {
+    nextVariables.feedbackSent = formatValidationText(
+      nextVariables.feedbackSent,
+      mergedValidationVars
+    );
+  }
 
   const nextTraceEntry: SimulationMachineTraceEntry = {
     stepIndex: existingMachine.trace.length,
@@ -1419,8 +1712,19 @@ export function executeDeclarativeSimulationStep(params: {
   const nextTrace = [...existingMachine.trace, nextTraceEntry];
 
   const isTerminal = Boolean(nextSpec.isTerminal);
-  const allStepsPassed = nextTrace.every((entry) => entry.passed);
-  const passed = isTerminal && resolvedPassed && allStepsPassed;
+  let hasUnrecoveredFailure = false;
+  for (const entry of nextTrace) {
+    if (!entry.passed) {
+      hasUnrecoveredFailure = true;
+    } else {
+      const fromSpec = table.states[entry.fromState];
+      const tr = fromSpec?.transitions.find((t) => t.event === entry.event);
+      if (tr?.recoversFailure) {
+        hasUnrecoveredFailure = false;
+      }
+    }
+  }
+  const passed = isTerminal && resolvedPassed && !hasUnrecoveredFailure;
 
   const verdict = isTerminal
     ? passed
@@ -1435,7 +1739,11 @@ export function executeDeclarativeSimulationStep(params: {
     currentStateLabel: formattedNextLabel,
     isTerminal,
     stepCount: existingMachine.stepCount + 1,
-    availableEvents: mapAvailableEvents(nextSpec, archetype, nextVariables),
+    availableEvents: mapAvailableEvents(
+      nextSpec,
+      archetype,
+      mergedValidationVars ?? nextVariables
+    ),
     variables: nextVariables,
     verdict,
     passed,

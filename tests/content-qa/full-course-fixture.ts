@@ -23,6 +23,7 @@ import {
   type MockScenarioDocument,
   type SourceRefInput,
   type SyllabusDocument,
+  type TeachingStepRef,
   type TopicTestDocument,
   type TopicTestItemDocument,
   type WidgetAssetDocument,
@@ -187,6 +188,15 @@ const UNIQUE_QUESTIONS = [
   'Which workflow adjustment guarantees repeatable compliance?',
 ];
 
+/** The step of the first fixture Lesson (two per Topic) that covers a Task Statement. */
+function teachingStepFor(taskStatementId: string): TeachingStepRef {
+  const topicIdx = TOPIC_BLUEPRINT.findIndex((t) => t.taskStatements.includes(taskStatementId));
+  return {
+    lesson_id: `${TOPIC_BLUEPRINT[topicIdx].topicId}-lesson-1`,
+    beat_id: `beat_${topicIdx * 2 + 1}_1`,
+  };
+}
+
 function buildUniqueItem(params: {
   itemId: string;
   slotId?: string | null;
@@ -214,6 +224,57 @@ function buildUniqueItem(params: {
   const flaw2 = DISTRACTOR_FLAW_TYPES[(params.index + 1) % DISTRACTOR_FLAW_TYPES.length];
   const flaw3 = DISTRACTOR_FLAW_TYPES[(params.index + 2) % DISTRACTOR_FLAW_TYPES.length];
 
+  // Rotate length rank and joining-punctuation rank orthogonally across the 4 options
+  // (punctTiers all have equal character length so length rank is strictly controlled by lenTiers)
+  // so every blind guessing strategy scores ~25% across every Topic Test, Mock Exam, and bank rollup,
+  // while keeping all option lengths tightly clustered well below the 1.6x editorial ratio.
+  const lenTiers = [
+    'with checked state.',
+    'with checked state in runtime.',
+    'with checked state in runtime handlers.',
+    'with checked state in runtime policy handlers.',
+  ];
+  // Equal-length (44 chars) suffixes with 0, 1, 2, and 3 joining punctuation marks
+  const punctTiers = [
+    ' keeping clean state across normal execution',
+    ', keeping clean state across fresh execution',
+    ', keeping clean state; auditing normal steps',
+    ', keeping clean state; logs (policy checked)',
+  ];
+  const lenShift = params.index % 4;
+  const punctShift = (params.index + 1) % 4;
+
+  // Equal-length (42 chars) option prefixes so length rank is determined purely by lenTiers
+  const rawOptions = [
+    {
+      option_id: opt0,
+      text_markdown: `Apply official CCA-F workflow rule for    ${codeTag} on TS ${params.primaryTs} ${lenTiers[(0 + lenShift) % 4]}${punctTiers[(0 + punctShift) % 4]}`.replace('    ', ' '),
+      distractor_flaw_type: null as (typeof DISTRACTOR_FLAW_TYPES)[number] | null,
+    },
+    {
+      option_id: opt1,
+      text_markdown: `Use repeated system prose note for        ${codeTag} on TS ${params.primaryTs} ${lenTiers[(1 + lenShift) % 4]}${punctTiers[(1 + punctShift) % 4]}`.replace('        ', ' '),
+      distractor_flaw_type: flaw1 as (typeof DISTRACTOR_FLAW_TYPES)[number] | null,
+    },
+    {
+      option_id: opt2,
+      text_markdown: `Add an unsupported config flag for        ${codeTag} on TS ${params.primaryTs} ${lenTiers[(2 + lenShift) % 4]}${punctTiers[(2 + punctShift) % 4]}`.replace('        ', ' '),
+      distractor_flaw_type: flaw2 as (typeof DISTRACTOR_FLAW_TYPES)[number] | null,
+    },
+    {
+      option_id: opt3,
+      text_markdown: `Defer safety checks to post-run job for   ${codeTag} on TS ${params.primaryTs} ${lenTiers[(3 + lenShift) % 4]}${punctTiers[(3 + punctShift) % 4]}`.replace('   ', ' '),
+      distractor_flaw_type: flaw3 as (typeof DISTRACTOR_FLAW_TYPES)[number] | null,
+    },
+  ];
+  const posShift = params.index % 4;
+  const rotatedOptions = [
+    rawOptions[(0 + posShift) % 4],
+    rawOptions[(1 + posShift) % 4],
+    rawOptions[(2 + posShift) % 4],
+    rawOptions[(3 + posShift) % 4],
+  ];
+
   const base = {
     item_id: params.itemId,
     content_version: 1,
@@ -222,29 +283,9 @@ function buildUniqueItem(params: {
     difficulty: params.difficulty,
     stem_markdown: `During incident ${ticketRef}, component ${codeTag} inside the ${ctx} (target TS ${params.primaryTs}) experienced ${symptom} while attempting to ${op}. ${question}`,
     source_refs: [ref],
+    teaching_steps: [teachingStepFor(params.primaryTs)],
     status: 'active' as const,
-    options: [
-      {
-        option_id: opt0,
-        text_markdown: `Apply the canonical deterministic CCA-F pattern for ${codeTag} aligned to Task Statement ${params.primaryTs} with verified state boundaries.`,
-        distractor_flaw_type: null,
-      },
-      {
-        option_id: opt1,
-        text_markdown: `Rely on repeated natural-language prose reminders inside the system prompt for ${codeTag} instead of programmatic enforcement.`,
-        distractor_flaw_type: flaw1,
-      },
-      {
-        option_id: opt2,
-        text_markdown: `Introduce an invented configuration parameter on ${codeTag} that bypasses standard CCA-F lifecycle checks and returns raw errors.`,
-        distractor_flaw_type: flaw2,
-      },
-      {
-        option_id: opt3,
-        text_markdown: `Move ${codeTag} handling into an unrelated post-execution phase that runs after side effects have already been committed globally.`,
-        distractor_flaw_type: flaw3,
-      },
-    ],
+    options: rotatedOptions,
     answer_key: {
       correct_option_id: opt0,
       per_option_rationales: {
@@ -496,6 +537,12 @@ export async function createFullCourseFixture(options?: {
           },
         });
       } else if (lessonIndex === 2) {
+        const mcpConfig = (env: Record<string, string>) =>
+          JSON.stringify(
+            { mcpServers: { support: { command: 'node', args: ['dist/mcp-server.js'], env } } },
+            null,
+            2
+          );
         lessonAssets.push({
           asset_id: 'asset_cfg_mcp_inspector',
           lesson_id: lessonId,
@@ -510,22 +557,19 @@ export async function createFullCourseFixture(options?: {
               label: '.mcp.json',
               file_kind: 'mcp_json',
               language: 'json',
-              content: JSON.stringify(
-                {
-                  mcpServers: {
-                    support: {
-                      command: 'node',
-                      args: ['dist/mcp-server.js'],
-                      env: { SUPPORT_API_KEY: '${SUPPORT_API_KEY}' },
-                    },
-                  },
-                },
-                null,
-                2
-              ),
+              content: mcpConfig({}),
             },
           ],
-          validation_rules: [],
+          validation_rules: [
+            {
+              id: 'support_key_from_env',
+              type: 'value_present',
+              file_id: 'mcp',
+              path: 'mcpServers.support.env.SUPPORT_API_KEY',
+              message: 'The support server still has no API key.',
+            },
+          ],
+          reference_solution: { mcp: mcpConfig({ SUPPORT_API_KEY: '${SUPPORT_API_KEY}' }) },
         });
       } else if (lessonIndex === 3) {
         lessonAssets.push({
@@ -592,6 +636,8 @@ export async function createFullCourseFixture(options?: {
       } else if (lessonIndex === 5) {
         const ccOpt0 = makeOpaqueOptionId('asset_cc_hooks:0');
         const ccOpt1 = makeOpaqueOptionId('asset_cc_hooks:1');
+        const ccOpt2 = makeOpaqueOptionId('asset_cc_hooks:2');
+        const ccOpt3 = makeOpaqueOptionId('asset_cc_hooks:3');
         lessonAssets.push({
           asset_id: 'asset_cc_hooks',
           lesson_id: lessonId,
@@ -603,14 +649,18 @@ export async function createFullCourseFixture(options?: {
           source_refs: [domainRef],
           prompt_markdown: 'Which Agent SDK hook executes prior to tool invocation to enforce deterministic policy caps?',
           options: [
-            { option_id: ccOpt0, label: 'PreToolUse hook returning permissionDecision deny' },
-            { option_id: ccOpt1, label: 'PostToolUse hook logging completed receipts' },
+            { option_id: ccOpt1, label: 'PostToolUse hook logging completed receipts after tool calls run' },
+            { option_id: ccOpt0, label: 'PreToolUse hook returning permissionDecision deny before execution' },
+            { option_id: ccOpt2, label: 'System prompt note reminding Claude to review refund limits carefully' },
+            { option_id: ccOpt3, label: 'Client retry wrapper checking status codes after tool dispatch returns' },
           ],
           server_only: {
             correct_option_ids: [ccOpt0],
             per_option_rationales: {
               [ccOpt0]: 'PreToolUse intercepts the tool call before execution and blocks disallowed actions.',
               [ccOpt1]: 'PostToolUse runs after the tool has already executed.',
+              [ccOpt2]: 'Prompt notes are advisory and cannot block a tool call before execution.',
+              [ccOpt3]: 'Post-dispatch retry wrappers run too late to stop disallowed side effects.',
             },
             explanation_summary: 'Enforce hard pre-execution caps inside PreToolUse with permissionDecision deny.',
             grading_source_refs: [domainRef],
@@ -688,7 +738,50 @@ export async function createFullCourseFixture(options?: {
         quizAssetIds.push(qAssetId);
         const qOpt0 = makeOpaqueOptionId(`${qAssetId}:0`);
         const qOpt1 = makeOpaqueOptionId(`${qAssetId}:1`);
+        const qOpt2 = makeOpaqueOptionId(`${qAssetId}:2`);
+        const qOpt3 = makeOpaqueOptionId(`${qAssetId}:3`);
         const uniqTag = `${quizSeed} unit ${lessonIndex * 7 + qIdx * 13} checkpoint ${qIdx + 1}`;
+        const qSeq = (lessonIndex - 1) * 3 + qIdx;
+        const qLenTiers = [
+          'in code.',
+          'in runtime code.',
+          'in runtime code paths.',
+          'in runtime code paths cleanly.',
+        ];
+        // Equal-length (38 chars) suffixes with 0, 1, 2, and 3 joining punctuation marks
+        const qPunctTiers = [
+          ' keeping clean state for normal checks',
+          ', keeping clean state for fresh checks',
+          ', keeping clean state; auditing events',
+          ', keeping clean state; logs (verified)',
+        ];
+        const qLenShift = qSeq % 4;
+        const qPunctShift = (qSeq + 1) % 4;
+        const qRawOptions = [
+          {
+            option_id: qOpt0,
+            label: `Apply official ${topic.topicId} check for ${uniqTag} ${qLenTiers[(0 + qLenShift) % 4]}${qPunctTiers[(0 + qPunctShift) % 4]}`,
+          },
+          {
+            option_id: qOpt1,
+            label: `Bypass safety ${topic.topicId} check for ${uniqTag} ${qLenTiers[(1 + qLenShift) % 4]}${qPunctTiers[(1 + qPunctShift) % 4]}`,
+          },
+          {
+            option_id: qOpt2,
+            label: `Use prose note ${topic.topicId} check for ${uniqTag} ${qLenTiers[(2 + qLenShift) % 4]}${qPunctTiers[(2 + qPunctShift) % 4]}`,
+          },
+          {
+            option_id: qOpt3,
+            label: `Defer runtime ${topic.topicId} check for ${uniqTag} ${qLenTiers[(3 + qLenShift) % 4]}${qPunctTiers[(3 + qPunctShift) % 4]}`,
+          },
+        ];
+        const qPosShift = qSeq % 4;
+        const qRotatedOptions = [
+          qRawOptions[(0 + qPosShift) % 4],
+          qRawOptions[(1 + qPosShift) % 4],
+          qRawOptions[(2 + qPosShift) % 4],
+          qRawOptions[(3 + qPosShift) % 4],
+        ];
         quizAssets.push({
           asset_id: qAssetId,
           lesson_id: lessonId,
@@ -700,15 +793,14 @@ export async function createFullCourseFixture(options?: {
           task_statement_ids: [topic.taskStatements[0]],
           source_refs: [domainRef],
           prompt_markdown: `In ${uniqTag} (${topic.topicId} objective ${topic.taskStatements[0]}), which approach properly covers ${quizAnglePool[qIdx]}?`,
-          options: [
-            { option_id: qOpt0, label: `Apply documented ${topic.topicId} control for ${uniqTag}` },
-            { option_id: qOpt1, label: `Bypass structured verification during ${uniqTag}` },
-          ],
+          options: qRotatedOptions,
           server_only: {
             correct_option_ids: [qOpt0],
             per_option_rationales: {
               [qOpt0]: `Applies the official ${topic.topicId} control cleanly for ${uniqTag}.`,
               [qOpt1]: `Skipping structured verification breaks reliability for ${uniqTag}.`,
+              [qOpt2]: `Prose notes alone cannot enforce reliable runtime boundaries for ${uniqTag}.`,
+              [qOpt3]: `Deferred verification runs too late to prevent errors during ${uniqTag}.`,
             },
             explanation_summary: `Use the documented ${topic.topicId} control when ${quizAnglePool[qIdx]} in ${uniqTag}.`,
             grading_source_refs: [domainRef],

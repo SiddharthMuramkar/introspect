@@ -278,12 +278,13 @@ describe('Draft PR Deterministic QA Validator (validateContentRelease)', () => {
         for (const s of [1, 2, 3, 4]) {
           const sp = path.join(full.dir, `mock-exams/mock-exam-${m}/scenarios/s${s}.yaml`);
           const scen = parseYaml(await fs.readFile(sp, 'utf8')) as {
-            items: Array<{ primary_task_statement_id: string }>;
+            items: Array<{ primary_task_statement_id: string; teaching_steps?: unknown }>;
           };
           let changed = false;
           for (const item of scen.items) {
             if (item.primary_task_statement_id === '1.7') {
               item.primary_task_statement_id = '1.1';
+              delete item.teaching_steps; // pointed at a Lesson that covers 1.7 only
               changed = true;
             }
           }

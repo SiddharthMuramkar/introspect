@@ -22,6 +22,7 @@ import {
   type ResolvedMockExamDocument,
   type SourceRefInput,
   type SyllabusDocument,
+  type TeachingStepRef,
   type TopicTestDocument,
   type TopicTestItemDocument,
   type WidgetAssetDocument,
@@ -103,6 +104,7 @@ export interface ItemHashFidelity {
   slot_id_explicit_null?: boolean;
   supersedes_confirmed_at_raw?: string;
   omitted_flaw_option_ids?: string[];
+  teaching_steps_present?: boolean;
 }
 
 export interface PersistedSampleFingerprintsBinding {
@@ -1357,7 +1359,13 @@ export async function evaluateReleaseGates(
     publicDir: options.publicDir,
     privateDir: options.privateDir,
     sampleFingerprints: options.sampleFingerprints,
+    strictGateModes: releaseProfile === 'full_course',
   });
+  // Item-level detail stays in the local `validate` diagnostics; gate reports carry scores only.
+  const guessingCheck = draftQa.guessingCheck && {
+    ...draftQa.guessingCheck,
+    localItemDetails: undefined,
+  };
 
   if (releaseProfile === 'fixture_slice') {
     const gate2FixtureBlockers = evaluateGate2ApprovalsAndAdjudications(
@@ -1398,6 +1406,7 @@ export async function evaluateReleaseGates(
       },
       blockers: allBlockers,
       warnings: draftQa.warnings,
+      guessingCheck,
     };
   }
 
@@ -1471,6 +1480,7 @@ export async function evaluateReleaseGates(
     },
     blockers: allBlockers,
     warnings: draftQa.warnings,
+    guessingCheck,
     ...(gate3.retrievalEvalReport ? { retrievalEvalReport: gate3.retrievalEvalReport } : {}),
   };
 }
@@ -1614,6 +1624,7 @@ export async function loadPersistedReleaseForGates(
       form_kind: 'topic_test' | 'mock_exam';
       form_role: 'end_of_topic' | 'mid_topic' | 'mock';
       topic_id: string | null;
+      after_lesson_id: string | null;
       title: string;
       slug: string;
       time_limit_seconds: number | null;
@@ -1651,6 +1662,7 @@ export async function loadPersistedReleaseForGates(
       difficulty: TopicTestItemDocument['difficulty'];
       stem_markdown: string;
       source_refs_json: SourceRefInput[];
+      teaching_steps_json: TeachingStepRef[] | null;
       status: 'active' | 'retired';
       hash_fidelity_json: ItemHashFidelity | null;
     }>;
@@ -1739,7 +1751,7 @@ export async function loadPersistedReleaseForGates(
        COALESCE((
          SELECT json_agg(row_to_json(t) ORDER BY t.display_order ASC, t.form_id ASC)
            FROM (
-             SELECT form_id, stable_form_id, form_kind, form_role, topic_id, title, slug, time_limit_seconds, display_order, description
+             SELECT form_id, stable_form_id, form_kind, form_role, topic_id, after_lesson_id, title, slug, time_limit_seconds, display_order, description
                FROM assessment_forms
               WHERE content_release_id = $1
            ) t
@@ -1767,7 +1779,8 @@ export async function loadPersistedReleaseForGates(
                     supersedes_item_id, supersedes_reason, supersedes_confirmed_by,
                     supersedes_confirmed_at, supersedes_notes,
                     primary_task_statement_id, secondary_task_statement_ids,
-                    difficulty, stem_markdown, source_refs_json, status, hash_fidelity_json
+                    difficulty, stem_markdown, source_refs_json, teaching_steps_json,
+                    status, hash_fidelity_json
                FROM items
               WHERE content_release_id = $1
            ) t
@@ -1950,10 +1963,16 @@ export async function loadPersistedReleaseForGates(
           grading_source_refs: [],
         };
 
+    // The column is NOT NULL, so anything but `[]` was authored or tampered with. Pass it through
+    // as is, even when it is not an array, so Gate 2 sees a hash mismatch instead of nothing.
+    const rawTeachingSteps = row.teaching_steps_json;
+    const hasTeachingSteps = !Array.isArray(rawTeachingSteps) || rawTeachingSteps.length > 0;
+
     const assembleItemDoc = (opts: {
       slotIdMode: 'value' | 'null' | 'omitted';
       omitFlawOptionIds: ReadonlySet<string>;
       supersedesConfirmedAt: string | undefined;
+      includeTeachingSteps: boolean;
     }): TopicTestItemDocument | MockExamItemDocument =>
       ({
         item_id: row.item_id,
@@ -1980,6 +1999,7 @@ export async function loadPersistedReleaseForGates(
         difficulty: row.difficulty,
         stem_markdown: row.stem_markdown,
         source_refs: row.source_refs_json ?? [],
+        ...(opts.includeTeachingSteps ? { teaching_steps: rawTeachingSteps } : {}),
         status: row.status,
         ...(boundaryNote ? { section_17_boundary_note: boundaryNote } : {}),
         ...(opts.slotIdMode === 'value'
@@ -2018,6 +2038,8 @@ export async function loadPersistedReleaseForGates(
               : 'omitted',
         omitFlawOptionIds: omittedFlawSet,
         supersedesConfirmedAt,
+        includeTeachingSteps:
+          fidelity.teaching_steps_present === true || hasTeachingSteps,
       });
     }
 
@@ -2064,6 +2086,7 @@ export async function loadPersistedReleaseForGates(
             slotIdMode,
             omitFlawOptionIds,
             supersedesConfirmedAt,
+            includeTeachingSteps: hasTeachingSteps,
           });
           const candidateHash = computeItemContentSha256(candidateDoc as Record<string, unknown>);
           candidateHashes.add(candidateHash);
@@ -2121,6 +2144,7 @@ export async function loadPersistedReleaseForGates(
         form_kind: 'topic_test',
         form_role: form.form_role as 'end_of_topic' | 'mid_topic',
         topic_id: form.topic_id,
+        ...(form.after_lesson_id ? { after_lesson_id: form.after_lesson_id } : {}),
         title: form.title,
         slug: form.slug,
         display_order: form.display_order,

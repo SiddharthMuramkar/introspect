@@ -16,13 +16,14 @@ source_refs:
     ref_value: "platform/handling-stop-reasons"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner to complete three runs: (1) normal tool_use -> tool_result -> end_turn,
-  (2) tool failure with is_error: true recovery, and (3) fault injection of the prose-parsing
-  anti-pattern to observe the deterministic policy violation.
+  Guide the learner to complete four runs: (1) normal tool_use -> tool_result -> end_turn,
+  (2) tool failure with is_error: true recovery and repeated tool failure leading to stop or handover,
+  (3) max_tokens mid-tool-call truncation showing why executing the partial request is unsafe and how
+  raising max_tokens or asking again recovers, and (4) prose-parsing termination failure.
 scenario_summary: >
   Debug an autonomous inventory reconciliation loop for Alder Creek Hardware. Step through
-  stop_reason branching ('tool_use' vs 'end_turn'), test recovery when a warehouse API returns
-  a structured is_error: true tool_result, and inspect why prose-based termination fails.
+  stop_reason branching ('tool_use', 'end_turn', and 'max_tokens'), test single and repeated
+  is_error: true tool failures, and inspect why prose-based termination fails.
 initial_state:
   currentState: idle
   scenarioDomain: "Alder Creek Hardware inventory reconciliation"
