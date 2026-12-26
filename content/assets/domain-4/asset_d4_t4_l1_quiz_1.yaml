@@ -1,7 +1,7 @@
 asset_id: asset_d4_t4_l1_quiz_1
 lesson_id: topic-4-4-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Isolating Verification from Authoring"
+title: "Quiz 1: A New Call Repeats the Mistake"
 check_id: chk_d4_t4_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_self_review_bias
@@ -15,34 +15,33 @@ source_refs:
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce why same-session role-play, same-session extended thinking, and invented API
-  settings do not clear retained-context anchoring bias—an independent fresh-context
-  reviewer call is the architectural fix.
-prompt_markdown: >-
-  Alder Transit's coding agent spends 19 turns updating `fare-calc.ts` for holiday
-  schedules, then misses a midnight cutoff bug when asked to review its edits in the same
-  session. Which change addresses the root cause of that blind spot?
+  The call is new and its history is empty, but the author's reasoning was pasted into the
+  message, so the bias came along. Ask the learner to list what the reviewer reads.
+  review_isolation is an invented setting.
+prompt_markdown: >
+  Alder Transit reviews `fare-calc.ts` in a new call with an empty history. The message
+  holds the diff, the review rules, and the coding agent's notes on why each change is safe.
+  The reviewer repeats the agent's mistake about the midnight cutoff. What is the best fix?
 options:
   - option_id: opt_t7k3m5r9
-    label: "Set `review_isolation: true` on the closing Messages API call, instructing the session to ignore its prior coding turns during review."
+    label: "Set `review_isolation: true` on the reviewer's call so that the API sets the pasted notes aside."
   - option_id: opt_q9c6x3h2
-    label: "Turn on extended thinking for the closing review turn in the same session, adding extra reasoning steps to check `fare-calc.ts`."
+    label: "Switch the reviewer to a stronger model, so that it can question the notes more closely."
   - option_id: opt_b2z5j8f4
-    label: "Keep the 19-turn session active with a strict senior-auditor persona, instructing Claude to challenge the holiday logic in `fare-calc.ts`."
+    label: "Move the agent's notes to the end of the message, after the diff and the review rules."
   - option_id: opt_v4n8p2w6
-    label: "Start a separate fresh-context reviewer call with the `fare-calc.ts` diff and review criteria, leaving out the 19-turn authoring chat."
+    label: "Take the agent's notes out of the message, and send the diff and the review rules without them."
 server_only:
   correct_option_ids:
     - opt_v4n8p2w6
   per_option_rationales:
-    opt_t7k3m5r9: "The Messages API has no `review_isolation` setting; reviewer independence comes from launching a separate call with an empty conversation history."
-    opt_q9c6x3h2: "Enabling extended thinking inside the authoring session still leaves the 19 prior turns in context, so the model stays anchored to its earlier assumptions."
-    opt_b2z5j8f4: "Strict role-play wording inside the same conversation does not erase retained authoring explanations, allowing subtle cutoff bugs to slip past."
-    opt_v4n8p2w6: "Launching a separate call without the authoring thread removes retained generation bias so Claude evaluates the diff strictly against your review criteria."
+    opt_t7k3m5r9: "The Messages API has no `review_isolation` setting. Claude reads what you put in the message, so you decide what goes in."
+    opt_q9c6x3h2: "The model is not the cause. Any reviewer that starts by reading why each change is safe is being steered toward agreeing."
+    opt_b2z5j8f4: "The notes are still there, wherever they sit. The reviewer still reads the author's case before it answers."
+    opt_v4n8p2w6: "An empty history helps only if the author's reasoning does not come back another way. Without the notes, the reviewer has to judge the diff itself."
   explanation_summary: >
-    An independent fresh-context reviewer lacks the authoring session's retained reasoning
-    history, catching subtle edge-case bugs that same-session role-play, same-session
-    extended thinking, or non-existent API flags cannot fix.
+    What matters is what the reviewer reads, not just whether the call is new. Pasting in the
+    author's reasoning brings back the bias a fresh call was meant to remove.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/code-review-customize"

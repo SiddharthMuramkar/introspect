@@ -59,12 +59,12 @@ teaching_beats:
     learner:
       title: "Run two checks before saving data"
       explain: |
-        Run two checks in your code before saving a record.
+        Run two checks in your code before saving.
 
         First comes a **schema check**: inspect the API's `stop_reason` field so cut-off or refused replies are not parsed as complete, then verify valid JSON, required keys, types, choices, nullable rules, and length limits the API leaves unchecked.
 
-        Second comes a **meaning check** in your own code (the exam calls this **semantic validation**), because the API has no setting for checking totals, dates, or source proof. Give that code something to check by adding your own fields. For a grant report, `section_id` and `verbatim_quote` let it find the quote word for word. `stated_total` (the printed figure), `calculated_total` (the items added up), and `conflict_detected` (true when they disagree) expose bad figures.
-      try_it: "Read Decision 1 for Sunridge Solar below, choose the validation design you would ship before saving records, click Choose, and stop before Decision 2."
+        Second comes a **meaning check** in your own code (the exam calls this **semantic validation**), because the API has no setting for checking totals, dates, or source proof. Give that code something to check by adding your own fields. For a grant report, `section_id` and `verbatim_quote` let it find the quote word for word. `stated_total` (the printed figure), `calculated_total` (the items added up), and `conflict_detected` (true if the source contradicts itself) expose bad figures.
+      try_it: "Read Decision 1 for Sunridge Solar below, choose the design you would ship, click Choose, and stop before Decision 2."
       opener: "Sunridge Solar's records already pass strict schema checks, yet unsupported quotes and mismatched totals still reach their database. Look at Decision 1 — what gap are their current checks missing?"
       starters:
         - "Why check stop_reason before parsing JSON?"
@@ -95,7 +95,7 @@ teaching_beats:
       opener: "Look at the building-permit check in this step. Thirteen fields look clean, and one quote was paraphrased—compare the four follow-up strategies before choosing."
       starters:
         - "How should I format field errors for Claude?"
-        - "What if a repair fixes one field and breaks another?"
+        - "What if the same field fails twice?"
         - "Should I pass the full document or just one section?"
 
   - beat_id: beat_3_bounded_retry_and_fallback
@@ -119,7 +119,7 @@ teaching_beats:
 
         Hold each candidate in memory or a temporary review table until both checks pass. During a city bus-schedule refresh, keep yesterday's saved timetable live if a garbled schedule exhausts its retries, so previously saved records stay completely untouched.
       try_it: "Continue the Sunridge Solar walkthrough below to Decision 2, choose how the pipeline finishes a failed second retry, and click Choose."
-      opener: "In Decision 2 for Sunridge Solar, an active warranty record is being updated and the second repair attempt still fails. Weigh the three ways the pipeline can finish."
+      opener: "In Decision 2, a second repair has failed, and the customer already has a saved warranty record. For each of the three endings, what would support see if the customer called today?"
       starters:
         - "Why cap retries at one or two instead of five?"
         - "What details should a quarantine ticket store?"
@@ -146,8 +146,8 @@ teaching_beats:
         First, a **missing source fact**: if a wholesale coffee order never mentions a loading-dock code, extra retries cannot create it and push Claude to guess. Use a nullable field (`null`) and route to human follow-up instead of inventing placeholder codes.
 
         Second, a **self-contradicting source**: if page 1 states a 30-day warranty while page 3 states 90 days, retrying cannot settle a real disagreement in the document. Flag `conflict_detected`, stop retrying, and ask a person to decide.
-      try_it: "Read the laboratory-agreement check below and pick how your pipeline should respond when two clauses disagree."
-      opener: "In the quick check for this step, both quotes genuinely appear in the contract—they just disagree. Compare the four pipeline responses before choosing."
+      try_it: "Read the lab-agreement check below and decide which failed field deserves a repair call."
+      opener: "Two fields failed in this lab agreement. Before you read the options, what does the document actually print for each one?"
       starters:
         - "How can code tell a typo from a source conflict?"
         - "When should a missing fact use null vs. quarantine?"

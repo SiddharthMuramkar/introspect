@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l3_quiz_3
 lesson_id: topic-4-2-lesson-3
 widget_kind: concept_check
-title: "Quiz 3: Safe Fallback When Retries Run Out"
+title: "Quiz 3: What Goes in the Review Ticket"
 check_id: chk_d4_t2_l3_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_bounded_repair_and_fallback
@@ -15,34 +15,33 @@ source_refs:
     ref_value: "platform/chain-prompts"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce bounded retries (1–2 attempts), safe fallback to human review when retries are
-  exhausted, and preserving previously committed records untouched.
-prompt_markdown: >-
-  Bluebird Transit updates active bus timetables from parsed operator schedule text. Its
-  extractor validates each JSON draft in memory and allows one diagnostic repair turn when a
-  departure-order check fails. On a corrupted schedule, that single repair turn still fails
-  validation. What should the handler do next?
+  The retry cap and the untouched saved data are given. The learner decides what a person
+  needs to finish the job: the source, the latest draft, and the exact errors. Ask what a
+  reviewer would have to redo if one of the three were missing.
+prompt_markdown: >
+  Orchard Hardware updates its price list from supplier PDFs. One PDF still fails its checks
+  after the last allowed repair, so the pipeline stops and leaves the live price list alone.
+  What should the review ticket hold so that a person can finish the job?
 options:
   - option_id: opt_v2n7k4m9
-    label: "Save the valid route headers into the live timetable table, clear the broken stops, and flag missing times for later cleanup."
+    label: "The supplier's PDF, and a note that extraction failed after the last repair."
   - option_id: opt_c8r3w6p2
-    label: "Raise the repair cap to fifteen attempts, letting the handler re-run extraction until the schedule passes checks."
+    label: "The last draft and its exact errors, and a link to the live price list."
   - option_id: opt_t5x9q3h6
-    label: "Skip the departure-order check for that schedule, committing the schema-valid draft so riders see an updated route."
+    label: "The supplier's PDF and the last draft, without the errors so as not to sway anyone."
   - option_id: opt_m4b8f2z7
-    label: "Stop retrying at the cap, leaving the active timetable untouched while routing the schedule and error notes to review."
+    label: "The supplier's PDF and the last draft, with the exact errors that it still fails."
 server_only:
   correct_option_ids:
     - opt_m4b8f2z7
   per_option_rationales:
-    opt_v2n7k4m9: "Writing partial unvalidated output into the live timetable overwrites working route data with broken stop times."
-    opt_c8r3w6p2: "Raising retries to fifteen wastes calls and stalls timetable updates behind one corrupted source document."
-    opt_t5x9q3h6: "Bypassing the departure-order check commits invalid route times straight into production even though JSON types passed."
-    opt_m4b8f2z7: "Stopping at the retry cap, keeping previously saved timetables intact, and sending the schedule with diagnostics to review ensures safe recovery."
+    opt_v2n7k4m9: "The reviewer has the source, but would have to redo the whole extraction to find out which fields failed and why."
+    opt_c8r3w6p2: "The reviewer can see what failed, but not what the supplier printed, so there is no way to tell which price is right."
+    opt_t5x9q3h6: "Your code already knows which fields failed. Holding that back makes the reviewer search for faults you have found."
+    opt_m4b8f2z7: "With these three, the reviewer can go straight to the failing fields, compare them with the source, and correct the draft."
   explanation_summary: >
-    When a bounded repair loop exhausts its retry cap, stop retrying, preserve previously
-    committed records untouched, and send the failed document with exact diagnostics to human
-    review.
+    When repairs run out, stop, leave saved records untouched, and hand a person what the next
+    repair call would have had: the source, the latest draft, and the exact errors.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

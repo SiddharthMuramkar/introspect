@@ -90,7 +90,7 @@ teaching_beats:
 
         Balance your set with at least one **abstention example**—a realistic case whose right answer is to hold back. For a hotel complaint sorter, pair real complaint examples with a polite receipt request that outputs an empty array (list) and an incomplete report that outputs `insufficient_evidence`. That way Claude sees both when to flag an issue and when to report nothing.
       try_it: "Read the kitchen-inspection check below and pick the change that stops false alerts on clean reports."
-      opener: "The kitchen-inspection prompt in this quick check keeps flagging clean sites, even though its written rules allow an empty array. Compare the four changes: what would each one teach Claude about a clean report?"
+      opener: "The kitchen-inspection prompt in this quick check keeps flagging clean sites, even though its written rules allow an empty array. Compare the four changes. After each one, what would Claude do with a clean report?"
       starters:
         - "How many non-finding examples should I include?"
         - "When should I use an empty array vs. insufficient_evidence?"
@@ -140,7 +140,7 @@ teaching_beats:
 
         When a policy rule must never be bypassed, enforce it in your own program code every time. Match each failure to the layer built to hold it.
       try_it: "Read the fleet-routing check below and choose how to resolve both issues in the pipeline."
-      opener: "Examples fix many prompt bugs, so teams reach for them everywhere. In the fleet check below, two defects show up together — how should you split the fix?"
+      opener: "The fleet router in this check has two faults at once. What is causing each one, and which of the four changes deals with both causes?"
       starters:
         - "Can I use few-shot examples and structured outputs together?"
         - "Does a strict schema stop Claude from picking the wrong label?"

@@ -1,7 +1,7 @@
 asset_id: asset_d4_t3_l1_quiz_1
 lesson_id: topic-4-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Running Lookups Between Two Batches"
+title: "Quiz 1: Scoring Cargo Risk Overnight"
 check_id: chk_d4_t3_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_sla_workload_matching
@@ -12,9 +12,9 @@ source_refs:
     ref_value: "platform/batch-processing"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that Message Batches executes independent single-turn requests without live
-  local tool callbacks, so multi-stage workflows needing a database lookup run Batch 1,
-  perform the lookup in your own code matched by custom_id, and submit Batch 2.
+  Reinforce that a batched request cannot pause to call tools on your own servers, so a
+  multi-stage job that needs a database lookup runs Batch 1, does the lookup in your own
+  code matched by custom_id, and submits Batch 2.
 prompt_markdown: >-
   Keystone Maritime processes 11,000 historical cargo manifests overnight: first Claude
   extracts vessel registration codes, next an internal SQL registry supplies each vessel's
@@ -33,14 +33,14 @@ server_only:
   correct_option_ids:
     - opt_k6n2w9q4
   per_option_rationales:
-    opt_p4m8r3v7: "Batched requests run as independent single turns in the background and cannot pause mid-run to execute live local SQL tool calls."
+    opt_p4m8r3v7: "Batched requests run independently in the background and cannot pause mid-run to call your SQL tool."
     opt_x3t7c5h2: "Copying the full vessel registry into 11,000 prompts balloons input size, risks exceeding context ceilings, and adds avoidable extraction noise."
     opt_z8b5j2f9: "Matching JSONL lines by position scrambles unordered batch outputs onto the wrong manifests, and running 11,000 overnight scoring calls synchronously gives up the 50% batch discount."
-    opt_k6n2w9q4: "Splitting the pipeline into Batch 1, running the SQL safety-class lookup in your own code matched by custom_id, and submitting enriched inputs as Batch 2 fits single-turn batching cleanly."
+    opt_k6n2w9q4: "Splitting the pipeline into Batch 1, running the SQL safety-class lookup in your own code matched by `custom_id`, and submitting enriched inputs as Batch 2 avoids any mid-run call to your own tools."
   explanation_summary: >
-    Because Message Batches runs independent single-turn prompts without live tool loops,
-    chain multi-stage bulk jobs by running Batch 1, performing external lookups in your own
-    code matched by custom_id, and submitting Batch 2.
+    Because a batched request can't pause to call tools on your own servers, chain multi-stage
+    bulk jobs by running Batch 1, performing external lookups in your own code matched by
+    `custom_id`, and submitting Batch 2.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"

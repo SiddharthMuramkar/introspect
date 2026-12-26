@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l1_quiz_1
 lesson_id: topic-4-1-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Clear Boundaries for Overlapping Labels"
+title: "Quiz 1: One Report, Two Labels"
 check_id: chk_d4_t1_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_explicit_rubrics
@@ -15,35 +15,45 @@ source_refs:
     ref_value: "claude-code/code-review-customize"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that overlapping labels require clear, non-overlapping boundaries and an
-  explicit tie-breaking precedence order—not stronger urgency phrasing, collapsing
-  distinct categories, or an invented Messages API flag.
-prompt_markdown: >-
-  A fitness app's automated bug triager sorts reports into `sync_bug`, `battery_drain`,
-  and `ui_glitch` using one-line summaries. When a stuck workout upload also warms the
-  phone, the triager files two conflicting tickets with different priorities across runs.
-  What prompt update fixes this?
+  The three labels already have observable definitions, and this report meets two of them (a
+  stalled upload, and 30% battery lost in an hour). What is missing is the tie-breaking
+  order. Before an answer is submitted, ask the learner to test each added line against the
+  sample report. resolve_label_overlap is an invented setting.
+prompt_markdown: >
+  A fitness app sorts bug reports with these rules. The report at the end got `sync_bug` in
+  one run and `battery_drain` in the next. Which added line would give reports like this one
+  the same label on each run?
+code_language: text
+code_snippet: |
+  Rules
+  sync_bug: an upload fails or stalls.
+  battery_drain: over 20% of the battery is lost in an hour.
+  ui_glitch: a screen looks wrong or won't respond.
+
+  Report
+  "My workout has been stuck uploading since lunch. The phone
+  is hot, and I lost 30% of my battery in an hour."
 options:
   - option_id: opt_m2k7r4v9
-    label: "Add emphatic wording asking Claude to pick the most urgent label and review each ticket twice."
+    label: "Choose the label that describes the most serious problem in the report."
   - option_id: opt_h5t9c2b8
-    label: "Set `resolve_label_overlap: true` in the Messages API request so the runtime merges duplicate labels."
+    label: "Set `resolve_label_overlap: true` in the API request to merge duplicate labels."
   - option_id: opt_z4x6j8d3
-    label: "Collapse `sync_bug`, `battery_drain`, and `ui_glitch` into one `mobile_issue` bucket with a flat tier."
+    label: "Raise the `battery_drain` limit from 20% to 25% of the battery in an hour."
   - option_id: opt_q8n3w6p5
-    label: "Define observable boundaries for each label and add an explicit tie-breaking order for mixed reports."
+    label: "If two labels fit, put `sync_bug` before `battery_drain` and `battery_drain` before `ui_glitch`."
 server_only:
   correct_option_ids:
     - opt_q8n3w6p5
   per_option_rationales:
-    opt_m2k7r4v9: "Louder emphasis wording still leaves the line between `sync_bug` and `battery_drain` undefined, so mixed reports keep producing conflicting tickets."
-    opt_h5t9c2b8: "The Messages API has no `resolve_label_overlap` setting; consistent labeling comes from clear boundaries and precedence rules inside your prompt."
-    opt_z4x6j8d3: "Collapsing distinct defect categories into one flat bucket erases triage visibility instead of clarifying which label owns a mixed issue."
-    opt_q8n3w6p5: "Observable, non-overlapping criteria paired with a tie-breaking order ensure a stuck upload that warms the phone maps consistently to one label and priority."
+    opt_m2k7r4v9: "\"Most serious\" is not defined, so one run can pick the stuck upload and the next can pick the battery."
+    opt_h5t9c2b8: "The Messages API has no `resolve_label_overlap` setting. The prompt has to say which label comes first."
+    opt_z4x6j8d3: "This report lost 30%, so it still fits both labels. Moving a limit changes which reports overlap, but it does not settle the ones that do."
+    opt_q8n3w6p5: "Each label is already clear, and this report really does fit two of them. A fixed order settles that the same way each time, so the report is always a `sync_bug`."
   explanation_summary: >
-    When defect labels overlap, replace vague summaries with observable category boundaries
-    and an explicit tie-breaking order rather than louder adverbs, flattened labels, or
-    invented API settings.
+    Observable definitions tell Claude when a label fits. A tie-breaking order tells it what
+    to do when two fit. Louder wording does neither, and merging the labels into one would
+    hide what kind of problem was reported.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/prompt-engineering-be-clear"

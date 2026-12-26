@@ -69,14 +69,14 @@ teaching_beats:
       explain: |
         In this lab, Helios Freight Logistics pulls billing data out of parsed shipping manifests. Its starter tool file `extract_shipment_manifest.schema.json` is valid JSON, but that only proves the brackets and commas are right.
 
-        Audit the file in two passes. First, the **API rules**: would Anthropic's API accept these keys, and does every name in `required` exist in `properties`?
+        Audit the file in two passes. First, the **structure**: would Anthropic's API accept these keys, and does every name in `required` exist in `properties`?
 
         Second, the **extraction design**. Take each field and ask three questions:
 
         - Could a real manifest leave Claude with no honest value to put here?
         - Could your code use the value without picking text apart?
         - Could your code check the value against the manifest?
-      try_it: "Read extract_shipment_manifest.schema.json below and write down every fault you can find before clicking Check my work. Then compare your list with what it reports."
+      try_it: "Read extract_shipment_manifest.schema.json below and write down every fault you can find before clicking Check my work. Then compare your list with what it reports. The check doesn't cover strict mode or unusual shipping terms, so if you noted either one, keep it for the next step."
       opener: "Welcome to the Helios Freight lab! Before clicking Check my work, tell me two things: what would stop the API right away, and which field worries you most when a manifest is messy?"
       starters:
         - "Why does valid JSON still fail API checks?"
@@ -99,15 +99,15 @@ teaching_beats:
     learner:
       title: "Repair the schema to fit real manifests"
       explain: |
-        Now rebuild the schema so it meets these needs from Helios Freight:
+        Rebuild the schema to meet these needs:
 
         - Domestic shipments have no customs broker. A filler like `"N/A"` looks like a real ID and breaks lookups.
-        - Some manifests print shipping terms outside the usual three, and staff want to see the original wording.
+        - Some manifests print unusual shipping terms, and staff want the original wording.
         - Finance adds up the charges in code, so each SKU (product code) and charge needs its own typed value.
-        - Auditors look up the declared total on the page. Name those two fields `source_section` and `source_quote`.
+        - Auditors look up the declared total on the page. Add two top-level fields beside `declared_total_usd`: `source_section` (where it is printed) and `source_quote` (the exact words).
         - `port_of_entry` is no longer collected.
 
-        Keep every field in `required` so gaps stay visible, and describe each one clearly. Then lock the shape with `"strict": true` and `"additionalProperties": false`.
+        Keep every field in `required` so gaps stay visible, and describe each one clearly. Then set `"strict": true`, and `"additionalProperties": false` on every object, including each line item.
       try_it: "Edit extract_shipment_manifest.schema.json below until Check my work clears all errors and warnings. Then open Reference diff to compare strict mode and how you handled unusual shipping terms, which the check does not cover."
       opener: "Work through the five needs one at a time, clicking Check my work as you go. Which need changes the shape of a field the most, and what will Finance be able to do afterwards?"
       starters:
@@ -132,15 +132,15 @@ teaching_beats:
     learner:
       title: "Test schema errors, bad math, and conflicts"
       explain: |
-        Even with a repaired schema, extracting Helios Freight manifest `mfst_7419` can fail in three ways.
+        Even with a repaired schema, extracting manifest `mfst_7419` can fail in three ways.
 
-        A **schema fault** is a missing required field or a choice outside the list. It can happen when strict mode (`"strict": true` or `output_config.format`) is off, or when a reply is cut short. It gets one retry with the exact error. If that fails too, the pipeline stops and leaves saved records untouched.
+        A **schema fault** is a missing field or a choice outside the list. It can happen when strict mode is off or a reply is cut short. It gets one retry with the exact error. If that fails too, stop and leave saved records untouched.
 
-        A **meaning fault** passes every schema check, yet the line items don't add up to `declared_total_usd`. Only your own code, running after the schema check, can catch it.
+        A **meaning fault** passes every schema check, yet the line items don't add up to `declared_total_usd`. Your own code catches it. Compare the draft with the printed figures: if Claude misread one, send one repair with the difference.
 
-        A **contradiction** is a fault in the source itself: the manifest prints figures that disagree with each other.
-      try_it: "Choose \"Generate structured JSON candidate\" and click Run event. Choose \"Candidate fits schema, but line sum differs from total\", then \"Send the $500 difference back for 1 repair\". Click Reset, take the same path, and pick \"Route to a person (source contradicts itself)\" instead. Reset once more and run \"Candidate omits a required field or enum value\", then \"Retry 1 still fails schema -> route to quarantine\"."
-      opener: "Before you run the wrong-total path, predict what your code should do next. The simulator offers two ways forward. What would you look for in the manifest to choose between them?"
+        A **contradiction** is in the source itself: the printed figures disagree. Set `conflict_detected` and ask a person, because no retry can settle it.
+      try_it: "Run three situations, using Reset between them. Each starts with \"Generate structured JSON candidate\". (1) The manifest prints a $1,200 charge, but Claude reads $700. (2) Claude reads each figure correctly, but the printed charges and the printed total disagree. (3) A required field is missing, and still missing after the retry. For each one, choose the events that match and click Run event."
+      opener: "Before you run anything, make a prediction for each of the three situations: does it need a retry, a repair, or a person? Then run them and see whether the simulator agrees."
       starters:
         - "Why can't strict mode catch a wrong total?"
         - "What happens if the single repair fails?"

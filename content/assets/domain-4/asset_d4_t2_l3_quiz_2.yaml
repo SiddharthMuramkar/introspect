@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l3_quiz_2
 lesson_id: topic-4-2-lesson-3
 widget_kind: concept_check
-title: "Quiz 2: Handling a Contradictory Source Document"
+title: "Quiz 2: A Verdict That Doesn't Match Its Quote"
 check_id: chk_d4_t2_l3_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_semantic_vs_syntactic_faults
@@ -19,35 +19,36 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce the third failure mode—a self-contradictory source document—where code must stop
-  retrying, preserve saved records, and route both cited quotes to human review, and reinforce
-  that the API has no built-in verify_consistency setting.
-prompt_markdown: >-
-  Riverbend Permit Office extracts building inspection verdicts with a strict JSON Schema.
-  On one permit file, page 1 reads `"Electrical sign-off: PASSED"` while page 3 reads
-  `"Electrical sign-off: FAILED — exposed panel wiring."` After Claude returns valid JSON,
-  your post-schema check flags the conflict. What should your pipeline do?
+  At this point nobody knows whether Claude misread the verdict or the permit contradicts
+  itself. The learner should find out what the source prints before choosing between a
+  repair and a person. Ask what they would need to see in the permit to be sure.
+  verify_consistency is an invented setting.
+prompt_markdown: >
+  Riverbend Permit Office extracts inspection results. One draft says `electrical_verdict:
+  "passed"`, but its `source_quote` reads "Electrical sign-off: FAILED." Claude may have
+  misread the verdict, or the permit may print two that disagree. What should the pipeline
+  do first?
 options:
   - option_id: opt_b3p7x4c9
-    label: "Stop retrying on this conflicting permit, leaving saved records intact while routing both cited quotes to human review."
+    label: "Search the permit for each electrical sign-off. Repair if they agree, and ask a person if they conflict."
   - option_id: opt_r5t9m3v7
-    label: "Set `verify_consistency: true` inside `output_config.format`, letting the API reconcile conflicting permit pages on its own."
+    label: "Set `verify_consistency: true` in `output_config.format` so that the API compares the permit pages itself."
   - option_id: opt_n8q2k6w4
-    label: "Run three additional repair retries with the permit text, asking Claude to choose one verdict until checks clear."
+    label: "Send one repair call that includes the quote, and ask Claude which of the two verdicts is more likely."
   - option_id: opt_j6h2z8d5
-    label: "Keep the page 1 passed verdict in application code, clear the conflict flag, and commit the permit record immediately."
+    label: "Save the failed verdict from the quote, since acting on the stricter reading is the safer mistake to make."
 server_only:
   correct_option_ids:
     - opt_b3p7x4c9
   per_option_rationales:
-    opt_b3p7x4c9: "When the source document contradicts itself, retrying cannot resolve the truth; leave saved records untouched and escalate with both cited quotes."
-    opt_r5t9m3v7: "The Anthropic API has no `verify_consistency` setting—checking whether extracted facts agree belongs in your own post-schema code."
-    opt_n8q2k6w4: "Repeating retries cannot fix contradictory permit pages and only pressures Claude to guess which verdict to trust."
-    opt_j6h2z8d5: "Silently keeping the page 1 pass overrides an explicit electrical failure and commits unsafe inspection records."
+    opt_b3p7x4c9: "What the permit prints decides the next step. If the sign-offs agree, Claude misread one and a repair can fix it. If they conflict, a person needs both quotes, and saved records stay as they are."
+    opt_r5t9m3v7: "There is no `verify_consistency` setting. Comparing facts with the source is a job for your own code."
+    opt_n8q2k6w4: "If the permit really prints two verdicts, this asks Claude to guess, and the guess would then pass your checks."
+    opt_j6h2z8d5: "It feels cautious, but it saves an unproven verdict. If a later page records a pass, the permit holder is held up for no reason."
   explanation_summary: >
-    When a source document contradicts itself, stop retrying, preserve previously saved records,
-    and route the file with its conflicting quotes to human review; the API has no built-in
-    setting to verify factual consistency.
+    When a value and its quote disagree, look at the source before choosing a fix. One clear
+    printed answer means a repair. Printed answers that conflict mean a person, with both
+    quotes attached and saved records untouched.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

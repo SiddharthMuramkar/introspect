@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l2_fewshot_walkthrough
 lesson_id: topic-4-1-lesson-2
 widget_kind: scenario_walkthrough
-title: "Verve Insurance Claims Triage Few-Shot Calibration"
+title: "Verve Insurance Claims Triage"
 subtitle: "Calibrating Verve Insurance's commercial water-damage triage prompt"
 task_statement_ids:
   - "4.2"
@@ -21,14 +21,14 @@ tutor_notes: >
   tags with synthetic placeholders and null missing-field handling in Step 3.
 stages:
   - stage_id: stage_1_example_selection
-    title: "Decision 1: Selecting Which Examples to Include"
+    title: "Decision 1: Water Claims With Two Causes"
     prompt_markdown: >
       Verve Insurance's claims-triage prompt already has clear written definitions for
       `covered`, `excluded`, and `manual_review`. Straightforward notices classify
       accurately, yet commercial water-damage claims drift whenever a policy endorsement
       mentions both "gradual seepage" and a sudden pipe burst. Which prompt update should
       you make first?
-    context_note: "Goal: stabilize mixed-cause claims while keeping the prompt compact."
+    context_note: "Each claim gets exactly one of the three labels."
     choices:
       - choice_id: ch_bulk_happy_path
         label: "Add 20 straightforward single-cause claims covering routine storm, fire, and sudden-burst scenarios"
@@ -42,7 +42,7 @@ stages:
         next_stage_id: stage_2_xml_isolation
       - choice_id: ch_targeted_edge_cases
         label: "Add four mixed-cause water claims contrasting sudden-burst, gradual-seepage, and dual-clause rulings"
-        summary: "Focus a small example set on mixed-cause water claims where written definitions allow multiple readings."
+        summary: "Add four worked water claims that involve more than one cause."
         consequence_markdown: >
           Consistency on mixed-cause endorsements jumps from 71% to 94%. Because each example
           shows how the rule applies at a tricky boundary, Claude maps ambiguous clauses cleanly
@@ -62,14 +62,14 @@ stages:
         next_stage_id: stage_2_xml_isolation
 
   - stage_id: stage_2_xml_isolation
-    title: "Decision 2: Isolating Examples from Live Claims"
+    title: "Decision 2: A Policy Number That Wasn't in the Claim"
     prompt_markdown: >
       Verve Insurance pastes its four mixed-cause examples in plain text directly above each
       incoming claim, using realistic past records such as policy number `POL-88410`. QA logs
       show that when a live claim omits its policy header, Claude occasionally copies
       `POL-88410` into the triage summary or blurs quoted adjuster notes with the examples.
       How should you update the prompt?
-    context_note: "Goal: stop example bleed without losing mixed-cause accuracy."
+    context_note: "The four examples come from claims that closed last year."
     choices:
       - choice_id: ch_remove_all_examples
         label: "Remove the worked examples from the prompt, expand the written rules, and instruct Claude to output `null` for blank headers"

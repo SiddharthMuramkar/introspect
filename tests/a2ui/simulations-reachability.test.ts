@@ -732,6 +732,7 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
       file: string;
       archetype: SimulationArchetype;
       requiredPhrasesInLesson: string[];
+      requiredLiveLabels?: string[];
     }> = [
       {
         file: 'content/lessons/domain-1/topic-1-1-lesson-2.yaml',
@@ -764,8 +765,10 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
       {
         file: 'content/lessons/domain-4/topic-4-2-lesson-3.yaml',
         archetype: 'validation_retry',
-        requiredPhrasesInLesson: [
-          'Generate structured JSON candidate',
+        // The Lesson describes three situations and the learner picks the events, so it names only
+        // the shared first event. The rest must still exist for those situations to be playable.
+        requiredPhrasesInLesson: ['Generate structured JSON candidate'],
+        requiredLiveLabels: [
           'Candidate fits schema, but line sum differs from total',
           'Send the $500 difference back for 1 repair',
           'Route to a person (source contradicts itself)',
@@ -828,6 +831,12 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
       const liveLabels = new Set(
         Object.values(table.states).flatMap((s) => s.transitions.map((t) => t.label))
       );
+      for (const label of check.requiredLiveLabels ?? []) {
+        expect(
+          liveLabels.has(label),
+          `${check.archetype} table missing live label "${label}" that ${check.file} relies on`
+        ).toBe(true);
+      }
       for (const phrase of check.requiredPhrasesInLesson) {
         expect(
           liveLabels.has(phrase),

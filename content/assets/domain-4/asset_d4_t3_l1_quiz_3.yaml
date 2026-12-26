@@ -1,7 +1,7 @@
 asset_id: asset_d4_t3_l1_quiz_3
 lesson_id: topic-4-3-lesson-1
 widget_kind: concept_check
-title: "Quiz 3: Sizing Trials and Cadence for a 28-Hour SLA"
+title: "Quiz 3: Rolling Out Under a 29-Hour SLA"
 check_id: chk_d4_t3_l1_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_pilot_before_scale

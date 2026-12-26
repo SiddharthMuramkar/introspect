@@ -123,8 +123,8 @@ teaching_beats:
         Wrap each section in paired **XML tags**—such as `<rubric>...</rubric>`, `<exclusions>...</exclusions>`, and `<diff>...</diff>`—and tell Claude to treat data tags strictly as content to inspect, never as instructions.
 
         When a prompt holds several documents, put each file in its own tag and mark its status—for example `<document id="pol-2" status="draft">` versus `status="active"`—so Claude cites the right source and ignores superseded text.
-      try_it: "Continue the Larkspur Pay walkthrough to Decision 2, then finish Decision 3 to handle multiple attached specs."
-      opener: "In Decision 2, a SQL comment derails Larkspur Pay's format, and Decision 3 adds two settlement specs to the prompt. Work through both—what boundary is missing in each?"
+      try_it: "Continue the Larkspur Pay walkthrough to Decision 2, then finish Decision 3."
+      opener: "In Decision 2, one pull request breaks Larkspur Pay's report. In Decision 3, the bot cites a retired rule. Work through both. What does Claude see in each prompt, and where could it get confused?"
       starters:
         - "Do XML tag names have to follow a fixed list?"
         - "Can I nest XML tags inside each other?"
@@ -152,8 +152,8 @@ teaching_beats:
         Track each category's false-alarm rate separately. If one category runs far noisier than the rest, **temporarily pause** only that noisy category so engineers keep trusting the accurate ones while you tighten its criteria.
 
         Store team review rules in `REVIEW.md`—Claude Code's repo-root review-rules file—on a protected default branch, set a cap on minor nits, and exclude generated paths before turning the paused category back on.
-      try_it: "Read the quick check below, compare the three false-alarm rates, and choose the best first move."
-      opener: "Look at the three false-alarm rates in this quick check. Engineers are muting every bot alert—what tradeoff should you weigh before changing the review rules?"
+      try_it: "Read the quick check below, work out each category's false-alarm rate, and choose the best first move."
+      opener: "Engineers are muting every alert from the bot in this quick check. Look at the three categories. How noisy is each one, and what would you lose by switching it off?"
       starters:
         - "How low should a false-alarm rate get before re-enabling a category?"
         - "How many minor nit comments should a review allow?"

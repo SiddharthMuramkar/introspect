@@ -26,7 +26,7 @@ stages:
       tagging, then merge the results into its research catalog. New abstracts join the catalog
       every day, and the team plans to re-run part of the job next week. What should each
       request's `custom_id` be?
-    context_note: "Goal: every result lands on the right abstract, this week and next."
+    context_note: "A script loads the finished tags into the catalog."
     choices:
       - choice_id: ch_row_number
         label: "The abstract's row number in today's sorted query, such as row_00512, matched to the same query at load time"
@@ -69,7 +69,7 @@ stages:
       outcomes from 22,000 new journal summaries using a brand-new rubric and JSON Schema.
       Downstream partners require every summary processed within a 36-hour SLA. Which rollout
       plan protects both extraction quality and the deadline?
-    context_note: "Budget around the 24-hour maximum batch window before committing to a recurring cadence."
+    context_note: "Partners count the 36 hours from the moment a summary arrives."
     choices:
       - choice_id: ch_sync_pilot_12h
         label: "Test 40 varied summaries on the standard Messages API first, then submit the recurring batches every 12 hours"

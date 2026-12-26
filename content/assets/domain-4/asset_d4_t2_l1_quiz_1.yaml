@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l1_quiz_1
 lesson_id: topic-4-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 1: Handling Unexpected Enum Categories"
+title: "Quiz 1: Two Orders, One Schema"
 check_id: chk_d4_t2_l1_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_nullable_and_unknown_fields
@@ -15,44 +15,36 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce pairing closed enums with an explicit `"other"` option and a nullable detail
-  field (`["string", "null"]` kept in `required`) so unexpected categories are captured
-  honestly without misrouting, and note that strict enums reject unlisted values while
-  removing the enum breaks consistent routing.
-prompt_markdown: >-
-  Your order-extraction schema restricts `shipping_tier` to a strict enum of
-  `["standard", "express"]`. When a shipment uses a special cold-chain courier, Claude
-  forces it into `"express"`, misrouting fulfillment. What is the cleanest schema update?
+  The schema already has the "other" option and the nullable detail field. The learner works
+  out what each order should produce: a usual order keeps the detail key with null, and an
+  unusual one uses "other" with the source wording. Ask which keys are required, and which
+  values the enum allows, before discussing options.
+prompt_markdown: >
+  In an order schema, `shipping_tier` allows `"standard"`, `"express"`, or `"other"`, and
+  `shipping_tier_detail` can be text or `null`. Both are in `required`. Order A says
+  "standard delivery is fine." Order B says "send by refrigerated courier." Which output is
+  right?
 options:
   - option_id: opt_n4k8v2r7
-    label: "Remove the enum on `shipping_tier` and accept free-form strings so Claude describes each courier in prose."
+    label: "A: `standard`, detail left out. B: `other`, detail `\"refrigerated courier\"`."
   - option_id: opt_w9m3p6q2
-    label: "Add `\"other\"` to `shipping_tier` and pair it with a required nullable `shipping_tier_detail` (`[\"string\", \"null\"]`)."
+    label: "A: `standard`, detail `null`. B: `other`, detail `\"refrigerated courier\"`."
   - option_id: opt_x5t2h8c4
-    label: "Keep the two-value enum intact and instruct Claude in prose to invent a new label for cold-chain couriers."
+    label: "A: `standard`, detail `null`. B: `refrigerated`, detail `\"refrigerated courier\"`."
   - option_id: opt_j7b4z3f9
-    label: "Drop `output_config.format` for specialty orders and parse the courier tier out of plain text with a regex."
+    label: "A: `standard`, detail `null`. B: `express`, detail `\"refrigerated courier\"`."
 server_only:
   correct_option_ids:
     - opt_w9m3p6q2
   per_option_rationales:
-    opt_n4k8v2r7: >
-      Removing the enum breaks consistent routing for standard and express orders because
-      downstream logic can no longer rely on a closed set of known tier labels.
-    opt_w9m3p6q2: >
-      Adding `"other"` to the closed enum paired with a nullable `shipping_tier_detail` field
-      kept in `required` preserves clean routing for known tiers while capturing unusual
-      couriers honestly instead of misclassifying them.
-    opt_x5t2h8c4: >
-      A strict enum rejects values outside the allowed list, so Claude cannot invent new enum
-      values regardless of what prose instructions ask it to output.
-    opt_j7b4z3f9: >
-      Abandoning strict JSON Schema gives up reliable response structure instead of adding an
-      explicit escape hatch inside the schema.
+    opt_n4k8v2r7: "Order B is right. For order A, `shipping_tier_detail` is in `required`, so the key has to appear, with `null` as its value."
+    opt_w9m3p6q2: "Order A fits a listed tier, so the detail is `null`. Order B fits none, so `other` keeps the label honest and the detail keeps the wording."
+    opt_x5t2h8c4: "`refrigerated` is not in the enum, and a strict schema does not let Claude add new labels to it."
+    opt_j7b4z3f9: "This sends order B down the express route, although it never asks for express. That is the wrong label `other` is there to prevent."
   explanation_summary: >
-    Pair closed enums with `"other"` and a nullable detail field kept in `required` so
-    unexpected categories are captured cleanly without forcing wrong choices or breaking
-    consistent routing for known categories.
+    `other` plus a nullable detail field gives an unusual case an honest place to go, and your
+    code can still route the usual ones. Dropping the enum would lose that routing. A required
+    field that may be `null` still has to appear in each reply.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

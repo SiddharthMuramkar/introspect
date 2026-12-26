@@ -1,7 +1,7 @@
 asset_id: asset_d4_t1_l2_quiz_2
 lesson_id: topic-4-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 2: Stopping Example Data Leakage"
+title: "Quiz 2: A Badge Code From Nowhere"
 check_id: chk_d4_t1_l2_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_xml_example_structure
@@ -18,33 +18,43 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce nesting demonstrations inside XML <examples><example> tags, isolating live inputs
-  in their own tag, and using obvious synthetic placeholders plus null for missing values.
-prompt_markdown: >-
-  A conference speaker extractor keeps three inline text examples containing a realistic badge
-  code (`SPK-73104`). When a newly submitted speaker bio omits its badge code, Claude sometimes
-  copies `SPK-73104` into the extracted profile. What is the cleanest fix?
+  The tags are already right in this prompt, so adding more tags or moving blocks does not
+  help. The leak comes from a realistic code in the only example, and from never showing
+  what a missing code looks like. Ask the learner what Claude has seen it do when a bio has
+  no badge code.
+prompt_markdown: >
+  A conference app uses the prompt below. A new speaker bio has no badge code, and Claude
+  returns `SPK-73104` for it. Which change deals with the cause?
+code_language: xml
+code_snippet: |
+  <examples>
+    <example>
+      <input>Dana Ruiz, keynote speaker. Badge SPK-73104.</input>
+      <output>{"name": "Dana Ruiz", "badge_code": "SPK-73104"}</output>
+    </example>
+  </examples>
+  <speaker_bio>{{new_bio}}</speaker_bio>
 options:
   - option_id: opt_q3w7b9h5
-    label: "Wrap examples in `<examples>` separate from `<speaker_bio>`, use fake IDs, and model `null` for missing codes."
+    label: "Change the code to `EXAMPLE-SPK-001`, and add an example with no code that returns `null`."
   - option_id: opt_v5r9k3p7
-    label: "Remove the worked examples from the prompt, move `<speaker_bio>` to the top, and switch back to plain written field rules."
+    label: "Remove the `<examples>` block, and describe each field in a written rule instead."
   - option_id: opt_m8x2n6t4
-    label: "Keep `SPK-73104` inside the examples, separate `<speaker_bio>` with `---`, and add a bold reminder to return `null` on blanks."
+    label: "Move `<speaker_bio>` above `<examples>`, so that Claude reads the new bio first."
   - option_id: opt_c4j6z2v8
-    label: "Shorten `SPK-73104` to `7310`, strip the `SPK` prefix, and post-process extracted `badge_code` values with a regex filter."
+    label: "Put the code in its own `<badge_code>` tag inside the `<input>` of the example."
 server_only:
   correct_option_ids:
     - opt_q3w7b9h5
   per_option_rationales:
-    opt_q3w7b9h5: "Nesting demonstrations inside `<examples><example>` XML tags separate from `<speaker_bio>`, using obvious synthetic placeholders like `EXAMPLE-SPK-001`, and modeling `null` for missing codes keeps examples strictly instructional."
-    opt_v5r9k3p7: "Removing the examples throws away the edge-case formatting and extraction consistency you built instead of fixing example isolation."
-    opt_m8x2n6t4: "Keeping realistic past IDs behind a dash divider and prose warning still risks verbatim leakage whenever a live bio omits its badge code."
-    opt_c4j6z2v8: "A shorter numeric ID can still leak into live profiles, and a regex stripping `7310` risks corrupting real speaker badge codes."
+    opt_q3w7b9h5: "The tags are fine. The trouble is a code that looks real, and no example of a bio without one. A clearly fake code and a `null` example fix both."
+    opt_v5r9k3p7: "This stops the leak, but it also throws away what the example teaches about reading a bio. The example needs repair, not removal."
+    opt_m8x2n6t4: "The order changes, but Claude still sees a realistic code and still has not been shown what to return when a code is missing."
+    opt_c4j6z2v8: "The example is already kept apart from the live bio. Another tag around a realistic code still leaves it there to copy."
   explanation_summary: >
-    Separate demonstrations in nested `<examples><example>` XML tags from the live input tag,
-    replace realistic IDs with unmistakable fake placeholders like `EXAMPLE-SPK-001`, and model
-    `null` for missing values.
+    Tags keep examples apart from live input, but a realistic value inside an example can
+    still leak. Use values that are clearly fake, and include an example that returns `null`
+    when a field is missing.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/multishot-prompting"

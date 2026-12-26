@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l2_nonretry_check
 lesson_id: topic-4-2-lesson-2
 widget_kind: concept_check
-title: "Quick check: Handling Conflicting Source Clauses"
+title: "Quick check: Two Failed Fields in a Lab Agreement"
 check_id: chk_d4_t2_l2_nonretry
 check_kind: single_choice
 covers_beat_id: beat_4_when_not_to_retry
@@ -15,44 +15,36 @@ source_refs:
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner recognizes the third failure class—a self-contradicting source
-  document—and stops retrying, preserves both verified quotes with conflict_detected set
-  to true, and escalates to a human reviewer rather than forcing a guess, setting null,
-  or inventing an average in code.
-prompt_markdown: >-
-  Your extractor reads a laboratory service agreement where Section 2 specifies a `24-hour`
-  response target while Appendix B on the same agreement specifies `72 hours`. Both
-  `verbatim_quote` checks pass against the source text, yet your code flags conflicting
-  `response_hours` values. What should your pipeline do next?
+  One failure is a misread (the agreement prints one start date, and the draft has the day
+  and month swapped), so a repair call can fix it. The other is a real conflict (two printed
+  response times), so it needs conflict_detected, both quotes, and a person. Before an
+  answer is submitted, ask what the document prints for each field.
+prompt_markdown: >
+  Your checks flag two fields in one laboratory agreement. For `start_date`, the draft says
+  `2026-05-03`, but the one start date in the document is "5 March 2026." For
+  `response_hours`, Section 2 prints 24 hours and Appendix B prints 72. Which failure is
+  worth a repair call?
 options:
   - option_id: opt_b7r3k9m4
-    label: "Send two repair turns, citing both quotes, so Claude resolves the discrepancy by picking the later contract clause"
+    label: "Both fields, because each one failed a check in your own code."
   - option_id: opt_h9t4c2v6
-    label: "Set response_hours to null in code, log a conflict note for follow-up, and commit the remaining agreement fields"
+    label: "`response_hours`, because Claude can weigh both clauses and choose one."
   - option_id: opt_z2w6p8n5
-    label: "Stop retrying, set conflict_detected to true with both source quotes, and route the agreement to a human reviewer"
+    label: "`start_date`, because the agreement prints one clear answer to copy."
   - option_id: opt_k5x8j3q7
-    label: "Average the two figures to 48 hours in code, attach a warning note, and store the normalized agreement row"
+    label: "Neither, because a person has to read this agreement in any case."
 server_only:
   correct_option_ids:
     - opt_z2w6p8n5
   per_option_rationales:
-    opt_b7r3k9m4: >
-      Retrying cannot settle a real contradiction printed inside the agreement; asking Claude to
-      pick one clause risks committing the legally wrong response commitment.
-    opt_h9t4c2v6: >
-      Using `null` with manual follow-up fits a genuinely missing source fact, not two
-      conflicting terms that are both present in the agreement.
-    opt_z2w6p8n5: >
-      When the source contradicts itself, stop retrying, record `conflict_detected: true` with
-      both verified quotes attached, and ask a human reviewer to decide which clause governs.
-    opt_k5x8j3q7: >
-      Writing a synthetic average like 48 hours—or a fake placeholder—invents a contract term
-      that appears nowhere in the source agreement and corrupts live records.
+    opt_b7r3k9m4: "A failed check tells you something is wrong, not that a retry can fix it. No repair call can settle two printed response times."
+    opt_h9t4c2v6: "Both figures are really in the agreement, so Claude would be guessing which clause governs. Set `conflict_detected` to true and give a person both quotes."
+    opt_z2w6p8n5: "The right date is in the document and Claude swapped the day and month, so one repair call with the exact error can fix it."
+    opt_k5x8j3q7: "A person does need to settle the response time, but the date is a simple misread. Repairing it first gives the reviewer one question instead of two."
   explanation_summary: >
-    Separate fixable extraction slips from non-retryable source problems: emit `null` for
-    genuinely absent facts, and when a source contradicts itself, flag `conflict_detected`,
-    stop retrying, and route both quotes to a person.
+    Ask what the source prints. One clear answer that Claude misread is worth a repair. Two
+    answers that disagree need `conflict_detected`, both quotes, and a person. Storing `null`
+    would hide the conflict, and averaging the two would invent a term nobody agreed to.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/structured-outputs"

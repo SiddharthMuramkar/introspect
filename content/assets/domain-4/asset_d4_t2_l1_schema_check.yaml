@@ -1,7 +1,7 @@
 asset_id: asset_d4_t2_l1_schema_check
 lesson_id: topic-4-2-lesson-1
 widget_kind: concept_check
-title: "Quick check: Handling Absent Fields Safely"
+title: "Quick check: A Form With No SLA Clause"
 check_id: chk_d4_t2_l1_schema
 check_kind: single_choice
 covers_beat_id: beat_2_nullable_and_unknown_fields
