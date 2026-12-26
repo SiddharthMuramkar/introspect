@@ -22,6 +22,7 @@ import {
   type ResolvedMockExamDocument,
   type SourceRefInput,
   type SyllabusDocument,
+  type TeachingStepRef,
   type TopicTestDocument,
   type TopicTestItemDocument,
   type WidgetAssetDocument,
@@ -103,6 +104,7 @@ export interface ItemHashFidelity {
   slot_id_explicit_null?: boolean;
   supersedes_confirmed_at_raw?: string;
   omitted_flaw_option_ids?: string[];
+  teaching_steps_present?: boolean;
 }
 
 export interface PersistedSampleFingerprintsBinding {
@@ -1651,6 +1653,7 @@ export async function loadPersistedReleaseForGates(
       difficulty: TopicTestItemDocument['difficulty'];
       stem_markdown: string;
       source_refs_json: SourceRefInput[];
+      teaching_steps_json: TeachingStepRef[] | null;
       status: 'active' | 'retired';
       hash_fidelity_json: ItemHashFidelity | null;
     }>;
@@ -1767,7 +1770,8 @@ export async function loadPersistedReleaseForGates(
                     supersedes_item_id, supersedes_reason, supersedes_confirmed_by,
                     supersedes_confirmed_at, supersedes_notes,
                     primary_task_statement_id, secondary_task_statement_ids,
-                    difficulty, stem_markdown, source_refs_json, status, hash_fidelity_json
+                    difficulty, stem_markdown, source_refs_json, teaching_steps_json,
+                    status, hash_fidelity_json
                FROM items
               WHERE content_release_id = $1
            ) t
@@ -1950,10 +1954,15 @@ export async function loadPersistedReleaseForGates(
           grading_source_refs: [],
         };
 
+    const rawTeachingSteps = Array.isArray(row.teaching_steps_json)
+      ? row.teaching_steps_json
+      : [];
+
     const assembleItemDoc = (opts: {
       slotIdMode: 'value' | 'null' | 'omitted';
       omitFlawOptionIds: ReadonlySet<string>;
       supersedesConfirmedAt: string | undefined;
+      includeTeachingSteps: boolean;
     }): TopicTestItemDocument | MockExamItemDocument =>
       ({
         item_id: row.item_id,
@@ -1980,6 +1989,7 @@ export async function loadPersistedReleaseForGates(
         difficulty: row.difficulty,
         stem_markdown: row.stem_markdown,
         source_refs: row.source_refs_json ?? [],
+        ...(opts.includeTeachingSteps ? { teaching_steps: rawTeachingSteps } : {}),
         status: row.status,
         ...(boundaryNote ? { section_17_boundary_note: boundaryNote } : {}),
         ...(opts.slotIdMode === 'value'
@@ -2018,6 +2028,8 @@ export async function loadPersistedReleaseForGates(
               : 'omitted',
         omitFlawOptionIds: omittedFlawSet,
         supersedesConfirmedAt,
+        includeTeachingSteps:
+          fidelity.teaching_steps_present === true || rawTeachingSteps.length > 0,
       });
     }
 
@@ -2064,6 +2076,7 @@ export async function loadPersistedReleaseForGates(
             slotIdMode,
             omitFlawOptionIds,
             supersedesConfirmedAt,
+            includeTeachingSteps: rawTeachingSteps.length > 0,
           });
           const candidateHash = computeItemContentSha256(candidateDoc as Record<string, unknown>);
           candidateHashes.add(candidateHash);
