@@ -97,7 +97,7 @@ teaching_beats:
         Because `.mcp.json` lives in git, never store literal keys or passwords in `env`, `args`, `headers`, or fallbacks. Avoid literal keys in personal `~/.claude.json` too, in case backups expose it. Use **environment variable expansion** so each shell or CI build pipeline supplies secrets at runtime:
 
         - `${VAR}` reads `VAR` from the environment—use it for required secrets, such as `"Authorization": "Bearer ${MAPS_API_KEY}"` (an HTTP auth header).
-        - `${VAR:-default}` falls back to `default` when unset—use it only for non-secret values like a staging URL.
+        - `${VAR:-default}` falls back to `default` when unset—use it only for non-secret values, such as `"url": "${MAPS_URL:-https://staging.example/mcp}"`.
 
         If a real key is committed, deleting it is not enough: git history retains it, so revoke and replace it at its source.
       try_it: "Read both config tabs and decide which values should not sit in a file. Click Check my work, fix whatever it reports about credentials in each file, and check again. Leave any finding about transport (how a server connects) for Step 3."
@@ -144,9 +144,10 @@ teaching_beats:
     title: "Multi-Server Discovery, Tool Hygiene & Community vs Custom MCP Servers"
     target_concept: >
       Claude Code merges tools discovered from all enabled project and user MCP servers into
-      one session namespace (`mcp__<server>__<tool>`). Every enabled server adds its tool
-      definitions to context, so disable unused servers to save context space and prevent noisy
-      tool routing. If a third-party tool you do not own has a vague description, wrap it in a
+      one session namespace (`mcp__<server>__<tool>`). By default, tool
+      search loads only tool names and server instructions at first and fetches full
+      definitions when needed. Unused servers still add names to search through, so turn them
+      off. If a third-party tool you do not own has a vague description, wrap it in a
       thin server with clear boundary descriptions or replace it with a better-maintained
       server. Prefer vetted community or vendor MCP servers for standard external platforms
       (Slack, Notion, Postgres, GitHub), and build a custom MCP server when exposing
@@ -155,18 +156,18 @@ teaching_beats:
     exam_traps:
       - "Building a bespoke MCP server from scratch for a standard service that already has a maintained official server"
       - "Leaving vague third-party tool descriptions untouched or weakening healthy tool descriptions instead of wrapping or upgrading the server"
-      - "Leaving unused MCP servers enabled across sessions, cluttering context and degrading tool selection"
+      - "Leaving unused MCP servers enabled across sessions, adding tool names that Claude has to search through"
     check_goal: "Learner evaluates when to adopt a maintained existing server versus authoring a custom MCP server in the quick check (and applies unused-server hygiene and third-party tool wrapping in Quiz 3)."
     asset_ids:
       - asset_d2_t3_l1_server_choice_check
     learner:
       title: "Use trusted servers and keep the list lean"
       explain: |
-        Claude Code loads tools from all enabled project and user MCP servers into one shared list, naming each `mcp__<server>__<tool>` (like `mcp__slack__post_message`).
+        Claude Code puts tools from all enabled project and user MCP servers into one shared list, naming each `mcp__<server>__<tool>` (like `mcp__slack__post_message`).
 
-        Every enabled server adds its tool schemas to your context, so **turn off servers you are not using** to save context space and prevent noisy routing. If a third-party tool you do not own has a vague description, Claude may skip it; **wrap it** (put a small custom server in front of it with clear descriptions) or switch to a better server.
+        By default, it loads only tool names and server instructions at first, and fetches full definitions when needed. Unused servers still add names to search through, so **turn off servers you are not using**. If a third-party tool you do not own has a vague description, Claude may skip it; **wrap it** (put a small custom server in front of it with clear descriptions) or switch to a better server.
 
-        For standard platforms like Slack or Notion, adopt a trusted existing server. Build a **custom MCP server** for proprietary internal workflows that enforce company rules.
+        For standard platforms like Slack or Notion, adopt a trusted existing server. Build a **custom MCP server** for internal workflows that enforce company rules.
       try_it: "Weigh both integration needs in the quick check below, pick the server plan that fits, and click Check answer."
       opener: "The team in the quick check has two needs. What would you want to know about each one before you decide where its server comes from?"
       starters:

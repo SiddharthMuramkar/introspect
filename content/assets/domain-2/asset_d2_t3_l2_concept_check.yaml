@@ -14,46 +14,43 @@ source_refs:
     ref_value: "mcp/spec-server-tools"
     scope_constraint: standard
 tutor_notes: >
-  Ungraded comprehension check confirming the learner exposes a large read-only tariff catalog
-  as an index Resource plus RFC 6570 URI template while keeping parameterized duty calculations
-  in a focused MCP Tool.
+  Ungraded comprehension check confirming the learner lists a small, fixed set of tariff guides
+  directly as Resources (an index and URI template are for large collections) while keeping
+  duty calculations in a focused MCP Tool.
 prompt_markdown: >
-  A parcel-shipping MCP server gives access to 450 country tariff schedules and a
-  calculation service that works out import duty from weight, origin, and commodity code. Right
-  now, agents spend multiple exploratory tool turns listing regions, tariff chapters, and rate
-  rules before estimating a single shipment. Which server design fits both needs?
+  A parcel-shipping MCP server holds nine regional tariff guides, which change once a year, and
+  a calculation service that works out import duty from weight, origin, and commodity code.
+  Today, agents make several tool calls to find the right guide before each estimate. Which is
+  the simplest design that covers both jobs?
 options:
   - option_id: opt_bgr6fy3g
-    label: "List each tariff schedule and the duty estimator as 451 separate MCP Tools in `tools/list`, and let Claude run them through `tools/call`"
+    label: "Offer each of the nine guides as its own MCP Tool, and offer duty estimates as another MCP Tool, all run through `tools/call`"
   - option_id: opt_zd7dv75c
-    label: "Offer the tariff schedules and the duty calculation as URI templates in `resources/templates/list`, and let clients open both with `resources/read`"
+    label: "List the nine guides in `resources/list`, and offer duty estimates as a URI template with slots for weight, origin, and commodity code"
   - option_id: opt_p696zjtz
-    label: "Offer the tariff schedules through an index Resource and a URI template, and offer duty estimates as an MCP Tool run through `tools/call`"
+    label: "List the nine guides in `resources/list`, and offer duty estimates as an MCP Tool that takes weight, origin, and commodity code"
   - option_id: opt_rv3wftx3
-    label: "Send the full text of the 450 tariff schedules in the `resources/list` reply, and offer duty estimates as an MCP Tool run through `tools/call`"
+    label: "Offer the nine guides through a URI template and an index Resource, and offer duty estimates as an MCP Tool run through `tools/call`"
 server_only:
   correct_option_ids:
     - opt_p696zjtz
   per_option_rationales:
     opt_bgr6fy3g: >
-      Registering 451 tools bloats `tools/list` in every prompt and weakens tool-selection
-      accuracy across the session.
+      The estimate belongs in a Tool, but nine more tools that only return fixed text make the
+      tool list longer and a wrong pick more likely.
     opt_zd7dv75c: >
-      MCP Resources represent read-only URI-addressable context rather than dynamic calculation
-      endpoints; parameterized duty computations belong in an executable MCP Tool with strict
-      JSON Schema validation.
+      The guides are right. A duty estimate is a calculation Claude runs with its own inputs, so
+      it belongs in an MCP Tool, where a JSON Schema checks those inputs.
     opt_p696zjtz: >
-      Pairing a compact index Resource with an RFC 6570 URI template (`resources/templates/list`
-      + `resources/read`) lets clients surface valid tariff structures upfront without
-      exploratory tool loops, while keeping parameterized duty calculation in a focused MCP
-      Tool (`tools/call`).
+      Nine fixed guides fit in one short list, and each is read only when needed. The duty
+      estimate takes inputs and runs a calculation, so it is a Tool.
     opt_rv3wftx3: >
-      `resources/list` should return lightweight URI metadata; stuffing 450 full tariff
-      schedules into discovery responses wastes context on unrelated countries upfront.
+      This would work, but an index and a template solve a problem nine guides don't have. They
+      pay off when a collection is too large to list, like thousands of records.
   explanation_summary: >
-    Expose large read-only reference catalogs through a compact index Resource and RFC 6570 URI
-    template, and keep parameterized calculations, filtered queries, and state changes in
-    narrowly scoped MCP Tools (`tools/call`).
+    Share fixed reference material as Resources and run calculations, filtered searches, and
+    changes as MCP Tools. List a small set directly. Add an index Resource and a URI template
+    only when the collection is too large to list.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-resources"

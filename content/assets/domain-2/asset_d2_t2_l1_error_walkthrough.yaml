@@ -34,7 +34,7 @@ stages:
           Because `-32603` is a JSON-RPC protocol error rather than a tool execution result,
           clients are not required to pass it to Claude, and raw server details lack structured
           recovery guidance for a brief failover.
-        tradeoff_note: "Reserve JSON-RPC protocol errors (`-32602`, `-32603`) for unknown tools, malformed requests, or broken transport—not routine upstream outages."
+        tradeoff_note: "Reserve JSON-RPC protocol errors (`-32602`, `-32603`) for unknown tools, malformed requests, or server faults—not routine upstream outages."
         risk_level: high
         next_stage_id: stage_2_category_sort
       - choice_id: ch_s1_tool_iserror
@@ -64,7 +64,7 @@ stages:
       Four tool calls fail on the IT asset-desk server in one morning:
       (1) `provision_software_seat` hits a 3-second vendor burst limit;
       (2) `assign_laptop_tag` receives `asset_tag: "LT99"` instead of `LT-XXXX`;
-      (3) `extend_loaner_window` asks for 45 days, over the 14-day cap;
+      (3) `order_monitor` asks for five monitors, over the limit of two per person;
       (4) `revoke_contractor_badge` is called by an intern without security-admin access.
       Which category and retryability mapping fits these four calls?
     context_note: "Each call returns isError: true with custom errorCategory and isRetryable fields in content."
@@ -84,9 +84,9 @@ stages:
         summary: "(1) transient retryable, (2) validation non-retryable, (3) permission non-retryable, (4) business non-retryable."
         consequence_markdown: >
           The retryability flags are right, yet swapping `business` and `permission` confuses a
-          loan-length policy cap with a role restriction and misroutes the intern's unauthorized
+          company ordering limit with a role restriction and misroutes the intern's unauthorized
           badge request.
-        tradeoff_note: "Use `business` for domain policy limits (the 14-day loan cap) and `permission` for denied role or access rights (missing security-admin clearance)."
+        tradeoff_note: "Use `business` for domain policy limits (two monitors per person) and `permission` for denied role or access rights (missing security-admin clearance)."
         risk_level: medium
         next_stage_id: stage_3_policy_denial
       - choice_id: ch_s2_all_four_exact
@@ -94,7 +94,7 @@ stages:
         summary: "(1) transient retryable, (2) validation non-retryable, (3) business non-retryable, (4) permission non-retryable."
         consequence_markdown: >
           Claude handles each case accurately: retries the brief burst limit with backoff,
-          reformats `asset_tag` to `LT-XXXX`, stops repeating the 45-day extension, and escalates
+          reformats `asset_tag` to `LT-XXXX`, stops repeating the five-monitor order, and escalates
           the badge revocation for security-admin approval.
         tradeoff_note: "Transient outages use `isRetryable: true`; validation, business, and permission failures use `isRetryable: false` with concrete next steps."
         risk_level: low
@@ -126,25 +126,25 @@ stages:
         risk_level: low
         next_stage_id: stage_4_partial_success
       - choice_id: ch_s3_protocol_err
-        label: "Return JSON-RPC error `code: -32603`, `message: \"Extension policy violation\"`, and a server stack trace for the 45-day stay"
-        summary: "Returns a JSON-RPC protocol error containing the violation text and stack trace."
+        label: "Return JSON-RPC error `code: -32602` with a message naming the 14-day cap and `open_exception_request` as the next step"
+        summary: "Returns a JSON-RPC protocol error naming the policy cap and alternate tool."
         consequence_markdown: >
-          Clients may omit protocol errors from Claude's view, and even when surfaced, `-32603`
-          with a stack trace lacks `isRetryable: false` and the approved exception-ticket path.
+          The message is helpful, but clients may keep protocol errors from Claude, so the
+          14-day cap and the exception ticket may never reach it.
         tradeoff_note: "Domain policy rejections belong in `isError: true` tool results with actionable alternatives, not JSON-RPC protocol errors."
         risk_level: high
         next_stage_id: stage_4_partial_success
       - choice_id: ch_s3_retry_loop
-        label: "Return `isError: true`, `errorCategory: \"business\"`, `isRetryable: true`, `retryAfterMs: 5000`, and `\"Try submitting the request again\"`"
-        summary: "Returns a business error marked retryable with a 5-second wait hint."
+        label: "Return `isError: true` with `errorCategory: \"business\"` and `isRetryable: true`, naming the 14-day cap and `open_exception_request`"
+        summary: "Returns a retryable business error naming the policy cap and alternate tool."
         consequence_markdown: >
-          Claude wastes multiple turns re-submitting the identical 45-day request against an
-          unchanging policy limit instead of routing to `open_exception_request`.
+          The details are right, but `isRetryable: true` tells Claude the same 45-day request can
+          pass. It may spend turns repeating it before it tries `open_exception_request`.
         tradeoff_note: "Set `isRetryable: false` whenever a policy or validation rule blocks identical retries."
         risk_level: high
         next_stage_id: stage_4_partial_success
       - choice_id: ch_s3_opaque_nonretryable
-        label: "Return `isError: true`, `errorCategory: \"business\"`, `isRetryable: false`, and `\"Extension request denied\"` without cap or escalation details"
+        label: "Return `isError: true`, `errorCategory: \"business\"`, `isRetryable: false`, and the message `\"Extension request denied by company policy\"`"
         summary: "Returns a non-retryable business error without the cap or alternate workflow."
         consequence_markdown: >
           Setting `isRetryable: false` stops repeated calls, yet omitting the 14-day cap and
@@ -160,7 +160,7 @@ stages:
       Finally, `onboard_new_hire_kit` assigns laptop `LT-4821` and creates a VPN profile
       successfully, then hits a brief lock timeout while assigning the design-app license seat.
       How should the tool respond?
-    context_note: "Laptop `LT-4821` and the VPN profile are already saved in the IT database; the design-app seat was not created."
+    context_note: "Laptop `LT-4821` and the VPN profile are saved; the design-app seat was not created. `onboard_new_hire_kit` takes an optional `only` list, so it can run selected items."
     choices:
       - choice_id: ch_s4_opaque_retry_all
         label: "Return `isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`, and `\"Onboarding kit failed; retry the full tool call\"`"
@@ -191,11 +191,11 @@ stages:
         risk_level: high
         next_stage_id: null
       - choice_id: ch_s4_partial_scoped_retry
-        label: "Return `isError: true` listing saved `LT-4821` and VPN, plus the design-app seat as `transient` with `isRetryable: true`"
+        label: "Return `isError: true` listing saved `LT-4821` and VPN, with `isRetryable: true` on the seat and a retry using `only: [\"design_app\"]`"
         summary: "Lists saved items, marks the failed seat transient and retryable, and scopes retry to the seat."
         consequence_markdown: >
-          Claude preserves laptop `LT-4821` and the VPN profile, retries the design-app license
-          seat after a brief delay, and completes onboarding cleanly without duplicate assignments.
-        tradeoff_note: "On partial success, return `isError: true` naming saved vs failed items and scoping retry to the failed part."
+          Claude keeps laptop `LT-4821` and the VPN profile. After a short wait it calls
+          `onboard_new_hire_kit` with `only: ["design_app"]`, so nothing is assigned twice.
+        tradeoff_note: "On partial success, `isRetryable` belongs to the failed item, not the whole call. Name what saved, what failed, and how to retry only that part."
         risk_level: low
         next_stage_id: null

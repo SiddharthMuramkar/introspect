@@ -19,45 +19,42 @@ tutor_notes: >
   retryable transient metadata, while verified zero-match lookups must return isError: false
   with an explicit empty collection.
 prompt_markdown: >
-  A building-safety MCP server exposes `list_open_violations(elevator_id)`. When the
-  inspection database answers normally in 30 ms, compliant elevators return zero rows.
-  During a brief network drop, however, the current handler catches the timeout and returns
-  `{ "violations": [], "totalCount": 0 }` with `isError: false`. A teammate suggests fixing
-  this by returning `isError: true` whenever `violations` is empty. Which response contract
-  handles both situations accurately?
+  A building-safety MCP server exposes `list_open_violations(elevator_id)`, which checks a city
+  database and a state database. For elevator `E-17`, both answer and neither has a violation.
+  For elevator `E-52`, the city database returns zero rows and the state database times out.
+  What should the tool return for each?
 options:
   - option_id: opt_mmwbvgty
-    label: "Keep `isError: false`, `violations: []`, and `totalCount: 0` for timeouts and zero-row lookups, adding a prompt note to check for drops"
+    label: "`E-17`: `isError: false`, `violations: []`, `totalCount: 0`. `E-52`: `isError: false`, `violations: []`, and a note that only the city database answered"
   - option_id: opt_vqy32kf6
-    label: "Return `isError: true` (`transient`, `isRetryable: true`) on timeouts, and `isError: false` with `violations: []` and `totalCount: 0` on zero rows"
+    label: "`E-17`: `isError: false`, `violations: []`, `totalCount: 0`. `E-52`: `isError: true`, `transient`, `isRetryable: true`, naming the state database"
   - option_id: opt_vdmydrr7
-    label: "Return `isError: true`, `errorCategory: \"transient\"`, and `isRetryable: true` on both timeouts and zero-row queries, adding `totalCount: 0` to recheck"
+    label: "`E-17`: `isError: true`, `validation`, noting that no records match this ID. `E-52`: `isError: true`, `transient`, `isRetryable: true`, naming the state database"
   - option_id: opt_22rbr4mx
-    label: "Raise JSON-RPC `code: -32603` on database timeouts, and return `isError: false` with `violations: []` and `totalCount: 0` on verified zero-row lookups"
+    label: "`E-17`: `isError: false`, `violations: []`, `totalCount: 0`. `E-52`: JSON-RPC `code: -32603`, with a message naming the state database that timed out"
 server_only:
   correct_option_ids:
     - opt_vqy32kf6
   per_option_rationales:
     opt_mmwbvgty: >
-      Prompt instructions cannot tell a verified zero-violation elevator apart from a dropped
-      database connection when both return the exact same `isError: false` empty payload, so
-      Claude can still certify an unchecked elevator as clear.
+      `E-17` is right. For `E-52`, `isError: false` with an empty list reads as a finished
+      check, so Claude can call the elevator clear while state violations are still unknown.
     opt_vqy32kf6: >
-      Returning `isError: true` with `errorCategory: "transient"` and `isRetryable: true` on
-      timeouts stops false safety clearance, while returning `isError: false` with an explicit
-      empty list on verified zero-row queries avoids wasted retries and false outage alerts.
+      Both databases answered for `E-17`, so zero is a real result. For `E-52` the tool cannot
+      know the full answer yet, and a retryable error tells Claude to check again instead of
+      calling the elevator clear.
     opt_vdmydrr7: >
-      Flagging valid zero-violation lookups as transient errors causes unnecessary retries and
-      phantom outage warnings on every compliant elevator.
+      `E-52` is right. `E-17` was checked in full, so its empty list is a success, not a
+      failure. Zero rows for a real elevator ID isn't a bad ID either. Calling it an error
+      causes needless retries and false alarms.
     opt_22rbr4mx: >
-      Returning `isError: false` with `violations: []` and `totalCount: 0` handles verified
-      zero-row lookups well, yet raising JSON-RPC `-32603` on database timeouts uses a
-      protocol error that clients may omit instead of a retryable `isError: true` tool result.
+      `E-17` is right. For `E-52`, `-32603` is a protocol error that clients may keep from
+      Claude, so it may never learn that the state check failed and can be retried.
   explanation_summary: >
-    Separate verified empty results (`isError: false` with an explicit empty collection and
-    `totalCount: 0`) from backend timeouts (`isError: true` with `errorCategory: "transient"`
-    and `isRetryable: true`) so Claude neither certifies missed checks as clear nor retries
-    healthy empty lookups.
+    Return an empty list with `isError: false` only when every source answered. If one timed
+    out, the tool doesn't know the full answer, so return `isError: true` with
+    `errorCategory: "transient"` and `isRetryable: true`. Keep the server running after a
+    timeout; exiting takes down all its tools.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-tools"

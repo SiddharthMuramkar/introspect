@@ -65,10 +65,10 @@ teaching_beats:
       explain: |
         Your app is the **host** (such as Claude Code). For each MCP server, it runs a **client** that sends JSON-RPC requests. Servers offer three building blocks: Prompts (ready-made message templates a user picks), Resources, and Tools.
 
-        - **MCP Resources** share read-only information. Each has an address, a **URI** (Uniform Resource Identifier), like `docs://policies/returns`. They are **application-driven**: the app or user chooses what to attach, for example by typing `@` in Claude Code. Reading one changes nothing.
-        - **MCP Tools** run searches, calculations, or changes, like `issue_store_credit`. They are **model-controlled**: Claude decides when to call them. A `tools/list` request returns each tool with its JSON Schema. A `tools/call` request runs one and returns a result or an `isError: true` message.
+        - **MCP Resources** share read-only information. Each has an address, a **URI** (Uniform Resource Identifier), like `docs://policies/returns`. They are **application-driven**: the app decides how they reach Claude. In Claude Code, you attach one with `@`, or Claude opens one itself. Reading changes nothing.
+        - **MCP Tools** run searches, calculations, or changes, like `issue_store_credit`. They are **model-controlled**: Claude decides when to call them. `tools/list` returns each tool with its JSON Schema. `tools/call` runs one and returns a result or an `isError: true` message.
       try_it: "In Decision 1 below, choose how a hospital's server should offer its drug-interaction sheets and its operating-room booking. Click Choose and compare the three outcomes. Then stop and go to Step 2 before you answer Decision 2."
-      opener: "In Decision 1, the hospital wants to share drug sheets and book operating rooms. For each one, who should decide when it gets used, and why does that matter?"
+      opener: "In Decision 1, the hospital wants to share drug sheets and book operating rooms. What is different afterwards when someone reads a sheet, and when someone books a room?"
       starters:
         - "What are MCP Prompts used for?"
         - "Do Resources work over both stdio and HTTP?"
@@ -94,7 +94,7 @@ teaching_beats:
         1. **Discovery (`resources/list`)**: the client asks what exists. The server replies with a short entry for each item: its `uri`, `name`, `description`, and `mimeType` (its content format, such as `text/markdown` or `application/json`).
         2. **Direct read (`resources/read`)**: when one document is needed, like a database failover guide (`guides://db/failover`), the client requests that exact `uri`. The server returns its text, JSON, or binary content.
 
-        The host then adds that content to Claude's context as read-only information. Claude does not have to spend turns calling tools to find it.
+        The host then adds that content to Claude's context as read-only information. The client sends these requests whether a person picked the document or Claude did.
       try_it: "In Decision 2 below, decide what the server sends for its 25 lab guides at each stage, click Choose, and compare the outcomes. Then go to Step 3 before Decision 3. (If you already finished, review Decision 2 in the timeline or click Start over.)"
       opener: "In Decision 2, the server has 25 lab guides and a clinician usually needs one per patient. What should the client receive first, and what can wait?"
       starters:
@@ -117,11 +117,11 @@ teaching_beats:
     learner:
       title: "Use URI templates when a catalog is huge"
       explain: |
-        Listing every item in `resources/list` works for 12 release checklists. It does not work for 8,500 support tickets, or for thousands of issue summaries or folders.
+        Listing every item in `resources/list` works for 12 release checklists, but not for 8,500 support tickets or thousands of issue summaries or folders.
 
-        For a large collection, declare a **resource template** through `resources/templates/list`. A template is an address with `{placeholder}` slots, written in a web standard called **RFC 6570**, such as `tickets://records/{ticket_id}/summary`. The client fills in an identifier and fetches just that record with `resources/read`.
+        For a large collection, declare a **resource template** through `resources/templates/list`. It is an address with `{placeholder}` slots, written in a web standard called **RFC 6570**, such as `tickets://records/{ticket_id}/summary`. Pair it with a small **index Resource**, such as `tickets://index`, that lists the valid groups or identifiers.
 
-        Clients also need to know which identifiers are valid. So pair the template with a small **index Resource**, such as `tickets://index`, that lists the groups or identifiers. Clients read the index first, build the exact URI, and then read one record.
+        Suppose Claude works alone and needs one ticket. Claude asks to read the index, finds the ID, and fills in the template. The app's client sends `resources/read` for that exact URI, and the app gives the text to Claude. With a person present, they can pick the ticket instead.
       try_it: "In Decision 3 below, choose how to offer 6,400 equipment manuals, click Choose, and compare the outcomes. Then review your decision timeline. (If you already finished, review Decision 3 there or click Start over.)"
       opener: "In Decision 3, there are 6,400 equipment manuals and a technician needs one or two per repair. How can the client find the right one without loading a huge list?"
       starters:
@@ -145,11 +145,11 @@ teaching_beats:
       explain: |
         Real MCP servers rarely use one building block alone. Each one does its own job.
 
-        Offer stable reference material, such as catalogs, folder trees, and schemas, as **Resources**. Add an index and a URI template when the collection is large. The host can then show valid names and field structures at the start, so Claude does not spend several tool calls finding them.
+        Offer stable reference material, such as catalogs, folder trees, and schemas, as **Resources**. Add an index and a URI template when the collection is large. A person can attach what a task needs, or Claude can read one list of valid names itself. Either way, Claude skips a string of exploratory tool calls.
 
         Pair those Resources with a few focused **Tools** for filtered searches, calculations, or checked writes. For example, a compliance server shares regional rulebooks at `compliance://regions/{code}/rules` as Resources and offers one `evaluate_filing` Tool.
-      try_it: "In the quick check below, choose the server design that fits both the tariff schedules and the duty estimates, then click Check answer."
-      opener: "In the customs quick check, agents spend extra turns looking up tariff codes before they estimate one shipment. What is different about the two jobs, and how should that shape the server?"
+      try_it: "In the quick check below, choose the simplest server design that covers both the tariff guides and the duty estimates, then click Check answer."
+      opener: "In the customs quick check, agents make several calls to find the right guide before each estimate. What is different about the two jobs, and how should that shape the server?"
       starters:
         - "Can a Tool result link back to a Resource URI?"
         - "What happens if a Resource changes mid-session?"

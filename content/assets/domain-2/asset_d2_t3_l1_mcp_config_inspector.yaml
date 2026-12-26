@@ -73,7 +73,7 @@ tabs:
     file_kind: claude_json
     path: "~/.claude.json"
     language: json
-    summary: "Personal user-scoped MCP config stored in your home directory"
+    summary: "Personal user-scoped MCP config stored in your home directory. The scratchpad server is a small program that runs on your own laptop."
     content: |
       {
         "mcpServers": {

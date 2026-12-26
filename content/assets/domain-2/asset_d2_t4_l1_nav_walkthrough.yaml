@@ -2,7 +2,7 @@ asset_id: asset_d2_t4_l1_nav_walkthrough
 lesson_id: topic-2-4-lesson-1
 widget_kind: scenario_walkthrough
 title: "Incremental Codebase Debugging Walkthrough (900-File Monorepo)"
-subtitle: "Select the right built-in tool sequence to locate, inspect, patch, and verify a billing proration bug"
+subtitle: "Choose the built-in tools to locate, inspect, and verify a billing proration bug"
 task_statement_ids:
   - "2.5"
 source_refs:
@@ -12,16 +12,16 @@ source_refs:
 tutor_notes: >
   Guide the learner through three stages of debugging `calculateProratedSeatDelta` in a large
   TypeScript repository. Highlight why `Grep` + `Glob` locate targets cheaply, why sliced `Read`
-  avoids context saturation, why `Edit` beats full-file `Write` on existing files, and why
-  `Bash` is reserved for running targeted verification tests.
+  avoids context saturation, and why a targeted test run through `Bash` beats a full run whose
+  output is cut short (a failed command returns about 10,000 characters and no saved file).
 stages:
   - stage_id: stage_1_locate_symbol
     title: "Decision 1: Locate `calculateProratedSeatDelta` and Its Callers"
     prompt_markdown: >
       A bug report states that mid-cycle seat downgrades in a 900-file TypeScript monorepo
-      over-credit annual plans inside `calculateProratedSeatDelta`. You do not yet know which
-      file defines the function or where it is called. Which built-in tool call should you run
-      first?
+      over-credit annual plans inside `calculateProratedSeatDelta`. The function
+      and everything that calls it live under `packages/billing`, but you do not know in which
+      files. Which built-in tool call should you run first?
     context_note: "`packages/billing/` holds 85 TypeScript files covering invoices, taxes, ledgers, and seat changes."
     choices:
       - choice_id: ch_s1_glob_contents
@@ -86,35 +86,35 @@ stages:
         next_stage_id: stage_3_apply_and_verify
 
   - stage_id: stage_3_apply_and_verify
-    title: "Decision 3: Apply the 3-Line Fix and Verify Regression Tests"
+    title: "Decision 3: Check That the Fix Works"
     prompt_markdown: >
-      You found a 3-line defect in `packages/billing/src/proration.ts` at lines 203 to 205
-      (suppose Claude has only read lines 170 to 260). The expression on line 204 also appears near
-      line 980 in an unrelated migration helper, whereas the surrounding function lines differ.
-      How should you apply and verify the change?
-    context_note: "Regression tests for seat proration live in `packages/billing/src/proration.test.ts`. The shell command `sed -i` finds text in a file and replaces it."
+      You corrected lines 203 to 205 of `packages/billing/src/proration.ts` with `Edit`. Now you
+      need to know whether mid-cycle downgrades are credited correctly. What should Claude do
+      next?
+    context_note: "Tests for seat proration live in `packages/billing/src/proration.test.ts`. The full suite covers the whole monorepo and prints about 200,000 characters."
     choices:
       - choice_id: ch_s3_edit_and_bash_test
-        label: "Call `Edit` with lines 201 to 207 as `old_string`, then run `proration.test.ts` via `Bash`"
+        label: "Run `proration.test.ts` on its own through `Bash`, then check its output for failures"
         consequence_markdown: >
-          `Edit` patches lines 203 to 205 cleanly without disturbing the rest of the 1,400-line file,
-          and `Bash` confirms the targeted proration test suite passes in under two seconds.
-        tradeoff_note: "Best choice: unique-anchor `Edit` for existing files plus scoped `Bash` for tests."
+          The run takes two seconds and prints a few lines, so Claude sees every result. It
+          covers the lines that changed, and it can be repeated after each edit.
+        tradeoff_note: "Best choice: run the smallest test that covers your change. Run the full suite once before you merge."
         risk_level: low
         next_stage_id: null
       - choice_id: ch_s3_full_write
-        label: "Call `Write` on `proration.ts` with lines 170 to 260 patched, then run `proration.test.ts` via `Bash`"
+        label: "Run the full test suite through `Bash`, then check the output it returns for failures"
         consequence_markdown: >
-          Calling `Write` from partial context erases untouched functions from the unread sections
-          of `proration.ts` and breaks the rest of the module.
-        tradeoff_note: "Reserve `Write` for brand-new files or intentional rewrites after reading the full file."
-        risk_level: high
+          If a test fails, the command fails, and Claude gets back only about 10,000 of the
+          200,000 characters, with no saved file. The proration result can easily be missing, so
+          Claude has to run the tests again.
+        tradeoff_note: "Long output is cut, and a failed command returns less than a successful one. Start with the test you need."
+        risk_level: medium
         next_stage_id: null
       - choice_id: ch_s3_bash_sed
-        label: "Run `Bash` with `sed -i` on line 204's expression, then run `proration.test.ts` via `Bash`"
+        label: "Open `proration.test.ts` with `Read`, then compare its expected values with the new code"
         consequence_markdown: >
-          Using `Bash` `sed -i` skips `Edit`'s uniqueness check. Because line 204's expression
-          also appears near line 980, `sed -i` silently corrupts the unrelated migration helper.
-        tradeoff_note: "Avoid `Bash` `sed -i` for source edits when `Edit` enforces exact-match anchor safety."
+          Claude can explain why the fix should work, but nothing has run. A mistake in the new
+          lines, or in a function they depend on, stays hidden.
+        tradeoff_note: "`Read` shows code; it can't run it. Running tests is the kind of job `Bash` is for."
         risk_level: high
         next_stage_id: null

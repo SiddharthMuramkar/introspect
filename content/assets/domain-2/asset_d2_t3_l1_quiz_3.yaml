@@ -19,8 +19,8 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Verify the learner understands that project and user MCP servers merge into one shared
-  `mcp__<server>__<tool>` list, why unused servers should be turned off to avoid context
-  clutter and noisy routing, and how to wrap or replace a vague third-party tool they do not
+  `mcp__<server>__<tool>` list, why unused servers should be turned off so Claude has
+  fewer tool names to search, and how to wrap or replace a vague third-party tool they do not
   own.
 prompt_markdown: >-
   A mobile team has seven MCP servers enabled across `.mcp.json` and `~/.claude.json`—five
@@ -30,9 +30,9 @@ prompt_markdown: >-
   two changes address both problems?
 options:
   - option_id: opt_rfxzhfck
-    label: 'Disable the five dormant servers to trim context clutter, and wrap `telemetry` in a small custom server with clear descriptions'
+    label: 'Disable the five dormant servers to leave fewer tools to search, and wrap `telemetry` in a small custom server with clear descriptions'
   - option_id: opt_cg9dm36p
-    label: 'Disable the five dormant servers to trim context clutter, and move `telemetry` to the top of `.mcp.json` so it loads first'
+    label: 'Disable the five dormant servers to leave fewer tools to search, and move `telemetry` to the top of `.mcp.json` so it loads first'
   - option_id: opt_9sqkgnnn
     label: 'Move the five dormant servers into `~/.claude.json` out of the repo, and wrap `telemetry` in a small custom server with clear descriptions'
   - option_id: opt_mq7trxvb
@@ -41,14 +41,14 @@ server_only:
   correct_option_ids:
     - opt_rfxzhfck
   per_option_rationales:
-    opt_rfxzhfck: "Every enabled server loads its tool definitions into the shared `mcp__<server>__<tool>` list, so disabling dormant servers saves context space and reduces routing noise, while wrapping `telemetry` in a thin custom server gives Claude clear boundary descriptions to pick `fetch`."
-    opt_cg9dm36p: "Disabling dormant servers trims context clutter, yet all enabled project and user MCP servers merge into one shared list regardless of JSON key order—reordering `.mcp.json` does not fix `fetch`'s one-word description."
-    opt_9sqkgnnn: "Wrapping `telemetry` in a small custom server with clear descriptions fixes `fetch`, yet moving the five dormant servers into `~/.claude.json` still loads them into every session's shared list and keeps the context cluttered."
-    opt_mq7trxvb: "Keeping dormant servers enabled wastes context space on unused schemas, and weakening clear descriptions on a healthy internal tool degrades selection accuracy overall."
+    opt_rfxzhfck: "Every enabled server adds tool names to the shared `mcp__<server>__<tool>` list, so disabling dormant servers leaves fewer tools to search and confuse, while wrapping `telemetry` in a small custom server gives Claude clear boundary descriptions to pick `fetch`."
+    opt_cg9dm36p: "Disabling dormant servers leaves fewer tools to search, yet all enabled project and user MCP servers merge into one shared list regardless of JSON key order—reordering `.mcp.json` does not fix `fetch`'s one-word description."
+    opt_9sqkgnnn: "Wrapping `telemetry` in a small custom server with clear descriptions fixes `fetch`, yet moving the five dormant servers into `~/.claude.json` still adds their tools to the shared list in every session, so Claude has just as many to search."
+    opt_mq7trxvb: "Keeping dormant servers enabled leaves unused tools for Claude to search and confuse, and weakening clear descriptions on a healthy internal tool degrades selection accuracy overall."
   explanation_summary: >
     Claude Code loads tools from all enabled project and user MCP servers into one shared
-    `mcp__<server>__<tool>` list. Turn off unused servers to keep context lean and routing
-    focused, and wrap or replace any third-party tool you do not own when a vague description
+    `mcp__<server>__<tool>` list. Turn off unused servers so there are fewer tools to
+    search and confuse, and wrap or replace any third-party tool you do not own when a vague description
     causes Claude to pass it over.
   grading_source_refs:
     - ref_type: doc_slug

@@ -34,7 +34,7 @@ stages:
       drug-interaction sheets and the operating-room booking?
     choices:
       - choice_id: ch_s1_all_tools
-        label: "Publish each drug-interaction sheet as its own MCP Tool, and publish `schedule_or_slot` as an MCP Tool too"
+        label: "Publish each drug-interaction sheet as its own MCP Tool, and publish `book_operating_room` as an MCP Tool too"
         consequence_markdown: >
           Adding 18 tools that take no input, just to return fixed documents, crowds `tools/list` on every
           turn, making Claude more likely to pick the wrong tool when scheduling or answering
@@ -43,10 +43,10 @@ stages:
         risk_level: high
         next_stage_id: stage_2_discovery_and_read
       - choice_id: ch_s1_split_primitives
-        label: "Publish the drug-interaction sheets as MCP Resources, and publish `schedule_or_slot` as an MCP Tool"
+        label: "Publish the drug-interaction sheets as MCP Resources, and publish `book_operating_room` as an MCP Tool"
         consequence_markdown: >
           The host lets clinicians attach read-only drug sheets by URI (for example via `@`
-          mentions) with zero side effects, while `schedule_or_slot` stays a model-controlled
+          mentions) with zero side effects, while `book_operating_room` stays a model-controlled
           Tool (`tools/list` + `tools/call`) with strict JSON Schema validation and approval
           gates.
         tradeoff_note: "Best design: keep read-only reference context in application-driven Resources and state-changing actions in model-controlled Tools."

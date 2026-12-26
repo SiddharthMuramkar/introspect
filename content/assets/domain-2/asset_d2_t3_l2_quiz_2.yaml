@@ -16,31 +16,32 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Verify the learner knows resources/list returns lightweight URI metadata while full bodies
-  are fetched on demand through resources/read.
+  are fetched on demand by sending one exact URI through resources/read.
 prompt_markdown: >-
-  Your design-system MCP server holds 35 accessibility specifications, and a designer usually
-  opens one or two. How should the server offer them so clients can find and read the right one?
+  A client calls `resources/list` on your design-system MCP server and gets 35 entries. One is
+  `{ "uri": "a11y://specs/focus-order", "name": "Focus order", "mimeType": "text/markdown" }`.
+  A designer picks it to answer a keyboard question. What should the client send next?
 options:
   - option_id: opt_ddqx6fk7
-    label: "Send the full text of the 35 specs in the `resources/list` reply, so clients never need to call `resources/read`"
+    label: "`resources/list` again with `a11y://specs/focus-order`, and the server adds that spec's text to its entry"
   - option_id: opt_pfqxmz83
-    label: "Add 35 document-reader Tools to `tools/list`, one per spec, so Claude fetches the right one through `tools/call`"
+    label: "`tools/call` with the name `Focus order`, and the server runs that entry and returns the spec's text"
   - option_id: opt_8h6kp433
-    label: "List one Resource in `resources/list` that joins the 35 specs, so a single `resources/read` call returns them together"
+    label: "`resources/read` with `text/markdown`, and the server returns the text of the specs in that format"
   - option_id: opt_2q9qgkv4
-    label: "List a short entry for each of the 35 specs in `resources/list`, so clients fetch a chosen one through `resources/read`"
+    label: "`resources/read` with `a11y://specs/focus-order`, and the server returns the text of that one spec"
 server_only:
   correct_option_ids:
     - opt_2q9qgkv4
   per_option_rationales:
-    opt_ddqx6fk7: "Embedding all 35 full specs into `resources/list` wastes context on unrelated guides before the task even starts."
-    opt_pfqxmz83: "Exposing 35 static reference documents as tools with no input clutters `tools/list` when MCP Resources already handle read-only catalogs cleanly."
-    opt_8h6kp433: "Combining all 35 specs into one Resource forces every `resources/read` to load 34 unrelated guides alongside the one needed."
-    opt_2q9qgkv4: "`resources/list` returns compact metadata (`uri`, `name`, `description`, and `mimeType`) so the host surfaces the catalog concisely and calls `resources/read` for just the specific spec needed."
+    opt_ddqx6fk7: "`resources/list` only describes what exists. Its entries stay short so that 34 other specs don't fill the context; the text comes from `resources/read`."
+    opt_pfqxmz83: "The entry is a Resource, not a Tool. `tools/call` runs tools that appear in `tools/list`."
+    opt_8h6kp433: "`mimeType` says what format the content is in. It doesn't identify a document, and loading all the matching specs would bring in ones nobody asked for."
+    opt_2q9qgkv4: "The `uri` identifies one document. The client sends it in `resources/read`, and the server returns only that spec."
   explanation_summary: >
-    Return lightweight metadata (`uri`, `name`, `description`, and `mimeType`) from
-    `resources/list` and deliver full payloads on demand when a client requests a specific URI
-    via `resources/read`.
+    `resources/list` returns a short entry per item (`uri`, `name`, `description`, and
+    `mimeType`). To get the content, the client sends one entry's exact `uri` in
+    `resources/read`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-resources"

@@ -22,30 +22,31 @@ tutor_notes: >
   while building custom MCP servers for proprietary internal workflows that enforce strict
   company rules.
 prompt_markdown: >-
-  A logistics engineering team wants Claude Code to search team pages in Confluence and also
-  schedule freight dispatches through an internal routing service that enforces carrier weight
-  and route-permit rules. Which MCP server plan fits both needs?
+  A logistics team wants Claude Code to search its Confluence pages and to schedule freight
+  dispatches. Atlassian maintains a Confluence MCP server. Dispatches are stored in Postgres,
+  and a popular Postgres MCP server exists. The carrier weight and route-permit rules live in
+  the code of an internal routing service, not in the database. Which plan fits both needs?
 options:
   - option_id: opt_4xmcfv7j
-    label: "Build custom MCP servers from scratch for both Confluence and freight dispatch so one repository owns both schemas"
+    label: "Build a custom server for Confluence search, and build another custom server that schedules dispatches through the routing service"
   - option_id: opt_wfjvfq8q
-    label: "Use a vetted Confluence server for wiki search and a community database server with direct writes to dispatch tables"
+    label: "Adopt the maintained Confluence server for search, and adopt the Postgres server so Claude writes dispatches to the database directly"
   - option_id: opt_r98cdcdt
-    label: "Adopt a vetted Confluence MCP server for wiki search and build a custom MCP server for freight dispatch rules"
+    label: "Adopt the maintained Confluence server for search, and build a custom server that schedules dispatches through the routing service"
   - option_id: opt_pfwkztn4
-    label: "Wrap Confluence inside a custom dispatch server so Claude talks to one combined endpoint for both systems"
+    label: "Build a custom server for Confluence search, and adopt the Postgres server so Claude writes dispatches to the database directly"
 server_only:
   correct_option_ids:
     - opt_r98cdcdt
   per_option_rationales:
-    opt_4xmcfv7j: "Rebuilding a custom Confluence server wastes engineering effort when a maintained, trusted MCP server for standard wiki search already exists."
-    opt_wfjvfq8q: "Using a vetted Confluence server handles wiki search, yet giving raw database write access bypasses your carrier weight and route-permit rules instead of enforcing them inside validated domain tools."
-    opt_r98cdcdt: "Adopting a vetted existing server avoids reinventing Confluence search, while a focused custom MCP server enforces your proprietary freight dispatch rules directly."
-    opt_pfwkztn4: "Claude Code loads tools from multiple MCP servers together under `mcp__<server>__<tool>`, so combining Confluence into a custom dispatch server adds unnecessary API maintenance."
+    opt_4xmcfv7j: "The dispatch half is right. Rebuilding Confluence search is extra work when a maintained server you can check and trust already does it."
+    opt_wfjvfq8q: "The Confluence half is right. Writing straight to Postgres skips the routing service, so nothing checks carrier weight or route permits."
+    opt_r98cdcdt: "Confluence is a standard platform with a maintained server. Dispatches must pass your own rules, so a custom server that calls the routing service keeps those rules in force."
+    opt_pfwkztn4: "This gets both halves the wrong way round: it rebuilds a standard search and lets dispatches skip the weight and permit rules."
   explanation_summary: >
-    Adopt vetted existing MCP servers for standard external platforms (after checking you trust
-    the source), and build a custom MCP server for proprietary internal workflows that must
-    enforce company rules instead of exposing raw database writes.
+    Adopt an existing MCP server for a standard platform, after checking that you trust its
+    source. Build a custom server when your own rules must be enforced. An existing database
+    server doesn't help if writing to the database skips those rules.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/mcp"

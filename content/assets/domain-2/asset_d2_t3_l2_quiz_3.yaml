@@ -15,34 +15,36 @@ source_refs:
     ref_value: "mcp/spec-server-tools"
     scope_constraint: standard
 tutor_notes: >
-  Two-linked-decisions check verifying the learner pairs a compact index Resource and RFC 6570
-  URI template via resources/templates/list for a large read-only catalog while keeping a
-  state-changing compliance sign-off action as a typed MCP Tool via tools/call.
+  Two-linked-decisions check verifying the learner sees what a URI template lacks without an
+  index Resource (Claude guesses identifiers) and moves a state-changing compliance sign-off
+  from a Resource read to an MCP Tool run via tools/call.
 prompt_markdown: >-
-  An aerospace maintenance MCP server must support two jobs: (1) looking up
-  4,200 torque sheets, where an engineer needs one or two per repair, and (2) saving a signed
-  inspection entry (`record_part_inspection`) in the compliance database. Which design fits both?
+  An aerospace maintenance MCP server offers 4,200 torque sheets through one URI template,
+  `torque://parts/{part_number}`, and nothing else. Agents keep guessing part numbers that
+  don't exist. The server also saves a signed inspection entry (`record_part_inspection`)
+  whenever a certain Resource is read, and some entries were never meant to be signed.
+  Which two changes fix this?
 options:
   - option_id: opt_v3hd5ws3
-    label: "Offer the sheets through an index Resource and a URI template, and publish `record_part_inspection` as an MCP Tool run through `tools/call`"
+    label: "Add an index Resource that lists the valid part numbers by family, and turn `record_part_inspection` into an MCP Tool"
   - option_id: opt_czqq5ff9
-    label: "Offer the sheets as 4,200 separate entries in `resources/list`, and publish `record_part_inspection` as an MCP Tool run through `tools/call`"
+    label: "Replace the template with 4,200 entries in `resources/list`, and turn `record_part_inspection` into an MCP Tool"
   - option_id: opt_z4sftn7d
-    label: "Offer the sheets through an index Resource and a URI template, and publish `record_part_inspection` as a Resource template opened through `resources/read`"
+    label: "Add an index Resource that lists the valid part numbers by family, and give `record_part_inspection` its own URI template"
   - option_id: opt_r2nk4mtn
-    label: "Offer the sheets as 4,200 separate entries in `resources/list`, and publish `record_part_inspection` as a Resource template opened through `resources/read`"
+    label: "Replace the template with 4,200 entries in `resources/list`, and give `record_part_inspection` its own URI template"
 server_only:
   correct_option_ids:
     - opt_v3hd5ws3
   per_option_rationales:
-    opt_v3hd5ws3: "A compact index paired with an RFC 6570 URI template via `resources/templates/list` lets clients fetch one or two torque sheets on demand with `resources/read` without flooding discovery, while `record_part_inspection` stays a model-controlled MCP Tool (`tools/call`) with schema validation and approval gates."
-    opt_czqq5ff9: "Keeping `record_part_inspection` as an MCP Tool is sound, but enumerating 4,200 static entries inside `resources/list` floods discovery results and buries the parts an engineer actually needs."
-    opt_z4sftn7d: "The index and URI template suit the sheets, but saving a signed entry changes the compliance database. Reading a Resource should change nothing, so that job needs an MCP Tool run through `tools/call`."
-    opt_r2nk4mtn: "Both halves miss: 4,200 separate entries flood `resources/list`, and saving a signed entry inside `resources/read` breaks the rule that reading a Resource changes nothing."
+    opt_v3hd5ws3: "A template shows the shape of an address but not which part numbers exist; the index supplies those. Saving an entry changes the database, so it belongs in a Tool that Claude calls on purpose and that the app can ask a person to approve."
+    opt_czqq5ff9: "The Tool half is right. Listing 4,200 entries would show valid numbers, but it floods the list and buries the one or two parts an engineer needs."
+    opt_z4sftn7d: "The index half is right. A template is still a Resource, so opening it would still save an entry. Reading a Resource should change nothing."
+    opt_r2nk4mtn: "Both halves miss: 4,200 entries flood `resources/list`, and an entry would still be saved whenever someone reads a Resource."
   explanation_summary: >
-    For large read-only inventories paired with state-changing writes, expose a lightweight
-    index Resource alongside an RFC 6570 URI template via `resources/templates/list` for
-    on-demand `resources/read`, and keep mutations in typed MCP Tools (`tools/call`).
+    For a large collection, pair the URI template with a small index Resource so clients know
+    which identifiers are valid. Keep anything that changes data in an MCP Tool run through
+    `tools/call`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-server-resources"
