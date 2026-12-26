@@ -175,7 +175,7 @@ teaching_beats:
       explain: |
         Once the checks are done, `Research Coordinator` writes the report and finishes with `stop_reason: "end_turn"`.
 
-        Real research rarely arrives tidy. If a source never answers, keep its row and say that it wasn't checked. Without that note, readers may think there was nothing to find. Other results are harder to place: an answer that isn't quite what you asked for, or two sources with different numbers.
+        Real research rarely arrives tidy. If a source never answers, keep its row and say that it wasn't checked. Without that note, readers may think there was nothing to find. Other results are harder to place: an answer that isn't quite what you asked for, or two sources with different numbers. If one source is stronger, show both and say which and why.
 
         The analyst's readers will compare three regions and set budgets from that table. They won't see the workers' reports, the errors or the retries. So before you fill a cell, picture someone reading it a month from now, with nobody around to ask.
       try_it: "Work through Decisions 2 and 3 below to finish the report (do Decision 1 first if it's still open). If you've already made these choices, tell the Tutor how you'd word PJM's row in the final table."

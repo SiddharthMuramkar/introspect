@@ -64,11 +64,11 @@ teaching_beats:
     learner:
       title: "Who talks to whom in a team of agents"
       explain: |
-        When a job is too wide for one agent, you can use a team. A **coordinator** is an agent that plans the work and owns the final answer. **Subagents** are separate agent runs that each handle one subtask. People also call them specialists or workers.
+        When a job is too wide for one agent, you can use a team. A **coordinator** is an agent that plans the work and owns the final answer. **Subagents** are separate agent runs that each handle one subtask. People call them specialists or workers.
 
         A coordinator preparing a product launch, for example, sends out pricing, legal-copy and support-doc jobs, then gathers the reports.
 
-        There's more than one way to connect a team. In a **hub-and-spoke** layout, every job starts at the coordinator, and every result comes back to it. In a *peer-to-peer* layout, specialists call each other directly. Before you choose, follow one job through each layout and see where it could go wrong.
+        There's more than one way to connect a team. In a **hub-and-spoke** layout, every job starts at the coordinator, and every result comes back to it, so one place sees each hand-off. In a *peer-to-peer* layout, specialists call each other directly. Before you choose, follow one job through each layout and see where it could go wrong.
       try_it: "Read the ticketing incident below, decide which design change fixes both problems, and click Check answer."
       opener: "Look at the ticketing incident in this step. Trace one cart update through the three specialists. Where does it get stuck?"
       starters:
