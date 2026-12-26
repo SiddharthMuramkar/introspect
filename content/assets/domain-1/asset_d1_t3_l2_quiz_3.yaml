@@ -20,7 +20,8 @@ tutor_notes: >
 prompt_markdown: >-
   A university's agent uses a `campus` MCP server. A `PreToolUse` hook has the matcher
   `submit_grade_change` and returns `updatedInput` with the signed-in teacher's
-  `instructor_id`. Grades still arrive with the wrong ID. What's the fix?
+  `instructor_id` and the call's other fields. Grades still arrive with the wrong ID. What's
+  the fix?
 options:
   - option_id: opt_x4r8d6f2
     label: "Return the ID in `additionalContext`, so that Claude can see which one to send"
@@ -47,9 +48,10 @@ server_only:
       Now it runs, but for the server's read-only tools too, and for tools from anywhere
       else. It would put an `instructor_id` into calls that don't use one.
   explanation_summary: >
-    Match an MCP tool by its full name, `mcp__<server>__<tool>`, so the hook runs for that
-    tool and no other. Then a `PreToolUse` hook can use `updatedInput` to set an ID from the
-    session, keeping the other fields as they were.
+    A matcher without regex signs has to equal the tool's whole name, and MCP tools are
+    named `mcp__<server>__<tool>`. Then a `PreToolUse` hook can use `updatedInput` to set an
+    ID from the session. `updatedInput` replaces the whole input, so the hook has to copy
+    the other fields into it. Setting `allow` with it also skips the usual approval prompt.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hooks"

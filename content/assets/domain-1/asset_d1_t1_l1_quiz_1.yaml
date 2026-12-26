@@ -15,41 +15,45 @@ source_refs:
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce that max_tokens means output was cut off before Claude finished—never a normal
-  end_turn and never a complete tool_use request. A tool call cut off by max_tokens must not
-  be executed.
+  Reinforce that max_tokens means the output was cut off, even when the tool input looks
+  complete. Continuing is fine for text, but a cut-off tool_use block has no matching result,
+  so the request is sent again with a higher limit.
 prompt_markdown: >-
-  An expense agent receives a reply with `stop_reason: "max_tokens"` that contains a `tool_use` block for `submit_reimbursement`. What should your harness do next?
+  An expense agent gets a reply with `stop_reason: "max_tokens"`. Its last block is a request
+  for `submit_reimbursement` with the input `{"employee": "E-207", "amount": 1200}`. The input
+  looks complete. What should your harness do next?
 options:
   - option_id: opt_q7m4n2x8
-    label: "Run submit_reimbursement with parsed fields, then send a tool_result back to continue"
-  - option_id: opt_b5r2t8j6
-    label: "Treat the turn as finished, display any partial text returned, and exit the loop"
-  - option_id: opt_f8c4h9d2
-    label: "Clear message history, resend the original request, and keep the same limit"
+    label: "Run the tool, since the input has an employee and an amount, then send back the result"
   - option_id: opt_v3p9k6w4
-    label: "Treat the reply as cut off, then raise the limit or ask Claude to continue"
+    label: "Drop the cut-off reply, then send the same request again with a higher limit"
+  - option_id: opt_b5r2t8j6
+    label: "Keep the reply in the history, and ask Claude to go on from where it stopped"
+  - option_id: opt_f8c4h9d2
+    label: "Send the same request again with the same limit, in case the next reply is shorter"
 server_only:
   correct_option_ids:
     - opt_v3p9k6w4
   per_option_rationales:
     opt_q7m4n2x8: >
-      A tool request cut off by `max_tokens` is incomplete and must not be run—its arguments
-      may be truncated or corrupt. Only run tools when `stop_reason` is `tool_use`.
-    opt_b5r2t8j6: >
-      Normal completion uses `end_turn`, not `max_tokens`. Exiting and showing a cut-off reply
-      hides the missing work from the user.
-    opt_f8c4h9d2: >
-      Clearing message history discards earlier steps, and resending with the same output limit
-      will hit `max_tokens` again instead of letting Claude complete the reply.
+      `max_tokens` means Claude was cut off while writing. More fields may have been on
+      the way, such as a currency or a receipt number. Input that looks whole isn't proof
+      that it is.
     opt_v3p9k6w4: >
-      Claude hit the output limit mid-reply, so the cut-off `tool_use` block is incomplete and
-      must not be executed or left unmatched in history—raise `max_tokens` and retry the turn,
-      ask Claude to continue cleanly, or return a bounded error.
+      Claude hit the output limit mid-reply, so the `tool_use` block may be incomplete.
+      Don't run it or leave it unmatched in the history. Raise `max_tokens` and send the
+      request again, or stop with a clear error.
+    opt_b5r2t8j6: >
+      That works for cut-off text. Here the history would hold a tool request with no
+      matching result, and the API rejects that.
+    opt_f8c4h9d2: >
+      It might be, but nothing makes it shorter. The next reply can hit the same limit in
+      the same place.
   explanation_summary: >
-    When `stop_reason` is `max_tokens`, Claude ran out of output space mid-reply. Never execute
-    a tool request cut off by `max_tokens` because its inputs are incomplete—treat the reply as
-    cut off and raise `max_tokens` or ask Claude to continue instead of showing it as final.
+    When `stop_reason` is `max_tokens`, Claude ran out of output space mid-reply. Never run
+    a tool request cut off by `max_tokens`, because its inputs may be incomplete. Raise
+    `max_tokens` and send the request again. If only text was cut off, you can also ask
+    Claude to continue.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handling-stop-reasons"

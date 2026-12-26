@@ -102,10 +102,11 @@ teaching_beats:
     exam_traps:
       - "Letting raw integer status codes reach the model and trusting prose conversion"
     check_goal: >
-      Learner reads the raw values in the Order data row, turns on the cleanup rule, and
-      says what Claude reads now. If the learner asks for a hint, ask which values in the
-      row a person couldn't read. Only then give the clicks: tick "Clean up order data"
-      (postToolUseNormalize) and click "Check rules".
+      Learner says when the translation has to run and what Claude should read for an
+      unknown status code, then makes Order data pass and says what Claude reads now. If
+      the learner asks for a hint, ask which values in the row a person couldn't read.
+      Only then give the clicks: tick "Clean up order data" (postToolUseNormalize) and
+      click "Check rules".
     asset_ids:
       - asset_d1_t3_l3_ex1_hook_lab
     learner:
@@ -116,12 +117,12 @@ teaching_beats:
         Claude now has to decide whether the order is recent enough for a refund, and whether it has left the warehouse. It could guess what those numbers mean. It might guess right today and wrong tomorrow.
 
         Your code doesn't have to guess. It knows what each status code stands for, and it can turn seconds into a date in the standard *ISO-8601* format, year first. This changes what Claude reads, not what's stored in Kestrel's system.
-      try_it: "Goal: Claude reads a real date and a status in words. Look at Order data in the last results, change the setup so your code does the translating, and click Check rules until Order data passes."
-      opener: "Before you change anything, read the Order data row. If you were Claude, could you tell when this order was placed, or where it is now?"
+      try_it: "Goal: Claude reads a real date and a status in words. Before you touch the setup, tell the Tutor two things: should this code run before or after the order lookup, and what should Claude read if the status is a code that isn't on your list, such as 99? Then find the setting that does the job, and click Check rules until Order data passes."
+      opener: "Read the Order data row in the last results. When would your code have to run to change what Claude reads there? And what should it say for a status code that nobody has written down, such as 99?"
       starters:
         - "Can you give me a hint for this step?"
         - "What if a tool returns cents instead of dollars?"
-        - "What if status_code is 99 and nobody knows it?"
+        - "Why write dates with the year first?"
 
   - beat_id: beat_3_kestrel_pre_deny
     title: "Blocking Over-Cap and Split Refunds Deterministically in PreToolUse"
@@ -140,13 +141,13 @@ teaching_beats:
     asset_ids:
       - asset_d1_t3_l3_ex1_check
     learner:
-      title: "Say no in a way that helps"
+      title: "When the answer is no"
       explain: |
         A limit on money needs a hook that stops the call. A reminder in the prompt can be missed, and a warning in a log is written while the money leaves.
 
         When a `PreToolUse` hook returns `permissionDecision: "deny"`, it can add a `permissionDecisionReason`. Claude reads that text and plans its next move from it. With no reason, it may try the same refund again and again.
 
-        There's one more gap. If the hook looks at one call at a time, a blocked $680 refund can become two of $340, each under the $500 limit. So have it check the **running total**: what this order has been refunded so far, plus the new amount.
+        Here's a risk that the lab's four checks don't cover. If the hook looks at one call at a time, a blocked $680 refund can become two of $340, each under the $500 limit. So have it check the **running total**: what this order has been refunded so far, plus the new amount.
       try_it: "Read the home-audio case below. Four versions of the reason are on offer. Choose the one you'd want Claude to read, and click Check answer."
       opener: "Read each reason as if you were Claude, holding a customer who wants $460 back. What would you do next?"
       starters:
@@ -175,7 +176,7 @@ teaching_beats:
     learner:
       title: "Hold the limit, and hand Devon over"
       explain: |
-        Two gaps are left. The agent still pays out Devon's $680, though the store's limit is $500. And when a case does reach a senior support specialist, important details are missing.
+        Two of the four gaps are left. The agent still pays out Devon's $680, though the store's limit is $500. And when a case does reach a senior support specialist, important details are missing.
 
         Kestrel's policy is clear. Refunds of up to $500 are fine. Anything above that must be stopped in code and passed to a person through `escalate_to_human`.
 

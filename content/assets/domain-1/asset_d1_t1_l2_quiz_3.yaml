@@ -1,7 +1,7 @@
 asset_id: asset_d1_t1_l2_quiz_3
 lesson_id: topic-1-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 3: Exiting Cleanly on end_turn"
+title: "Quiz 3: Trace a Billing Loop"
 check_id: chk_d1_t1_l2_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_clean_end_turn
@@ -15,39 +15,50 @@ source_refs:
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner sees why a fixed loop count that ignores stop_reason === "end_turn"
-  wastes extra turns and delays the user's answer after Claude has already finished.
+  Have the learner trace the loop round by round. The missing piece is an exit on end_turn;
+  the for loop's limit is being used as the finish line.
 prompt_markdown: >-
-  A utility-billing assistant is coded to run five fixed rounds. It ignores the `stop_reason:
-  "end_turn"` that arrives on round two. What happens as a result?
+  A utility-billing assistant uses the loop above. In round one, Claude asks for a meter
+  reading. In round two, it answers the customer with `end_turn`. What is wrong with the loop?
+code_language: javascript
+code_snippet: |
+  for (let round = 1; round <= 5; round++) {
+    const reply = await askClaude(messages);
+    messages.push({ role: "assistant", content: reply.content });
+    if (reply.stop_reason === "tool_use") {
+      messages.push({ role: "user", content: await runTools(reply) });
+    }
+  }
+  return lastText(messages);
 options:
   - option_id: opt_q4b8h6w3
-    label: "The loop sends three extra API calls after Claude already finished and wastes both time and money"
+    label: "It keeps calling Claude in rounds three to five, after the answer is ready"
   - option_id: opt_p9t3g7d2
-    label: "Claude holds back its reply until round five, waiting for the fixed loop counter to finish first"
+    label: "It runs the meter tool in each of the five rounds, once for every pass"
   - option_id: opt_r7m2k5v8
-    label: "The API turns round two's `end_turn` reply into a `tool_use` request, keeping the loop active"
+    label: "It drops the answer from round two, since that reply isn't added to `messages`"
   - option_id: opt_t2x6n9c4
-    label: "The extra rounds recheck the customer's bill, catching calculation errors before sending output"
+    label: "It stops before the job is done, since five rounds are too few for a bill"
 server_only:
   correct_option_ids:
     - opt_q4b8h6w3
   per_option_rationales:
     opt_q4b8h6w3: >
-      `end_turn` means Claude already finished with no more tool calls, so running three
-      more rounds wastes API calls and delays the answer.
+      Nothing in the loop exits on `end_turn`. The extra calls cost money and time, and
+      they can fail or replace a good answer. Return the reply as soon as `end_turn`
+      arrives.
     opt_p9t3g7d2: >
-      Claude replies as soon as it has enough information; it has no awareness of a fixed
-      loop counter in your code.
+      Tools run when `stop_reason` is `tool_use`. Here that's round one.
     opt_r7m2k5v8: >
-      The API never converts an `end_turn` response into a `tool_use` request just because
-      your code keeps calling it.
+      Each reply is added before the `if`, so the answer is saved. The trouble is what
+      happens after that.
     opt_t2x6n9c4: >
-      Re-sending an already finished turn without a new tool call or verification prompt
-      does not verify the account totals.
+      This job took two rounds. A higher limit would make the loop run even longer after
+      the answer.
   explanation_summary: >
-    Exit the loop immediately as soon as `stop_reason` is `"end_turn"` so you return
-    Claude's completed answer without making wasteful extra rounds.
+    `end_turn` means Claude has finished. A loop needs an exit for it, so that the reply is
+    returned right away. The round limit is there for runs that get stuck, not to decide
+    when normal work ends.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handling-stop-reasons"

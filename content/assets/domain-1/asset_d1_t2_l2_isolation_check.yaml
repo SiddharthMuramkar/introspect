@@ -22,11 +22,11 @@ tutor_notes: >
   allowedTools, noting that live SDK allowedTools only auto-approves tools; and subagents
   start in isolated context windows, so the brief must carry the country.
 prompt_markdown: >-
-  A billing team defines two subagents, `invoice_reader` and `tax_lookup`, and follows the
-  exam guide's setup rules. First, the coordinator does all the work itself and never starts
-  either one. Once that's fixed, `tax_lookup` uses the wrong country's rates, although the
-  customer named their country earlier in the chat. Select the **two** changes that fix these
-  problems.
+  Answer this one by the exam guide's rules. A billing team defines two subagents,
+  `invoice_reader` and `tax_lookup`. The coordinator's `allowedTools` holds `Read` and `Grep`.
+  First problem: it does all the work itself and never starts either subagent. Once that's
+  fixed, `tax_lookup` uses the wrong country's rates, although the customer named their
+  country earlier in the chat. Select the **two** changes that fix these problems.
 options:
   - option_id: opt_hdrgr9cb
     label: "Have `invoice_reader` save the country in memory that it shares with `tax_lookup`"
@@ -46,9 +46,10 @@ server_only:
       findings travel back through the coordinator.
     opt_wcctcntg: >
       The exam guide says the coordinator's `allowedTools` must include `Task`, the tool
-      that starts subagents. In current SDK code the tool is called `Agent` and runs
-      without an approval prompt unless `tools` or `disallowedTools` takes it away;
-      `allowedTools` only skips prompts there.
+      that starts subagents. In today's code, this list wouldn't be the cause: the tool is
+      called `Agent`, it works without being listed, and `allowedTools` only skips
+      approval prompts. There you'd check the descriptions, and whether `tools` or
+      `disallowedTools` takes `Agent` away.
     opt_2w79cs9f: >
       The coordinator picks a subagent by its `description`. If two match, it can't tell
       which one fits the job, so each needs a distinct one.

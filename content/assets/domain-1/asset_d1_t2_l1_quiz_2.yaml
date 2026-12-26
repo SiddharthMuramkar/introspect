@@ -1,7 +1,7 @@
 asset_id: asset_d1_t2_l1_quiz_2
 lesson_id: topic-1-2-lesson-1
 widget_kind: concept_check
-title: "Quiz 2: Scoping Tools to a Specialist's Job"
+title: "Quiz 2: The Wrong Search Tool"
 check_id: chk_d1_t2_l1_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_scoped_toolsets
@@ -15,41 +15,42 @@ source_refs:
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
-  Reinforce least-privilege tool scoping: giving only role-needed tools prevents accidental
-  write actions and reduces tool-selection confusion while still allowing multiple read-only
-  tools.
+  The symptom is a wrong tool choice, not a harmful change. Ask which of the 20 tools this job
+  uses. Fewer unrelated descriptions is the direct fix; a stronger model or a warning leaves
+  the cause in place.
 prompt_markdown: >-
-  A warranty subagent checks purchase dates and product coverage rules before a person reviews
-  a claim. Its tool list also includes `cancel_warranty`, `ship_replacement` and 18 other
-  fulfillment tools. What is the best reason to remove those extra tools?
+  A warranty subagent holds 20 tools. It needs `search_claims` and `read_policy`. In tests it
+  often calls `search_orders`, which belongs to the shipping team, and then answers from the
+  wrong records. What should you change first?
 options:
   - option_id: opt_b5m8q3k9
-    label: "The coordinator could then run this subagent at the same time as the others, which cuts waiting"
+    label: "Give it a stronger model that copes better with a long list of tools"
   - option_id: opt_c7p4w2n6
-    label: "The coordinator would no longer have to send it the full claim history, which saves space"
+    label: "Add a line to its instructions: check the name and team of a tool before calling it"
   - option_id: opt_d2r9x6v4
-    label: "A subagent works best with a single tool, so the date lookup and the rules lookup should be split"
+    label: "Merge `search_orders` and `search_claims` into one tool that searches both"
   - option_id: opt_f8t5z3h2
-    label: "It couldn't cancel a warranty by mistake, and it would pick the right lookup tool more often"
+    label: "Take the tools that its job doesn't use off its list, `search_orders` included"
 server_only:
   correct_option_ids:
     - opt_f8t5z3h2
   per_option_rationales:
     opt_b5m8q3k9: >
-      Whether subagents can run at the same time depends on whether their jobs are
-      independent, not on how many tools they hold.
+      It may choose better, at a higher price for every call. The list would still hold 18
+      tools that this job never needs.
     opt_c7p4w2n6: >
-      What the coordinator puts in the brief is a separate choice. Extra tools don't force
-      it to send more history.
+      This may help a little. The tools it mixes up are still side by side, and an
+      instruction can be missed.
     opt_d2r9x6v4: >
-      A subagent can hold several tools when its job needs them. This one needs both
-      lookups.
+      Now each search also returns shipping records it doesn't need, and they are harder
+      to tell apart. The other tools are still in the way.
     opt_f8t5z3h2: >
-      Without write tools, an accidental change can't happen. With fewer unrelated
-      descriptions to read, Claude also chooses the right lookup more reliably.
+      With two tools left, there is nothing to mix up. The other 18 can't be used by
+      accident either, including any that change records.
   explanation_summary: >
-    Give every subagent only the minimal tools needed for its role so read-only specialists
-    cannot trigger accidental writes and do not get confused by unrelated tool descriptions.
+    Give a subagent only the tools its own job needs. Claude picks from the descriptions it
+    sees, so unrelated tools make a wrong pick more likely. A tool that isn't on the list
+    can't be called by accident.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

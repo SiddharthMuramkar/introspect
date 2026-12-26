@@ -66,7 +66,7 @@ teaching_beats:
     asset_ids:
       - asset_d1_t4_l1_simplicity_check
     learner:
-      title: "Start small, then measure"
+      title: "How much structure does a job need?"
       explain: |
         It's tempting to build a team of agents on day one. More agents don't make the answers more accurate by themselves, though. Each one adds waiting time, cost and something new that can break.
 
@@ -74,7 +74,7 @@ teaching_beats:
 
         Build that version first and try it on real inputs. Then look at where it goes wrong, and why. The pattern in the mistakes tells you what to change, and whether more structure would help at all.
       try_it: "Read the test results in the conference case below. Choose what the team should change next, and click Check answer."
-      opener: "Look at which part of the conference entries comes out wrong. What would you need to know to get that part right yourself?"
+      opener: "Read the prompt in the conference case as if you'd joined the team today. Fill in the three fields for a talk called \"Faster Tests in Rust\". How did you decide on each one?"
       starters:
         - "How many real inputs should I test with?"
         - "What kind of mistake does call for more steps?"
@@ -96,7 +96,7 @@ teaching_beats:
     asset_ids:
       - asset_d1_t4_l1_decomp_walkthrough
     learner:
-      title: "Known steps, in a fixed order"
+      title: "Break a job into separate calls"
       explain: |
         Some jobs go through the same steps each time. **Prompt chaining** fits these: you split the job into focused model calls, and each call builds on the last one's output.
 
@@ -104,7 +104,7 @@ teaching_beats:
 
         Splitting helps with big reviews too. One prompt with 20 changed files spreads Claude's attention thin, and bugs slip by. So review each file in its own call. Then make one more pass over how the files work together, because some bugs only show up between them.
       try_it: "Make Decision 1 below: how should Northstar process its leaflets each night? Then stop. Decision 2 belongs to step 3."
-      opener: "Go through the three leaflet steps in Decision 1. Which of them need Claude's way with words, and which have an answer that code could check?"
+      opener: "In Decision 1, suppose Claude reads a dose of 5 mg as 5 g. Follow that mistake through each option. Where does it end up?"
       starters:
         - "What should happen when a gate rejects something?"
         - "How do I decide where to split a job?"
@@ -126,7 +126,7 @@ teaching_beats:
     asset_ids:
       - asset_d1_t4_l1_decomp_walkthrough
     learner:
-      title: "When you can't plan the steps yet"
+      title: "Exploring code you don't know"
       explain: |
         A chain needs steps you can name in advance. Now imagine you've inherited an old codebase and have to add good tests to it. Which parts matter most? What depends on what? You find out by looking.
 
@@ -134,7 +134,7 @@ teaching_beats:
 
         That freedom needs limits. Give the agent just the tools the job calls for, and set a maximum number of turns.
       try_it: "Make Decision 2 below (do Decision 1 first if it's still open). If you've already made this choice, tell the Tutor what the agent should look at first in the old codebase above."
-      opener: "In Decision 2, try to write down the steps of the phone-number search before it starts. How far do you get?"
+      opener: "In Decision 2, which files would each option open first? And what decides what it opens after that?"
       starters:
         - "How does the agent know when it's finished?"
         - "Can a chain have one open-ended step in it?"
@@ -164,7 +164,7 @@ teaching_beats:
 
         A single message can hold several jobs too: a new delivery date, a question about a fee, an extra to cancel. Separate them first. Handle each under its own rules, then answer once, with all the results.
       try_it: "Read the handbook case below, choose how to divide the work, and click Check answer."
-      opener: "In the handbook case, which parts of the work could happen in any order, and what has to be the same for all 12 countries?"
+      opener: "For each option in the handbook case, picture the first day. What is each subagent or loop reading, and what is waiting for something else?"
       starters:
         - "How many subagents should run at once?"
         - "What if two of the eight guides fail?"

@@ -51,7 +51,7 @@ nodes:
   - id: truncation_guard
     label: "Truncation Handler"
     role: agent
-    detail: "Handles cut-off max_tokens replies via continuation or bounded error without running any incomplete tool request."
+    detail: "Handles cut-off max_tokens replies: try again with a higher limit, or stop with a clear error. Never runs a cut-off tool request."
 edges:
   - from: user_goal
     to: loop_harness

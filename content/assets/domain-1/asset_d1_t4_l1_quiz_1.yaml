@@ -18,41 +18,41 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
     scope_constraint: standard
 tutor_notes: >
-  Have the learner list the three requests, decide what the agent may do with each, and then
-  check which option accounts for all three in one reply.
+  Have the learner list the three requests and draw an arrow where one needs another's result.
+  The pause depends on the fee, and the fee depends on the new address.
 prompt_markdown: >-
-  A meal-kit customer writes one message. She wants to pause deliveries for two weeks, swap a
-  peanut dish on next week's menu, and get $600 back for a catering order. The agent can
-  refund up to $200. What should it do?
+  A meal-kit customer writes: "I'm moving to Oak Street on Friday. Does delivery cost more
+  there? If it does, please pause my plan." The agent has a tool for each of these. How should
+  it handle the message?
 options:
   - option_id: opt_x6r9h8k2
-    label: "Pass the whole message to a person, since one of the three requests is over the limit"
-  - option_id: opt_v8p2f5h9
-    label: "Pause the deliveries and swap the dish, then write to confirm that both are done"
-  - option_id: opt_z3t4j6m8
-    label: "Handle the three requests in order, and send a reply about each one when it's finished"
+    label: "Run the three tools at the same time, then send one reply with the results"
   - option_id: opt_w4q7g3j6
-    label: "Pause the deliveries, swap the dish, pass on the refund, and send one reply about all three"
+    label: "Update the address, look up the fee, pause the plan if it's higher, reply once"
+  - option_id: opt_v8p2f5h9
+    label: "Update the address, reply with the fee, and let her write again about the plan"
+  - option_id: opt_z3t4j6m8
+    label: "Pause the plan first so nothing gets lost in the move, then look up the fee"
 server_only:
   correct_option_ids:
     - opt_w4q7g3j6
   per_option_rationales:
     opt_x6r9h8k2: >
-      The pause and the swap are within the agent's limits. She'd have to wait for a
-      person to do things the agent could do now.
-    opt_v8p2f5h9: >
-      Two of the three are handled well, but the refund has been dropped without a word.
-      She'll have to ask again.
-    opt_z3t4j6m8: >
-      The work is right, but she gets three separate messages to piece together. One reply
-      at the end is clearer.
+      The fee isn't known yet when the plan is paused. If Oak Street costs the same, the
+      customer has lost her deliveries for nothing.
     opt_w4q7g3j6: >
-      Each request is handled under its own rules. The refund goes to a person, it doesn't
-      hold up the others, and one reply tells her where all three stand.
+      These requests are separate but not independent: the fee decides about the pause.
+      Each one is handled in turn, and one reply covers all three.
+    opt_v8p2f5h9: >
+      She has already said what she wants if the fee is higher. The third request was read
+      and then dropped.
+    opt_z3t4j6m8: >
+      She asked for a pause under one condition. The agent would be acting before it knows
+      whether that condition is met.
   explanation_summary: >
-    When one message holds several requests, separate them, handle each under its own rules,
-    and answer once. A request that needs a person shouldn't stall the others, and none
-    should be left out.
+    When one message holds several requests, separate them first. Then check whether one
+    needs another's result, because that sets the order. Handle each one under its own
+    rules, and answer once with all the results.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

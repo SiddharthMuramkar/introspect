@@ -1,7 +1,7 @@
 asset_id: asset_d1_t1_l2_quiz_1
 lesson_id: topic-1-1-lesson-2
 widget_kind: concept_check
-title: "Quiz 1: Who Runs the Requested Tool"
+title: "Quiz 1: A Result With an Old ID"
 check_id: chk_d1_t1_l2_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_dispatch_tool_use
@@ -15,40 +15,41 @@ source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner understands that Claude only returns a tool_use request block while the
-  application program executes the tool and returns a matching tool_result block.
+  Ask which request each ID belongs to. The result is matched by tool_use_id, not by its text
+  or its position, and an unmatched tool_use block is an API error.
 prompt_markdown: >-
-  During a course registration check for Biology 201, Claude replies with `stop_reason:
-  "tool_use"` and a `check_seat_count` block. What happens next?
+  A course registration agent asks for `check_seat_count` in a block with the ID `call_a7`.
+  Your code runs it and sends the seat count back. By mistake, the result carries `call_a1`,
+  an ID from an earlier round. What happens?
 options:
   - option_id: opt_d4r8x2v6
-    label: "Claude queries the registrar using `check_seat_count`, then sends back the final seat total"
-  - option_id: opt_b7k3m9p4
-    label: "Your code runs `check_seat_count` and sends back a `tool_result` block with the matching request ID"
+    label: "Claude uses the count anyway, because the text of the result names the course"
   - option_id: opt_g6n2w5z8
-    label: "Your loop ends on `tool_use` and shows the student the `check_seat_count` request as its final reply"
+    label: "Claude reads the count as a newer answer to the request that had `call_a1`"
   - option_id: opt_h9c5t3f7
-    label: "Your code resends the student's question with `check_seat_count` removed so Claude answers from memory"
+    label: "The API leaves the result out, and Claude asks for `check_seat_count` again"
+  - option_id: opt_b7k3m9p4
+    label: "The API rejects the request, because `call_a7` still has no matching result"
 server_only:
   correct_option_ids:
     - opt_b7k3m9p4
   per_option_rationales:
     opt_d4r8x2v6: >
-      Claude only requests tools by name and arguments; it cannot connect directly to your
-      registrar database or run your functions.
-    opt_b7k3m9p4: >
-      When `stop_reason` is `tool_use`, your program executes `check_seat_count`, attaches
-      the output in a matching `tool_result`, and continues the loop.
+      The text isn't what links a result to a request. The ID is, and it points to the
+      wrong one.
     opt_g6n2w5z8: >
-      A `tool_use` reply means Claude still needs live tool output before it can write the
-      answer for the student.
+      A result answers the `assistant` message right before it. It can't go back and
+      update an earlier round.
     opt_h9c5t3f7: >
-      Dropping the tool request without supplying a matching `tool_result` leaves the call
-      unanswered and forces Claude to guess stale numbers.
+      The API doesn't skip a result it can't match. It returns an error, so your code has
+      to fix the ID.
+    opt_b7k3m9p4: >
+      Each `tool_use` block needs a `tool_result` with its own ID in the next message.
+      `call_a7` has none, so the request fails.
   explanation_summary: >
-    Claude never runs tools directly; when `stop_reason` is `"tool_use"`, your program runs
-    the requested tool, wraps the output in a `tool_result` with the matching ID, and sends
-    the updated history back to Claude.
+    Your code runs the tool Claude asked for and sends the output back in a `tool_result`
+    block. The `tool_use_id` has to be the ID of the request it answers. If an ID is wrong
+    or missing, the API rejects the request.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/agent-loop"

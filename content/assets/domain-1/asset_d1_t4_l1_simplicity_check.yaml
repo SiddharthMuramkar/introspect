@@ -18,9 +18,15 @@ tutor_notes: >
   Point the learner to the pattern in the errors: one field is wrong, and the prompt lacks the
   information for it. None of the heavier setups supplies that information.
 prompt_markdown: >-
-  A conference team turns one-line talk submissions into catalog entries with one prompt. On
-  100 real submissions, titles and speaker names are right. The track code (`T1` to `T9`) is
-  wrong in 30. The prompt doesn't say what the codes mean. What should they change?
+  A conference team uses the prompt above for each talk submission. On 100 real submissions,
+  the titles and speaker names are right, and the track code is wrong in 30. What should they
+  change?
+code_language: text
+code_snippet: |
+  Turn this talk submission into a catalog entry.
+  Return the title, the speaker and a track code from T1 to T9.
+
+  Submission: {submission}
 options:
   - option_id: opt_p4v8b2n6
     label: "Have a coordinator give titles, speakers and tracks to three specialist subagents"

@@ -347,7 +347,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     const combinedPrePick = prePickPayloads.join('\n');
     expect(combinedPrePick).not.toContain('correctOptionId');
     expect(combinedPrePick).not.toContain('perOptionRationales');
-    expect(combinedPrePick).not.toContain('must not be executed or left unmatched in history');
+    expect(combinedPrePick).not.toContain("Don't run it or leave it unmatched in the history");
     expect(combinedPrePick).not.toContain('your harness runs each tool Claude asks for');
 
     // Answer Q1 WRONG -> shows "Not quite.", why, and a link to Step 2
@@ -356,7 +356,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await page.getByTestId('concept-check-submit').click();
     await expect(page.getByTestId('concept-check-feedback')).toContainText('Not quite.');
     await expect(page.getByTestId(`concept-check-option-${Q1_CORRECT}`)).toContainText(
-      'must not be executed or left unmatched in history'
+      "Don't run it or leave it unmatched in the history"
     );
     const missedStepLink = page.getByTestId('quiz-missed-step-link');
     await expect(missedStepLink).toBeVisible();

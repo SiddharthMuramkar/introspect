@@ -40,8 +40,8 @@ server_only:
       can circle. Nobody owns the errors either.
     opt_p3k8x5v6: >
       With one coordinator in the middle (hub-and-spoke), calls can't circle between
-      specialists, and every assignment, result and error passes through one place you can
-      inspect.
+      specialists. Every assignment, result and error passes through one place, so you
+      have a clear record of who did what (an *audit trail*).
     opt_r9c2j6h4: >
       The table may help engineers see what happened, but the specialists still trigger
       one another, so carts can keep going round in circles.
