@@ -18,7 +18,7 @@ tutor_notes: >
 prompt_markdown: >-
   Your team sets up two Claude Code workflows for a Rust repository: a read-only auditor that
   searches and inspects code without shell access, and a fixer that patches a 5-line bug in
-  `crates/parser/src/lexer.rs` and verifies the change. Which tool and permission setup fits
+  `crates/parser/src/lexer.rs` and verifies the change with `cargo test`, the Rust test command. Which tool and permission setup fits
   both workflows?
 options:
   - option_id: opt_gkgg8kw5

@@ -2,7 +2,7 @@ asset_id: asset_d2_t3_l2_mcp_primitives_diagram
 lesson_id: topic-2-3-lesson-2
 widget_kind: scenario_walkthrough
 title: "Hospital Clinical Operations MCP Server: Resources vs Tools Walkthrough"
-subtitle: "Decide how to structure read-only clinical references, discovery metadata, and large equipment archives"
+subtitle: "Decide how a hospital server should offer its references, bookings, and equipment manuals"
 task_statement_ids:
   - "2.4"
 source_refs:
@@ -28,23 +28,22 @@ tutor_notes: >
 stages:
   - stage_id: stage_1_resource_vs_tool
     title: "Decision 1: Clinical Reference Guides vs Operating-Room Booking"
-    context_note: "Clinicians consult 18 read-only drug-interaction sheets across wards, while schedulers reserve operating-room slots with surgeon ID, start time, and room number."
+    context_note: "Clinicians look things up in 18 drug-interaction sheets. Schedulers book operating rooms with a surgeon ID, start time, and room number."
     prompt_markdown: >
-      Your team is designing an MCP server for hospital clinical operations. How should you
-      expose the 18 read-only drug-interaction sheets alongside the operating-room booking
-      workflow?
+      Your team is designing an MCP server for a hospital. How should it offer the 18
+      drug-interaction sheets and the operating-room booking?
     choices:
       - choice_id: ch_s1_all_tools
-        label: "Register each drug-interaction sheet as a zero-argument MCP Tool in `tools/list` alongside a `schedule_or_slot` Tool"
+        label: "Publish each drug-interaction sheet as its own MCP Tool, and publish `schedule_or_slot` as an MCP Tool too"
         consequence_markdown: >
-          Adding 18 zero-argument tools for static reference docs crowds `tools/list` on every
+          Adding 18 tools that take no input, just to return fixed documents, crowds `tools/list` on every
           turn, making Claude more likely to pick the wrong tool when scheduling or answering
           clinical questions.
-        tradeoff_note: "Common mistake: wrapping static reference docs as zero-argument tools bloats tool schemas and weakens tool-selection accuracy."
+        tradeoff_note: "Common mistake: wrapping fixed reference documents as tools with no input fills up the tool list and makes Claude more likely to pick the wrong tool."
         risk_level: high
         next_stage_id: stage_2_discovery_and_read
       - choice_id: ch_s1_split_primitives
-        label: "Expose the 18 drug-interaction sheets as read-only MCP Resources and publish `schedule_or_slot` as a typed MCP Tool"
+        label: "Publish the drug-interaction sheets as MCP Resources, and publish `schedule_or_slot` as an MCP Tool"
         consequence_markdown: >
           The host lets clinicians attach read-only drug sheets by URI (for example via `@`
           mentions) with zero side effects, while `schedule_or_slot` stays a model-controlled
@@ -54,12 +53,12 @@ stages:
         risk_level: low
         next_stage_id: stage_2_discovery_and_read
       - choice_id: ch_s1_all_resources
-        label: "Expose both the drug-interaction sheets and room reservations through parameterized `resources/read` URI handlers"
+        label: "Publish the drug-interaction sheets as MCP Resources, and book a room whenever its MCP Resource is opened"
         consequence_markdown: >
-          Booking an operating room inside `resources/read` breaks MCP's read-only contract.
+          Booking a room when a Resource is opened breaks the rule that reading changes nothing.
           Hosts assume reading a Resource is safe to preview or attach automatically, so
           state-changing side effects can fire unexpectedly without tool approval checks.
-        tradeoff_note: "Common mistake: never modify or create external state inside a `resources/read` handler; mutations belong in `tools/call`."
+        tradeoff_note: "Common mistake: never change or create anything when a Resource is read; changes belong in a Tool run with `tools/call`."
         risk_level: high
         next_stage_id: stage_2_discovery_and_read
 
@@ -67,8 +66,8 @@ stages:
     title: "Decision 2: Discovering 25 Lab Specimen Guides"
     context_note: "The server adds 25 read-only lab specimen-handling guides (about four pages of Markdown each). A clinician usually needs just one guide per patient intake."
     prompt_markdown: >
-      When Claude Code connects to this MCP server and calls `resources/list`, what should the
-      server return for those 25 lab specimen-handling guides?
+      How should the server answer `resources/list` and `resources/read` for those 25 lab
+      specimen-handling guides?
     choices:
       - choice_id: ch_s2_inline_bodies
         label: "Return the full Markdown text of the 25 guides inside `resources/list` so clients avoid a second `resources/read` call"
@@ -107,7 +106,7 @@ stages:
       overwhelming discovery or context?
     choices:
       - choice_id: ch_s3_index_and_template
-        label: "Publish a compact category index Resource plus an RFC 6570 URI template in `resources/templates/list` for `resources/read`"
+        label: "Declare a URI template in `resources/templates/list`, plus one index Resource that lists device groups and model IDs"
         consequence_markdown: >
           Technicians browse the small index to confirm valid model IDs, fill in the RFC 6570
           template (`devices://manuals/{model_id}/guide`), and fetch just the needed manual
@@ -116,16 +115,16 @@ stages:
         risk_level: low
         next_stage_id: null
       - choice_id: ch_s3_flat_static_list
-        label: "Publish each manual as a static entry inside `resources/list` so clients browse 6,400 equipment URIs via `resources/read`"
+        label: "Declare a URI template in `resources/templates/list`, plus a separate `resources/list` entry for each of the manuals"
         consequence_markdown: >
-          Returning 6,400 individual static URIs in `resources/list` floods host pickers and
-          discovery payloads, burying the one or two devices a technician actually needs during
+          The template helps, but 6,400 separate entries in `resources/list` still flood the
+          app's resource menu and the discovery reply, burying the one or two devices a technician actually needs during
           a repair.
-        tradeoff_note: "Common mistake: enumerating thousands of static URIs in `resources/list` overwhelms discovery; declare a URI template once a catalog grows large."
+        tradeoff_note: "Common mistake: enumerating thousands of static URIs in `resources/list` overwhelms discovery. Once a catalog is large, let the template and a small index replace those entries."
         risk_level: high
         next_stage_id: null
       - choice_id: ch_s3_search_tools_only
-        label: "Skip Resources and register separate `list_departments`, `list_models`, and `get_manual` Tools in `tools/list` via `tools/call`"
+        label: "Skip Resources and list `list_departments`, `list_models`, and `get_manual` in `tools/list` for Claude to run with `tools/call`"
         consequence_markdown: >
           Forcing agents to chain three exploratory tool calls just to find a model ID and read
           a static manual wastes multiple turns and adds unnecessary tools when read-only URI

@@ -30,11 +30,11 @@ prompt_markdown: >-
   two changes address both problems?
 options:
   - option_id: opt_rfxzhfck
-    label: 'Disable the five dormant servers to trim context clutter, and wrap `telemetry` in a thin server with clear descriptions'
+    label: 'Disable the five dormant servers to trim context clutter, and wrap `telemetry` in a small custom server with clear descriptions'
   - option_id: opt_cg9dm36p
     label: 'Disable the five dormant servers to trim context clutter, and move `telemetry` to the top of `.mcp.json` so it loads first'
   - option_id: opt_9sqkgnnn
-    label: 'Move the five dormant servers into `~/.claude.json` out of the repo, and wrap `telemetry` in a thin server with clear descriptions'
+    label: 'Move the five dormant servers into `~/.claude.json` out of the repo, and wrap `telemetry` in a small custom server with clear descriptions'
   - option_id: opt_mq7trxvb
     label: 'Keep the five dormant servers on for future work, and shorten `mcp__release__check_build` so both tools match in detail'
 server_only:
@@ -43,7 +43,7 @@ server_only:
   per_option_rationales:
     opt_rfxzhfck: "Every enabled server loads its tool definitions into the shared `mcp__<server>__<tool>` list, so disabling dormant servers saves context space and reduces routing noise, while wrapping `telemetry` in a thin custom server gives Claude clear boundary descriptions to pick `fetch`."
     opt_cg9dm36p: "Disabling dormant servers trims context clutter, yet all enabled project and user MCP servers merge into one shared list regardless of JSON key order—reordering `.mcp.json` does not fix `fetch`'s one-word description."
-    opt_9sqkgnnn: "Wrapping `telemetry` in a thin server with clear descriptions fixes `fetch`, yet moving the five dormant servers into `~/.claude.json` still loads them into every session's shared list and keeps the context cluttered."
+    opt_9sqkgnnn: "Wrapping `telemetry` in a small custom server with clear descriptions fixes `fetch`, yet moving the five dormant servers into `~/.claude.json` still loads them into every session's shared list and keeps the context cluttered."
     opt_mq7trxvb: "Keeping dormant servers enabled wastes context space on unused schemas, and weakening clear descriptions on a healthy internal tool degrades selection accuracy overall."
   explanation_summary: >
     Claude Code loads tools from all enabled project and user MCP servers into one shared

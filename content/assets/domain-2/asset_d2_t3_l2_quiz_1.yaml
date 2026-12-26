@@ -23,21 +23,21 @@ prompt_markdown: >-
   entry when opened. Why should you reject this design?
 options:
   - option_id: opt_v69xs3gc
-    label: "MCP Resource URIs cannot include `{flag_key}` placeholders, so parameterized paths need a dedicated Tool in `tools/list`"
+    label: "Resource addresses can't contain a placeholder like `{flag_key}`, so a path that takes a value needs its own Tool in `tools/list`"
   - option_id: opt_jhr75wxh
-    label: "MCP Resources provide read-only context via `resources/read`, so state changes belong in an MCP Tool run via `tools/call`"
+    label: "Reading a Resource through `resources/read` should change nothing, so disabling a flag belongs in a Tool run through `tools/call`"
   - option_id: opt_p9drk3t7
-    label: "MCP `resources/read` handlers return unstructured binary blobs, so JSON rollout audit receipts require calling a `tools/call` Tool"
+    label: "A `resources/read` reply can carry only plain text or binary data, so a JSON audit entry has to come from a Tool run through `tools/call`"
   - option_id: opt_gtn3hj3b
-    label: "State changes inside `resources/read` work once the URI appears in `resources/templates/list` (provided it returns a receipt)"
+    label: "The address is missing from `resources/templates/list`; once it is declared there, `resources/read` can disable the flag and log it"
 server_only:
   correct_option_ids:
     - opt_jhr75wxh
   per_option_rationales:
     opt_v69xs3gc: "MCP Resource templates follow RFC 6570 specifically to support parameterized URIs with placeholders like `{flag_key}`."
-    opt_jhr75wxh: "Resources are read-only, application-controlled context primitives with zero side effects; changing production state belongs in a model-controlled MCP Tool invoked via `tools/call` with explicit schemas and approval controls."
+    opt_jhr75wxh: "Resources are read-only and application-driven, and reading one has no side effects; changing production state belongs in a model-controlled MCP Tool invoked via `tools/call` with explicit schemas and approval controls."
     opt_p9drk3t7: "MCP `resources/read` handlers can return plain text, Markdown, structured JSON, or binary blobs depending on `mimeType`."
-    opt_gtn3hj3b: "MCP Resources must remain read-only whether or not a URI template is listed in `resources/templates/list`; returning a confirmation receipt does not make mutations safe inside a read handler."
+    opt_gtn3hj3b: "MCP Resources must remain read-only whether or not a URI template is listed in `resources/templates/list`. Declaring the address, or writing a log entry, does not make a change safe inside a read."
   explanation_summary: >
     Keep MCP Resources read-only with zero side effects. Actions that modify external state
     belong in model-invoked MCP Tools (`tools/call`) protected by strict JSON Schemas and

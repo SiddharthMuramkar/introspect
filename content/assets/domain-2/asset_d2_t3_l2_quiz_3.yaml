@@ -19,27 +19,26 @@ tutor_notes: >
   URI template via resources/templates/list for a large read-only catalog while keeping a
   state-changing compliance sign-off action as a typed MCP Tool via tools/call.
 prompt_markdown: >-
-  An aerospace maintenance MCP server must support two jobs: (1) browsing 4,200 read-only
-  fastener torque-spec sheets where engineers inspect one or two parts per repair, and (2)
-  recording a signed inspection entry (`record_part_inspection`) in the compliance database.
-  Which combined MCP design handles both cleanly?
+  An aerospace maintenance MCP server must support two jobs: (1) looking up
+  4,200 torque sheets, where an engineer needs one or two per repair, and (2) saving a signed
+  inspection entry (`record_part_inspection`) in the compliance database. Which design fits both?
 options:
   - option_id: opt_v3hd5ws3
-    label: "Pair a compact index Resource with an RFC 6570 URI template in `resources/templates/list` for `resources/read`, and publish `record_part_inspection` as a `tools/call` Tool"
+    label: "Offer the sheets through an index Resource and a URI template, and publish `record_part_inspection` as an MCP Tool run through `tools/call`"
   - option_id: opt_czqq5ff9
-    label: "List the 4,200 torque-spec sheets as static URIs in `resources/list` for direct `resources/read`, and publish `record_part_inspection` as a `tools/call` Tool"
+    label: "Offer the sheets as 4,200 separate entries in `resources/list`, and publish `record_part_inspection` as an MCP Tool run through `tools/call`"
   - option_id: opt_z4sftn7d
-    label: "Register 4,200 dedicated torque-lookup Tools inside `tools/list`, and place `record_part_inspection` in `tools/list` so reads and writes run via `tools/call`"
+    label: "Offer the sheets through an index Resource and a URI template, and publish `record_part_inspection` as a Resource template opened through `resources/read`"
   - option_id: opt_r2nk4mtn
-    label: "Bundle the 4,200 torque-spec sheets into one `resources/list` archive (for `resources/read`), and submit `record_part_inspection` via a parameterized `resources/read` URI"
+    label: "Offer the sheets as 4,200 separate entries in `resources/list`, and publish `record_part_inspection` as a Resource template opened through `resources/read`"
 server_only:
   correct_option_ids:
     - opt_v3hd5ws3
   per_option_rationales:
     opt_v3hd5ws3: "A compact index paired with an RFC 6570 URI template via `resources/templates/list` lets clients fetch one or two torque sheets on demand with `resources/read` without flooding discovery, while `record_part_inspection` stays a model-controlled MCP Tool (`tools/call`) with schema validation and approval gates."
     opt_czqq5ff9: "Keeping `record_part_inspection` as an MCP Tool is sound, but enumerating 4,200 static entries inside `resources/list` floods discovery results and buries the parts an engineer actually needs."
-    opt_z4sftn7d: "Registering 4,200 read-only lookup tools in `tools/list` crowds every turn's prompt and hurts tool-selection accuracy when MCP Resources and URI templates already handle large read-only catalogs."
-    opt_r2nk4mtn: "Combining 4,200 sheets into a single Resource wastes huge context space when one or two parts matter, and recording a compliance sign-off inside `resources/read` breaks MCP's read-only Resource contract."
+    opt_z4sftn7d: "The index and URI template suit the sheets, but saving a signed entry changes the compliance database. Reading a Resource should change nothing, so that job needs an MCP Tool run through `tools/call`."
+    opt_r2nk4mtn: "Both halves miss: 4,200 separate entries flood `resources/list`, and saving a signed entry inside `resources/read` breaks the rule that reading a Resource changes nothing."
   explanation_summary: >
     For large read-only inventories paired with state-changing writes, expose a lightweight
     index Resource alongside an RFC 6570 URI template via `resources/templates/list` for

@@ -25,7 +25,7 @@ options:
   - option_id: opt_3y75mr44
     label: "Call `Read` around lines 200 to 265 of `workers/catalog_sync.py` and re-run `Edit` with extra context lines"
   - option_id: opt_v59dvp6k
-    label: "Run `Bash` with `sed -i` on `workers/catalog_sync.py` to swap the 2-line snippet using a shell pattern"
+    label: "Run `Bash` with `sed -i` (find and replace) on `workers/catalog_sync.py` to swap the 2-line snippet"
   - option_id: opt_k8h4vm2k
     label: "Re-run `Edit` on `workers/catalog_sync.py` with `replace_all: true` so the repeated 2-line snippet passes"
 server_only:

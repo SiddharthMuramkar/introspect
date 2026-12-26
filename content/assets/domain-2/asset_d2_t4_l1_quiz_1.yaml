@@ -23,11 +23,11 @@ options:
   - option_id: opt_tp2nwdfw
     label: "Run `Grep` for `db/**/*_up.sql` to list migration paths, and run `Glob` for `*MAX_RETRY_WINDOW*` across Go files"
   - option_id: opt_8x59cwkk
-    label: "Run `Grep` for `db/**/*_up.sql` to list migration paths, and run `Grep` for `MAX_RETRY_WINDOW` inside tracked Go files"
+    label: "Run `Grep` for `db/**/*_up.sql` to list migration paths, and run `Grep` for `MAX_RETRY_WINDOW` inside Go files"
   - option_id: opt_n7xw25w9
-    label: "Run `Glob` with `db/**/*_up.sql` to match migration paths, and run `Grep` for `MAX_RETRY_WINDOW` inside tracked Go files"
+    label: "Run `Glob` with `db/**/*_up.sql` to match migration paths, and run `Grep` for `MAX_RETRY_WINDOW` inside Go files"
   - option_id: opt_9fttvfpn
-    label: "Run `Glob` with `db/**/*_up.sql` to match migration paths, and run `Glob` for `*MAX_RETRY_WINDOW*` across tracked Go files"
+    label: "Run `Glob` with `db/**/*_up.sql` to match migration paths, and run `Glob` for `*MAX_RETRY_WINDOW*` across Go files"
 server_only:
   correct_option_ids:
     - opt_n7xw25w9

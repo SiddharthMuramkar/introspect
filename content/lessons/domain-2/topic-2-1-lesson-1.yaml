@@ -161,7 +161,7 @@ teaching_beats:
 
         Avoid collapsing unrelated reads and writes into one catch-all tool like `dispatch_hr(task_type, data)` without fixed per-action fields. A catch-all strips away per-action schemas and mixes safe lookups with risky changes, so Claude sends wrong arguments far more often.
       try_it: "Inspect the fleet-maintenance tool definitions below, pick the redesign that fits these three actions best, and click Check answer."
-      opener: "Look at the three fleet tool definitions in the quick check. Which tools do the same job, and which one needs its own schema?"
+      opener: "Compare the three fleet tool definitions in the quick check. If you were Claude, where would you hesitate, and what would you change?"
       starters:
         - "When should two similar lookups stay separate instead of merging?"
         - "Can one read tool use an optional filter instead of two tools?"

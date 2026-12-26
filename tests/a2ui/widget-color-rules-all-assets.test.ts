@@ -448,6 +448,11 @@ describe('Widget color rules & diagnostics across all 212 real YAML assets', () 
                 codes.has('TOOL_SCHEMA_ARRAY_MISSING_ITEMS'),
               `${asset.asset_id}:${tab.id} must also report nested property diagnostics on first run`
             ).toBe(true);
+          } else if (asset.asset_id === 'asset_d2_t1_l1_description_inspector') {
+            // Step 1 of 2.1.1 (#115): the schema is valid on purpose, only the description is weak.
+            // Its own validation_rules fail the starter (see config-validation-rules.test.ts).
+            expect([...codes]).toEqual(['TOOL_SCHEMA_SPARSE_DESCRIPTION']);
+            expect(asset.validation_rules.length).toBeGreaterThan(0);
           } else {
             expect(validation.valid).toBe(false);
             expect(

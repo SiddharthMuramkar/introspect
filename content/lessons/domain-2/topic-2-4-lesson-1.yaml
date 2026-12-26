@@ -53,14 +53,14 @@ teaching_beats:
     learner:
       title: "Use Glob for file names, Grep for file contents"
       explain: |
-        In a large codebase, opening files one by one crowds Claude's working memory (**context window**). Narrow down first with the right search tool:
+        In a large codebase, opening files one by one fills Claude's working memory (its **context window**). Narrow down first with a search tool:
 
-        - **`Glob`** matches file paths and names, like `docs/**/*.md` (including gitignored files by default).
-        - **`Grep`** searches inside file contents for patterns like function names, imports, or error text—such as `parseWebhookHeader`—while skipping `.gitignore` entries.
+        - **`Glob`** matches file paths and names. In `docs/**/*.md`, `**` means any folder depth and `*` means any name. It includes files listed in `.gitignore` (files Git leaves out, such as build output).
+        - **`Grep`** searches inside files for text such as a function name (`parseWebhookHeader`), an import, or an error message. It skips `.gitignore` files.
 
-        (`Glob` and `Grep` are on by default on Windows and enabled on macOS, Linux, and WSL via `--tools`, `--allowedTools`, subagent tool lists that name them and omit `Bash`, Code Mode, or when `Bash` is disabled.)
-      try_it: "In Decision 1 of the walkthrough below, pick the first tool call to locate the target function in the billing package, then compare all three outcomes."
-      opener: "In Decision 1, you know a function's name but not which file defines or calls it. Which search tool matches what you know—and what changes if you only know a filename pattern?"
+        Windows has both on by default. On macOS, Linux, and WSL (Linux inside Windows), Claude searches with `find` and `grep` through **`Bash`**, its shell command tool, unless you turn `Glob` and `Grep` on, for example with `--tools`.
+      try_it: "In Decision 1 below, pick the first tool call for finding the function in the billing package, click Choose, and compare all three outcomes. Then stop and go to Step 2 before you answer Decision 2."
+      opener: "In Decision 1, you know a function's name but not its file. Which kind of search fits what you know, and what would change if you only knew part of a file name?"
       starters:
         - "What output modes does Grep support?"
         - "Can Glob filter results by directory depth or extension?"
@@ -83,17 +83,17 @@ teaching_beats:
     learner:
       title: "Read small line ranges, not whole giant files"
       explain: |
-        Once `Grep` points to a file and line—say line 312 of a long service file—pull only the slice you need instead of loading the entire file.
+        Once `Grep` points to a file and line, say line 312 of a long service file, load only the part you need.
 
-        Call **`Read`** with `offset` (starting line) and `limit` (line count) to inspect just lines 300 to 350. `Read` works on individual files (not directories) and returns line numbers, keeping working memory focused and staying within read-size limits.
+        Call **`Read`** with `offset` (the first line) and `limit` (how many lines) to see just lines 300 to 350. `Read` opens one file at a time, not a folder, and returns line numbers. Small slices keep working memory focused and stay within its size limit.
 
-        When tracing usage across a wrapper module, read the wrapper first to list every exported or re-exported name, then `Grep` for each exported name across the codebase before inspecting matched call sites.
-      try_it: "In Decision 2 of the walkthrough below, choose how to inspect line 184 of proration.ts and follow its helper, then review all three outcomes."
-      opener: "In Decision 2, Grep gave you line 184 inside a 1,400-line file plus a helper name on line 212. How would you narrow what Claude reads first?"
+        Some code reaches its callers through a **wrapper module**: a file that passes on (re-exports) code from other files, sometimes under a new name. Searching for the original name misses those callers. So read the wrapper first, list every name it exports, and `Grep` for each one.
+      try_it: "In Decision 2 below, choose how to inspect line 184 of proration.ts and follow its helper, click Choose, and compare all three outcomes. Leave Decision 3 for Step 4. (If you already finished, review Decision 2 in the timeline or click Start over.)"
+      opener: "In Decision 2, `Grep` gave you line 184 of a 1,400-line file, plus a helper name on line 212. What should Claude read first, and what can it leave out?"
       starters:
         - "What happens if a file exceeds Read's size limit?"
-        - "How wide a line window should I pick around a Grep match?"
-        - "Why would a wrapper module hide callers from a single Grep?"
+        - "How many lines should I read around a Grep match?"
+        - "What if a wrapper re-exports everything with a star?"
 
   - beat_id: beat_3_edit_vs_write
     title: "Targeted `Edit` Replacements vs Full-File `Write` and Recovery"
@@ -112,17 +112,17 @@ teaching_beats:
     learner:
       title: "Use Edit for small fixes; add context if it repeats"
       explain: |
-        For targeted changes in an existing file, use **`Edit`**. It replaces an exact `old_string` with `new_string` while leaving untouched code alone. `old_string` must match exact spacing and appear **once**, unless you intentionally pass `replace_all: true` to update every match.
+        For a small change in an existing file, use **`Edit`**. It replaces an exact `old_string` with a `new_string` and leaves the rest alone. `old_string` must match the spacing exactly and appear **once**, unless you pass `replace_all: true` to change every match on purpose.
 
-        Reserve **`Write`** for brand-new files or deliberate full-file rewrites, because `Write` overwrites the entire file.
+        Use **`Write`** for new files or deliberate full rewrites, because it overwrites the entire file.
 
-        If `Edit` rejects a short snippet that appears more than once, inspect surrounding lines with `Read` and expand `old_string` so it matches uniquely. When a heavily duplicated file still blocks a unique anchor, fall back to a full-file `Read` followed by `Write`.
-      try_it: "In the quick check below, decide how to recover when Edit rejects a repeated snippet inside one function, then inspect why each alternative fails."
-      opener: "Before you pick in the quick check, what does Edit check before modifying a file—and why does a short snippet sometimes fail?"
+        If `Edit` rejects a snippet because it appears more than once, look at the nearby lines with `Read`. Add enough of them to `old_string` to make it unique. That unique text is called an **anchor**. If a file repeats itself so much that no unique anchor exists, `Read` the full file and then `Write` it.
+      try_it: "In the quick check below, decide how to recover when `Edit` rejects a snippet that repeats elsewhere in the same file. Click Check answer, then read why each alternative fails."
+      opener: "Before you pick an answer in the quick check: what must stay unchanged in this file, and which options would put it at risk?"
       starters:
         - "Does Edit require calling Read on the file first?"
         - "What counts as a whitespace mismatch in old_string?"
-        - "When is a heavily duplicated file safer to rewrite with Read plus Write?"
+        - "When would I use replace_all on purpose?"
 
   - beat_id: beat_4_scoped_bash
     title: "Reserving `Bash` for Execution, Tests, and Git Operations"
@@ -140,14 +140,14 @@ teaching_beats:
     learner:
       title: "Save Bash for running tests, builds, and git"
       explain: |
-        Dedicated file tools (`Glob`, `Grep`, `Read`, `Edit`, `Write`) return structured outputs, enforce exact-match safety on edits, and support path-based permission rules without granting broad shell access: `Read(...)` covers `Read`, `Grep`, `Glob`, and `LSP` (code intelligence); `Edit(...)` covers `Edit`, `Write`, and `NotebookEdit`.
+        Dedicated file tools (`Glob`, `Grep`, `Read`, `Edit`, `Write`) return structured results. You can limit them by path without giving broad shell access: `Read(src/**)` covers `Read`, `Grep`, `Glob`, and `LSP` (code intelligence). `Edit(src/**)` covers `Edit`, `Write`, and `NotebookEdit` (for Jupyter notebooks). Their results still fill working memory, so keep searches and reads small.
 
-        Because file-tool results still enter Claude's working memory, scoped searches and sliced reads remain important.
+        Keep **`Bash`** for running things: targeted tests, typechecks, linters, builds, and `git`. Shell commands can also handle files: `find` and `grep` search, `cat` prints a whole file, and `sed -i` replaces text in a file.
 
-        Reserve **`Bash`** (Claude's shell command tool) for execution work that file tools cannot perform: running targeted tests, typechecks, linters, builds, and `git` commands.
-      try_it: "In Decision 3 of the walkthrough below, pick how to patch lines 203–205 of proration.ts and verify the fix, then compare all three outcomes."
-      opener: "In Decision 3, you need to change three lines in a 1,400-line file and confirm the regression test passes. How should you split the work across tools?"
+        Past roughly 30,000 characters, `Bash` output is saved to a file and Claude sees a preview of up to 2,000 characters.
+      try_it: "In Decision 3 below, choose how to change lines 203 to 205 of proration.ts and test the fix, click Choose, and compare all three outcomes. (If you already finished, review Decision 3 in the timeline or click Start over.)"
+      opener: "In Decision 3, you need to change three lines in a 1,400-line file and confirm the test passes. How would you split that work across tools?"
       starters:
-        - "What happens when a Bash command prints a huge output?"
+        - "Can I raise the limit on Bash output?"
         - "How can I restrict Bash to only safe test or git commands?"
-        - "What does NotebookEdit handle that Edit does not?"
+        - "What can the LSP tool find that Grep can't?"
