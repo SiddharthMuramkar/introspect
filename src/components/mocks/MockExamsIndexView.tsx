@@ -9,6 +9,7 @@ import {
   getExamDomainPlainLine,
 } from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
+import { formatRemainingTime } from '@/lib/mocks/format-remaining';
 import type { MockExamIndexDTO } from '@/lib/mocks/types';
 
 export interface MockExamsIndexViewProps {
@@ -26,20 +27,6 @@ function getAccuracyBarClass(pct: number): string {
   if (pct >= 80) return 'bg-ok';
   if (pct >= 65) return 'bg-accent';
   return 'bg-bad';
-}
-
-function formatRemainingTime(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  if (safe === 0) return 'Time up';
-  const hours = Math.floor(safe / 3600);
-  const minutes = Math.floor((safe % 3600) / 60);
-  if (hours > 0) {
-    return `${hours}h ${String(minutes).padStart(2, '0')}m left`;
-  }
-  if (minutes > 0) {
-    return `${minutes}m left`;
-  }
-  return '< 1m left';
 }
 
 export function MockExamsIndexView({ data, learnerEmail }: MockExamsIndexViewProps) {

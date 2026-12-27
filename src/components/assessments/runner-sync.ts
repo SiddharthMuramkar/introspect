@@ -217,6 +217,139 @@ export function resolveBaseResponseForMutation(
   return localResp;
 }
 
+/**
+ * Hydrates learner+attempt device-cached responses (BOTH confirmed and unconfirmed)
+ * over potentially stale RSC `initialAttempt` props so Back/Forward/Resume NEVER
+ * flashes "0/60 answered". Only unconfirmed entries are returned as pending flush.
+ */
+export function hydrateResponsesFromDeviceBuffer(
+  prev: LocalResponseMap,
+  items: readonly AttemptItemDTO[],
+  buffer: AttemptOfflineBuffer
+): {
+  next: LocalResponseMap;
+  unconfirmedPositions: number[];
+  changed: boolean;
+} {
+  let changed = false;
+  const next: LocalResponseMap = { ...prev };
+  const unconfirmedPositions: number[] = [];
+
+  for (const item of items) {
+    const buffered = buffer[String(item.itemPosition)];
+    if (
+      !buffered ||
+      typeof buffered.sequenceRev !== 'number' ||
+      !Number.isFinite(buffered.sequenceRev)
+    ) {
+      continue;
+    }
+
+    const current = prev[item.itemPosition] ?? item.response;
+    const currentRev = current?.sequenceRev ?? 0;
+
+    if (
+      buffered.sequenceRev > currentRev ||
+      (buffered.sequenceRev === currentRev &&
+        buffered.confirmed &&
+        (buffered.selectedOptionId !== current?.selectedOptionId ||
+          buffered.flagged !== current?.flagged))
+    ) {
+      next[item.itemPosition] = {
+        selectedOptionId: buffered.selectedOptionId,
+        flagged: buffered.flagged,
+        sequenceRev: buffered.sequenceRev,
+        updatedAt: buffered.updatedAt,
+      };
+      changed = true;
+      if (!buffered.confirmed) {
+        unconfirmedPositions.push(item.itemPosition);
+      }
+    } else if (!buffered.confirmed && buffered.sequenceRev > item.response.sequenceRev) {
+      unconfirmedPositions.push(item.itemPosition);
+    }
+  }
+
+  unconfirmedPositions.sort((a, b) => a - b);
+  return { next, unconfirmedPositions, changed };
+}
+
+/**
+ * Picks the item position that was answered or flagged most recently for
+ * cross-computer Resume when no local device position exists.
+ */
+export function resolveLastTouchedItemPosition(items: readonly AttemptItemDTO[]): number {
+  let bestPos = 0;
+  let bestMs = -Infinity;
+
+  for (const item of items) {
+    const { selectedOptionId, flagged, updatedAt } = item.response;
+    if (!selectedOptionId && !flagged) continue;
+    const parsedMs = updatedAt ? Date.parse(updatedAt) : NaN;
+    const effectiveMs = Number.isFinite(parsedMs) ? parsedMs : 0;
+    if (effectiveMs >= bestMs) {
+      bestMs = effectiveMs;
+      bestPos = item.itemPosition;
+    }
+  }
+
+  return bestPos;
+}
+
+export const REVIEW_HASH = '#review' as const;
+
+export function isReviewHistoryActive(): boolean {
+  if (typeof window === 'undefined') return false;
+  const state = window.history?.state as
+    | { introspectView?: unknown }
+    | null
+    | undefined;
+  if (state?.introspectView === 'review') return true;
+  return window.location?.hash === REVIEW_HASH;
+}
+
+export function hasPushedQuestionEntryBeforeReview(attemptId: string): boolean {
+  if (typeof window === 'undefined') return false;
+  const state = window.history?.state as
+    | { introspectView?: unknown; attemptId?: unknown; hasQuestionEntryBefore?: unknown }
+    | null
+    | undefined;
+  return (
+    state?.introspectView === 'review' &&
+    state?.attemptId === attemptId &&
+    state?.hasQuestionEntryBefore === true
+  );
+}
+
+export function pushReviewHistoryEntry(attemptId: string): void {
+  if (typeof window === 'undefined' || typeof window.history?.pushState !== 'function') return;
+  if (isReviewHistoryActive()) return;
+  const baseUrl = `${window.location.pathname}${window.location.search}`;
+  window.history.pushState(
+    {
+      introspectView: 'review',
+      attemptId,
+      hasQuestionEntryBefore: true,
+    },
+    '',
+    `${baseUrl}${REVIEW_HASH}`
+  );
+}
+
+export function clearReviewHashIfDirect(attemptId: string): void {
+  if (typeof window === 'undefined' || typeof window.history?.replaceState !== 'function') return;
+  if (window.location?.hash !== REVIEW_HASH && !isReviewHistoryActive()) return;
+  const baseUrl = `${window.location.pathname}${window.location.search}`;
+  window.history.replaceState(
+    {
+      introspectView: 'question',
+      attemptId,
+    },
+    '',
+    baseUrl
+  );
+}
+
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 

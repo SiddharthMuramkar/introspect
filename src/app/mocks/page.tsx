@@ -1,5 +1,7 @@
+import crypto from 'node:crypto';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { RefreshOnBackNavigation } from '@/components/chrome/RefreshOnBackNavigation';
 import { MockExamsIndexView } from '@/components/mocks/MockExamsIndexView';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { getDbPool } from '@/lib/db/pool';
@@ -17,5 +19,11 @@ export default async function MockExamsIndexPage() {
   const pool = await getDbPool();
   const data = await getMockExamsIndexForLearner(pool, learner.learnerId);
 
-  return <MockExamsIndexView data={data} learnerEmail={learner.email} />;
+  const renderId = crypto.randomUUID();
+  return (
+    <>
+      <RefreshOnBackNavigation renderId={renderId} />
+      <MockExamsIndexView data={data} learnerEmail={learner.email} />
+    </>
+  );
 }
