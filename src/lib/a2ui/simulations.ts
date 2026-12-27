@@ -538,12 +538,13 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             event: 'ask_again_without_running',
             label: 'Ask Claude again without running the partial call',
             kind: 'branch',
-            description: 'Skip executing the incomplete tool request and prompt Claude to send a shorter call.',
+            description:
+              'Discard the partial tool_use block instead of appending it, and ask Claude to send a shorter call.',
             toState: 'awaiting_model',
             outcome: 'retry',
-            summary: 'Skipped the partial tool request and asked Claude again cleanly.',
+            summary: 'Discarded the partial tool_use block and asked Claude again cleanly.',
             detail:
-              'Keeping the incomplete tool_use request out of your tool handler protects downstream systems; asking again recovers on the next turn without running truncated arguments.',
+              'Discarding the incomplete assistant turn (instead of keeping an unmatched tool_use block in history) avoids a Messages API error and protects downstream tools; asking again lets Claude send a shorter, complete call.',
             passed: true,
             variablePatch: { truncatedToolCall: false },
             variableIncrement: { iterations: 1 },
@@ -864,6 +865,11 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
         isTerminal: true,
         transitions: [],
       },
+      escalated_with_unnormalized_data: {
+        label: 'Denied & escalated (PostToolUse normalization skipped)',
+        isTerminal: true,
+        transitions: [],
+      },
     },
   },
 
@@ -1125,7 +1131,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             description: 'Add 11,500 more tokens of raw tool logs to the active conversation prompt.',
             toState: 'threshold_exceeded',
             outcome: 'over_budget',
-            summary: 'Projected input reached 34,400 tokens (> 32,768 ceiling).',
+            summary: 'Input reached 34,400 tokens (> 32,768 ceiling).',
             detail:
               'Verbose raw tool outputs pushed the prompt past its 32,768 ceiling and increased lost-in-the-middle risk unless compacted earlier.',
             passed: true,
@@ -1605,7 +1611,7 @@ export const SIMULATION_ARCHETYPE_TABLES: Record<SimulationArchetype, Declarativ
             passed: false,
             variablePatch: {
               schemaValid: true,
-              semanticValid: true,
+              semanticValid: false,
               fallbackEmitted: false,
               sourceContradiction: true,
             },
@@ -1830,7 +1836,10 @@ export function reconcileSavedSimulationMachine(
         entry.toState === 'repeated_tool_error') ||
       (archetype === 'agentic_loop' &&
         entry.toState === 'max_iterations_reached' &&
-        (tr.toState === 'awaiting_model' || tr.toState === 'tool_use_requested'));
+        (tr.toState === 'awaiting_model' || tr.toState === 'tool_use_requested')) ||
+      (archetype === 'hook_lifecycle' &&
+        entry.event === 'emit_structured_handoff' &&
+        entry.toState === 'escalated_with_unnormalized_data');
     if (!validTarget) return makeFresh();
   }
 
@@ -2157,6 +2166,20 @@ export function executeDeclarativeSimulationStep(params: {
     }
   }
 
+  if (
+    archetype === 'hook_lifecycle' &&
+    chosenTransition.event === 'emit_structured_handoff' &&
+    nextVariables.orderNormalized === false
+  ) {
+    resolvedToState = 'escalated_with_unnormalized_data';
+    resolvedOutcome = 'escalate';
+    resolvedSummary =
+      'Refund denied and handed off to a person, but PostToolUse normalization was skipped earlier.';
+    resolvedDetail =
+      'PreToolUse blocked the over-cap refund and all four handoff fields were attached, but raw Unix timestamps and numeric status codes leaked to Claude earlier because PostToolUse normalization was bypassed.';
+    resolvedPassed = false;
+  }
+
   const nextSpec = table.states[resolvedToState];
   if (!nextSpec) {
     throw new Error(
@@ -2183,7 +2206,10 @@ export function executeDeclarativeSimulationStep(params: {
         chosenTransition.event === 'inject_waived_fee')
     ) {
       nextVariables.computedLineSumUsd = totals.computed;
-    } else if (totals && nextVariables.semanticValid === true) {
+    } else if (
+      totals &&
+      (nextVariables.semanticValid === true || resolvedToState === 'waived_fee_saved')
+    ) {
       nextVariables.computedLineSumUsd = totals.declared;
     }
   }

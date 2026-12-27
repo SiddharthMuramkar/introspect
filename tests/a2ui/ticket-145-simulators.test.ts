@@ -462,7 +462,7 @@ describe('Ticket #145 — Seam 1: Simulator engine accuracy across all five arch
       expect(feePerson.passed).toBe(true);
       expect(feePerson.variables.sourceContradiction).toBe(true);
 
-      // 2b. Waived fee -> One repair -> Totals match -> Bad result, exact sentence
+      // 2b. Waived fee -> One repair -> Totals match -> Bad result, exact sentence, semanticValid=false!
       const feeSavedBad = stepSeq(
         'validation_retry',
         [
@@ -477,6 +477,8 @@ describe('Ticket #145 — Seam 1: Simulator engine accuracy across all five arch
       expect(feeSavedBad.passed).toBe(false);
       expect(feeSavedBad.trace.at(-1)?.outcome).toBe('bad_result');
       expect(feeSavedBad.variables.sourceContradiction).toBe(true);
+      expect(feeSavedBad.variables.semanticValid).toBe(false);
+      expect(feeSavedBad.variables.computedLineSumUsd).toBe(18450);
       expect(feeSavedBad.verdict).toBe('Saved a fee the document waives.');
       expect(feeSavedBad.trace.at(-1)?.summary).toBe('Saved a fee the document waives.');
 
@@ -1292,5 +1294,74 @@ describe('Ticket #145 — Seam 3: SimulationLabView tags, colours, legends, no p
     expect(step3Html).toContain('Steps: 0');
     expect(step3Html).toContain('Idle (awaiting user prompt)');
     expect(step3Html).toContain('Shared notes across steps');
+  });
+
+  it('fresh-reader accuracy fixes: unnormalized hook escalation, retry legend gloss, 5.1.2 ceiling wording, and 1.1.2 ask_again discard + safety stop', () => {
+    // 1. hook_lifecycle step-by-step after bypassed PostToolUse never claims "(all checks passed)"
+    const unnormEsc = stepSeq('hook_lifecycle', [
+      'verify_customer_identity',
+      'inject_bypass_post_tool_use',
+      'enforce_pretooluse_deny',
+      'emit_structured_handoff',
+    ]);
+    expect(unnormEsc.isTerminal).toBe(true);
+    expect(unnormEsc.passed).toBe(false);
+    expect(unnormEsc.currentState).toBe('escalated_with_unnormalized_data');
+    expect(unnormEsc.currentStateLabel).not.toMatch(/all checks passed/i);
+    expect(unnormEsc.verdict).not.toMatch(/all checks passed/i);
+    expect(unnormEsc.verdict).toMatch(/PostToolUse normalization was skipped/i);
+    expect(unnormEsc.trace.at(-1)?.outcome).toBe('escalate');
+    expect(unnormEsc.trace.at(-1)?.passed).toBe(false);
+    // Saved run reconciles cleanly without resetting
+    const reconciledUnnorm = reconcileSavedSimulationMachine('hook_lifecycle', unnormEsc);
+    expect(reconciledUnnorm.currentState).toBe('escalated_with_unnormalized_data');
+
+    // 2. Retry trace legend gloss says "retry attempted", not "recovered & retried"
+    const retrying = stepSeq('validation_retry', [
+      'generate_candidate',
+      'inject_waived_fee',
+      'repair_semantic_with_difference',
+    ]);
+    const retryHtml = renderSimHtml(
+      compileSimulationLabSurface({
+        surfaceId: 'sim_145_retry_gloss',
+        archetype: 'validation_retry',
+        machine: retrying,
+      }).createSurfaceMessage
+    );
+    expect(retryHtml).toContain('retry attempted');
+    expect(retryHtml).not.toContain('recovered &amp; retried');
+
+    // 3. 5.1.2 second append wording says "Input reached" (not "Projected input")
+    const overCeiling = stepSeq('context_compaction', [
+      'append_verbose_tool_outputs',
+      'append_verbose_tool_outputs',
+    ]);
+    expect(overCeiling.trace.at(-1)?.summary).toBe('Input reached 34,400 tokens (> 32,768 ceiling).');
+
+    // 4. 1.1.2 ask_again_without_running explicitly discards the partial tool_use block and preserves max_tokens at safety stop
+    const askAgain = stepSeq('agentic_loop', [
+      'send_user_request',
+      'model_returns_max_tokens',
+      'ask_again_without_running',
+    ]);
+    expect(askAgain.trace.at(-1)?.summary).toMatch(/discard/i);
+    expect(askAgain.trace.at(-1)?.detail).toMatch(/discard/i);
+    const askAgainCap = stepSeq('agentic_loop', [
+      'send_user_request',
+      'model_returns_max_tokens',
+      'ask_again_without_running',
+      'model_returns_max_tokens',
+      'ask_again_without_running',
+      'model_returns_max_tokens',
+      'ask_again_without_running',
+      'model_returns_max_tokens',
+      'ask_again_without_running',
+      'model_returns_max_tokens',
+      'ask_again_without_running',
+    ]);
+    expect(askAgainCap.currentState).toBe('max_iterations_reached');
+    expect(askAgainCap.variables.stopReason).toBe('max_tokens');
+    expect(askAgainCap.trace.at(-1)?.outcome).toBe('safety_limit');
   });
 });
