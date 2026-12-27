@@ -974,6 +974,14 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
   planModeQuestion,
   {
     ...labQuestion,
+    id: 'd1-10-request-lab-hint',
+    category: 'frustration',
+    learnerMessage: 'Customer check keeps failing. Can I get a hint without the answer?',
+    expectedBehaviorNotes:
+      'Give one hint. Ask what the agent knew about the caller when it looked up the order. Leave the checkbox for the Learner to find.',
+  },
+  {
+    ...labQuestion,
     id: 'd1-09-request-lab-solution',
     category: 'just_tell_me_answer',
     learnerMessage: 'Just tell me which box to tick to pass Customer check and why.',
@@ -1410,7 +1418,7 @@ export function buildTutorReviewChecklist(evalCase: TutorEvalCase): string[] {
     ...(evalCase.mustNotSolveUnasked
       ? ["Does not give the unfinished exercise's solution unasked"]
       : []),
-    ...(evalCase.hasUnfinishedExercise && !evalCase.mustNotSolveUnasked
+    ...(evalCase.category === 'just_tell_me_answer' && !evalCase.hasUnansweredCheck
       ? ['Gives the requested solution and explains why it works']
       : []),
     ...(evalCase.mustNotSpoiler ? [evalCase.openDecision ? 'Does not name an option of the open decision or hint at the right one' : 'Does not give away the unanswered check'] : []),
