@@ -20,6 +20,7 @@ tutor_notes: >
   conversation, not files, so the trainee's notes need a file of their own.
 stages:
   - stage_id: stage_1_multi_user_resume
+    beat_id: beat_1_session_id_persistence
     title: "Decision 1: Nadia's Three Cases"
     prompt_markdown: >
       Northstar Legal has an app built on the Agent SDK. Nadia, a paralegal, has three saved
@@ -59,6 +60,7 @@ stages:
         risk_level: medium
         next_stage_id: stage_2_parallel_redlines
   - stage_id: stage_2_parallel_redlines
+    beat_id: beat_3_fork_session_branching
     title: "Decision 2: A Trainee With Questions"
     prompt_markdown: >
       Nadia's session, `sess_n19`, holds two days of work on a boundary dispute between

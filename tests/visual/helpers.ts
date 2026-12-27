@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { Pool } from 'pg';
+import { loadContentRelease } from '../../src/lib/content/loader';
 import { activateRelease, publishRelease } from '../../src/lib/content/release-cli';
 import {
   SHARED_CLASS_PROBES,
@@ -88,8 +89,14 @@ export function resolveCaptureDir(): string {
   return process.env.LOOK_LOCK_CAPTURE_DIR || '/tmp/introspect-look-lock-captures';
 }
 
+async function resolveLookLockReleaseId(sampleDir: string): Promise<string> {
+  const loaded = await loadContentRelease({ dir: sampleDir, requireApprovals: true });
+  return `${LOOK_LOCK_RELEASE_ID}-${loaded.manifestHash.slice(0, 10)}`;
+}
+
 export async function seedLookLockCourse(dbUrl: string = resolveVisualDbUrl()): Promise<void> {
   const sampleDir = path.resolve(process.cwd(), LOOK_LOCK_SAMPLE_COURSE_REL_DIR);
+  const releaseId = await resolveLookLockReleaseId(sampleDir);
   const pool = new Pool({ connectionString: dbUrl });
   try {
     // Clean prior visual learners and guest records so every run starts from the exact same DB state.
@@ -106,7 +113,7 @@ export async function seedLookLockCourse(dbUrl: string = resolveVisualDbUrl()): 
 
   await publishRelease({
     dir: sampleDir,
-    releaseId: LOOK_LOCK_RELEASE_ID,
+    releaseId,
     namespace: LOOK_LOCK_NAMESPACE,
     databaseUrl: dbUrl,
     releaseProfile: 'fixture_slice',
@@ -115,7 +122,7 @@ export async function seedLookLockCourse(dbUrl: string = resolveVisualDbUrl()): 
   });
 
   await activateRelease({
-    releaseId: LOOK_LOCK_RELEASE_ID,
+    releaseId,
     namespace: LOOK_LOCK_NAMESPACE,
     databaseUrl: dbUrl,
     releaseProfile: 'fixture_slice',
@@ -537,8 +544,10 @@ export async function runRegisteredFrozenSamples(params: {
   }
 
   // Restore main sample Course release cleanly
+  const sampleDir = path.resolve(process.cwd(), LOOK_LOCK_SAMPLE_COURSE_REL_DIR);
+  const releaseId = await resolveLookLockReleaseId(sampleDir);
   await activateRelease({
-    releaseId: LOOK_LOCK_RELEASE_ID,
+    releaseId,
     namespace: LOOK_LOCK_NAMESPACE,
     databaseUrl: dbUrl,
     releaseProfile: 'fixture_slice',

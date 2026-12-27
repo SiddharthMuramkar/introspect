@@ -56,6 +56,10 @@ export interface WidgetCallbacksValue {
   hideHeader?: boolean;
   /** When true, ConceptCheck renders as a scored end-of-lesson quiz item rather than an ungraded practice check. */
   isLessonQuiz?: boolean;
+  /** Active Teaching beat ID when rendered inside a Lesson Step (undefined in Debrief or standalone widgets). */
+  currentBeatId?: string | null;
+  /** Ordered Teaching beat IDs for the current Lesson, used to resolve Step-owned walkthrough decisions. */
+  beatOrder?: readonly string[];
 }
 
 const noopCallbacks: WidgetCallbacksValue = {

@@ -570,6 +570,7 @@ export const ScenarioWalkthroughAssetSchema = z
         z
           .object({
             stage_id: z.string().trim().min(1),
+            beat_id: z.string().trim().min(1).optional(),
             title: z.string().trim().min(1).optional(),
             prompt_markdown: z.string().trim().min(1),
             context_note: z.string().trim().min(1).optional(),

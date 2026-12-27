@@ -23,6 +23,7 @@ tutor_notes: >
   clearly fake IDs.
 stages:
   - stage_id: stage_1_example_selection
+    beat_id: beat_1_boundary_examples
     title: "Decision 1: Examples for Last Year's Problem"
     prompt_markdown: >
       Tidewater Toy Library lends out toys. Claude reads the note on each returned toy
@@ -66,6 +67,7 @@ stages:
         next_stage_id: stage_2_xml_isolation
 
   - stage_id: stage_2_xml_isolation
+    beat_id: beat_3_xml_example_structure
     title: "Decision 2: Five Labels for One Toy"
     prompt_markdown: >
       The four examples and the live note are all plain paragraphs, one after the

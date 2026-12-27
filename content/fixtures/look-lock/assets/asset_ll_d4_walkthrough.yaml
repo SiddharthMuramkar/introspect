@@ -12,6 +12,7 @@ source_refs:
 tutor_notes: Guide the learner through both decisions in Meadowbrook Press.
 stages:
   - stage_id: stage_1_criteria
+    beat_id: beat_1_review_choices
     title: "Decision 1: Defining Review Criteria"
     prompt_markdown: Meadowbrook Press checks 120 print-shop invoices every Friday for paper-weight
       mismatches and duplicate lot numbers. The current prompt simply says "Be careful and flag
@@ -45,6 +46,7 @@ stages:
         risk_level: medium
         next_stage_id: stage_2_output_shape
   - stage_id: stage_2_output_shape
+    beat_id: beat_2_output_shape
     title: "Decision 2: Formatting the Bookkeeper Report"
     prompt_markdown: The bookkeeper imports flagged invoices into a spreadsheet each afternoon. Right
       now Claude writes free-form paragraphs that vary in length and occasionally omit the invoice

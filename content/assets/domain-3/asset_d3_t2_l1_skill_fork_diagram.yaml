@@ -20,6 +20,7 @@ tutor_notes: >
   sees, so its instructions must stand on their own).
 stages:
   - stage_id: stage_1_package_workflow
+    beat_id: beat_1_commands_vs_skills
     title: "Decision 1: Where the Port Pages Go"
     prompt_markdown: >
       Harborline Freight has a short skill, `/port-check`, that compares its berth-booking code
@@ -59,6 +60,7 @@ stages:
         next_stage_id: stage_2_isolate_noisy_scan
 
   - stage_id: stage_2_isolate_noisy_scan
+    beat_id: beat_3_context_fork_isolation
     title: "Decision 2: The Report on the Wrong Code"
     prompt_markdown: >
       `/port-check` has `context: fork` in its header, because it reads about 60 booking files.

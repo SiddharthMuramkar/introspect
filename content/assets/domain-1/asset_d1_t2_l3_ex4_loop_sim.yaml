@@ -29,6 +29,7 @@ tutor_notes: >
   started in one turn because none of them needs another's result.
 stages:
   - stage_id: stage_2_pjm_error_recovery
+    beat_id: beat_2_parallel_dispatch_loop
     title: "Decision 1: What to Do About PJM"
     prompt_markdown: >
       Reports for ERCOT and CAISO are in, with sources. So are `benchmark_analyst`'s
@@ -67,6 +68,7 @@ stages:
         risk_level: low
         next_stage_id: stage_3_end_turn_synthesis
   - stage_id: stage_3_end_turn_synthesis
+    beat_id: beat_4_synthesis_verification
     title: "Decision 2: The Filing From 2025"
     prompt_markdown: >
       PJM gets one last retry, and this time the docket server answers. It has last year's
@@ -105,6 +107,7 @@ stages:
         risk_level: high
         next_stage_id: stage_4_conflicting_sources
   - stage_id: stage_4_conflicting_sources
+    beat_id: beat_4_synthesis_verification
     title: "Decision 3: Two Numbers for CAISO"
     prompt_markdown: >
       `coverage_verifier` finds two figures for the same CAISO battery rebate in 2026. A

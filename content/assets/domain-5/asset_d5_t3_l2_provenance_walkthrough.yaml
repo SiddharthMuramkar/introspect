@@ -24,6 +24,7 @@ tutor_notes: >
   checks are technical findings and suit a list; the story of a leak suits prose.
 stages:
   - stage_id: stage_subagent_handoff
+    beat_id: beat_1_claim_level_attribution
     title: "Decision 1: A Pressure Limit in Doubt"
     prompt_markdown: >
       A safety-audit assistant reads twelve industrial refrigerant bulletins covering
@@ -61,6 +62,7 @@ stages:
         next_stage_id: stage_temporal_supersession
 
   - stage_id: stage_temporal_supersession
+    beat_id: beat_2_temporal_metadata
     title: "Decision 2: Two Dated Advisories"
     prompt_markdown: >
       The site has two official advisories on chemical storage. Advisory A (published
@@ -97,6 +99,7 @@ stages:
         next_stage_id: stage_compaction_and_citation_pipeline
 
   - stage_id: stage_compaction_and_citation_pipeline
+    beat_id: beat_4_provenance_across_subagents
     title: "Decision 3: A Long Thread With Citations"
     prompt_markdown: >
       After ten research turns compiling the facility audit dossier, the coordinator's thread

@@ -40,3 +40,21 @@ teaching_beats:
         - How many examples should a rubric include?
         - Why make optional schema fields nullable?
         - When does extra reference text hurt accuracy?
+  - beat_id: beat_2_output_shape
+    title: Format the bookkeeper report
+    target_concept: Typed schemas with nullable optional fields prevent broken imports and filler text.
+    exam_traps:
+      - Parsing free-form prose with a fragile regular expression
+    check_goal: Learner completes Decision 2 in the Meadowbrook Press walkthrough.
+    asset_ids:
+      - asset_ll_d4_walkthrough
+    learner:
+      title: Structure the bookkeeper report cleanly
+      explain: Once invoice mismatches are caught reliably, the bookkeeper needs consistent columns
+        for afternoon spreadsheet imports without invented notes.
+      try_it: Complete Decision 2 below to pick a consistent report format.
+      opener: Now look at Decision 2. Why does a nullable field prevent the model from inventing filler text?
+      starters:
+        - Why make optional schema fields nullable?
+        - When does regex parsing break down on prose?
+        - What fields should every flagged row include?

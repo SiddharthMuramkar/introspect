@@ -6,12 +6,14 @@ import {
 } from '@/lib/look-lock/manifest';
 
 describe('Look-lock manifest and Linux x64 host guard', () => {
-  it('defines all 62 unique canonical screenshot names across both laptop viewports (1512x850 and 1728x990)', () => {
-    expect(LOOK_LOCK_SCREENSHOT_NAMES).toHaveLength(62);
-    expect(new Set(LOOK_LOCK_SCREENSHOT_NAMES).size).toBe(62);
+  it('defines all 64 unique canonical screenshot names across both laptop viewports (1512x850 and 1728x990)', () => {
+    expect(LOOK_LOCK_SCREENSHOT_NAMES).toHaveLength(64);
+    expect(new Set(LOOK_LOCK_SCREENSHOT_NAMES).size).toBe(64);
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('mock-question-waiting');
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('mock-start-running');
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('test-start-running');
+    expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('walkthrough-others-open');
+    expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('walkthrough-row-open');
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('tutor-stopped');
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('tutor-stopped-early');
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('tutor-interrupted');

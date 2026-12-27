@@ -21,6 +21,7 @@ tutor_notes: >
   the error has to say that nothing was saved and that the whole call can be repeated.
 stages:
   - stage_id: stage_1_timeout
+    beat_id: beat_1_protocol_vs_tool_errors
     title: "Decision 1: Asset Directory Under Maintenance"
     prompt_markdown: >
       It is 2 p.m., and an employee asks for a laptop. Claude calls your `reserve_loaner_laptop`
@@ -59,6 +60,7 @@ stages:
         next_stage_id: stage_2_category_sort
 
   - stage_id: stage_2_category_sort
+    beat_id: beat_2_structured_error_taxonomy
     title: "Decision 2: Two Calls, One \"Access denied\""
     prompt_markdown: >
       The next morning, two calls fail, and both tools pass on the same text, "Access denied".
@@ -106,6 +108,7 @@ stages:
         next_stage_id: stage_3_policy_denial
 
   - stage_id: stage_3_policy_denial
+    beat_id: beat_4_actionable_recovery_and_escalation
     title: "Decision 3: Blocked Loaner Extension"
     prompt_markdown: >
       Next, an employee asks to extend a loaner laptop to 45 days via `extend_loaner_window`,
@@ -151,6 +154,7 @@ stages:
         next_stage_id: stage_4_partial_success
 
   - stage_id: stage_4_partial_success
+    beat_id: beat_4_actionable_recovery_and_escalation
     title: "Decision 4: A New-Hire Kit That Fails at Its Last Step"
     prompt_markdown: >
       Finally, `onboard_new_hire_kit` assigns laptop `LT-4821` and creates a VPN profile. Then the

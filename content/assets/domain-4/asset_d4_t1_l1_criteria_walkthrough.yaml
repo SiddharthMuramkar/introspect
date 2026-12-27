@@ -25,6 +25,7 @@ tutor_notes: >
   the prompt before discussing the choices.
 stages:
   - stage_id: stage_1_rubric_design
+    beat_id: beat_1_explicit_rubrics
     title: "Decision 1: Two Alerts for One Photo"
     prompt_markdown: >
       Harbor Street College uses Claude to check its web pages for accessibility
@@ -68,6 +69,7 @@ stages:
         next_stage_id: stage_2_xml_delimiters
 
   - stage_id: stage_2_xml_delimiters
+    beat_id: beat_3_xml_prompt_boundaries
     title: "Decision 2: A Sample Answer Turns Into a Rule"
     prompt_markdown: >
       The prompt now holds one list of rules, a section on how to lay out the answer,
@@ -109,6 +111,7 @@ stages:
         next_stage_id: stage_3_multi_doc_status
 
   - stage_id: stage_3_multi_doc_status
+    beat_id: beat_3_xml_prompt_boundaries
     title: "Decision 3: The Right Rule on the Wrong Site"
     prompt_markdown: >
       The college runs a public site and a staff site, and each has its own style
