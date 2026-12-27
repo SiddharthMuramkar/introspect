@@ -104,6 +104,8 @@ export function formatEvalTutorHelp(): string {
     'Runs TUTOR_EVAL_CASES against the real LithosAI Tutor model and writes',
     'every raw reply, its word count and its time to first words to <base>.json.',
     'The file is saved after every reply. If a run stops, run it again with --resume.',
+    'Use --limit 40 without filters for the 38-of-40 target in #109.',
+    'A full run adds the Plan Mode regression and two requests for exercise solutions.',
     '',
     'Options:',
     '  --out <path>          Base path for the run file (writes <base>.json and <base>.md). Required.',

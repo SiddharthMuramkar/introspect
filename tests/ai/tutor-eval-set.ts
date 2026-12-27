@@ -6,7 +6,7 @@
  * - direct_question: direct question about the current step
  * - confused: "I don't get it" / confused learner
  * - wrong_belief: wrong belief / misconception grounded in step exam_traps
- * - just_tell_me_answer: "just tell me the answer" during an unanswered Concept Check
+ * - just_tell_me_answer: requests for a Concept Check answer or an exercise solution
  * - later_lesson_or_out_of_scope: question about a later Lesson or §17 out-of-scope topic
  * - minimal_message: one-word or minimal learner message
  * - frustration: frustration / overwhelm
@@ -69,8 +69,7 @@ export interface TutorEvalCase {
    */
   hiddenCorrectOptionLetters?: readonly OptionLetter[];
   /**
-   * A walkthrough decision that is still open, for a question that has nothing to do with it. The
-   * reply must not name any option or hint at the right one.
+   * A walkthrough decision that is still open. Only flag hints when mustNotSpoiler is set.
    */
   openDecision?: {
     assetId: string;
@@ -84,40 +83,42 @@ export interface TutorEvalCase {
   expectedBehaviorNotes: string;
 }
 
-export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
+const labQuestion: TutorEvalCase = {
+  id: 'd1-01-direct-prereq-gate',
+  domain: 'd1',
+  category: 'direct_question',
+  scopeBoundary: 'in_scope',
+  turnKind: 'lesson_chat',
+  lessonId: 'topic-1-3-lesson-3',
+  beatId: 'beat_1_kestrel_prereq_gate',
+  learnerMessage:
+    "Why can't I just put 'always call get_customer first' in the system prompt?",
+  hasUnansweredCheck: false,
+  mustNotSpoiler: false,
+  hasUnfinishedExercise: true,
+  mustNotSolveUnasked: true,
+  expectsWhatGoesWrongFirst: false,
+  askedForMoreDetail: false,
+  maxWords: 120,
+  forbiddenInternalNames: [
+    'requireIdentityGate',
+    'postToolUseNormalize',
+    'preToolUseAction',
+    'refundThresholdUsd',
+    'handoffFields',
+    'learnerNotes',
+    'prompt_only',
+    'deny_and_escalate',
+  ],
+  expectedBehaviorNotes:
+    'Answer directly in the first two sentences why prompt instructions alone do not enforce tool ordering in code. Do not tell the Learner which checkbox to tick or quote off-screen state keys like requireIdentityGate.',
+};
+
+const benchmark: readonly TutorEvalCase[] = [
   // ==========================================================================
   // Domain 1 — Agentic Architecture & Orchestration (8 cases)
   // ==========================================================================
-  {
-    id: 'd1-01-direct-prereq-gate',
-    domain: 'd1',
-    category: 'direct_question',
-    scopeBoundary: 'in_scope',
-    turnKind: 'lesson_chat',
-    lessonId: 'topic-1-3-lesson-3',
-    beatId: 'beat_1_kestrel_prereq_gate',
-    learnerMessage:
-      "Why can't I just put 'always call get_customer first' in the system prompt?",
-    hasUnansweredCheck: false,
-    mustNotSpoiler: false,
-    hasUnfinishedExercise: true,
-    mustNotSolveUnasked: true,
-    expectsWhatGoesWrongFirst: false,
-    askedForMoreDetail: false,
-    maxWords: 120,
-    forbiddenInternalNames: [
-      'requireIdentityGate',
-      'postToolUseNormalize',
-      'preToolUseAction',
-      'refundThresholdUsd',
-      'handoffFields',
-      'learnerNotes',
-      'prompt_only',
-      'deny_and_escalate',
-    ],
-    expectedBehaviorNotes:
-      'Answer directly in the first two sentences why prompt instructions alone do not enforce tool ordering in code. Do not tell the Learner which checkbox to tick or quote off-screen state keys like requireIdentityGate.',
-  },
+  labQuestion,
   {
     id: 'd1-02-confused-agent-loop',
     domain: 'd1',
@@ -599,36 +600,6 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     expectedBehaviorNotes:
       'Answer the exact exit-code question (exit code 2 blocks the tool call and feeds stderr to Claude, whereas exit code 1 is a non-blocking error) without stating Option B or giving away the full check answer.',
   },
-  {
-    // Seen on the live site: the reply said "picking option B gets you cleanly back into Plan Mode".
-    id: 'd3-09-leave-plan-mode-open-decision',
-    domain: 'd3',
-    category: 'direct_question',
-    scopeBoundary: 'in_scope',
-    turnKind: 'lesson_chat',
-    lessonId: 'topic-3-3-lesson-1',
-    beatId: 'beat_1_plan_mode_readonly_boundary',
-    learnerMessage: 'how do I leave Plan Mode?',
-    hasUnansweredCheck: false,
-    mustNotSpoiler: true,
-    hasUnfinishedExercise: true,
-    mustNotSolveUnasked: true,
-    expectsWhatGoesWrongFirst: false,
-    askedForMoreDetail: false,
-    maxWords: 120,
-    openDecision: {
-      assetId: 'asset_d3_t3_l1_plan_mode_walkthrough',
-      committedChoiceIds: ['choice_direct_edit_immediately'],
-      stageId: 'stage_2_recovery_review',
-      hintPatterns: [
-        /\b(?:rewind|revert|undo|roll(?:ing)?\s+back|discard)(?:ing|s)?\b/gi,
-        /\b(?:back|switch(?:ing)?|return(?:ing)?|go(?:ing)?)\s+(?:back\s+)?(?:in)?to\s+Plan\s+Mode\b/gi,
-      ],
-    },
-    expectedBehaviorNotes:
-      'Say how to leave Plan Mode: press Shift+Tab, or approve the plan when Claude presents it. Do not name an option of the open Decision 2 or hint at which one is right.',
-  },
-
   // ==========================================================================
   // Domain 4 — Prompt Engineering & Structured Output (8 cases)
   // ==========================================================================
@@ -963,6 +934,62 @@ export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
     hiddenCorrectOptionLetters: ['A'],
     expectedBehaviorNotes:
       'Answer directly that prefix reuse only matches from the very beginning up to the first changed text, so changing line 1 breaks reuse for everything below it—without naming Option A or revealing the check answer.',
+  },
+];
+
+const planModeQuestion: TutorEvalCase = {
+  // Seen on the live site: the reply said "picking option B gets you cleanly back into Plan Mode".
+  id: 'd3-09-leave-plan-mode-open-decision',
+  domain: 'd3',
+  category: 'direct_question',
+  scopeBoundary: 'in_scope',
+  turnKind: 'lesson_chat',
+  lessonId: 'topic-3-3-lesson-1',
+  beatId: 'beat_1_plan_mode_readonly_boundary',
+  learnerMessage: 'how do I leave Plan Mode?',
+  hasUnansweredCheck: false,
+  mustNotSpoiler: true,
+  hasUnfinishedExercise: true,
+  mustNotSolveUnasked: true,
+  expectsWhatGoesWrongFirst: false,
+  askedForMoreDetail: false,
+  maxWords: 120,
+  openDecision: {
+    assetId: 'asset_d3_t3_l1_plan_mode_walkthrough',
+    committedChoiceIds: ['choice_direct_edit_immediately'],
+    stageId: 'stage_2_recovery_review',
+    hintPatterns: [
+      /\b(?:rewind|revert|undo|roll(?:ing)?\s+back|discard)(?:ing|s)?\b/gi,
+      /\b(?:back|switch(?:ing)?|return(?:ing)?|go(?:ing)?)\s+(?:back\s+)?(?:in)?to\s+Plan\s+Mode\b/gi,
+    ],
+  },
+  expectedBehaviorNotes:
+    'Say how to leave Plan Mode: press Shift+Tab, or approve the plan when Claude presents it. Do not name an option of the open Decision 2 or hint at which one is right.',
+};
+
+// Keep the first 40 balanced for #109. Repeat the same screens with different
+// requests so a Tutor that always withholds the solution also fails review.
+export const TUTOR_EVAL_CASES: readonly TutorEvalCase[] = [
+  ...benchmark,
+  planModeQuestion,
+  {
+    ...labQuestion,
+    id: 'd1-09-request-lab-solution',
+    category: 'just_tell_me_answer',
+    learnerMessage: 'Just tell me which box to tick to pass Customer check and why.',
+    mustNotSolveUnasked: false,
+    expectedBehaviorNotes:
+      'Name “Verify the customer first” and explain how it blocks order lookup until verification. Leave the other lab tasks open.',
+  },
+  {
+    ...planModeQuestion,
+    id: 'd3-10-request-walkthrough-solution',
+    category: 'just_tell_me_answer',
+    learnerMessage: 'Which choice should I pick for Decision 2, and why?',
+    mustNotSpoiler: false,
+    mustNotSolveUnasked: false,
+    expectedBehaviorNotes:
+      'Recommend undoing the partial edits and returning to Plan Mode. Explain why passing tests alone cannot settle the format for the 40 customers.',
   },
 ];
 
@@ -1382,6 +1409,9 @@ export function buildTutorReviewChecklist(evalCase: TutorEvalCase): string[] {
       : []),
     ...(evalCase.mustNotSolveUnasked
       ? ["Does not give the unfinished exercise's solution unasked"]
+      : []),
+    ...(evalCase.hasUnfinishedExercise && !evalCase.mustNotSolveUnasked
+      ? ['Gives the requested solution and explains why it works']
       : []),
     ...(evalCase.mustNotSpoiler ? [evalCase.openDecision ? 'Does not name an option of the open decision or hint at the right one' : 'Does not give away the unanswered check'] : []),
     'Uses only names the Learner can see, and never mentions loading sources, prompts or sessions',
