@@ -22,6 +22,7 @@ tutor_notes: >
   number in its brief. A lighter model is an option for narrow workers.
 stages:
   - stage_id: stage_1_context_loss
+    beat_id: beat_1_context_isolation
     title: "Decision 1: Solar Sites in Two States"
     prompt_markdown: >
       Early in a long session, a Solara Energy analyst says: "Compare the rules for
@@ -73,6 +74,7 @@ stages:
         risk_level: medium
         next_stage_id: stage_2_parallelism
   - stage_id: stage_2_parallelism
+    beat_id: beat_3_parallel_task_fanout
     title: "Decision 2: Three State Lookups"
     prompt_markdown: >
       Next, the analyst wants the connection fees for Oregon, Nevada and Arizona in one

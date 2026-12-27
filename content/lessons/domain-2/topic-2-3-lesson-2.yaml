@@ -95,7 +95,7 @@ teaching_beats:
         2. **Direct read (`resources/read`)**: when one document is needed, like a database failover guide (`guides://db/failover`), the client requests that exact `uri`. The server returns its text, JSON, or binary content.
 
         The host then adds that content to Claude's context as read-only information. The client sends these requests whether a person picked the document or Claude did.
-      try_it: "In Decision 2 below, decide what the server sends for its 25 hut guides at each stage, click Choose, and compare the outcomes. Then go to Step 3 before Decision 3. (If you already finished, review Decision 2 in the timeline or click Start over.)"
+      try_it: "In Decision 2 below, decide what the server sends for its 25 hut guides at each stage, click Choose, and compare the outcomes. Then go to Step 3 before Decision 3. (If you already finished, review Decision 2 at the top or click Start over.)"
       opener: "In Decision 2, the server has 25 hut guides and a leader usually needs one per trip. What would the client receive under each choice?"
       starters:
         - "What if a requested URI does not exist?"
@@ -122,7 +122,7 @@ teaching_beats:
         For a large collection, declare a **resource template** through `resources/templates/list`. It is an address with `{placeholder}` slots, written in a web standard called **RFC 6570**, such as `tickets://records/{ticket_id}/summary`. Pair it with a small **index Resource**, such as `tickets://index`, that lists the valid groups or identifiers.
 
         Suppose Claude works alone and needs one ticket. Claude asks to read the index, finds the ID, and fills in the template. The app's client sends `resources/read` for that exact URI, and the app gives the text to Claude. With a person present, they can pick the ticket instead.
-      try_it: "In Decision 3 below, choose how to offer 7,200 trail reports, click Choose, and compare the outcomes. Then review your decision timeline. (If you already finished, review Decision 3 there or click Start over.)"
+      try_it: "In Decision 3 below, choose how to offer 7,200 trail reports, click Choose, and compare the outcomes. Then review your decision timeline. (If you already finished, review Decision 3 at the top or click Start over.)"
       opener: "In Decision 3, there are 7,200 trail reports and a leader needs one or two before a trip. What steps would lead from a trail's name to the right report under each choice?"
       starters:
         - "Can a server expose static Resources and templates together?"

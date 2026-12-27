@@ -99,6 +99,7 @@ export interface ScenarioChoiceOutcome {
 export interface ScenarioHistoryEntry {
   stageId: string;
   stageTitle: string;
+  beatId?: string;
   choiceId: string;
   choiceLabel: string;
   consequence: string;

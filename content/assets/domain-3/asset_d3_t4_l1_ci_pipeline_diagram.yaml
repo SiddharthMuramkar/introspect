@@ -20,6 +20,7 @@ tutor_notes: >
   `--max-turns` or `--max-budget-usd` stops as unfinished (Step 3).
 stages:
   - stage_id: stage_1_headless_invocation
+    beat_id: beat_1_headless_print_mode
     title: "Decision 1: Start the Nightly Link Check"
     context_note: "A scheduled job runs every night and pipes in the day's commit summaries."
     prompt_markdown: >
@@ -58,6 +59,7 @@ stages:
         next_stage_id: stage_2_json_gate
 
   - stage_id: stage_2_json_gate
+    beat_id: beat_2_structured_json_schema
     title: "Decision 2: The Gate That Was Always Green"
     context_note: "On other days the gate works well: it blocks pull requests with findings and lets clean ones through."
     prompt_markdown: >
@@ -97,6 +99,7 @@ stages:
         next_stage_id: stage_3_turn_budget_bounds
 
   - stage_id: stage_3_turn_budget_bounds
+    beat_id: beat_3_bounded_max_turns
     title: "Decision 3: Half a Report"
     context_note: "Most pull requests change fewer than 10 pages. The post step runs however the step before it ended."
     prompt_markdown: >

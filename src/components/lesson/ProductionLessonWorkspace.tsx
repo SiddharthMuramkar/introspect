@@ -2598,7 +2598,9 @@ export function ProductionLessonWorkspace({
   const currentBeatIndex = progress?.currentBeatIndex ?? 0;
   const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
   const currentBeat = beats[currentBeatIndex] ?? beats[0];
-  currentBeatIdRef.current = currentBeat?.beatId ?? null;
+  const currentBeatId = currentBeat?.beatId ?? null;
+  currentBeatIdRef.current = currentBeatId;
+  const beatOrder = useMemo(() => beats.map((b) => b.beatId), [beats]);
 
   const firstBeatIdBySurfaceId = useMemo<Record<string, string>>(() => {
     const map: Record<string, string> = {};
@@ -2630,8 +2632,10 @@ export function ProductionLessonWorkspace({
       onOpenCitation: handleOpenCitation,
       dirtyDraftOverlay,
       hideInlineSources: true,
-      activeBeatId: currentBeat?.beatId ?? null,
+      activeBeatId: currentBeatId,
       firstBeatIdBySurfaceId,
+      currentBeatId,
+      beatOrder,
     }),
     [
       handleDraftChange,
@@ -2648,11 +2652,11 @@ export function ProductionLessonWorkspace({
       citations,
       handleOpenCitation,
       dirtyDraftOverlay,
-      currentBeat?.beatId,
+      currentBeatId,
       firstBeatIdBySurfaceId,
+      beatOrder,
     ]
   );
-
   const displayLessonTitle = useMemo(
     () => formatLearnerTitle(lessonTitle, lessonLearnerTitle),
     [lessonTitle, lessonLearnerTitle]

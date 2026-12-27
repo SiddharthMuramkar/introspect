@@ -14,6 +14,11 @@ topic-practice #148
 mock-question-waiting #149
 mock-start-running #149
 test-start-running #149
+walkthrough-outcome #142
+walkthrough-next-step #142
+walkthrough-complete #142
+walkthrough-others-open #142
+walkthrough-row-open #142
 simulator-running #145
 simulator-pass #145
 simulator-violation #145

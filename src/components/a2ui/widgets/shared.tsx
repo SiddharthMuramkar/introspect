@@ -62,6 +62,10 @@ export interface WidgetCallbacksValue {
   activeBeatId?: string | null;
   /** First Teaching beat id that uses each authored surfaceId (for migrating pre-change saved runs into the first Step). */
   firstBeatIdBySurfaceId?: Record<string, string>;
+  /** Active Teaching beat ID when rendered inside a Lesson Step (undefined in Debrief or standalone widgets). */
+  currentBeatId?: string | null;
+  /** Ordered Teaching beat IDs for the current Lesson, used to resolve Step-owned walkthrough decisions. */
+  beatOrder?: readonly string[];
 }
 
 const noopCallbacks: WidgetCallbacksValue = {

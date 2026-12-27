@@ -35,6 +35,8 @@ export interface ScenarioChoiceInput {
 export interface ScenarioStageInput {
   stageId?: string;
   stage_id?: string;
+  beatId?: string;
+  beat_id?: string;
   title?: string;
   prompt?: string;
   promptMarkdown?: string;
@@ -58,6 +60,7 @@ export interface NormalizedScenarioChoice {
 
 export interface NormalizedScenarioStage {
   stageId: string;
+  beatId?: string;
   title: string;
   prompt: string;
   promptMarkdown: string;
@@ -72,6 +75,7 @@ export interface PublicScenarioChoice {
 
 export interface PublicScenarioStage {
   stageId: string;
+  beatId?: string;
   title: string;
   prompt: string;
   contextNote?: string;
@@ -86,6 +90,7 @@ export interface RemainingStageRange {
 export function projectPublicScenarioStage(stage: NormalizedScenarioStage): PublicScenarioStage {
   return {
     stageId: stage.stageId,
+    ...(stage.beatId ? { beatId: stage.beatId } : {}),
     title: stage.title,
     prompt: stage.prompt,
     ...(stage.contextNote ? { contextNote: stage.contextNote } : {}),
@@ -251,6 +256,7 @@ export function normalizeScenarioStages(
     }
 
     const title = (raw.title ?? '').trim() || `Stage ${i + 1}`;
+    const beatId = (raw.beatId ?? raw.beat_id ?? '').trim() || undefined;
     const contextNote = (raw.contextNote ?? raw.context_note ?? '').trim() || undefined;
 
     if (!Array.isArray(raw.choices) || raw.choices.length < 2) {
@@ -325,6 +331,7 @@ export function normalizeScenarioStages(
 
     normalized.push({
       stageId,
+      ...(beatId ? { beatId } : {}),
       title,
       prompt: promptText,
       promptMarkdown: promptText,
@@ -428,6 +435,7 @@ export function commitScenarioStageDecision(
   const entry: ScenarioHistoryEntry & { contextNote?: string } = {
     stageId: stage.stageId,
     stageTitle: stage.title,
+    ...(stage.beatId ? { beatId: stage.beatId } : {}),
     ...(stage.contextNote ? { contextNote: stage.contextNote } : {}),
     choiceId: choice.choiceId,
     choiceLabel: choice.label,
@@ -464,5 +472,107 @@ export function commitScenarioStageDecision(
     history,
     committedHistory: history,
     committedAt: nowIso,
+  };
+}
+
+export interface ScenarioWalkthroughPresentation {
+  /** Index in `history` shown in the top outcome box, or `null` when no outcome comes first. */
+  featuredOutcomeIndex: number | null;
+  /** Label for the top outcome box: `'Latest decision outcome'` or `'Decision outcome'`. */
+  featuredOutcomeLabel: 'Latest decision outcome' | 'Decision outcome' | null;
+  /** Chronological `history` indices shown as closed rows in the timeline below. */
+  timelineEntryIndices: number[];
+}
+
+/**
+ * Determines which committed outcome (if any) appears first above the open decision or
+ * completion box, what its heading label is, and which other committed decisions appear
+ * as closed rows in the timeline underneath (Spec #136 / Ticket #142 Parts 2–4).
+ */
+export function resolveScenarioWalkthroughPresentation(params: {
+  history: ReadonlyArray<{ stageId: string; beatId?: string }>;
+  completed: boolean;
+  currentStageBeatId?: string | null;
+  currentBeatId?: string | null;
+  beatOrder?: ReadonlyArray<string>;
+  justCommittedIndex: number | null;
+}): ScenarioWalkthroughPresentation {
+  const { history, completed, currentStageBeatId, currentBeatId, beatOrder, justCommittedIndex } =
+    params;
+
+  if (history.length === 0) {
+    return {
+      featuredOutcomeIndex: null,
+      featuredOutcomeLabel: null,
+      timelineEntryIndices: [],
+    };
+  }
+
+  let featuredOutcomeIndex: number | null = null;
+
+  if (
+    justCommittedIndex !== null &&
+    Number.isInteger(justCommittedIndex) &&
+    justCommittedIndex >= 0 &&
+    justCommittedIndex < history.length
+  ) {
+    featuredOutcomeIndex = justCommittedIndex;
+  } else {
+    const currentBeatPos =
+      currentBeatId && beatOrder ? beatOrder.indexOf(currentBeatId) : -1;
+    const hasStepOwnership =
+      currentBeatPos !== -1 &&
+      (Boolean(currentStageBeatId) || history.some((entry) => Boolean(entry.beatId)));
+
+    if (!hasStepOwnership) {
+      // Walkthrough without Steps (e.g., Tutor-built): open decision first, or last outcome when all are made.
+      featuredOutcomeIndex = completed ? history.length - 1 : null;
+    } else {
+      const openStageBeatPos =
+        !completed && currentStageBeatId && beatOrder
+          ? beatOrder.indexOf(currentStageBeatId)
+          : -1;
+
+      if (!completed && openStageBeatPos !== -1 && openStageBeatPos <= currentBeatPos) {
+        // One of this Step's decisions or an earlier Step's decision is still open.
+        featuredOutcomeIndex = null;
+      } else {
+        // Otherwise show the outcome of this Step's last made decision.
+        let lastForBeat = -1;
+        for (let i = history.length - 1; i >= 0; i -= 1) {
+          if (history[i]?.beatId === currentBeatId) {
+            lastForBeat = i;
+            break;
+          }
+        }
+        if (lastForBeat !== -1) {
+          featuredOutcomeIndex = lastForBeat;
+        } else if (completed) {
+          featuredOutcomeIndex = history.length - 1;
+        } else {
+          featuredOutcomeIndex = null;
+        }
+      }
+    }
+  }
+
+  const featuredOutcomeLabel: 'Latest decision outcome' | 'Decision outcome' | null =
+    featuredOutcomeIndex === null
+      ? null
+      : featuredOutcomeIndex < history.length - 1
+        ? 'Decision outcome'
+        : 'Latest decision outcome';
+
+  const timelineEntryIndices: number[] = [];
+  for (let i = 0; i < history.length; i += 1) {
+    if (i !== featuredOutcomeIndex) {
+      timelineEntryIndices.push(i);
+    }
+  }
+
+  return {
+    featuredOutcomeIndex,
+    featuredOutcomeLabel,
+    timelineEntryIndices,
   };
 }

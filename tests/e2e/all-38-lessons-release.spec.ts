@@ -570,14 +570,16 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
     await expect(choices).toHaveCount(firstStage.choices.length);
     expect(await orderOf(choices)).toEqual(shownOrder);
 
-    // 2. Walkthrough, after a choice: every outcome shows and the Learner's own is named in text
+    // 2. Walkthrough, after a choice: Learner's outcome shows immediately, other options open under disclosure
     const picked = firstStage.choices[0].choice_id;
     await widget.getByTestId(`scenario-choice-${picked}`).click();
     await widget.getByTestId('scenario-commit-choice').click();
     const latest = widget.getByTestId('scenario-latest-outcome');
     await expect(latest).toBeVisible();
+    await latest.getByTestId('scenario-latest-other-options-toggle').click();
     for (const choice of firstStage.choices) {
       const outcome = latest.getByTestId(`scenario-latest-choice-outcome-${choice.choice_id}`);
+      await expect(outcome).toBeVisible();
       await expect(outcome).toContainText(squash(choice.consequence_markdown).slice(0, 40));
       await expect(outcome.locator('[data-risk-level]')).toHaveCount(1);
       await expect(outcome.getByText('Your choice')).toHaveCount(
