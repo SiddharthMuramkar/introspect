@@ -113,6 +113,9 @@ tabs:
           "additionalProperties": false
         }
       }
+steps:
+  - beat_id: beat_3_tool_schema_anatomy
+    step_number: 3
 validation_rules:
   - id: contract_input_schema_object
     type: value_present

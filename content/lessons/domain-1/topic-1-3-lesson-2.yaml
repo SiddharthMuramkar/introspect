@@ -73,7 +73,7 @@ teaching_beats:
         When: an **event name**, spelled exactly, capitals included. `PreToolUse` is before a tool runs. `PostToolUse` is after it succeeds. Any other spelling is ignored.
 
         Which tools: a **matcher**. Tools from an MCP server (a connection to an outside system) are named `mcp__<server>__<tool>`, like `mcp__crm__delete_contact`. Use that full name, since `delete_contact` alone matches nothing, or a text pattern called a *regex*. In a regex, `.*` matches anything, `^` marks the start and `$` marks the end. So `^mcp__crm__delete_contact$` matches one tool and leaves the rest alone.
-      try_it: "Repair the first hook so that it runs before `issue_account_credit`, a tool on the `billing` server, and stays out of the way of every other tool. Click Check my work. If it still mentions the `echo` command or the empty command under `PostToolUse`, leave those for steps 2 and 4."
+      try_it: "Repair the first hook so that it runs before `issue_account_credit`, a tool on the `billing` server, and stays out of the way of every other tool. Click Check my work."
       opener: "Suppose Claude calls `issue_account_credit` right now. Going by the file, does the first hook run? What about a call to `lookup_customer`?"
       starters:
         - "Can one matcher cover two tools?"
@@ -118,7 +118,7 @@ teaching_beats:
         ```json
         {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":{"project_id":"p_31","title":"Login fails"}}}
         ```
-      try_it: "Look at the first hook's command. Would it stop a credit that's over the limit? If not, have it run a script that could, such as one in a `scripts/` folder (you don't have to write the script). Click Check my work. The empty `PostToolUse` command can still wait."
+      try_it: "Look at the first hook's command. Would it stop a credit that's over the limit? If not, have it run a script that could, such as one in a `scripts/` folder (you don't have to write the script). Click Check my work."
       opener: "Follow the first hook's command as if you were the computer. Does it ever look at the size of the credit? What would a script have to read to do that?"
       starters:
         - "What happens if a hook exits with code 1?"

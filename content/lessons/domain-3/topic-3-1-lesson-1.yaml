@@ -136,7 +136,7 @@ teaching_beats:
         In a monorepo (one repo, many packages), a package's maintainers choose what its `CLAUDE.md` imports. `packages/checkout/CLAUDE.md` can import the payment standards, and `packages/search/CLAUDE.md` can leave them out.
 
         Files imported by root `CLAUDE.md` expand with it at launch, so `@` imports tidy it without shrinking startup context. Keep root and imported files consistent so Claude never has to guess between clashing rules.
-      try_it: "Check every line of CedarGrid's CLAUDE.md below against this step's guidance. Fix the lines that break it, keep a real test command, and click Check my work. Leave any other flagged lines for Step 4."
+      try_it: "Check every line of CedarGrid's CLAUDE.md below against this step's guidance. Fix the lines that break it, keep a real test command, and click Check my work."
       opener: "Read CedarGrid's `CLAUDE.md` line by line. Which lines break what this step just taught, and what would each one do in a real session?"
       starters:
         - "How do I write @README.md literally without importing it?"
@@ -160,8 +160,8 @@ teaching_beats:
         Short, concrete notes beat long manuals. Keep each `CLAUDE.md` under 200 lines—longer files crowd Claude's attention—and focus on exact commands, key file paths, and project gotchas Claude can't infer from reading code. Specific, verifiable rules work far better than generic reminders.
 
         Just as important is knowing what `CLAUDE.md` can't do. Claude reads it as advice, not a hard lock, so prose alone can't guarantee an action is blocked. Whenever a rule allows zero exceptions—like blocking risky shell commands or protecting secret files—enforce it with `settings.json` permission deny rules (covered later in this topic) or a `PreToolUse` hook (a check Claude Code runs before a tool executes).
-      try_it: "Fix the lines still flagged in CedarGrid's CLAUDE.md below. Keep a concrete test command and add clear headings, then click Check my work until all errors and warnings clear."
-      opener: "Work through what is still flagged in CedarGrid's `CLAUDE.md`. For each line, how would you know if Claude had followed it?"
+      try_it: "Click Check my work on CedarGrid's CLAUDE.md below, then fix the flagged lines. Keep a concrete test command and clear headings until all errors and warnings clear."
+      opener: "Click Check my work on CedarGrid's `CLAUDE.md` and check each flagged line. How would you know if Claude had followed it?"
       starters:
         - "Why skip facts Claude can already read in code?"
         - "When should I pick a PreToolUse hook over a deny rule?"

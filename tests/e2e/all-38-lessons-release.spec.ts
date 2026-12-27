@@ -645,13 +645,13 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
     const emptied = await check('# Project notes\n');
     expect(emptied.valid).toBe(false);
     expect(emptied.diagnostics.some((d) => d.code.startsWith('CONFIG_RULE_'))).toBe(true);
-    await expect(summary).toContainText(/[1-9]\d* errors?/);
+    await expect(summary).toContainText(/[1-9]\d* things? to fix in this Step/);
 
     // Repaired file: passes with nothing left to fix
     const repaired = await check(asset.reference_solution.root_claude_md);
     expect(repaired.valid).toBe(true);
     expect(repaired.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-    await expect(summary).not.toContainText(/[1-9]\d* errors?/);
+    await expect(summary).toHaveText('Step 4 done.');
   });
 
   test('Issue #108: the Try it lines of Lessons 1.1.2, 2.1.2, 4.2.3 and 5.1.2 can be followed word for word by keyboard', async ({

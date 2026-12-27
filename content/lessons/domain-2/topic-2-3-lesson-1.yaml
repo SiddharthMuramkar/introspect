@@ -90,7 +90,7 @@ teaching_beats:
       - "Embedding literal API keys inside `.mcp.json` `env`, `args`, `headers`, or `:-default` fallbacks"
       - "Assuming `.mcp.json` is ignored by git automatically"
       - "Removing a leaked key from `.mcp.json` without revoking and replacing it at its source"
-    check_goal: "Learner replaces every hardcoded secret in both `.mcp.json` and `~/.claude.json` with `${ENV_VAR}` expansion so both hardcoded-credential errors clear in validateConfig (remaining transport errors are fixed in Step 3)."
+    check_goal: "Learner replaces every hardcoded secret in both `.mcp.json` and `~/.claude.json` with `${ENV_VAR}` expansion so Step 2 passes in validateConfig (Step 3 handles remaining transport errors)."
     asset_ids:
       - asset_d2_t3_l1_mcp_config_inspector
     learner:
@@ -102,7 +102,7 @@ teaching_beats:
         - `${VAR:-default}` falls back to `default` when unset—use it only for non-secret values, such as `"url": "${MAPS_URL:-https://staging.example/mcp}"`.
 
         If a real key is committed, deleting it is not enough: git history retains it, so revoke and replace it at its source.
-      try_it: "Read both config tabs and decide which values should not sit in a file. Click Check my work, fix whatever it reports about credentials in each file, and check again. Leave any finding about transport (how a server connects) for Step 3."
+      try_it: "Read both config tabs and decide which values should not sit in a file. Click Check my work, fix what it reports about credentials in each file, and check again."
       opener: "Before you click Check my work, look at both tabs. Which values would you not want in git, and what else would you have to do if they were already pushed?"
       starters:
         - "What happens if a ${VAR} is not set?"

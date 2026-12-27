@@ -36,6 +36,12 @@ export interface WidgetCallbacksValue {
     surfaceId: string,
     args: { files: Record<string, string>; activeFileId: string | null }
   ) => Promise<RpcResponse | null | undefined> | void;
+  onResetConfigFile?: (
+    surfaceId: string,
+    args: { files: Record<string, string>; activeFileId: string | null }
+  ) => Promise<RpcResponse | null | undefined> | void;
+  /** Active lesson step (`beatId`) when rendered inside a lesson workspace, used to keep config check results scoped to the active Step. */
+  activeBeatId?: string | null;
   onCommitScenarioStage?: (
     surfaceId: string,
     args: { stageId: string; choiceId: string }

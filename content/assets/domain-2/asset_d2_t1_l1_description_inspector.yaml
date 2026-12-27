@@ -57,6 +57,9 @@ tabs:
           "required": ["pickup_id"]
         }
       }
+steps:
+  - beat_id: beat_1_boundary_descriptions
+    step_number: 1
 validation_rules:
   - id: pickup_description_purpose
     type: value_present

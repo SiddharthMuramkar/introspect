@@ -144,6 +144,12 @@ tabs:
           "additionalProperties": false
         }
       }
+steps:
+  - beat_id: beat_1_audit_extraction_schema
+    step_number: 1
+    audit_only: true
+  - beat_id: beat_2_schema_repair_verification
+    step_number: 2
 validation_rules:
   - id: manifest_input_schema_object
     type: value_present

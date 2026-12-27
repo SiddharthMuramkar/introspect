@@ -66,7 +66,7 @@ teaching_beats:
         Rules in `CLAUDE.md` are suggestions Claude reads and tries to follow, so it can still bend one while debugging a hard problem. Rules in `settings.json` and **command hooks**—shell scripts Claude Code runs at fixed moments—are enforced in code every time, such as right before a tool executes.
 
         Suppose a checkout repo stores live payment credentials in `.env` and forbids `rm -rf`. Uppercase warnings in `CLAUDE.md` never create a hard stop. Put non-negotiable bans in `permissions.deny` or a command hook, and keep live credentials out of committed `.claude/settings.json` so secrets stay out of shared git files.
-      try_it: "QuarryDB commits the .claude/settings.json below to git. Find the entry that shouldn't reach everyone who clones the repo, remove it, and click Check my work. Leave the other flagged lines for Step 3."
+      try_it: "QuarryDB commits the .claude/settings.json below to git. Find the entry that shouldn't reach everyone who clones the repo, remove it, and click Check my work."
       opener: "Suppose a contractor clones the QuarryDB repo tomorrow. What would they get from `.claude/settings.json` on their first run?"
       starters:
         - "When is CLAUDE.md still the right home?"

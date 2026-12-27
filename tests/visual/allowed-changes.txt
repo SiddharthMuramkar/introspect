@@ -7,3 +7,8 @@
 #   "## Screenshots this ticket may change" BEFORE the pull request's first commit.
 # - Permission lasts for one pull request only. Older lines may stay in this file,
 #   but they allow nothing on later pull requests.
+config-errors #143
+config-pass #143
+config-compare #143
+config-step-done #143
+config-check-again #143

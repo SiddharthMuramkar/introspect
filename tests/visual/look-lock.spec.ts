@@ -25,6 +25,62 @@ import {
   signInVisualLearner,
 } from './helpers';
 
+const STEP_1_FIXED_CONFIG_JSON = `{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__orchard__dispatch_shipment$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/check-crate-limit.mjs"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__orchard__read_crate_scale$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ""
+          }
+        ]
+      }
+    ]
+  }
+}
+`;
+
+const PARTIALLY_EDITED_CONFIG_JSON = `{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/check-crate-limit.mjs"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__orchard__read_crate_scale$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ""
+          }
+        ]
+      }
+    ]
+  }
+}
+`;
+
 const REFERENCE_CONFIG_JSON = `{
   "hooks": {
     "PreToolUse": [
@@ -138,7 +194,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 53 canonical screenshots and runtime design geometry', async ({
+  test('captures all 55 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -622,7 +678,7 @@ test.describe('Look-lock visual capture suite', () => {
       'simulator-violation'
     );
 
-    // 5c. Config inspector (4)
+    // 5c. Config inspector (6)
     await page.goto('/lessons/topic-3-1-lesson-1');
     const configWidget = page.getByTestId('config-inspector-widget');
     await expect(configWidget).toBeVisible({ timeout: 20_000 });
@@ -662,9 +718,50 @@ test.describe('Look-lock visual capture suite', () => {
     await expect(configWidget.getByTestId('config-inspector-reference-diff')).toBeHidden({
       timeout: 5_000,
     });
-    await configWidget.getByTestId('config-inspector-editor').fill(REFERENCE_CONFIG_JSON);
+
+    // After any edit, result box stays in place with "Check again" in note grey and cleared line marks
+    const configEditor = configWidget.getByTestId('config-inspector-editor');
+    await configEditor.fill(PARTIALLY_EDITED_CONFIG_JSON);
+    await configEditor.evaluate((el) => {
+      el.scrollTop = 0;
+      el.dispatchEvent(new Event('scroll'));
+    });
+    await configEditor.blur();
+    await expect(configWidget.getByTestId('config-validation-summary')).toHaveText('Check again', {
+      timeout: 5_000,
+    });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="config-inspector-widget"]',
+      captureDir,
+      viewportId,
+      'config-check-again'
+    );
+
+    // Step 1 done with Step 2 still left, and the other-Step disclosure line OPEN
+    await configEditor.fill(STEP_1_FIXED_CONFIG_JSON);
     await configWidget.getByTestId('config-inspector-validate-btn').click();
     await expect(configWidget.getByTestId('config-validation-summary')).toHaveClass(/text-ok/, {
+      timeout: 10_000,
+    });
+    await expect(configWidget.getByTestId('config-other-steps-summary')).toBeVisible({
+      timeout: 5_000,
+    });
+    await configWidget.getByTestId('config-other-steps-summary').click();
+    await expect(configWidget.getByTestId('config-other-steps-list')).toBeVisible({
+      timeout: 5_000,
+    });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="config-inspector-widget"]',
+      captureDir,
+      viewportId,
+      'config-step-done'
+    );
+
+    await configEditor.fill(REFERENCE_CONFIG_JSON);
+    await configWidget.getByTestId('config-inspector-validate-btn').click();
+    await expect(configWidget.getByTestId('config-validation-summary')).toHaveText('Step 1 done.', {
       timeout: 10_000,
     });
     await captureUnclippedWidget(
@@ -865,7 +962,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 53 canonical screenshots exist for this viewport
+    // Verify all 55 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

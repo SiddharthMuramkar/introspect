@@ -686,6 +686,7 @@ const ASSET_NON_LEARNER_KEYS = new Set([
   'stage_id',
   'choice_id',
   'check_kind',
+  'format_checks',
 ]);
 
 function extractLearnerStringsFromAssetYaml(file: string, rawYaml: string): ExtractedString[] {

@@ -12,6 +12,7 @@ import type {
 import { getServerClock } from '@/lib/testing/adapters';
 import {
   validateConfigFiles,
+  type ConfigExerciseStep,
   type ConfigFileTabMeta,
   type ConfigValidationRule,
 } from './config-inspector';
@@ -488,6 +489,42 @@ function handleValidateConfig(params: {
     filesInput = { ...storedFiles, ...validatedOverlay };
   }
 
+  // Explicit Reset clears active file back to starter content and removes all validation results/marks/diff.
+  if (args.action === 'reset') {
+    const requestedFileId =
+      typeof args.activeFileId === 'string' && args.activeFileId.trim()
+        ? args.activeFileId.trim()
+        : typeof args.fileId === 'string' && args.fileId.trim()
+          ? args.fileId.trim()
+          : typeof currentState.activeFileId === 'string' && currentState.activeFileId.trim()
+            ? currentState.activeFileId.trim()
+            : tabs[0]?.id ?? '';
+    const targetTab = tabs.find((t) => t.id === requestedFileId);
+    if (!targetTab) {
+      throw new RpcValidationError(
+        `Unknown ConfigInspector file id "${requestedFileId}" for reset`,
+        400
+      );
+    }
+    const nextDraftFiles: Record<string, string> = {
+      ...filesInput,
+      [targetTab.id]: typeof targetTab.content === 'string' ? targetTab.content : '',
+    };
+    const resetResult: Record<string, unknown> = {
+      reset: true,
+      activeFileId: targetTab.id,
+      draftFiles: nextDraftFiles,
+      checkedAt: nowIso,
+    };
+    const nextCreateSurfaceMessage = applyRpcResultToSurface(
+      surface.publicSnapshot,
+      'config_inspector',
+      resetResult
+    );
+    const nextState = extractSurfaceState(nextCreateSurfaceMessage);
+    return { result: resetResult, nextCreateSurfaceMessage, nextState };
+  }
+
   // Always read referenceFiles from serverSecrets (with legacy fallback ONLY when serverSecrets is null);
   // strictly ignore untrusted client args.referenceFiles.
   const secretRefFiles =
@@ -518,13 +555,21 @@ function handleValidateConfig(params: {
     }
   }
 
-  // Read validationRules strictly from serverSecrets ONLY (never client args or public state).
+  // Read validationRules and exerciseSteps strictly from serverSecrets ONLY (never client args or public state).
   const secretValidationRules =
     surface.serverSecrets &&
     typeof surface.serverSecrets === 'object' &&
     !Array.isArray(surface.serverSecrets) &&
     Array.isArray(surface.serverSecrets.validationRules)
       ? (surface.serverSecrets.validationRules as ConfigValidationRule[])
+      : undefined;
+
+  const secretExerciseSteps =
+    surface.serverSecrets &&
+    typeof surface.serverSecrets === 'object' &&
+    !Array.isArray(surface.serverSecrets) &&
+    Array.isArray(surface.serverSecrets.exerciseSteps)
+      ? (surface.serverSecrets.exerciseSteps as ConfigExerciseStep[])
       : undefined;
 
   let beatId: string | undefined;
@@ -543,6 +588,7 @@ function handleValidateConfig(params: {
     tabs,
     referenceFiles,
     validationRules: secretValidationRules,
+    exerciseSteps: secretExerciseSteps,
     beatId,
     submissionId,
     nowIso,
