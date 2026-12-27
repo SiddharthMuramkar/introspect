@@ -14,10 +14,16 @@ const MAX_ITEM_POSITION = 10_000;
 const SaveResponseSchema = z
   .object({
     selectedOptionId: z.string().min(1).max(120).nullable().optional(),
-    flagged: z.boolean().default(false),
+    flagged: z.boolean().optional(),
     sequenceRev: z.number().int().min(1).max(1_000_000),
+    answerUpdatedAtMs: z.number().int().min(0).max(9_000_000_000_000).optional(),
+    flagUpdatedAtMs: z.number().int().min(0).max(9_000_000_000_000).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (data) => data.selectedOptionId !== undefined || data.flagged !== undefined,
+    { message: 'At least one of selectedOptionId or flagged must be provided.' }
+  );
 
 export async function PUT(
   request: Request,
@@ -83,6 +89,8 @@ export async function PUT(
       selectedOptionId: parsed.data.selectedOptionId,
       flagged: parsed.data.flagged,
       sequenceRev: parsed.data.sequenceRev,
+      answerUpdatedAtMs: parsed.data.answerUpdatedAtMs,
+      flagUpdatedAtMs: parsed.data.flagUpdatedAtMs,
     });
 
     if (!result.ok) {

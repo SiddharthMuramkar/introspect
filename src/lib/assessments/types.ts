@@ -94,6 +94,8 @@ export interface AttemptResponseStateDTO {
   flagged: boolean;
   sequenceRev: number;
   updatedAt: string | null;
+  answerUpdatedAtMs?: number | null;
+  flagUpdatedAtMs?: number | null;
 }
 
 export interface AttemptItemDTO {
@@ -149,6 +151,9 @@ export interface SaveResponseResultDTO {
   flagged: boolean;
   sequenceRev: number;
   savedAt: string;
+  answerUpdatedAtMs?: number | null;
+  flagUpdatedAtMs?: number | null;
+  serverNow?: string;
 }
 
 export interface ResultsVerifiedSourceRefDTO {
