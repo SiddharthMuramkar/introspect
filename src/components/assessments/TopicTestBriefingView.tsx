@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { markAttemptFreshStart } from '@/lib/assessments/offline-buffer';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
 import {
   getBrowserCalendarContext,
@@ -11,6 +12,7 @@ import {
 } from '@/lib/assessments/same-day-practice';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 import { formatAccuracyPct } from '@/lib/mastery/types';
+import { isSameFormActiveAttempt } from '@/lib/mocks/format-remaining';
 import type {
   ActiveAssessmentAttemptSummary,
   ActiveTutorTurnHint,
@@ -53,6 +55,7 @@ export function TopicTestBriefingView({
   topicId,
 }: TopicTestBriefingViewProps) {
   const router = useRouter();
+  const [briefing, setBriefing] = useState<AssessmentBriefingDTO>(initialBriefing);
   const [activeAttempt, setActiveAttempt] = useState<ActiveAssessmentAttemptSummary | null>(
     initialBriefing.activeAttempt
   );
@@ -71,18 +74,26 @@ export function TopicTestBriefingView({
   const [wouldBePractice, setWouldBePractice] = useState(false);
 
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const waitingForTutorRef = useRef(waitingForTutor);
+  waitingForTutorRef.current = waitingForTutor;
 
   useEffect(() => {
-    const lastEndedAt = initialBriefing.lastEndedAt ?? null;
+    setBriefing(initialBriefing);
+    setActiveAttempt(initialBriefing.activeAttempt);
+    setActiveTutorTurn(initialBriefing.activeTutorTurn);
+  }, [initialBriefing]);
+
+  useEffect(() => {
+    const lastEndedAt = briefing.lastEndedAt ?? null;
     if (!lastEndedAt) {
       setWouldBePractice(false);
       return;
     }
 
     const serverNowMs =
-      typeof initialBriefing.serverNow === 'string' &&
-      !Number.isNaN(Date.parse(initialBriefing.serverNow))
-        ? Date.parse(initialBriefing.serverNow)
+      typeof briefing.serverNow === 'string' &&
+      !Number.isNaN(Date.parse(briefing.serverNow))
+        ? Date.parse(briefing.serverNow)
         : null;
     const mountClientMs = Date.now();
     const getEffectiveNow = () =>
@@ -122,7 +133,7 @@ export function TopicTestBriefingView({
       window.removeEventListener('focus', onFocusOrVisible);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
     };
-  }, [initialBriefing.lastEndedAt, initialBriefing.serverNow]);
+  }, [briefing.lastEndedAt, briefing.serverNow]);
 
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current) {
@@ -130,6 +141,63 @@ export function TopicTestBriefingView({
       pollTimerRef.current = null;
     }
   }, []);
+
+  const refreshBriefingFromServer = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `/api/assessments/${encodeURIComponent(initialBriefing.formId)}/briefing`,
+        {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        }
+      );
+      if (!res.ok) return;
+      const fresh = (await res.json()) as AssessmentBriefingDTO;
+      setBriefing(fresh);
+      setActiveAttempt(fresh.activeAttempt);
+      if (fresh.activeTutorTurn) {
+        setActiveTutorTurn(fresh.activeTutorTurn);
+      } else {
+        setActiveTutorTurn(null);
+        if (waitingForTutorRef.current) {
+          setWaitingForTutor(false);
+          setReadyAfterWait(true);
+          stopPolling();
+        }
+      }
+    } catch {
+      // Transient errors keep current briefing state
+    }
+  }, [initialBriefing.formId, stopPolling]);
+
+  // Re-check the server every time this start page appears (mount, Back/bfcache, focus, tab return)
+  useEffect(() => {
+    void refreshBriefingFromServer();
+
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setStartBusy(false);
+      }
+      void refreshBriefingFromServer();
+    };
+    const onFocus = () => {
+      void refreshBriefingFromServer();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshBriefingFromServer();
+      }
+    };
+
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [refreshBriefingFromServer]);
 
   const checkGateStatus = useCallback(async () => {
     try {
@@ -214,6 +282,9 @@ export function TopicTestBriefingView({
 
       if (res.ok && body?.resumeUrl) {
         stopPolling();
+        if (body.attemptId) {
+          markAttemptFreshStart(body.attemptId);
+        }
         didNavigate = true;
         router.push(body.resumeUrl);
         return;
@@ -273,6 +344,7 @@ export function TopicTestBriefingView({
 
       setActiveAttempt(null);
       setAbandonConfirmOpen(false);
+      await refreshBriefingFromServer();
       router.refresh();
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to abandon active attempt');
@@ -282,9 +354,10 @@ export function TopicTestBriefingView({
   };
 
   const isActiveAttemptGate = Boolean(activeAttempt);
+  const isThisTestRunning = isSameFormActiveAttempt(briefing, activeAttempt);
   const isTutorTurnGate = !isActiveAttemptGate && (Boolean(activeTutorTurn) || waitingForTutor);
   const isReadyManualStart = !isActiveAttemptGate && !isTutorTurnGate && readyAfterWait;
-  const topicLabel = sanitizeHumanTitle(initialBriefing.topicTitle, 'Topic', {
+  const topicLabel = sanitizeHumanTitle(briefing.topicTitle, 'Topic', {
     forbiddenIds: [topicId],
   });
 
@@ -379,21 +452,29 @@ export function TopicTestBriefingView({
           </div>
         )}
 
-        {/* Gate 1: Another assessment attempt is already in_progress */}
+        {/* Gate 1: This topic test or another assessment attempt is already in_progress */}
         {isActiveAttemptGate && activeAttempt && (
           <section
-            aria-label="Active assessment conflict"
+            aria-label={isThisTestRunning ? 'Running topic test' : 'Active assessment conflict'}
             data-testid="attempt-active-gate"
             className="panel mt-8 border-warn/50 bg-warn/[0.04] p-6"
           >
-            <h2 className="text-body font-medium text-ink">
-              Another test is already in progress
-            </h2>
-            <p className="mt-2 text-ui text-ink-muted">
-              Only one test can run at a time. Resume{' '}
-              <span className="font-medium text-ink">{activeAttempt.title}</span> or abandon it
-              before starting a new attempt.
-            </p>
+            {isThisTestRunning ? (
+              <h2 className="text-body font-medium text-ink">
+                This topic test is running.
+              </h2>
+            ) : (
+              <>
+                <h2 className="text-body font-medium text-ink">
+                  Another test is already in progress
+                </h2>
+                <p className="mt-2 text-ui text-ink-muted">
+                  Only one test can run at a time. Resume{' '}
+                  <span className="font-medium text-ink">{activeAttempt.title}</span> or abandon it
+                  before starting a new attempt.
+                </p>
+              </>
+            )}
 
             <div className="action-row mt-5">
               <Link
@@ -401,7 +482,7 @@ export function TopicTestBriefingView({
                 data-testid="gate-resume-attempt"
                 className="btn-primary btn-lg"
               >
-                Resume active attempt
+                {isThisTestRunning ? 'Resume' : 'Resume active attempt'}
               </Link>
               {!abandonConfirmOpen && (
                 <button
@@ -579,13 +660,13 @@ export function TopicTestBriefingView({
           Only submitted attempts are listed. Abandoned attempts are not saved.
         </p>
 
-        {initialBriefing.pastAttempts.length === 0 ? (
+        {briefing.pastAttempts.length === 0 ? (
           <p data-testid="briefing-history-empty" className="mt-5 text-ui text-ink-muted">
             No submitted attempts yet.
           </p>
         ) : (
           <ul className="mt-5 divide-y divide-line border-y border-line">
-            {initialBriefing.pastAttempts.map((item) => (
+            {briefing.pastAttempts.map((item) => (
               <li
                 key={item.attemptId}
                 data-testid={`history-attempt-${item.attemptId}`}
