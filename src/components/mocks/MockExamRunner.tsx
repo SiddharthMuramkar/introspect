@@ -54,6 +54,10 @@ import type {
   SaveResponseResultDTO,
 } from '@/lib/assessments/types';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
+import {
+  DOUBLE_CLICK_GUARD_MS,
+  createDoubleClickGuard,
+} from '@/lib/ui/double-click-guard';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import {
   clearReviewHashIfDirect,
@@ -557,7 +561,16 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const scenarioPaneRef = useRef<HTMLElement | null>(null);
   const questionPaneRef = useRef<HTMLElement | null>(null);
   const questionHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const reviewHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const pendingQuestionFocusRef = useRef<boolean>(false);
+  const pendingReviewFocusRef = useRef<boolean>(false);
+  const prevNextGuardRef = useRef(createDoubleClickGuard());
+  const reviewSwapGuardRef = useRef(createDoubleClickGuard());
+  const reviewClickSpotRef = useRef<{
+    rect: { left: number; top: number; right: number; bottom: number };
+    x: number | null;
+    y: number | null;
+  } | null>(null);
   const pendingMobileTabScrollRef = useRef<boolean>(false);
   const suppressScenarioScrollSaveRef = useRef<boolean>(false);
   const scenarioScrollByIdRef = useRef<Record<string, number>>({});
@@ -860,24 +873,42 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     }
   }, [mode, mobileTab, currentScenarioId, questionScrollResetKey, isDesktopSplit]);
 
-  // On question navigation, scroll back to top of the question and move keyboard focus to the heading
+  // On question navigation or Back to questions, scroll back to top of the question and move keyboard focus to the heading
   useEffect(() => {
     if (mode !== 'question' || !pendingQuestionFocusRef.current) return;
     pendingQuestionFocusRef.current = false;
-    if (questionPaneRef.current) {
-      if (typeof questionPaneRef.current.scrollTo === 'function') {
-        questionPaneRef.current.scrollTo({ top: 0, behavior: 'auto' });
-      } else {
-        questionPaneRef.current.scrollTop = 0;
+    const scrollToTop = () => {
+      if (questionPaneRef.current) {
+        if (typeof questionPaneRef.current.scrollTo === 'function') {
+          questionPaneRef.current.scrollTo({ top: 0, behavior: 'auto' });
+        } else {
+          questionPaneRef.current.scrollTop = 0;
+        }
       }
-    }
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    };
+    scrollToTop();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(scrollToTop);
     }
     if (typeof questionHeadingRef.current?.focus === 'function') {
       questionHeadingRef.current.focus({ preventScroll: true });
     }
   }, [currentPosition, mode, questionScrollResetKey]);
+
+  // After Review & submit, move keyboard focus to the Review heading (#151)
+  useEffect(() => {
+    if (mode !== 'review' || !pendingReviewFocusRef.current) return;
+    pendingReviewFocusRef.current = false;
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    if (typeof reviewHeadingRef.current?.focus === 'function') {
+      reviewHeadingRef.current.focus({ preventScroll: true });
+    }
+  }, [mode]);
 
   // Keep blocked-submit / submit-error boxes in view right above the Submit button at both laptop sizes
   useEffect(() => {
@@ -1687,6 +1718,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     if (modeRef.current === 'review' || expiredLockRef.current || endedElsewhereRef.current) return;
     saveCurrentScenarioScroll();
     setMenuOpen(false);
+    pendingReviewFocusRef.current = true;
     setMode('review');
     modeRef.current = 'review';
     hasLocalPositionRef.current = true;
@@ -1700,20 +1732,37 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     }
   }, [attemptId, learnerId, saveCurrentScenarioScroll]);
 
-  const requestOpenReviewScreen = useCallback(async () => {
-    if (
-      modeRef.current === 'review' ||
-      reviewLoading ||
-      expiredLockRef.current ||
-      endedElsewhereRef.current
-    ) {
-      return;
-    }
+  const requestOpenReviewScreen = useCallback(
+    async (e?: React.MouseEvent<HTMLButtonElement>) => {
+      if (
+        modeRef.current === 'review' ||
+        reviewLoading ||
+        expiredLockRef.current ||
+        endedElsewhereRef.current
+      ) {
+        return;
+      }
+      if (reviewSwapGuardRef.current.isGuarded()) return;
 
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      openReviewScreenImmediate();
-      return;
-    }
+      const rect = e?.currentTarget?.getBoundingClientRect?.();
+      reviewClickSpotRef.current = rect
+        ? {
+            rect: {
+              left: rect.left,
+              top: rect.top,
+              right: rect.right,
+              bottom: rect.bottom,
+            },
+            x: e && e.detail > 0 ? e.clientX : null,
+            y: e && e.detail > 0 ? e.clientY : null,
+          }
+        : null;
+      reviewSwapGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        openReviewScreenImmediate();
+        return;
+      }
 
     const token = reviewFetchTokenRef.current + 1;
     reviewFetchTokenRef.current = token;
@@ -1825,9 +1874,20 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         typeof targetPos === 'number'
           ? Math.max(0, Math.min(Math.max(0, totalQuestions - 1), targetPos))
           : currentPositionRef.current;
+      const targetItem = items[nextPos];
+      const questionNum = (targetItem?.itemPosition ?? nextPos) + 1;
+      questionScrollRef.current = 0;
+      questionWindowScrollRef.current = 0;
+      pendingQuestionFocusRef.current = true;
       hasLocalPositionRef.current = true;
+      if (questionPaneRef.current) {
+        questionPaneRef.current.scrollTop = 0;
+      }
       setCurrentPosition(nextPos);
       currentPositionRef.current = nextPos;
+      setMobileTab('question');
+      setQuestionAnnouncement(`Question ${questionNum} of ${totalQuestions}`);
+      setQuestionScrollResetKey((k) => k + 1);
       writeAttemptLocalState(learnerId, attemptId, {
         currentPosition: nextPos,
         mode: 'question',
@@ -1846,7 +1906,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       setMode('question');
       modeRef.current = 'question';
     },
-    [attemptId, cancelPendingSubmit, learnerId, totalQuestions]
+    [attemptId, cancelPendingSubmit, items, learnerId, totalQuestions]
   );
 
   // Jump to any question from review, navigator, or prev/next
@@ -1882,6 +1942,38 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     },
     [attemptId, closeReviewToQuestion, items, learnerId, saveCurrentScenarioScroll, totalQuestions]
   );
+
+  const handleStepQuestionClick = useCallback(
+    (delta: -1 | 1) => {
+      if (prevNextGuardRef.current.isGuarded()) return;
+      prevNextGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
+      jumpToQuestion(currentPositionRef.current + delta);
+    },
+    [jumpToQuestion]
+  );
+
+  const handleRunnerClickCapture = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (!reviewSwapGuardRef.current.isGuarded()) {
+      reviewClickSpotRef.current = null;
+      return;
+    }
+    const spot = reviewClickSpotRef.current;
+    if (!spot || e.detail <= 0) return;
+    const pad = 12;
+    const inRect =
+      e.clientX >= spot.rect.left - pad &&
+      e.clientX <= spot.rect.right + pad &&
+      e.clientY >= spot.rect.top - pad &&
+      e.clientY <= spot.rect.bottom + pad;
+    const nearPoint =
+      spot.x !== null &&
+      spot.y !== null &&
+      Math.hypot(e.clientX - spot.x, e.clientY - spot.y) <= 24;
+    if (inRect || nearPoint) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, []);
 
   // Sync timer, responses, & ended status on window focus and visibilitychange
   useEffect(() => {
@@ -2689,7 +2781,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const isNextDisabled = currentPosition >= totalQuestions - 1 || isTestEnded;
 
   return (
-    <div data-testid="mock-exam-runner" className="min-h-dvh bg-canvas text-ink">
+    <div
+      data-testid="mock-exam-runner"
+      onClickCapture={handleRunnerClickCapture}
+      className="min-h-dvh bg-canvas text-ink"
+    >
       <div
         role="status"
         aria-live="polite"
@@ -3076,7 +3172,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                       id="question-heading"
                       tabIndex={-1}
                       data-testid="question-counter"
-                      className="mt-1 font-display text-title text-ink tabular-nums focus:outline-none"
+                      className="mt-1 font-display text-title text-ink tabular-nums outline-none focus:outline-none focus-visible:outline-none"
                     >
                       Question {currentItem.itemPosition + 1} of {totalQuestions}
                     </h2>
@@ -3151,7 +3247,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                       type="button"
                       disabled={currentPosition === 0 || isTestEnded}
                       data-testid="prev-question-button"
-                      onClick={() => jumpToQuestion(currentPosition - 1)}
+                      onClick={() => handleStepQuestionClick(-1)}
                       className="btn-secondary"
                     >
                       Previous
@@ -3160,7 +3256,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                       type="button"
                       disabled={isNextDisabled}
                       data-testid="next-question-button"
-                      onClick={() => jumpToQuestion(currentPosition + 1)}
+                      onClick={() => handleStepQuestionClick(1)}
                       className={isNextDisabled ? 'btn-secondary' : 'btn-primary'}
                     >
                       Next
@@ -3171,7 +3267,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     type="button"
                     disabled={isTestEnded || reviewLoading}
                     data-testid="review-submit-button"
-                    onClick={() => void requestOpenReviewScreen()}
+                    onClick={(e) => void requestOpenReviewScreen(e)}
                     className={isNextDisabled ? 'btn-primary' : 'btn-secondary'}
                   >
                     Review &amp; submit
@@ -3316,7 +3412,12 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               data-testid="review-before-submit"
               className="max-w-3xl"
             >
-              <h2 id="review-heading" className="font-display text-display text-ink">
+              <h2
+                ref={reviewHeadingRef}
+                id="review-heading"
+                tabIndex={-1}
+                className="font-display text-display text-ink outline-none focus:outline-none focus-visible:outline-none"
+              >
                 Review before submitting
               </h2>
               <p className="mt-3 text-lead text-ink-muted">

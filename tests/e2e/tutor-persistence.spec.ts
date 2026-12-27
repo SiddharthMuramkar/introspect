@@ -239,6 +239,7 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
     await expect(page.getByTestId('message-assistant-streaming')).toContainText(
       'PreToolUse hooks inspect every tool call first.'
     );
+    await page.waitForTimeout(550);
     await page.getByTestId('tutor-stop-button').click();
 
     await expect(page.getByTestId('tutor-status-notice').last()).toHaveText('Stopped');
@@ -266,12 +267,13 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
 
     // 3. Stop before first visible word -> keeps question + "Stopped before the reply began." + "Try again"
     await composer.fill('Early stop check');
+    await page.waitForTimeout(550);
     await Promise.all([
       page.waitForRequest((r) => new URL(r.url()).pathname === '/api/tutor'),
       page.getByTestId('tutor-send-button').click(),
     ]);
     await expect(page.getByTestId('tutor-stop-button')).toBeVisible();
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(550);
     await page.getByTestId('tutor-stop-button').click();
     await expect(page.getByTestId('tutor-status-notice').last()).toHaveText(
       'Stopped before the reply began.'
@@ -429,6 +431,7 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
       await expect(newerTab.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
       await newerTab.getByTestId('step-next-button').click();
       await expect(newerTab.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+      await newerTab.waitForTimeout(550);
       await newerTab.getByTestId('step-next-button').click();
       await expect(newerTab.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
 
@@ -443,6 +446,7 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
 
       // 5. Concurrent Lesson refusal: hold reply in Lesson 3, send in Lesson 1 -> exact message & composer restored
       await composer.fill('Hold lock in lesson 1');
+      await page.waitForTimeout(550);
       await page.getByTestId('tutor-send-button').click();
       await expect(page.getByTestId('message-assistant-streaming')).toContainText('Holding lock...');
 
@@ -569,6 +573,7 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
 
     // Start a slow reply on Step 1
     await composer.fill('Stopped by assessment start');
+    await page.waitForTimeout(550);
     await page.getByTestId('tutor-send-button').click();
     await expect(page.getByTestId('message-assistant-streaming')).toContainText(
       'Partial reply stopped by test start.'
@@ -594,6 +599,7 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
 
     // Move locally to Step 3 (which has a ConceptCheck widget not yet opened!) while test is open
     await page.getByTestId('step-next-button').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
     await expect(page.getByTestId('step-widget-locked-note')).toBeVisible();
@@ -601,6 +607,7 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
     // Submit the Topic Test in Tab B (so we also get a real attempt for Debrief!)
     await testTab.bringToFront();
     await testTab.getByTestId('review-submit-button').click();
+    await testTab.waitForTimeout(550);
     await testTab.getByTestId('confirm-submit-button').click();
     await expect(testTab).toHaveURL(new RegExp(`/attempts/${attemptId}/results`), {
       timeout: 15_000,
@@ -647,6 +654,7 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
     await expect(testTab.getByTestId('message-assistant-streaming')).toContainText(
       'Debrief partial sentence kept on stop.'
     );
+    await testTab.waitForTimeout(550);
     await testTab.getByTestId('tutor-stop-button').click();
     await expect(testTab.getByTestId('tutor-status-notice').last()).toHaveText('Stopped');
     await testTab.reload();
@@ -687,6 +695,7 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
     await guestPage.locator('#lesson-tutor-composer').fill('Guest early stop');
     await guestPage.getByTestId('tutor-send-button').click();
     await expect(guestPage.getByTestId('tutor-stop-button')).toBeVisible();
+    await guestPage.waitForTimeout(550);
     await guestPage.getByTestId('tutor-stop-button').click();
 
     await expect(guestPage.getByTestId('tutor-status-notice')).toHaveText(

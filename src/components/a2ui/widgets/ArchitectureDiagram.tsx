@@ -25,7 +25,9 @@ import {
   computeMinimalRevealScrollTop,
   findVerticalScrollContainer,
 } from '@/lib/tutor/scroll-helpers';
+import { focusElementAfterAction } from '@/lib/a2ui/step-resilience';
 import {
+  ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS,
   getEdgeKindMeta,
   InlineText,
   isRecord,
@@ -827,8 +829,10 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
     });
   };
 
-  const askTutorAboutSelected = () => {
+  const askTutorAboutSelected = (e?: React.MouseEvent<HTMLButtonElement>) => {
     if (callbacks.isTutorStreaming) return;
+    const buttonEl = e?.currentTarget ?? null;
+    const fromPointer = Boolean(e && e.detail > 0);
     if (selectedNode) {
       const prompt = buildArchitectureAskTutorPrompt({
         kind: 'node',
@@ -844,6 +848,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
         elementId: selectedNode.id,
         elementLabel: selectedNode.label,
       });
+      focusElementAfterAction(buttonEl, { fromPointer });
       return;
     }
 
@@ -866,6 +871,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
         elementId: selectedMessage.id,
         elementLabel,
       });
+      focusElementAfterAction(buttonEl, { fromPointer });
     }
   };
 
@@ -1762,10 +1768,10 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 @md:mt-0 @md:shrink-0 @md:flex-col @md:items-end">
             <button
               type="button"
-              disabled={callbacks.isTutorStreaming}
-              onClick={askTutorAboutSelected}
+              aria-disabled={callbacks.isTutorStreaming || undefined}
+              onClick={(e) => askTutorAboutSelected(e)}
               data-testid="architecture-ask-about-selected"
-              className="btn-secondary !min-h-10 inline-flex items-center gap-2 whitespace-nowrap"
+              className={`btn-secondary !min-h-10 inline-flex items-center gap-2 whitespace-nowrap ${ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS}`}
             >
               <MessageSquare aria-hidden="true" className="size-4" />
               Ask about this

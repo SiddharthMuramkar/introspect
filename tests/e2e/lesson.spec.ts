@@ -957,6 +957,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         });
       });
       try {
+        await page.waitForTimeout(550);
         await page.getByTestId('step-back-button').click();
         const barError = page
           .getByTestId('step-navigation')
@@ -1161,6 +1162,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     });
 
     const stopButton = page.getByTestId('tutor-stop-button');
+    await page.waitForTimeout(550);
     const [stopRequest] = await Promise.all([
       page.waitForRequest((request) => new URL(request.url()).pathname === '/api/tutor/stop'),
       stopButton.click(),
@@ -1176,6 +1178,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     // Turn 2 (length-stopped) -> clears prior Try again & retries without duplicating user message!
     await composer.fill('Explain PreToolUse permissionDecision deny.');
+    await page.waitForTimeout(550);
     await page.getByTestId('tutor-send-button').click();
     await expect(page.getByTestId('tutor-try-again-button')).toHaveCount(0);
 
@@ -1739,10 +1742,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
     await expect(liveRegion).toContainText('The code in this step has a bug');
 
+    await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
     await expect(liveRegion).toContainText('was still running, so the program canceled the lookup');
 
+    await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
     await expect(liveRegion).toContainText('A loop that stops after 3 rounds');
@@ -1945,6 +1950,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
+    await page.waitForTimeout(550);
     await page.getByTestId('step-back-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
 
@@ -2457,6 +2463,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     ]);
 
     // Returning to Step 1 and reloading keeps Step 1 collapsed with its 3 diagram sources
+    await page.waitForTimeout(550);
     await page.getByTestId('step-back-button').click();
     await expect(page.getByTestId('step-title')).toContainText('An agent is a loop');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');

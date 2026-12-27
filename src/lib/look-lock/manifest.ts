@@ -37,7 +37,7 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'about-exam',
   'about-exam-open',
 
-  // Lesson page (7)
+  // Lesson page (9)
   'lesson',
   'lesson-whole',
   'lesson-quiz',
@@ -45,6 +45,8 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'lesson-quiz-done',
   'lesson-end',
   'lesson-end-missed',
+  'lesson-signed-out',
+  'lesson-not-found',
 
   // Tutor panel (10)
   'tutor-start',
@@ -58,10 +60,11 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'tutor-stopped-early',
   'tutor-interrupted',
 
-  // Quick check (3)
+  // Quick check (4)
   'quick-check',
   'quick-check-wrong',
   'quick-check-right',
+  'quick-check-no-answer',
 
   // Scenario Walkthrough (6)
   'walkthrough',
@@ -71,7 +74,7 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'walkthrough-complete',
   'walkthrough-row-open',
 
-  // Simulator (7)
+  // Simulator (8)
   'simulator',
   'simulator-running',
   'simulator-pass',
@@ -79,8 +82,9 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'simulator-safety-stop',
   'simulator-rules-pass',
   'simulator-rules-changed',
+  'simulator-no-answer',
 
-  // Config inspector (7)
+  // Config inspector (8)
   'config',
   'config-errors',
   'config-pass',
@@ -88,6 +92,7 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'config-step-done',
   'config-check-again',
   'config-compare-line',
+  'config-conflict',
 
   // Diagram (2)
   'diagram',

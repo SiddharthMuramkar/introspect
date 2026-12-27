@@ -1295,7 +1295,7 @@ async function loadLessonSession(
         return {
           ok: false,
           code: 'LESSON_NOT_FOUND',
-          error: `Pinned lesson "${targetLessonId}" not found in release "${session.pinnedContentReleaseId}"`,
+          error: 'This lesson is not in the current course.',
         };
       }
       if (deferPreload) {
@@ -1321,7 +1321,7 @@ async function loadLessonSession(
         return {
           ok: false,
           code: 'LESSON_NOT_FOUND',
-          error: `Lesson "${targetLessonId}" was not found in active release "${activePair.contentReleaseId}".`,
+          error: 'This lesson is not in the current course.',
         };
       }
 
@@ -1518,6 +1518,39 @@ function buildMessageStatusMaps(messages: ReadonlyArray<StoredMessageRow>): {
     }
   }
   return { messageSeqs, messageStatuses };
+}
+
+/**
+ * Checks whether `lessonId` resolves in the active release (or in an existing pinned session for
+ * `learnerId`) so `/lessons/[lessonId]` can answer HTTP 404 before rendering the workspace.
+ * Returns `true` when no release is published yet so infrastructure errors aren't misreported as 404.
+ */
+export async function doesLessonExistForLearner(
+  pool: DbQueryable,
+  params: { lessonId: string; learnerId: string | null }
+): Promise<boolean> {
+  const activePair = await getActiveReleasePair(pool);
+  if (!activePair) return true;
+
+  const activeLesson = await getPublicLesson(pool, params.lessonId, activePair.contentReleaseId);
+  if (activeLesson) return true;
+
+  if (params.learnerId) {
+    const existingSession = await findLessonSessionByLearnerAndLesson(
+      params.learnerId,
+      params.lessonId
+    );
+    if (existingSession) {
+      const pinnedLesson = await getPublicLesson(
+        pool,
+        params.lessonId,
+        existingSession.pinnedContentReleaseId
+      );
+      if (pinnedLesson) return true;
+    }
+  }
+
+  return false;
 }
 
 export function buildProductionSessionStateResponse(

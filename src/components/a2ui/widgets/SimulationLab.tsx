@@ -25,6 +25,12 @@ import type {
 } from '@/lib/contracts';
 import { resolveActiveSimulationMachine } from '@/lib/a2ui/simulations';
 import {
+  LESSON_NO_ANSWER_MESSAGE,
+  focusElementAfterAction,
+  normalizeLessonActionError,
+} from '@/lib/a2ui/step-resilience';
+import {
+  ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS,
   getOutcomeMeta,
   InlineText,
   isRecord,
@@ -909,13 +915,49 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
 
   const [pickedEventId, setPickedEventId] = useState<string>('');
   const [isStepping, setIsStepping] = useState(false);
-  const [rpcError, setRpcError] = useState<string | null>(null);
+  const [rpcError, setRpcError] = useState<{
+    kind: 'signed_out' | 'no_answer' | 'server_error';
+    message: string;
+  } | null>(null);
   const traceRef = useRef<HTMLOListElement>(null);
+  const machinePanelRef = useRef<HTMLElement | null>(null);
+  const hookRulesRef = useRef<HTMLElement | null>(null);
+  const runEventBtnRef = useRef<HTMLButtonElement | null>(null);
+  const runConfigBtnRef = useRef<HTMLButtonElement | null>(null);
+  const resetBtnRef = useRef<HTMLButtonElement | null>(null);
+  const reviewTutorBtnRef = useRef<HTMLButtonElement | null>(null);
   const lastStepClickAtRef = useRef<number>(-Infinity);
+  const pendingFocusRef = useRef<{
+    action: 'run_event' | 'run_config' | 'reset';
+    fromPointer: boolean;
+    minStepCount?: number;
+    waitForZeroStepCount?: boolean;
+  } | null>(null);
+  const [focusTick, setFocusTick] = useState(0);
+  const pendingStepRef = useRef<{
+    submissionId: string;
+    eventId: string;
+    prevStepCount: number;
+    beatId: string | null;
+    ambiguous: boolean;
+  } | null>(null);
+  const pendingConfigRunRef = useRef<{
+    submissionId: string;
+    prevRunCount: number;
+    ambiguous: boolean;
+  } | null>(null);
+  const pendingResetRef = useRef<{
+    submissionId: string;
+    beatId: string | null;
+    ambiguous: boolean;
+  } | null>(null);
 
   useEffect(() => {
     setPickedEventId('');
     lastStepClickAtRef.current = -Infinity;
+    pendingStepRef.current = null;
+    pendingResetRef.current = null;
+    setRpcError(null);
   }, [activeBeatId]);
 
   const machineEvents = machine?.availableEvents;
@@ -994,72 +1036,310 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
     }
   };
 
-  const handleStepMachine = async () => {
+  // Apply post-press focus once stepping finishes and updated controls have rendered (#151).
+  useEffect(() => {
+    const req = pendingFocusRef.current;
+    if (!req || isStepping) return;
+    if (
+      req.action === 'run_event' &&
+      req.minStepCount !== undefined &&
+      (machine?.stepCount ?? 0) < req.minStepCount
+    ) {
+      return;
+    }
+    if (
+      req.action === 'reset' &&
+      req.waitForZeroStepCount &&
+      (machine?.stepCount ?? 0) > 0
+    ) {
+      return;
+    }
+    pendingFocusRef.current = null;
+    if (req.action === 'run_event') {
+      if (machine?.isTerminal && resetBtnRef.current) {
+        focusElementAfterAction(resetBtnRef.current, { fromPointer: req.fromPointer });
+      } else if (runEventBtnRef.current && !runEventBtnRef.current.disabled) {
+        focusElementAfterAction(runEventBtnRef.current, { fromPointer: req.fromPointer });
+      } else {
+        const firstChoice = machinePanelRef.current?.querySelector<HTMLInputElement>(
+          'input[type="radio"]:not(:disabled)'
+        );
+        focusElementAfterAction(firstChoice ?? resetBtnRef.current, {
+          fromPointer: req.fromPointer,
+        });
+      }
+      return;
+    }
+    if (req.action === 'run_config') {
+      focusElementAfterAction(runConfigBtnRef.current, { fromPointer: req.fromPointer });
+      return;
+    }
+    if (req.action === 'reset') {
+      const container = hasConfigControls ? hookRulesRef.current : machinePanelRef.current;
+      const firstChoice = container?.querySelector<HTMLInputElement>(
+        hasConfigControls
+          ? 'input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled)'
+          : 'input[type="radio"]:not(:disabled)'
+      );
+      focusElementAfterAction(firstChoice ?? runConfigBtnRef.current ?? runEventBtnRef.current, {
+        fromPointer: req.fromPointer,
+      });
+    }
+  }, [
+    focusTick,
+    isStepping,
+    machine?.isTerminal,
+    machine?.stepCount,
+    availableEvents.length,
+    selectedEventId,
+    hasConfigControls,
+  ]);
+
+  const handleStepMachine = async (e?: React.MouseEvent<HTMLButtonElement>) => {
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (now - lastStepClickAtRef.current < STEP_CLICK_COOLDOWN_MS) return;
     if (isStepping || !machine || machine.isTerminal || !selectedEventId) return;
+    const fromPointer = Boolean(e && e.detail > 0);
     lastStepClickAtRef.current = now;
     setRpcError(null);
     setIsStepping(true);
+
+    const existingPending = pendingStepRef.current;
+    const prevStepCount = machine.stepCount;
+    let submissionId =
+      existingPending &&
+      existingPending.eventId === selectedEventId &&
+      existingPending.beatId === activeBeatId
+        ? existingPending.submissionId
+        : makeSubmissionId('sim_sub');
+
     try {
+      // After a lost request/reply, check server state FIRST so a dropped reply never runs a second event
+      if (existingPending?.ambiguous && callbacks.onRefreshSurfaceState) {
+        const freshSurface = await callbacks.onRefreshSurfaceState(surfaceId);
+        const freshState = isRecord(freshSurface?.state) ? freshSurface.state : null;
+        const freshMachine =
+          freshState && isRecord(freshState.machine)
+            ? resolveActiveSimulationMachine({
+                archetype,
+                state: freshState,
+                beatId: activeBeatId,
+                firstBeatId,
+              })
+            : null;
+        const alreadyRan = Boolean(
+          freshMachine &&
+            (freshMachine.lastSubmissionId === existingPending.submissionId ||
+              freshMachine.stepCount > existingPending.prevStepCount)
+        );
+        if (alreadyRan) {
+          pendingStepRef.current = null;
+          setPickedEventId('');
+          pendingFocusRef.current = {
+            action: 'run_event',
+            fromPointer,
+            minStepCount: prevStepCount + 1,
+          };
+          setFocusTick((n) => n + 1);
+          return;
+        }
+        if (
+          existingPending.eventId === selectedEventId &&
+          existingPending.beatId === activeBeatId
+        ) {
+          submissionId = existingPending.submissionId;
+        } else {
+          submissionId = makeSubmissionId('sim_sub');
+        }
+      }
+
+      pendingStepRef.current = {
+        submissionId,
+        eventId: selectedEventId,
+        prevStepCount,
+        beatId: activeBeatId,
+        ambiguous: false,
+      };
+
       if (callbacks.onStepSimulation) {
         await callbacks.onStepSimulation(surfaceId, {
           action: 'step',
           event: selectedEventId,
+          submissionId,
           ...(activeBeatId ? { beatId: activeBeatId } : {}),
           ...(firstBeatId ? { firstBeatId } : {}),
         });
+        pendingStepRef.current = null;
         setPickedEventId('');
+        pendingFocusRef.current = {
+          action: 'run_event',
+          fromPointer,
+          minStepCount: prevStepCount + 1,
+        };
+        setFocusTick((n) => n + 1);
       }
     } catch (err) {
-      setRpcError(err instanceof Error ? err.message : 'Simulation step failed');
+      lastStepClickAtRef.current = -Infinity;
+      const normalized = normalizeLessonActionError(err);
+      if (normalized.kind === 'no_answer') {
+        pendingStepRef.current = {
+          submissionId: existingPending?.ambiguous ? existingPending.submissionId : submissionId,
+          eventId: existingPending?.ambiguous ? existingPending.eventId : selectedEventId,
+          prevStepCount: existingPending?.ambiguous ? existingPending.prevStepCount : prevStepCount,
+          beatId: existingPending?.ambiguous ? existingPending.beatId : activeBeatId,
+          ambiguous: true,
+        };
+        setRpcError({ kind: 'no_answer', message: LESSON_NO_ANSWER_MESSAGE });
+      } else if (normalized.kind === 'signed_out') {
+        if (pendingStepRef.current) pendingStepRef.current.ambiguous = false;
+        setRpcError({ kind: 'signed_out', message: normalized.message });
+      } else {
+        setRpcError({ kind: 'server_error', message: normalized.message });
+      }
+      pendingFocusRef.current = { action: 'run_event', fromPointer };
+      setFocusTick((n) => n + 1);
     } finally {
       setIsStepping(false);
     }
   };
 
-  const handleResetMachine = async () => {
+  const handleResetMachine = async (e?: React.MouseEvent<HTMLButtonElement>) => {
     if (isStepping) return;
+    const fromPointer = Boolean(e && e.detail > 0);
     lastStepClickAtRef.current = -Infinity;
     setPickedEventId('');
     setRpcError(null);
     setIsStepping(true);
+
+    const existingPending = pendingResetRef.current;
+    const submissionId = existingPending?.submissionId ?? makeSubmissionId('sim_rst');
+
     try {
+      if (existingPending?.ambiguous && callbacks.onRefreshSurfaceState) {
+        const freshSurface = await callbacks.onRefreshSurfaceState(surfaceId);
+        const freshState = isRecord(freshSurface?.state) ? freshSurface.state : null;
+        const freshMachine =
+          freshState && isRecord(freshState.machine)
+            ? resolveActiveSimulationMachine({
+                archetype,
+                state: freshState,
+                beatId: activeBeatId,
+                firstBeatId,
+              })
+            : null;
+        const alreadyReset = hasConfigControls
+          ? !freshState?.lastRun
+          : Boolean(freshMachine && freshMachine.stepCount === 0);
+        if (alreadyReset) {
+          pendingResetRef.current = null;
+          pendingStepRef.current = null;
+          pendingConfigRunRef.current = null;
+          pendingFocusRef.current = {
+            action: 'reset',
+            fromPointer,
+            waitForZeroStepCount: !hasConfigControls && (machine?.stepCount ?? 0) > 0,
+          };
+          setFocusTick((n) => n + 1);
+          return;
+        }
+      }
+
+      pendingResetRef.current = { submissionId, beatId: activeBeatId, ambiguous: false };
       if (callbacks.onStepSimulation) {
         await callbacks.onStepSimulation(surfaceId, {
           action: 'reset',
+          submissionId,
           ...(activeBeatId ? { beatId: activeBeatId } : {}),
           ...(firstBeatId ? { firstBeatId } : {}),
         });
       }
+      pendingResetRef.current = null;
+      pendingStepRef.current = null;
+      pendingConfigRunRef.current = null;
+      pendingFocusRef.current = {
+        action: 'reset',
+        fromPointer,
+        waitForZeroStepCount: !hasConfigControls && (machine?.stepCount ?? 0) > 0,
+      };
+      setFocusTick((n) => n + 1);
     } catch (err) {
-      setRpcError(err instanceof Error ? err.message : 'Simulation reset failed');
+      const normalized = normalizeLessonActionError(err);
+      if (normalized.kind === 'no_answer') {
+        pendingResetRef.current = { submissionId, beatId: activeBeatId, ambiguous: true };
+        setRpcError({ kind: 'no_answer', message: LESSON_NO_ANSWER_MESSAGE });
+      } else if (normalized.kind === 'signed_out') {
+        pendingResetRef.current = null;
+        setRpcError({ kind: 'signed_out', message: normalized.message });
+      } else {
+        setRpcError({ kind: 'server_error', message: normalized.message });
+      }
     } finally {
       setIsStepping(false);
     }
   };
 
-  const handleRunHookConfig = async () => {
+  const handleRunHookConfig = async (e?: React.MouseEvent<HTMLButtonElement>) => {
     if (isStepping) return;
+    const fromPointer = Boolean(e && e.detail > 0);
     setRpcError(null);
     setIsStepping(true);
+    const existingPending = pendingConfigRunRef.current;
+    const prevRunCount = runResult?.runCount ?? 0;
+    const submissionId = existingPending?.submissionId ?? makeSubmissionId('sim_run');
     try {
+      if (existingPending?.ambiguous && callbacks.onRefreshSurfaceState) {
+        const freshSurface = await callbacks.onRefreshSurfaceState(surfaceId);
+        const freshState = isRecord(freshSurface?.state) ? freshSurface.state : null;
+        const freshRun = (freshState?.lastRun ?? freshState?.lastResult) as
+          | SimulationRunResult
+          | undefined;
+        if (
+          freshRun &&
+          (freshRun.lastSubmissionId === existingPending.submissionId ||
+            (typeof freshRun.runCount === 'number' &&
+              freshRun.runCount > existingPending.prevRunCount))
+        ) {
+          pendingConfigRunRef.current = null;
+          pendingFocusRef.current = { action: 'run_config', fromPointer };
+          setFocusTick((n) => n + 1);
+          return;
+        }
+      }
+
+      pendingConfigRunRef.current = { submissionId, prevRunCount, ambiguous: false };
       if (callbacks.onStepSimulation) {
         await callbacks.onStepSimulation(surfaceId, {
           action: 'run_config',
           config: draft,
+          submissionId,
         });
       } else {
         await callbacks.onRunSimulation(surfaceId, draft);
       }
+      pendingConfigRunRef.current = null;
+      pendingFocusRef.current = { action: 'run_config', fromPointer };
+      setFocusTick((n) => n + 1);
     } catch (err) {
-      setRpcError(err instanceof Error ? err.message : 'Simulation RPC failed');
+      const normalized = normalizeLessonActionError(err);
+      if (normalized.kind === 'no_answer') {
+        pendingConfigRunRef.current = { submissionId, prevRunCount, ambiguous: true };
+        setRpcError({ kind: 'no_answer', message: LESSON_NO_ANSWER_MESSAGE });
+      } else if (normalized.kind === 'signed_out') {
+        pendingConfigRunRef.current = null;
+        setRpcError({ kind: 'signed_out', message: normalized.message });
+      } else {
+        setRpcError({ kind: 'server_error', message: normalized.message });
+      }
+      pendingFocusRef.current = { action: 'run_config', fromPointer };
+      setFocusTick((n) => n + 1);
     } finally {
       setIsStepping(false);
     }
   };
 
-  const handleReviewCheckpoint = () => {
+  const handleReviewCheckpoint = (e?: React.MouseEvent<HTMLButtonElement>) => {
+    if (callbacks.isTutorStreaming) return;
+    const fromPointer = Boolean(e && e.detail > 0);
     const lastSubmissionId =
       machine?.lastSubmissionId ?? runResult?.lastSubmissionId ?? makeSubmissionId('sim_chk');
     callbacks.onTriggerCheckpoint({
@@ -1075,6 +1355,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
         notes: draft.learnerNotes,
       },
     });
+    focusElementAfterAction(reviewTutorBtnRef.current, { fromPointer });
   };
 
   const displayVariables = useMemo(
@@ -1151,6 +1432,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
       {/* Declarative State Machine Controls (hidden when hook_lifecycle config lab controls are active) */}
       {machine && !hasConfigControls && (
         <section
+          ref={machinePanelRef}
           aria-label="Simulation controls"
           data-testid="simulation-machine-panel"
           className="panel min-w-0 space-y-4 p-4 sm:p-5"
@@ -1423,8 +1705,9 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                 Trace finished — reset to try another path.
               </p>
               <button
+                ref={resetBtnRef}
                 type="button"
-                onClick={() => void handleResetMachine()}
+                onClick={(e) => void handleResetMachine(e)}
                 disabled={isStepping}
                 data-testid="sim-reset-button"
                 className="btn-secondary inline-flex items-center gap-1.5"
@@ -1436,8 +1719,9 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           ) : (
             <div className="action-row pt-1">
               <button
+                ref={runEventBtnRef}
                 type="button"
-                onClick={() => void handleStepMachine()}
+                onClick={(e) => void handleStepMachine(e)}
                 disabled={isStepping || !selectedEventId || availableEvents.length === 0}
                 data-testid="sim-step-button"
                 className="btn-primary"
@@ -1445,8 +1729,9 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                 {isStepping ? 'Running…' : 'Run event'}
               </button>
               <button
+                ref={resetBtnRef}
                 type="button"
-                onClick={() => void handleResetMachine()}
+                onClick={(e) => void handleResetMachine(e)}
                 disabled={isStepping || (machine.stepCount === 0 && machine.trace.length === 0)}
                 data-testid="sim-reset-button"
                 className="btn-quiet inline-flex items-center gap-1.5"
@@ -1581,7 +1866,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
 
       {/* Hook Lifecycle Policy Rules (hook_lifecycle with config controls) */}
       {hasConfigControls && (
-        <section aria-label="Hook policy rules" className="space-y-3">
+        <section ref={hookRulesRef} aria-label="Hook policy rules" className="space-y-3">
           <h4 className="text-body font-medium text-ink">Configure hook policy rules</h4>
           <div className="panel divide-y divide-line text-ui">
             <Rule
@@ -1678,8 +1963,9 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
 
           <div className="action-row pt-1">
             <button
+              ref={runConfigBtnRef}
               type="button"
-              onClick={() => void handleRunHookConfig()}
+              onClick={(e) => void handleRunHookConfig(e)}
               disabled={isStepping}
               data-testid="sim-run-config-button"
               className="btn-primary"
@@ -1687,8 +1973,9 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
               {isStepping ? 'Checking…' : 'Check rules'}
             </button>
             <button
+              ref={resetBtnRef}
               type="button"
-              onClick={() => void handleResetMachine()}
+              onClick={(e) => void handleResetMachine(e)}
               disabled={isStepping}
               data-testid="sim-reset-button"
               className="btn-quiet inline-flex items-center gap-1.5"
@@ -1761,8 +2048,8 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
       )}
 
       {rpcError && (
-        <WidgetError detail={rpcError}>
-          The simulation step did not finish. Your rules and notes are still saved.
+        <WidgetError signedOut={rpcError.kind === 'signed_out'} testId="sim-rpc-error">
+          {rpcError.message}
         </WidgetError>
       )}
 
@@ -1782,11 +2069,12 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           className="field mt-2 block min-h-20 w-full resize-y"
         />
         <button
+          ref={reviewTutorBtnRef}
           type="button"
-          onClick={handleReviewCheckpoint}
-          disabled={callbacks.isTutorStreaming}
+          onClick={(e) => handleReviewCheckpoint(e)}
+          aria-disabled={callbacks.isTutorStreaming || undefined}
           data-testid="sim-review-with-tutor"
-          className="btn-quiet mt-2"
+          className={`btn-quiet mt-2 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
         >
           Review with tutor
         </button>

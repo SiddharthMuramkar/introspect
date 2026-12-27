@@ -25,6 +25,15 @@ import {
   resolveScenarioWalkthroughPresentation,
 } from '@/lib/a2ui/scenario-walkthrough';
 import {
+  DOUBLE_CLICK_GUARD_MS,
+  LESSON_NO_ANSWER_MESSAGE,
+  createDoubleClickGuard,
+  focusElementAfterAction,
+  normalizeLessonActionError,
+} from '@/lib/a2ui/step-resilience';
+import {
+  ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS,
+  ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS,
   InlineText,
   isRecord,
   makeSubmissionId,
@@ -330,7 +339,10 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
   const subtitle = resolveTextProp(context, props.subtitle, '');
 
   const [submitting, setSubmitting] = useState(false);
-  const [rpcError, setRpcError] = useState<string | null>(null);
+  const [rpcError, setRpcError] = useState<{
+    kind: 'signed_out' | 'no_answer' | 'server_error';
+    message: string;
+  } | null>(null);
   const [lastCommittedKey, setLastCommittedKey] = useState<string | null>(null);
   const [statusAnnouncement, setStatusAnnouncement] = useState('');
   const [justCommitted, setJustCommitted] = useState<{
@@ -344,7 +356,13 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
   const cachedSessionIdRef = useRef<string>('');
   const submittingRef = useRef(false);
   const latestOutcomeRef = useRef<HTMLElement | null>(null);
+  const activeStageRef = useRef<HTMLElement | null>(null);
   const committedHereRef = useRef(false);
+  const lastActionFromPointerRef = useRef(false);
+  const pendingResetFocusRef = useRef<{
+    fromPointer: boolean;
+    waitForEmptyHistory: boolean;
+  } | null>(null);
   const pendingScrollSeqRef = useRef<number | null>(null);
   const scrollSeqCounterRef = useRef(0);
   const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map());
@@ -354,6 +372,18 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     container: HTMLElement | null;
   } | null>(null);
   const prevBeatIdRef = useRef<string | null>(currentBeatId);
+  const swapGuardRef = useRef(createDoubleClickGuard());
+  const pendingCommitRef = useRef<{
+    submissionId: string;
+    stageId: string;
+    choiceId: string;
+    prevHistoryLen: number;
+    ambiguous: boolean;
+  } | null>(null);
+  const pendingResetRef = useRef<{
+    submissionId: string;
+    ambiguous: boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (typeof swState?.sessionId === 'string' && swState.sessionId) {
@@ -522,22 +552,79 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
   }, [swState?.sessionId]);
 
   const handleSelectChoice = (choiceId: string) => {
+    if (swapGuardRef.current.isGuarded()) return;
     setLastCommittedKey(null);
     context.dataContext.dataModel.set(`${statePath}/selectedChoiceId`, choiceId);
     callbacks.onDraftChange(surfaceId, { selectedChoiceId: choiceId });
   };
 
-  const handleCommit = async () => {
+  const handleCommit = async (e?: React.MouseEvent<HTMLButtonElement>) => {
+    if (swapGuardRef.current.isGuarded()) return;
     if (!currentStage || !selectedChoiceId || submittingRef.current || submitting || completed) return;
+    const fromPointer = Boolean(e && e.detail > 0);
+    lastActionFromPointerRef.current = fromPointer;
     submittingRef.current = true;
     committedHereRef.current = true;
     setRpcError(null);
     setSubmitting(true);
     const stageId = currentStage.stageId;
     const choiceId = selectedChoiceId;
+    const prevHistoryLen = history.length;
+
+    const existingPending = pendingCommitRef.current;
+    let submissionId =
+      existingPending &&
+      existingPending.stageId === stageId &&
+      existingPending.choiceId === choiceId
+        ? existingPending.submissionId
+        : makeSubmissionId('scn_sub');
+
     try {
+      // After a lost request/reply, check server state FIRST so a dropped reply never double-commits
+      if (existingPending?.ambiguous && callbacks.onRefreshSurfaceState) {
+        const freshSurface = await callbacks.onRefreshSurfaceState(surfaceId);
+        const freshState = isRecord(freshSurface?.state) ? freshSurface.state : null;
+        const freshHistory = Array.isArray(freshState?.history)
+          ? freshState.history.filter(isRecord)
+          : Array.isArray(freshState?.committedHistory)
+            ? freshState.committedHistory.filter(isRecord)
+            : [];
+        const alreadyCommitted =
+          Boolean(freshState?.completed) ||
+          freshHistory.length > existingPending.prevHistoryLen ||
+          freshHistory.some(
+            (entry) =>
+              entry.submissionId === existingPending.submissionId ||
+              entry.stageId === existingPending.stageId
+          );
+        if (alreadyCommitted) {
+          pendingCommitRef.current = null;
+          callbacks.onClearSurfaceDraft?.(surfaceId);
+          setLastCommittedKey(`${existingPending.stageId}:${existingPending.choiceId}`);
+          context.dataContext.dataModel.set(`${statePath}/selectedChoiceId`, null);
+          return;
+        }
+        // Server confirmed the lost request was NOT carried out -> carry it out now
+        if (
+          existingPending.stageId === stageId &&
+          existingPending.choiceId === choiceId
+        ) {
+          submissionId = existingPending.submissionId;
+        } else {
+          submissionId = makeSubmissionId('scn_sub');
+        }
+      }
+
+      pendingCommitRef.current = {
+        submissionId,
+        stageId,
+        choiceId,
+        prevHistoryLen,
+        ambiguous: false,
+      };
+
       if (callbacks.onCommitScenarioStage) {
-        await callbacks.onCommitScenarioStage(surfaceId, { stageId, choiceId });
+        await callbacks.onCommitScenarioStage(surfaceId, { stageId, choiceId, submissionId });
       } else {
         const sid = await resolveSessionId();
         const res = await fetch('/api/a2ui/rpc', {
@@ -547,7 +634,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           body: JSON.stringify({
             sessionId: sid,
             surfaceId,
-            submissionId: makeSubmissionId('scn_sub'),
+            submissionId,
             fn: 'commitScenarioStage',
             args: { stageId, choiceId },
           }),
@@ -593,25 +680,71 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           context.dataContext.dataModel.set(`${statePath}/remainingStageRange`, nextRemaining);
         }
       }
+      pendingCommitRef.current = null;
       setLastCommittedKey(`${stageId}:${choiceId}`);
       context.dataContext.dataModel.set(`${statePath}/selectedChoiceId`, null);
     } catch (err) {
       committedHereRef.current = false;
-      setRpcError(err instanceof Error ? err.message : 'Failed to commit scenario choice');
+      const normalized = normalizeLessonActionError(err);
+      if (normalized.kind === 'no_answer') {
+        pendingCommitRef.current = {
+          submissionId: existingPending?.ambiguous ? existingPending.submissionId : submissionId,
+          stageId: existingPending?.ambiguous ? existingPending.stageId : stageId,
+          choiceId: existingPending?.ambiguous ? existingPending.choiceId : choiceId,
+          prevHistoryLen: existingPending?.ambiguous ? existingPending.prevHistoryLen : prevHistoryLen,
+          ambiguous: true,
+        };
+        setRpcError({ kind: 'no_answer', message: LESSON_NO_ANSWER_MESSAGE });
+      } else if (normalized.kind === 'signed_out') {
+        if (pendingCommitRef.current) pendingCommitRef.current.ambiguous = false;
+        setRpcError({ kind: 'signed_out', message: normalized.message });
+      } else {
+        setRpcError({ kind: 'server_error', message: normalized.message });
+      }
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
-  const handleResetWalkthrough = async () => {
+  const handleResetWalkthrough = async (e?: React.MouseEvent<HTMLButtonElement>) => {
+    if (swapGuardRef.current.isGuarded()) return;
     if (submittingRef.current || submitting) return;
+    const fromPointer = Boolean(e && e.detail > 0);
+    swapGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
     submittingRef.current = true;
     setRpcError(null);
     setSubmitting(true);
+    const existingPending = pendingResetRef.current;
+    const submissionId = existingPending?.submissionId ?? makeSubmissionId('scn_rst');
     try {
+      if (existingPending?.ambiguous && callbacks.onRefreshSurfaceState) {
+        const freshSurface = await callbacks.onRefreshSurfaceState(surfaceId);
+        const freshState = isRecord(freshSurface?.state) ? freshSurface.state : null;
+        const freshHistory = Array.isArray(freshState?.history)
+          ? freshState.history
+          : Array.isArray(freshState?.committedHistory)
+            ? freshState.committedHistory
+            : [];
+        if (freshHistory.length === 0 && !freshState?.completed) {
+          pendingResetRef.current = null;
+          pendingCommitRef.current = null;
+          setLastCommittedKey(null);
+          setJustCommitted(null);
+          setOpenTimelineRowKey(null);
+          pendingScrollSeqRef.current = null;
+          pendingResetFocusRef.current = {
+            fromPointer,
+            waitForEmptyHistory: history.length > 0,
+          };
+          context.dataContext.dataModel.set(`${statePath}/selectedChoiceId`, null);
+          return;
+        }
+      }
+
+      pendingResetRef.current = { submissionId, ambiguous: false };
       if (callbacks.onResetScenarioWalkthrough) {
-        await callbacks.onResetScenarioWalkthrough(surfaceId);
+        await callbacks.onResetScenarioWalkthrough(surfaceId, submissionId);
       } else {
         const sid = await resolveSessionId();
         const res = await fetch('/api/a2ui/rpc', {
@@ -621,7 +754,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           body: JSON.stringify({
             sessionId: sid,
             surfaceId,
-            submissionId: makeSubmissionId('scn_rst'),
+            submissionId,
             fn: 'commitScenarioStage',
             args: { action: 'reset' },
           }),
@@ -661,21 +794,42 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         context.dataContext.dataModel.set(`${statePath}/history`, []);
         context.dataContext.dataModel.set(`${statePath}/committedHistory`, []);
       }
+      pendingResetRef.current = null;
+      pendingCommitRef.current = null;
       setLastCommittedKey(null);
       setJustCommitted(null);
       setOpenTimelineRowKey(null);
       pendingScrollSeqRef.current = null;
+      pendingResetFocusRef.current = {
+        fromPointer,
+        waitForEmptyHistory: history.length > 0,
+      };
       context.dataContext.dataModel.set(`${statePath}/selectedChoiceId`, null);
     } catch (err) {
-      setRpcError(err instanceof Error ? err.message : 'Failed to reset scenario walkthrough');
+      swapGuardRef.current.clear();
+      const normalized = normalizeLessonActionError(err);
+      if (normalized.kind === 'no_answer') {
+        pendingResetRef.current = { submissionId, ambiguous: true };
+        setRpcError({ kind: 'no_answer', message: LESSON_NO_ANSWER_MESSAGE });
+      } else if (normalized.kind === 'signed_out') {
+        pendingResetRef.current = null;
+        setRpcError({ kind: 'signed_out', message: normalized.message });
+      } else {
+        setRpcError({ kind: 'server_error', message: normalized.message });
+      }
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
-  const handleDiscussTradeoffs = (entry?: HistoryEntryView) => {
-    if (callbacks.isTutorStreaming) return;
+  const handleDiscussTradeoffs = (
+    entry?: HistoryEntryView,
+    e?: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    if (swapGuardRef.current.isGuarded() || callbacks.isTutorStreaming) return;
+    const buttonEl = e?.currentTarget ?? null;
+    const fromPointer = Boolean(e && e.detail > 0);
     const latest = entry ?? history[history.length - 1];
     const prompt = buildScenarioDiscussTradeoffsPrompt({
       title,
@@ -695,15 +849,16 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
 
     if (callbacks.onAskTutorAboutElement) {
       callbacks.onAskTutorAboutElement(prompt, ctxPayload);
-      return;
+    } else {
+      callbacks.onTriggerCheckpoint({
+        name: 'discuss_scenario_tradeoffs',
+        surfaceId,
+        sourceComponentId: context.componentModel.id,
+        submissionId: makeSubmissionId('scn_ask'),
+        context: { ...ctxPayload, prompt },
+      });
     }
-    callbacks.onTriggerCheckpoint({
-      name: 'discuss_scenario_tradeoffs',
-      surfaceId,
-      sourceComponentId: context.componentModel.id,
-      submissionId: makeSubmissionId('scn_ask'),
-      context: { ...ctxPayload, prompt },
-    });
+    focusElementAfterAction(buttonEl, { fromPointer });
   };
 
   const decisionNumber = history.length + 1;
@@ -804,6 +959,10 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       return;
     }
 
+    if (justCompleted) {
+      swapGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
+    }
+
     if (historyGrew || justCompleted) {
       const latest = history[history.length - 1];
       const parts: string[] = [];
@@ -842,14 +1001,31 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     }
   }, [history, completed, riskTally, currentBeatId]);
 
-  // After a choice (including the last choice), scroll the top of the outcome box into view.
+  // After a choice (including the last choice), scroll the top of the outcome box into view and focus it (#142, #151).
   useIsomorphicLayoutEffect(() => {
     const seq = pendingScrollSeqRef.current;
     if (seq === null || !featuredOutcome || !latestOutcomeRef.current) return;
     if (justCommitted?.scrollSeq !== seq) return;
     pendingScrollSeqRef.current = null;
     latestOutcomeRef.current.scrollIntoView?.({ block: 'start', behavior: 'auto' });
+    focusElementAfterAction(latestOutcomeRef.current, {
+      fromPointer: lastActionFromPointerRef.current,
+      scroll: 'never',
+    });
   }, [featuredOutcome, justCommitted?.scrollSeq]);
+
+  // After Start over completes, move focus to the first choice (scrolling only if out of view, #151).
+  useEffect(() => {
+    const req = pendingResetFocusRef.current;
+    if (!req || submitting || completed || !currentStage) return;
+    if (req.waitForEmptyHistory && history.length > 0) return;
+    const firstRadio = activeStageRef.current?.querySelector<HTMLInputElement>(
+      'input[type="radio"]:not(:disabled)'
+    );
+    if (!firstRadio) return;
+    pendingResetFocusRef.current = null;
+    focusElementAfterAction(firstRadio, { fromPointer: req.fromPointer });
+  }, [submitting, completed, currentStage, history.length]);
 
   // Keep the clicked timeline row anchored in view when closing an earlier row above it.
   const handleToggleTimelineRow = useCallback(
@@ -999,9 +1175,10 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         return (
           <section
             ref={latestOutcomeRef}
+            tabIndex={-1}
             aria-label={featuredOutcomeLabel}
             data-testid="scenario-latest-outcome"
-            className={`min-w-0 scroll-mt-4 space-y-3 rounded-xl border p-4 text-ui ${borderTone}`}
+            className={`min-w-0 scroll-mt-4 space-y-3 rounded-xl border p-4 text-ui outline-none focus:outline-none focus-visible:outline-none ${borderTone}`}
           >
             <div className="min-w-0 space-y-0.5">
               <p
@@ -1115,10 +1292,10 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                 <div className="pt-0.5">
                   <button
                     type="button"
-                    disabled={callbacks.isTutorStreaming}
-                    onClick={() => handleDiscussTradeoffs(featuredOutcome)}
+                    aria-disabled={callbacks.isTutorStreaming || undefined}
+                    onClick={(e) => handleDiscussTradeoffs(featuredOutcome, e)}
                     data-testid="scenario-latest-ask-tutor"
-                    className="btn-quiet inline-flex items-center gap-1.5 text-note text-accent"
+                    className={`btn-quiet inline-flex items-center gap-1.5 text-note text-accent ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
                   >
                     <MessageSquare className="size-3.5" aria-hidden="true" />
                     Ask Tutor about this decision
@@ -1133,6 +1310,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       {/* 3. Open decision, or the "Scenario walkthrough complete" box when all are made */}
       {currentStage && !completed && (
         <section
+          ref={activeStageRef}
           aria-label={currentStage.title}
           data-testid="scenario-active-stage"
           className="panel min-w-0 space-y-4 p-4 sm:p-5"
@@ -1205,7 +1383,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             <button
               type="button"
               disabled={!selectedChoiceId || submitting}
-              onClick={() => void handleCommit()}
+              onClick={(e) => void handleCommit(e)}
               data-testid="scenario-commit-choice"
               className="btn-primary"
             >
@@ -1214,10 +1392,10 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
 
             <button
               type="button"
-              disabled={callbacks.isTutorStreaming}
-              onClick={() => handleDiscussTradeoffs()}
+              aria-disabled={callbacks.isTutorStreaming || undefined}
+              onClick={(e) => handleDiscussTradeoffs(undefined, e)}
               data-testid="scenario-discuss-tradeoffs"
-              className="btn-quiet inline-flex items-center gap-2"
+              className={`btn-quiet inline-flex items-center gap-2 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
             >
               <MessageSquare className="size-4" aria-hidden="true" />
               Discuss trade-offs with Tutor
@@ -1227,7 +1405,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
               <button
                 type="button"
                 disabled={submitting}
-                onClick={() => void handleResetWalkthrough()}
+                onClick={(e) => void handleResetWalkthrough(e)}
                 data-testid="scenario-reset-walkthrough"
                 className="btn-quiet inline-flex items-center gap-1.5"
               >
@@ -1285,7 +1463,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             <button
               type="button"
               disabled={submitting}
-              onClick={() => void handleResetWalkthrough()}
+              onClick={(e) => void handleResetWalkthrough(e)}
               data-testid="scenario-reset-walkthrough"
               className="btn-quiet inline-flex items-center gap-1.5"
             >
@@ -1294,10 +1472,10 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             </button>
             <button
               type="button"
-              disabled={callbacks.isTutorStreaming}
-              onClick={() => handleDiscussTradeoffs()}
+              aria-disabled={callbacks.isTutorStreaming || undefined}
+              onClick={(e) => handleDiscussTradeoffs(undefined, e)}
               data-testid="scenario-discuss-tradeoffs"
-              className="btn-secondary inline-flex items-center gap-2"
+              className={`btn-secondary inline-flex items-center gap-2 ${ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS}`}
             >
               <MessageSquare className="size-4" aria-hidden="true" />
               Discuss trade-offs with Tutor
@@ -1306,7 +1484,11 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         </section>
       )}
 
-      {rpcError && <WidgetError detail={rpcError}>Could not commit your choice.</WidgetError>}
+      {rpcError && (
+        <WidgetError signedOut={rpcError.kind === 'signed_out'} testId="scenario-rpc-error">
+          {rpcError.message}
+        </WidgetError>
+      )}
 
       {/* 4. Every other made decision as one closed row each (hidden completely when 0 rows) */}
       {timelineIndices.length > 0 && (
@@ -1486,10 +1668,10 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                       <div className="pt-0.5">
                         <button
                           type="button"
-                          disabled={callbacks.isTutorStreaming}
-                          onClick={() => handleDiscussTradeoffs(entry)}
+                          aria-disabled={callbacks.isTutorStreaming || undefined}
+                          onClick={(e) => handleDiscussTradeoffs(entry, e)}
                           data-testid={`scenario-history-ask-tutor-${origIdx}`}
-                          className="btn-quiet inline-flex items-center gap-1.5 text-note text-accent"
+                          className={`btn-quiet inline-flex items-center gap-1.5 text-note text-accent ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
                         >
                           <MessageSquare className="size-3.5" aria-hidden="true" />
                           Ask Tutor about this decision

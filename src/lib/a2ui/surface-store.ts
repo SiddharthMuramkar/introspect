@@ -1447,6 +1447,8 @@ export async function executeAtomicSurfaceRpc(params: {
   allowedLessonId?: string;
   expectedAuthoredContentSha256?: string | null;
   expectedContentReleaseId?: string | null;
+  /** When true (conflict-safe config validation), evaluates without mutating `surfaces` or `submissions`. */
+  dryRun?: boolean;
   execute: (surface: ProductionSurfaceRowInternal) => {
     result: RpcResponse['result'];
     nextCreateSurfaceMessage: Record<string, unknown>;
@@ -1556,6 +1558,25 @@ export async function executeAtomicSurfaceRpc(params: {
         currentSurface: toPublicProductionSurfaceDto(surfaceInternal),
       };
     }
+    if (params.dryRun && params.fn === 'validateConfig') {
+      const execOut = params.execute(surfaceInternal);
+      const safeResult = redactSecretsDeep(execOut.result, {
+        allowGradedFeedbackSlice: false,
+      });
+      return {
+        kind: 'executed',
+        response: {
+          ok: true,
+          surfaceId: params.surfaceId,
+          revision: surfaceInternal.revision,
+          result: safeResult,
+          surface: toPublicProductionSurfaceDto(surfaceInternal),
+          idempotentReplay: false,
+          rpcMs: Math.max(0, Math.round(performance.now() - params.startedAtMs)),
+        },
+      };
+    }
+
     const prepared = buildValidatedSurfaceRpcCommit({
       surfaceInternal,
       submissionId: params.submissionId,

@@ -41,7 +41,6 @@ import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import {
   applyDataA2uiToSurfaces,
   extractClientSurfaceState,
-  formatConflictValue,
   mergeCitations,
   type DraftConflictState,
 } from '@/lib/a2ui/client-surface-utils';
@@ -52,7 +51,6 @@ import {
   ensureBrowserDraftScopeForLearner,
   flushSurfaceDraftKeepalive,
   readLocalSurfaceDraft,
-  threeWayMergeDraftState,
   writeLocalSurfaceDraft,
 } from '@/lib/a2ui/draft-sync';
 import {
@@ -60,6 +58,7 @@ import {
   TUTOR_REPLY_INTERRUPTED_MESSAGE,
   TutorStreamSilenceError,
   buildOrderedTutorTranscript,
+  createSurfaceSaveSerializer,
   describeRequestError,
   extractAssessmentLockFrom403,
   extractDegradationNotice,
@@ -70,7 +69,15 @@ import {
   type LiveStreamingTurnItem,
   type LocalInterruptedTurnState,
 } from '@/lib/a2ui/workspace-client';
+import {
+  DOUBLE_CLICK_GUARD_MS,
+  LessonActionError,
+  createDoubleClickGuard,
+  type UnconfirmedDraftSend,
+} from '@/lib/a2ui/step-resilience';
+import { DraftConflictBanner } from '@/components/a2ui/DraftConflictBanner';
 import { DynamicA2uiSurface } from '@/components/a2ui/DynamicA2uiSurface';
+import { resolveSaveConflict } from '@/components/lesson/lesson-workspace-logic';
 import {
   WidgetCallbacksContext,
   type WidgetCallbacksValue,
@@ -291,10 +298,19 @@ export function DebriefWorkspace({
   const prefilledInitialFocusRef = useRef<boolean>(false);
 
   const stopRequestRef = useRef<Promise<unknown> | null>(null);
+  const stopGuardRef = useRef(createDoubleClickGuard());
+  const sendGuardRef = useRef(createDoubleClickGuard());
 
   const draftBaseStateRef = useRef<Record<string, DraftBase>>({});
   const draftDebounceTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const draftRetryTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const draftRetryAttemptsRef = useRef<Record<string, number>>({});
   const draftVersionCounterRef = useRef<Record<string, number>>({});
+  const saveSerializerRef = useRef(createSurfaceSaveSerializer());
+  const unconfirmedDraftSendsRef = useRef<Record<string, UnconfirmedDraftSend[]>>({});
+  const draftConflictsRef = useRef<Record<string, DraftConflictState>>({});
+  draftConflictsRef.current = draftConflicts;
+  const pendingRetrySurfaceIdsRef = useRef<Set<string>>(new Set());
 
   const stateRef = useRef({
     sessionId,
@@ -465,16 +481,61 @@ export function DebriefWorkspace({
       for (const surfaceId of plan.drop) {
         clearLocalSurfaceDraft(data.session.learnerId, data.session.id, surfaceId);
       }
-      setDirtyDraftOverlay((prev) => {
-        const next = { ...plan.overlay, ...prev };
-        for (const surfaceId of plan.drop) delete next[surfaceId];
-        // While a reply streams, an activity it just opened may not be saved yet, so keep its draft.
-        if (!activeTurnRef.current) {
-          for (const surfaceId of Object.keys(next)) {
-            if (!plan.bases[surfaceId]) delete next[surfaceId];
-          }
+      const nextOverlay: Record<string, Record<string, unknown>> = {
+        ...plan.overlay,
+        ...stateRef.current.dirtyDraftOverlay,
+      };
+      for (const surfaceId of plan.drop) delete nextOverlay[surfaceId];
+      // While a reply streams, an activity it just opened may not be saved yet, so keep its draft.
+      if (!activeTurnRef.current) {
+        for (const surfaceId of Object.keys(nextOverlay)) {
+          if (!plan.bases[surfaceId]) delete nextOverlay[surfaceId];
         }
-        return next;
+      }
+      stateRef.current = { ...stateRef.current, dirtyDraftOverlay: nextOverlay };
+      setDirtyDraftOverlay(nextOverlay);
+
+      // Restore unresolved real conflicts on reload without sending any save (#151)
+      const restoredConflicts: Record<string, DraftConflictState> = {};
+      for (const surface of restoredSurfaces) {
+        const sid = surface.surfaceId;
+        const patch = nextOverlay[sid];
+        const base = draftBaseStateRef.current[sid];
+        if (!patch || !base) continue;
+        if (base.revision < surface.revision) {
+          const serverBase = draftBaseFromSurface(surface);
+          const outcome = resolveSaveConflict({
+            base,
+            patch,
+            server: serverBase,
+            unconfirmedSends: unconfirmedDraftSendsRef.current[sid],
+          });
+          if (outcome.kind === 'conflict') {
+            restoredConflicts[sid] = {
+              surfaceId: sid,
+              currentRevision: serverBase.revision,
+              currentState: serverBase.state,
+              currentSurface: surface,
+              localPatch: patch,
+              conflicts: outcome.conflicts,
+            };
+          } else {
+            pendingRetrySurfaceIdsRef.current.add(sid);
+          }
+        } else {
+          pendingRetrySurfaceIdsRef.current.add(sid);
+        }
+      }
+      setDraftConflicts((prev) => {
+        const merged: Record<string, DraftConflictState> = {};
+        for (const [id, existing] of Object.entries(prev)) {
+          if (nextOverlay[id]) merged[id] = existing;
+        }
+        for (const [id, restored] of Object.entries(restoredConflicts)) {
+          merged[id] = restored;
+        }
+        draftConflictsRef.current = merged;
+        return merged;
       });
 
       const restoredStage = restoredSurfaces.filter((s) => s.placement === 'stage');
@@ -751,6 +812,9 @@ export function DebriefWorkspace({
       for (const timer of draftDebounceTimersRef.current.values()) {
         clearTimeout(timer);
       }
+      for (const timer of draftRetryTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
     };
   }, [openOrResumeDebrief, clearStillWorkingTimer]);
 
@@ -820,25 +884,43 @@ export function DebriefWorkspace({
     }
   }, [composerInput, loading, mobilePane, isDesktop]);
 
-  const clearDraft = useCallback((surfaceId: string) => {
-    const { sessionId: sid, learnerId: lid } = stateRef.current;
-    setDirtyDraftOverlay((prev) => {
-      if (!prev[surfaceId]) return prev;
-      const next = { ...prev };
-      delete next[surfaceId];
-      return next;
-    });
-    setDraftConflicts((prev) => {
-      if (!prev[surfaceId]) return prev;
-      const next = { ...prev };
-      delete next[surfaceId];
-      return next;
-    });
-    if (lid && sid) clearLocalSurfaceDraft(lid, sid, surfaceId);
+  const cancelDraftSync = useCallback((surfaceId: string) => {
+    const timer = draftDebounceTimersRef.current.get(surfaceId);
+    if (timer) clearTimeout(timer);
+    draftDebounceTimersRef.current.delete(surfaceId);
+    const retryTimer = draftRetryTimersRef.current.get(surfaceId);
+    if (retryTimer) clearTimeout(retryTimer);
+    draftRetryTimersRef.current.delete(surfaceId);
   }, []);
 
-  // Optimistic Draft Synchronization ($0 PATCH + 409 deterministic 3-way merge)
-  const syncSurfaceDraft = useCallback(
+  const clearDraft = useCallback(
+    (surfaceId: string) => {
+      cancelDraftSync(surfaceId);
+      delete unconfirmedDraftSendsRef.current[surfaceId];
+      delete draftRetryAttemptsRef.current[surfaceId];
+      const { sessionId: sid, learnerId: lid } = stateRef.current;
+      setDirtyDraftOverlay((prev) => {
+        if (!prev[surfaceId]) return prev;
+        const next = { ...prev };
+        delete next[surfaceId];
+        stateRef.current = { ...stateRef.current, dirtyDraftOverlay: next };
+        return next;
+      });
+      setDraftConflicts((prev) => {
+        if (!prev[surfaceId]) return prev;
+        const next = { ...prev };
+        delete next[surfaceId];
+        draftConflictsRef.current = next;
+        return next;
+      });
+      if (lid && sid) clearLocalSurfaceDraft(lid, sid, surfaceId);
+    },
+    [cancelDraftSync]
+  );
+
+  const scheduleDraftRetryRef = useRef<(surfaceId: string) => void>(() => {});
+
+  const sendSurfaceDraftOnce = useCallback(
     async (
       surfaceId: string,
       options?: {
@@ -846,8 +928,10 @@ export function DebriefWorkspace({
         overridePatch?: Record<string, unknown>;
         activeStageTab?: boolean;
         keepalive?: boolean;
+        resolvingConflict?: boolean;
       }
-    ) => {
+    ): Promise<void> => {
+      if (draftConflictsRef.current[surfaceId] && !options?.resolvingConflict) return;
       const { sessionId: sid, surfaces: curSurfaces, dirtyDraftOverlay: curOverlay } =
         stateRef.current;
       if (!sid) return;
@@ -891,6 +975,8 @@ export function DebriefWorkspace({
 
         if (res.ok) {
           const okBody = (await res.json()) as SurfaceStatePatchResponse;
+          delete unconfirmedDraftSendsRef.current[surfaceId];
+          delete draftRetryAttemptsRef.current[surfaceId];
           // A widget action may have saved a newer revision while this request was in flight.
           if (shouldApplyRevision(draftBaseStateRef.current[surfaceId]?.revision, okBody.revision)) {
             setSurfaces((prev) =>
@@ -909,9 +995,32 @@ export function DebriefWorkspace({
               if (!prev[surfaceId]) return prev;
               const next = { ...prev };
               delete next[surfaceId];
+              draftConflictsRef.current = next;
               return next;
             });
+            if (stateRef.current.learnerId) {
+              const latestPatch = stateRef.current.dirtyDraftOverlay[surfaceId];
+              const nextBase = draftBaseStateRef.current[surfaceId];
+              if (latestPatch && nextBase) {
+                writeLocalSurfaceDraft({
+                  learnerId: stateRef.current.learnerId,
+                  sessionId: sid,
+                  surfaceId,
+                  baseRevision: nextBase.revision,
+                  baseState: nextBase.state,
+                  patch: latestPatch,
+                  authoredContentSha256: nextBase.authoredContentSha256,
+                  dirty: true,
+                  updatedAt: new Date().toISOString(),
+                });
+              }
+            }
           }
+          return;
+        }
+
+        if (res.status === 401) {
+          cancelDraftSync(surfaceId);
           return;
         }
 
@@ -930,93 +1039,182 @@ export function DebriefWorkspace({
           if (notice) {
             setDegradationNotice(notice);
           }
+          scheduleDraftRetryRef.current(surfaceId);
           return;
         }
 
         if (res.status === 409) {
           const conflictBody = (await res.json()) as SurfaceStatePatchResponse;
-          // The learner typed again meanwhile. That edit's own save is already scheduled.
-          if ((draftVersionCounterRef.current[surfaceId] ?? 0) !== versionAtStart) return;
           const serverRev = conflictBody.currentRevision ?? conflictBody.revision;
           const serverState =
             conflictBody.currentState ?? extractClientSurfaceState(conflictBody.surface);
-          const latestPatch =
-            options?.overridePatch ?? stateRef.current.dirtyDraftOverlay[surfaceId];
-          const decision = decideStoredDraft(
-            latestPatch
-              ? {
-                  patch: latestPatch,
-                  dirty: true,
-                  authoredContentSha256: baseEntry.authoredContentSha256,
-                }
-              : null,
-            {
-              state: serverState,
-              authoredContentSha256: conflictBody.surface.authoredContentSha256,
-            }
-          );
-          if (decision !== 'restore') {
+          const server: DraftBase = {
+            ...draftBaseFromSurface(conflictBody.surface),
+            revision: serverRev,
+            state: serverState,
+          };
+          const latestPatch = options?.resolvingConflict
+            ? (stateRef.current.dirtyDraftOverlay[surfaceId] ?? options.overridePatch)
+            : stateRef.current.dirtyDraftOverlay[surfaceId];
+          if (!latestPatch) {
             setSurfaces((prev) =>
               prev.map((s) => (s.surfaceId === surfaceId ? conflictBody.surface : s))
             );
-            draftBaseStateRef.current[surfaceId] = {
-              ...draftBaseFromSurface(conflictBody.surface),
-              revision: serverRev,
-              state: serverState,
-            };
-            clearDraft(surfaceId);
-            if (decision === 'purge') {
-              setDraftSyncNotice('This activity was updated. Here is the latest version.');
-            }
+            draftBaseStateRef.current[surfaceId] = server;
+            delete unconfirmedDraftSendsRef.current[surfaceId];
             return;
           }
 
-          const localState = applyNestedDraftPatch(baseEntry.state, latestPatch ?? {});
-
-          const merge = threeWayMergeDraftState({
-            baseState: baseEntry.state,
-            localState,
-            serverState,
+          const outcome = resolveSaveConflict({
+            base: baseEntry,
+            patch: latestPatch,
+            server,
+            unconfirmedSends: unconfirmedDraftSendsRef.current[surfaceId],
           });
 
-          if (!merge.hasConflicts) {
-            setSurfaces((prev) =>
-              prev.map((s) => (s.surfaceId === surfaceId ? conflictBody.surface : s))
-            );
-            draftBaseStateRef.current[surfaceId] = {
-              ...draftBaseFromSurface(conflictBody.surface),
-              revision: serverRev,
-              state: serverState,
-            };
-            if (Object.keys(merge.mergedPatch).length > 0) {
-              setDraftSyncNotice('Merged updates cleanly with latest saved state.');
-              await syncSurfaceDraft(surfaceId, {
-                overrideRevision: serverRev,
-                overridePatch: merge.mergedPatch,
-              });
-            } else {
-              clearDraft(surfaceId);
-            }
-          } else {
-            setDraftConflicts((prev) => ({
-              ...prev,
-              [surfaceId]: {
-                surfaceId,
-                currentRevision: serverRev,
-                currentState: serverState,
-                currentSurface: conflictBody.surface,
-                localPatch: latestPatch ?? {},
-                conflicts: merge.conflicts,
-              },
-            }));
+          if (outcome.kind === 'conflict') {
+            cancelDraftSync(surfaceId);
+            setDraftConflicts((prev) => {
+              const next = {
+                ...prev,
+                [surfaceId]: {
+                  surfaceId,
+                  currentRevision: serverRev,
+                  currentState: serverState,
+                  currentSurface: conflictBody.surface,
+                  localPatch: latestPatch,
+                  conflicts: outcome.conflicts,
+                },
+              };
+              draftConflictsRef.current = next;
+              return next;
+            });
+            return;
           }
+
+          delete unconfirmedDraftSendsRef.current[surfaceId];
+          setSurfaces((prev) =>
+            prev.map((s) => (s.surfaceId === surfaceId ? conflictBody.surface : s))
+          );
+          draftBaseStateRef.current[surfaceId] = server;
+          if (outcome.kind === 'resend') {
+            await sendSurfaceDraftOnce(surfaceId, {
+              overrideRevision: serverRev,
+              overridePatch: outcome.patch,
+              resolvingConflict: options?.resolvingConflict,
+            });
+            return;
+          }
+          clearDraft(surfaceId);
+          if (outcome.kind === 'content-replaced') {
+            setDraftSyncNotice('This activity was updated. Here is the latest version.');
+          }
+          return;
+        }
+
+        if (res.status >= 500) {
+          scheduleDraftRetryRef.current(surfaceId);
         }
       } catch {
-        // Keep local draft intact in browser storage for retry
+        // Remember this tab's unconfirmed save so a subsequent 409 recognizing our own lost-reply
+        // commit never self-conflicts, and schedule automatic retry.
+        if (patchToSend && Object.keys(patchToSend).length > 0) {
+          const prevList = unconfirmedDraftSendsRef.current[surfaceId] ?? [];
+          unconfirmedDraftSendsRef.current[surfaceId] = [
+            ...prevList.slice(-4),
+            {
+              baseRevision: expectedRevision,
+              patch: patchToSend,
+              expectedState: applyNestedDraftPatch(baseEntry.state, patchToSend),
+            },
+          ];
+        }
+        if (!draftConflictsRef.current[surfaceId]) {
+          scheduleDraftRetryRef.current(surfaceId);
+        }
       }
     },
-    [clearDraft]
+    [cancelDraftSync, clearDraft]
   );
+
+  // Optimistic Draft Synchronization (serialized per surface via `saveSerializerRef`)
+  const syncSurfaceDraft = useCallback(
+    (
+      surfaceId: string,
+      options?: {
+        overrideRevision?: number;
+        overridePatch?: Record<string, unknown>;
+        activeStageTab?: boolean;
+        keepalive?: boolean;
+        resolvingConflict?: boolean;
+      }
+    ): Promise<void> => {
+      if (draftConflictsRef.current[surfaceId] && !options?.resolvingConflict) {
+        return Promise.resolve();
+      }
+      const version = options?.resolvingConflict
+        ? undefined
+        : (draftVersionCounterRef.current[surfaceId] ?? 0);
+      return saveSerializerRef.current.request(
+        surfaceId,
+        () => sendSurfaceDraftOnce(surfaceId, options),
+        version
+      );
+    },
+    [sendSurfaceDraftOnce]
+  );
+
+  const scheduleDraftRetry = useCallback(
+    (surfaceId: string) => {
+      if (draftConflictsRef.current[surfaceId]) return;
+      if (draftRetryTimersRef.current.has(surfaceId)) return;
+      const attempt = draftRetryAttemptsRef.current[surfaceId] ?? 0;
+      const delays = [2_000, 4_000, 8_000];
+      const delayMs = delays[Math.min(attempt, delays.length - 1)];
+      draftRetryAttemptsRef.current[surfaceId] = attempt + 1;
+      const timer = setTimeout(() => {
+        draftRetryTimersRef.current.delete(surfaceId);
+        if (!isMountedRef.current || draftConflictsRef.current[surfaceId]) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          scheduleDraftRetryRef.current(surfaceId);
+          return;
+        }
+        if (stateRef.current.dirtyDraftOverlay[surfaceId]) {
+          void syncSurfaceDraft(surfaceId);
+        }
+      }, delayMs);
+      draftRetryTimersRef.current.set(surfaceId, timer);
+    },
+    [syncSurfaceDraft]
+  );
+  scheduleDraftRetryRef.current = scheduleDraftRetry;
+
+  useEffect(() => {
+    if (pendingRetrySurfaceIdsRef.current.size === 0 || !sessionId) return;
+    const ids = [...pendingRetrySurfaceIdsRef.current];
+    pendingRetrySurfaceIdsRef.current.clear();
+    for (const id of ids) {
+      if (!draftConflictsRef.current[id] && stateRef.current.dirtyDraftOverlay[id]) {
+        void syncSurfaceDraft(id);
+      }
+    }
+  }, [surfaces, sessionId, syncSurfaceDraft]);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      const { sessionId: sid, dirtyDraftOverlay: curOverlay } = stateRef.current;
+      if (!sid) return;
+      for (const [surfaceId, patch] of Object.entries(curOverlay)) {
+        if (!patch || Object.keys(patch).length === 0) continue;
+        if (draftConflictsRef.current[surfaceId]) continue;
+        cancelDraftSync(surfaceId);
+        draftRetryAttemptsRef.current[surfaceId] = 0;
+        void syncSurfaceDraft(surfaceId);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [cancelDraftSync, syncSurfaceDraft]);
 
   useEffect(() => {
     const flushAllDirty = () => {
@@ -1025,6 +1223,9 @@ export function DebriefWorkspace({
       if (!sid) return;
       for (const [surfaceId, patch] of Object.entries(curOverlay)) {
         if (!patch || Object.keys(patch).length === 0) continue;
+        if (draftConflictsRef.current[surfaceId]) continue;
+        const curVersion = draftVersionCounterRef.current[surfaceId] ?? 0;
+        if (saveSerializerRef.current.isSaving(surfaceId, curVersion)) continue;
         const target = curSurfaces.find((s) => s.surfaceId === surfaceId);
         if (!target) continue;
         const base = draftBaseStateRef.current[surfaceId] ?? draftBaseFromSurface(target);
@@ -1052,17 +1253,13 @@ export function DebriefWorkspace({
     };
   }, []);
 
-  const cancelDraftSync = useCallback((surfaceId: string) => {
-    const timer = draftDebounceTimersRef.current.get(surfaceId);
-    if (timer) clearTimeout(timer);
-    draftDebounceTimersRef.current.delete(surfaceId);
-  }, []);
-
   const scheduleDraftSync = useCallback(
     (surfaceId: string) => {
+      if (draftConflictsRef.current[surfaceId]) return;
       cancelDraftSync(surfaceId);
       const timer = setTimeout(() => {
         draftDebounceTimersRef.current.delete(surfaceId);
+        if (draftConflictsRef.current[surfaceId]) return;
         void syncSurfaceDraft(surfaceId);
       }, 450);
       draftDebounceTimersRef.current.set(surfaceId, timer);
@@ -1086,10 +1283,12 @@ export function DebriefWorkspace({
       draftVersionCounterRef.current[surfaceId] =
         (draftVersionCounterRef.current[surfaceId] ?? 0) + 1;
 
-      setDirtyDraftOverlay((prev) => ({
-        ...prev,
+      const nextOverlay = {
+        ...curOverlay,
         [surfaceId]: mergedPatch,
-      }));
+      };
+      stateRef.current = { ...stateRef.current, dirtyDraftOverlay: nextOverlay };
+      setDirtyDraftOverlay(nextOverlay);
       setDraftSyncNotice(null);
 
       if (lid && sid) {
@@ -1106,26 +1305,29 @@ export function DebriefWorkspace({
         });
       }
 
-      scheduleDraftSync(surfaceId);
+      if (!draftConflictsRef.current[surfaceId]) {
+        scheduleDraftSync(surfaceId);
+      }
     },
     [scheduleDraftSync]
   );
 
   const handleResolveConflictKeepLocal = useCallback(
     async (surfaceId: string) => {
-      const conflict = draftConflicts[surfaceId];
+      const conflict = draftConflictsRef.current[surfaceId];
       if (!conflict) return;
       await syncSurfaceDraft(surfaceId, {
         overrideRevision: conflict.currentRevision,
-        overridePatch: conflict.localPatch,
+        overridePatch: stateRef.current.dirtyDraftOverlay[surfaceId] ?? conflict.localPatch,
+        resolvingConflict: true,
       });
     },
-    [draftConflicts, syncSurfaceDraft]
+    [syncSurfaceDraft]
   );
 
   const handleResolveConflictUseServer = useCallback(
     (surfaceId: string) => {
-      const conflict = draftConflicts[surfaceId];
+      const conflict = draftConflictsRef.current[surfaceId];
       if (!conflict) return;
       setSurfaces((prev) =>
         prev.map((s) => (s.surfaceId === surfaceId ? conflict.currentSurface : s))
@@ -1137,7 +1339,7 @@ export function DebriefWorkspace({
       };
       clearDraft(surfaceId);
     },
-    [draftConflicts, clearDraft]
+    [clearDraft]
   );
 
   const handleSwitchStageTab = useCallback(
@@ -1169,25 +1371,66 @@ export function DebriefWorkspace({
     [mobilePane, activeStageSurfaceId]
   );
 
+  const handleRefreshSurfaceState = useCallback(
+    async (surfaceId: string): Promise<PersistedSurfaceDTO | null> => {
+      const sid = stateRef.current.sessionId;
+      if (!sid) throw new LessonActionError('no_answer');
+      let res: Response;
+      try {
+        const qs =
+          stateRef.current.focusItemPosition !== null
+            ? `?focusItem=${encodeURIComponent(String(stateRef.current.focusItemPosition))}`
+            : '';
+        res = await fetch(`/api/debrief/${encodeURIComponent(sid)}${qs}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+      } catch {
+        throw new LessonActionError('no_answer');
+      }
+      if (res.status === 401) {
+        throw new LessonActionError('signed_out', undefined, 401);
+      }
+      if (!res.ok) {
+        throw new LessonActionError('no_answer');
+      }
+      const data = (await res.json()) as DebriefSessionApiResponse;
+      hydrateFromDebriefResponse(data, false);
+      return (data.surfaces ?? []).find((s) => s.surfaceId === surfaceId) ?? null;
+    },
+    [hydrateFromDebriefResponse]
+  );
+
   // Deterministic $0 RPC caller (`POST /api/a2ui/rpc`) for remedial Drills (ConceptCheck, ConfigInspector)
   const invokeSurfaceRpc = useCallback(
-    async (req: Omit<RpcRequest, 'sessionId'>): Promise<RpcResponse> => {
+    async (
+      req: Omit<RpcRequest, 'sessionId'>,
+      options?: { skipSurfaceCommit?: boolean }
+    ): Promise<RpcResponse> => {
       const sid = stateRef.current.sessionId;
-      if (!sid) throw new Error('Debrief session not initialized');
+      if (!sid) throw new LessonActionError('no_answer');
 
-      const res = await fetch('/api/a2ui/rpc', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          buildSurfaceRpcBody({
-            sessionId: sid,
-            contentReleaseId: stateRef.current.pinnedReleaseId,
-            surface: stateRef.current.surfaces.find((s) => s.surfaceId === req.surfaceId),
-            request: req,
-          })
-        ),
-      });
+      let res: Response;
+      try {
+        res = await fetch('/api/a2ui/rpc', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(
+            buildSurfaceRpcBody({
+              sessionId: sid,
+              contentReleaseId: stateRef.current.pinnedReleaseId,
+              surface: stateRef.current.surfaces.find((s) => s.surfaceId === req.surfaceId),
+              request: req,
+            })
+          ),
+        });
+      } catch {
+        throw new LessonActionError('no_answer');
+      }
+      if (res.status === 401) {
+        throw new LessonActionError('signed_out', undefined, 401);
+      }
       const body = (await res.json().catch(() => null)) as
         | (RpcResponse & { error?: string } & Record<string, unknown>)
         | null;
@@ -1234,20 +1477,27 @@ export function DebriefWorkspace({
         if (!activeTurnRef.current) await refreshExistingDebrief(sid);
       }
       if (!res.ok || !body?.ok) {
-        throw new Error(
-          describeRequestError(body, 'That did not go through. Please try again.', res.status)
+        if (body === null && res.status >= 500) {
+          throw new LessonActionError('no_answer');
+        }
+        throw new LessonActionError(
+          'server_error',
+          describeRequestError(body, 'That did not go through. Please try again.', res.status),
+          res.status
         );
       }
       setDegradationNotice(null);
 
-      if (shouldApplyRevision(draftBaseStateRef.current[req.surfaceId]?.revision, body.revision)) {
-        setSurfaces((prev) =>
-          prev.map((s) => (s.surfaceId === req.surfaceId ? body.surface : s))
-        );
-        draftBaseStateRef.current[req.surfaceId] = {
-          ...draftBaseFromSurface(body.surface),
-          revision: body.revision,
-        };
+      if (!options?.skipSurfaceCommit) {
+        if (shouldApplyRevision(draftBaseStateRef.current[req.surfaceId]?.revision, body.revision)) {
+          setSurfaces((prev) =>
+            prev.map((s) => (s.surfaceId === req.surfaceId ? body.surface : s))
+          );
+          draftBaseStateRef.current[req.surfaceId] = {
+            ...draftBaseFromSurface(body.surface),
+            revision: body.revision,
+          };
+        }
       }
       return body;
     },
@@ -1261,26 +1511,30 @@ export function DebriefWorkspace({
   const runWidgetAction = useCallback(
     async (
       req: Omit<RpcRequest, 'sessionId'>,
-      options: { usesUpDraft: boolean }
+      options: { usesUpDraft: boolean; skipSurfaceCommit?: boolean }
     ): Promise<RpcResponse> => {
       const { surfaceId } = req;
       cancelDraftSync(surfaceId);
       const versionAtStart = draftVersionCounterRef.current[surfaceId] ?? 0;
       let cleared = false;
       try {
-        const body = await invokeSurfaceRpc(req);
-        cleared = shouldClearDraftAfterRpc({
-          usesUpDraft: options.usesUpDraft,
-          draftChangedSinceStart:
-            (draftVersionCounterRef.current[surfaceId] ?? 0) !== versionAtStart,
-          patch: stateRef.current.dirtyDraftOverlay[surfaceId],
-          serverState: extractClientSurfaceState(body.surface),
+        const body = await invokeSurfaceRpc(req, {
+          skipSurfaceCommit: options.skipSurfaceCommit,
         });
-        if (cleared) clearDraft(surfaceId);
+        if (!options.skipSurfaceCommit) {
+          cleared = shouldClearDraftAfterRpc({
+            usesUpDraft: options.usesUpDraft,
+            draftChangedSinceStart:
+              (draftVersionCounterRef.current[surfaceId] ?? 0) !== versionAtStart,
+            patch: stateRef.current.dirtyDraftOverlay[surfaceId],
+            serverState: extractClientSurfaceState(body.surface),
+          });
+          if (cleared) clearDraft(surfaceId);
+        }
         return body;
       } finally {
-        // Does nothing when no draft is left by the time it runs.
-        if (!cleared) scheduleDraftSync(surfaceId);
+        // Does nothing when no draft is left or a real conflict is active.
+        if (!cleared && !draftConflictsRef.current[surfaceId]) scheduleDraftSync(surfaceId);
       }
     },
     [cancelDraftSync, clearDraft, invokeSurfaceRpc, scheduleDraftSync]
@@ -1288,12 +1542,13 @@ export function DebriefWorkspace({
 
   const handleStepSimulation = useCallback<NonNullable<WidgetCallbacksValue['onStepSimulation']>>(
     async (surfaceId, args) => {
+      const { submissionId, ...rpcArgs } = args;
       await runWidgetAction(
         {
           surfaceId,
-          submissionId: makeClientId(args.action === 'run_config' ? 'sim_run' : 'sim_step'),
+          submissionId: submissionId ?? makeClientId(args.action === 'run_config' ? 'sim_run' : 'sim_step'),
           fn: 'stepSimulation',
-          args,
+          args: rpcArgs,
         },
         { usesUpDraft: false }
       );
@@ -1324,42 +1579,73 @@ export function DebriefWorkspace({
     [runWidgetAction]
   );
 
-  // Checking a configuration does not save the learner's files, so their draft stays.
+  // Checking a configuration does not save the learner's files. During a real conflict,
+  // run in dryRun mode so nothing in Postgres or conflict state changes (#151).
   const handleValidateConfig = useCallback<NonNullable<WidgetCallbacksValue['onValidateConfig']>>(
-    (surfaceId, args) =>
-      runWidgetAction(
-        { surfaceId, submissionId: makeClientId('cfg_val'), fn: 'validateConfig', args },
-        { usesUpDraft: false }
-      ),
+    (surfaceId, args) => {
+      const { submissionId, ...rpcArgs } = args;
+      const inConflict = Boolean(draftConflictsRef.current[surfaceId]);
+      return runWidgetAction(
+        {
+          surfaceId,
+          submissionId: submissionId ?? makeClientId('cfg_val'),
+          fn: 'validateConfig',
+          args: inConflict ? { ...rpcArgs, dryRun: true } : rpcArgs,
+        },
+        { usesUpDraft: false, skipSurfaceCommit: inConflict }
+      );
+    },
     [runWidgetAction]
   );
 
   const handleResetConfigFile = useCallback<NonNullable<WidgetCallbacksValue['onResetConfigFile']>>(
-    (surfaceId, args) =>
-      runWidgetAction(
+    async (surfaceId, args) => {
+      if (draftConflictsRef.current[surfaceId]) {
+        handleDraftChange(surfaceId, { draftFiles: args.files });
+        return null;
+      }
+      const { submissionId, ...rpcArgs } = args;
+      return runWidgetAction(
         {
           surfaceId,
-          submissionId: makeClientId('cfg_rst'),
+          submissionId: submissionId ?? makeClientId('cfg_rst'),
           fn: 'validateConfig',
-          args: { ...args, action: 'reset' },
+          args: { ...rpcArgs, action: 'reset' },
         },
         { usesUpDraft: true }
-      ),
-    [runWidgetAction]
+      );
+    },
+    [handleDraftChange, runWidgetAction]
   );
 
   const handleScenarioAction = useCallback(
-    async (surfaceId: string, args: Record<string, unknown>) => {
+    async (surfaceId: string, args: { stageId: string; choiceId: string; submissionId?: string }) => {
+      const { submissionId, ...rpcArgs } = args;
       await runWidgetAction(
-        { surfaceId, submissionId: makeClientId('scn'), fn: 'commitScenarioStage', args },
+        {
+          surfaceId,
+          submissionId: submissionId ?? makeClientId('scn'),
+          fn: 'commitScenarioStage',
+          args: rpcArgs,
+        },
         { usesUpDraft: true }
       );
     },
     [runWidgetAction]
   );
   const handleResetScenario = useCallback(
-    (surfaceId: string) => handleScenarioAction(surfaceId, { action: 'reset' }),
-    [handleScenarioAction]
+    async (surfaceId: string, submissionId?: string) => {
+      await runWidgetAction(
+        {
+          surfaceId,
+          submissionId: submissionId ?? makeClientId('scn_rst'),
+          fn: 'commitScenarioStage',
+          args: { action: 'reset' },
+        },
+        { usesUpDraft: true }
+      );
+    },
+    [runWidgetAction]
   );
 
   const handleOpenCitation = useCallback((index: number, pill: HTMLElement) => {
@@ -1898,6 +2184,7 @@ export function DebriefWorkspace({
 
   const handleSendMessage = useCallback(
     (overrideText?: string, extra?: { submissionId?: string; widgetEvent?: WidgetActionEvent }) => {
+      if (!overrideText && sendGuardRef.current.isGuarded()) return;
       const {
         composerInput: curInput,
         isStreaming: curStreaming,
@@ -1912,6 +2199,7 @@ export function DebriefWorkspace({
         setTurnError(TUTOR_MESSAGE_TOO_LONG_MESSAGE);
         return;
       }
+      stopGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
       if (!overrideText) {
         composerIsPreparedRef.current = false;
         setComposerInput('');
@@ -1991,6 +2279,8 @@ export function DebriefWorkspace({
   );
 
   const handleStopTurn = async () => {
+    if (stopGuardRef.current.isGuarded()) return;
+    sendGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
     const activeTurn = activeTurnRef.current;
     if (!sessionId) return;
     if (!isStreaming || !activeTurn) {
@@ -2100,6 +2390,9 @@ export function DebriefWorkspace({
       onResetConfigFile: handleResetConfigFile,
       onCommitScenarioStage: handleScenarioAction,
       onResetScenarioWalkthrough: handleResetScenario,
+      onRefreshSurfaceState: handleRefreshSurfaceState,
+      onClearSurfaceDraft: clearDraft,
+      signInHref: `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}/debrief`)}`,
       onAskTutorAboutElement: handleAskTutorAboutElement,
       onTriggerCheckpoint: handleTriggerCheckpoint,
       isTutorStreaming: isStreaming,
@@ -2108,6 +2401,7 @@ export function DebriefWorkspace({
       dirtyDraftOverlay,
     }),
     [
+      attemptId,
       handleDraftChange,
       handleRunSimulation,
       handleStepSimulation,
@@ -2116,6 +2410,8 @@ export function DebriefWorkspace({
       handleResetConfigFile,
       handleScenarioAction,
       handleResetScenario,
+      handleRefreshSurfaceState,
+      clearDraft,
       handleAskTutorAboutElement,
       handleTriggerCheckpoint,
       isStreaming,
@@ -2191,52 +2487,14 @@ export function DebriefWorkspace({
   ]);
 
   const renderConflictBanner = (surfaceId: string) => {
-    const conflict = draftConflicts[surfaceId];
-    if (!conflict) return null;
+    if (!draftConflicts[surfaceId]) return null;
     return (
-      <div
-        role="alert"
-        data-testid="draft-conflict-banner"
-        data-surface-id={surfaceId}
-        className="panel mb-4 border-warn p-4 text-ui"
-      >
-        <p className="font-medium text-ink">Draft conflict detected</p>
-        <p className="mt-1 text-ink-muted">
-          Another tab updated the same field while you were editing. Choose which version to keep:
-        </p>
-        <ul className="mt-2 space-y-1 text-note text-ink-muted">
-          {conflict.conflicts.map((c) => (
-            <li key={c.path}>
-              <span className="font-mono text-ink">{c.path}</span>: yours{' '}
-              <code className="rounded bg-raised px-1 text-accent">
-                {formatConflictValue(c.localValue)}
-              </code>{' '}
-              vs server{' '}
-              <code className="rounded bg-raised px-1 text-ink">
-                {formatConflictValue(c.serverValue)}
-              </code>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => void handleResolveConflictKeepLocal(surfaceId)}
-            data-testid="conflict-keep-local"
-            className="btn-secondary"
-          >
-            Keep my edit
-          </button>
-          <button
-            type="button"
-            onClick={() => handleResolveConflictUseServer(surfaceId)}
-            data-testid="conflict-use-server"
-            className="btn-quiet"
-          >
-            Use latest server state
-          </button>
-        </div>
-      </div>
+      <DraftConflictBanner
+        surfaceId={surfaceId}
+        variant="debrief"
+        onKeepLocal={() => void handleResolveConflictKeepLocal(surfaceId)}
+        onUseOther={() => handleResolveConflictUseServer(surfaceId)}
+      />
     );
   };
 

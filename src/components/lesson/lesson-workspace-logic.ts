@@ -15,6 +15,10 @@ import {
   type DraftFieldConflict,
   type StoredSurfaceDraft,
 } from '@/lib/a2ui/draft-sync';
+import {
+  patchMatchesServerState,
+  type UnconfirmedDraftSend,
+} from '@/lib/a2ui/step-resilience';
 
 type Patch = Record<string, unknown>;
 
@@ -114,8 +118,9 @@ export async function requestLinkedStep(
 }
 
 /**
- * The address of this Lesson without `?beat=` and `?step=`, or `null` when there is nothing to
- * remove. Without this, a reload would send the learner back to the linked step.
+ * The address of this Lesson without `?beat=`, `?step=`, `?view=`, and `?question=`, or `null`
+ * when there is nothing to remove. Without this, a reload would send the learner back to the
+ * linked step or quiz question.
  */
 export function addressWithoutLinkedStep(
   lessonId: string,
@@ -123,16 +128,31 @@ export function addressWithoutLinkedStep(
 ): string | null {
   if (location.pathname !== `/lessons/${encodeURIComponent(lessonId)}`) return null;
   const params = new URLSearchParams(location.search);
-  if (!params.has('beat') && !params.has('step')) return null;
+  if (!params.has('beat') && !params.has('step') && !params.has('view') && !params.has('question')) {
+    return null;
+  }
   params.delete('beat');
   params.delete('step');
+  params.delete('view');
+  params.delete('question');
   const query = params.toString();
   return `${location.pathname}${query ? `?${query}` : ''}${location.hash}`;
 }
 
+export interface ReconciledDraftConflict {
+  surfaceId: string;
+  currentRevision: number;
+  currentState: Record<string, unknown>;
+  currentSurface: PersistedSurfaceDTO;
+  localPatch: Patch;
+  conflicts: DraftFieldConflict[];
+}
+
 /**
  * Matches unsaved edits to the surfaces the server just returned. Edits that still apply stay in
- * `overlay` with the base they were made against. The rest are listed in `discarded`.
+ * `overlay` with the base they were made against. Real conflicts with a newer server revision are
+ * reported in `conflicts` so a reload restores the conflict box immediately without sending a save.
+ * The rest are listed in `discarded`.
  */
 export function reconcileDrafts(params: {
   surfaces: PersistedSurfaceDTO[];
@@ -141,15 +161,18 @@ export function reconcileDrafts(params: {
   readStored: (surfaceId: string) => StoredSurfaceDraft | null;
   /** Surfaces that only failed to load. Their edits are kept. */
   failedSurfaceIds: ReadonlySet<string>;
+  unconfirmedSendsBySurfaceId?: Record<string, ReadonlyArray<UnconfirmedDraftSend>>;
 }): {
   overlay: Record<string, Patch>;
   bases: Record<string, DraftBase>;
+  conflicts: Record<string, ReconciledDraftConflict>;
   discarded: string[];
   /** Whether edits were dropped because their content was replaced. */
   contentReplaced: boolean;
 } {
   const overlay: Record<string, Patch> = {};
   const bases: Record<string, DraftBase> = {};
+  const conflicts: Record<string, ReconciledDraftConflict> = {};
   const discarded: string[] = [];
   let contentReplaced = false;
 
@@ -185,6 +208,24 @@ export function reconcileDrafts(params: {
     if (draft && decision === 'restore') {
       overlay[id] = draft.patch;
       bases[id] = draft.base;
+      if (draft.base.revision < server.revision) {
+        const outcome = resolveSaveConflict({
+          base: draft.base,
+          patch: draft.patch,
+          server,
+          unconfirmedSends: params.unconfirmedSendsBySurfaceId?.[id],
+        });
+        if (outcome.kind === 'conflict') {
+          conflicts[id] = {
+            surfaceId: id,
+            currentRevision: server.revision,
+            currentState: server.state,
+            currentSurface: surface,
+            localPatch: draft.patch,
+            conflicts: outcome.conflicts,
+          };
+        }
+      }
       continue;
     }
     bases[id] = server;
@@ -203,7 +244,7 @@ export function reconcileDrafts(params: {
     }
   }
 
-  return { overlay, bases, discarded, contentReplaced };
+  return { overlay, bases, conflicts, discarded, contentReplaced };
 }
 
 export type SaveConflictOutcome =
@@ -212,11 +253,17 @@ export type SaveConflictOutcome =
   | { kind: 'resend'; patch: Patch }
   | { kind: 'conflict'; conflicts: DraftFieldConflict[] };
 
-/** Decides what to do after a 409 on a draft save. `patch` is the learner's latest edit. */
+/**
+ * Decides what to do after a 409 on a draft save. `patch` is the learner's latest edit.
+ * When `unconfirmedSends` contains a save from THIS page whose reply was lost and whose written
+ * fields match `server.state`, that save is treated as the effective base so a page never
+ * conflicts with its own lost-reply edit.
+ */
 export function resolveSaveConflict(params: {
   base: DraftBase;
   patch: Patch;
   server: DraftBase;
+  unconfirmedSends?: ReadonlyArray<UnconfirmedDraftSend>;
 }): SaveConflictOutcome {
   const decision = decideStoredDraft(
     {
@@ -229,9 +276,23 @@ export function resolveSaveConflict(params: {
   if (decision === 'purge') return { kind: 'content-replaced' };
   if (decision === 'adopt-server') return { kind: 'already-saved' };
 
+  let effectiveBaseState = params.base.state;
+  const localState = applyNestedDraftPatch(params.base.state, params.patch);
+  if (params.unconfirmedSends && params.unconfirmedSends.length > 0) {
+    // Check newest unconfirmed send first; if every field it wrote matches the server,
+    // the server's version is THIS page's own lost-reply commit (possibly plus disjoint edits).
+    for (let i = params.unconfirmedSends.length - 1; i >= 0; i -= 1) {
+      const sent = params.unconfirmedSends[i];
+      if (patchMatchesServerState(sent.patch, sent.expectedState, params.server.state)) {
+        effectiveBaseState = sent.expectedState;
+        break;
+      }
+    }
+  }
+
   const merge = threeWayMergeDraftState({
-    baseState: params.base.state,
-    localState: applyNestedDraftPatch(params.base.state, params.patch),
+    baseState: effectiveBaseState,
+    localState,
     serverState: params.server.state,
   });
   if (merge.hasConflicts) return { kind: 'conflict', conflicts: merge.conflicts };

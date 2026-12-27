@@ -269,6 +269,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     }
 
     await page.getByTestId('review-submit-button').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
 
     // 4. Deterministic $0 Results -> verify opt-in Debrief CTA & click per-item "Ask Tutor in Debrief" on Q3 (pos 2)

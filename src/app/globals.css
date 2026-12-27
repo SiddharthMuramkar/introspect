@@ -105,6 +105,10 @@
     outline-offset: 2px;
   }
 
+  [data-pointer-focus="true"]:focus-visible {
+    outline: none;
+  }
+
   button:not(:disabled),
   summary {
     cursor: pointer;

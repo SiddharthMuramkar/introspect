@@ -84,6 +84,7 @@ test.describe('Ticket #149 — Test clock, device answers, Back/Forward, bfcache
     // Answer 5 questions (Q1..Q5), flag Q3, stay on Q5 (index 4)
     for (let pos = 0; pos < 5; pos += 1) {
       if (pos > 0) {
+        if (pos > 1) await page.waitForTimeout(550);
         await page.getByTestId('next-question-button').click();
       }
       await expect(page.getByTestId('question-counter')).toContainText(`Question ${pos + 1} of 60`);
@@ -305,6 +306,7 @@ test.describe('Ticket #149 — Test clock, device answers, Back/Forward, bfcache
     expect(s2Scrolled).toBeGreaterThanOrEqual(100);
     await page.getByTestId('nav-item-29').click(); // Q30 (end of Scenario 2)
     await expect(page.getByTestId('question-counter')).toContainText('Question 30 of 60');
+    await page.waitForTimeout(550);
     await page.getByTestId('next-question-button').focus();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('question-counter')).toContainText('Question 31 of 60');
@@ -517,6 +519,7 @@ test.describe('Ticket #149 — Test clock, device answers, Back/Forward, bfcache
     const takeQuiz = page.getByTestId('take-quiz-button');
     const nextStep = page.getByTestId('step-next-button');
     for (let i = 0; i < 6; i += 1) {
+      if (i > 0) await page.waitForTimeout(550);
       if (await takeQuiz.isVisible()) {
         await takeQuiz.click();
         break;
@@ -539,6 +542,7 @@ test.describe('Ticket #149 — Test clock, device answers, Back/Forward, bfcache
       await card.locator('[data-testid^="concept-check-option-"]').first().click();
       await card.getByTestId('concept-check-submit').click();
       await expect(card.getByTestId('concept-check-feedback')).toBeVisible({ timeout: 10_000 });
+      await page.waitForTimeout(550);
       if (q < 2) {
         await page.getByTestId('quiz-next-button').click();
       } else {
