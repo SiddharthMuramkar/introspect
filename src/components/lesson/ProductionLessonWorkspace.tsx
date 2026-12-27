@@ -2011,6 +2011,8 @@ export function ProductionLessonWorkspace({
         action: 'step' | 'inject' | 'reset' | 'run_config';
         event?: string;
         config?: SimulationConfigDraft;
+        beatId?: string;
+        firstBeatId?: string;
       }
     ) => {
       await invokeSurfaceRpc(
@@ -3100,6 +3102,19 @@ export function ProductionLessonWorkspace({
   currentBeatIdRef.current = currentBeatId;
   const beatOrder = useMemo(() => beats.map((b) => b.beatId), [beats]);
 
+  const firstBeatIdBySurfaceId = useMemo<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const beat of beats) {
+      for (const aid of beat.assetIds) {
+        const stageId = makeStageSurfaceId(aid);
+        if (!(stageId in map)) {
+          map[stageId] = beat.beatId;
+        }
+      }
+    }
+    return map;
+  }, [beats]);
+
   const widgetCallbacks = useMemo<WidgetCallbacksValue>(
     () => ({
       onDraftChange: handleDraftChange,
@@ -3119,6 +3134,7 @@ export function ProductionLessonWorkspace({
       onOpenCitation: handleOpenCitation,
       dirtyDraftOverlay,
       hideInlineSources: true,
+      firstBeatIdBySurfaceId,
       currentBeatId,
       beatOrder,
     }),
@@ -3140,6 +3156,7 @@ export function ProductionLessonWorkspace({
       handleOpenCitation,
       dirtyDraftOverlay,
       currentBeatId,
+      firstBeatIdBySurfaceId,
       beatOrder,
     ]
   );

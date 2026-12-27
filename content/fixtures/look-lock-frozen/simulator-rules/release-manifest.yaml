@@ -1,0 +1,15 @@
+schema_version: 1
+version_label: look-lock-frozen-simulator-rules-v1
+pinecone_namespace: cca-f-look-lock-v1
+corpus_version: 2026-06-15
+syllabus: syllabus.yaml
+lessons:
+  - lessons/topic-1-3-lesson-1.yaml
+widget_assets:
+  - assets/asset_ll_frozen_rules_sim.yaml
+  - assets/asset_ll_frozen_rules_quiz_1.yaml
+  - assets/asset_ll_frozen_rules_quiz_2.yaml
+  - assets/asset_ll_frozen_rules_quiz_3.yaml
+topic_tests: []
+mock_exams: []
+approvals: approvals.yaml

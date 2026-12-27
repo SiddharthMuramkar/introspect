@@ -1,0 +1,37 @@
+asset_id: asset_ll_frozen_rules_quiz_3
+lesson_id: topic-1-3-lesson-1
+widget_kind: concept_check
+title: Harborline Rules Quiz 3
+check_id: chk_ll_fr_q3
+check_kind: single_choice
+covers_beat_id: beat_1_configure_rules
+task_statement_ids:
+  - "1.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/hooks
+    scope_constraint: standard
+tutor_notes: Sample quiz 3 for frozen simulator-rules fixture.
+prompt_markdown: At Harborline Kayaks, how should a refund above the $500 self-serve limit be enforced?
+options:
+  - option_id: opt_frq3c4n8x7
+    label: Block it in PreToolUse and escalate with a structured packet
+  - option_id: opt_frq3e2m6p4
+    label: Allow the payout and write a warning to the log
+  - option_id: opt_frq3j5k9r2
+    label: Mention the $500 cap only in the system prompt
+  - option_id: opt_frq3q8v3t6
+    label: Lower the limit to $50 so every refund stops
+server_only:
+  correct_option_ids:
+    - opt_frq3c4n8x7
+  per_option_rationales:
+    opt_frq3c4n8x7: PreToolUse stops over-limit payouts in code and hands full context to a specialist.
+    opt_frq3e2m6p4: Logging a warning does not stop money from leaving.
+    opt_frq3j5k9r2: Prompt wording alone does not guarantee financial limits.
+    opt_frq3q8v3t6: Lowering the cap below $500 blocks refunds the policy allows.
+  explanation_summary: Enforce financial caps in PreToolUse at the exact policy limit and escalate with structured fields.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: claude-code/hooks
+      scope_constraint: standard

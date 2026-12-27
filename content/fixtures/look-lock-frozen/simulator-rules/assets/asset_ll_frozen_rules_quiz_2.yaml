@@ -1,0 +1,37 @@
+asset_id: asset_ll_frozen_rules_quiz_2
+lesson_id: topic-1-3-lesson-1
+widget_kind: concept_check
+title: Harborline Rules Quiz 2
+check_id: chk_ll_fr_q2
+check_kind: single_choice
+covers_beat_id: beat_1_configure_rules
+task_statement_ids:
+  - "1.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/hooks
+    scope_constraint: standard
+tutor_notes: Sample quiz 2 for frozen simulator-rules fixture.
+prompt_markdown: At Harborline Kayaks, which hook rewrites cryptic dockside warehouse shorthand from `lookup_order` into plain words for the model?
+options:
+  - option_id: opt_frq2b8m4x5
+    label: PostToolUse
+  - option_id: opt_frq2d3n7p1
+    label: PreToolUse
+  - option_id: opt_frq2f6c2r9
+    label: SessionStart
+  - option_id: opt_frq2g9t5k3
+    label: Stop
+server_only:
+  correct_option_ids:
+    - opt_frq2b8m4x5
+  per_option_rationales:
+    opt_frq2b8m4x5: PostToolUse intercepts dockside lookup results immediately and rewrites cryptic codes into readable fields.
+    opt_frq2d3n7p1: PreToolUse checks a kayak tool call beforehand rather than reshaping its returned payload.
+    opt_frq2f6c2r9: SessionStart triggers only at the start of a kayak shop support thread.
+    opt_frq2g9t5k3: Stop fires only at the end of a full Harborline support turn.
+  explanation_summary: Use PostToolUse to translate Harborline Kayaks dockside codes into clear fields before reasoning continues.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: claude-code/hooks
+      scope_constraint: standard
