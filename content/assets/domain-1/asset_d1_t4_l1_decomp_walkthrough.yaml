@@ -20,6 +20,7 @@ tutor_notes: >
   finds, with read-only tools and a turn limit.
 stages:
   - stage_id: stage_1_fixed_pipeline
+    beat_id: beat_2_prompt_chaining_gates
     title: "Decision 1: Wall Labels in Five Languages"
     prompt_markdown: >
       The Tidewater Museum changes about 80 wall labels a month. Claude writes each label
@@ -67,6 +68,7 @@ stages:
         risk_level: high
         next_stage_id: stage_2_open_ended
   - stage_id: stage_2_open_ended
+    beat_id: beat_3_dynamic_decomposition
     title: "Decision 2: Where Do the Phone Numbers Go?"
     prompt_markdown: >
       The museum has an old member portal, and nobody documented it. The team must find

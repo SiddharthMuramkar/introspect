@@ -21,6 +21,7 @@ tutor_notes: >
   time to spare.
 stages:
   - stage_id: stage_1_custom_id_join
+    beat_id: beat_2_custom_id_correlation
     title: "Decision 1 · Labeling 14,200 Requests"
     prompt_markdown: >
       Cedarbrook Labs will send 14,200 pathology abstracts to the Message Batches API for topic
@@ -64,6 +65,7 @@ stages:
         next_stage_id: stage_2_schedule_and_pilot
 
   - stage_id: stage_2_schedule_and_pilot
+    beat_id: beat_4_pilot_before_scale
     title: "Decision 2 · One More Field"
     prompt_markdown: >
       The tagging prompt has run well for two months. Now partners ask for one more

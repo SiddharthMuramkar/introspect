@@ -501,31 +501,39 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     ).toBeChecked();
     await scnPanel.getByTestId('scenario-commit-choice').click();
 
-    await expect(scnPanel.getByTestId('scenario-decision-history')).toBeVisible({
+    await expect(scnPanel.getByTestId('scenario-latest-outcome')).toBeVisible({
       timeout: 5_000,
     });
-    await expect(scnPanel.getByTestId('scenario-history-entry-0')).toContainText(
+    await expect(scnPanel.getByTestId('scenario-latest-outcome')).toContainText(
       'Payout blocked cleanly before execution'
     );
-    await expect(scnPanel.getByTestId('scenario-tradeoff-note-0')).toContainText(
+    await expect(scnPanel.getByTestId('scenario-latest-tradeoff-note')).toContainText(
       'Adds deterministic harness code'
     );
-    await expect(scnPanel.getByTestId('scenario-risk-badge-0')).toHaveAttribute(
+    await expect(scnPanel.getByTestId('scenario-latest-risk-badge')).toHaveAttribute(
       'data-risk-level',
       'low'
     );
+    // Zero other made decisions yet -> timeline section stays hidden
+    await expect(scnPanel.getByTestId('scenario-decision-history')).toHaveCount(0);
     await expect(scnPanel.getByTestId('scenario-active-stage')).toContainText(
       'Stage 2: Human Escalation Handoff'
     );
 
-    // Commit terminal Stage 2 choice -> walkthrough completes!
+    // Commit terminal Stage 2 choice -> Stage 2 outcome stays at top, walkthrough completes, Stage 1 is a closed row!
     await scnPanel.getByTestId('scenario-choice-structured_brief').click();
     await scnPanel.getByTestId('scenario-commit-choice').click();
     await expect(scnPanel.getByTestId('scenario-completed-banner')).toBeVisible({
       timeout: 5_000,
     });
-    await expect(scnPanel.getByTestId('scenario-history-entry-1')).toContainText(
+    await expect(scnPanel.getByTestId('scenario-latest-outcome')).toContainText(
       'Human reviewer approves cleanly'
+    );
+    await expect(scnPanel.getByTestId('scenario-decision-history')).toBeVisible({
+      timeout: 5_000,
+    });
+    await expect(scnPanel.getByTestId('scenario-history-entry-0')).toContainText(
+      'Stage 1: Over-Cap Enforcement'
     );
 
     // Click "Discuss trade-offs with Tutor" -> sends scoped architectural question!

@@ -25,6 +25,7 @@ tutor_notes: >
   a bare score wouldn't fix the mismatch.
 stages:
   - stage_id: stage_1_role_split
+    beat_id: beat_2_role_boundaries
     title: "Decision 1: Dividing the Release Audit"
     prompt_markdown: >
       Bramble Cloud wants an automated check before each release that answers one
@@ -69,6 +70,7 @@ stages:
         risk_level: medium
         next_stage_id: stage_2_tool_scoping
   - stage_id: stage_2_tool_scoping
+    beat_id: beat_3_scoped_toolsets
     title: "Decision 2: Tools for the Security Specialist"
     prompt_markdown: >
       Start with the security specialist. It has to find out whether this release contains
@@ -123,6 +125,7 @@ stages:
         risk_level: high
         next_stage_id: stage_3_return_payloads
   - stage_id: stage_3_return_payloads
+    beat_id: beat_4_synthesis_governance
     title: "Decision 3: Three Summaries, Three Styles"
     prompt_markdown: >
       In a trial run, each specialist sends back a short summary in its own style. The

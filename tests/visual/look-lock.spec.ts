@@ -138,7 +138,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 59 canonical screenshots and runtime design geometry', async ({
+  test('captures all 61 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -501,14 +501,14 @@ test.describe('Look-lock visual capture suite', () => {
     await captureViewportPage(page, captureDir, viewportId, 'tutor-limit');
 
     // =========================================================================
-    // 5. Widget states: Walkthrough (4), Simulator (4), Config (4), Diagram (2)
+    // 5. Widget states: Walkthrough (6), Simulator (4), Config (4), Diagram (2)
     // =========================================================================
     await signInVisualLearner(page, {
       workosUserId: `visual_widgets_${viewportId}`,
       email: 'visual-widgets@example.com',
     });
 
-    // 5a. Scenario Walkthrough (4)
+    // 5a. Scenario Walkthrough (6)
     await page.goto('/lessons/topic-4-1-lesson-1');
     const walkthrough = page.getByTestId('scenario-walkthrough-widget');
     await expect(walkthrough).toBeVisible({ timeout: 20_000 });
@@ -533,14 +533,26 @@ test.describe('Look-lock visual capture suite', () => {
       'walkthrough-outcome'
     );
 
-    // If a future ticket (#142) introduces an explicit continue-to-next-step button, click it here
-    const nextStepBtn = walkthrough.locator(
-      '[data-testid="scenario-next-step-button"], [data-testid="scenario-continue-button"]'
+    await walkthrough.getByTestId('scenario-latest-other-options-toggle').click();
+    await expect(walkthrough.getByTestId('scenario-latest-other-options')).toHaveAttribute(
+      'open',
+      ''
     );
-    if ((await nextStepBtn.count()) > 0 && (await nextStepBtn.first().isVisible())) {
-      await nextStepBtn.first().click();
-    }
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="scenario-walkthrough-widget"]',
+      captureDir,
+      viewportId,
+      'walkthrough-others-open'
+    );
+
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 2', { timeout: 10_000 });
     await expect(walkthrough.getByTestId('scenario-active-stage')).toBeVisible({ timeout: 10_000 });
+    await expect(walkthrough.getByTestId('scenario-latest-outcome')).toHaveCount(0);
+    await expect(walkthrough.getByTestId('scenario-decision-history')).toBeVisible({
+      timeout: 10_000,
+    });
     await captureUnclippedWidget(
       page,
       '[data-testid="scenario-walkthrough-widget"]',
@@ -554,12 +566,25 @@ test.describe('Look-lock visual capture suite', () => {
     await expect(walkthrough.getByTestId('scenario-completed-banner')).toBeVisible({
       timeout: 15_000,
     });
+    await expect(walkthrough.getByTestId('scenario-latest-outcome')).toBeVisible({
+      timeout: 15_000,
+    });
     await captureUnclippedWidget(
       page,
       '[data-testid="scenario-walkthrough-widget"]',
       captureDir,
       viewportId,
       'walkthrough-complete'
+    );
+
+    await walkthrough.getByTestId('scenario-history-toggle-0').click();
+    await expect(walkthrough.getByTestId('scenario-history-details-0')).toHaveAttribute('open', '');
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="scenario-walkthrough-widget"]',
+      captureDir,
+      viewportId,
+      'walkthrough-row-open'
     );
 
     // 5b. Simulator (4) — state-machine archetype `agentic_loop`

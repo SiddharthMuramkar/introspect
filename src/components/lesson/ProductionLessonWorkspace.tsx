@@ -2593,6 +2593,13 @@ export function ProductionLessonWorkspace({
     void runQuizProgressAction({ action: 'retake_quiz' });
   }, [runQuizProgressAction]);
 
+  const currentBeatIndex = progress?.currentBeatIndex ?? 0;
+  const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
+  const currentBeat = beats[currentBeatIndex] ?? beats[0];
+  const currentBeatId = currentBeat?.beatId ?? null;
+  currentBeatIdRef.current = currentBeatId;
+  const beatOrder = useMemo(() => beats.map((b) => b.beatId), [beats]);
+
   const widgetCallbacks = useMemo<WidgetCallbacksValue>(
     () => ({
       onDraftChange: handleDraftChange,
@@ -2610,6 +2617,8 @@ export function ProductionLessonWorkspace({
       onOpenCitation: handleOpenCitation,
       dirtyDraftOverlay,
       hideInlineSources: true,
+      currentBeatId,
+      beatOrder,
     }),
     [
       handleDraftChange,
@@ -2626,13 +2635,10 @@ export function ProductionLessonWorkspace({
       citations,
       handleOpenCitation,
       dirtyDraftOverlay,
+      currentBeatId,
+      beatOrder,
     ]
   );
-
-  const currentBeatIndex = progress?.currentBeatIndex ?? 0;
-  const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
-  const currentBeat = beats[currentBeatIndex] ?? beats[0];
-  currentBeatIdRef.current = currentBeat?.beatId ?? null;
   const displayLessonTitle = useMemo(
     () => formatLearnerTitle(lessonTitle, lessonLearnerTitle),
     [lessonTitle, lessonLearnerTitle]
