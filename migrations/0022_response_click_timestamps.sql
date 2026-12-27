@@ -1,4 +1,4 @@
--- 0021_response_click_timestamps.sql
+-- 0022_response_click_timestamps.sql
 -- Additive server-clock-aligned click timestamps on `responses` so last-clicked
 -- answers and flags win independently across tabs and computers (#150).
 
