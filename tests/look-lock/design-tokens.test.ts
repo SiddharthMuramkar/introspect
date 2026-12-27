@@ -225,6 +225,15 @@ describe('Part 6: Design token and layout lock', () => {
       expect(prCheck.violations.some((v) => v.includes('tutorWidth'))).toBe(true);
       expect(prCheck.violations.some((v) => v.includes('bg-blue-500'))).toBe(true);
       expect(prCheck.violations.some((v) => v.includes('text-xs'))).toBe(true);
+
+      // An unreadable/nonexistent baseRef must throw loudly instead of silently skipping Part 6
+      expect(() =>
+        checkDesignTokensAgainstBase({
+          repoRoot: tmpDir,
+          baseRef: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
+          currentRuntime: sneakyRuntime,
+        })
+      ).toThrow(/not readable|Not a valid object/i);
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }

@@ -255,6 +255,7 @@ export interface TopicDetailPastAttemptDTO {
   formId: string;
   formTitle: string;
   status: 'submitted' | 'expired';
+  isPractice?: boolean;
   submittedAt: string;
   correctCount: number;
   totalItems: number;
@@ -1493,6 +1494,7 @@ export async function getCourseHomeForLearner(
             WHERE a.learner_id = $1
               AND a.form_kind = 'topic_test'
               AND a.status IN ('submitted', 'expired')
+              AND NOT a.is_practice
             ORDER BY COALESCE(af.stable_form_id, a.form_id),
                      COALESCE(a.submitted_at, ao.graded_at) DESC NULLS LAST,
                      a.id DESC`,
@@ -1940,6 +1942,7 @@ export async function getTopicDetailForLearner(
       test_number: number | null;
       total_tests_in_topic: number | null;
       status: 'submitted' | 'expired';
+      is_practice: boolean;
       submitted_at: Date | string | null;
       graded_at: Date | string;
       correct_count: number;
@@ -1980,6 +1983,7 @@ export async function getTopicDetailForLearner(
          sr.test_number,
          sr.total_tests_in_topic,
          a.status,
+         a.is_practice,
          a.submitted_at,
          ao.graded_at,
          ao.correct_count,
@@ -2032,6 +2036,7 @@ export async function getTopicDetailForLearner(
           AND a.form_kind = 'topic_test'
           AND a.topic_id = $2
           AND a.status IN ('submitted', 'expired')
+          AND NOT a.is_practice
         ORDER BY COALESCE(af.stable_form_id, a.form_id),
                  COALESCE(a.submitted_at, ao.graded_at) DESC NULLS LAST,
                  a.id DESC`,
@@ -2170,6 +2175,7 @@ export async function getTopicDetailForLearner(
         row.total_tests_in_topic !== null ? Number(row.total_tests_in_topic) : null,
     }),
     status: row.status,
+    isPractice: Boolean(row.is_practice),
     submittedAt: toIsoString(row.submitted_at ?? row.graded_at) ?? new Date().toISOString(),
     correctCount: Number(row.correct_count),
     totalItems: Number(row.total_items),
