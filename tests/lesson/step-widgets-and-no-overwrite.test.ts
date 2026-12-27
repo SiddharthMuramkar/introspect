@@ -591,7 +591,10 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
     expect(a2uiPayloadText).toContain('SACRED_CONFIG_NOTE');
     expect(a2uiPayloadText).toContain('SACRED_SIM_NOTE');
 
-    // DB rows MUST have identical revision & preserved state (opening already-open widget changes NOTHING!)
+    // DB rows MUST preserve all learner state:
+    // - Non-config widgets keep identical revision (opening already-open widget changes NOTHING!).
+    // - ConfigInspector clears prior validation results on Step switch (#143: +1 revision once),
+    //   while keeping learner draftFiles, notes, activeFileId & title untouched by Tutor reopen!
     const afterRows = await dbQuery<{
       surface_id: string;
       revision: number;
@@ -610,10 +613,14 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
       [sessionId]
     );
     for (const row of afterRows.rows) {
-      expect(row.revision).toBe(revBeforeById.get(row.surface_id));
+      if (row.surface_id === 'stage_cfg_keep_edits') {
+        expect(row.revision).toBe((revBeforeById.get(row.surface_id) ?? 0) + 1);
+      } else {
+        expect(row.revision).toBe(revBeforeById.get(row.surface_id));
+      }
     }
 
-    // Reload AND second-device resume MUST return every learner edit, note, selection & result intact!
+    // Reload AND second-device resume MUST return every learner edit, note, selection & non-config result intact!
     for (const token of [tokenDevice1, tokenDevice2]) {
       const reloadRes = await sessionGet(
         new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-1-3-lesson-3`, {
@@ -626,11 +633,11 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
       };
 
       const cfg = reloaded.surfaces.find((s) => s.surfaceId === 'stage_cfg_keep_edits')!;
-      expect(cfg.revision).toBe(revBeforeById.get('stage_cfg_keep_edits'));
+      expect(cfg.revision).toBe((revBeforeById.get('stage_cfg_keep_edits') ?? 0) + 1);
       expect((cfg.state?.draftFiles as Record<string, string>)?.mcp).toBe(editedMcp);
       expect(cfg.state?.notes).toBe('SACRED_CONFIG_NOTE');
       expect(cfg.state?.activeFileId).toBe('hooks');
-      expect(cfg.state?.lastValidation).toBeTruthy();
+      expect(cfg.state?.lastValidation).toBeNull();
 
       const sim = reloaded.surfaces.find((s) => s.surfaceId === 'stage_sim_keep_edits')!;
       expect(sim.revision).toBe(revBeforeById.get('stage_sim_keep_edits'));
