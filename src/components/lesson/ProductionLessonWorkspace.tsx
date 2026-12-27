@@ -17,6 +17,7 @@ import type { UIMessage } from 'ai';
 import type {
   CitationRecord,
   DataA2uiPayload,
+  DataNewViewPayload,
   DataTurnStatusPayload,
   LessonNextStepDTO,
   LessonProgressDTO,
@@ -80,6 +81,21 @@ import {
 } from '@/lib/lesson/visible-tutor-messages';
 import { partitionStepSources } from '@/lib/lesson/step-sources';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
+import {
+  clearComposerDraft,
+  makeLessonComposerDraftKey,
+  readComposerDraft,
+  writeComposerDraft,
+} from '@/lib/tutor/composer-storage';
+import {
+  TUTOR_MESSAGE_TOO_LONG_MESSAGE,
+  isUserMessageWithinLimit,
+} from '@/lib/tutor/message-limits';
+import {
+  computeNextTutorPinnedState,
+  computeScrollTopToTopOfTarget,
+  measureTutorScrolledNearEnd,
+} from '@/lib/tutor/scroll-helpers';
 import { Logo } from '@/components/chrome/Logo';
 import { TopNav } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from './AssessmentLockBanner';
@@ -205,6 +221,26 @@ function getMessagePlainText(msg: UIMessage): string {
     .filter((p): p is Extract<typeof p, { type: 'text' }> => p?.type === 'text')
     .map((p) => p.text)
     .join('\n');
+}
+
+function extractMessageNewView(msg: UIMessage): DataNewViewPayload | null {
+  if (!Array.isArray(msg.parts)) return null;
+  for (let i = msg.parts.length - 1; i >= 0; i -= 1) {
+    const part = msg.parts[i];
+    if (!isRecord(part) || part.type !== 'data-new-view' || !isRecord(part.data)) continue;
+    const d = part.data;
+    if (typeof d.surfaceId === 'string' && d.surfaceId.trim().length > 0) {
+      return {
+        surfaceId: d.surfaceId.trim(),
+        beatIndex:
+          typeof d.beatIndex === 'number' && Number.isInteger(d.beatIndex) && d.beatIndex >= 0
+            ? d.beatIndex
+            : 0,
+        beatId: typeof d.beatId === 'string' && d.beatId.trim().length > 0 ? d.beatId.trim() : null,
+      };
+    }
+  }
+  return null;
 }
 
 function mergeCitations(
@@ -690,6 +726,7 @@ export interface LessonStepContentProps {
   onOpenCitation: (index: number, pill: HTMLElement) => void;
   onRetryLoad: () => void;
   onContinueInChat: () => void;
+  onExtraSurfaceReady?: (surfaceId: string) => void;
   renderConflictBanner: (surfaceId: string) => React.ReactNode;
 }
 
@@ -709,6 +746,7 @@ export function LessonStepContent({
   onOpenCitation,
   onRetryLoad,
   onContinueInChat,
+  onExtraSurfaceReady,
   renderConflictBanner,
 }: LessonStepContentProps) {
   return (
@@ -794,6 +832,7 @@ export function LessonStepContent({
               hideHeader
               simulateRenderError={Boolean(faultedSurfaceIds[surface.surfaceId])}
               onContinueInChat={onContinueInChat}
+              onReady={onExtraSurfaceReady}
             />
           </div>
         ))}
@@ -806,22 +845,27 @@ export function LessonStepContent({
           >
             <h3
               id="another-way-heading"
+              tabIndex={-1}
               data-testid="another-way-heading"
-              className="text-lead font-semibold text-ink"
+              className="text-lead font-semibold text-ink outline-none"
             >
               Another way to see it
             </h3>
             {extraSurfaces.map((surface) => (
               <div
                 key={surface.surfaceId}
+                id={`lesson-surface-${surface.surfaceId}`}
+                tabIndex={-1}
                 data-testid={`lesson-surface-${surface.surfaceId}`}
                 data-surface-id={surface.surfaceId}
+                className="outline-none"
               >
                 {renderConflictBanner(surface.surfaceId)}
                 <DynamicA2uiSurface
                   surface={surface}
                   simulateRenderError={Boolean(faultedSurfaceIds[surface.surfaceId])}
                   onContinueInChat={onContinueInChat}
+                  onReady={onExtraSurfaceReady}
                 />
               </div>
             ))}
@@ -947,6 +991,7 @@ export function ProductionLessonWorkspace({
   const [progressBusy, setProgressBusy] = useState(false);
   const [progressError, setProgressError] = useState<string | null>(null);
   const [focusRequestSeq, setFocusRequestSeq] = useState(0);
+  const [viewScrollTriggerSeq, setViewScrollTriggerSeq] = useState(0);
 
   // Citation popover
   const [activeCitationIndex, setActiveCitationIndex] = useState<number | null>(null);
@@ -968,6 +1013,22 @@ export function ProductionLessonWorkspace({
   const lessonScrollRef = useRef<HTMLDivElement | null>(null);
   const tutorScrollRef = useRef<HTMLDivElement | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const lastTutorScrollTopRef = useRef<number>(0);
+  const isTutorPinnedToBottomRef = useRef<boolean>(true);
+  const composerDraftWriteSeqRef = useRef<number>(0);
+  const hasRestoredComposerDraftRef = useRef<boolean>(false);
+  const programmaticLessonScrollRef = useRef<boolean>(false);
+  const pendingAutoViewScrollRef = useRef<{
+    logicalTurnId: string;
+    originBeatIndex: number;
+    originBeatId: string | null;
+    cancelled: boolean;
+    targetSurfaceId: string | null;
+  } | null>(null);
+  const pendingManualViewScrollRef = useRef<{
+    surfaceId: string;
+    targetBeatIndex: number;
+  } | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const openTutorSheetBtnRef = useRef<HTMLButtonElement | null>(null);
   const tutorSheetRef = useRef<HTMLDivElement | null>(null);
@@ -1129,6 +1190,13 @@ export function ProductionLessonWorkspace({
     setStillWorking(false);
   }, []);
 
+  const scrollTutorToBottom = useCallback(() => {
+    chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+    if (tutorScrollRef.current) {
+      lastTutorScrollTopRef.current = tutorScrollRef.current.scrollTop;
+    }
+  }, []);
+
   const openTutorSheet = useCallback(() => {
     if (stateRef.current.isDesktop) return;
     savedLessonScrollTopRef.current = lessonScrollRef.current?.scrollTop ?? 0;
@@ -1137,9 +1205,11 @@ export function ProductionLessonWorkspace({
     setTutorSheetOpen(true);
     requestAnimationFrame(() => {
       (composerRef.current ?? tutorSheetRef.current)?.focus({ preventScroll: true });
-      chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+      if (isTutorPinnedToBottomRef.current) {
+        scrollTutorToBottom();
+      }
     });
-  }, []);
+  }, [scrollTutorToBottom]);
 
   const closeTutorSheet = useCallback(() => {
     setTutorSheetOpen(false);
@@ -1177,6 +1247,15 @@ export function ProductionLessonWorkspace({
     (data: SessionStateResponse, options?: { preserveLocalView?: boolean }) => {
       if (data.learnerId) {
         ensureBrowserDraftScopeForLearner(data.learnerId);
+        if (!hasRestoredComposerDraftRef.current) {
+          hasRestoredComposerDraftRef.current = true;
+          const savedDraft = readComposerDraft(
+            makeLessonComposerDraftKey(data.learnerId, lessonId)
+          );
+          if (savedDraft && stateRef.current.composerInput.length === 0) {
+            setComposerInput(savedDraft);
+          }
+        }
       }
 
       setSessionId(data.sessionId);
@@ -1612,18 +1691,20 @@ export function ProductionLessonWorkspace({
     };
   }, [fetchSession, clearStillWorkingTimer]);
 
-  // Keep latest Tutor message scrolled into view inside the Tutor pane
+  // Keep latest Tutor message scrolled into view inside the Tutor pane ONLY while pinned to bottom
   useEffect(() => {
-    if (isDesktop || tutorSheetOpen) {
-      chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+    if ((isDesktop || tutorSheetOpen) && isTutorPinnedToBottomRef.current) {
+      scrollTutorToBottom();
     }
   }, [
     visibleMessages.length,
     lastVisibleMessageId,
     streamingAssistantText,
     isStreaming,
+    turnError,
     isDesktop,
     tutorSheetOpen,
+    scrollTutorToBottom,
   ]);
 
   // Auto-grow Tutor composer height so multi-line questions expand cleanly without clipping
@@ -2200,6 +2281,18 @@ export function ProductionLessonWorkspace({
       activeTurnRef.current = activeTurn;
 
       const { messages: messagesBefore, incompleteTurn: incompleteBefore } = curState;
+      const draftSeqAtSend = composerDraftWriteSeqRef.current;
+
+      // Sending a new message re-engages bottom auto-scroll as today (#147)
+      isTutorPinnedToBottomRef.current = true;
+      pendingAutoViewScrollRef.current = {
+        logicalTurnId: params.logicalTurnId,
+        originBeatIndex: curBeatIdx,
+        originBeatId: curBeatId,
+        cancelled: false,
+        targetSurfaceId: null,
+      };
+
       let anchorSeq =
         typeof params.anchorSeq === 'number' && params.anchorSeq > 0
           ? params.anchorSeq
@@ -2223,6 +2316,7 @@ export function ProductionLessonWorkspace({
         userMessage: userMsgForTurn,
         assistantText: '',
         anchorSeq,
+        newView: null,
       });
 
       const projections = buildSurfaceProjections(
@@ -2231,6 +2325,7 @@ export function ProductionLessonWorkspace({
       );
 
       let reply = '';
+      let createdNewView: DataNewViewPayload | null = null;
       let turnStatus: DataTurnStatusPayload | null = null;
       let saved = false;
       let stopped = false;
@@ -2238,6 +2333,16 @@ export function ProductionLessonWorkspace({
       let failure: string | null = null;
       let refresh = true;
       let preHeaderSilenceTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const clearTypedDraftIfUnchanged = () => {
+        if (
+          params.typed &&
+          draftSeqAtSend === composerDraftWriteSeqRef.current &&
+          stateRef.current.learnerId
+        ) {
+          clearComposerDraft(makeLessonComposerDraftKey(stateRef.current.learnerId, lessonId));
+        }
+      };
 
       try {
         preHeaderSilenceTimer = setTimeout(() => {
@@ -2282,6 +2387,7 @@ export function ProductionLessonWorkspace({
         }
 
         if (res.status === 204) {
+          clearTypedDraftIfUnchanged();
           stopped = Boolean(activeTurn.stoppedByLearner);
         } else if (!res.ok) {
           const errJson = (await res.json().catch(() => null)) as Record<string, unknown> | null;
@@ -2289,6 +2395,7 @@ export function ProductionLessonWorkspace({
           const notice =
             res.status === 429 || res.status === 503 ? extractDegradationNotice(errJson) : null;
           if (errJson?.code === 'TURN_FENCED') {
+            clearTypedDraftIfUnchanged();
             stopped = true;
           } else if (lockInfo) {
             setAssessmentLock(lockInfo);
@@ -2324,6 +2431,7 @@ export function ProductionLessonWorkspace({
             );
           }
         } else {
+          clearTypedDraftIfUnchanged();
           setDegradationNotice(null);
           if ((res.headers.get('content-type') ?? '').includes('application/json')) {
             saved = true;
@@ -2340,6 +2448,15 @@ export function ProductionLessonWorkspace({
                 onCitations: (incoming) => setCitations((prev) => mergeCitations(prev, incoming)),
                 onSurface: (payload) =>
                   setSurfaces((prev) => applyDataA2uiToSurfaces(prev, payload)),
+                onNewView: (payload) => {
+                  createdNewView = payload;
+                  setLiveTurn((prev) => (prev ? { ...prev, newView: payload } : prev));
+                  const guard = pendingAutoViewScrollRef.current;
+                  if (guard && guard.logicalTurnId === params.logicalTurnId && !guard.cancelled) {
+                    guard.targetSurfaceId = payload.surfaceId;
+                    setViewScrollTriggerSeq((n) => n + 1);
+                  }
+                },
               },
               { silenceTimeoutMs: DEFAULT_TUTOR_SILENCE_TIMEOUT_MS }
             );
@@ -2449,27 +2566,38 @@ export function ProductionLessonWorkspace({
 
         if (saved) {
           if (session === 'failed') {
+            const assistantParts: UIMessage['parts'] = [
+              ...(reply ? [{ type: 'text' as const, text: reply }] : []),
+              ...(createdNewView
+                ? [
+                    {
+                      type: 'data-new-view',
+                      data: createdNewView,
+                    } as unknown as UIMessage['parts'][number],
+                  ]
+                : []),
+            ];
             if (userMsgForTurn) {
               setMessages((prev) => [
                 ...prev,
                 userMsgForTurn,
-                ...(reply
+                ...(assistantParts.length > 0
                   ? [
                       {
                         id: makeClientId('ast'),
                         role: 'assistant' as const,
-                        parts: [{ type: 'text' as const, text: reply }],
+                        parts: assistantParts,
                       },
                     ]
                   : []),
               ]);
-            } else if (reply) {
+            } else if (assistantParts.length > 0) {
               setMessages((prev) => [
                 ...prev,
                 {
                   id: makeClientId('ast'),
                   role: 'assistant',
-                  parts: [{ type: 'text', text: reply }],
+                  parts: assistantParts,
                 },
               ]);
             }
@@ -2607,6 +2735,21 @@ export function ProductionLessonWorkspace({
   const guestReturnTo =
     lessonView === 'complete' && nextStep?.href ? nextStep.href : `/lessons/${lessonId}`;
 
+  const handleComposerChange = useCallback(
+    (nextValue: string) => {
+      composerDraftWriteSeqRef.current += 1;
+      if (pendingAutoViewScrollRef.current) {
+        pendingAutoViewScrollRef.current.cancelled = true;
+      }
+      setComposerInput(nextValue);
+      const lid = stateRef.current.learnerId;
+      if (lid) {
+        writeComposerDraft(makeLessonComposerDraftKey(lid, lessonId), nextValue);
+      }
+    },
+    [lessonId]
+  );
+
   const handleSendMessage = useCallback(
     (overrideText?: string, extra?: { widgetEvent?: WidgetActionEvent }) => {
       const {
@@ -2619,6 +2762,11 @@ export function ProductionLessonWorkspace({
       const trimmed = (overrideText ?? curInput).trim();
       if (!trimmed || curTutorBusy || !curSessionId || curLock || curGuestLimit) return;
       if (activeTurnRef.current) return;
+      if (!isUserMessageWithinLimit(trimmed)) {
+        isTutorPinnedToBottomRef.current = true;
+        setTurnError(TUTOR_MESSAGE_TOO_LONG_MESSAGE);
+        return;
+      }
       if (!overrideText) setComposerInput('');
       void executeTutorTurn({
         userText: trimmed,
@@ -2824,7 +2972,10 @@ export function ProductionLessonWorkspace({
   );
 
   const applyLocalReadOnlyStep = useCallback(
-    (targetBeatIndex: number) => {
+    (targetBeatIndex: number, options?: { skipHeadingFocus?: boolean }) => {
+      if (pendingAutoViewScrollRef.current) {
+        pendingAutoViewScrollRef.current.cancelled = true;
+      }
       const safeTotal = Math.max(1, beats.length);
       const clamped = Math.max(0, Math.min(targetBeatIndex, safeTotal - 1));
       navigationEpochRef.current += 1;
@@ -2845,8 +2996,11 @@ export function ProductionLessonWorkspace({
           updatedAt: new Date().toISOString(),
         };
       });
-      pendingHeadingFocusRef.current = true;
-      setFocusRequestSeq((n) => n + 1);
+      if (!options?.skipHeadingFocus) {
+        pendingManualViewScrollRef.current = null;
+        pendingHeadingFocusRef.current = true;
+        setFocusRequestSeq((n) => n + 1);
+      }
     },
     [beats.length, lessonId]
   );
@@ -2855,7 +3009,8 @@ export function ProductionLessonWorkspace({
     async (
       payload:
         | { action: 'go_to_beat'; beatIndex: number }
-        | { action: 'advance_beat'; beatIndex: number }
+        | { action: 'advance_beat'; beatIndex: number },
+      options?: { skipHeadingFocus?: boolean }
     ) => {
       if (progressBusy) return;
       const safeTotal = Math.max(1, beats.length);
@@ -2864,18 +3019,26 @@ export function ProductionLessonWorkspace({
         payload.action === 'advance_beat'
           ? Math.min(safeTotal - 1, payload.beatIndex + 1)
           : payload.beatIndex;
+      if (pendingAutoViewScrollRef.current) {
+        pendingAutoViewScrollRef.current.cancelled = true;
+      }
+      if (!options?.skipHeadingFocus) {
+        pendingManualViewScrollRef.current = null;
+      }
       if (
         payload.action === 'go_to_beat' &&
         lessonView === 'step' &&
         targetBeatIndex === (progress?.currentBeatIndex ?? 0)
       ) {
-        pendingHeadingFocusRef.current = true;
-        setFocusRequestSeq((n) => n + 1);
+        if (!options?.skipHeadingFocus) {
+          pendingHeadingFocusRef.current = true;
+          setFocusRequestSeq((n) => n + 1);
+        }
         return;
       }
       // Keep the lesson genuinely readable while an assessment lock is active without firing 403 mutations
       if (stateRef.current.assessmentLock) {
-        applyLocalReadOnlyStep(targetBeatIndex);
+        applyLocalReadOnlyStep(targetBeatIndex, options);
         return;
       }
       if (!sessionId) return;
@@ -2910,7 +3073,7 @@ export function ProductionLessonWorkspace({
           if (lockInfo) {
             setAssessmentLock(lockInfo);
             wasLockedRef.current = true;
-            applyLocalReadOnlyStep(targetBeatIndex);
+            applyLocalReadOnlyStep(targetBeatIndex, options);
             return;
           }
         }
@@ -2937,8 +3100,12 @@ export function ProductionLessonWorkspace({
         if (body?.messageStatuses) {
           setMessageStatuses(body.messageStatuses);
         }
-        pendingHeadingFocusRef.current = true;
-        setFocusRequestSeq((n) => n + 1);
+        if (!options?.skipHeadingFocus) {
+          pendingHeadingFocusRef.current = true;
+          setFocusRequestSeq((n) => n + 1);
+        } else {
+          setViewScrollTriggerSeq((n) => n + 1);
+        }
       } catch (err) {
         setProgressError(err instanceof Error ? err.message : 'Unable to change step');
         if (
@@ -2999,6 +3166,10 @@ export function ProductionLessonWorkspace({
         | { action: 'retake_quiz' }
     ) => {
       if (!sessionId || progressBusy || stateRef.current.assessmentLock) return;
+      if (pendingAutoViewScrollRef.current) {
+        pendingAutoViewScrollRef.current.cancelled = true;
+      }
+      pendingManualViewScrollRef.current = null;
       setProgressBusy(true);
       setProgressError(null);
 
@@ -3170,8 +3341,13 @@ export function ProductionLessonWorkspace({
   useEffect(() => {
     if (!pendingHeadingFocusRef.current) return;
     pendingHeadingFocusRef.current = false;
+    if (pendingManualViewScrollRef.current) return;
     if (lessonScrollRef.current) {
+      programmaticLessonScrollRef.current = true;
       lessonScrollRef.current.scrollTop = 0;
+      requestAnimationFrame(() => {
+        programmaticLessonScrollRef.current = false;
+      });
     }
     const target =
       lessonView === 'quiz' && quizQuestions.length > 0
@@ -3234,6 +3410,221 @@ export function ProductionLessonWorkspace({
 
     return { stepSurfaces: matchedStep, extraSurfaces: extra };
   }, [beats, currentBeat, currentBeatIndex, surfaces, quizQuestions]);
+
+  const handleExtraSurfaceReady = useCallback(() => {
+    setViewScrollTriggerSeq((n) => n + 1);
+  }, []);
+
+  const handleGoToNewView = useCallback(
+    (view: DataNewViewPayload) => {
+      const curState = stateRef.current;
+      let targetBeatIndex: number | null = null;
+      if (view.beatId) {
+        const idx = curState.beats.findIndex((b) => b.beatId === view.beatId);
+        if (idx >= 0) targetBeatIndex = idx;
+      }
+      if (targetBeatIndex === null && typeof view.beatIndex === 'number' && view.beatIndex >= 0) {
+        targetBeatIndex = Math.min(Math.max(0, curState.beats.length - 1), view.beatIndex);
+      }
+      if (targetBeatIndex === null) {
+        const surface = curState.surfaces.find((s) => s.surfaceId === view.surfaceId);
+        if (surface?.beatId) {
+          const idx = curState.beats.findIndex((b) => b.beatId === surface.beatId);
+          if (idx >= 0) targetBeatIndex = idx;
+        } else if (typeof surface?.beatIndex === 'number' && surface.beatIndex >= 0) {
+          targetBeatIndex = Math.min(Math.max(0, curState.beats.length - 1), surface.beatIndex);
+        }
+      }
+      const resolvedBeatIndex = targetBeatIndex ?? (curState.progress?.currentBeatIndex ?? 0);
+
+      if (!curState.isDesktop) {
+        setTutorSheetOpen(false);
+      }
+      if (pendingAutoViewScrollRef.current) {
+        pendingAutoViewScrollRef.current.cancelled = true;
+      }
+      pendingManualViewScrollRef.current = {
+        surfaceId: view.surfaceId,
+        targetBeatIndex: resolvedBeatIndex,
+      };
+      setViewScrollTriggerSeq((n) => n + 1);
+
+      const curBeatIdx = curState.progress?.currentBeatIndex ?? 0;
+      if (curState.lessonView !== 'step' || curBeatIdx !== resolvedBeatIndex) {
+        void runStepNavigationAction(
+          { action: 'go_to_beat', beatIndex: resolvedBeatIndex },
+          { skipHeadingFocus: true }
+        );
+      }
+    },
+    [runStepNavigationAction]
+  );
+
+  // Scroll the Lesson side to a newly arrived "Show me another way" view (when not cancelled)
+  // or to the view targeted by clicking "Go to the new view" (#147).
+  useEffect(() => {
+    if (lessonView !== 'step') return;
+    const manualTarget = pendingManualViewScrollRef.current;
+    const autoGuard = pendingAutoViewScrollRef.current;
+
+    let targetSurfaceId: string | null = null;
+    let mode: 'manual' | 'auto' | null = null;
+
+    if (manualTarget && manualTarget.targetBeatIndex === currentBeatIndex) {
+      targetSurfaceId = manualTarget.surfaceId;
+      mode = 'manual';
+    } else if (
+      autoGuard &&
+      !autoGuard.cancelled &&
+      autoGuard.targetSurfaceId &&
+      autoGuard.originBeatIndex === currentBeatIndex &&
+      (isDesktop || !tutorSheetOpen)
+    ) {
+      targetSurfaceId = autoGuard.targetSurfaceId;
+      mode = 'auto';
+    }
+
+    if (!targetSurfaceId || !mode) return;
+    const extraIdx = extraSurfaces.findIndex((s) => s.surfaceId === targetSurfaceId);
+    if (extraIdx < 0) return;
+
+    const requiredSurfaceIds = [
+      ...stepSurfaces.map((s) => s.surfaceId),
+      ...extraSurfaces.slice(0, extraIdx + 1).map((s) => s.surfaceId),
+    ];
+
+    let cancelled = false;
+    let rafId: number | null = null;
+    let settleTimerId: ReturnType<typeof setTimeout> | null = null;
+    let maxWaitTimerId: ReturnType<typeof setTimeout> | null = null;
+    let observer: ResizeObserver | null = null;
+    let hasFocusedTarget = false;
+
+    const finishPending = () => {
+      if (cancelled) return;
+      cancelled = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (settleTimerId !== null) clearTimeout(settleTimerId);
+      if (maxWaitTimerId !== null) clearTimeout(maxWaitTimerId);
+      observer?.disconnect();
+      if (mode === 'manual') {
+        if (pendingManualViewScrollRef.current?.surfaceId === targetSurfaceId) {
+          pendingManualViewScrollRef.current = null;
+        }
+      } else if (pendingAutoViewScrollRef.current?.targetSurfaceId === targetSurfaceId) {
+        pendingAutoViewScrollRef.current.targetSurfaceId = null;
+      }
+    };
+
+    const isCancelledByLearner = () => {
+      if (cancelled) return true;
+      if (mode === 'auto') {
+        const latestAuto = pendingAutoViewScrollRef.current;
+        return !latestAuto || latestAuto.cancelled || latestAuto.targetSurfaceId !== targetSurfaceId;
+      }
+      return pendingManualViewScrollRef.current?.surfaceId !== targetSurfaceId;
+    };
+
+    const applyScrollIfReady = () => {
+      if (isCancelledByLearner()) {
+        finishPending();
+        return;
+      }
+      const container = lessonScrollRef.current;
+      const surfaceEl = document.getElementById(`lesson-surface-${targetSurfaceId}`);
+      if (!container || !surfaceEl) return;
+
+      for (const reqId of requiredSurfaceIds) {
+        const wrapper = container.querySelector<HTMLElement>(
+          `[data-testid="lesson-surface-${reqId}"]`
+        );
+        if (!wrapper) return;
+        const mounted = wrapper.querySelector<HTMLElement>(
+          '.a2ui-surface, [data-testid="surface-error-fallback"]'
+        );
+        if (!mounted || mounted.getBoundingClientRect().height < 24) {
+          return;
+        }
+      }
+
+      const targetEl =
+        extraIdx === 0
+          ? document.getElementById('another-way-heading') ?? surfaceEl
+          : surfaceEl;
+      const nextTop = computeScrollTopToTopOfTarget({
+        scrollTop: container.scrollTop,
+        scrollHeight: container.scrollHeight,
+        clientHeight: container.clientHeight,
+        containerTop: container.getBoundingClientRect().top,
+        targetTop: targetEl.getBoundingClientRect().top,
+        topPaddingPx: 12,
+      });
+
+      programmaticLessonScrollRef.current = true;
+      container.scrollTop = nextTop;
+      if (!hasFocusedTarget) {
+        hasFocusedTarget = true;
+        targetEl.focus({ preventScroll: true });
+      }
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          programmaticLessonScrollRef.current = false;
+        });
+      });
+
+      // Keep following brief initial layout expansion (e.g. widgets above finishing first paint),
+      // then finish once height is stable for 120ms.
+      if (settleTimerId !== null) clearTimeout(settleTimerId);
+      settleTimerId = setTimeout(() => {
+        finishPending();
+      }, 120);
+    };
+
+    const scheduleCheck = () => {
+      if (cancelled) return;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        applyScrollIfReady();
+      });
+    };
+
+    scheduleCheck();
+
+    const container = lessonScrollRef.current;
+    const contentEl = container?.firstElementChild;
+    if (typeof ResizeObserver !== 'undefined' && contentEl) {
+      observer = new ResizeObserver(() => {
+        if (isCancelledByLearner()) {
+          finishPending();
+          return;
+        }
+        scheduleCheck();
+      });
+      observer.observe(contentEl);
+    }
+
+    // Hard safety cap so an unmounted/error surface never leaves an observer running
+    maxWaitTimerId = setTimeout(() => {
+      finishPending();
+    }, 1_500);
+
+    return () => {
+      cancelled = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (settleTimerId !== null) clearTimeout(settleTimerId);
+      if (maxWaitTimerId !== null) clearTimeout(maxWaitTimerId);
+      observer?.disconnect();
+    };
+  }, [
+    viewScrollTriggerSeq,
+    lessonView,
+    currentBeatIndex,
+    stepSurfaces,
+    extraSurfaces,
+    isDesktop,
+    tutorSheetOpen,
+  ]);
 
   // Partition verified official documents into sources cited by the current step's
   // widget(s) and remaining lesson sources tucked behind "N more from this lesson" (#99)
@@ -3344,6 +3735,27 @@ export function ProductionLessonWorkspace({
       <div
         ref={lessonScrollRef}
         data-testid="lesson-teaching-pane"
+        onScroll={() => {
+          if (!programmaticLessonScrollRef.current && pendingAutoViewScrollRef.current) {
+            pendingAutoViewScrollRef.current.cancelled = true;
+          }
+        }}
+        onWheel={() => {
+          if (pendingAutoViewScrollRef.current) {
+            pendingAutoViewScrollRef.current.cancelled = true;
+          }
+          if (pendingManualViewScrollRef.current) {
+            pendingManualViewScrollRef.current = null;
+          }
+        }}
+        onTouchMove={() => {
+          if (pendingAutoViewScrollRef.current) {
+            pendingAutoViewScrollRef.current.cancelled = true;
+          }
+          if (pendingManualViewScrollRef.current) {
+            pendingManualViewScrollRef.current = null;
+          }
+        }}
         className="min-h-0 min-w-0 flex-1 overflow-y-auto"
       >
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 pt-2.5 pb-8 sm:px-7 sm:pt-3 sm:pb-8">
@@ -3407,6 +3819,7 @@ export function ProductionLessonWorkspace({
               onOpenCitation={handleOpenCitation}
               onRetryLoad={() => void fetchSession(true)}
               onContinueInChat={handleContinueInChat}
+              onExtraSurfaceReady={handleExtraSurfaceReady}
               renderConflictBanner={renderConflictBanner}
             />
           )}
@@ -3543,9 +3956,23 @@ export function ProductionLessonWorkspace({
       <div
         ref={tutorScrollRef}
         data-testid="tutor-scroll-container"
+        style={{ overflowAnchor: 'none' }}
+        onScroll={(e) => {
+          const container = e.currentTarget;
+          const prevScrollTop = lastTutorScrollTopRef.current;
+          const nextScrollTop = container.scrollTop;
+          lastTutorScrollTopRef.current = nextScrollTop;
+          const nearEnd = measureTutorScrolledNearEnd(container, chatEndRef.current);
+          isTutorPinnedToBottomRef.current = computeNextTutorPinnedState({
+            wasPinned: isTutorPinnedToBottomRef.current,
+            prevScrollTop,
+            scrollTop: nextScrollTop,
+            nearEnd,
+          });
+        }}
         className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
       >
-        <div aria-label="Tutor conversation" className="flex flex-col gap-4">
+        <div aria-label="Tutor conversation" className="flex min-w-0 flex-col gap-4">
           {(() => {
             let lastStepBeatId: string | null = null;
             let renderedCount = 0;
@@ -3623,7 +4050,7 @@ export function ProductionLessonWorkspace({
                       <div
                         data-testid="message-assistant"
                         data-message-kind="opener"
-                        className="rounded-xl bg-surface px-4 py-3.5"
+                        className="min-w-0 rounded-xl bg-surface px-4 py-3.5"
                       >
                         <span className="sr-only">Tutor said</span>
                         {hasLearnerMessages && (
@@ -3642,7 +4069,7 @@ export function ProductionLessonWorkspace({
                       <div
                         data-testid="message-assistant"
                         data-message-kind="reply"
-                        className="flex flex-col gap-1"
+                        className="flex min-w-0 flex-col gap-1"
                       >
                         <span className="sr-only">Tutor said</span>
                         <p aria-hidden="true" className="text-note font-medium text-accent/80">
@@ -3654,6 +4081,26 @@ export function ProductionLessonWorkspace({
                           onOpenCitation={handleOpenCitation}
                           compact
                         />
+                        {(() => {
+                          const newView = extractMessageNewView(msg);
+                          if (!newView) return null;
+                          return (
+                            <p className="mt-1 text-ui">
+                              <a
+                                href={`#lesson-surface-${newView.surfaceId}`}
+                                data-testid="tutor-go-to-new-view"
+                                data-surface-id={newView.surfaceId}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  handleGoToNewView(newView);
+                                }}
+                                className="font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover"
+                              >
+                                Go to the new view
+                              </a>
+                            </p>
+                          );
+                        })()}
                         {item.status === 'stopped' && (
                           <p
                             role="status"
@@ -3688,7 +4135,7 @@ export function ProductionLessonWorkspace({
                       </div>
                     )}
                     {item.assistantText && (
-                      <div data-testid="message-assistant-streaming" className="flex flex-col gap-1">
+                      <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-1">
                         <p aria-hidden="true" className="text-note font-medium text-accent/80">
                           Tutor
                         </p>
@@ -3698,6 +4145,22 @@ export function ProductionLessonWorkspace({
                           onOpenCitation={handleOpenCitation}
                           compact
                         />
+                        {item.newView && (
+                          <p className="mt-1 text-ui">
+                            <a
+                              href={`#lesson-surface-${item.newView.surfaceId}`}
+                              data-testid="tutor-go-to-new-view"
+                              data-surface-id={item.newView.surfaceId}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                handleGoToNewView(item.newView!);
+                              }}
+                              className="font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover"
+                            >
+                              Go to the new view
+                            </a>
+                          </p>
+                        )}
                       </div>
                     )}
                   </React.Fragment>
@@ -3726,7 +4189,7 @@ export function ProductionLessonWorkspace({
                       </div>
                     )}
                     {partialText && (
-                      <div data-testid="message-assistant-streaming" className="flex flex-col gap-1">
+                      <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-1">
                         <p aria-hidden="true" className="text-note font-medium text-accent/80">
                           Tutor
                         </p>
@@ -3768,7 +4231,7 @@ export function ProductionLessonWorkspace({
                       <div
                         data-testid="message-assistant"
                         data-message-kind="reply"
-                        className="flex flex-col gap-1"
+                        className="flex min-w-0 flex-col gap-1"
                       >
                         <span className="sr-only">Tutor said</span>
                         <p aria-hidden="true" className="text-note font-medium text-accent/80">
@@ -3851,7 +4314,7 @@ export function ProductionLessonWorkspace({
                     <div
                       data-testid="message-assistant"
                       data-message-kind="reply"
-                      className="flex flex-col gap-1"
+                      className="flex min-w-0 flex-col gap-1"
                     >
                       <span className="sr-only">Tutor said</span>
                       <p aria-hidden="true" className="text-note font-medium text-accent/80">
@@ -4070,7 +4533,7 @@ export function ProductionLessonWorkspace({
                   id="lesson-tutor-composer"
                   rows={1}
                   value={composerInput}
-                  onChange={(e) => setComposerInput(e.target.value)}
+                  onChange={(e) => handleComposerChange(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       if (e.nativeEvent.isComposing || e.keyCode === 229) return;

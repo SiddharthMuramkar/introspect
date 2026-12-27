@@ -14,16 +14,160 @@ export interface CitationTextProps {
   compact?: boolean;
 }
 
+interface OrderedListItemNode {
+  rawNumber: number;
+  displayNumber: number;
+  content: string;
+}
+
 type BlockNode =
   | { kind: 'code'; content: string }
   | { kind: 'hr' }
   | { kind: 'heading'; level: number; content: string }
   | { kind: 'blockquote'; content: string }
   | { kind: 'ul'; items: string[] }
-  | { kind: 'ol'; items: string[] }
+  | { kind: 'ol'; items: OrderedListItemNode[]; allOnes: boolean }
+  | { kind: 'table'; headers: string[]; rows: string[][] }
   | { kind: 'p'; content: string };
 
 const RE_HR = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
+const RE_OL_ITEM = /^\s*(\d+)\.\s+(.*)$/;
+const RE_TABLE_SEP_CELL = /^:?-{1,}:?$/;
+const RE_PARTIAL_TABLE_SEP_WITH_PIPE = /^\s*\|[\s:|-]*$/;
+const RE_PARTIAL_TABLE_SEP_NO_LEADING_PIPE = /^\s*:?-{2,}:?\s*\|[\s:|-]*$/;
+
+function hasUnescapedPipeOutsideCode(line: string): boolean {
+  let inCode = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '`') {
+      inCode = !inCode;
+      continue;
+    }
+    if (!inCode && ch === '\\' && line[i + 1] === '|') {
+      i += 1;
+      continue;
+    }
+    if (!inCode && ch === '|') {
+      return true;
+    }
+  }
+  return false;
+}
+
+function splitTableRow(line: string): string[] {
+  const cells: string[] = [];
+  let current = '';
+  let inCode = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '`') {
+      inCode = !inCode;
+      current += ch;
+      continue;
+    }
+    if (!inCode && ch === '\\' && line[i + 1] === '|') {
+      current += '|';
+      i += 1;
+      continue;
+    }
+    if (!inCode && ch === '|') {
+      cells.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  cells.push(current.trim());
+
+  const trimmed = line.trim();
+  if (trimmed.startsWith('|') && cells.length > 0 && cells[0] === '') {
+    cells.shift();
+  }
+  const endsWithUnescapedPipe =
+    trimmed.endsWith('|') && !/(?:^|[^\\])(?:\\\\)*\\\|$/.test(trimmed);
+  if (endsWithUnescapedPipe && cells.length > 0 && cells[cells.length - 1] === '') {
+    cells.pop();
+  }
+  return cells;
+}
+
+function isTableHeaderCandidate(line: string): string[] | null {
+  if (!hasUnescapedPipeOutsideCode(line)) return null;
+  const cells = splitTableRow(line);
+  if (cells.length === 0) return null;
+  const trimmed = line.trim();
+  const hasOuterPipes = trimmed.startsWith('|') && trimmed.endsWith('|');
+  if (cells.length < 2 && !hasOuterPipes) return null;
+  if (!cells.some((c) => c.length > 0)) return null;
+  return cells;
+}
+
+function isTableSeparatorLine(
+  line: string,
+  headerLine: string,
+  headerColCount: number,
+  isLastLine: boolean
+): boolean {
+  const trimmed = line.trim();
+  if (trimmed.length === 0) return false;
+
+  // Complete separator line (contains at least one dash per cell)
+  if (hasUnescapedPipeOutsideCode(line)) {
+    const cells = splitTableRow(line);
+    if (
+      cells.length > 0 &&
+      (cells.length >= 2 || cells.length === headerColCount) &&
+      cells.every((c) => RE_TABLE_SEP_CELL.test(c))
+    ) {
+      return true;
+    }
+  }
+
+  // Streaming partial second line: hide raw pipes/dashes as soon as the separator line starts arriving
+  if (isLastLine && trimmed.includes('-')) {
+    if (headerLine.trim().startsWith('|') && RE_PARTIAL_TABLE_SEP_WITH_PIPE.test(line)) {
+      return true;
+    }
+    if (RE_PARTIAL_TABLE_SEP_NO_LEADING_PIPE.test(line)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function isTableStartAt(lines: string[], index: number): string[] | null {
+  if (index + 1 >= lines.length) return null;
+  const headers = isTableHeaderCandidate(lines[index]);
+  if (!headers) return null;
+  const isLastLine = index + 1 === lines.length - 1;
+  if (!isTableSeparatorLine(lines[index + 1], lines[index], headers.length, isLastLine)) {
+    return null;
+  }
+  return headers;
+}
+
+function normalizeTableRowCells(cells: string[], columnCount: number): string[] {
+  const out = cells.slice(0, columnCount);
+  while (out.length < columnCount) {
+    out.push('');
+  }
+  return out;
+}
+
+function isBlockStarter(lines: string[], idx: number): boolean {
+  const line = lines[idx];
+  return (
+    /^\s*```/.test(line) ||
+    RE_HR.test(line) ||
+    /^#{1,4}\s+/.test(line) ||
+    /^\s*>\s?/.test(line) ||
+    /^\s*[-*]\s+/.test(line) ||
+    RE_OL_ITEM.test(line) ||
+    isTableStartAt(lines, idx) !== null
+  );
+}
 
 /**
  * Lightweight, 100% untrusted-text block parser (ZERO dangerouslySetInnerHTML,
@@ -76,6 +220,39 @@ function parseBlocks(raw: string): BlockNode[] {
       continue;
     }
 
+    // GFM pipe table (including streaming once the separator line begins arriving)
+    const tableHeaders = isTableStartAt(lines, i);
+    if (tableHeaders) {
+      i += 2; // consume header + separator
+      const rows: string[][] = [];
+      while (i < lines.length) {
+        const rowLine = lines[i];
+        if (rowLine.trim().length === 0) break;
+        if (
+          /^\s*```/.test(rowLine) ||
+          RE_HR.test(rowLine) ||
+          /^#{1,4}\s+/.test(rowLine) ||
+          /^\s*>\s?/.test(rowLine) ||
+          /^\s*[-*]\s+/.test(rowLine) ||
+          RE_OL_ITEM.test(rowLine)
+        ) {
+          break;
+        }
+        if (!hasUnescapedPipeOutsideCode(rowLine)) break;
+
+        // Suppress a bare trailing pipe line (e.g. "|" arriving before the first cell while streaming)
+        const trimmedRow = rowLine.trim();
+        if (i === lines.length - 1 && /^\|[\s|]*$/.test(trimmedRow)) {
+          i += 1;
+          break;
+        }
+        rows.push(normalizeTableRowCells(splitTableRow(rowLine), tableHeaders.length));
+        i += 1;
+      }
+      blocks.push({ kind: 'table', headers: tableHeaders, rows });
+      continue;
+    }
+
     // Blockquote
     if (/^\s*>\s?/.test(line)) {
       const quoteLines: string[] = [];
@@ -98,14 +275,60 @@ function parseBlocks(raw: string): BlockNode[] {
       continue;
     }
 
-    // Ordered list
-    if (/^\s*\d+\.\s+/.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
-        items.push(lines[i].replace(/^\s*\d+\.\s+/, '').trim());
-        i += 1;
+    // Ordered list (also merges loose items separated only by blank lines)
+    if (RE_OL_ITEM.test(line)) {
+      const rawItems: Array<{ rawNumber: number; content: string }> = [];
+      while (i < lines.length) {
+        const olMatch = lines[i].match(RE_OL_ITEM);
+        if (olMatch) {
+          const parsedNum = Number.parseInt(olMatch[1], 10);
+          rawItems.push({
+            rawNumber: Number.isFinite(parsedNum) ? parsedNum : 1,
+            content: olMatch[2].trim(),
+          });
+          i += 1;
+          continue;
+        }
+        // Look ahead past blank lines: if another ordered list item immediately follows,
+        // keep it in the same list instead of restarting numbering.
+        if (lines[i].trim().length === 0) {
+          let lookahead = i;
+          while (lookahead < lines.length && lines[lookahead].trim().length === 0) {
+            lookahead += 1;
+          }
+          if (lookahead < lines.length && RE_OL_ITEM.test(lines[lookahead])) {
+            i = lookahead;
+            continue;
+          }
+        }
+        break;
       }
-      blocks.push({ kind: 'ol', items });
+
+      const items: OrderedListItemNode[] = [];
+      let allOnes = true;
+      for (let k = 0; k < rawItems.length; k += 1) {
+        const entry = rawItems[k];
+        if (entry.rawNumber !== 1) allOnes = false;
+        let displayNumber: number;
+        if (k === 0) {
+          displayNumber = entry.rawNumber;
+        } else {
+          const prev = items[k - 1];
+          const prevRaw = rawItems[k - 1].rawNumber;
+          if (entry.rawNumber === 1 || entry.rawNumber === prevRaw) {
+            displayNumber = prev.displayNumber + 1;
+          } else {
+            displayNumber = entry.rawNumber;
+          }
+        }
+        items.push({
+          rawNumber: entry.rawNumber,
+          displayNumber,
+          content: entry.content,
+        });
+      }
+
+      blocks.push({ kind: 'ol', items, allOnes });
       continue;
     }
 
@@ -114,17 +337,43 @@ function parseBlocks(raw: string): BlockNode[] {
     while (
       i < lines.length &&
       lines[i].trim().length > 0 &&
-      !/^\s*```/.test(lines[i]) &&
-      !RE_HR.test(lines[i]) &&
-      !/^#{1,4}\s+/.test(lines[i]) &&
-      !/^\s*>\s?/.test(lines[i]) &&
-      !/^\s*[-*]\s+/.test(lines[i]) &&
-      !/^\s*\d+\.\s+/.test(lines[i])
+      !isBlockStarter(lines, i)
     ) {
       paraLines.push(lines[i]);
       i += 1;
     }
     blocks.push({ kind: 'p', content: paraLines.join('\n') });
+  }
+
+  // Second pass: if the Tutor wrote "1." for items separated by intervening code/text blocks,
+  // continue counting up across those blocks while leaving text and code at their exact position/width.
+  let activeRepeatedOneListLastDisplay: number | null = null;
+  for (const block of blocks) {
+    if (block.kind === 'heading' || block.kind === 'hr') {
+      activeRepeatedOneListLastDisplay = null;
+      continue;
+    }
+    if (block.kind === 'p') {
+      // A paragraph ending in ":" introduces a fresh list rather than continuing a repeated-"1." list.
+      if (block.content.trim().endsWith(':')) {
+        activeRepeatedOneListLastDisplay = null;
+      }
+      continue;
+    }
+    if (block.kind === 'ol') {
+      if (block.allOnes && activeRepeatedOneListLastDisplay !== null) {
+        let nextNum = activeRepeatedOneListLastDisplay + 1;
+        for (const item of block.items) {
+          item.displayNumber = nextNum;
+          nextNum += 1;
+        }
+        activeRepeatedOneListLastDisplay = block.items[block.items.length - 1]?.displayNumber ?? null;
+      } else if (block.allOnes) {
+        activeRepeatedOneListLastDisplay = block.items[block.items.length - 1]?.displayNumber ?? null;
+      } else {
+        activeRepeatedOneListLastDisplay = null;
+      }
+    }
   }
 
   return blocks;
@@ -219,13 +468,19 @@ function renderInlineTokens(
   });
 }
 
+interface TokenizedOrderedListItem {
+  displayNumber: number;
+  tokens: InlineToken[];
+}
+
 type TokenizedBlockNode =
   | { kind: 'code'; content: string }
   | { kind: 'hr' }
   | { kind: 'heading'; level: number; tokens: InlineToken[] }
   | { kind: 'blockquote'; tokens: InlineToken[] }
   | { kind: 'ul'; items: InlineToken[][] }
-  | { kind: 'ol'; items: InlineToken[][] }
+  | { kind: 'ol'; items: TokenizedOrderedListItem[] }
+  | { kind: 'table'; headers: InlineToken[][]; rows: InlineToken[][][] }
   | { kind: 'p'; tokens: InlineToken[] };
 
 function tokenizeUntrustedInline(text: string): InlineToken[] {
@@ -261,7 +516,16 @@ function tokenizeBlocks(raw: string): TokenizedBlockNode[] {
       case 'ol':
         return {
           kind: 'ol',
-          items: block.items.map(tokenizeUntrustedInline),
+          items: block.items.map((item) => ({
+            displayNumber: item.displayNumber,
+            tokens: tokenizeUntrustedInline(item.content),
+          })),
+        };
+      case 'table':
+        return {
+          kind: 'table',
+          headers: block.headers.map(tokenizeUntrustedInline),
+          rows: block.rows.map((row) => row.map(tokenizeUntrustedInline)),
         };
       case 'p':
         return {
@@ -338,19 +602,67 @@ function CitationTextImpl({
           );
         }
         if (block.kind === 'ol') {
+          const startNumber = block.items[0]?.displayNumber ?? 1;
           return (
-            <ol key={key}>
-              {block.items.map((itemTokens, j) => (
-                <li key={`${key}-oli-${j}`}>
-                  {renderInlineTokens(
-                    itemTokens,
-                    verifiedCitationsByIndex,
-                    onOpenCitation,
-                    `${key}-oli-${j}`
-                  )}
-                </li>
-              ))}
+            <ol key={key} start={startNumber !== 1 ? startNumber : undefined}>
+              {block.items.map((item, j) => {
+                const expectedNumber =
+                  j === 0 ? startNumber : block.items[j - 1].displayNumber + 1;
+                return (
+                  <li
+                    key={`${key}-oli-${j}`}
+                    value={item.displayNumber !== expectedNumber ? item.displayNumber : undefined}
+                  >
+                    {renderInlineTokens(
+                      item.tokens,
+                      verifiedCitationsByIndex,
+                      onOpenCitation,
+                      `${key}-oli-${j}`
+                    )}
+                  </li>
+                );
+              })}
             </ol>
+          );
+        }
+        if (block.kind === 'table') {
+          return (
+            <div key={key} className="prose-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    {block.headers.map((headerTokens, colIdx) => (
+                      <th key={`${key}-th-${colIdx}`}>
+                        {renderInlineTokens(
+                          headerTokens,
+                          verifiedCitationsByIndex,
+                          onOpenCitation,
+                          `${key}-th-${colIdx}`
+                        )}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                {block.rows.length > 0 && (
+                  <tbody>
+                    {block.rows.map((row, rowIdx) => (
+                      <tr key={`${key}-tr-${rowIdx}`}>
+                        {row.map((cellTokens, colIdx) => (
+                          <td key={`${key}-td-${rowIdx}-${colIdx}`}>
+                            {renderInlineTokens(
+                              cellTokens,
+                              verifiedCitationsByIndex,
+                              onOpenCitation,
+                              `${key}-td-${rowIdx}-${colIdx}`
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                )}
+              </table>
+            </div>
           );
         }
         return (

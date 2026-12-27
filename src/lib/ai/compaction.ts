@@ -239,6 +239,24 @@ export function sanitizeMessageForPersistence(
         { scrubStrings: true, knownSecretLiterals }
       );
       cleanParts.push(redactedPart);
+      continue;
+    }
+
+    if (type === 'data-new-view' && p.data && typeof p.data === 'object' && !Array.isArray(p.data)) {
+      const d = p.data as Record<string, unknown>;
+      if (typeof d.surfaceId === 'string' && d.surfaceId.trim().length > 0) {
+        cleanParts.push({
+          type: 'data-new-view',
+          data: {
+            surfaceId: d.surfaceId.trim(),
+            beatIndex:
+              typeof d.beatIndex === 'number' && Number.isInteger(d.beatIndex) && d.beatIndex >= 0
+                ? d.beatIndex
+                : 0,
+            beatId: typeof d.beatId === 'string' && d.beatId.trim().length > 0 ? d.beatId.trim() : null,
+          },
+        } as unknown as UIMessage['parts'][number]);
+      }
     }
   }
 

@@ -66,6 +66,12 @@ import {
   sanitizeIncomingTraceId,
 } from '@/lib/telemetry/redaction';
 import { getServerClock, isTestAdaptersEnabled } from '@/lib/testing/adapters';
+import {
+  MAX_USER_MESSAGE_CHARS,
+  MAX_USER_MESSAGE_JSON_BYTES,
+  MAX_USER_MESSAGE_UTF8_BYTES,
+  TUTOR_MESSAGE_TOO_LONG_MESSAGE,
+} from '@/lib/tutor/message-limits';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 150;
@@ -74,9 +80,7 @@ const MAX_TUTOR_REQUEST_BODY_BYTES = 65_536;
 /** Longest the end of a Tutor stream waits for its spend reservation to settle. */
 const SETTLE_STREAM_WAIT_MS = 3_000;
 const MAX_SERIALIZED_CONTEXT_BYTES = 8_192;
-const MAX_USER_MESSAGE_CHARS = 24_000;
-const MAX_USER_MESSAGE_UTF8_BYTES = 24_000;
-const MAX_USER_MESSAGE_JSON_BYTES = 26_000;
+const USER_MESSAGE_TOO_LONG_ISSUE_CODE = 'USER_MESSAGE_TOO_LONG' as const;
 const SAFE_CLIENT_ID_RE = /^[A-Za-z0-9._:-]{1,120}$/;
 const SAFE_SURFACE_ID_RE = /^[A-Za-z_][A-Za-z0-9_]{0,79}$/;
 
@@ -103,7 +107,9 @@ const UserMessageSchema = z
     parts: z
       .array(z.record(z.string(), z.unknown()))
       .max(20)
-      .refine((parts) => isWithinUtf8JsonBytes(parts, 32_768), 'User message parts exceed limit'),
+      .refine((parts) => isWithinUtf8JsonBytes(parts, 32_768), {
+        message: USER_MESSAGE_TOO_LONG_ISSUE_CODE,
+      }),
   })
   .transform((msg) => {
     // Strip any non-text parts (forged tool-*, dynamic-tool, reasoning, data-a2ui, etc.)
@@ -142,7 +148,7 @@ const UserMessageSchema = z
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'User message text exceeds maximum allowed length',
+        message: USER_MESSAGE_TOO_LONG_ISSUE_CODE,
       });
     }
   });
@@ -453,6 +459,18 @@ export async function POST(request: Request) {
   }
 
   if (!parsed || !parsed.success) {
+    const isMessageTooLong = Boolean(
+      parsed?.error.issues.some((issue) => issue.message === USER_MESSAGE_TOO_LONG_ISSUE_CODE)
+    );
+    if (isMessageTooLong) {
+      return NextResponse.json(
+        {
+          error: TUTOR_MESSAGE_TOO_LONG_MESSAGE,
+          code: 'MESSAGE_TOO_LONG',
+        },
+        { status: 400 }
+      );
+    }
     return NextResponse.json(
       { error: 'Invalid tutor request payload', details: parsed?.error.flatten() },
       { status: 400 }

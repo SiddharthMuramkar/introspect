@@ -53,6 +53,7 @@ import {
 import type {
   CitationRecord,
   DataA2uiPayload,
+  DataNewViewPayload,
   DataTurnStatusPayload,
   DataWidgetFallbackPayload,
   PersistedSurfaceDTO,
@@ -1376,6 +1377,8 @@ async function runProductionTutorTurnRegistered(
   let inlineConceptChecksThisTurn = 0;
   const emittedA2uiForMessage: DataA2uiPayload[] = [];
   const emittedFallbacksForMessage: DataWidgetFallbackPayload[] = [];
+  const createdLessonViewsThisTurn: DataNewViewPayload[] = [];
+  const pendingNewViewEmitBySurfaceId = new Map<string, DataNewViewPayload>();
 
   // Unified "Show me another way" state shared by BOTH the button and typed widget requests (#66)
   let showAnotherWayCapReached =
@@ -1576,6 +1579,14 @@ async function runProductionTutorTurnRegistered(
             type: 'data-a2ui',
             data: redactedPayload,
           });
+          const pendingNewView = pendingNewViewEmitBySurfaceId.get(redactedPayload.surfaceId);
+          if (pendingNewView) {
+            pendingNewViewEmitBySurfaceId.delete(redactedPayload.surfaceId);
+            writer.write({
+              type: 'data-new-view',
+              data: pendingNewView,
+            });
+          }
         }
         if (redactedPayload.placement === 'inline') {
           emittedA2uiForMessage.push(redactedPayload);
@@ -1778,12 +1789,24 @@ async function runProductionTutorTurnRegistered(
         surfaceId: string;
         widgetKind: WidgetKind;
         assetId?: string | null;
+        beatIndex?: number | null;
+        beatId?: string | null;
       }) => {
         if (!isDebrief && !persisted.assetId) {
           if (!currentStepExtraSurfaceIds.has(persisted.surfaceId)) {
             currentStepExtraSurfaceIds.add(persisted.surfaceId);
             currentStepExtraWidgetKinds.push(persisted.widgetKind);
             extraWidgetsCreatedThisTurn += 1;
+            const viewInfo: DataNewViewPayload = {
+              surfaceId: persisted.surfaceId,
+              beatIndex:
+                typeof persisted.beatIndex === 'number' && Number.isInteger(persisted.beatIndex)
+                  ? persisted.beatIndex
+                  : currentBeatIndex,
+              beatId: persisted.beatId ?? currentBeat?.beatId ?? null,
+            };
+            createdLessonViewsThisTurn.push(viewInfo);
+            pendingNewViewEmitBySurfaceId.set(persisted.surfaceId, viewInfo);
           }
         }
       };
@@ -3567,6 +3590,12 @@ async function runProductionTutorTurnRegistered(
           assistantParts.push({
             type: 'data-widget-fallback',
             data: fbPayload,
+          } as unknown as UIMessage['parts'][number]);
+        }
+        for (const newView of createdLessonViewsThisTurn) {
+          assistantParts.push({
+            type: 'data-new-view',
+            data: newView,
           } as unknown as UIMessage['parts'][number]);
         }
 

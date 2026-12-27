@@ -45,3 +45,5 @@ mock-start-no-reply #150
 mock-ended-elsewhere #150
 test-ended-elsewhere #150
 config-compare-line #144
+tutor-table #147
+tutor-new-view-link #147

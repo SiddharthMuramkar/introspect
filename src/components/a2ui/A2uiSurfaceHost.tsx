@@ -90,6 +90,8 @@ export interface A2uiSurfaceHostProps {
   surface: PersistedSurfaceDTO;
   simulateRenderError?: boolean;
   onContinueInChat?: () => void;
+  /** Called after the surface's widget tree has rendered into the DOM. */
+  onReady?: (surfaceId: string) => void;
   /** When true, hides the widget's built-in title/subtitle header and strips surfaceTitle from error fallbacks. */
   hideHeader?: boolean;
 }
@@ -181,11 +183,14 @@ export function A2uiSurfaceHost({
   surface,
   simulateRenderError = false,
   onContinueInChat,
+  onReady,
   hideHeader,
 }: A2uiSurfaceHostProps) {
   const callbacks = useWidgetCallbacks();
   const callbacksRef = useRef(callbacks);
   callbacksRef.current = callbacks;
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
 
   const [reloadEpoch, setReloadEpoch] = useState(0);
   const [surfaceError, setSurfaceError] = useState<string | null>(null);
@@ -321,6 +326,11 @@ export function A2uiSurfaceHost({
     setSurfaceError(null);
     setReloadEpoch((n) => n + 1);
   };
+
+  useEffect(() => {
+    if (!surfaceModel) return;
+    onReadyRef.current?.(surface.surfaceId);
+  }, [surfaceModel, surface.surfaceId]);
 
   return (
     <A2uiSurfaceHostView

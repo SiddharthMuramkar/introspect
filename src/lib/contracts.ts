@@ -631,6 +631,12 @@ export interface DataWidgetFallbackPayload {
   canRetry: boolean;
 }
 
+export interface DataNewViewPayload {
+  surfaceId: string;
+  beatIndex: number;
+  beatId: string | null;
+}
+
 export interface DataTelemetryPayload extends TelemetryEntry {
   phase: LessonPhase;
   turnId: string;
@@ -641,6 +647,7 @@ export type TutorDataParts = {
   citation: DataCitationPayload;
   telemetry: DataTelemetryPayload;
   'widget-fallback': DataWidgetFallbackPayload;
+  'new-view': DataNewViewPayload;
   'turn-status': DataTurnStatusPayload;
 };
 

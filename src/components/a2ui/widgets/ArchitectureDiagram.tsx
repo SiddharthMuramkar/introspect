@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import {
   AlertTriangle,
@@ -21,6 +21,10 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { ArchitectureLayout } from '@/lib/contracts';
+import {
+  computeMinimalRevealScrollTop,
+  findVerticalScrollContainer,
+} from '@/lib/tutor/scroll-helpers';
 import {
   getEdgeKindMeta,
   InlineText,
@@ -669,6 +673,14 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
   );
 
   const [clickedElementId, setClickedElementId] = useState<string | null>(null);
+  const [selectionClickSeq, setSelectionClickSeq] = useState(0);
+  const [inspectorAnnouncement, setInspectorAnnouncement] = useState('');
+  const inspectorRef = useRef<HTMLDivElement | null>(null);
+
+  const handleSelectElement = useCallback((elementId: string) => {
+    setClickedElementId(elementId);
+    setSelectionClickSeq((n) => n + 1);
+  }, []);
 
   const nodeById = useMemo(() => {
     const map = new Map<string, FlowNode>();
@@ -730,6 +742,76 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
       edges.find((e) => e.id === selectedElementId) ??
       null
     : null;
+
+  // After a learner clicks a box or arrow, scroll minimally to reveal the whole explanation
+  // (or not at all if it is already fully visible) and announce it to screen readers.
+  useEffect(() => {
+    if (selectionClickSeq === 0) return;
+
+    const cleanText = (raw: string) =>
+      raw.replace(/`/g, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\s+/g, ' ').trim();
+
+    let announcement = '';
+    if (selectedNode) {
+      const label = cleanText(selectedNode.label);
+      const rolePart = selectedNode.role ? ` (${cleanText(selectedNode.role)})` : '';
+      const detail = selectedNode.detail ? `: ${cleanText(selectedNode.detail)}` : '';
+      announcement = `${label}${rolePart}${detail}`;
+    } else if (selectedMessage) {
+      const fromLabel = cleanText(nodeById.get(selectedMessage.from)?.label ?? selectedMessage.from);
+      const toLabel = cleanText(nodeById.get(selectedMessage.to)?.label ?? selectedMessage.to);
+      const labelPart = selectedMessage.label ? `, ${cleanText(selectedMessage.label)}` : '';
+      const detailPart = selectedMessage.detail ? `: ${cleanText(selectedMessage.detail)}` : '';
+      announcement = `${fromLabel} to ${toLabel}${labelPart}${detailPart}`;
+    }
+    if (announcement) {
+      setInspectorAnnouncement((prev) =>
+        prev === announcement ? `${announcement}\u200B` : announcement
+      );
+    }
+
+    const el = inspectorRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const rafId = window.requestAnimationFrame(() => {
+      const target = inspectorRef.current;
+      if (!target) return;
+      const scrollContainer = findVerticalScrollContainer(target);
+      const targetRect = target.getBoundingClientRect();
+      if (scrollContainer) {
+        const containerRect = scrollContainer.getBoundingClientRect();
+        const nextTop = computeMinimalRevealScrollTop({
+          scrollTop: scrollContainer.scrollTop,
+          scrollHeight: scrollContainer.scrollHeight,
+          clientHeight: scrollContainer.clientHeight,
+          viewTop: containerRect.top,
+          viewBottom: containerRect.bottom,
+          targetTop: targetRect.top,
+          targetBottom: targetRect.bottom,
+          marginPx: 12,
+        });
+        if (nextTop !== null) {
+          scrollContainer.scrollTop = nextTop;
+        }
+      } else {
+        const docEl = document.scrollingElement;
+        if (!docEl) return;
+        const nextTop = computeMinimalRevealScrollTop({
+          scrollTop: window.scrollY,
+          scrollHeight: docEl.scrollHeight,
+          clientHeight: window.innerHeight,
+          viewTop: 0,
+          viewBottom: window.innerHeight,
+          targetTop: targetRect.top,
+          targetBottom: targetRect.bottom,
+          marginPx: 12,
+        });
+        if (nextTop !== null) {
+          window.scrollTo({ top: nextTop, behavior: 'auto' });
+        }
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [selectionClickSeq, selectedNode, selectedMessage, nodeById]);
 
   const dispatchAskTutor = (prompt: string, eventContext: Record<string, unknown>) => {
     if (callbacks.onAskTutorAboutElement) {
@@ -804,12 +886,13 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
 
   return (
     <div
-      className="@container min-w-0 space-y-3"
+      className="@container min-w-0"
       data-testid="architecture-diagram-widget"
       data-layout={layout}
       {...(hideHeader ? { role: 'region', 'aria-label': regionLabel } : {})}
     >
-      {!hideHeader && (
+      <div className="min-w-0 space-y-3">
+        {!hideHeader && (
         <div className="min-w-0 space-y-1">
           <h3 className="text-lead leading-snug font-medium break-words text-ink">{title}</h3>
           {subtitle && (
@@ -847,7 +930,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                   data-selected={isSelected ? 'true' : 'false'}
                   data-trace-active={isTraceActive ? 'true' : 'false'}
                   data-error-state={isErrorNode ? 'true' : undefined}
-                  onClick={() => setClickedElementId(p.id)}
+                  onClick={() => handleSelectElement(p.id)}
                   className={`relative min-w-0 overflow-hidden rounded-lg border px-2.5 py-2 text-left text-ui transition-colors before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:content-[''] @md:flex-1 @md:basis-32 ${
                     isErrorNode ? 'before:bg-bad' : roleStyle.railClass
                   } ${
@@ -930,7 +1013,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                     data-selected={isSelected ? 'true' : 'false'}
                     data-trace-active={isTraceActive ? 'true' : 'false'}
                     data-error-state={isErrData ? 'true' : undefined}
-                    onClick={() => setClickedElementId(msg.id)}
+                    onClick={() => handleSelectElement(msg.id)}
                     className={`flex w-full min-w-0 items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-ui transition-colors sm:px-3 ${
                       isBackEdge
                         ? isSelected
@@ -1138,7 +1221,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                           activeTraceEdgeIds.has(inlineSingleConnector.id) ? 'true' : 'false'
                         }
                         data-error-state={inlineErr ? 'true' : undefined}
-                        onClick={() => setClickedElementId(inlineSingleConnector.id)}
+                        onClick={() => handleSelectElement(inlineSingleConnector.id)}
                         className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-center text-xs leading-snug font-medium transition-colors ${
                           selectedElementId === inlineSingleConnector.id
                             ? 'border-accent bg-raised text-ink'
@@ -1412,7 +1495,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                                       data-edge-direction="forward"
                                       data-trace-active={edgeTraceActive ? 'true' : 'false'}
                                       data-error-state={edgeErrData ? 'true' : undefined}
-                                      onClick={() => setClickedElementId(edge.id)}
+                                      onClick={() => handleSelectElement(edge.id)}
                                       className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-left text-xs leading-snug font-medium transition-colors ${
                                         edgeSelected
                                           ? 'border-accent bg-raised text-ink'
@@ -1460,7 +1543,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                             data-selected={isSelected ? 'true' : 'false'}
                             data-trace-active={isTraceActive ? 'true' : 'false'}
                             data-error-state={isErrorNode ? 'true' : undefined}
-                            onClick={() => setClickedElementId(node.id)}
+                            onClick={() => handleSelectElement(node.id)}
                             className={`relative w-full min-w-0 overflow-hidden rounded-lg border px-3 py-2 text-left text-ui transition-colors before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:content-[''] ${
                               isErrorNode ? 'before:bg-bad' : roleStyle.railClass
                             } ${isMultiColumnLayer && !layerHasBackEdges ? 'flex-1' : ''} ${
@@ -1549,7 +1632,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
                                     data-testid={`arch-edge-${edge.id}`}
                                     data-edge-direction="back"
                                     data-trace-active={edgeTraceActive ? 'true' : 'false'}
-                                    onClick={() => setClickedElementId(edge.id)}
+                                    onClick={() => handleSelectElement(edge.id)}
                                     className={`flex w-full min-w-0 items-start gap-2 rounded-md border border-dashed px-2.5 py-1.5 text-left text-xs leading-snug transition-colors ${
                                       edgeSelected
                                         ? 'border-accent bg-raised '
@@ -1601,6 +1684,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
       )}
       {(selectedNode || selectedMessage) && (
         <div
+          ref={inspectorRef}
           data-testid="architecture-inspector"
           className="panel min-w-0 p-3 text-ui sm:px-4 sm:py-3 @md:flex @md:items-center @md:justify-between @md:gap-4"
         >
@@ -1690,7 +1774,18 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
         </div>
       )}
 
-      <Sources indices={diagState?.citations} />
+        <Sources indices={diagState?.citations} />
+      </div>
+
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+        data-testid="architecture-inspector-live"
+      >
+        {inspectorAnnouncement}
+      </div>
     </div>
   );
 }

@@ -82,6 +82,26 @@ import { CitationText } from '@/components/lesson/CitationText';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
 import { SOURCE_CARD_ID, SourceCard } from '@/components/lesson/SourceCard';
 import {
+  clearComposerDraft,
+  decidePreparedPromptUpdate,
+  makeDebriefComposerDraftKey,
+  makeDebriefFocusStorageKey,
+  readActiveBrowserLearnerId,
+  readComposerDraft,
+  readDebriefFocusedItem,
+  urlWithDebriefFocusItem,
+  writeComposerDraft,
+  writeDebriefFocusedItem,
+} from '@/lib/tutor/composer-storage';
+import {
+  TUTOR_MESSAGE_TOO_LONG_MESSAGE,
+  isUserMessageWithinLimit,
+} from '@/lib/tutor/message-limits';
+import {
+  computeNextTutorPinnedState,
+  measureTutorScrolledNearEnd,
+} from '@/lib/tutor/scroll-helpers';
+import {
   buildCheckpointMessage,
   buildDebriefTutorBody,
   buildSurfacePatchBody,
@@ -262,6 +282,10 @@ export function DebriefWorkspace({
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const tutorScrollRef = useRef<HTMLDivElement | null>(null);
   const tutorScrollTopRef = useRef<number>(0);
+  const isTutorPinnedToBottomRef = useRef<boolean>(true);
+  const composerIsPreparedRef = useRef<boolean>(false);
+  const composerDraftWriteSeqRef = useRef<number>(0);
+  const hasRestoredComposerDraftRef = useRef<boolean>(false);
   const stagePanelRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const stageScrollTopsRef = useRef<Map<string, number>>(new Map());
   const prefilledInitialFocusRef = useRef<boolean>(false);
@@ -345,10 +369,42 @@ export function DebriefWorkspace({
     setStillWorking(false);
   }, []);
 
+  const syncDebriefFocusUrl = useCallback((itemPosition: number | null) => {
+    if (typeof window === 'undefined') return;
+    const nextUrl = urlWithDebriefFocusItem(window.location.href, itemPosition);
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(window.history.state, '', nextUrl);
+    }
+  }, []);
+
+  const applyPreparedPrompt = useCallback((prompt: string) => {
+    const decision = decidePreparedPromptUpdate({
+      currentText: stateRef.current.composerInput,
+      isPrepared: composerIsPreparedRef.current,
+      nextPreparedPrompt: prompt,
+    });
+    if (decision.replaced) {
+      composerIsPreparedRef.current = true;
+      setComposerInput(decision.text);
+    }
+  }, []);
+
   const hydrateFromDebriefResponse = useCallback(
     (data: DebriefSessionApiResponse, allowPrefillFocus: boolean) => {
+      let restoredTypedDraft: string | null = null;
       if (data.session.learnerId) {
         ensureBrowserDraftScopeForLearner(data.session.learnerId);
+        if (!hasRestoredComposerDraftRef.current) {
+          hasRestoredComposerDraftRef.current = true;
+          restoredTypedDraft = readComposerDraft(
+            makeDebriefComposerDraftKey(data.session.learnerId, attemptId)
+          );
+          if (restoredTypedDraft && stateRef.current.composerInput.length === 0) {
+            composerIsPreparedRef.current = false;
+            setComposerInput(restoredTypedDraft);
+          }
+        }
       }
 
       setSessionId(data.session.id);
@@ -367,14 +423,32 @@ export function DebriefWorkspace({
         setFocusItemPosition(data.focusedItem.itemPosition);
         setFocusedItem(data.focusedItem);
         setFocusedScenario(data.focusedScenario ?? null);
-        if (allowPrefillFocus && !prefilledInitialFocusRef.current) {
-          prefilledInitialFocusRef.current = true;
-          setComposerInput((prev) =>
-            prev.trim().length > 0 ? prev : buildFocusedPrompt(data.focusedItem!)
+        if (data.session.learnerId) {
+          writeDebriefFocusedItem(
+            makeDebriefFocusStorageKey(data.session.learnerId, attemptId),
+            data.focusedItem.itemPosition
           );
         }
-      } else if (data.focusedScenario === null) {
-        setFocusedScenario(null);
+        syncDebriefFocusUrl(data.focusedItem.itemPosition);
+        if (allowPrefillFocus && !prefilledInitialFocusRef.current) {
+          prefilledInitialFocusRef.current = true;
+          if (!restoredTypedDraft) {
+            const decision = decidePreparedPromptUpdate({
+              currentText: stateRef.current.composerInput,
+              isPrepared: composerIsPreparedRef.current,
+              nextPreparedPrompt: buildFocusedPrompt(data.focusedItem),
+            });
+            if (decision.replaced) {
+              composerIsPreparedRef.current = true;
+              setComposerInput(decision.text);
+            }
+          }
+        }
+      } else {
+        setFocusedItem(null);
+        if (data.focusedScenario === null) {
+          setFocusedScenario(null);
+        }
       }
 
       const restoredSurfaces = data.surfaces ?? [];
@@ -446,7 +520,7 @@ export function DebriefWorkspace({
         }
       }
     },
-    []
+    [attemptId, syncDebriefFocusUrl]
   );
 
   /** Resolves to `null` when the review could not be reloaded. Never rejects. */
@@ -491,6 +565,18 @@ export function DebriefWorkspace({
         setLoading(true);
         setSessionError(null);
       }
+      let requestedFocusPos: number | null = initialFocusItemPosition;
+      if (requestedFocusPos === null) {
+        const activeLid = readActiveBrowserLearnerId();
+        if (activeLid) {
+          const savedFocus = readDebriefFocusedItem(
+            makeDebriefFocusStorageKey(activeLid, attemptId)
+          );
+          if (typeof savedFocus === 'number') {
+            requestedFocusPos = savedFocus;
+          }
+        }
+      }
       try {
         const res = await fetch('/api/debrief', {
           method: 'POST',
@@ -498,8 +584,8 @@ export function DebriefWorkspace({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             attemptId,
-            ...(initialFocusItemPosition !== null
-              ? { focusItemPosition: initialFocusItemPosition }
+            ...(requestedFocusPos !== null
+              ? { focusItemPosition: requestedFocusPos }
               : {}),
           }),
         });
@@ -522,7 +608,7 @@ export function DebriefWorkspace({
             if (existsRes.ok) {
               const info = (await existsRes.json()) as { exists?: boolean; sessionId?: string | null };
               if (info.exists && info.sessionId) {
-                await refreshExistingDebrief(info.sessionId, initialFocusItemPosition);
+                await refreshExistingDebrief(info.sessionId, requestedFocusPos);
               }
             }
             return;
@@ -546,6 +632,19 @@ export function DebriefWorkspace({
 
         const data = (await res.json()) as DebriefSessionApiResponse;
         hydrateFromDebriefResponse(data, true);
+        // Fallback if activeLearnerId was not yet recorded in localStorage before POST /api/debrief
+        if (
+          requestedFocusPos === null &&
+          !data.focusedItem &&
+          data.session.learnerId
+        ) {
+          const savedFocus = readDebriefFocusedItem(
+            makeDebriefFocusStorageKey(data.session.learnerId, attemptId)
+          );
+          if (typeof savedFocus === 'number') {
+            await refreshExistingDebrief(data.session.id, savedFocus);
+          }
+        }
       } catch (err) {
         setSessionError(err instanceof Error ? err.message : 'Unable to open review');
       } finally {
@@ -686,11 +785,30 @@ export function DebriefWorkspace({
     }
   }, [activeStageSurfaceId, mobilePane]);
 
-  useEffect(() => {
-    if ((messages.length > 0 || isStreaming) && (!hasStage || mobilePane === 'tutor')) {
-      chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+  const scrollTutorToBottom = useCallback(() => {
+    chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+    if (tutorScrollRef.current) {
+      tutorScrollTopRef.current = tutorScrollRef.current.scrollTop;
     }
-  }, [messages.length, streamingAssistantText, isStreaming, hasStage, mobilePane]);
+  }, []);
+
+  useEffect(() => {
+    if (
+      (messages.length > 0 || isStreaming || Boolean(turnError)) &&
+      (!hasStage || mobilePane === 'tutor') &&
+      isTutorPinnedToBottomRef.current
+    ) {
+      scrollTutorToBottom();
+    }
+  }, [
+    messages.length,
+    streamingAssistantText,
+    isStreaming,
+    turnError,
+    hasStage,
+    mobilePane,
+    scrollTutorToBottom,
+  ]);
 
   // Auto-grow Debrief Tutor composer height so multi-line & prefilled prompts expand without clipping
   useEffect(() => {
@@ -1325,11 +1443,28 @@ export function DebriefWorkspace({
       const idsBeforeSend = new Set(curState.messages.map((m) => m.id));
       const messagesCountBefore = curState.messages.length;
       const turnBeforeRetry = params.retry ? curState.incompleteTurn : null;
+      const draftSeqAtSend = composerDraftWriteSeqRef.current;
+
+      // Sending a new message re-engages bottom auto-scroll as today (#147)
+      isTutorPinnedToBottomRef.current = true;
+
+      const clearTypedDraftIfUnchanged = () => {
+        if (
+          params.typed &&
+          draftSeqAtSend === composerDraftWriteSeqRef.current &&
+          stateRef.current.learnerId
+        ) {
+          clearComposerDraft(
+            makeDebriefComposerDraftKey(stateRef.current.learnerId, attemptId)
+          );
+        }
+      };
 
       // Server explicitly refused the turn: restore text to composer without leaving it in chat.
       const rollBackRefusal = () => {
         if (turnBeforeRetry) setIncompleteTurn(turnBeforeRetry);
         if (params.typed && params.userText) {
+          composerIsPreparedRef.current = false;
           setComposerInput((prev) => (prev.trim().length > 0 ? prev : params.userText!));
         }
       };
@@ -1418,6 +1553,7 @@ export function DebriefWorkspace({
             }
           }
           if (errJson?.code === 'TURN_FENCED') {
+            clearTypedDraftIfUnchanged();
             const refreshed = await refreshExistingDebrief(sid, stateRef.current.focusItemPosition, {
               timeoutMs: 3_500,
             });
@@ -1455,6 +1591,7 @@ export function DebriefWorkspace({
           throw new Error(`HTTP ${res.status}`);
         }
         setDegradationNotice(null);
+        clearTypedDraftIfUnchanged();
 
         // 204: detached or stopped before stream headers
         if (res.status === 204) {
@@ -1743,7 +1880,20 @@ export function DebriefWorkspace({
         setIsStreaming(false);
       }
     },
-    [stillWorkingDelayMs, clearStillWorkingTimer, refreshExistingDebrief]
+    [attemptId, stillWorkingDelayMs, clearStillWorkingTimer, refreshExistingDebrief]
+  );
+
+  const handleComposerChange = useCallback(
+    (nextValue: string) => {
+      composerDraftWriteSeqRef.current += 1;
+      composerIsPreparedRef.current = false;
+      setComposerInput(nextValue);
+      const lid = stateRef.current.learnerId;
+      if (lid) {
+        writeComposerDraft(makeDebriefComposerDraftKey(lid, attemptId), nextValue);
+      }
+    },
+    [attemptId]
   );
 
   const handleSendMessage = useCallback(
@@ -1757,7 +1907,15 @@ export function DebriefWorkspace({
       } = stateRef.current;
       const trimmed = (overrideText ?? curInput).trim();
       if (!trimmed || curStreaming || curRunning || !curSessionId || curLock) return;
-      if (!overrideText) setComposerInput('');
+      if (!isUserMessageWithinLimit(trimmed)) {
+        isTutorPinnedToBottomRef.current = true;
+        setTurnError(TUTOR_MESSAGE_TOO_LONG_MESSAGE);
+        return;
+      }
+      if (!overrideText) {
+        composerIsPreparedRef.current = false;
+        setComposerInput('');
+      }
       void executeTutorTurn({
         userText: trimmed,
         typed: !overrideText,
@@ -1773,14 +1931,21 @@ export function DebriefWorkspace({
   const handleFocusItemFromChip = useCallback(
     async (itemPosition: number, prompt: string) => {
       setFocusItemPosition(itemPosition);
-      setComposerInput(prompt);
+      if (stateRef.current.learnerId) {
+        writeDebriefFocusedItem(
+          makeDebriefFocusStorageKey(stateRef.current.learnerId, attemptId),
+          itemPosition
+        );
+      }
+      syncDebriefFocusUrl(itemPosition);
+      applyPreparedPrompt(prompt);
       setMobilePane('tutor');
       if (stateRef.current.sessionId) {
         await refreshExistingDebrief(stateRef.current.sessionId, itemPosition);
       }
       composerRef.current?.focus();
     },
-    [refreshExistingDebrief]
+    [attemptId, applyPreparedPrompt, refreshExistingDebrief, syncDebriefFocusUrl]
   );
 
   const handleAskTutorAboutElement = useCallback(
@@ -1792,7 +1957,7 @@ export function DebriefWorkspace({
       }
       // Scenario misses action inside MockTriagePanel -> prepare composer & switch to Tutor pane
       if (context.action === 'ask_scenario_misses') {
-        setComposerInput(prompt);
+        applyPreparedPrompt(prompt);
         showTutorPane('composer');
         return;
       }
@@ -1811,7 +1976,7 @@ export function DebriefWorkspace({
         },
       });
     },
-    [handleSendMessage, handleFocusItemFromChip, showTutorPane]
+    [applyPreparedPrompt, handleSendMessage, handleFocusItemFromChip, showTutorPane]
   );
 
   const handleTriggerCheckpoint = useCallback(
@@ -2137,8 +2302,19 @@ export function DebriefWorkspace({
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div
         ref={tutorScrollRef}
+        style={{ overflowAnchor: 'none' }}
         onScroll={(e) => {
-          tutorScrollTopRef.current = e.currentTarget.scrollTop;
+          const container = e.currentTarget;
+          const prevScrollTop = tutorScrollTopRef.current;
+          const nextScrollTop = container.scrollTop;
+          tutorScrollTopRef.current = nextScrollTop;
+          const nearEnd = measureTutorScrolledNearEnd(container, chatEndRef.current);
+          isTutorPinnedToBottomRef.current = computeNextTutorPinnedState({
+            wasPinned: isTutorPinnedToBottomRef.current,
+            prevScrollTop,
+            scrollTop: nextScrollTop,
+            nearEnd,
+          });
         }}
         data-testid="debrief-tutor-scroll"
         className="min-h-0 flex-1 overflow-y-auto"
@@ -2247,7 +2423,7 @@ export function DebriefWorkspace({
           )}
 
           {/* Conversation & Inline Extra Practice */}
-          <section aria-label="Tutor conversation" className="flex flex-col gap-6 pb-4">
+          <section aria-label="Tutor conversation" className="flex min-w-0 flex-col gap-6 pb-4">
             {orderedTranscript.length === 0 && !tutorBusy && (
               <div className="panel p-5">
                 <p className="text-ui text-ink-muted">
@@ -2282,7 +2458,7 @@ export function DebriefWorkspace({
                   <div
                     key={msg.id}
                     data-testid={isUser ? 'message-user' : 'message-assistant'}
-                    className={isUser ? 'flex justify-end' : 'flex flex-col gap-4'}
+                    className={isUser ? 'flex justify-end' : 'flex min-w-0 flex-col gap-4'}
                   >
                     <span className="sr-only">{isUser ? 'You said' : 'Tutor said'}</span>
                     {isUser ? (
@@ -2341,7 +2517,7 @@ export function DebriefWorkspace({
                       </div>
                     )}
                     {item.assistantText && (
-                      <div data-testid="message-assistant-streaming" className="flex flex-col gap-2">
+                      <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-2">
                         <CitationText
                           compact
                           text={item.assistantText}
@@ -2370,7 +2546,7 @@ export function DebriefWorkspace({
                       </div>
                     )}
                     {partialText && (
-                      <div data-testid="message-assistant-streaming" className="flex flex-col gap-2">
+                      <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-2">
                         <CitationText
                           compact
                           text={partialText}
@@ -2400,7 +2576,7 @@ export function DebriefWorkspace({
                       </div>
                     )}
                     {partialText && (
-                      <div data-testid="message-assistant" className="flex flex-col gap-2">
+                      <div data-testid="message-assistant" className="flex min-w-0 flex-col gap-2">
                         <span className="sr-only">Tutor said</span>
                         <CitationText
                           compact
@@ -2470,7 +2646,7 @@ export function DebriefWorkspace({
                     </div>
                   )}
                   {localPartialText && (
-                    <div data-testid="message-assistant" className="flex flex-col gap-2">
+                    <div data-testid="message-assistant" className="flex min-w-0 flex-col gap-2">
                       <span className="sr-only">Tutor said</span>
                       <CitationText
                         compact
@@ -2752,6 +2928,13 @@ export function DebriefWorkspace({
                     setFocusItemPosition(null);
                     setFocusedItem(null);
                     setFocusedScenario(null);
+                    if (stateRef.current.learnerId) {
+                      writeDebriefFocusedItem(
+                        makeDebriefFocusStorageKey(stateRef.current.learnerId, attemptId),
+                        null
+                      );
+                    }
+                    syncDebriefFocusUrl(null);
                   }}
                   className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-ink-faint transition-colors hover:bg-raised hover:text-ink"
                 >
@@ -2776,7 +2959,7 @@ export function DebriefWorkspace({
               id="debrief-tutor-composer"
               rows={1}
               value={composerInput}
-              onChange={(e) => setComposerInput(e.target.value)}
+              onChange={(e) => handleComposerChange(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   if (e.nativeEvent.isComposing || e.keyCode === 229) return;
