@@ -24,6 +24,7 @@ tutor_notes: >
   or replacing REVIEW.md rules with a confidence-only threshold.
 stages:
   - stage_id: stage_1_reviewer_isolation
+    beat_id: beat_1_self_review_bias
     title: "Decision 1 · Findings Marked \"Intended\""
     prompt_markdown: >
       A coding agent at Beacon Commerce changed 34 checkout files over a long session.
@@ -65,6 +66,7 @@ stages:
         next_stage_id: stage_3_synthesis_filter
 
   - stage_id: stage_3_synthesis_filter
+    beat_id: beat_4_finding_verification_synthesis
     title: "Decision 2 · 22 Raw Findings"
     prompt_markdown: >
       Running 34 per-file passes plus a cross-file pass produces 22 raw candidate findings,

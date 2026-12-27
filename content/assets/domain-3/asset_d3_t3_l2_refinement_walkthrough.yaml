@@ -23,6 +23,7 @@ tutor_notes: >
   (Stage 3).
 stages:
   - stage_id: stage_1_spec
+    beat_id: beat_1_concrete_io_examples
     title: "Stage 1: Frame the First Prompt"
     prompt_markdown: >
       Bramble Commerce needs `parseVendorInvoiceCsv` for nightly vendor feeds that contain quoted
@@ -61,6 +62,7 @@ stages:
         next_stage_id: stage_2_drift
 
   - stage_id: stage_2_drift
+    beat_id: beat_4_early_course_correction
     title: "Stage 2: The Test Files Have Changed"
     prompt_markdown: >
       You committed the parser an hour ago, with one test still failing: a feed that ends with a
@@ -100,6 +102,7 @@ stages:
         next_stage_id: stage_3_checkpoint
 
   - stage_id: stage_3_checkpoint
+    beat_id: beat_4_early_course_correction
     title: "Stage 3: Plan the Remaining Three Tasks"
     prompt_markdown: >
       The core CSV parser now passes its unit tests. Two bugs and one small change remain: (1) the

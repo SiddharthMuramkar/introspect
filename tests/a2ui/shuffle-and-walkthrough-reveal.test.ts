@@ -1219,7 +1219,7 @@ describe('Issue #105 follow-up: Tutor sees every walkthrough letter, and saved w
     expect(JSON.stringify(row.state)).toContain('UNREVEALED consequence');
   });
 
-  it('gives every labelled region of a half-finished walkthrough its own name', () => {
+  it('gives every labelled region of a half-finished and completed walkthrough its own name', () => {
     const compiled = compileScenarioWalkthroughSurface({
       surfaceId: 'labels',
       title: 'Labels',
@@ -1235,9 +1235,9 @@ describe('Issue #105 follow-up: Tutor sees every walkthrough letter, and saved w
         })),
       })),
     });
-    const out = executeDeterministicRpcHandler({
+    const out1 = executeDeterministicRpcHandler({
       fn: 'commitScenarioStage',
-      submissionId: 'sub_labels',
+      submissionId: 'sub_labels_1',
       surface: makeInternalSurface({
         surfaceId: compiled.surfaceId,
         widgetKind: 'scenario_walkthrough',
@@ -1248,14 +1248,37 @@ describe('Issue #105 follow-up: Tutor sees every walkthrough letter, and saved w
       }),
       args: { stageId: 's1', choiceId: 'a' },
     });
-    const html = renderWidgetHtml(
+    const html1 = renderWidgetHtml(
       compiled.surfaceId,
-      out.nextCreateSurfaceMessage,
+      out1.nextCreateSurfaceMessage,
       ScenarioWalkthroughView
     );
-    const labels = [...html.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]);
-    expect(labels).toContain('Latest decision: all option outcomes for Decision 1');
-    expect(labels).toHaveLength(new Set(labels).size);
+    const labels1 = [...html1.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]);
+    expect(labels1).toContain('Timeline decision 1: all option outcomes for Decision 1');
+    expect(labels1).toHaveLength(new Set(labels1).size);
+
+    const out2 = executeDeterministicRpcHandler({
+      fn: 'commitScenarioStage',
+      submissionId: 'sub_labels_2',
+      surface: makeInternalSurface({
+        surfaceId: compiled.surfaceId,
+        widgetKind: 'scenario_walkthrough',
+        title: 'Labels',
+        createSurfaceMessage: out1.nextCreateSurfaceMessage,
+        state: out1.nextState,
+        serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+      }),
+      args: { stageId: 's2', choiceId: 'a' },
+    });
+    const html2 = renderWidgetHtml(
+      compiled.surfaceId,
+      out2.nextCreateSurfaceMessage,
+      ScenarioWalkthroughView
+    );
+    const labels2 = [...html2.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]);
+    expect(labels2).toContain('Other option outcomes for Decision 2');
+    expect(labels2).toContain('Timeline decision 1: all option outcomes for Decision 1');
+    expect(labels2).toHaveLength(new Set(labels2).size);
   });
 });
 

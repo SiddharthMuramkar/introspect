@@ -195,10 +195,47 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  widget-heights:
+    name: Widget heights (1512x850 & 1728x990)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+      options: --ipc=host
+    services:
+      postgres: *postgres
+    env:
+      TZ: UTC
+      TEST_DATABASE_URL: postgresql://introspect:introspect@postgres:5432/introspect_test
+      DATABASE_URL: postgresql://introspect:introspect@postgres:5432/introspect_test
+      DATABASE_URL_UNPOOLED: postgresql://introspect:introspect@postgres:5432/introspect_test
+    steps:
+      - name: Check out source with history for PR base comparison
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - *setup-pnpm
+      - *setup-node
+      - *install
+      - name: Check opening widget heights across all published Lessons
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          WIDGET_HEIGHTS_OUTPUT_DIR: ${{ runner.temp }}/widget-heights
+        run: |
+          args=(--mode check --output-dir "$WIDGET_HEIGHTS_OUTPUT_DIR")
+          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
+            args+=(--base-ref "$PR_BASE_SHA")
+          fi
+          pnpm exec tsx scripts/widget-heights-verify.ts "${args[@]}"
+
   required:
     name: App CI Gate
     if: always()
-    needs: [build, test, browser, look-lock]
+    needs: [build, test, browser, look-lock, widget-heights]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
@@ -209,6 +246,7 @@ jobs:
           TEST_RESULT: ${{ needs.test.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
           LOOK_LOCK_RESULT: ${{ needs.look-lock.result }}
+          WIDGET_HEIGHTS_RESULT: ${{ needs.widget-heights.result }}
         run: |
-          printf 'Build %s\nVitest %s\nPlaywright %s\nLook lock %s\n' "$BUILD_RESULT" "$TEST_RESULT" "$BROWSER_RESULT" "$LOOK_LOCK_RESULT" | tee "$GITHUB_STEP_SUMMARY"
-          [[ "$BUILD_RESULT" == success && "$TEST_RESULT" == success && "$BROWSER_RESULT" == success && "$LOOK_LOCK_RESULT" == success ]]
+          printf 'Build %s\nVitest %s\nPlaywright %s\nLook lock %s\nWidget heights %s\n' "$BUILD_RESULT" "$TEST_RESULT" "$BROWSER_RESULT" "$LOOK_LOCK_RESULT" "$WIDGET_HEIGHTS_RESULT" | tee "$GITHUB_STEP_SUMMARY"
+          [[ "$BUILD_RESULT" == success && "$TEST_RESULT" == success && "$BROWSER_RESULT" == success && "$LOOK_LOCK_RESULT" == success && "$WIDGET_HEIGHTS_RESULT" == success ]]

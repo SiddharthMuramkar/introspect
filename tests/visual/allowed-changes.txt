@@ -7,3 +7,8 @@
 #   "## Screenshots this ticket may change" BEFORE the pull request's first commit.
 # - Permission lasts for one pull request only. Older lines may stay in this file,
 #   but they allow nothing on later pull requests.
+walkthrough-outcome #142
+walkthrough-next-step #142
+walkthrough-complete #142
+walkthrough-others-open #142
+walkthrough-row-open #142

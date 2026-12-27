@@ -21,6 +21,7 @@ tutor_notes: >
   unverified gaps.
 stages:
   - stage_id: stage_typed_envelope
+    beat_id: beat_1_typed_failure_envelopes
     title: "Decision 1: What Metrics Sends Back"
     prompt_markdown: >
       An incident-review coordinator runs three parallel subagents after a site slowdown
@@ -69,6 +70,7 @@ stages:
         next_stage_id: stage_classify_results
 
   - stage_id: stage_classify_results
+    beat_id: beat_2_empty_vs_error
     title: "Decision 2: Reading Four Replies"
     prompt_markdown: >
       Next, Deploy-History replies `status: "ok"` and lists zero rollouts. Edge-Delivery
@@ -108,6 +110,7 @@ stages:
         next_stage_id: stage_isolate_partial_success
 
   - stage_id: stage_isolate_partial_success
+    beat_id: beat_3_preserving_partial_successes
     title: "Decision 3: When the Retries Run Out"
     prompt_markdown: >
       After a small, capped number of local retries, US-West is still rate limited (HTTP

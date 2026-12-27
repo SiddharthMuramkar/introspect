@@ -54,11 +54,13 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'quick-check-wrong',
   'quick-check-right',
 
-  // Scenario Walkthrough (4)
+  // Scenario Walkthrough (6)
   'walkthrough',
   'walkthrough-outcome',
+  'walkthrough-others-open',
   'walkthrough-next-step',
   'walkthrough-complete',
+  'walkthrough-row-open',
 
   // Simulator (4)
   'simulator',

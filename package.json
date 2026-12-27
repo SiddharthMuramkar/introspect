@@ -20,6 +20,8 @@
     "look:check": "bash scripts/look-lock.sh check",
     "look:update": "bash scripts/look-lock.sh update",
     "look:check-overlap": "tsx scripts/check-look-lock-overlap.ts",
+    "heights:check": "bash scripts/widget-heights.sh check",
+    "heights:update": "bash scripts/widget-heights.sh update",
     "proto:eval-retrieval": "tsx scripts/eval-retrieval.ts"
   },
   "dependencies": {
