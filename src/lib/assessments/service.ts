@@ -1,5 +1,9 @@
 import crypto from 'node:crypto';
-import { abortActiveTurnInProcess } from '@/lib/ai/tutor-turn-engine';
+import {
+  abortActiveTurnInProcess,
+  getActiveTurnVisibleSnapshot,
+  waitForActiveTurnSettlement,
+} from '@/lib/ai/tutor-turn-engine';
 import {
   assertNoSecretFields,
   getActiveReleasePair,
@@ -21,6 +25,7 @@ import {
   withLearnerSerializationLock,
 } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
+import { stopRunningTutorTurnForAttemptStartInTx } from '@/lib/db/tutor-sessions';
 import {
   evaluateTopicTestReviewFlagClearanceInTx,
   recordMockResultAndReviewFlagsInTx,
@@ -405,22 +410,23 @@ export async function startAssessmentAttempt(params: {
         };
       }
 
+      // Pre-allocate attemptId so a stopped Tutor reply can be tagged `hidden_for_attempt_id`
+      // and stay hidden until this assessment finishes (ADR-0005, #146).
+      const attemptId = `att_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+
       // 3. Gate on active Tutor turn
       const activeTurn = await queryActiveTutorTurn(client, params.learnerId, now);
       if (activeTurn) {
         if (action === 'stop_tutor_and_start') {
-          const stoppedRes = await client.query<{ id: string }>(
-            `UPDATE turns
-                SET status = 'stopped',
-                    generation = generation + 1,
-                    finish_reason = 'stopped',
-                    updated_at = $2
-              WHERE learner_id = $1
-                AND status = 'running'
-              RETURNING id`,
-            [params.learnerId, now]
-          );
-          stoppedTurnIds = stoppedRes.rows.map((r) => r.id);
+          const snapshot = getActiveTurnVisibleSnapshot(activeTurn.turnId, activeTurn.sessionId);
+          stoppedTurnIds = await stopRunningTutorTurnForAttemptStartInTx(client, {
+            learnerId: params.learnerId,
+            sessionId: activeTurn.sessionId,
+            now,
+            visibleAssistantText: snapshot?.visibleAssistantText ?? null,
+            userMessageJson: snapshot?.userMessageJson ?? null,
+            hiddenForAttemptId: attemptId,
+          });
         } else {
           return {
             ok: false,
@@ -512,7 +518,6 @@ export async function startAssessmentAttempt(params: {
       }
 
       // 5. Create attempts row pinned to (content_release_id, pinecone_namespace)
-      const attemptId = `att_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
       const mockLimitSeconds =
         typeof form.timeLimitSeconds === 'number' && form.timeLimitSeconds > 0
           ? form.timeLimitSeconds
@@ -645,9 +650,14 @@ export async function startAssessmentAttempt(params: {
     }
   );
 
-  // Best-effort abort of any stopped in-process Tutor stream AFTER committing the DB fence
+  // Best-effort abort + settlement wait for any stopped in-process Tutor stream AFTER committing the DB fence
   for (const turnId of stoppedTurnIds) {
     abortActiveTurnInProcess(turnId);
+  }
+  if (stoppedTurnIds.length > 0) {
+    await Promise.all(
+      stoppedTurnIds.map((turnId) => waitForActiveTurnSettlement(turnId, 1_500))
+    );
   }
 
   if (!txOutcome.ok) {

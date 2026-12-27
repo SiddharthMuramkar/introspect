@@ -13,6 +13,7 @@ import type {
 import type {
   CitationRecord,
   PersistedSurfaceDTO,
+  StoredMessageStatus,
   TurnSummaryDTO,
 } from '@/lib/contracts';
 import type { ActiveReleasePairDTO } from '@/lib/content/projections';
@@ -291,6 +292,7 @@ export interface DebriefSessionMetaDTO {
   isNew: boolean;
   runningTurn: TurnSummaryDTO | null;
   latestIncompleteTurn: TurnSummaryDTO | null;
+  unfinishedTurns?: TurnSummaryDTO[];
   createdAt: string;
   updatedAt: string;
 }
@@ -300,6 +302,8 @@ export interface DebriefSessionApiResponse {
   debriefSummary: DebriefSummaryDTO;
   surfaces: PersistedSurfaceDTO[];
   messages: UIMessage[];
+  messageSeqs?: Record<string, number>;
+  messageStatuses?: Record<string, StoredMessageStatus>;
   citations: CitationRecord[];
   focusItemPosition: number | null;
   focusedItem: DebriefPreloadedItemDTO | null;
@@ -335,6 +339,7 @@ export interface LoadedDebriefSessionContext {
   outOfScopeRules: OutOfScopeRuleSummary[];
   runningTurn: TurnSummaryDTO | null;
   latestIncompleteTurn: TurnSummaryDTO | null;
+  unfinishedTurns: TurnSummaryDTO[];
   preloadPineconeMs?: number;
   preloadPending?: boolean;
 }

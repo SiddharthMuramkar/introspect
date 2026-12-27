@@ -76,6 +76,10 @@ export interface TutorTurnRuntimeContext {
   deadlineMs: number;
   effectiveTurnKind?: TutorTurnKind;
   hasPublicOutput: boolean;
+  /** True ONLY after at least one non-whitespace visible text character reached the learner. */
+  hasVisibleWord: boolean;
+  /** Reserved anchor_seq for this turn in the session transcript. */
+  anchorSeq: number | null;
   hasCommittedToolMutation: boolean;
   providerAttempted: boolean;
   /** True ONLY after the current attempt (initial or retry) actually dispatched outbound fetch. */
@@ -108,6 +112,11 @@ export interface TutorTurnRuntimeContext {
     total: Required<AttemptTokenUsage> | null;
     responsesWithoutFinalUsage: number;
     receivedSuccessfulResponse: boolean;
+    responses: Array<{
+      estimatedInputTokens: number;
+      receivedOutputBytes: number;
+      finalUsage: Required<AttemptTokenUsage> | null;
+    }>;
   };
   reserveRetryBudget?: (info: {
     attemptNumber: number;
@@ -168,6 +177,8 @@ export function createTutorTurnRuntimeContext(params: {
     startedAtMs: params.startedAtMs ?? getServerClock().nowMs(),
     deadlineMs: params.deadlineMs ?? TUTOR_APPLICATION_DEADLINE_MS,
     hasPublicOutput: false,
+    hasVisibleWord: false,
+    anchorSeq: null,
     hasCommittedToolMutation: false,
     providerAttempted: false,
     currentAttemptDispatched: false,
@@ -180,7 +191,12 @@ export function createTutorTurnRuntimeContext(params: {
     lastErrorClass: null,
     providerFailure: null,
     streamFailure: null,
-    usage: { total: null, responsesWithoutFinalUsage: 0, receivedSuccessfulResponse: false },
+    usage: {
+      total: null,
+      responsesWithoutFinalUsage: 0,
+      receivedSuccessfulResponse: false,
+      responses: [],
+    },
     reserveRetryBudget: params.reserveRetryBudget,
     sleep: params.sleep ?? testOverrides?.sleep,
     random: params.random ?? testOverrides?.random,
@@ -204,14 +220,75 @@ export function getVerifiedTutorAttemptUsage(
   return ctx.usage.responsesWithoutFinalUsage === 0 ? ctx.usage.total : null;
 }
 
+/**
+ * Returns token usage for an interrupted reply: uses provider-reported usage for any
+ * completed sub-step that reported it, and falls back to the app's own estimate for input
+ * and all received output (visible text, reasoning, and tool input) when none was reported.
+ */
+export function getInterruptedTutorAttemptUsage(
+  ctx: TutorTurnRuntimeContext
+): Required<AttemptTokenUsage> | null {
+  if (ctx.usage.responses.length === 0) return null;
+  let inputTokens = 0;
+  let completionTokens = 0;
+  let cachedTokens = 0;
+  for (const resp of ctx.usage.responses) {
+    if (resp.finalUsage) {
+      inputTokens += resp.finalUsage.inputTokens;
+      completionTokens += resp.finalUsage.completionTokens;
+      cachedTokens += resp.finalUsage.cachedTokens;
+    } else {
+      inputTokens += resp.estimatedInputTokens;
+      completionTokens += Math.ceil(resp.receivedOutputBytes / 4);
+    }
+  }
+  const clampedInput = Math.max(0, Math.min(TUTOR_MAX_INPUT_TOKENS, inputTokens));
+  const clampedCompletion = Math.max(0, Math.min(TUTOR_MAX_COMPLETION_TOKENS, completionTokens));
+  const clampedCached = Math.max(0, Math.min(clampedInput, cachedTokens));
+  return {
+    inputTokens: clampedInput,
+    completionTokens: clampedCompletion,
+    cachedTokens: clampedCached,
+  };
+}
+
+export function getLiveEstimatedTokens(
+  ctx: TutorTurnRuntimeContext
+): { inputTokens: number; completionTokens: number } {
+  const usage = getInterruptedTutorAttemptUsage(ctx);
+  if (!usage) return { inputTokens: 0, completionTokens: 0 };
+  return {
+    inputTokens: usage.inputTokens,
+    completionTokens: usage.completionTokens,
+  };
+}
+
+function estimateRequestBodyInputTokens(body: BodyInit | null | undefined): number {
+  if (!body) return 0;
+  if (typeof body === 'string') {
+    return Math.min(TUTOR_MAX_INPUT_TOKENS, Math.ceil(Buffer.byteLength(body, 'utf8') / 3));
+  }
+  if (body instanceof Uint8Array) {
+    return Math.min(TUTOR_MAX_INPUT_TOKENS, Math.ceil(body.byteLength / 3));
+  }
+  if (body instanceof ArrayBuffer) {
+    return Math.min(TUTOR_MAX_INPUT_TOKENS, Math.ceil(body.byteLength / 3));
+  }
+  return 0;
+}
+
 function isTokenCount(value: unknown, ceiling: number): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= ceiling;
 }
 
 function recordFinalResponseUsage(
   ctx: TutorTurnRuntimeContext,
-  usage: Required<AttemptTokenUsage>
+  usage: Required<AttemptTokenUsage>,
+  responseTracker?: TutorTurnRuntimeContext['usage']['responses'][number]
 ): void {
+  if (responseTracker) {
+    responseTracker.finalUsage = usage;
+  }
   const earlier = ctx.usage.total;
   const inputTokens = (earlier?.inputTokens ?? 0) + usage.inputTokens;
   const completionTokens = (earlier?.completionTokens ?? 0) + usage.completionTokens;
@@ -226,7 +303,8 @@ function recordFinalResponseUsage(
 
 function observeSseJsonChunk(
   line: string,
-  ctx: TutorTurnRuntimeContext
+  ctx: TutorTurnRuntimeContext,
+  responseTracker?: TutorTurnRuntimeContext['usage']['responses'][number]
 ): Required<AttemptTokenUsage> | null | undefined {
   const trimmed = line.trim();
   if (!trimmed.startsWith('data:')) return;
@@ -237,7 +315,15 @@ function observeSseJsonChunk(
       choices?: Array<{
         delta?: {
           content?: unknown;
-          tool_calls?: unknown[];
+          reasoning_content?: unknown;
+          reasoning?: unknown;
+          thinking?: unknown;
+          tool_calls?: Array<{
+            function?: {
+              name?: unknown;
+              arguments?: unknown;
+            };
+          }>;
         };
         finish_reason?: unknown;
       }>;
@@ -252,10 +338,31 @@ function observeSseJsonChunk(
     if (choice?.delta) {
       if (typeof choice.delta.content === 'string' && choice.delta.content.length > 0) {
         ctx.hasPublicOutput = true;
+        if (responseTracker) {
+          responseTracker.receivedOutputBytes += Buffer.byteLength(choice.delta.content, 'utf8');
+        }
+      }
+      if (responseTracker) {
+        for (const reasoningKey of ['reasoning_content', 'reasoning', 'thinking'] as const) {
+          const val = choice.delta[reasoningKey];
+          if (typeof val === 'string' && val.length > 0) {
+            responseTracker.receivedOutputBytes += Buffer.byteLength(val, 'utf8');
+          }
+        }
       }
       if (Array.isArray(choice.delta.tool_calls) && choice.delta.tool_calls.length > 0) {
         ctx.hasPublicOutput = true;
         ctx.hasCommittedToolMutation = true;
+        if (responseTracker) {
+          for (const tc of choice.delta.tool_calls) {
+            if (typeof tc?.function?.name === 'string' && tc.function.name.length > 0) {
+              responseTracker.receivedOutputBytes += Buffer.byteLength(tc.function.name, 'utf8');
+            }
+            if (typeof tc?.function?.arguments === 'string' && tc.function.arguments.length > 0) {
+              responseTracker.receivedOutputBytes += Buffer.byteLength(tc.function.arguments, 'utf8');
+            }
+          }
+        }
       }
     }
 
@@ -283,7 +390,8 @@ function wrapSseResponseWithObserver(
   response: Response,
   firstChunk: Uint8Array,
   reader: ReadableStreamDefaultReader<Uint8Array>,
-  ctx: TutorTurnRuntimeContext
+  ctx: TutorTurnRuntimeContext,
+  responseTracker?: TutorTurnRuntimeContext['usage']['responses'][number]
 ): Response {
   const decoder = new TextDecoder();
   let lineBuffer = '';
@@ -293,14 +401,14 @@ function wrapSseResponseWithObserver(
   const recordOnce = () => {
     if (usageRecorded || !finalUsage) return;
     usageRecorded = true;
-    recordFinalResponseUsage(ctx, finalUsage);
+    recordFinalResponseUsage(ctx, finalUsage, responseTracker);
   };
   const inspectLine = (line: string) => {
     if (/^data:\s*\[DONE\]\s*$/.test(line.trim())) {
       recordOnce();
       return;
     }
-    const usage = observeSseJsonChunk(line, ctx);
+    const usage = observeSseJsonChunk(line, ctx, responseTracker);
     if (usage !== undefined) finalUsage = usage;
   };
 
@@ -339,6 +447,11 @@ function wrapSseResponseWithObserver(
           controller.enqueue(value);
         }
       } catch (err) {
+        if (lineBuffer.trim().length > 0) {
+          inspectLine(lineBuffer);
+          lineBuffer = '';
+        }
+        recordOnce();
         if (ctx.deadlineExceeded) {
           ctx.lastErrorClass = 'upstream_timeout';
           ctx.streamFailure = { errorClass: 'upstream_timeout', httpStatus: 504 };
@@ -356,6 +469,11 @@ function wrapSseResponseWithObserver(
       }
     },
     async cancel(reason) {
+      if (lineBuffer.trim().length > 0) {
+        inspectLine(lineBuffer);
+        lineBuffer = '';
+      }
+      recordOnce();
       await reader.cancel(reason).catch(() => {});
     },
   });
@@ -497,6 +615,8 @@ export function createLithosChatModel(options?: {
   const customFetch: typeof fetch = async (input, init) => {
     const ctx = getActiveTutorTurnContext() ?? boundTurnContext;
 
+    let activeResponseTracker: TutorTurnRuntimeContext['usage']['responses'][number] | undefined;
+
     const executeRawFetch = async (): Promise<Response> => {
       const t0 = performance.now();
       if (ctx) {
@@ -504,6 +624,12 @@ export function createLithosChatModel(options?: {
         ctx.lastHttpStatus = null;
         ctx.firstProviderDispatchPerfMs ??= t0;
         ctx.usage.responsesWithoutFinalUsage += 1;
+        activeResponseTracker = {
+          estimatedInputTokens: estimateRequestBodyInputTokens(init?.body),
+          receivedOutputBytes: 0,
+          finalUsage: null,
+        };
+        ctx.usage.responses.push(activeResponseTracker);
       }
       traceCapture.requestCount += 1;
       const response = await transportFetch(input, init);
@@ -584,7 +710,13 @@ export function createLithosChatModel(options?: {
               reader.releaseLock();
               throw new EmptyUpstreamResponseError();
             }
-            return wrapSseResponseWithObserver(response, first.value, reader, ctx);
+            return wrapSseResponseWithObserver(
+              response,
+              first.value,
+              reader,
+              ctx,
+              activeResponseTracker
+            );
           }
 
           return response;
@@ -607,6 +739,7 @@ export function createLithosChatModel(options?: {
             total: null,
             responsesWithoutFinalUsage: 0,
             receivedSuccessfulResponse: false,
+            responses: [],
           };
           ctx.currentAttemptDispatched = false;
           ctx.lastHttpStatus = null;
