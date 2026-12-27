@@ -58,3 +58,5 @@ course-test-failed #152
 topic-test-failed #152
 mock-start-readiness #152
 mock-start-readiness-open #152
+tutor-table #147
+tutor-new-view-link #147

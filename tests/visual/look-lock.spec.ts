@@ -157,6 +157,26 @@ const TUTOR_RICH_REPLY = [
   '```',
 ].join('\n');
 
+const TUTOR_TABLE_REPLY = [
+  'Here is how the two Birchwood Bakery tools divide the work [1]:',
+  '',
+  '| Tool | Use it for | Returns |',
+  '| --- | --- | --- |',
+  '| `find_recipe` | Look up ingredients by dish name | Ingredient list and prep time |',
+  '| `check_pantry` | Count bags on hand by SKU | Stock count or `is_error: true` |',
+  '',
+  '1. Name the boundary right in each description.',
+  '',
+  '```json',
+  '{',
+  '  "is_error": true,',
+  '  "expected_pattern": "FLR-###"',
+  '}',
+  '```',
+  '',
+  '2. Keep error fields clear so the next turn recovers cleanly.',
+].join('\n');
+
 const ANOTHER_WAY_TOOL_CALL = {
   id: 'call_ll_another_way_1',
   name: 'open_architecture_diagram',
@@ -226,7 +246,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 86 canonical screenshots and runtime design geometry', async ({
+  test('captures all 88 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -1676,6 +1696,83 @@ test.describe('Look-lock visual capture suite', () => {
     await captureFullPage(page, captureDir, viewportId, 'mock-start-readiness-open');
 
     // =========================================================================
+    // 7e. Ticket #147 new states (2): `tutor-table`, `tutor-new-view-link`
+    // =========================================================================
+    await signInVisualLearner(page, {
+      workosUserId: `visual_table_${viewportId}`,
+      email: 'visual-table@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+      replies: [
+        {
+          matchUserText: 'Compare the two bakery tools in a table',
+          content: TUTOR_TABLE_REPLY,
+          finishReason: 'stop',
+        },
+      ],
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await page.locator('#lesson-tutor-composer').fill('Compare the two bakery tools in a table.');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('message-assistant').nth(1).locator('table')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 10_000 });
+    await captureElement(
+      page,
+      page.getByTestId('workspace-tutor-pane'),
+      captureDir,
+      viewportId,
+      'tutor-table'
+    );
+
+    await signInVisualLearner(page, {
+      workosUserId: `visual_new_view_link_${viewportId}`,
+      email: 'visual-new-view-link@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+      replies: [
+        {
+          matchUserText: 'Show me another way',
+          steps: [
+            {
+              toolCalls: [ANOTHER_WAY_TOOL_CALL],
+              finishReason: 'tool_calls',
+            },
+            {
+              content:
+                'Here is a flow view showing how clear tool boundaries and `is_error: true` steer the next turn [1].',
+              finishReason: 'stop',
+            },
+          ],
+        },
+      ],
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('show-another-way-button').click();
+    await expect(page.getByTestId('extra-widgets-region')).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByTestId('extra-widgets-region').getByTestId('architecture-diagram-widget')
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('tutor-go-to-new-view')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 10_000 });
+    await captureElement(
+      page,
+      page.getByTestId('workspace-tutor-pane'),
+      captureDir,
+      viewportId,
+      'tutor-new-view-link'
+    );
+
+    // =========================================================================
     // 8. Frozen widget samples (isolated release, never on Course/Topic!)
     // =========================================================================
     await signInVisualLearner(page, {
@@ -1781,7 +1878,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 86 canonical screenshots exist for this viewport
+    // Verify all 88 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

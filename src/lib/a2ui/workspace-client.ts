@@ -7,6 +7,7 @@ import type { ActiveAssessmentAttemptSummary } from '@/lib/assessments/types';
 import type {
   CitationRecord,
   DataA2uiPayload,
+  DataNewViewPayload,
   DataTurnStatusPayload,
   DataWidgetFallbackPayload,
   LessonViewMode,
@@ -16,6 +17,7 @@ import type {
 } from '@/lib/contracts';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
+import { TUTOR_MESSAGE_TOO_LONG_MESSAGE } from '@/lib/tutor/message-limits';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -31,6 +33,7 @@ export interface TutorStreamHandlers {
   onCitations?: (citations: CitationRecord[]) => void;
   onSurface?: (payload: DataA2uiPayload) => void;
   onWidgetFallback?: (payload: DataWidgetFallbackPayload) => void;
+  onNewView?: (payload: DataNewViewPayload) => void;
 }
 
 export interface TutorStreamResult {
@@ -105,6 +108,8 @@ export async function readTutorStream(
         handlers.onSurface?.(chunk.data as unknown as DataA2uiPayload);
       } else if (chunk.type === 'data-widget-fallback') {
         handlers.onWidgetFallback?.(chunk.data as unknown as DataWidgetFallbackPayload);
+      } else if (chunk.type === 'data-new-view') {
+        handlers.onNewView?.(chunk.data as unknown as DataNewViewPayload);
       }
     } catch {
       // Skip this frame and keep reading.
@@ -160,6 +165,7 @@ export interface LiveStreamingTurnItem {
   userMessage: UIMessage | null;
   assistantText: string;
   anchorSeq: number;
+  newView?: DataNewViewPayload | null;
 }
 
 export interface LocalInterruptedTurnState {
@@ -192,6 +198,7 @@ export type OrderedTranscriptItem =
       logicalTurnId: string;
       userMessage: UIMessage | null;
       assistantText: string;
+      newView?: DataNewViewPayload | null;
     }
   | {
       kind: 'running';
@@ -271,6 +278,7 @@ export function buildOrderedTutorTranscript(params: {
       logicalTurnId: params.liveTurn.logicalTurnId,
       userMessage: params.liveTurn.userMessage,
       assistantText: params.liveTurn.assistantText,
+      newView: params.liveTurn.newView ?? null,
     });
   }
 
@@ -366,7 +374,8 @@ const ERROR_TEXT_BY_CODE = new Map<unknown, string>([
   ['SUBMISSION_ALREADY_LINKED', ALREADY_SENT_MESSAGE],
   ['LOGICAL_TURN_ALREADY_LINKED', ALREADY_SENT_MESSAGE],
   ['LOGICAL_TURN_ALREADY_USED', ALREADY_SENT_MESSAGE],
-  ['PAYLOAD_TOO_LARGE', 'That message is too long. Shorten it, then try again.'],
+  ['MESSAGE_TOO_LONG', TUTOR_MESSAGE_TOO_LONG_MESSAGE],
+  ['PAYLOAD_TOO_LARGE', TUTOR_MESSAGE_TOO_LONG_MESSAGE],
 ]);
 
 const MACHINE_CODE_RE = /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+$/;
