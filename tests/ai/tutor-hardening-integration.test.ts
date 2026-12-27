@@ -1175,7 +1175,7 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
               model: LITHOSAI_MODEL_ID,
               choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }],
               // Keep prompt_tokens realistic so scale stays ~1.1 while maxInputTokens leaves room for compactToolContext() but not paired tool exchange!
-              usage: { prompt_tokens: 6_600, completion_tokens: 60, total_tokens: 6_660 },
+              usage: { prompt_tokens: 7_200, completion_tokens: 60, total_tokens: 7_260 },
             },
           ]);
         }
@@ -1189,7 +1189,7 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
       sessionId,
       learnerId,
       turn: adm.turn,
-      maxInputTokens: 12_500,
+      maxInputTokens: 13_200,
       requestBody: {
         sessionId,
         messages: [

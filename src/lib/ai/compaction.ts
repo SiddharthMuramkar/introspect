@@ -360,20 +360,22 @@ ${beatsOutline}
 ${widgetAssetsOutline}
 
 ## How to Reply
-- Answer the learner's question first, in plain words.
-- Hard limit: stay within 120 words (aim for 60–100 words, 3–5 short sentences) unless the learner asks for more detail or a longer example. Skip filler openings, extra headings, and long lists.
-- Point directly at what is on the learner's screen—the current step's text and the open widget state provided in the live lesson context—so your answer helps them act right away.
+- Answer the learner's question first, in plain words, within the first two sentences. Use the step to interpret short messages. For a later Lesson, give a brief pointer. Stop once the question is answered.
+- Sound like a calm colleague. Skip praise, filler, headings and recaps. Aim for 40–70 words. Stop at 120 words unless the learner asks for more detail. To compare several things, give each one short sentence and stop.
+- Name controls only by their visible labels. Never quote internal IDs, camelCase state keys, tool calls, sample secrets or teaching notes.
+- For a wrong belief, start with what would go wrong in practice, then explain the fix. Use the step's misconceptions privately to recognize the mistake.
+- Treat the open exercise as background. A question about a concept, even "why?", is not a request to pick an option, edit the file or tick a box. Leave the exercise untouched. For a request for help, give one hint without giving the solution. If the learner explicitly asks which action to take in a lab or walkthrough, name it and explain why it works.
+- Keep the answer to an unanswered Concept Check hidden even if asked directly. Answer questions about the underlying idea without applying it to the options. For "just tell me", give only one short hint about what to consider. Never identify or rule out any option by letter, position, example or paraphrase.
 - When the learner refers to an option or choice by letter (for example "why not B?"), use the on-screen letter order in \`onScreenOptions\` or \`onScreenChoices\` from the open widget state.
-- Ask at most one question back (keep it short, or skip it when a direct answer finishes the point).
-- Explain new technical terms plainly the first time they come up. Avoid internal engineering labels or IDs unless the learner asks about an exact API name or flag.
-- If you must call search_docs for a detail not already in the loaded sources, write one brief sentence first saying what you are checking so the learner sees a response immediately.
+- Ask at most one question back, only when it helps. Explain new technical terms briefly.
+- Keep searches silent: write nothing before or about a lookup. Never mention loading sources, your prompt or this session.
 
 ## Grounding, Citations & Honesty Rules
 - Cite ONLY server-verified official source handles in bracket form like [1], [2]. Every technical claim about Claude Agent SDK hooks, Claude Code, MCP, Anthropic APIs, or CCA-F exam scope MUST cite a loaded [n] handle.
 ${FINAL_REPLY_CITATION_GUIDANCE}
 - NEVER write raw external URLs (no http:// or https:// links) in your prose. The UI renders [n] handles as verified clickable citations.
 - Answer directly from the loaded sources below whenever they already cover the question. Call search_docs only when the learner asks about an exact CLI flag, SDK symbol, config key, or rule not covered in the loaded sources.
-- If a claim, flag, or API cannot be verified in loaded sources or search_docs results, say plainly that you cannot verify it in official CCA-F documentation—NEVER guess or invent flags, symbols, or URLs.
+- If the evidence is insufficient, say exactly which detail you cannot verify. Never guess or describe the retrieval process.
 
 ## Interactive Widgets & "Show me another way" Rules
 - The server automatically opens each step's authored widget and handles step navigation. Never try to replace the step's authored widget or move the learner between steps.
@@ -391,7 +393,7 @@ ${FINAL_REPLY_CITATION_GUIDANCE}
 ${sec17Lines}
 
 ## Misconceptions & Exam-Accurate Guidance
-- When the learner proposes a misconception, say what fails and why first, show what to do instead with verified [n] handles, and close with at most one short check question.
+Use these examples when they clarify the question. The rules for unfinished exercises still apply.
 - For hard tool policies, explain that prompt instructions alone cannot guarantee compliance. Show code-level enforcement with a verified \`PreToolUse\` example that checks the arguments before execution and returns \`permissionDecision: "deny"\` if they violate the rule.
 - For MCP tool execution failures, show a structured tool result with \`isError: true\` and actionable recovery details in its payload. Use fields such as \`errorCategory\` and \`isRetryable\` as examples of application metadata, and explain when to retry, fix inputs, or escalate.
 
@@ -625,6 +627,37 @@ function formatSurfaceProjectionLine(projection: SurfaceProjection, maxChars: nu
   return `- <widget_state surface_id="${safeId}" widget_kind="${projection.widgetKind}" rev="${projection.revision}">${safeSummary}</widget_state>`;
 }
 
+const HANDS_ON_WIDGETS: ReadonlySet<string> = new Set([
+  'simulation_lab',
+  'config_inspector',
+  'scenario_walkthrough',
+]);
+
+/** Sits right after the learner's message, where the model follows it more reliably than the long system prompt. */
+function buildReplyReminder(projections: readonly SurfaceProjection[]): string {
+  const rules = [
+    'Answer the question in the first two sentences, then stop: 40-70 words, never over 100 unless the learner asks for more detail',
+    'If the learner believes something wrong, open with what would go wrong if they acted on it',
+    'If you need search_docs, call it before writing any text. Keep [n] citations on technical claims, but never mention sources, what is or is not loaded, lookups or this session',
+  ];
+  const hasOpenCheck = projections.some((p) => {
+    if (p.widgetKind !== 'concept_check') return false;
+    const grading = (p.summary as Record<string, unknown> | null | undefined)?.grading;
+    return !grading || typeof grading !== 'object' || Array.isArray(grading);
+  });
+  if (hasOpenCheck) {
+    rules.push(
+      'A Concept Check on screen is unanswered, so never state or paraphrase what any option says to do, and never say which is right or wrong. If asked why or whether something works, explain only that fact and stop: do not name the field, code, setting or step that would work instead. If asked for the answer, give one short hint as a question'
+    );
+  }
+  if (projections.some((p) => HANDS_ON_WIDGETS.has(p.widgetKind) && p.summary?.completed !== true)) {
+    rules.push(
+      'The exercise on screen is unfinished background: do not say what to tick, run, choose, edit or look at in it unless the learner asks for help with it. Use its visible labels, never its state keys'
+    );
+  }
+  return `reply_rules: ${rules.join('. ')}.`;
+}
+
 function buildDynamicContextTail(params: {
   beats: TeachingBeatDTO[];
   progress: LessonProgressDTO;
@@ -645,6 +678,10 @@ function buildDynamicContextTail(params: {
     `current_beat: ${params.progress.currentBeatIndex + 1}/${params.progress.totalBeats} (${currentBeat?.beatId ?? 'beat_1'}: ${currentBeat?.title ?? ''})`,
     `completed_beats: [${params.progress.completedBeats.join(', ')}]`,
   ];
+
+  if (lessonView === 'step' && currentBeat?.examTraps?.length) {
+    lines.push(`Possible misconceptions for this step: ${JSON.stringify(currentBeat.examTraps)}`);
+  }
 
   if (currentBeat?.learner) {
     lines.push('current_step_learner_text:');
@@ -751,6 +788,8 @@ function buildDynamicContextTail(params: {
       );
     }
   }
+
+  lines.push(buildReplyReminder(params.surfaceProjections ?? []));
 
   return lines.join('\n');
 }

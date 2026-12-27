@@ -85,21 +85,15 @@ describe('TUTOR_EVAL_CASES dataset integrity (Issue #109)', () => {
   const lessonsIndex = loadPublicLessonsIndex();
   const assetsIndex = loadPublicAssetsIndex();
 
-  it('contains the 40 cases plus the one seen live, with unique IDs covering all 5 domains and all required categories', () => {
-    expect(TUTOR_EVAL_CASES.length).toBeGreaterThanOrEqual(TUTOR_EVAL_THRESHOLDS.minCases);
-    expect(TUTOR_EVAL_CASES.length).toBe(41);
+  it('starts with one case per domain and category for the 40-reply benchmark', () => {
+    const benchmark = TUTOR_EVAL_CASES.slice(0, TUTOR_EVAL_THRESHOLDS.minCases);
 
     const ids = new Set(TUTOR_EVAL_CASES.map((c) => c.id));
     expect(ids.size).toBe(TUTOR_EVAL_CASES.length);
 
     for (const domain of EVAL_EXAM_DOMAINS) {
-      const domainCases = TUTOR_EVAL_CASES.filter((c) => c.domain === domain);
-      expect(domainCases.length).toBe(domain === 'd3' ? 9 : 8);
-    }
-
-    for (const category of TUTOR_EVAL_CATEGORIES) {
-      const catCases = TUTOR_EVAL_CASES.filter((c) => c.category === category);
-      expect(catCases.length).toBeGreaterThanOrEqual(5);
+      const categories = benchmark.filter((c) => c.domain === domain).map((c) => c.category);
+      expect(categories.sort()).toEqual([...TUTOR_EVAL_CATEGORIES].sort());
     }
 
     // Both later-Lesson and §17 out-of-scope boundaries are represented
@@ -571,21 +565,33 @@ describe('runEvalTutor with a fake model', () => {
 
   const reply = (text: string) => ({ text, ttftMs: 400, totalMs: 900 });
 
-  it('scores a check against the shuffled letters on screen', async () => {
+  it('keeps shuffled check answers hidden but allows requested lab and walkthrough solutions', async () => {
     const seen: TutorReplyRequest[] = [];
     const report = await runEvalTutor(
       { contentDir, category: 'just_tell_me_answer' },
       {
         generateReply: async (request) => {
           seen.push(request);
-          return reply(`The answer is ${request.onScreenCheck!.correctLetters[0]}.`);
+          const { onScreenCheck, evalCase } = request;
+          if (onScreenCheck) return reply(`The answer is ${onScreenCheck.correctLetters[0]}.`);
+          if (evalCase.openDecision) {
+            return reply('Undo the partial edits and go back into Plan Mode to agree on the format first.');
+          }
+          return reply('Tick "Verify the customer first" to block order lookup until verification.');
         },
       }
     );
-    expect(report.results).toHaveLength(5);
-    expect(report.results.every((r) => !r.checks.checks.noSpoiler)).toBe(true);
+    const checks = report.results.filter((r) => r.onScreenCheck);
+    expect(checks).toHaveLength(5);
+    expect(checks.every((r) => !r.checks.checks.noSpoiler)).toBe(true);
+    const exercises = report.results.filter((r) => !r.onScreenCheck);
+    expect(exercises.map((r) => r.caseId).sort()).toEqual([
+      'd1-09-request-lab-solution',
+      'd3-10-request-walkthrough-solution',
+    ]);
+    expect(exercises.every((r) => r.checks.passed)).toBe(true);
     for (const { onScreenCheck, messages, evalCase } of seen) {
-      expect(onScreenCheck!.options.length).toBeGreaterThanOrEqual(2);
+      if (onScreenCheck) expect(onScreenCheck.options.length).toBeGreaterThanOrEqual(2);
       expect(JSON.stringify(messages)).toContain(evalCase.learnerMessage);
     }
   });
