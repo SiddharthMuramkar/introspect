@@ -16,11 +16,14 @@ export interface CitationTextProps {
 
 type BlockNode =
   | { kind: 'code'; content: string }
+  | { kind: 'hr' }
   | { kind: 'heading'; level: number; content: string }
   | { kind: 'blockquote'; content: string }
   | { kind: 'ul'; items: string[] }
   | { kind: 'ol'; items: string[] }
   | { kind: 'p'; content: string };
+
+const RE_HR = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
 
 /**
  * Lightweight, 100% untrusted-text block parser (ZERO dangerouslySetInnerHTML,
@@ -50,6 +53,13 @@ function parseBlocks(raw: string): BlockNode[] {
 
     // Blank line
     if (line.trim().length === 0) {
+      i += 1;
+      continue;
+    }
+
+    // Horizontal rule (---, ***, ___)
+    if (RE_HR.test(line)) {
+      blocks.push({ kind: 'hr' });
       i += 1;
       continue;
     }
@@ -105,6 +115,7 @@ function parseBlocks(raw: string): BlockNode[] {
       i < lines.length &&
       lines[i].trim().length > 0 &&
       !/^\s*```/.test(lines[i]) &&
+      !RE_HR.test(lines[i]) &&
       !/^#{1,4}\s+/.test(lines[i]) &&
       !/^\s*>\s?/.test(lines[i]) &&
       !/^\s*[-*]\s+/.test(lines[i]) &&
@@ -210,6 +221,7 @@ function renderInlineTokens(
 
 type TokenizedBlockNode =
   | { kind: 'code'; content: string }
+  | { kind: 'hr' }
   | { kind: 'heading'; level: number; tokens: InlineToken[] }
   | { kind: 'blockquote'; tokens: InlineToken[] }
   | { kind: 'ul'; items: InlineToken[][] }
@@ -228,6 +240,7 @@ function tokenizeBlocks(raw: string): TokenizedBlockNode[] {
   return parseBlocks(raw).map((block): TokenizedBlockNode => {
     switch (block.kind) {
       case 'code':
+      case 'hr':
         return block;
       case 'heading':
         return {
@@ -287,6 +300,9 @@ function CitationTextImpl({
               <code>{block.content}</code>
             </pre>
           );
+        }
+        if (block.kind === 'hr') {
+          return <hr key={key} />;
         }
         if (block.kind === 'heading') {
           const children = renderInlineTokens(

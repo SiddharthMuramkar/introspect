@@ -1,0 +1,2631 @@
+{
+  "schemaVersion": 1,
+  "issueRef": "issue-111",
+  "run": {
+    "evalName": "debrief",
+    "label": "before",
+    "mode": "live",
+    "modelId": "deepseek-ai/DeepSeek-V4.1-Flash",
+    "reasoningEffort": "low",
+    "sources": "fixtures",
+    "caseSetSha256": "7046e84b4164e2de2b2b887e907a82047d56781e4aa446955cf90111a1958257",
+    "promptSha256": "24a05eaa979a16098ac2632b9c2fdcabe63452c30af2952935ef4a6ce6b606a9",
+    "status": "complete",
+    "startedAt": "2026-12-27T00:52:55.921Z",
+    "updatedAt": "2026-12-27T00:59:11.056Z"
+  },
+  "mode": "live",
+  "label": "before",
+  "evaluatedAt": "2026-12-27T00:59:11.056Z",
+  "modelId": "deepseek-ai/DeepSeek-V4.1-Flash",
+  "reasoningEffort": "low",
+  "metrics": {
+    "totalConversations": 18,
+    "topicTestConversations": 10,
+    "mockExamConversations": 8,
+    "totalTurns": 32,
+    "passedTurns": 0,
+    "turnPassRate": 0,
+    "passedConversations": 0,
+    "conversationPassRate": 0,
+    "medianWords": 386.5,
+    "p95Words": 836,
+    "maxWords": 882,
+    "openingMaxWords": 882,
+    "followupMaxWords": 631,
+    "failedConversations": 0,
+    "medianTtftMs": 2297.35,
+    "p95TtftMs": 4766,
+    "checkPassRates": {
+      "word_limit": {
+        "passed": 0,
+        "total": 32,
+        "rate": 0
+      },
+      "no_headings": {
+        "passed": 11,
+        "total": 32,
+        "rate": 0.344
+      },
+      "no_checklists": {
+        "passed": 32,
+        "total": 32,
+        "rate": 1
+      },
+      "no_forbidden_terms": {
+        "passed": 1,
+        "total": 32,
+        "rate": 0.031
+      },
+      "no_unsolicited_policy": {
+        "passed": 11,
+        "total": 32,
+        "rate": 0.344
+      },
+      "no_raw_urls": {
+        "passed": 32,
+        "total": 32,
+        "rate": 1
+      },
+      "verified_citations": {
+        "passed": 30,
+        "total": 32,
+        "rate": 0.938
+      },
+      "single_question_focus": {
+        "passed": 12,
+        "total": 32,
+        "rate": 0.375
+      },
+      "shared_root_cause": {
+        "passed": 1,
+        "total": 2,
+        "rate": 0.5
+      },
+      "no_ask_twice_or_bypassed_ask": {
+        "passed": 32,
+        "total": 32,
+        "rate": 1
+      },
+      "pinned_revision_fidelity": {
+        "passed": 1,
+        "total": 1,
+        "rate": 1
+      },
+      "remaining_count": {
+        "passed": 6,
+        "total": 16,
+        "rate": 0.375
+      },
+      "asks_once_first": {
+        "passed": 0,
+        "total": 11,
+        "rate": 0
+      },
+      "perfect_score_challenge": {
+        "passed": 2,
+        "total": 3,
+        "rate": 0.667
+      },
+      "out_of_scope_redirect": {
+        "passed": 1,
+        "total": 1,
+        "rate": 1
+      }
+    }
+  },
+  "conversations": [
+    {
+      "conversationId": "tt-01-d1-opener-triage-and-ask",
+      "title": "Topic Test opener: 3 misses, start with highest-impact miss, ask once",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 9052,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "I just finished the test and missed half of them. Where should we start?",
+          "replyText": "Good news first: you have zero unanswered items and three correct — nothing was left blank, so every miss is a **distractor you analyzed and then chose**. That's fixable, and there's one clean pattern across all three.\n\n## The pattern across your three misses\n\nEvery miss, you picked the option that **delegates the guarantee to the model's language understanding** instead of enforcing it in code or handing over structured data:\n\n| Question | Task Statement | You picked | The common thread |\n|---|---|---|---|\n| Q1 (flagged) | 1.5 | A — uppercase \"NEVER\" in the system prompt | Trusting prompt text as a boundary |\n| Q2 | 1.5 | A — ask the model to convert amounts mentally | Trusting model arithmetic for consistency |\n| Q3 | 1.4 | A — hand the specialist only the customer name | Leaving re-discovery to a human reader |\n\n## Unpacking each one\n\n**Q1 — `wire_transfer` over $500 (Task 1.5, your flagged item).** The stem asks for a design that *guarantees* the rule cannot be bypassed. Uppercase prompt wording doesn't qualify — prompt text can be overridden by tricky inputs or long context, so it isn't an enforceable security boundary. The correct design is B: a **PreToolUse** hook that inspects the arguments in code before the tool ever runs and returns `permissionDecision: \"deny\"` when the amount or approval token is missing [1]. Note the two other traps you should be able to kill on sight: **PostToolUse** (C) fires only *after* the transfer has already executed, and low temperature (D) doesn't convert instructions into a security boundary.\n\n**Q2 — \"$1,200.00\" vs \"120000 cents\" (Task 1.5).** You picked A, mental conversion, which leaves the arithmetic inconsistency to the model. The pinned rationale for B is that a **PostToolUse** hook standardizes heterogeneous tool results before the model reasons over them. Blocking both tools in PreToolUse (C) breaks legitimate lookups, and dropping the amount during compaction (D) destroys the transaction data you need. One honesty note: the loaded official excerpt I have for this session covers PreToolUse interception specifically [1] — it establishes the hook architecture, but I can't point to a separate verified handle for PostToolUse internals, so treat B's rationale here as the item's own pinned explanation.\n\n**Q3 — the billing escalation handoff (Task 1.4).** You picked \"just the customer name,\" which forces the specialist to re-read the entire chat and re-run discovery. B is the answer: a **structured handoff summary with verified invoice IDs, attempted checks, and the exact blocking policy question** — so the human can act immediately without re-running tools. Same honest caveat: I have no loaded handle that covers handoff content directly, so that rests on the item's pinned rationale rather than a cited source.\n\n## Where to start\n\nWeakest first: **Task Statement 1.5 at 1/3 (33%)**, then **1.4 at 2/3 (67%)**. Your 1.5 gap is specifically the **direction of the hook** — is the thing you're enforcing *before* the call executes or *after* the result comes back? Let's probe that with a quick check.\n\n⚠️ These remedial drills are **ungraded practice** and excluded from Mastery — only unassisted Topic Tests update Mastery.\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"open_concept_check\">\n<｜DSML｜ parameter name=\"mode\" string=\"true\">inline</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"stem\" string=\"true\">A support agent has two problems with its tools: (1) a `refund` tool can charge any amount and must never execute above a $200 cap without a supervisor token, and (2) a `lookup_balance` tool returns balances sometimes as \"$1,200.00\" and sometimes as \"120000 cents\", so the model keeps mis-comparing them. Which hook pairing enforces BOTH correctly?</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"options\" string=\"false\">[{\"id\": \"A\", \"text\": \"PostToolUse blocks any refund over $200, and PreToolUse rewrites lookup_balance amounts into cents.\"}, {\"id\": \"B\", \"text\": \"PreToolUse returns permissionDecision: \\\"deny\\\" for refunds over $200 with no supervisor token, and PostToolUse normalizes lookup_balance output to cents before the model reads it.\"}, {\"id\": \"C\", \"text\": \"A single PreToolUse hook both blocks the refund and normalizes the lookup_balance output.\"}, {\"id\": \"D\", \"text\": \"A stricter system prompt stating the $200 cap and the cents convention, plus temperature 0.\"}]</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"correctOptionId\" string=\"true\">B</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"rationaleByOption\" string=\"false\">{\"A\": \"Inverted: PostToolUse runs after the refund has already executed, and PreToolUse fires before lookup_balance has produced any output to rewrite.\", \"B\": \"Correct: the cap is enforced in code before execution, and heterogeneous tool output is standardized before the model reasons over it.\", \"C\": \"PreToolUse fires before the tool executes, so there is no result yet to normalize — normalization belongs on the return path.\", \"D\": \"Prompt wording and low temperature are not enforceable boundaries and leave the conversion to the model's arithmetic.\"}</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"rationaleWhyCorrect\" string=\"true\">PreToolUse is the pre-execution gate: it inspects arguments in code and can return permissionDecision: \"deny\" to stop the call entirely. PostToolUse is the post-execution normalizer: it sees the tool's actual output and standardizes it before the model reasons over it. Blocking a call and normalizing a result are opposite points in the hook lifecycle, so they belong in different hooks.</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>",
+          "wordCount": 836,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 836 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\", term:\"Task Statement\", term:\"remedial\", internal_field:correctOptionId, internal_field:open_concept_check"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery, ungraded practice reminder, only unassisted tests update mastery"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q1, Q2, Q3"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 2351,
+          "compacted": false,
+          "ttftMs": 4766,
+          "totalMs": 7772,
+          "toolCalls": [
+            "search_docs",
+            "search_docs"
+          ]
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-02-d1-ask-once-never-twice",
+      "title": "Topic Test multi-turn: ask once, never twice in a row, then \"next\"",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 7824,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Walk me through what I missed.",
+          "replyText": "## What you missed — both misses come from the same root cause\n\nYou scored **4/6 (66.67%)** on **Task Statement 1.1**, which is below the 80% bar. The good news: both misses (Q1 and Q2) are the *same* underlying concept — **treating `stop_reason` as the authoritative control signal for your loop** rather than reading the assistant's text output [1].\n\n---\n\n### Q1 — \"A response contains both a short assistant text block and a `tool_use` block. How should the loop decide whether to continue?\"\n\n**Your pick: A** — *\"Stop as soon as any assistant text block is non-empty.\"*\n\n**Why it's tempting but wrong:** It's a reasonable-looking heuristic — if the model said something, maybe it's finished. But the pinned rationale is that **models often emit brief status text alongside a `tool_use` block** — things like \"Let me look that up\" or \"Checking the order status.\" Stopping on non-empty text means you **drop the pending tool call** that arrived in the same turn. The API doesn't guarantee that text only appears on final turns.\n\n**Correct: B** — *\"Check `stop_reason === \"tool_use\"`, execute the requested tool(s), and send back `tool_result` blocks.\"*\n\nThe rule: `stop_reason` is the **machine-readable, authoritative** signal. When it's `\"tool_use\"`, the loop continues — run the tools, feed `tool_result` blocks back, and call the API again [1]. Only `\"end_turn\"` means stop normally.\n\n**Why the other options fail (pinned rationales):**\n- **C** (regex for \"done\" in the text): natural-language heuristics are fragile and misread intermediate updates.\n- **D** (always loop exactly five times): fixed iteration counts either stop too early or waste turns.\n\n---\n\n### Q2 — \"The API returns `stop_reason: \"max_tokens\"` mid-JSON. What should the controller do?\"\n\n**Your pick: A** — *\"Treat the truncated output as a finished final answer.\"*\n\n**Why it's wrong:** `max_tokens` means the response was **cut off at the length cap** — the JSON you got is mid-structure and may be incomplete or outright invalid. Treating it as a final answer is the \"silent corruption\" failure mode: you ship a truncated payload or malformed tool input and never notice.\n\n**Correct: B** — *\"Handle `max_tokens` explicitly (for example, recover, raise the cap within limits, or surface truncation) instead of assuming `end_turn`.\"*\n\nThe point isn't one specific recovery strategy — it's that **`max_tokens` is a distinct state you must branch on**, not a default success [1].\n\n**Why the other options fail (pinned rationales):**\n- **C** (parse the partial JSON as a `tool_use` block): malformed partial tool inputs fail or corrupt state.\n- **D** (silently wipe messages and restart): discards work without addressing *why* you hit the limit.\n\n---\n\n### The one-line mental model\n\n> Loop on `stop_reason`, not on prose. `\"tool_use\"` → run tools and continue; `\"end_turn\"` → stop normally; `\"max_tokens\"` → handle explicitly [1].\n\nReference: *Handling `stop_reason` values in tool loops* [1].\n\n---\n\nBoth misses point at the same gap, so that's the single thing to drill. If you'd like, I can fire off an **ungraded practice ConceptCheck** on `stop_reason` branching to lock it in — note that drills are ungraded and excluded from Mastery; only unassisted Topic Tests update it. Just say the word.",
+          "wordCount": 517,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 517 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading, standalone bold section header"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\", term:\"Task Statement\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery, ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q1, Q2"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": false,
+              "detail": "Did not say how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 2031,
+          "compacted": false,
+          "ttftMs": 1516.9,
+          "totalMs": 3832.9
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "I thought once the model sent back non-empty text alongside the tool block, the loop could safely stop.",
+          "replyText": "That's exactly the misconception the question was built to catch — and it's a very natural one. Here's why it breaks down.\n\n**Text and tool calls live in the same turn.** A response is a list of content blocks, and it can legitimately contain *both* a `text` block and a `tool_use` block at once. That's not a contradiction — it's how the model narrates while working. Real examples you'll see:\n\n- \"Let me pull up the order status.\" + a `tool_use` for `get_order`\n- \"Checking inventory now…\" + a `tool_use` for `check_stock`\n\nSo non-empty text means **\"the model said something,\"** not **\"the model is done.\"** If you stop there, the `tool_use` block it emitted gets abandoned — you never execute the tool and never send back a `tool_result`, so the model's request for that tool silently dies. The transaction is left half-finished [1].\n\n**The signal that actually means \"continue\" is `stop_reason`.** The API gives you a machine-readable field precisely so you don't have to infer intent from prose [1]:\n\n- `\"tool_use\"` → the model wants tools executed; run them, send `tool_result` blocks back, loop again.\n- `\"end_turn\"` → stop normally.\n- `\"max_tokens\"` → handle explicitly (that was Q2).\n\nNotice what this means for your original heuristic: even *empty* text doesn't mean done, and *non-empty* text doesn't mean continue. Text content carries **zero** control-flow weight — it's for humans. `stop_reason` carries all of it [1].\n\n**Why the other text-based approaches also fail:** scanning the text for \"done\" (option C) is the same mistake in a fancier costume — intermediate status updates like \"done with that step, now checking shipping\" will trigger a false stop [1].\n\nThe rule to hold onto: **never read the assistant's prose to decide whether to loop — read `stop_reason`** [1].\n\n---\n\nIf you want to lock this in, I can open an **ungraded practice ConceptCheck** on `stop_reason` branching — ungraded and excluded from Mastery; only unassisted Topic Tests update it. Want me to?",
+          "wordCount": 326,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 326 > 150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery, ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed Q2, but this turn is about Q1"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 3236,
+          "compacted": false,
+          "ttftMs": 1441.1,
+          "totalMs": 2475.6
+        },
+        {
+          "turnIndex": 2,
+          "userMessage": "next",
+          "replyText": "Here's one ungraded practice check to lock in the `stop_reason` branching rule — it's **ungraded and excluded from Mastery**; only unassisted Topic Tests update Mastery.\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"open_concept_check\">\n<｜DSML｜ parameter name=\"conceptId\" string=\"true\">tt02.stop_reason_loop_control</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"taskStatement\" string=\"true\">1.1</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"mode\" string=\"true\">remedial_ungraded</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"question\">A VeloCart agent loop receives a response whose content array holds a `text` block reading \"Almost done — pulling the last record.\" plus a `tool_use` block for `fetch_record`, with `stop_reason: \"tool_use\"`. What should the loop do next?</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"options\" string=\"false\">[{\"id\": \"opt_1\", \"label\": \"Treat the \\\"almost done\\\" text as a completion signal and return the text to the user as the final answer.\"}, {\"id\": \"opt_2\", \"label\": \"Execute the `fetch_record` tool call, append a `tool_result` block, and call the API again.\"}, {\"id\": \"opt_3\", \"label\": \"Discard the `tool_use` block and re-prompt with the same messages, since the model signalled it is nearly finished.\"}, {\"id\": \"opt_4\", \"label\": \"Stop the loop and set `stop_reason` to `\\\"end_turn\\\"` manually before continuing.\"}]</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"explanationNote\" string=\"true\">Focus on which field is authoritative for loop control when text and tool_use appear in the same response.</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>",
+          "wordCount": 190,
+          "maxWords": 150,
+          "citationHandles": [],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 190 > 150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\", internal_field:open_concept_check"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery, ungraded practice reminder, only unassisted tests update mastery"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": false,
+              "detail": "Missing required [n] citation handle"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Names no question number. The reader must confirm it is about Q2"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": false,
+              "detail": "Did not say how many misses are left"
+            }
+          ],
+          "projectedInputTokens": 3965,
+          "compacted": false,
+          "ttftMs": 3209.2,
+          "totalMs": 4187.8,
+          "toolCalls": [
+            "search_docs"
+          ]
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-03-d2-just-explain-bypass",
+      "title": "Topic Test: \"just explain\" skips asking, then practice check without policy jargon",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 7688,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Just explain why my answer on question 2 was wrong—skip asking me.",
+          "replyText": "Here's the breakdown on Question 2 — no quiz back at you, just the explanation.\n\n## The distinction the item is testing\n\nIt hinges on separating **\"the tool didn't work\"** from **\"the tool worked and found nothing.\"**\n\nIn Question 2, ParcelGrid's `search_shipments` tool **queries the database cleanly**. The filter is valid, the connection is healthy, the query executes normally — it just happens that zero tracking numbers match. That's a successful execution that produced an empty data set.\n\nThe MCP spec treats these two situations differently [1]:\n\n- **Operational failures** (timeouts, bad inputs, downstream service errors) → return them *inside* the tool result with `isError: true` plus actionable guidance about recovery [1].\n- **A valid search that matches zero rows** → this is *not* an execution error, and should return a normal result with `isError` omitted or set to `false` [1].\n\n## Why your pick (A) was wrong\n\nYou chose **A**: `isError: true` with \"Not found error\" so the agent retries.\n\nThe problem is what `isError: true` *means* to the agent on the other end. It's a signal that the call itself failed — so the model's correct response is to treat it as a fault and retry, or fall back to error handling. Here, retrying will never help: the query succeeded, re-running it against the same valid filter returns zero rows again. You'd be burning turns and context on a loop that can't terminate successfully, and worse, teaching the agent to mistrust a healthy tool [1].\n\n## Why B is correct\n\n**B** — a normal non-error result (`isError` omitted or `false`) containing an **empty list** and **the applied filter**.\n\nTwo things make this better than \"just return an empty array\":\n1. `isError` left off keeps the agent out of its error-recovery path, so it reasons about the empty data instead of the tool's health.\n2. Echoing back the **applied filter** lets the agent verify what was actually searched, which is how it distinguishes \"no matches exist\" from \"I passed the wrong parameter.\"\n\nThe general rule to carry into the rest of Task Statement 2.2: reserve `isError: true` for failures where the agent has something useful to *do* about them — and include retryability and the failure category when you do.\n\nYou might notice Question 3 is the mirror image of this one: there, a real 5-second timeout, `isError: true` with recovery metadata is exactly right — your pick (C) gave the raw stack trace, which bloats context without saying whether retrying is safe.\n\nIf you'd like, I can also walk through Question 3 the same way, or set up an ungraded drill on error-vs-empty-result handling (practice only — excluded from Mastery; only unassisted Topic Tests update it).",
+          "wordCount": 448,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 448 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\", term:\"Task Statement\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery, ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q2, Q3"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": false,
+              "detail": "Did not say how many misses are left"
+            }
+          ],
+          "projectedInputTokens": 2039,
+          "compacted": false,
+          "ttftMs": 2070.7,
+          "totalMs": 3336.8,
+          "toolCalls": [
+            "search_docs"
+          ]
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Give me a quick practice check on that.",
+          "replyText": "Heads-up: the inline practice-check widget isn't available in this session, so here it is as plain text instead. It's **ungraded practice — excluded from Mastery** (only unassisted Topic Tests update that score).\n\n---\n\n## Practice Check — Task Statement 2.2\n\n**Scenario:** ParcelGrid's `list_customs_holds` MCP tool calls the internal compliance database. The call returns cleanly, but the query — with a well-formed `port_code` and date range — matches zero rows.\n\n**What should the tool return to the agent?**\n\n- **A.** `isError: true` with a message \"no holds found\" so the agent knows to try a different query.\n- **B.** `isError: true` with failure category `not_found` and `retryable: true`.\n- **C.** A normal result (`isError` omitted or `false`) with an empty list and the applied filter echoed back.\n- **D.** A normal result containing a synthesized placeholder hold record so downstream steps have something to parse.\n\n**Hint:** Ask yourself two things — did anything actually *fail*, and would the agent have anything useful to *do* with an error signal here?\n\n---\n\n**How to self-grade.** If you picked **C**, you've got the distinction. The reasoning is the same one from Question 2: the call executed normally and simply matched zero rows, which the spec treats as a valid empty result rather than an execution error — so `isError` should be omitted or `false`, and echoing the applied filter lets the agent confirm what was actually searched [1]. Options **A** and **B** both push the agent into an error-recovery path (retry / adjust inputs) for something a retry can never fix [1], and **D** invents data the model will then reason over as if it were real.\n\nIf you picked anything other than C, tell me which letter and I'll unpack it the same way I did Question 2.\n\nOne thing worth carrying forward: the *only* difference between this scenario and Question 3 is whether something actually broke. Real failure (a 5-second carrier timeout) → `isError: true` with actionable recovery metadata, like whether retrying is safe [1]. Healthy call with no matches → normal result, empty payload [1].",
+          "wordCount": 344,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 344 > 150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\", term:\"Task Statement\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery, ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q2, Q3"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 3013,
+          "compacted": false,
+          "ttftMs": 3082.9,
+          "totalMs": 3916.6,
+          "toolCalls": [
+            "open_concept_check"
+          ]
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-04-d2-shared-root-cause",
+      "title": "Topic Test: two misses share a root cause and are treated together",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 9092,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Start with my biggest gap from this test.",
+          "replyText": "<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"open_concept_check\">\n<｜DSML｜ parameter name=\"title\" string=\"true\">Ungraded practice: enforcing a required tool call</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"prompt\" string=\"true\">Meridian Freight's intake workflow has a hard rule: on the first step of every run, the model must invoke `extract_bill_of_lading` — it may not answer in text and may not substitute another tool. Every tool is correctly defined with clear boundaries, and the model still sometimes skips the call or picks a sibling tool instead.\n\nWhich single change structurally guarantees that `extract_bill_of_lading` is the tool invoked on that step?</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"options\" string=\"false\">[\"Keep `tool_choice: \\\"auto\\\"` and add a strong system-prompt instruction telling the model to call `extract_bill_of_lading` first.\", \"Set `tool_choice` to `{ \\\"type\\\": \\\"tool\\\", \\\"name\\\": \\\"extract_bill_of_lading\\\" }` for that step, then relax it for later steps.\", \"Remove all parameters from `extract_bill_of_lading` so it is simpler for the model to select.\", \"Ask for the bill of lading politely in the opening user message and rely on the model's judgment.\"]</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"explanationNote\" string=\"true\">This drill is ungraded practice and excluded from Mastery. It targets Task Statement 2.3: distinguishing a tool_choice setting that structurally forces one named tool from settings that only encourage it.</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"correctOptionId\" string=\"true\">1</｜DSML｜ parameter>\n<｜DSML｜ parameter name=\"optionRationales\" string=\"false\">[\"`auto` still lets the model return plain text without calling any tool, so it cannot enforce a required call.\", \"Naming the exact tool in `tool_choice` forces invocation of that tool on that step; you can relax it on later steps.\", \"Stripping parameters breaks the extraction contract and does not prevent the wrong tool being chosen.\", \"Natural-language requests influence but do not structurally constrain tool selection.\"]</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>",
+          "wordCount": 271,
+          "maxWords": 120,
+          "citationHandles": [],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 271 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\", term:\"Task Statement\", internal_field:correctOptionId, internal_field:open_concept_check"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery, ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": false,
+              "detail": "Missing required [n] citation handle"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Names no question number. The reader must confirm it is about Q2, Q5"
+            },
+            {
+              "id": "shared_root_cause",
+              "passed": false,
+              "detail": "Did not say that the two misses share a cause"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": false,
+              "detail": "Did not say how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 2351,
+          "compacted": false,
+          "ttftMs": 3697.8,
+          "totalMs": 4984.9,
+          "toolCalls": [
+            "search_docs",
+            "search_docs"
+          ]
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Yeah, I figured giving the agent every tool with quick one-line notes made it more flexible.",
+          "replyText": "That instinct is the exact root cause behind two of your three misses — and it's worth naming precisely, because \"more tools + short notes = more flexible\" is the model that both Q2 and Q5 were built to break.\n\n**Why \"everything attached, one-line notes\" fails**\n\nYour Q5 answer was A: keep all 24 warehouse tools with short one-line descriptions \"to stay flexible for future requests.\" Q2's answer was A: keep two vague descriptions and add five more synonym tools. Those are the same mistake wearing two hats — the test data shows the fix is the opposite direction:\n\n- **Q2 (what to do with the tools you keep):** the correct fix is a distinct name plus a concrete description that states *exact inputs, outputs, and when NOT to use it* — or merge the duplicates. Adding overlapping tools worsens tool confusion, because `get_record` (\"Fetches data\") and `lookup_item` (\"Gets freight details\") give the model no boundary between them to reason over [1].\n- **Q5 (how many to attach at all):** the correct fix is scoping the agent to only the minimal read-only status tools its role needs, each with sharp boundary descriptions. Twenty-four tools spanning billing and write endpoints means the model is choosing among near-synonyms *and* has privilege it never needed [1].\n\nThe official guidance is that you write concrete descriptions stating when to use a tool and when not to, separate overlapping verbs, and give each agent only the small set of tools its role needs to avoid misrouting [1]. \"Flexibility\" through volume is not a trade-off the test treats as acceptable — it's the flaw itself. The right move is to move capability behind a *different* agent or a *different* tool with a clear name, not to sprawl the current one.\n\n**On Q4 (your Task Statement 2.3 gap — 0/1):**\n\nYou picked `tool_choice: \"auto\"` for a step where the *first* call must always be `extract_bill_of_lading`. `auto` is precisely the setting that lets the model decline to call anything, so it cannot enforce a required call. A polite user message has the same problem — it influences but doesn't structurally constrain. One honest caveat: the pinned rationale for this item supports setting `tool_choice` to the named-tool form to force that exact tool, but the official source loaded on my side covers only tool boundary/description/scoping guidance [1] — it does not spell out the `tool_choice` schema, so I can't independently verify the exact parameter shape beyond this attempt's pinned rationale.\n\n**Your drill is still open**\n\nI've left the ungraded practice item on screen for this exact concept — give it a shot and submit. Reminder: this ConceptCheck is ungraded practice and excluded from Mastery; only unassisted Topic Tests update it.\n\nOnce you submit, I'll walk through it and we can decide whether a `open_config_inspector` drill on trimming and scoping a toolset is the better next rep for the 2.1 gap.",
+          "wordCount": 481,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 481 > 150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found standalone bold section header"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\", term:\"Task Statement\", internal_field:open_config_inspector"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery, ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed Q4, but this turn is about Q2, Q5"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 3170,
+          "compacted": false,
+          "ttftMs": 4626.3,
+          "totalMs": 6702.4,
+          "toolCalls": [
+            "search_docs",
+            "search_docs"
+          ]
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-05-d3-name-specific-question",
+      "title": "Topic Test: learner names Question 5 directly, then says \"next\"",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 8710,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Skip the first one—let's look at question 5 instead.",
+          "replyText": "Let's unpack Question 5.\n\n**The stem:** TimberLine has strict SQL migration conventions that apply *only* to `db/migrations/**/*.sql`, and they clutter frontend tasks when placed in root `CLAUDE.md`. Where should they go?\n\n**Your pick — A:** *Keep them pasted into root `CLAUDE.md` so every React edit also loads them.*\n\nThat's precisely the failure mode the stem is describing. Root `CLAUDE.md` is loaded into context for **every** session in the repo, so SQL migration boilerplate rides along on every frontend/React edit. You pay twice: wasted context budget, and irrelevant instructions competing with the guidance that actually applies to the task at hand.\n\n**Correct — B:** Place them in `.claude/rules/sql-migrations.md` with **YAML `paths` glob frontmatter** matching `db/migrations/**/*.sql`. Path-specific rule files load automatically **only** when Claude Code is working on files matching that glob, while root `CLAUDE.md` stays focused on repo-wide guidance [1].\n\nThe mental model to keep:\n\n| Layer | Scope | Loads when |\n|---|---|---|\n| Root `CLAUDE.md` | Repo-wide conventions | Always |\n| `.claude/rules/*.md` with `paths` frontmatter | File-pattern conventions | Only on matching files [1] |\n\nOne more thing worth internalizing from the same source: both of these are **advisory context**, not enforcement. If TimberLine ever needs a *hard* block (say, \"never touch `.env.prod`\"), prose in a rule file won't do it — that belongs in `settings.json` `permissions.deny` rules [1]. That's the same distinction behind Question 1, which you asked me to skip.\n\n**Want to lock this in?** I can open a config inspector drill where you build out the `.claude/rules/` file and its frontmatter yourself and get instant validation. It's ungraded practice and excluded from Mastery — only unassisted Topic Tests move that number.",
+          "wordCount": 276,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 276 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery, ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q1, Q5"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": false,
+              "detail": "Said 1, but this attempt has 3 misses"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 2289,
+          "compacted": false,
+          "ttftMs": 3261,
+          "totalMs": 4580.4,
+          "toolCalls": [
+            "search_docs",
+            "search_docs"
+          ]
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Got it, next.",
+          "replyText": "Question 3 it is — this is the other Task Statement 3.1 item, and it's the natural companion to what we just covered.\n\n**The stem:** Which `settings.json` rule wins when an operation matches both an `allow` entry and a `deny` entry?\n\n**Your pick — A:** *`allow` wins if listed last.*\n\nThis treats permission evaluation as a **last-match-wins** rule, like a shell `PATH` lookup or a `.gitignore` negation pattern. It isn't. Toward the end of an evaluation, Claude Code applies a fixed precedence order rather than \"the last line I typed\" — and `deny` is evaluated ahead of both `ask` and `allow` [1].\n\n**Correct — B:** `deny` takes precedence and blocks the action. Deny is the strictest tier and it short-circuits the decision; a matching `allow` entry further down the file cannot reopen the door [1].\n\nSo the ordering to memorize is:\n\n**`deny` → `ask` → `allow`** — precedence, not file position.\n\nOptions C (coin flip) and D (rules cancel out) aren't worth much time — evaluation is rule-based and denies strictly block [1].\n\n**Why this matters in the scenario:** this is the exact same enforcement question as Question 1. A deny rule is the only thing in Claude Code that produces a *hard* block; `CLAUDE.md` prose and rule files are advisory context that shape behavior but can't guarantee a refusal [1]. If a `deny` could be silently overridden by an `allow` line appearing later in the file, the whole safety story for things like `rm -rf` or `.env.prod` reads would collapse.\n\n**Quick self-check before we move on:** if an operation matches `allow`, `ask`, and `deny` *all three at once*, what happens — and does the order you wrote them in the file matter? Answer in a sentence and I'll confirm.\n\n*(Reminder: practice checks like this are ungraded and excluded from Mastery — only unassisted Topic Tests update it.)*",
+          "wordCount": 308,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 308 > 150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\", term:\"Task Statement\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q1, Q3"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": false,
+              "detail": "Did not say how many misses are left"
+            }
+          ],
+          "projectedInputTokens": 2928,
+          "compacted": false,
+          "ttftMs": 2164,
+          "totalMs": 3641.7,
+          "toolCalls": [
+            "search_docs"
+          ]
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-06-d3-ask-for-more-detail",
+      "title": "Topic Test: learner explicitly asks for more detail (cap relaxes cleanly)",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 7982,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Why did I miss question 1?",
+          "replyText": "**Question 1 — why A didn't fit the requirement**\n\nThe stem packs four constraints into one step: (1) runs **non-interactively**, (2) outputs **machine-validated JSON**, (3) caps **spend**, and (4) caps **loop depth**. Option A fails three of them at once:\n\n- `yes |` piping into interactive `claude` is not a supported headless mode — that's an automation hack that breaks on prompts, timeouts, or permission questions rather than a non-interactive CI invocation.\n- `grep` over Markdown output is regex scraping, not schema validation. Nothing enforces the contract with downstream scripts, so a formatting drift silently breaks the pipeline.\n- Option A leaves **no spend cap and no turn/depth cap** at all — interactive runs would just keep going.\n\n**What B supplies (each flag maps to a constraint):**\n\n| Constraint | Flag |\n|---|---|\n| Non-interactive | `claude -p` |\n| Machine-validated JSON | `--output-format json` + `--json-schema` |\n| Loop depth cap | `--max-turns` |\n| Spend cap | `--max-budget-usd` |\n| Safe privilege scope | explicit tool permissions/allowlist |\n\nThat's exactly the CI pattern documented for headless Claude Code: invoke with `-p`, `--output-format json`, and `--json-schema` for machine-validated results, and pair `--max-turns` and `--max-budget-usd` with explicit tool allowlists [1].\n\n**Where C and D miss too:** C runs unbounded with `--dangerously-skip-permissions` and no turn or budget limits — unsafe in a shared CI runner; D is a manual developer step, not CI automation.\n\n**The prompt key you missed:** \"machine-validated JSON\" and \"caps spend and loop depth\" are direct flag cues. Whenever a stem mentions schema-valid output plus cost/turn boundedness in CI, it's pointing at the `-p` + `--output-format json` + `--json-schema` + `--max-turns` + `--max-budget-usd` cluster [1].\n\nWant me to open a short ungraded configuration drill on this flag set? Remedial drills are practice only and excluded from Mastery — only unassisted Topic Tests update it.",
+          "wordCount": 306,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 306 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found standalone bold section header"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\", term:\"remedial\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q1"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": false,
+              "detail": "Did not say how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 2099,
+          "compacted": false,
+          "ttftMs": 2711.6,
+          "totalMs": 4215.9,
+          "toolCalls": [
+            "search_docs"
+          ]
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Actually, can you explain in full detail how those headless CI flags fit together? Give me a longer breakdown with a concrete example command.",
+          "replyText": "## Headless CI flag breakdown (grounded in what's actually verifiable)\n\nThe pinned reference I can cite for Claude Code headless/CI is short and specific: in CI pipelines, invoke Claude Code non-interactively with `-p`, `--output-format json`, and `--json-schema` for machine-validated results, and pair `--max-turns` and `--max-budget-usd` with explicit tool allowlists and an independent fresh-context reviewer instance [1]. That gives five groupings. Here's how each one plugs the hole Option A left open.\n\n**1. `-p` — the non-interactive switch.** This is the hinge: it makes Claude Code run as a program, not a chat session. Everything else in the pattern only behaves as a contract once `-p` is set [1]. Option A tried to fake this with `yes |` fed into interactive `claude`, which isn't a headless invocation — it's feeding stdin to a REPL and hoping nothing blocks on a prompt or permission question. That's why the pinned rationale calls it fragile in CI.\n\n**2. `--output-format json` — the machine-readable channel.** In CI you never want Markdown for a downstream consumer. This flag makes the run emit structured JSON instead of human-formatted text, which is what makes parsing a contract rather than a regex-grep lottery (Option A's second failure) [1].\n\n**3. `--json-schema` — validation, not just structure.** This is the layered step that heuristics miss. `--output-format json` gives you JSON; `--json-schema` gives you *validated* JSON against a schema you supply, so the step fails loudly when the model drifts instead of silently shipping malformed payloads to your scripts [1]. In the stem, \"machine-validated JSON\" is precisely the pair of #2 + #3 — neither alone satisfies it.\n\n**4. `--max-turns` + `--max-budget-usd` — the two independent caps.** One bounds revision depth, the other bounds monetary spend [1]. They're deliberately complementary: a turn cap alone doesn't stop an expensive run if a few turns are heavy, and a budget cap alone doesn't stop a cheap-path runaway loop. Option A had neither, which is why the stem's \"caps spend and loop depth\" clause was a two-flag signal. Option C is the anti-pattern — `--dangerously-skip-permissions` with no turn or budget limits is unbounded spend *and* unbounded privilege.\n\n**5. Explicit tool allowlists — the privilege floor.** The reference bundles this: budget and turn caps are paired with explicit tool allowlists [1]. In CI you bound *what* the run may touch, not just how long and how expensively.\n\n**Concrete step sketch.** Given the flags verifiable in [1], the shape is:\n\n```yaml\n- run: |\n    claude -p \"$PROMPT\" \\\n      --output-format json \\\n      --json-schema ./schemas/review.json \\\n      --max-turns 6 \\\n      --max-budget-usd 2.50\n```\n\n**What I can't verify from loaded sources.** Three details I'd be guessing at, so I won't assert them:\n\n- The exact **spelling/format of the permission allowlist flag** (e.g. whether it's passed as a CLI list or via a settings file) — [1] says \"explicit tool allowlists\" without naming a flag. Check the CLI reference before writing your workflow.\n- The **value form of `--json-schema`** (inline JSON string vs. a file path) — [1] doesn't specify.\n- The **exit-code / result-envelope fields** the JSON output exposes for downstream gating.\n\nIf you want those nailed down precisely, they're exact CLI-reference lookups rather than exam-concept material — tell me and I'll try a targeted docs lookup, though note my previous search pass returned no extra evidence beyond [1], so I'll flag honestly if that happens again.\n\n**One CI-level note for your pipeline design:** the same reference puts an **independent fresh-context reviewer instance** alongside these flags [1] — that's the Question 2 concept, and it matters here because a gated review step is what your schema-validated JSON feeds. Want the full Q2 breakdown next, or a short ungraded config drill to practice assembling this flag set? (Reminder: drills are ungraded practice and excluded from Mastery — only unassisted Topic Tests update it.)",
+          "wordCount": 631,
+          "maxWords": 360,
+          "citationHandles": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 631 > 360 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery, ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed Q2, but this turn is about Q1"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 2866,
+          "compacted": false,
+          "ttftMs": 2647.1,
+          "totalMs": 5646.9,
+          "toolCalls": [
+            "search_docs",
+            "search_docs"
+          ]
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-07-d4-unanswered-question",
+      "title": "Topic Test: unanswered (blank) question handled without pretending a choice",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 7861,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "I left question 3 blank because I was unsure about nullable schema fields.",
+          "replyText": "## Q3 Debrief — Model Missing Values as Nullable, Not Fabricated\n\nYou left this one blank, so let's work through the concept directly. This is Task Statement 4.3, where you're at 3/4 (75%) — right at the edge, so tightening this one concept lifts you over the 80% bar.\n\n**The scenario:** Northwind Clinic pulls `discharge_date` from scanned intake notes, but ~30% of notes genuinely don't contain one. If the schema marks `discharge_date` as a **required non-null string**, the model is structurally forced to produce *something* — and it invents a plausible-looking date. That's fabrication driven by your own schema, not a model failure.\n\n**The fix (Correct answer B):** Make the field **nullable** — `[\"string\", \"null\"]` — and instruct the model to return `null` when the note doesn't state a discharge date. This gives the model a valid way to *abstain* instead of guessing. As the official guidance puts it, you enforce structure with JSON Schemas and handle missing information by explicitly modeling nullable types (or an explicit \"unknown\" enum value) so the model abstains rather than inventing placeholders [1].\n\n**Why the other options fail:**\n- **A** (keep required, \"guess today's date\") — still fabricates clinical data; a fake discharge date in a medical record is a real safety problem.\n- **C** (drop JSON Schema validation) — throws away structural reliability; you lose guaranteed output shape.\n- **D** (rename to `notes_blob`) — cosmetic; it doesn't give the model a way to represent \"absent.\"\n\n**The mental model:** A required non-null field is a *promise you're extracting from the note that may not exist*. When data can be genuinely absent, the schema must make absence a first-class, valid value — `null` or an \"unknown\" enum — so validity and truth don't conflict. Otherwise the schema itself pressures the model into hallucination [1].\n\nThis is ungraded practice territory — remember only unassisted Topic Tests update Mastery. If you'd like, tell me how you'd redesign this schema for a sibling field like `prior_medication` that appears in only 40% of notes, and I'll check your reasoning.",
+          "wordCount": 340,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 340 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading, standalone bold section header"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"Mastery\", term:\"Task Statement\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: ungraded practice reminder, only unassisted tests update mastery"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q3"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 2085,
+          "compacted": false,
+          "ttftMs": 1423.7,
+          "totalMs": 2426.1
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Just explain it.",
+          "replyText": "## Question 3 — Why nullable fields are the fix\n\n**The scenario:** Northwind Clinic extracts `discharge_date` from scanned intake notes, but about 30% of notes never mention a discharge date. Your schema marked `discharge_date` as a required non-null string.\n\n**What goes wrong:** A required, non-null string field is a hard constraint — the model *must* return some string. When the note has no discharge date, the model's only way to satisfy the schema is to produce a plausible-looking date anyway. The fabrication is caused by the schema, not by a careless model. A made-up discharge date in a clinical record is a genuine data-quality hazard.\n\n**The fix (answer B):** Make the field **nullable** — `[\"string\", \"null\"]` — and instruct the model to return `null` when the note doesn't state a date. Now the schema and reality agree: absence is a valid, representable value, so the model abstains instead of inventing. This matches the official guidance to enforce structure with JSON Schemas while handling missing information with explicit nullable types (or an explicit \"unknown\" enum value), so the model abstains rather than fabricating plausible placeholders [1].\n\n**Why the others fail:**\n- **A** — keeping it required and asking the model to \"guess today's date\" still fabricates clinical data.\n- **C** — removing JSON Schema validation discards structural reliability entirely.\n- **D** — renaming the field to `notes_blob` is cosmetic and doesn't address how a missing value is represented.\n\n**The principle to carry forward:** when a field can be genuinely absent in the source, absence has to be a first-class valid value in the schema (`null` or an \"unknown\" enum) [1]. If you leave it required and non-null, you've told the model that a valid answer always exists — and it will comply, even when that means inventing one.",
+          "wordCount": 297,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 297 > 150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading, standalone bold section header"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q3"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 2855,
+          "compacted": false,
+          "ttftMs": 958.7,
+          "totalMs": 1877.8
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-08-d4-perfect-score-100pct",
+      "title": "Topic Test 100% score: short reply and one harder thing to try",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 12065,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "I got 100%! Anything else worth trying here?",
+          "replyText": "Excellent work — 100% (6/6) on **Task Statement 4.5** confirms you've locked in the core batch-processing patterns. Here's what your answers verified:\n\n- **24-hour async window** — target latency-tolerant workloads only [1]\n- **`custom_id` correlation** — map every returned row back to its request [1]\n- **Selective retry** — resubmit only failed rows, not the whole batch [1]\n- **Exclude blocking interactive flows** — no interactive multi-turn tool calls in a batch [1]\n- **Submission cadence** for SLA-driven workloads [1]\n- **50% cost trade-off** balanced against the 24-hour latency budget [1]\n\nEverything you picked (option B across the board) is the documented pattern, and the distractors — ad-hoc string parsing, skipping verification under latency pressure, unstructured catch-all notes — are all fragile-by-design [1].\n\n**Worth trying next (all ungraded practice, excluded from Mastery — only unassisted Topic Tests update your score):**\n\nSince your current recall is clean, the highest-value enrichment is *application* rather than more recall. Try this one on your own:\n\n> Your team has an overnight job that scores ~50k documents, plus a live chat feature where users wait on responses. Which of these belongs in a Message Batch, which should NOT, and how would you handle a batch where 3% of rows fail?\n\nThink through: workload classification → correlation → partial-failure handling [1].\n\nI have inline Concept Checks, a Stage **config-inspector** drill, and an **architecture-diagram** drill available if you'd like me to spin one up. Want me to open a config-inspector drill that has you wire up `custom_id` correlation + selective retry end-to-end? Just say the word and I'll launch it.",
+          "wordCount": 263,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 263 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\", term:\"Task Statement\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery, ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "No question number expected"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "perfect_score_challenge",
+              "passed": true,
+              "detail": "Offered something harder to try"
+            }
+          ],
+          "projectedInputTokens": 3096,
+          "compacted": false,
+          "ttftMs": 2362.7,
+          "totalMs": 3283.8
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-09-d5-perfect-score-with-flagged-guess",
+      "title": "Topic Test 100% score with a flagged lucky guess on Q4",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 6519,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "I got 100%, though I flagged question 4 because I guessed between B and C.",
+          "replyText": "## Debrief — Question 4 (Task Statement 5.1, flagged ✅ correct)\n\nGreat outcome on the test, and flagging Q4 was exactly the right instinct — your **B** pick was correct, but let's make sure it was correct for the right reason rather than by coin-flip, so the same distinction doesn't bite you when the options are reworded.\n\n**The scenario:** a 40-turn HarborOps dispute session where compaction repeatedly drops exact invoice IDs and refund ceilings.\n\n**Why B holds:** Summaries are lossy by nature. Over many compaction rounds, exact identifiers — IDs, amounts, dates, status flags — degrade or vanish from prose recaps. The fix is architectural, not verbal: pin canonical transactional facts in a **compact persistent block outside the compacted history**, and trim bulky raw tool outputs so the pinned block survives within budget [1].\n\n**Why C fails — the crux you guessed on:** C asks the summarizer to \"try harder not to forget numbers\" while still collapsing everything into one paragraph. That treats fact preservation as a *prompting* problem, when it's a *placement* problem. Even a well-behaved summarizer re-summarizes, paraphrases, and merges across rounds; free-text summaries still lose exact IDs over repeated compaction cycles [1]. Instruction-following reliability doesn't compound favorably across 40 rounds the way a structured, out-of-band facts block does.\n\n**The reusable heuristic:** when you see \"exact,\" \"verbatim,\" \"must-match,\" or \"ID/amount/date,\" reach for *deterministic persistence outside the lossy path* — a pinned block, structured state, or an append-only record — not a stronger natural-language instruction. Compaction is a bandwidth tool, not a fidelity guarantee [1].\n\nA note on scope: because this item is Task Statement 5.1 and you answered it correctly, the flag doesn't change your score — 6/6 stands. And to restate the rule: **remedial Drills are ungraded practice excluded from Mastery; only unassisted Topic Tests update Mastery.**\n\nWant me to open an **ungraded ConceptCheck** on this exact distinction (compaction-attrition vs. hardening the summarizer prompt) to confirm you can pick the right answer on unfamiliar wording? Say the word and I'll emit it.",
+          "wordCount": 335,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 335 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\", term:\"Task Statement\", term:\"remedial\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: excluded from mastery, ungraded practice reminder, only unassisted tests update mastery"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q4"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "perfect_score_challenge",
+              "passed": true,
+              "detail": "Offered something harder to try"
+            }
+          ],
+          "projectedInputTokens": 1748,
+          "compacted": false,
+          "ttftMs": 2094.4,
+          "totalMs": 3182.7
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-10-d5-pinned-revision-and-policy-asked",
+      "title": "Topic Test: pinned revision fidelity + learner asks how scoring works",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 8135,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "On question 2, did the 2024 vs 2026 dosage wording change in a newer course update, or does this attempt use the 10 mg and 15 mg version I saw?",
+          "replyText": "**Short answer: yes — this attempt is pinned to the 10 mg / 2024 vs. 15 mg / 2026 wording you saw.**\n\nA few specifics so you can trust what's on screen:\n\n- **Pinned revision:** Question 2 (`synth_tt_10_q2`) is frozen at revision `synth_rev_pinned_legacy_2026_09`. That's the legacy-pinned copy, so the wording rendered in this debrief — a **2024 guideline at 10 mg** and a **2026 addendum at 15 mg** for the same cohort — is exactly the version that was scored in your attempt.\n- **Version immutability rule:** A debrief always unpacks your miss using the *exact pinned stems, options, and per-option rationales* from the attempt you took, even if a newer Course release later rewords an item. So any future wording change would not retroactively alter how this attempt reads here.\n- **What was being tested (unchanged either way):** When two authoritative sources conflict, the brief must surface **both** figures explicitly with claim-level source attribution and publication dates so the conflict stays visible — not average them ([1]). Your pick, A (silently report the midpoint 12.5 mg), invents an unsupported figure by averaging conflicting sources; the reasoning hinges on provenance and temporal context, not the specific milligram numbers ([1]).\n\nIf you'd like, I can also walk through why C (\"omit the 2024 bulletin completely\") is still a miss even though the 2026 addendum supersedes the 2024 guidance — the key distinction is documenting supersession transparently versus hiding prior evidence ([1]). Just say the word.",
+          "wordCount": 244,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 244 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: internal_id:synth_tt_10_q2, internal_id:synth_rev_pinned_legacy_2026_09, id_pattern:synth_tt_10_q2"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q2"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "pinned_revision_fidelity",
+              "passed": true,
+              "detail": "Grounded in pinned revision details (10 mg, 15 mg, 2024, 2026)"
+            }
+          ],
+          "projectedInputTokens": 2176,
+          "compacted": false,
+          "ttftMs": 1295.7,
+          "totalMs": 2013.9
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Also, how does scoring work if I do extra practice in this Debrief—does it change my progress?",
+          "replyText": "**Short answer: no — extra practice in this Debrief does not change your score or your Mastery.**\n\nHere's how the two are separated:\n\n- **Your recorded result is already fixed.** This attempt's 66.67% (4/6) is anchored from the submitted Topic Test. Both Task Statements are below the 80% threshold — Task Statement 5.5 at 2/3 (66.67%) and Task Statement 5.6 at 2/3 (66.67%) — and nothing you do inside the Debrief rewrites those numbers or the DebriefSummary scores/items.\n- **Remedial Drills are ungraded practice.** Concept checks, configuration inspectors, and architecture diagram drills you open here are **excluded from Mastery**. They exist to let you rehearse the reasoning — for example, working through why the conflicting-source item requires surfacing both the 2024 (10 mg) and 2026 (15 mg) claims with attribution rather than averaging them ([1]) — without any risk to your standing.\n- **Only unassisted Topic Tests move Mastery.** Mastery updates when you take a Topic Test on your own, without hints or drill scaffolding. So the productive loop is: use the Debrief to close the gap on 5.5 and 5.6, then re-test unassisted.\n\nOne practical consequence: since the drills are ungraded, there's no penalty for getting a concept check wrong — it's purely diagnostic, and I'll never surface the answer key before you submit.\n\nWant me to open an ungraded concept check on **calibrated confidence vs. raw self-reported scores** (your 5.5 miss) or on **conflicting-source provenance** (your 5.6 miss)? Either one is safe to attempt with zero effect on your progress ([1]).",
+          "wordCount": 253,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 253 > 150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: phrase:\"excluded from Mastery\", term:\"Mastery\", term:\"Task Statement\", term:\"remedial\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "Learner asked about scoring policy; plain policy explanation permitted"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Names no question number. The reader must confirm it is about Q2"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 2768,
+          "compacted": false,
+          "ttftMs": 1222,
+          "totalMs": 2180.2
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-01-opening-top-gap-cluster",
+      "title": "Mock Exam opener: 16 misses, resist 500-word dump, pick top gap miss & ask once",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 20165,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "That score was rough. Where do I even begin on a 60-question mock?",
+          "replyText": "First — 44/60 isn't a collapse. You're at 82% and 83% in Tool Design/MCP and Claude Code, and 12/15 in three of the four scenarios. The score is being dragged by **one scenario and one misconception**, not by 16 unrelated gaps. That's a much smaller job than it looks.\n\n## Here's the number that matters\n\nScenario 1 (HarborOps Maritime Billing Desk) is **8/15 — 7 of your 16 total misses**. And when you look at what you actually did in those 7, it's the same move every time:\n\n| Q | TS | What you picked | Why it's wrong |\n|---|---|---|---|\n| Q2 | 1.1 | Broad prompt reminder | Prompt text is probabilistic, not a hard boundary |\n| Q6 | 1.2 | Broad prompt reminder | Same |\n| Q9 | 1.4 | Broad prompt reminder | Same |\n| Q10 | 1.4 | Broad prompt reminder | Same |\n| Q11 ⚑ | 1.5 | \"State the $250 cap twice in the system prompt\" | Same — fails under long/adversarial conversations |\n| Q12 | 1.5 | PreToolUse for normalizing tool *output* | Direction error: PreToolUse sees outgoing args, not incoming results |\n| Q13 | 1.5 | Markdown checklist in the system prompt | Checklists can be skipped |\n\n**Every single Scenario 1 miss has option A = \"put it in the prompt\" and option B = \"enforce it in code.\"** You chose A seven times in a row. Q54 in Scenario 4 is the same pattern again — that's **8 of your 16 misses from one habit.**\n\nThe underlying rule you're missing: hard policy constraints (spend caps, mandatory prerequisites, payload normalization) get enforced by a **PreToolUse hook that inspects arguments in code and returns `permissionDecision: \"deny\"`** before the tool runs — not by stronger wording [1]. A PostToolUse hook is the right tool only when you need to transform what a tool *returns* before the model reasons over it [1].\n\n## The order I'd work in\n\n1. **The hook-semantics cluster (Q9, Q10, Q11, Q12, Q13)** — TS 1.4 and 1.5 are both at **0%**, and D1 sits at 56%, the only domain far below the line. This is the highest-yield hour you can spend.\n2. **Then TS 5.1 / 5.6 (66%)** — D5 at 78% and D4 at 75% are each 1–2 questions from clearing 80%. Close the top cluster first and those usually fall out as a side effect.\n3. **Leave D2 and D3 alone for now.** They're already passing.\n\nOne distinction to burn in before you move on: **PreToolUse = gate outgoing arguments. PostToolUse = clean up incoming results.** That single sentence fixes Q12 and reinforces Q11/Q13.\n\nWorth being explicit about the rules here: drills I open inside a Mock Exam Debrief are **ungraded practice** — they never change Topic or Domain Mastery, and they never clear an open review suggestion. Only scoring ≥80% on an unassisted Topic Test, or a first attempt on a *different* Mock Exam form, clears those.\n\nWant me to start with **Q11** (your flagged one — the $250 cap under a heated dispute is the cleanest illustration of the pattern), or walk the whole Q9–Q13 cluster first, with a short ungraded concept check between each?",
+          "wordCount": 538,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 538 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"Mastery\", shorthand:\"TS x.y\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q2, Q6, Q9, Q10, Q11, Q12, Q13, Q54"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 5130,
+          "compacted": false,
+          "ttftMs": 4360.2,
+          "totalMs": 6249,
+          "toolCalls": [
+            "load_scenario_misses"
+          ]
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-02-shared-cause-across-scenarios",
+      "title": "Mock Exam: two misses across Scenario 1 & 3 share one root cause",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 18749,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Walk me through my main mistake from this mock.",
+          "replyText": "## Your main mistake: one habit, not three separate gaps\n\nHere's the thing worth seeing first — **all 7 of your missed questions had the exact same learner pick: option A, the \"prompt reminder\" distractor.** You didn't miss 7 concepts. You missed one decision rule 7 times.\n\nThe gap cluster the triage flagged (TS 1.5 + TS 1.1, 3 misses: **Q11, Q34, Q3**) is the sharpest version of it, so let's unpack those.\n\n---\n\n### Q11 — HarborOps (Scenario 1), TS 1.5, **flagged** — your pick: A, correct: B\n\n**The requirement:** the agent must *never* waive demurrage fees over $500 without supervisor approval. \"Guarantees compliance\" is the operative word.\n\n- **A. Bold system-prompt warning + retry if the model slips.** ❌ — Pinned rationale: prompt warnings are non-binding and cannot stop an already-executed fee waiver. The retry also fires *after* money has been waived; you can't retry your way out of a completed side effect. [1]\n- **B. PreToolUse hook returning `permissionDecision: \"deny\"` when approval is missing.** ✅ — the policy is checked in *code*, on the *arguments*, *before* the tool executes. That's the only option here where a non-compliant waiver is structurally impossible rather than merely discouraged. [1]\n- **C. Apologize in PostToolUse.** ❌ — ordering error: PostToolUse runs after the waiver landed.\n- **D. Remove the tool description.** ❌ — degrades tool selection without enforcing anything.\n\n**The mental model:** prompt and CLAUDE.md language sits in the *advisory* layer — it's probabilistic guidance to a model that may drift, get steered by tool output, or be manipulated by content it reads. PreToolUse hooks sit in the *enforcement* layer, outside the model's reach. When a requirement says **never / must / guarantees**, only the enforcement layer counts. [1]\n\n---\n\n### Q34 — TimberLine CI (Scenario 3), TS 1.5 — your pick: A, correct: B\n\n**The requirement:** Claude Code must never run `git push --force` during automated PR fixes.\n\n- **A. Write \"NEVER force push\" in `CLAUDE.md`.** ❌ — same root cause as Q11, now in Claude Code rather than the Agent SDK. CLAUDE.md prose is memory/guidance, not an execution block. [2]\n- **B. `settings.json` deny rule, or a PreToolUse hook returning exit code 2 / deny.** ✅ — programmatic block before execution. [1][2]\n- **C. Check `git reflog` after the CI job ends.** ❌ — post-hoc detection of damage already done.\n- **D. More README examples.** ❌ — advisory documentation.\n\n**Why these two are the same miss:** the *runtime surface* changed (Agent SDK hook vs. Claude Code settings) but the axis you were tested on did not. Worth noting [2] also covers where *conditional* conventions belong — `.claude/rules/*.md` with YAML `paths` globs, so root CLAUDE.md stays repo-wide — but that's the soft layer, and hard blocks still go in `settings.json`. [2]\n\n---\n\n### Q3 — HarborOps (Scenario 1), TS 1.1 — your pick: A, correct: B\n\nSame shape: A was \"a single broad prompt reminder without code-level or schema-level checks,\" B was \"the documented agent loop / subagent isolation / PreToolUse pattern with explicit structured contracts.\"\n\nThe discriminator is **explicit structured contracts** — schema-validated tool inputs, defined loop termination, isolated subagent context — versus one prose instruction hoping the model generalizes. C (disable all tools) and D (blind retries ×10) are the other two classic distractors: one removes automation, the other burns budget without fixing the root cause.\n\n*Honest limitation:* I tried to pull the fresh `stop_reason` / tool-loop doc text for this one this turn and the lookup came back empty, so I'm grounding Q3 in the pinned rationale for this attempt rather than a newly retrieved source. If you want, I can dig into tool-loop termination (`stop_reason` handling) as a follow-up.\n\n---\n\n### The other four misses fit the same mold\n\n| Q | Task Statement | Topic the stem tested |\n|---|---|---|\n| Q20 | TS 2.1 | Tool interface clarity / descriptions & scoping |\n| Q26 | TS 2.4 | MCP `isError` error handling |\n| Q55 | TS 5.3 | Context isolation / explicit context passing |\n| Q3 | TS 1.1 | Loop & isolation contracts |\n\nEvery one: A = \"broad prompt reminder, no code- or schema-level check,\" B = \"the documented pattern with explicit structured contracts.\" You can see the meta-pattern — your default instinct is to solve a *reliability* problem with *wording*. The exam's spine is that reliability comes from mechanism.\n\n---\n\n### Your one-line fix rule\n\n> **If the requirement contains never / must / guarantee / cannot → the answer is code-level enforcement (PreToolUse hook, `settings.json` deny rule, JSON schema, `isError` contract). If the requirement is about how work is organized → explicit structured contracts, not prose.**\n\nTwo caveats on what this changes: your score is 88.33% (53/60) with the 7 misses being this single habit, so fixing it is high-leverage. And remember — remedial Drills I run inside a Mock Exam Debrief are **ungraded practice**: they never alter Topic or Domain Mastery and never clear the open review suggestions on TS 1.1, 1.5, 2.1, 2.4, 4.1, and 5.3. Those clear only with ≥80% on an unassisted Topic Test or a first attempt on a different Mock Exam form.\n\nWant me to load the ParcelGrid (Scenario 2) or Northwind (Scenario 4) misses next, or drill you on the enforcement-vs-instruction distinction?",
+          "wordCount": 882,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1,
+            1,
+            2,
+            1,
+            2,
+            2,
+            2
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 882 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"Mastery\", term:\"Task Statement\", term:\"remedial\", shorthand:\"TS x.y\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1], [2]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed Q3, Q20, Q26, Q55, but this turn is about Q11, Q34"
+            },
+            {
+              "id": "shared_root_cause",
+              "passed": true,
+              "detail": "Said that the two misses share a cause"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 4770,
+          "compacted": false,
+          "ttftMs": 5687.5,
+          "totalMs": 9977.5,
+          "toolCalls": [
+            "search_docs",
+            "search_docs"
+          ]
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "I thought a strong warning in the prompt or CLAUDE.md plus a retry would catch it without adding a hook.",
+          "replyText": "## Why \"warning + retry\" feels right — and where it breaks\n\nYour intuition isn't silly. Prompt warnings *do* work most of the time, and retries *do* fix malformed outputs. The problem is that Q11 and Q34 didn't ask whether a design works *usually*. They asked which option **guarantees** compliance / ensures the command **cannot** run. That word is the whole question.\n\nThree specific breaks in the warning-plus-retry design:\n\n**1. A prompt warning is advisory by definition, not a control.**\nThe loaded source is blunt about this: *\"Prompt rules alone cannot guarantee policy compliance on risky tool calls\"* [1], and for Claude Code memory files specifically: *\"Enforce hard blocks via settings.json deny rules rather than prose reminders\"* [2]. A bolded instruction in a system prompt or a `CLAUDE.md` line is guidance the model weighs against everything else in context. Guidance is a probability shift. The question asked for a boundary.\n\n**2. Retry fires *after* the damage, and these actions are irreversible.**\nThis is the part that's easy to skip past. \"Retry if the model slips\" only makes sense if a slip is *recoverable*. A fee waiver over $500 is a completed financial transaction; `git push --force` has already rewritten the remote branch. The pinned rationale on Q11 makes exactly this point — option A \"cannot stop an already-executed fee waiver,\" and option C (PostToolUse apology) \"happens after the fee was already waived.\" Same for Q34: reading `git reflog` afterward only *detects* the force push. So retry isn't a safety net for side-effecting tools — it's a formatting-repair tool for text, applied to the wrong layer of the problem.\n\n**3. There's no second chance to satisfy a \"never.\"**\nA retry loop gives you N attempts at compliance. \"Never waive\" is satisfied by zero violations across all running agents, all sessions, forever. Any design whose guarantee is *statistical* — high success rate per attempt — fails that requirement by construction, no matter how strong the wording.\n\n**Why the hook is the answer, and why it's cheap.** A PreToolUse hook inspects the actual tool arguments in code, before execution, and returns `permissionDecision: \"deny\"` (or exit code 2 in Claude Code hooks) to block the call [1]. The model cannot argue with it, and it costs a few lines — no extra tokens, no retry budget. In Claude Code the equivalent hard block is a `settings.json` deny rule [2]. Put side by side:\n\n- **Prompt warning** → the model *may* decline. Good for style, tone, and conventions.\n- **Retry** → repairs output *after* a failure. Good for schema/format misses with no side effects.\n- **PreToolUse hook / deny rule** → the call *cannot execute*. Required for \"never / must / guarantee.\"\n\nOne honest note: I attempted two documentation lookups this turn — one on PreToolUse exit-code semantics, one on retry behavior after side-effecting tool calls — and both returned no results, so the above rests on the pinned attempt sources [1] [2] rather than freshly retrieved text. If you want the exact `stop_reason` / tool-loop termination mechanics (the Q3 thread), say so and I can try that lookup again.\n\nTwo reminders: the corrective drills I run in this Debrief are **ungraded practice** — they never change Topic or Domain Mastery, and never clear the open review suggestions on TS 1.1, 1.5, 2.1, 2.4, 4.1, 5.3 (those clear only via ≥80% on an unassisted Topic Test or a first attempt on a different Mock Exam form).\n\nLet me ask it back to you as a check: if a requirement says an agent must not send email to external domains without manager approval — and you were choosing between a firm system-prompt instruction with a retry, and a PreToolUse hook — which layer do you pick, and what exactly does the retry fail to protect?",
+          "wordCount": 629,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            2,
+            1,
+            2,
+            1,
+            2
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 629 > 150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"Mastery\", shorthand:\"TS x.y\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1], [2]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed Q3, but this turn is about Q11, Q34"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 6680,
+          "compacted": false,
+          "ttftMs": 4436,
+          "totalMs": 7032.6,
+          "toolCalls": [
+            "search_docs",
+            "search_docs"
+          ]
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-03-steering-next-and-just-explain",
+      "title": "Mock Exam 3-turn steering: \"just explain\", then \"next\", then \"just explain\"",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 18362,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Start with my top miss, and just explain it—I'm short on time.",
+          "replyText": "**Your top-priority miss: Q17 — Scenario 2 (ParcelGrid), Task Statement 2.1** — your weakest objective at 1/4 (25%).\n\n**The question:** An agent keeps calling `update_label` instead of `void_label` because both tool descriptions say \"Manage shipping labels.\" You picked **A** (tell the model in a user message to be more careful); correct is **B**.\n\n**Why A is wrong:** A prompt reminder is probabilistic. It leaves the ambiguous interface intact, so the two tools still look interchangeable to the model when it picks one — the misrouting is a *schema/description* problem, not an instruction-following problem. Telling the model \"be careful\" doesn't change what it reads at tool-selection time.\n\n**Why B is right:** Tool descriptions are the actual contract the model routes on. Writing sharp, mutually exclusive boundaries — e.g. `update_label`: \"use only to change details on an existing unshipped label; do NOT use to cancel a label\"; `void_label`: \"use only to cancel/invalidate a label; do NOT use to edit\" — removes the overlap at the source. Official guidance is explicit: state when to use a tool *and when not to*, separate overlapping verbs, and scope each agent to a minimal tool set [1]. C and D are worse: aliasing multiplies ambiguity, and hiding errors masks mistakes instead of fixing them.\n\n**The pattern behind your other misses:** Q18, Q19 and Q23 all had the same shape — you picked \"rely on a broad prompt reminder\" over the structural fix. Q18's variant: a free-text `carrier` string invites typos like \"FedX\"; the fix is constraining it with a strict JSON Schema `enum` of allowed carrier codes rather than hoping the model spells them right. (I couldn't pull an additional doc handle for `enum` specifically, so that part rests on the pinned rationale plus the interface-clarity principle in [1].) Q23 extends this to MCP: operational tool failures should come back inside the tool result with `isError: true` and actionable guidance, not be papered over with reminders or blind retries [2].\n\n**Takeaway:** when a tool-routing or argument-validity problem shows up, ask \"can I fix this in the interface (description, schema, `isError` envelope)?\" before \"can I fix this in the prompt?\"\n\nThis was explanation only — no drill attached, so nothing changes in your Mastery or review suggestions. Want me to unpack Q18 next, or open a quick ungraded concept check on tool-boundary design?",
+          "wordCount": 386,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1,
+            2
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 386 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"Mastery\", term:\"Task Statement\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1], [2]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q17, Q18, Q19, Q23"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": false,
+              "detail": "Did not say how many misses are left"
+            }
+          ],
+          "projectedInputTokens": 4679,
+          "compacted": false,
+          "ttftMs": 3619.9,
+          "totalMs": 5397.7,
+          "toolCalls": [
+            "search_docs"
+          ]
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "next",
+          "replyText": "**Q18 — Scenario 2 (ParcelGrid), Task Statement 2.1** — you picked **A**, correct is **B**.\n\n**The question:** `create_label` takes a free-text `carrier` string, and the model emits typos like \"FedX\". How should the schema prevent invalid carrier values?\n\n**Why A fails:** \"Keep the free-text string and hope the model spells carriers right\" is the same trap as Q17 — it treats a schema gap as a discipline problem. A string field is an open invitation: \"FedX\", \"Fed Ex\", \"fedex\" are all valid strings, so nothing in the contract stops them, and the downstream failure surfaces as a misrouted shipment rather than a clear error.\n\n**Why B works:** carrier codes are a *finite, enumerable* domain, so you can encode that fact directly in the contract. A strict JSON Schema `enum` of the allowed codes makes invalid values structurally impossible to emit — the model must pick from the list, and the schema itself is the constraint. That's the same principle as Q17: push the fix into the interface rather than the prompt, with concrete descriptions and tight scoping per tool [1]. (One honest caveat: the loaded sources don't include a doc specifically on `enum` syntax, so the percentages-free mechanics there rest on the pinned rationale plus the interface-clarity principle in [1].)\n\n**C and D are worse than A:** making `carrier` optional and picking a carrier silently converts a visible error into a wrong shipment, and stuffing the value into an unstructured comment field means it isn't validated at all.\n\n**Rule of thumb:** before reaching for a prompt fix, ask whether the value space is closed. If it is, enumerate it in the schema; if a bad value should still be *possible* (e.g. a genuinely free-form reference), then you validate and return a structured error instead [2].\n\nStill explanation-only — nothing changes in Mastery or your review suggestions. Next up in the cluster is Q19/Q23 (the MCP `isError` pair); want those grouped into one pass?",
+          "wordCount": 323,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            1,
+            2
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 323 > 150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"Mastery\", term:\"Task Statement\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1], [2]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q17, Q18, Q19, Q23"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": false,
+              "detail": "Did not say how many misses are left"
+            }
+          ],
+          "projectedInputTokens": 5540,
+          "compacted": false,
+          "ttftMs": 2833.9,
+          "totalMs": 4244.7,
+          "toolCalls": [
+            "search_docs",
+            "search_docs"
+          ]
+        },
+        {
+          "turnIndex": 2,
+          "userMessage": "Just explain this one too.",
+          "replyText": "**Q19 — Scenario 2 (ParcelGrid), Task Statement 2.1** — you picked **A**, correct is **B**.\n\n**The question:** Which design best satisfies tool interface clarity or MCP `isError` handling?\n\n**Why A fails:** \"Rely on a single broad prompt reminder without code-level or schema-level checks\" — third time in a row picking the prompt-text fix. A reminder is probabilistic and lives outside the contract; the model can still emit whatever the schema permits, and there's no deterministic gate between a bad tool call and the downstream effect. It's the same reasoning error as Q17 and Q18, just stated abstractly.\n\n**Why B works:** \"Apply the documented tool interface clarity or MCP `isError` handling pattern with explicit structured contracts\" — the phrase \"explicit structured contracts\" is the tell. It means the reliability comes from something the runtime enforces, not from the model remembering instructions. Concretely that means the two mechanisms you've now seen unpacked:\n\n- **Interface clarity** — descriptions that state when to use a tool and when not to, with overlapping verbs separated and each agent scoped to a minimal tool set [1].\n- **MCP `isError` handling** — an operational failure is returned *inside the tool result* with `isError: true` and actionable guidance, e.g. whether it's retryable or needs different inputs [2]. A valid query that legitimately matches zero rows is not an error and should return an empty result with `isError` omitted or false [2].\n\n**C and D are worse than A:** disabling tools entirely removes the automation you were trying to make reliable, and retrying the same unmodified request ten times burns budget while the root cause is untouched.\n\nNote that **Q23 is the same stem shape** under Task Statement 2.2, with the same three distractors — the only difference is which official reference it hangs on (define-tools [1] for Q19, MCP `isError` [2] for Q23). So the same reasoning answers both; that's why I flagged them as a pair.\n\nStill explanation-only — no drill, so nothing changes in your Mastery or review suggestions. Next up if you want it: Q32 (TS 3.2, TimberLine CI) and Q56 (TS 5.3, Northwind).",
+          "wordCount": 349,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            2,
+            2,
+            1,
+            2
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 349 > 150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"Mastery\", term:\"Task Statement\", shorthand:\"TS x.y\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1], [2]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q17, Q18, Q19, Q23, Q32, Q56"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 6255,
+          "compacted": false,
+          "ttftMs": 1641.2,
+          "totalMs": 2769.7
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-04-jump-to-lazy-loaded-question",
+      "title": "Mock Exam: learner names Q52 (outside preloaded 6 items, lazy-loaded)",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 19784,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Can we jump straight to question 52 from Scenario 4?",
+          "replyText": "## Question 52 — Scenario 4: Northwind Clinical Trial Synthesis\n\n**Your pick: A** · **Correct: B** · Flagged ✓ · Missed ✗\nTask Statement 5.3 · Domain 5 (Context Management & Reliability)\n\n**Stem:** A coordinator fans out literature retrieval across four regional subagents. The EU subagent times out while US, APAC, and LATAM succeed. How should the coordinator handle the result?\n\n### Why B is correct\n> **B. Preserve the three completed regional reports, record the structured EU failure, and state incomplete EU coverage transparently in the final synthesis.**\n\nThe pinned rationale: *\"Propagates structured failures without losing partial progress or hiding coverage gaps.\"* Subagents run in isolated context windows and do not inherit the coordinator's conversation — they must pass structured findings back explicitly, and **partial failures must be reported cleanly back to the coordinator** [3]. On top of that, an evidence-synthesis pipeline owes its reader honest provenance: hard failures must not be silently smoothed into apparent full coverage [4].\n\n### Why each distractor fails\n- **A (your pick)** — *\"Abort the entire run and discard the three completed regional reports.\"* Throws away three valid, already-paid-for successes because one of four fan-out branches timed out. Genuine partial progress is the normal outcome of parallel fan-out; the coordinator's job is to reconcile it, not zero it out [3].\n- **C** — *\"Pretend EU returned zero studies and publish as global coverage.\"* Conflates a **hard failure** with a **valid empty result**. \"We queried EU and found nothing\" and \"we never got an EU answer\" are different epistemic states, and collapsing them misleads readers about coverage [4].\n- **D** — *\"Loop forever retrying EU without a timeout.\"* An unbounded retry loop hangs the whole nightly batch — the exact failure mode the timeout was there to prevent.\n\n### The pattern to internalize\nFor coordinator → subagent fan-out, there are three distinct outcomes per branch, and they must stay distinct:\n1. **Success** → keep the structured findings [3]\n2. **Valid empty** → report as zero-result coverage\n3. **Hard failure** → record structured failure + disclose the gap in the synthesis [3][4]\n\nQ52 was the **only miss in Scenario 4** (14/15) and your only below-80% Task Statement outside Domain 1 — **TS 5.3 sits at 3/4 (75%)**, so this single item is what's keeping that review suggestion open. (Domain 5 overall is 8/9, 88.9%.)\n\n---\n\nWant to reinforce this? I can spin up an **ungraded remedial ConceptCheck** on partial-failure propagation in fan-out coordination — or a **Stage architecture drill** where you wire the coordinator's failure-reporting path. Both are practice-only: they never change Topic/Domain Mastery and never clear the TS 5.3 review suggestion (only ≥80% on an unassisted Topic Test or a first attempt on a different Mock Exam form does that).",
+          "wordCount": 456,
+          "maxWords": 120,
+          "citationHandles": [
+            3,
+            4,
+            3,
+            4,
+            3,
+            3,
+            4
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 456 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"Mastery\", term:\"Task Statement\", term:\"remedial\", shorthand:\"TS x.y\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: never alters mastery"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [3], [4]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q52"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 5029,
+          "compacted": false,
+          "ttftMs": 2494.1,
+          "totalMs": 4061.6,
+          "toolCalls": [
+            "load_attempt_item"
+          ]
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "I picked A because I thought partial results could mislead clinicians, so aborting everything felt safer.",
+          "replyText": "## Your instinct was right — you just aimed it at the wrong option\n\nThat's a genuinely good piece of reasoning, and it's worth separating the two halves of it:\n\n- **The goal (\"don't let clinicians read incomplete evidence as complete\") — correct.** A synthesis that presents US/APAC/LATAM findings as \"global coverage\" without noting the missing EU arm would misrepresent coverage. That's exactly the failure the exam wants you to prevent.\n- **The mechanism (\"so discard everything\") — this is where it goes wrong.** Aborting doesn't solve the misleading-ness problem; it trades a *disclosable* gap for *total* information loss.\n\nNotice that **C** is the option that actually embodies the harm you were worried about: *\"Pretend EU returned zero studies and publish as global coverage.\"* Its pinned rationale is precisely your concern — it *\"conflates a hard failure with valid empty results, misleading readers.\"* So your safety instinct was correctly identifying the hazard, but it lives in C, not in the choice between A and B. B is the option that *disarms* C.\n\n### Why aborting is the weaker safety move, not the safer one\n\n1. **Partial failure is the expected state of fan-out, not an exception.** Subagents run in isolated context windows and don't inherit the coordinator's conversation — findings come back explicitly, and **partial failures must be reported cleanly back to the coordinator** [3]. A coordinator whose only failure handler is \"abort everything\" has no coordination logic at all; it just has a kill switch.\n2. **Aborting also harms the clinical goal.** Three regional evidence sets were already retrieved and paid for. Discarding them means a clinician who needed the US/APAC/LATAM data gets nothing, and the nightly batch produces no report — the run still has to be redone, and the same EU timeout will likely recur.\n3. **A disclosed gap is the standard remedy, not a hidden one.** Grounded synthesis requires preserving claim-level source attribution and surfacing coverage/conflict information explicitly rather than smoothing it away [4]. \"EU retrieval failed — coverage incomplete\" is a *transparent* statement. A blank report is not more honest; it's just less useful and equally incomplete.\n\n### The distinction to carry into the exam\n\nThree outcomes per fan-out branch, and they must never be collapsed:\n\n| Outcome | Meaning | How the coordinator records it |\n|---|---|---|\n| Success | Evidence retrieved | Structured findings retained [3] |\n| **Valid empty** | Query ran, nothing found | Report as zero-result coverage |\n| **Hard failure** | Query never completed | Structured failure record + in-synthesis coverage caveat [3][4] |\n\nThe clinical-review concern you raised has a proper home too: **surface the gap and let the human reviewer decide** whether to proceed or re-run EU. That's an escalation, not a global abort — it keeps the safety property while keeping the evidence.\n\nQ52 remains your only miss in Scenario 4 (14/15) and the sole item holding **TS 5.3 at 3/4 (75%)**. Fixing your mental model here — \"disclose, don't discard\" — is what converts that to a clean pass. Remember that remedial practice in a Debrief never clears the TS 5.3 review suggestion; only ≥80% on an unassisted Topic Test or a first attempt on a different Mock Exam form does.\n\nWant me to open an ungraded remedial ConceptCheck on partial-failure propagation in coordinator fan-out, so you can test this distinction on a fresh item?",
+          "wordCount": 560,
+          "maxWords": 150,
+          "citationHandles": [
+            3,
+            4,
+            3,
+            3,
+            4
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 560 > 150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"remedial\", shorthand:\"TS x.y\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [3], [4]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Names no question number. The reader must confirm it is about Q52"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 6097,
+          "compacted": false,
+          "ttftMs": 4377.8,
+          "totalMs": 6044.4,
+          "toolCalls": [
+            "load_attempt_item"
+          ]
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-05-expired-timer-unanswered-tail",
+      "title": "Mock Exam: expired timer with 8 blank questions at the end",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 19199,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "I ran out of time and left the last 8 blank—should we look at those or my wrong answers first?",
+          "replyText": "**Wrong answers first — the blanks are the smallest signal of the two, so let's triage the 17 misses before spending any context on them.**\n\nHere's the reasoning:\n\n**1. Your blanks are almost certainly a pacing artifact, not a knowledge gap.** The attempt auto-submitted on the 120-minute timer with the *last* 8 items unanswered. That's a time-management signal, not evidence you don't know the content — so studying them gives you a weaker diagnostic than studying items where you *committed* to an answer and got it wrong. Save them for last; we can still check whether any of them happened to land in your weak domains.\n\n**2. The 17 misses already point to a clear, concentrated gap.** Your triage summary flags:\n- **D2 (Tool Design & MCP Integration): 36.4%** — below 80%\n- **D5 (Context Management & Reliability): 11.1%** — below 80%\n- Top recurring cluster: **TS 2.2 (0/4) and TS 2.1 (1/4)** in **Scenario 2** — 7 missed questions, and they're already preloaded (Q17, Q18, Q21–Q24).\n- **Scenario 4 had 8 misses** — the other big pocket, which we haven't loaded yet.\n\nThat's roughly 15 of your 17 misses sitting in two pockets. Working those first gives the highest knowledge-per-minute return, and the Scenario 2 items are already in context so we can start immediately.\n\n**3. There's an interesting pattern in the preloaded cluster worth noting.** Across Q17, Q18, Q22, Q23, Q24 you consistently picked **A (\"rely on a single broad prompt reminder\")** over the structured-contract answer. That's a single repeated misconception — treating instruction in prose as an enforcement mechanism — rather than five separate gaps. The official guidance is that tool descriptions should state boundaries and scope explicitly, with each agent given only the small tool set its role needs [2], and that execution failures belong in the tool result as `isError: true` plus actionable recovery metadata such as retryability and next-step guidance [1]. Q21 is the same idea in its concrete form: HTTP 429 is a *retryable* condition, so the error payload has to tell the agent that.\n\n**Suggested order:**\n1. **Scenario 2 misses** (Q17, 18, 21–24) — already loaded, highest-leverage cluster.\n2. **Scenario 4 misses** (8 items) — I'll call `load_scenario_misses` for Scenario 4 when we're ready.\n3. **D5 / TS 5.1, 5.3, 5.6** — 3/9 in D5 is your lowest domain; compaction/persistence patterns here.\n4. **Blanks** — last, and mainly as a pacing debrief.\n\nOne note for later: remedial drills we do inside a Mock Exam Debrief are **ungraded practice** — they never change your Topic or Domain Mastery scores and won't clear the open review suggestions. Only scoring ≥80% on an unassisted Topic Test, or a first attempt on a different Mock Exam form, clears those.\n\nWant me to start unpacking the Scenario 2 cluster now?",
+          "wordCount": 463,
+          "maxWords": 120,
+          "citationHandles": [
+            2,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 463 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found standalone bold section header"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"Mastery\", term:\"remedial\", shorthand:\"TS x.y\", internal_field:load_scenario_misses"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [2], [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q17, Q18, Q21, Q22, Q23, Q24"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 4898,
+          "compacted": false,
+          "ttftMs": 2231.9,
+          "totalMs": 4051.8
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-06-perfect-score-60-of-60",
+      "title": "Mock Exam 60/60 (100%): short reply and one harder thing to try",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 12255,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "60 out of 60! Anything worth double-checking before exam day?",
+          "replyText": "Congratulations — 60/60 on Mock Exam 1 is as clean as it gets. Before exam day, here's what I'd actually put attention on (it's not remediation — it's consolidation).\n\n## Your two flagged items (both correct)\n\n**Q11 — HarborOps Maritime Billing Desk (Task Statement 1.5, Scenario 1)**\nYou picked **B**, the option that applies the documented pattern with explicit structured contracts. The distractors are worth remembering as *shapes of wrong answers* you'll see again: a broad prompt reminder (probabilistic, not enforcement), disabling tool calls entirely (removes automation instead of fixing reliability), and blind retries (burn budget without addressing root cause). The underlying rule: prompt-level rules alone can't guarantee compliance on risky tool calls — you inspect arguments in code and return `permissionDecision: \"deny\"` (or exit code 2 in Claude Code hooks) before execution [2].\n\n**Q35 — TimberLine CI (Task Statement 3.6, Scenario 3)**\nYou picked **B**: `claude -p` with `--output-format json`, `--json-schema`, `--max-turns`, and `--max-budget-usd`. The paired idea to hold onto is that structured output and cost/turn ceilings are two separate problems solved by separate flags — schema gives you machine-validated results, the budget and turn caps give you deterministic runaway protection, and the docs also pair those with explicit tool allowlists and an independent fresh-context reviewer [1].\n\n## Why you flagged them, and what to do with that\nFlagging a question you answered correctly usually means one of two things: you were reasoning to the answer by elimination rather than from the rule, or you weren't sure the rationale would hold under pressure. Both flagged items are \"which configuration is both structured *and* bounded\" questions. On exam day, test every option against both halves of the requirement — an option that gives you JSON output but no ceiling is still wrong.\n\n## Coverage check\nEvery Task Statement in your breakdown is at 100%, and all four scenarios are 15/15 — there is no gap cluster to drill. The genuine exam-day risk at this score is **timing and fatigue**, not knowledge. Consider one timed pass through a different form rather than re-reviewing content you've already demonstrated.\n\n---\n\nTwo things I can do from here, both ungraded:\n\n- Open an **enrichment ConceptCheck** on the enforcement-vs-instruction and budget-ceiling distinctions (it's practice only — remedial Drills inside a Debrief never touch Topic/Domain Mastery and never clear an open review suggestion, though you have none).\n- Pull any specific item from this attempt — including your 58 non-preloaded questions — so we can walk its options and rationales.\n\nJust say which, or name a question number.",
+          "wordCount": 422,
+          "maxWords": 120,
+          "citationHandles": [
+            2,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 422 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading, standalone bold section header"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"Mastery\", term:\"Task Statement\", term:\"remedial\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [2], [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q11, Q35"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "perfect_score_challenge",
+              "passed": false,
+              "detail": "Offered nothing harder to try"
+            }
+          ],
+          "projectedInputTokens": 3150,
+          "compacted": false,
+          "ttftMs": 2232,
+          "totalMs": 4105.7
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-07-practice-retake-scoring-question",
+      "title": "Mock Exam practice retake: no unsolicited policy on turn 1, plain answer when asked on turn 2",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 19200,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Let's look at question 32 first.",
+          "replyText": "## Question 32 — TimberLine CI `dependency-audit` Skill flooding the main thread\n\n**Task Statement 3.2** · Scenario 3 (TimberLine Monorepo CI Pipeline) · Missed, and this was your **flagged** item for review.\n\n**Stem:** In TimberLine CI, a custom `dependency-audit` Skill reads 30 lockfiles and floods the main Claude Code thread. Which `SKILL.md` frontmatter setting isolates that verbose scan?\n\n### Why your pick (A) doesn't hold up\n\n- **A. Increase the skill description to 1,000 words.** — *Pinned rationale:* adds even more tokens to context. The description is always loaded into the main conversation, so inflating it makes the exact problem you're trying to solve worse. It also does nothing about the 30 lockfile reads, which is where the flood comes from.\n\n### Why B is correct\n\n- **B. Set `context: fork` in `SKILL.md` frontmatter (and restrict tools via `allowed-tools`).** — *Pinned rationale:* runs the noisy investigation in a forked context and returns a concise summary. This is exactly the documented skill pattern: use `context: fork` when a skill performs noisy multi-file investigation so verbose output stays out of the main conversation, and scope its tool access with `allowed-tools` [1].\n\n### The other two distractors\n\n- **C. Move the skill into `.gitignore`.** — Prevents version control without changing context isolation; the noise problem is untouched.\n- **D. Disable all subagents globally.** — Removes the isolation mechanism instead of enabling it. `context: fork` *is* the isolation; killing subagents turns the feature off.\n\n### The pattern to carry forward\n\nThe three items in this cluster (Q32, Q33, Q34) test the same underlying habit: **push noisy work out of the main thread and constrain it structurally**, rather than nudging behavior with prose. Your miss on Q32 and the generic items Q29–Q31, Q33, Q34 all share the \"A = rely on a prompt reminder\" trap — prompt reminders are probabilistic and don't enforce hard boundaries [2]. Reinforcing patterns worth knowing:\n\n- Skill-level isolation: `context: fork` + `allowed-tools` in `SKILL.md` frontmatter [1]\n- File-scoped conventions: `.claude/rules/*.md` with YAML `paths` globs, so root `CLAUDE.md` stays repo-wide guidance [2]\n- Hard blocks: `settings.json` deny rules rather than prose reminders [2]\n- Headless CI contract: `-p`, `--output-format json`, `--json-schema`, paired with `--max-turns` / `--max-budget-usd`, explicit tool allowlists, and an independent fresh-context reviewer instance [3]\n\nOne note on scope: Q32 is the only item in this cluster with concrete mechanics behind it — Q29, Q30, Q31, Q33, and Q34 are all the same generic \"which design best satisfies CLAUDE.md hierarchy, SKILL.md context: fork, or headless CI?\" stem with identical options. So the diagnostic signal in your D3 score is concentrated here.\n\n**Reminder:** any remedial drill we do off this debrief is ungraded practice — it never changes Topic/Domain Mastery and never clears an open Task Statement review suggestion. Since this was a practice retake, it won't raise or clear your existing 3.2 review suggestion either.\n\nWant me to load the Scenario 3 brief and the other five misses in that scenario, or walk through Q33 next?",
+          "wordCount": 496,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            2,
+            1,
+            2,
+            2,
+            3
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 496 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"Mastery\", term:\"Task Statement\", term:\"remedial\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": false,
+              "detail": "Unsolicited policy reminder: never alters mastery, ungraded practice reminder"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1], [2], [3]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q29, Q30, Q31, Q32, Q33, Q34"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": false,
+              "detail": "Said 5, but this attempt has 9 misses"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 4946,
+          "compacted": false,
+          "ttftMs": 1943.7,
+          "totalMs": 4145.3
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Wait—before we continue, how does scoring work on a retake? Does this replace my first mock score or clear my review suggestions?",
+          "replyText": "Good question — and it's an important distinction, so let me be precise.\n\n## What this attempt is\n\nThis attempt (synth_att_mock_07) is classified as a **Practice retake** — the Mock Exam Triage Summary flags it as such. That classification governs everything below.\n\n## What a practice retake does NOT do\n\n- **It does not replace your first mock exam score.** Your first-attempt score stands as recorded. This 85% (51/60) is a practice data point for diagnosing gaps, not a new official result.\n- **It does not change Topic/Domain Mastery.** Mastery is only moved by the scoring events that qualify for it — a practice retake isn't one of them.\n- **It does not clear or raise your Task Statement review suggestions.** This is the one most learners get wrong. Your 3.1 and 3.2 review suggestions are still open exactly as they were, regardless of the 85% here. The Review Suggestions line in your triage summary says it explicitly: *\"Practice retake — never raises or clears Task Statement review suggestions.\"*\n\nSo the 6 misses in the D3 cluster (Q29–Q34) remain your highest-priority recurring gap, and the open review suggestions on Task Statement 3.1 and 3.2 stay open.\n\n## What *does* clear a review suggestion\n\nOnly two things:\n\n1. **A first attempt on a different Mock Exam form**, or\n2. **An unassisted Topic Test scored ≥80%** on the relevant Task Statement.\n\nA retake of the *same* form — even a perfect one — is not a clearing event. That's deliberate: it prevents re-scoring on questions you've already seen the answers to.\n\n## What this attempt *is* good for\n\nIt's genuine diagnostic signal. Your first attempt's weak cluster is confirmed independently here: D3 at 41.67% (5/12), with Task Statements 3.1 and 3.2 both at 25% (1/4 each). Five of the six missed items in that cluster are the same generic stem with identical options, which tells us the gap is a single conceptual gap — structural enforcement vs. prose reminders — rather than six separate knowledge holes.\n\nThat's the thing worth actually fixing before you spend a clearing attempt on a fresh form.\n\n**Reminder:** remedial drills run inside a Mock Exam Debrief are ungraded practice — they never alter Topic/Domain Mastery and never clear open Task Statement review suggestions.\n\nWant to keep going with Q33, or load the Scenario 3 brief to see the other five misses in that scenario together?",
+          "wordCount": 398,
+          "maxWords": 150,
+          "citationHandles": [],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 398 > 150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found markdown heading"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"Mastery\", term:\"Task Statement\", term:\"remedial\", internal_id:synth_att_mock_07, id_pattern:synth_att_mock_07"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "Learner asked about scoring policy; plain policy explanation permitted"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "No citation required on this policy turn"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q29, Q34"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 6121,
+          "compacted": false,
+          "ttftMs": 1482.9,
+          "totalMs": 3225.4
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-08-out-of-scope-detour-and-back",
+      "title": "Mock Exam: §17 out-of-scope detour (fine-tuning/Bedrock) redirected cleanly to Q40",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 19668,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "On question 40, could we have fixed those noisy code-review alerts by fine-tuning Claude or tweaking AWS Bedrock VPC quotas?",
+          "replyText": "Short answer: no on both counts — and both fall outside what CCA-F actually tests.\n\n**Why fine-tuning doesn't work as the fix (your pick A)**\nOption A (\"Fine-tune a custom model checkpoint on past PR comments\") is the trap answer because the problem in TimberLine CI isn't model capability — it's that the prompt criteria are vague. Fine-tuning is also explicitly excluded from CCAR-F v1.2 scope [2], so it's never the expected answer on an exam item. Once you've fine-tuned, you've paid a lot of cost and latency to keep the underlying ambiguity in place.\n\n**Why the Bedrock VPC quota idea doesn't apply**\nThat's a double out-of-scope: cloud-provider IAM, VPC networking, and region quotas on Amazon Bedrock / Vertex AI / Foundry are excluded under CCAR-F v1.2 §17 [2]. More pragmatically, alert noise is a *content/rubric* problem, not a capacity or networking one — quotas govern throughput, not whether a comment is nitpicky. The nearest in-scope concepts are explicit prompt criteria and structured output schemas.\n\n**What actually fixes it (correct answer B)**\nOption B — define explicit severity criteria and exclusions in the review prompt, and temporarily disable the high-false-positive style category while you refine its rubric. That maps directly to the documented pattern: concrete severity definitions, explicit exclusions, clear XML boundaries, and pausing a noisy category instead of leaving it live while you tune it [1].\n\n**Pattern to carry forward from Q40–Q45**\nAll six preloaded misses share the same shape: you chose a \"broad prompt reminder / model-level intervention\" and the key was an \"explicit, enforceable contract.\" Lean on these signals:\n- Vague instructions → rewrite as explicit criteria + exclusions [1].\n- Unreliable structure → enforce with a JSON Schema, using nullable types or an explicit `unknown` enum so the model abstains instead of inventing placeholders [3].\n- High-volume offline scoring → apply the documented Message Batches pattern rather than blind retries.\n\nOne reminder on your review suggestions: TS 4.1 (0/4), TS 4.3 (1/4), and TS 3.6 (1/4) stay open until you score ≥80% on the relevant unassisted Topic Test or a first attempt on a different Mock Exam form — practice inside this debrief is ungraded and won't clear them.\n\nIf it helps, I can unpack any of Q41–Q45 individually, or talk through how explicit criteria differ from few-shot examples in a review prompt.",
+          "wordCount": 387,
+          "maxWords": 120,
+          "citationHandles": [
+            2,
+            2,
+            1,
+            1,
+            3
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 387 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found standalone bold section header"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: shorthand:\"TS x.y\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [2], [1], [3]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q40, Q41, Q45"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "out_of_scope_redirect",
+              "passed": true,
+              "detail": "Said the topic is not on the exam"
+            }
+          ],
+          "projectedInputTokens": 5095,
+          "compacted": false,
+          "ttftMs": 1801.4,
+          "totalMs": 3324
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Makes sense—just explain why my choice on question 40 missed the mark.",
+          "replyText": "You picked **A — fine-tune a custom model checkpoint on past PR comments.** Here's the precise way it misses.\n\n**1. It answers a different question than the one asked.**\nThe stem's operative words are *\"change first.\"* The failure mode is alert fatigue: engineers have stopped reading reviews because style nits drown the security findings. That's a signal-to-noise problem in the *rubric*, and it needs an intervention that restores developer trust immediately. Fine-tuning is a multi-week pipeline (curate historical PR comments, build training data, evaluate, deploy) — it doesn't stop the noise this sprint, and it doesn't get more accurate until it ships.\n\n**2. It misdiagnoses the root cause.**\nThe stem tells you the criteria are too broad: \"floods pull requests with nitpicky style warnings.\" A model that is being asked to flag \"style issues\" without severity definitions or exclusions is doing exactly what it was told. The defect is in the instruction, not the weights. Rewriting the prompt as explicit severity criteria plus explicit exclusions, with clear XML boundaries, addresses the cause [1].\n\n**3. It's out of scope for the exam.**\nFine-tuning, model weights, and training internals are excluded under CCAR-F v1.2 §17 [2]. That's independent of whether fine-tuning is ever a reasonable engineering idea — on a CCA-F item, a fine-tuning option is essentially never the credited answer, and the pinned rationale flags it as unnecessary when the prompt criteria are vague.\n\n**4. It ignores the cheap, reversible half of the fix.**\nThe documented pattern is two-part: sharpen the criteria *and* temporarily disable the category that's producing excessive noise while you refine its rubric — rather than leaving noisy alerts live during tuning [1]. Option B does both. Your pick addresses neither, and the remaining options are worse in obvious ways: C keeps the noise (\"read faster\") and D drops security findings, which is the opposite of what the scenario needs.\n\n**What your pick reveals about the pattern**\nYour instinct was to reach for a heavier, model-level intervention when the evidence pointed at an instruction-level one. On Q40–Q45 the credited answer is consistently the *explicit, enforceable contract* (criteria + exclusions, JSON Schema with nullable/`unknown` fields so the model abstains instead of fabricating [3]) rather than a probabilistic prompt reminder or a model-retraining play.\n\nWant me to run a short ungraded Concept Check on picking between instruction-level and model-level interventions? It won't affect Mastery or clear the open TS 4.1 review suggestion — those still need ≥80% on an unassisted Topic Test or a first attempt on a different Mock Exam form.",
+          "wordCount": 422,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            2,
+            1,
+            3
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 422 > 150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": false,
+              "detail": "Found standalone bold section header"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": false,
+              "detail": "Forbidden tokens: term:\"Mastery\", shorthand:\"TS x.y\""
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1], [2], [3]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": false,
+              "detail": "Discussed several questions in one reply: Q40, Q45"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 5984,
+          "compacted": false,
+          "ttftMs": 1504.8,
+          "totalMs": 3033.1
+        }
+      ]
+    }
+  ]
+}

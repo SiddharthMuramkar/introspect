@@ -45,8 +45,70 @@ describe('tokenizeInline & getSafeHttpUrl', () => {
 
     // Globs, arithmetic, and wildcards stay untouched text
     const globText =
-      'Keep **/* and db/migrations/**/*.sql and services/*/routes/*.ts and 2 * 3 * 4 and Bash(*) untouched.';
+      'Keep **/* and db/migrations/**/*.sql and services/*/routes/*.ts and 2 * 3 * 4 and Bash(*) and "*" or "*" and "*", "*" untouched.';
     expect(tokenizeInline(globText)).toEqual([{ kind: 'text', value: globText }]);
+  });
+
+  it('parses italic quoted spans, nested italic inside bold, and bold-italic without stray asterisks', () => {
+    // Italic wrapping a double-quoted phrase (with and without inner code spans)
+    expect(
+      tokenizeInline('Pick A — *"Stop as soon as text appears."* and *"Check `stop_reason` first."*', {
+        quoteMode: 'prose',
+      })
+    ).toEqual([
+      { kind: 'text', value: 'Pick A — ' },
+      {
+        kind: 'italic',
+        children: [
+          {
+            kind: 'quote',
+            children: [{ kind: 'text', value: 'Stop as soon as text appears.' }],
+          },
+        ],
+      },
+      { kind: 'text', value: ' and ' },
+      {
+        kind: 'italic',
+        children: [
+          {
+            kind: 'quote',
+            children: [
+              { kind: 'text', value: 'Check ' },
+              { kind: 'code', value: 'stop_reason' },
+              { kind: 'text', value: ' first.' },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    // Bold containing nested *italic* and ***bold italic***
+    expect(
+      tokenizeInline('**Retry fires *after* damage.** And ***never*** skip **checks *here***.')
+    ).toEqual([
+      {
+        kind: 'bold',
+        children: [
+          { kind: 'text', value: 'Retry fires ' },
+          { kind: 'italic', children: [{ kind: 'text', value: 'after' }] },
+          { kind: 'text', value: ' damage.' },
+        ],
+      },
+      { kind: 'text', value: ' And ' },
+      {
+        kind: 'bold',
+        children: [{ kind: 'italic', children: [{ kind: 'text', value: 'never' }] }],
+      },
+      { kind: 'text', value: ' skip ' },
+      {
+        kind: 'bold',
+        children: [
+          { kind: 'text', value: 'checks ' },
+          { kind: 'italic', children: [{ kind: 'text', value: 'here' }] },
+        ],
+      },
+      { kind: 'text', value: '.' },
+    ]);
   });
 
   it('handles inline quotes across quoteMode options and preserves nested inline code inside quotes', () => {
@@ -242,6 +304,8 @@ describe('tokenizeInline & getSafeHttpUrl', () => {
         input: '[a](https://example.com/'.repeat(500),
       },
       { name: '1000 repeated bold markers', input: '**'.repeat(1000) },
+      { name: '500 unclosed bold with nested star', input: '**a *b **c '.repeat(500) },
+      { name: '1000 repeated italic quoted prefixes', input: '*"a '.repeat(1000) },
       { name: '2000 repeated asterisks', input: '*'.repeat(2000) },
       { name: '2000 unbalanced double quotes', input: '"'.repeat(2000) },
       { name: '2000 unbalanced backticks', input: '`'.repeat(2000) },
@@ -348,5 +412,11 @@ describe('PlainMarkdown link security and allowLinks guardrail', () => {
     expect(html).toContain('[1](see trace)');
     expect(html).toContain('<code');
     expect(html).toContain('PreToolUse</code>');
+
+    const hrHtml = renderToStaticMarkup(
+      React.createElement(PlainMarkdown, { text: 'First.\n\n---\n\nSecond.' })
+    );
+    expect(hrHtml).toContain('<hr');
+    expect(hrHtml).not.toContain('<p>---</p>');
   });
 });

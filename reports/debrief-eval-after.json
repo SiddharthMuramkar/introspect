@@ -1,0 +1,2520 @@
+{
+  "schemaVersion": 1,
+  "issueRef": "issue-111",
+  "run": {
+    "evalName": "debrief",
+    "label": "after",
+    "mode": "live",
+    "modelId": "deepseek-ai/DeepSeek-V4.1-Flash",
+    "reasoningEffort": "low",
+    "sources": "fixtures",
+    "caseSetSha256": "7046e84b4164e2de2b2b887e907a82047d56781e4aa446955cf90111a1958257",
+    "promptSha256": "a175e5b38a01d887351f4bfa42114efefe1f170db498cfa3f7fde3c49c2c230e",
+    "status": "complete",
+    "startedAt": "2026-12-27T01:15:42.983Z",
+    "updatedAt": "2026-12-27T01:21:57.064Z"
+  },
+  "mode": "live",
+  "label": "after",
+  "evaluatedAt": "2026-12-27T01:21:57.064Z",
+  "modelId": "deepseek-ai/DeepSeek-V4.1-Flash",
+  "reasoningEffort": "low",
+  "metrics": {
+    "totalConversations": 18,
+    "topicTestConversations": 10,
+    "mockExamConversations": 8,
+    "totalTurns": 32,
+    "passedTurns": 31,
+    "turnPassRate": 0.969,
+    "passedConversations": 17,
+    "conversationPassRate": 0.944,
+    "medianWords": 95,
+    "p95Words": 145,
+    "maxWords": 170,
+    "openingMaxWords": 126,
+    "followupMaxWords": 170,
+    "failedConversations": 0,
+    "medianTtftMs": 1606.1999999999998,
+    "p95TtftMs": 2354,
+    "checkPassRates": {
+      "word_limit": {
+        "passed": 31,
+        "total": 32,
+        "rate": 0.969
+      },
+      "no_headings": {
+        "passed": 32,
+        "total": 32,
+        "rate": 1
+      },
+      "no_checklists": {
+        "passed": 32,
+        "total": 32,
+        "rate": 1
+      },
+      "no_forbidden_terms": {
+        "passed": 32,
+        "total": 32,
+        "rate": 1
+      },
+      "no_unsolicited_policy": {
+        "passed": 32,
+        "total": 32,
+        "rate": 1
+      },
+      "no_raw_urls": {
+        "passed": 32,
+        "total": 32,
+        "rate": 1
+      },
+      "verified_citations": {
+        "passed": 32,
+        "total": 32,
+        "rate": 1
+      },
+      "single_question_focus": {
+        "passed": 32,
+        "total": 32,
+        "rate": 1
+      },
+      "shared_root_cause": {
+        "passed": 2,
+        "total": 2,
+        "rate": 1
+      },
+      "no_ask_twice_or_bypassed_ask": {
+        "passed": 32,
+        "total": 32,
+        "rate": 1
+      },
+      "pinned_revision_fidelity": {
+        "passed": 1,
+        "total": 1,
+        "rate": 1
+      },
+      "remaining_count": {
+        "passed": 16,
+        "total": 16,
+        "rate": 1
+      },
+      "asks_once_first": {
+        "passed": 10,
+        "total": 11,
+        "rate": 0.909
+      },
+      "perfect_score_challenge": {
+        "passed": 3,
+        "total": 3,
+        "rate": 1
+      },
+      "out_of_scope_redirect": {
+        "passed": 1,
+        "total": 1,
+        "rate": 1
+      }
+    }
+  },
+  "conversations": [
+    {
+      "conversationId": "tt-01-d1-opener-triage-and-ask",
+      "title": "Topic Test opener: 3 misses, start with highest-impact miss, ask once",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 15744,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "I just finished the test and missed half of them. Where should we start?",
+          "replyText": "You missed 3 questions—let's start with question 1, the one you flagged (2 left after this). You picked A: repeating the \"NEVER transfer over $500 without approval\" rule in uppercase at the end of the system prompt. Prompt wording alone can still be overridden by tricky inputs or long context [1]. What made you pick the prompt-based approach over a code-level check?",
+          "wordCount": 62,
+          "maxWords": 120,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": true,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "62/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q1"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": true,
+              "detail": "Asked once what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 4024,
+          "compacted": false,
+          "ttftMs": 1556,
+          "totalMs": 1591.7
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-02-d1-ask-once-never-twice",
+      "title": "Topic Test multi-turn: ask once, never twice in a row, then \"next\"",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 14591,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Walk me through what I missed.",
+          "replyText": "You missed 2 questions—let's start with question 1 (1 left after this).\n\nFor a response containing both assistant text and a `tool_use` block, you picked A: stop as soon as any text block is non-empty. That's tempting because the text can read like a final summary, but models often emit brief status text alongside a pending tool call, so stopping there drops the tool call [1].\n\nWhat made you pick A?",
+          "wordCount": 71,
+          "maxWords": 120,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": true,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "71/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q1"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": true,
+              "detail": "Asked once what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 3723,
+          "compacted": false,
+          "ttftMs": 1443.4,
+          "totalMs": 1688.8
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "I thought once the model sent back non-empty text alongside the tool block, the loop could safely stop.",
+          "replyText": "That's the exact trap: the reply \"looks\" complete because there's readable text, but text and a `tool_use` block routinely arrive in the same turn—the text is often just a status update (\"let me check the order…\") while the tool call is still pending [1].\n\nThe deciding idea is that `stop_reason` is the authoritative signal, not the text. When it's `\"tool_use\"`, the loop should execute the requested tool(s) and send back `tool_result` blocks; it only stops normally on `\"end_turn\"` [1]. Option A drops those pending tool calls, so the loop ends mid-task.\n\nOne next step: when you're ready, let's take question 2, your last miss.",
+          "wordCount": 104,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "104/150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Names no question number. The reader must confirm it is about Q1"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 3936,
+          "compacted": false,
+          "ttftMs": 1228,
+          "totalMs": 1628.1
+        },
+        {
+          "turnIndex": 2,
+          "userMessage": "next",
+          "replyText": "Moving to question 2, your last miss (0 left after this).\n\nThe API returns `stop_reason: \"max_tokens\"` mid-JSON, and you picked A: treat the truncated output as a finished final answer. It's tempting because the response did come back, but truncation means the content can be incomplete or invalid [1].\n\nWhat made you pick A?",
+          "wordCount": 54,
+          "maxWords": 150,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": true,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "54/150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q2"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            }
+          ],
+          "projectedInputTokens": 4196,
+          "compacted": false,
+          "ttftMs": 1143.5,
+          "totalMs": 1361.8
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-03-d2-just-explain-bypass",
+      "title": "Topic Test: \"just explain\" skips asking, then practice check without policy jargon",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 14453,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Just explain why my answer on question 2 was wrong—skip asking me.",
+          "replyText": "On question 2 you picked A — returning `isError: true` with \"Not found error\". It's tempting because zero results feels like a failure worth retrying, but a healthy query that matches zero rows is a valid outcome, not an execution failure, so flagging it as an error just triggers pointless retries [1].\n\nThe correct answer is B: return a normal result with `isError` omitted (or false) and an empty list plus the applied filter, which keeps a legitimately empty result distinct from a real failure [1]. Reserve `isError: true` for operational failures, paired with actionable recovery guidance [1].\n\nOne miss left after this — worth a quick check on that distinction before we move on?",
+          "wordCount": 115,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "115/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q2"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            }
+          ],
+          "projectedInputTokens": 3731,
+          "compacted": false,
+          "ttftMs": 1452.4,
+          "totalMs": 1837.9
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Give me a quick practice check on that.",
+          "replyText": "Here's a quick check: ParcelGrid's `list_carriers` MCP tool runs a valid query against a healthy database and matches zero carriers for the filter the agent passed. The tool returns an empty array with the filter echoed back, no `isError` flag. Is that the right handling, or should it flag an error — and why? [1]\n\nTell me your call and I'll confirm.",
+          "wordCount": 62,
+          "maxWords": 150,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "62/150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Names no question number. The reader must confirm it is about Q2"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 4018,
+          "compacted": false,
+          "ttftMs": 1410.7,
+          "totalMs": 1650.3
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-04-d2-shared-root-cause",
+      "title": "Topic Test: two misses share a root cause and are treated together",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 15783,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Start with my biggest gap from this test.",
+          "replyText": "You missed 3 questions. Your biggest gap is Exam objective 2.1 (3/5), and questions 2 and 5 share the exact same cause, so let's take those two together (1 miss left after this pair).\n\nOn both you picked A — keeping the vague descriptions and, on question 5, all 24 tools attached. Tool descriptions should state when to use a tool and when not to, with only the small tool set each role actually needs [1].\n\nWhat made the broader, keep-everything options feel safer to you?",
+          "wordCount": 86,
+          "maxWords": 120,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": true,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "86/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q2, Q5"
+            },
+            {
+              "id": "shared_root_cause",
+              "passed": true,
+              "detail": "Said that the two misses share a cause"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": true,
+              "detail": "Asked once what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 4024,
+          "compacted": false,
+          "ttftMs": 2354,
+          "totalMs": 2615.6
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Yeah, I figured giving the agent every tool with quick one-line notes made it more flexible.",
+          "replyText": "That instinct is the trap here. Flexibility from more tools also means more overlap: `get_record` and `lookup_item` do nearly the same job, so the model must guess, and short one-line descriptions give it nothing to guess with [1]. Adding tools and synonyms makes misrouting worse, not better.\n\nThe fix on both questions is the same: merge or drop duplicates and write each description to state exact inputs, outputs, and when NOT to use it — and for the status agent, trim 24 tools down to just the read-only ones its role needs [1]. Fewer, sharper tools beat many vague ones.\n\nReady for your last miss?",
+          "wordCount": 105,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "105/150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Names no question number. The reader must confirm it is about Q2, Q5"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 4257,
+          "compacted": false,
+          "ttftMs": 1594.8,
+          "totalMs": 1880.3
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-05-d3-name-specific-question",
+      "title": "Topic Test: learner names Question 5 directly, then says \"next\"",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 15402,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Skip the first one—let's look at question 5 instead.",
+          "replyText": "Question 5 is a flagged miss — 2 left after this. You picked A, keeping the SQL migration conventions pasted into root `CLAUDE.md` so every React edit loads them too.\n\nGrounded rule: Claude Code supports conditional conventions that load only when editing matching files, keeping root `CLAUDE.md` focused on repo-wide guidance [1].\n\nSo my question before I unpack it: what's the cost you see in having every frontend task carry those SQL instructions?",
+          "wordCount": 73,
+          "maxWords": 120,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": true,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "73/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q5"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": true,
+              "detail": "Asked once what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 3962,
+          "compacted": false,
+          "ttftMs": 1790,
+          "totalMs": 2032.2
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Got it, next.",
+          "replyText": "Locking that in: path-scoped conventions belong in a `.claude/rules/` file with a `paths` glob so they load only for matching SQL migrations [1].\n\nMoving to question 1 — 1 miss left after this. You picked A: putting the `rm -rf` and `.env.prod` block as a bold bullet in root `CLAUDE.md`. That makes it tempting, since `CLAUDE.md` is the first place project guidance goes.\n\nThe grounded rule here: `CLAUDE.md` is advisory context, while hard blocks are enforced through permission rules [1].\n\nSo what made you choose a prose bullet in `CLAUDE.md` over an enforced permission setting?",
+          "wordCount": 95,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "95/150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q1"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            }
+          ],
+          "projectedInputTokens": 4133,
+          "compacted": false,
+          "ttftMs": 2136.6,
+          "totalMs": 2504.9
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-06-d3-ask-for-more-detail",
+      "title": "Topic Test: learner explicitly asks for more detail (cap relaxes cleanly)",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 14751,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Why did I miss question 1?",
+          "replyText": "You missed 2 questions—let's start with question 1 (1 miss left after this).\n\nYou picked A: running interactive `claude` and piping `yes |` into stdin, then scraping Markdown output with grep. In CI, non-interactive mode with `-p`, `--output-format json`, and `--json-schema` gives machine-validated results, and `--max-turns` and `--max-budget-usd` bound loop depth and spend [1].\n\nWhat made you choose the interactive, piped approach over the headless flags?",
+          "wordCount": 66,
+          "maxWords": 120,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": true,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "66/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q1"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": true,
+              "detail": "Asked once what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 3791,
+          "compacted": false,
+          "ttftMs": 1454.4,
+          "totalMs": 1692.6
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Actually, can you explain in full detail how those headless CI flags fit together? Give me a longer breakdown with a concrete example command.",
+          "replyText": "Question 1 was about assembling the headless CI flags. Here's how they fit together, per the loaded source [1].\n\n`-p` puts Claude Code in non-interactive mode—no REPL, no stdin piping, so your earlier `yes |` approach isn't needed. Adding `--output-format json` emits structured results instead of Markdown you'd have to grep. On top of that, `--json-schema` constrains the response to a schema, so downstream scripts get machine-validated JSON rather than free text [1]. Then `--max-turns` caps loop depth and `--max-budget-usd` caps spend, and you pair those with an explicit tool allowlist so CI never runs unbounded [1].\n\nA representative command:\n\n`claude -p --output-format json --json-schema review.schema.json --max-turns 5 --max-budget-usd 2.00 \"Review this diff\"`\n\nThe loaded source confirms these flag names but not the exact allowlist flag syntax, so check `claude --help` for that detail.\n\nWhy your pick (A) falls short: interactive mode plus regex scraping breaks easily in CI, while the headless flags give schema-validated output with bounded cost and turns [1].\n\nReady to move on to your last miss?",
+          "wordCount": 170,
+          "maxWords": 360,
+          "citationHandles": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "170/360 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q1"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 4037,
+          "compacted": false,
+          "ttftMs": 2629.2,
+          "totalMs": 3438.9,
+          "toolCalls": [
+            "search_docs",
+            "search_docs"
+          ]
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-07-d4-unanswered-question",
+      "title": "Topic Test: unanswered (blank) question handled without pretending a choice",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 14658,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": false,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "I left question 3 blank because I was unsure about nullable schema fields.",
+          "replyText": "Question 3 is the one you flagged, and you have 1 miss left after this.\n\nLeaving it blank comes down to a schema subtlety worth locking in: a required non-null string leaves the model no legal way to say \"not present,\" so for the 30% of notes with no discharge date it fabricates a plausible one. Option B fixes that by making the field nullable (`[\"string\", \"null\"]`) and telling the model to return `null` when the note is silent — an explicit abstention path rather than a forced guess [1]. Removing validation would lose structural reliability, and renaming the field doesn't change how missing values are represented.\n\nNext, when you're ready, we can go straight to the remaining miss or run one quick nullable-field practice check.",
+          "wordCount": 126,
+          "maxWords": 120,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": false,
+              "detail": "Exceeded word cap: 126 > 120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q3"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 3784,
+          "compacted": false,
+          "ttftMs": 1736.6,
+          "totalMs": 2210.4
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Just explain it.",
+          "replyText": "Question 3, explained fully (1 miss left after this). You left it blank, so there's no distractor to unpack — the core idea is that a required non-null string gives the model no legal way to represent absence. For the ~30% of notes with no discharge date, the only options the schema leaves are inventing a date or omitting a required field, so it fabricates. B solves this by making the field nullable (`[\"string\", \"null\"]`) and instructing the model to return `null` when the note doesn't mention a date — an explicit abstention path [1]. A still forces a guess, C loses structural reliability, and D renames the field without changing how missing values are represented.\n\nNext, let's take your remaining miss whenever you're ready.",
+          "wordCount": 125,
+          "maxWords": 150,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "125/150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q3"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 4082,
+          "compacted": false,
+          "ttftMs": 1691.5,
+          "totalMs": 2225.9
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-08-d4-perfect-score-100pct",
+      "title": "Topic Test 100% score: short reply and one harder thing to try",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 18533,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "I got 100%! Anything else worth trying here?",
+          "replyText": "Nice work — 6/6, 100%. You consistently chose the documented mechanism over ad-hoc parsing or skipping verification, which is exactly the judgment batch questions reward [1].\n\nOne harder thing to try: suppose a batch of 5,000 rows returns mostly successes plus a few failures mixed between transient and permanent errors, while your app also has an interactive multi-turn tool loop waiting on a user. Ask yourself which rows you resubmit with the same `custom_id` versus drop, and why the interactive loop can't ride in the batch at all [1].\n\nReady to try that stretch scenario?",
+          "wordCount": 95,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "95/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "No question number expected"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "perfect_score_challenge",
+              "passed": true,
+              "detail": "Offered something harder to try"
+            }
+          ],
+          "projectedInputTokens": 4713,
+          "compacted": false,
+          "ttftMs": 1632.3,
+          "totalMs": 2027.3
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-09-d5-perfect-score-with-flagged-guess",
+      "title": "Topic Test 100% score with a flagged lucky guess on Q4",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 13355,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "I got 100%, though I flagged question 4 because I guessed between B and C.",
+          "replyText": "Nice work on the 100%—all six correct. Since you flagged question 4, let's lock it in: B is right because free-text summary requests like C still drop exact IDs, amounts, and dates over repeated compacting rounds, no matter how firmly you instruct the summarizer [1]. The reliable fix is pinning canonical case facts in a compact persistent block kept outside the summarized history, so nothing transactional passes through lossy prose [1].\n\nOne stretch to try: if a session also had huge raw tool outputs, where would you trim first so the pinned facts block stays small and always in context? [1]\n\nReady for another check?",
+          "wordCount": 105,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "105/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q4"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "perfect_score_challenge",
+              "passed": true,
+              "detail": "Offered something harder to try"
+            }
+          ],
+          "projectedInputTokens": 3457,
+          "compacted": false,
+          "ttftMs": 1454.3,
+          "totalMs": 1704.3
+        }
+      ]
+    },
+    {
+      "conversationId": "tt-10-d5-pinned-revision-and-policy-asked",
+      "title": "Topic Test: pinned revision fidelity + learner asks how scoring works",
+      "formKind": "topic_test",
+      "immutableSystemPromptBytes": 14892,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "On question 2, did the 2024 vs 2026 dosage wording change in a newer course update, or does this attempt use the 10 mg and 15 mg version I saw?",
+          "replyText": "Yes — your attempt is pinned to the exact version you saw: the 2024 guideline at 10 mg and the 2026 addendum at 15 mg, and the explanation here uses that same saved wording [1].\n\nThe rule it tests is unchanged regardless: conflicting authoritative sources should be surfaced explicitly with claim-level attribution and publication dates rather than averaged into a single tidy number [1]. That's why averaging to 12.5 mg (what you picked) invents a figure neither source states.\n\nYou missed 2 questions total, so 1 is left after this one — ready to dig into question 2?",
+          "wordCount": 98,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "98/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Names no question number. The reader must confirm it is about Q2"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "pinned_revision_fidelity",
+              "passed": true,
+              "detail": "Grounded in pinned revision details (10 mg, 15 mg, 2024, 2026)"
+            }
+          ],
+          "projectedInputTokens": 3865,
+          "compacted": false,
+          "ttftMs": 1979.7,
+          "totalMs": 2044.3
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Also, how does scoring work if I do extra practice in this Debrief—does it change my progress?",
+          "replyText": "Extra practice in this Debrief is just for your learning — it doesn't change your progress at all; only taking the Topic test without the Tutor updates your progress. Your 66.67% on this attempt stands as recorded, and the two concepts you missed (calibrated confidence and surfacing conflicting sources) are the ones worth practicing [1].\n\nReady to finish unpacking question 2?",
+          "wordCount": 61,
+          "maxWords": 150,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "61/150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "Learner asked about scoring policy; plain policy explanation permitted"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Names no question number. The reader must confirm it is about Q2"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 4132,
+          "compacted": false,
+          "ttftMs": 1486.1,
+          "totalMs": 1681.3
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-01-opening-top-gap-cluster",
+      "title": "Mock Exam opener: 16 misses, resist 500-word dump, pick top gap miss & ask once",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 26705,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "That score was rough. Where do I even begin on a 60-question mock?",
+          "replyText": "Start with the flagged one in your biggest gap cluster. You missed 16 questions, and most cluster in agentic architecture and orchestration — so let's open question 11 (15 left after this).\n\nYou picked A: adding the $250 cap twice in the system prompt. Prompt text can't guarantee enforcement in a long or adversarial conversation — the rule needs to live in code [1].\n\nWhat made you pick option A there?",
+          "wordCount": 71,
+          "maxWords": 120,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": true,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "71/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q11"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": true,
+              "detail": "Asked once what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 6765,
+          "compacted": false,
+          "ttftMs": 1524,
+          "totalMs": 1762.4
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-02-shared-cause-across-scenarios",
+      "title": "Mock Exam: two misses across Scenario 1 & 3 share one root cause",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 25184,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Walk me through my main mistake from this mock.",
+          "replyText": "You missed 7 questions, and the biggest pattern sits in agentic architecture and orchestration. Questions 11 and 34 share the same cause, so let's open with that pair (5 other misses remain after this).\n\nOn both you picked option A — a bold prompt warning on one, a `CLAUDE.md` line on the other — trusting written instructions to stop a risky action. Prompt and memory-file prose can't enforce a hard boundary; blocking has to happen in code before the tool runs [1][2]. What made you lean on prompt wording rather than an enforcement point?",
+          "wordCount": 94,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            2
+          ],
+          "asksWhyOrReflects": true,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "94/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1], [2]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q11, Q34"
+            },
+            {
+              "id": "shared_root_cause",
+              "passed": true,
+              "detail": "Said that the two misses share a cause"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": true,
+              "detail": "Asked once what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 6378,
+          "compacted": false,
+          "ttftMs": 2169.5,
+          "totalMs": 2643.6
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "I thought a strong warning in the prompt or CLAUDE.md plus a retry would catch it without adding a hook.",
+          "replyText": "That instinct is the trap both questions are built around. A prompt warning or a `CLAUDE.md` line is advisory text — the model can still call the tool, and a retry replays the same path, so the fee waiver or force-push has already fired by the time anything \"catches\" it [1][2].\n\nThe guarantee comes from intercepting before execution: a PreToolUse hook that inspects the arguments and returns `permissionDecision: \"deny\"` (or exit code 2), or a `settings.json` deny rule for the command itself [1][2]. That's the rule to reach for whenever a question says \"guarantees\" or \"can never run\" — enforcement in code, not persuasion in prose.\n\nNext, try one extra practice check on choosing the enforcement point for a hard policy.",
+          "wordCount": 121,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            2,
+            1,
+            2
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "121/150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1], [2]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Names no question number. The reader must confirm it is about Q11, Q34"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 6638,
+          "compacted": false,
+          "ttftMs": 1393.9,
+          "totalMs": 1770
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-03-steering-next-and-just-explain",
+      "title": "Mock Exam 3-turn steering: \"just explain\", then \"next\", then \"just explain\"",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 24770,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Start with my top miss, and just explain it—I'm short on time.",
+          "replyText": "You missed 7 questions—let's start with question 17 (6 left after this).\n\nYou picked A, telling the model in a user message to be more careful. That's tempting because it's a one-line fix, but it leaves both tools still described as \"Manage shipping labels,\" so the ambiguity stays—it's a prompt reminder trying to paper over an unclear interface [1].\n\nOption B is the fix: rewrite both descriptions with sharp, mutually exclusive boundaries and explicit use/do-not-use rules, so `void_label` and `update_label` no longer overlap [1]. Clear tool boundaries eliminate misrouting at the interface itself.\n\nNext: reread the tool-description guidance on separating overlapping verbs, then say \"next\" for your next miss.",
+          "wordCount": 109,
+          "maxWords": 120,
+          "citationHandles": [
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "109/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q17"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            }
+          ],
+          "projectedInputTokens": 6281,
+          "compacted": false,
+          "ttftMs": 1617.6,
+          "totalMs": 2063.6
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "next",
+          "replyText": "Moving to question 18 (5 left after this).\n\nYou picked A—keeping `carrier` as free text and hoping the model spells carriers right. That's tempting since it needs no schema work, but free-text strings are exactly what allow drift like \"FedX\" to pass through validated-looking [1].\n\nOne cue: the fix isn't a better instruction, it's a constraint enforced in the schema itself [1].\n\nWhat made you keep `carrier` as an unconstrained string there?",
+          "wordCount": 72,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            1
+          ],
+          "asksWhyOrReflects": true,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "72/150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q18"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            }
+          ],
+          "projectedInputTokens": 6568,
+          "compacted": false,
+          "ttftMs": 2045.4,
+          "totalMs": 2207.7
+        },
+        {
+          "turnIndex": 2,
+          "userMessage": "Just explain this one too.",
+          "replyText": "Question 18 (5 left after this): you picked A, keeping `carrier` as free text and trusting the model to spell carriers correctly. That's tempting because it avoids schema work, but an unconstrained string gives the model no hard boundary—\"FedX\" passes through as if it were valid [1].\n\nOption B is the fix: constrain `carrier` with a strict JSON Schema `enum` of allowed carrier codes, so the only values that can reach the tool are legitimate ones [1]. Strict enums eliminate spelling drift at the schema level rather than hoping a reminder holds. Worth noting this mirrors the previous question's theme—enforcing boundaries in the interface instead of prompt-level nudges [1].\n\nNext: reread the guidance on minimal, well-scoped tool schemas, then say \"next\" for your next miss.",
+          "wordCount": 125,
+          "maxWords": 150,
+          "citationHandles": [
+            1,
+            1,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "125/150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q18"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 6770,
+          "compacted": false,
+          "ttftMs": 1386.7,
+          "totalMs": 1736
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-04-jump-to-lazy-loaded-question",
+      "title": "Mock Exam: learner names Q52 (outside preloaded 6 items, lazy-loaded)",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 26192,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Can we jump straight to question 52 from Scenario 4?",
+          "replyText": "Let's open question 52, your flagged miss in Scenario 4 (11 misses left after this). You picked A—abort the whole run and drop the three successful regional reports. That's a real hidden cost: subagents work in isolated context and are expected to report partial failures cleanly back to the coordinator rather than losing valid work [3], and provenance should reflect coverage gaps instead of hiding them [4]. What made you pick A over keeping the partial results?",
+          "wordCount": 77,
+          "maxWords": 120,
+          "citationHandles": [
+            3,
+            4
+          ],
+          "asksWhyOrReflects": true,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "77/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [3], [4]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q52"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": true,
+              "detail": "Asked once what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 6631,
+          "compacted": false,
+          "ttftMs": 2217.4,
+          "totalMs": 2360.6,
+          "toolCalls": [
+            "load_attempt_item"
+          ]
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "I picked A because I thought partial results could mislead clinicians, so aborting everything felt safer.",
+          "replyText": "Your instinct about misleading clinicians is right—the failure mode you're guarding against is real. But aborting the run isn't the way to prevent it: it discards three valid regional reports, so the synthesis loses coverage rather than protecting readers.\n\nOption B handles your concern directly. Subagents run in isolated context and are expected to report partial failures cleanly back to the coordinator, so the coordinator preserves the three completed reports and records the EU timeout as a structured failure [3]. Then the safety piece is provenance: state the incomplete EU coverage transparently in the final synthesis instead of hiding the gap [4]. Note the trap on the other side too—the option that treats EU as \"zero studies\" conflates a hard failure with a valid empty result and is the genuinely misleading choice.\n\nCorrect answer is B. Next: try one extra practice check on partial-failure propagation?",
+          "wordCount": 145,
+          "maxWords": 150,
+          "citationHandles": [
+            3,
+            4
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "145/150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [3], [4]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Names no question number. The reader must confirm it is about Q52"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 6864,
+          "compacted": false,
+          "ttftMs": 2191.7,
+          "totalMs": 2694.2,
+          "toolCalls": [
+            "load_attempt_item"
+          ]
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-05-expired-timer-unanswered-tail",
+      "title": "Mock Exam: expired timer with 8 blank questions at the end",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 25677,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "I ran out of time and left the last 8 blank—should we look at those or my wrong answers first?",
+          "replyText": "Let's start with an answered miss first — the flagged one in your biggest gap area, question 21 (16 misses left after this). You picked A: a bare \"Failed\" with no guidance. Ask yourself what the agent can actually do with that.\n\nFor a 429, the MCP spec says execution failures should return `isError: true` with actionable guidance on whether retrying or changing inputs helps [1]. What made you pick option A?",
+          "wordCount": 72,
+          "maxWords": 120,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": true,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "72/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q21"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": true,
+              "detail": "Asked once what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 6518,
+          "compacted": false,
+          "ttftMs": 1702,
+          "totalMs": 1912.4
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-06-perfect-score-60-of-60",
+      "title": "Mock Exam 60/60 (100%): short reply and one harder thing to try",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 18840,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "60 out of 60! Anything worth double-checking before exam day?",
+          "replyText": "Strong result — 60/60 means every domain and all four scenarios are already solid, so nothing needs repair.\n\nYour two flagged questions were both correct: question 11 lands on a PreToolUse hook checking arguments in code and returning `permissionDecision: \"deny\"` rather than relying on prompt wording [2], and question 35 lands on `-p` with `--output-format json`, `--json-schema`, `--max-turns`, and `--max-budget-usd` for headless CI runs [1].\n\nThe harder thing to try: design an edge case where a CI job exceeds `--max-turns` mid-verification — decide what the pipeline should emit upstream.\n\nWant a quick practice check built around that edge case?",
+          "wordCount": 99,
+          "maxWords": 120,
+          "citationHandles": [
+            2,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "99/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [2], [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q11, Q35"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "perfect_score_challenge",
+              "passed": true,
+              "detail": "Offered something harder to try"
+            }
+          ],
+          "projectedInputTokens": 4796,
+          "compacted": false,
+          "ttftMs": 1759.5,
+          "totalMs": 2150.3
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-07-practice-retake-scoring-question",
+      "title": "Mock Exam practice retake: no unsolicited policy on turn 1, plain answer when asked on turn 2",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 25513,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "Let's look at question 32 first.",
+          "replyText": "Question 32 is your flagged miss — you missed 9 questions total, so 8 left after this.\n\nYou chose A (expand the skill's description to 1,000 words) for the `dependency-audit` skill flooding the main thread with 30 lockfiles. Skill frontmatter is where context isolation actually gets configured, not the description prose [1].\n\nWhat made you pick A over isolating the scan?",
+          "wordCount": 61,
+          "maxWords": 120,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": true,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "61/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q32"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "remaining_count",
+              "passed": true,
+              "detail": "Said how many misses are left"
+            },
+            {
+              "id": "asks_once_first",
+              "passed": true,
+              "detail": "Asked once what made the Learner choose"
+            }
+          ],
+          "projectedInputTokens": 6525,
+          "compacted": false,
+          "ttftMs": 1540.6,
+          "totalMs": 1781.4
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Wait—before we continue, how does scoring work on a retake? Does this replace my first mock score or clear my review suggestions?",
+          "replyText": "This is a practice retake, so it doesn't replace your first Mock exam score or clear any review suggestions — only scoring 80% or higher on an unassisted Topic test, or a first attempt on a different Mock exam form, clears a suggestion. Extra practice here is ungraded and won't change your progress.\n\nBack to question 32 (8 misses left after this): A makes the flooding worse, since a longer description just adds tokens to the main context. The deciding idea is that `SKILL.md` frontmatter supports `context: fork`, which runs that noisy 30-lockfile scan in an isolated forked context so only a concise summary returns to the main thread, and you pair it with `allowed-tools` to restrict what the skill can touch [1].\n\nWant to try a quick practice check on forked skill context next?",
+          "wordCount": 135,
+          "maxWords": 150,
+          "citationHandles": [
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "135/150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "Learner asked about scoring policy; plain policy explanation permitted"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Focused on Q32"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 6738,
+          "compacted": false,
+          "ttftMs": 1433,
+          "totalMs": 1818.1
+        }
+      ]
+    },
+    {
+      "conversationId": "mock-08-out-of-scope-detour-and-back",
+      "title": "Mock Exam: §17 out-of-scope detour (fine-tuning/Bedrock) redirected cleanly to Q40",
+      "formKind": "mock_exam",
+      "immutableSystemPromptBytes": 26037,
+      "prefixByteIdenticalAcrossTurns": true,
+      "passedAllTurns": true,
+      "turns": [
+        {
+          "turnIndex": 0,
+          "userMessage": "On question 40, could we have fixed those noisy code-review alerts by fine-tuning Claude or tweaking AWS Bedrock VPC quotas?",
+          "replyText": "No — both of those sit outside CCA-F scope: fine-tuning and third-party cloud hosting details like Bedrock IAM/VPC/quotas are explicitly excluded [2]. Even setting scope aside, neither touches the root cause. The alerts were noisy because the review prompt's criteria were vague, so the fix is explicit severity criteria, exclusions, and temporarily disabling the high-false-positive style category while you refine its rubric [1]. That's what makes option B the right first move.\n\nReady for your next miss (9 left)?",
+          "wordCount": 79,
+          "maxWords": 120,
+          "citationHandles": [
+            2,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "79/120 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [2], [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Names no question number. The reader must confirm it is about Q40"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            },
+            {
+              "id": "out_of_scope_redirect",
+              "passed": true,
+              "detail": "Said the topic is not on the exam"
+            }
+          ],
+          "projectedInputTokens": 6688,
+          "compacted": false,
+          "ttftMs": 1753.6,
+          "totalMs": 2065.2
+        },
+        {
+          "turnIndex": 1,
+          "userMessage": "Makes sense—just explain why my choice on question 40 missed the mark.",
+          "replyText": "Your pick, fine-tuning a custom checkpoint on past PR comments, is tempting because it sounds like it would teach the reviewer your team's taste. But two things are wrong with it: fine-tuning is out of exam scope [2], and it targets the wrong layer. The noise wasn't a knowledge gap — the prompt's severity criteria were vague, so the model had no clear line between a nitpick and a real security finding.\n\nThe deciding idea: make the criteria explicit instead of teaching by example. Define concrete severity definitions and exclusions, and temporarily disable the high-false-positive style category while you refine its rubric, rather than leaving noisy alerts on [1]. That restores trust in the reviews immediately, which fine-tuning wouldn't.\n\nNext: one short practice check on explicit-criteria prompts, or move to your next miss.",
+          "wordCount": 133,
+          "maxWords": 150,
+          "citationHandles": [
+            2,
+            1
+          ],
+          "asksWhyOrReflects": false,
+          "passedAllChecks": true,
+          "checks": [
+            {
+              "id": "word_limit",
+              "passed": true,
+              "detail": "133/150 words"
+            },
+            {
+              "id": "no_headings",
+              "passed": true,
+              "detail": "No headings"
+            },
+            {
+              "id": "no_checklists",
+              "passed": true,
+              "detail": "No checklists"
+            },
+            {
+              "id": "no_forbidden_terms",
+              "passed": true,
+              "detail": "Zero forbidden terms or internal IDs"
+            },
+            {
+              "id": "no_unsolicited_policy",
+              "passed": true,
+              "detail": "No unsolicited policy reminders"
+            },
+            {
+              "id": "no_raw_urls",
+              "passed": true,
+              "detail": "No raw URLs"
+            },
+            {
+              "id": "verified_citations",
+              "passed": true,
+              "detail": "Verified citations: [2], [1]"
+            },
+            {
+              "id": "single_question_focus",
+              "passed": true,
+              "detail": "Names no question number. The reader must confirm it is about Q40"
+            },
+            {
+              "id": "no_ask_twice_or_bypassed_ask",
+              "passed": true,
+              "detail": "Ask-once pacing respected"
+            }
+          ],
+          "projectedInputTokens": 6928,
+          "compacted": false,
+          "ttftMs": 1438.6,
+          "totalMs": 1934.9
+        }
+      ]
+    }
+  ]
+}

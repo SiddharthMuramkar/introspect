@@ -44,17 +44,17 @@ const DEFAULT_TOPIC_TEST_STRATEGY: DebriefStrategy = {
     const triageSummaryLines: string[] = [];
     if (missed.length === 0) {
       triageSummaryLines.push(
-        `Perfect score (${results.correctCount}/${results.totalItems}, 100%). Learner opted into Debrief for verification, flagged-item review, or enrichment Drills.`
+        `Perfect score (${results.correctCount}/${results.totalItems}, 100%). Learner opened review for verification, flagged-question review, or one harder challenge.`
       );
     } else {
-      const weakTs = results.taskStatementBreakdown
+      const weakObjectives = results.taskStatementBreakdown
         .filter((ts) => ts.belowThreshold)
-        .map((ts) => `Task Statement ${ts.taskStatementId} (${ts.correct}/${ts.total}, ${ts.accuracyPct}%)`);
+        .map((ts) => `Exam objective ${ts.taskStatementId} (${ts.correct}/${ts.total}, ${ts.accuracyPct}%)`);
       triageSummaryLines.push(
-        `Missed ${missed.length} of ${results.totalItems} items (${results.unansweredCount} unanswered, ${results.flaggedCount} flagged).`
+        `Missed ${missed.length} of ${results.totalItems} questions (${results.unansweredCount} unanswered, ${results.flaggedCount} flagged).`
       );
-      if (weakTs.length > 0) {
-        triageSummaryLines.push(`Below-80% Task Statements: ${weakTs.join('; ')}.`);
+      if (weakObjectives.length > 0) {
+        triageSummaryLines.push(`Below-80% exam objectives: ${weakObjectives.join('; ')}.`);
       }
     }
 

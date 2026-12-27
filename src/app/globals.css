@@ -448,6 +448,12 @@
     color: var(--color-ink-muted);
   }
 
+  .prose-tutor hr {
+    margin-block: 0.9em;
+    border: 0;
+    border-top: 1px solid var(--color-line);
+  }
+
   .prose-tutor a {
     color: var(--color-accent);
     text-decoration-line: underline;

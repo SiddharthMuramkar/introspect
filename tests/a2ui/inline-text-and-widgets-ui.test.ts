@@ -353,6 +353,43 @@ describe('InlineText, CitationText, and LessonEndScreen inline formatting', () =
     expect(html).not.toContain('*before*');
   });
 
+  it('CitationText renders horizontal rules (---) as <hr/> and parses quoted italics and nested bold-italic cleanly', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(CitationText, {
+        text: [
+          '**Retry fires *after* the damage.**',
+          '',
+          '---',
+          '',
+          'Your pick: A — *"Stop on non-empty text."* [1]',
+        ].join('\n'),
+        citations: [
+          {
+            index: 1,
+            chunkId: 'c1',
+            docSlug: 'platform/handling-stop-reasons',
+            sectionKey: 'platform/handling-stop-reasons#tool-use',
+            docTitle: 'Handling Stop Reasons',
+            headingPath: 'Tool use',
+            citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons',
+            scopeStatus: 'core',
+            excerpt: 'Inspect stop_reason.',
+            sourceStage: 'preload',
+          },
+        ],
+        onOpenCitation: () => {},
+      })
+    );
+
+    expect(html).toContain('<hr/>');
+    expect(html).not.toContain('<p>---</p>');
+    expect(html).toContain('<strong>Retry fires <em>after</em> the damage.</strong>');
+    expect(html).toContain('<em><span class="prose-quote">&quot;Stop on non-empty text.&quot;</span></em>');
+    const plain = html.replace(/<[^>]+>/g, '');
+    expect(plain).not.toContain('*');
+    expect(plain).not.toContain('---');
+  });
+
   it('LessonEndScreen renders prompt and missed-item rationale via InlineText (no raw backticks)', () => {
     const cc = compileConceptCheckSurface({
       surfaceId: 'quiz_q1',

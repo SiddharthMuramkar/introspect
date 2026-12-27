@@ -456,7 +456,15 @@ describe('Debrief check details', () => {
       verified_citations: true,
     });
     expect(run(id, 1, '**What it misses:**\nThe cap [1].').no_headings).toBe(false);
-    for (const leak of ['item_id', 'scenarioId', 'attempt_id', 'focused_question', 'focused_scenario']) {
+    for (const leak of [
+      'Task Statement 1.5',
+      'Mastery',
+      'item_id',
+      'scenarioId',
+      'attempt_id',
+      'focused_question',
+      'focused_scenario',
+    ]) {
       expect(run(id, 1, `See ${leak} [1].`).no_forbidden_terms, leak).toBe(false);
     }
   });
