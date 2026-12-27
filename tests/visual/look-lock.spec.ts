@@ -23,6 +23,7 @@ import {
   measurePageWidth,
   measureResolvedSharedClasses,
   resolveCaptureDir,
+  resolveLookLockReleaseId,
   resolveVisualDbUrl,
   runRegisteredFrozenSamples,
   seedLookLockCourse,
@@ -198,7 +199,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 69 canonical screenshots and runtime design geometry', async ({
+  test('captures all 80 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -1141,6 +1142,270 @@ test.describe('Look-lock visual capture suite', () => {
     }
     await page.unroute('**/api/attempts/*');
 
+    // =========================================================================
+    // 7c. Ticket #150 new states (11): isolated learners after all 59 baseline
+    // captures so existing PNGs remain untouched.
+    // =========================================================================
+    const visualOrigin = new URL(page.url()).origin;
+
+    // 7c.1 mock-start-no-reply
+    await signInVisualLearner(page, {
+      workosUserId: `visual_150_mock_start_${viewportId}`,
+      email: 'visual-150-start@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/mocks/mock-exam-1');
+    await expect(page.getByTestId('start-mock-button')).toBeVisible({ timeout: 15_000 });
+    await page.route('**/api/assessments/mock-exam-1/start', async (route) => {
+      await route.abort('failed');
+    });
+    await page.route('**/api/assessments/gate-status', async (route) => {
+      await route.abort('failed');
+    });
+    await page.getByTestId('start-mock-button').click();
+    await expect(page.getByTestId('mock-briefing-error')).toHaveText(
+      "We can't reach the server. Your test may be running. Checking again…",
+      { timeout: 10_000 }
+    );
+    await expect(page.getByTestId('start-mock-button')).toBeDisabled();
+    await captureFullPage(page, captureDir, viewportId, 'mock-start-no-reply');
+    await page.unroute('**/api/assessments/mock-exam-1/start');
+    await page.unroute('**/api/assessments/gate-status');
+
+    // 7c.2 mock-not-saved, mock-offline, mock-submit-blocked, mock-time-up-offline, mock-results-blank
+    await signInVisualLearner(page, {
+      workosUserId: `visual_150_mock_offline_${viewportId}`,
+      email: 'visual-150-mock-offline@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/mocks/mock-exam-1');
+    await expect(page.getByTestId('start-mock-button')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('start-mock-button').click();
+    await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
+    const mockOfflineAttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+
+    // Save Q1 online as Option A so it has an earlier server-saved answer
+    await page.getByTestId('option-A').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+
+    // Fail Q2 save while online -> "Not saved yet. Trying again." in header (clock shifts left)
+    await page.route('**/api/attempts/*/responses/*', async (route) => {
+      await route.abort('failed');
+    });
+    await page.getByTestId('nav-item-1').click();
+    await page.getByTestId('option-A').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Not saved yet. Trying again.', {
+      timeout: 10_000,
+    });
+    await captureFullPage(page, captureDir, viewportId, 'mock-not-saved');
+
+    // Go offline, answer Q3 and Q4 -> 3 answers waiting in yellow bar (no status in header)
+    await page.context().setOffline(true);
+    await page.getByTestId('nav-item-2').click();
+    await page.getByTestId('option-A').click();
+    await page.getByTestId('nav-item-3').click();
+    await page.getByTestId('option-B').click();
+    await expect(page.getByTestId('mock-offline-bar')).toBeVisible();
+    await expect(page.getByTestId('save-status')).toHaveText(
+      "You're offline. 3 answers are waiting on this device."
+    );
+    await captureFullPage(page, captureDir, viewportId, 'mock-offline');
+
+    // Also change Q1 from earlier Option A to Option B offline, then try Submit -> blocked guard right above Submit
+    await page.getByTestId('nav-item-0').click();
+    await page.getByTestId('option-B').click();
+    await page.getByTestId('review-submit-button').click();
+    await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page.getByTestId('pre-submit-flush-guard')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('pre-submit-flush-guard')).toContainText(
+      "Questions 2 to 4 aren't saved yet. If you submit now, they count as blank. For question 1, your earlier answer counts."
+    );
+    await page.evaluate(async () => {
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      window.scrollTo(0, 0);
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    });
+    await captureFullPage(page, captureDir, viewportId, 'mock-submit-blocked');
+
+    // Return to Q1 while offline and advance browser clock past 120m -> red time-up bar with unsaved answers
+    await page.getByTestId('back-to-questions-button').click();
+    await expect(page.getByTestId('active-question-panel')).toBeVisible({ timeout: 10_000 });
+    const mockExpiredIso = '2026-06-15T16:00:05.000Z';
+    await freezeBrowserClock(page, mockExpiredIso);
+    await expect(page.getByTestId('mock-expiry-lock-banner')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('mock-expiry-lock-banner')).toContainText(
+      "Time's up. Questions 2 to 4 weren't saved in time and count as blank. For question 1, your earlier answer counts. Your results open when you're online."
+    );
+    await captureFullPage(page, captureDir, viewportId, 'mock-time-up-offline');
+
+    // Come back online with server clock past 120m (refresh test-session cookie for +2h clock) ->
+    // results open with repeated sentence inside yellow expiry box
+    let holdPostExpiry = true;
+    await page.route('**/api/attempts/*', async (route) => {
+      if (holdPostExpiry) {
+        await route.abort('failed');
+        return;
+      }
+      await route.continue();
+    });
+    await page.unroute('**/api/attempts/*/responses/*');
+    await page.context().setOffline(false);
+    await configureVisualAdapters(page, {
+      fixedNowIso: mockExpiredIso,
+      deterministicShuffle: true,
+    });
+    await signInVisualLearner(page, {
+      workosUserId: `visual_150_mock_offline_${viewportId}`,
+      email: 'visual-150-mock-offline@example.com',
+    });
+    holdPostExpiry = false;
+    await page.unroute('**/api/attempts/*');
+    await page.getByTestId('expiry-retry-button').click().catch(() => {});
+    await expect(page).toHaveURL(new RegExp(`/attempts/${mockOfflineAttemptId}/results$`), {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('mock-results-unsaved-note')).toHaveText(
+      "Questions 2 to 4 weren't saved in time and count as blank. For question 1, your earlier answer counts.",
+      { timeout: 10_000 }
+    );
+    await captureFullPage(page, captureDir, viewportId, 'mock-results-blank');
+
+    // 7c.3 mock-submit-no-reply & mock-ended-elsewhere
+    await signInVisualLearner(page, {
+      workosUserId: `visual_150_mock_submit_nr_${viewportId}`,
+      email: 'visual-150-mock-submit@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/mocks/mock-exam-1');
+    await expect(page.getByTestId('start-mock-button')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('start-mock-button').click();
+    await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
+    const mockNrAttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+    await page.getByTestId('option-A').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+    await page.getByTestId('review-submit-button').click();
+    await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+
+    await page.route('**/api/attempts/*/submit', async (route) => {
+      await route.abort('failed');
+    });
+    await page.route('**/api/attempts/*', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.abort('failed');
+        return;
+      }
+      await route.continue();
+    });
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page.getByTestId('submit-error')).toHaveText(
+      'Your test may not be submitted yet. Check your connection and try again.',
+      { timeout: 10_000 }
+    );
+    await page.evaluate(async () => {
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      window.scrollTo(0, 0);
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    });
+    await captureFullPage(page, captureDir, viewportId, 'mock-submit-no-reply');
+    await page.unroute('**/api/attempts/*/submit');
+    await page.unroute('**/api/attempts/*');
+
+    // Return to Q1, submit attempt from server (simulating another tab/computer), focus -> mock-ended-elsewhere
+    await page.getByTestId('back-to-questions-button').click();
+    await expect(page.getByTestId('active-question-panel')).toBeVisible({ timeout: 10_000 });
+    const submitElsewhereRes = await page.request.post(
+      `/api/attempts/${encodeURIComponent(mockNrAttemptId)}/submit`,
+      { headers: { origin: visualOrigin } }
+    );
+    expect(submitElsewhereRes.status()).toBe(200);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.getByTestId('ended-elsewhere-banner')).toContainText(
+      'You submitted this test in another tab or on another computer.',
+      { timeout: 10_000 }
+    );
+    await expect(page.getByTestId('mock-timer-display')).toHaveText('-:--:--');
+    await captureFullPage(page, captureDir, viewportId, 'mock-ended-elsewhere');
+
+    // 7c.4 test-offline, test-submit-blocked, test-ended-elsewhere
+    await signInVisualLearner(page, {
+      workosUserId: `visual_150_test_${viewportId}`,
+      email: 'visual-150-test@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/topics/topic-1-1/tests/tt-1-1-end');
+    await expect(page.getByTestId('start-assessment-button')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('start-assessment-button').click();
+    await expect(page.getByTestId('topic-test-runner')).toBeVisible({ timeout: 15_000 });
+    const tt150AttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+
+    await page.getByTestId('option-A').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+
+    await page.context().setOffline(true);
+    for (const pos of [1, 2, 3]) {
+      await page.getByTestId(`nav-item-${pos}`).click();
+      await page.getByTestId('option-A').click();
+    }
+    await expect(page.getByTestId('save-status')).toHaveText(
+      "You're offline. 3 answers are waiting on this device."
+    );
+    await captureFullPage(page, captureDir, viewportId, 'test-offline');
+
+    await page.getByTestId('review-submit-button').click();
+    await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page.getByTestId('pre-submit-flush-guard')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('pre-submit-flush-guard')).toContainText(
+      "Questions 2 to 4 aren't saved yet. If you submit now, they count as blank."
+    );
+    await page.evaluate(async () => {
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      window.scrollTo(0, 0);
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    });
+    await captureFullPage(page, captureDir, viewportId, 'test-submit-blocked');
+
+    await page.getByTestId('review-back-button').click();
+    await expect(page.getByTestId('active-question-panel')).toBeVisible({ timeout: 10_000 });
+    await page.context().setOffline(false);
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+
+    const abandonElsewhereRes = await page.request.post(
+      `/api/attempts/${encodeURIComponent(tt150AttemptId)}/abandon`,
+      {
+        headers: { origin: visualOrigin, 'content-type': 'application/json' },
+        data: { confirmed: true },
+      }
+    );
+    expect(abandonElsewhereRes.status()).toBe(200);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.getByTestId('ended-elsewhere-banner')).toContainText(
+      'You left this test in another tab or on another computer.',
+      { timeout: 10_000 }
+    );
+    await captureFullPage(page, captureDir, viewportId, 'test-ended-elsewhere');
+
     await configureVisualAdapters(page, {
       fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
       deterministicShuffle: true,
@@ -1331,8 +1596,9 @@ test.describe('Look-lock visual capture suite', () => {
         'simulator-rules-changed'
       );
     } finally {
+      const mainReleaseId = await resolveLookLockReleaseId();
       await activateRelease({
-        releaseId: LOOK_LOCK_RELEASE_ID,
+        releaseId: mainReleaseId,
         namespace: LOOK_LOCK_NAMESPACE,
         databaseUrl: dbUrl,
         releaseProfile: 'fixture_slice',
@@ -1366,7 +1632,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 69 canonical screenshots exist for this viewport
+    // Verify all 80 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);
