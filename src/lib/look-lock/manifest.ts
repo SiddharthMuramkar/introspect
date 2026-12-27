@@ -27,10 +27,11 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'verify-email',
   'page-not-found',
 
-  // Course (5)
+  // Course (6)
   'course-new',
   'course-part-way',
   'topic',
+  'topic-practice',
   'about-exam',
   'about-exam-open',
 
@@ -82,17 +83,22 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   // New view (1)
   'another-way',
 
-  // Topic Test (5)
+  // Topic Test (8)
   'test-start',
+  'test-start-practice',
+  'test-start-running',
   'test-question',
   'test-review',
   'test-results-pass',
+  'test-results-practice',
   'test-results-fail',
 
-  // Mock Exam (5)
+  // Mock Exam (7)
   'mocks',
   'mock-start',
+  'mock-start-running',
   'mock-question',
+  'mock-question-waiting',
   'mock-review',
   'mock-results',
 

@@ -14,6 +14,8 @@ export const dynamic = 'force-dynamic';
 const StartAssessmentSchema = z
   .object({
     action: z.enum(['start', 'stop_tutor_and_start']).default('start'),
+    clientTimeZone: z.string().trim().min(1).max(100).optional(),
+    clientTzOffsetMinutes: z.number().int().min(-840).max(840).optional(),
   })
   .strict();
 
@@ -58,6 +60,8 @@ export async function POST(
   }
 
   let action: 'start' | 'stop_tutor_and_start' = 'start';
+  let clientTimeZone: string | undefined;
+  let clientTzOffsetMinutes: number | undefined;
   const rawText = await request.text();
   if (rawText.trim().length > 0) {
     let rawBody: unknown;
@@ -74,6 +78,8 @@ export async function POST(
       );
     }
     action = parsed.data.action;
+    clientTimeZone = parsed.data.clientTimeZone;
+    clientTzOffsetMinutes = parsed.data.clientTzOffsetMinutes;
   }
 
   try {
@@ -81,6 +87,15 @@ export async function POST(
       learnerId: learner.learnerId,
       formId,
       action,
+      clientCalendar:
+        clientTimeZone !== undefined || clientTzOffsetMinutes !== undefined
+          ? {
+              ...(clientTimeZone !== undefined ? { timeZone: clientTimeZone } : {}),
+              ...(clientTzOffsetMinutes !== undefined
+                ? { tzOffsetMinutes: clientTzOffsetMinutes }
+                : {}),
+            }
+          : undefined,
     });
 
     if (!result.ok) {

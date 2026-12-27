@@ -1,10 +1,23 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   evaluateAllowedChanges,
   extractAllowedScreenshotsFromIssueBody,
   parseAllowedChanges,
+  readGitRefBaselineHashes,
+  readGitRefFileBuffer,
+  readGitRefFileUtf8,
+  resolvePrFirstCommitIso,
   type IssueRevisionHistory,
 } from '@/lib/look-lock/allowed-changes';
+import {
+  LOOK_LOCK_ALLOWED_CHANGES_REL_PATH,
+  LOOK_LOCK_BASELINES_REL_DIR,
+  LOOK_LOCK_DESIGN_TOKENS_REL_PATH,
+} from '@/lib/look-lock/manifest';
 
 const PR_FIRST_COMMIT = '2026-12-28T12:00:00Z';
 
@@ -288,5 +301,147 @@ describe('Part 5: Allowed screenshot changes gate', () => {
     });
     expect(result.ok).toBe(false);
     expect(result.errors.some((e) => /after.*first commit/i.test(e))).toBe(true);
+  });
+});
+
+describe('Git ref readers fail loudly on unreadable refs and cleanly handle pre-baseline commits', () => {
+  function runGit(cwd: string, ...args: string[]): string {
+    return execFileSync('git', args, {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: 'Test',
+        GIT_AUTHOR_EMAIL: 'test@example.com',
+        GIT_COMMITTER_NAME: 'Test',
+        GIT_COMMITTER_EMAIL: 'test@example.com',
+      },
+      stdio: 'pipe',
+    }).trim();
+  }
+
+  it('throws loudly when the git ref is nonexistent/unreadable or repoRoot is not a git repo', async () => {
+    const tmpRepo = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-look-lock-git-badref-'));
+    const nonGitDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-look-lock-nongit-'));
+    try {
+      await fs.writeFile(path.join(tmpRepo, 'README.md'), 'hello\n', 'utf8');
+      runGit(tmpRepo, 'init', '-b', 'main');
+      runGit(tmpRepo, 'add', '.');
+      runGit(tmpRepo, 'commit', '-m', 'initial');
+
+      const missingSha = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+
+      expect(() => readGitRefBaselineHashes(tmpRepo, missingSha)).toThrow(
+        /not readable|Not a valid object/i
+      );
+      expect(() =>
+        readGitRefFileUtf8(tmpRepo, missingSha, LOOK_LOCK_DESIGN_TOKENS_REL_PATH)
+      ).toThrow(/not readable|Not a valid object/i);
+      expect(() =>
+        readGitRefFileBuffer(tmpRepo, missingSha, `${LOOK_LOCK_BASELINES_REL_DIR}/1512x850/landing.png`)
+      ).toThrow(/not readable|Not a valid object/i);
+      expect(() => resolvePrFirstCommitIso(tmpRepo, missingSha, 'HEAD')).toThrow(
+        /not readable|Not a valid object/i
+      );
+      expect(() => resolvePrFirstCommitIso(tmpRepo, 'HEAD', missingSha)).toThrow(
+        /not readable|Not a valid object/i
+      );
+
+      // Non-git directory must also throw instead of silently returning empty / null
+      expect(() => readGitRefBaselineHashes(nonGitDir, 'HEAD')).toThrow(
+        /not readable|not a git repository/i
+      );
+      expect(() =>
+        readGitRefFileUtf8(nonGitDir, 'HEAD', LOOK_LOCK_DESIGN_TOKENS_REL_PATH)
+      ).toThrow(/not readable|not a git repository/i);
+    } finally {
+      await fs.rm(tmpRepo, { recursive: true, force: true });
+      await fs.rm(nonGitDir, { recursive: true, force: true });
+    }
+  });
+
+  it('cleanly returns empty Map / null on a valid commit predating baselines (even when files exist on disk in HEAD), and reads them once committed', async () => {
+    const tmpRepo = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-look-lock-git-valid-'));
+    try {
+      await fs.writeFile(path.join(tmpRepo, 'README.md'), 'initial\n', 'utf8');
+      runGit(tmpRepo, 'init', '-b', 'main');
+      runGit(tmpRepo, 'add', '.');
+      runGit(tmpRepo, 'commit', '-m', 'pre-baseline commit');
+      const preBaselineSha = runGit(tmpRepo, 'rev-parse', 'HEAD');
+
+      // Case 1: files neither in preBaselineSha nor on disk
+      expect(readGitRefBaselineHashes(tmpRepo, preBaselineSha).size).toBe(0);
+      expect(
+        readGitRefFileUtf8(tmpRepo, preBaselineSha, LOOK_LOCK_DESIGN_TOKENS_REL_PATH)
+      ).toBeNull();
+      expect(
+        readGitRefFileBuffer(
+          tmpRepo,
+          preBaselineSha,
+          `${LOOK_LOCK_BASELINES_REL_DIR}/1512x850/landing.png`
+        )
+      ).toBeNull();
+
+      // Now add baselines + design tokens + allowed-changes on a new commit (so they EXIST on disk!)
+      const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      await fs.mkdir(path.join(tmpRepo, LOOK_LOCK_BASELINES_REL_DIR, '1512x850'), {
+        recursive: true,
+      });
+      await fs.writeFile(
+        path.join(tmpRepo, LOOK_LOCK_BASELINES_REL_DIR, '1512x850', 'landing.png'),
+        pngBytes
+      );
+      await fs.writeFile(
+        path.join(tmpRepo, LOOK_LOCK_DESIGN_TOKENS_REL_PATH),
+        '{"schemaVersion":1}\n',
+        'utf8'
+      );
+      await fs.writeFile(
+        path.join(tmpRepo, LOOK_LOCK_ALLOWED_CHANGES_REL_PATH),
+        '# allowed\n',
+        'utf8'
+      );
+      runGit(tmpRepo, 'add', '.');
+      runGit(tmpRepo, 'commit', '-m', 'add baselines');
+      const withBaselinesSha = runGit(tmpRepo, 'rev-parse', 'HEAD');
+
+      // Case 2: files exist on disk in HEAD, but NOT in preBaselineSha (git reports "exists on disk, but not in")
+      expect(readGitRefBaselineHashes(tmpRepo, preBaselineSha).size).toBe(0);
+      expect(
+        readGitRefFileUtf8(tmpRepo, preBaselineSha, LOOK_LOCK_DESIGN_TOKENS_REL_PATH)
+      ).toBeNull();
+      expect(
+        readGitRefFileUtf8(tmpRepo, preBaselineSha, LOOK_LOCK_ALLOWED_CHANGES_REL_PATH)
+      ).toBeNull();
+      expect(
+        readGitRefFileBuffer(
+          tmpRepo,
+          preBaselineSha,
+          `${LOOK_LOCK_BASELINES_REL_DIR}/1512x850/landing.png`
+        )
+      ).toBeNull();
+
+      // Case 3: valid commit WITH baselines reads hashes, UTF-8 text, binary buffer, and first commit timestamp
+      const hashes = readGitRefBaselineHashes(tmpRepo, withBaselinesSha);
+      expect(hashes.size).toBe(1);
+      expect(hashes.has('1512x850/landing.png')).toBe(true);
+      expect(
+        readGitRefFileUtf8(tmpRepo, withBaselinesSha, LOOK_LOCK_DESIGN_TOKENS_REL_PATH)
+      ).toBe('{"schemaVersion":1}\n');
+      expect(
+        readGitRefFileBuffer(
+          tmpRepo,
+          withBaselinesSha,
+          `${LOOK_LOCK_BASELINES_REL_DIR}/1512x850/landing.png`
+        )
+      ).toEqual(pngBytes);
+
+      const firstCommitIso = resolvePrFirstCommitIso(tmpRepo, preBaselineSha, withBaselinesSha);
+      expect(firstCommitIso).toBeTruthy();
+      expect(Number.isFinite(Date.parse(firstCommitIso!))).toBe(true);
+      expect(resolvePrFirstCommitIso(tmpRepo, withBaselinesSha, withBaselinesSha)).toBeNull();
+    } finally {
+      await fs.rm(tmpRepo, { recursive: true, force: true });
+    }
   });
 });

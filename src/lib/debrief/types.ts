@@ -182,6 +182,7 @@ export interface DebriefSummaryDTO {
   topicTitle: string | null;
   pinnedContentReleaseId: string;
   status: 'submitted' | 'expired';
+  isPractice?: boolean;
   submittedAt: string | null;
   gradedAt: string;
   overallScore: DebriefOverallScoreDTO;
