@@ -9,13 +9,28 @@ import {
   clearAttemptOfflineBuffer,
   consumeAttemptFreshStart,
   getAttemptBufferStorageKey,
-  getUnconfirmedOfflineEntries,
+  getUnconfirmedAnswerOfflineEntries,
+  getUnconfirmedFlagOfflineEntries,
   readAttemptLocalState,
   readAttemptOfflineBuffer,
   writeAttemptLocalState,
   writeAttemptOfflineEntry,
   type AttemptOfflineBuffer,
 } from '@/lib/assessments/offline-buffer';
+import {
+  ABANDON_NO_REPLY_MESSAGE,
+  REVIEW_FETCH_TIMEOUT_MS,
+  SUBMIT_FLUSH_WAIT_MS,
+  SUBMIT_NO_REPLY_MESSAGE,
+  TEST_REQUEST_TIMEOUT_MS,
+  computeSaveRetryDelayMs,
+  fetchWithTimeout,
+  formatBlockedSubmitBody,
+  formatOfflineWaitingStatus,
+  resolveSaveAnnouncementTransition,
+  type SaveAnnouncementBucket,
+  type VisualSaveStatus,
+} from '@/lib/assessments/offline-save';
 import type {
   ActiveAttemptDetailDTO,
   AttemptResponseStateDTO,
@@ -46,6 +61,7 @@ export interface TopicTestRunnerProps {
 
 type NavFilter = 'all' | 'unanswered' | 'flagged';
 type RunnerMode = 'question' | 'review';
+type EndedElsewhereState = { reason: 'submitted' | 'abandoned'; href: string };
 
 function buildInitialResponses(attempt: ActiveAttemptDetailDTO): LocalResponseMap {
   const map: LocalResponseMap = {};
@@ -55,9 +71,31 @@ function buildInitialResponses(attempt: ActiveAttemptDetailDTO): LocalResponseMa
       flagged: item.response.flagged,
       sequenceRev: item.response.sequenceRev,
       updatedAt: item.response.updatedAt,
+      answerUpdatedAtMs: item.response.answerUpdatedAtMs ?? null,
+      flagUpdatedAtMs: item.response.flagUpdatedAtMs ?? null,
     };
   }
   return map;
+}
+
+function buildInitialServerConfirmedOptions(
+  attempt: ActiveAttemptDetailDTO
+): Record<number, string | null> {
+  const map: Record<number, string | null> = {};
+  for (const item of attempt.items) {
+    map[item.itemPosition] = item.response.selectedOptionId;
+  }
+  return map;
+}
+
+function addSortedUnique(prev: number[], value: number): number[] {
+  if (prev.includes(value)) return prev;
+  return [...prev, value].sort((a, b) => a - b);
+}
+
+function removeValue(prev: number[], value: number): number[] {
+  if (!prev.includes(value)) return prev;
+  return prev.filter((item) => item !== value);
 }
 
 /**
@@ -77,16 +115,26 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   const [navFilter, setNavFilter] = useState<NavFilter>('all');
   const [mode, setMode] = useState<RunnerMode>('question');
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
+  const [reviewLoading, setReviewLoading] = useState<boolean>(false);
   const [questionScrollResetKey, setQuestionScrollResetKey] = useState<number>(0);
   const [questionAnnouncement, setQuestionAnnouncement] = useState<string>('');
+  const [saveAnnouncement, setSaveAnnouncement] = useState<string>('');
 
+  const [isOnline, setIsOnline] = useState<boolean>(true);
   const [inFlightCount, setInFlightCount] = useState<number>(0);
-  const [unconfirmedPositions, setUnconfirmedPositions] = useState<number[]>([]);
+  const [pendingAnswerPositions, setPendingAnswerPositions] = useState<number[]>([]);
+  const [pendingFlagPositions, setPendingFlagPositions] = useState<number[]>([]);
+  const [failedAnswerPositions, setFailedAnswerPositions] = useState<number[]>([]);
+  const [failedFlagPositions, setFailedFlagPositions] = useState<number[]>([]);
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
-  const [flushBusy, setFlushBusy] = useState<boolean>(false);
-  const [flushGuardHighlighted, setFlushGuardHighlighted] = useState<boolean>(false);
+  const [endedElsewhere, setEndedElsewhere] = useState<EndedElsewhereState | null>(null);
+
+  const [savingForSubmit, setSavingForSubmit] = useState<boolean>(false);
+  const [showBlockedSubmitBox, setShowBlockedSubmitBox] = useState<boolean>(false);
+  const [submitFeedbackScrollNonce, setSubmitFeedbackScrollNonce] = useState<number>(0);
   const [submitBusy, setSubmitBusy] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitNoReplyPolling, setSubmitNoReplyPolling] = useState<boolean>(false);
 
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const [abandonDialogOpen, setAbandonDialogOpen] = useState<boolean>(false);
@@ -98,15 +146,37 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   const abandonDialogRef = useRef<HTMLDivElement | null>(null);
   const abandonCancelButtonRef = useRef<HTMLButtonElement | null>(null);
   const questionHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const submitFeedbackRef = useRef<HTMLDivElement | null>(null);
   const pendingQuestionFocusRef = useRef<boolean>(false);
+
   const responsesRef = useRef<LocalResponseMap>(responses);
   responsesRef.current = responses;
+  const serverConfirmedOptionsRef = useRef<Record<number, string | null>>(
+    buildInitialServerConfirmedOptions(initialAttempt)
+  );
+  const serverOffsetMsRef = useRef<number>(
+    initialAttempt.serverNow && Number.isFinite(Date.parse(initialAttempt.serverNow))
+      ? Date.parse(initialAttempt.serverNow) - Date.now()
+      : 0
+  );
+  const lastClickServerMsRef = useRef<number>(0);
+
   const currentPositionRef = useRef<number>(currentPosition);
   currentPositionRef.current = currentPosition;
   const modeRef = useRef<RunnerMode>(mode);
   modeRef.current = mode;
   const isVerifyingRef = useRef<boolean>(isVerifying);
   isVerifyingRef.current = isVerifying;
+  const endedElsewhereRef = useRef<EndedElsewhereState | null>(endedElsewhere);
+  endedElsewhereRef.current = endedElsewhere;
+  const pendingAnswerPositionsRef = useRef<number[]>(pendingAnswerPositions);
+  pendingAnswerPositionsRef.current = pendingAnswerPositions;
+  const pendingFlagPositionsRef = useRef<number[]>(pendingFlagPositions);
+  pendingFlagPositionsRef.current = pendingFlagPositions;
+  const submitNoReplyPollingRef = useRef<boolean>(submitNoReplyPolling);
+  submitNoReplyPollingRef.current = submitNoReplyPolling;
+  const prevAnnouncedBucketRef = useRef<SaveAnnouncementBucket>('saved');
+
   const isMountedRef = useRef<boolean>(true);
   const redirectedRef = useRef<boolean>(false);
   const isFreshStartRef = useRef<boolean | null>(null);
@@ -116,6 +186,102 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   const verifyAbortRef = useRef<AbortController | null>(null);
   const pendingReplaceUrlRef = useRef<string | null>(null);
   const pendingReplaceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const submitAttemptTokenRef = useRef<number>(0);
+  const reviewFetchTokenRef = useRef<number>(0);
+
+  const retryTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const retryAttemptsRef = useRef<Map<string, number>>(new Map());
+  const inFlightPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map());
+
+  const submitPollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const submitPollAttemptRef = useRef<number>(0);
+  const submitPollInFlightRef = useRef<boolean>(false);
+
+  const resultsPath = `/attempts/${encodeURIComponent(attemptId)}/results`;
+  const fallbackReturnUrl = initialAttempt.returnUrl || '/course';
+
+  const addPendingPosition = useCallback((kind: 'answer' | 'flag', pos: number) => {
+    if (kind === 'answer') {
+      const next = addSortedUnique(pendingAnswerPositionsRef.current, pos);
+      pendingAnswerPositionsRef.current = next;
+      setPendingAnswerPositions(next);
+    } else {
+      const next = addSortedUnique(pendingFlagPositionsRef.current, pos);
+      pendingFlagPositionsRef.current = next;
+      setPendingFlagPositions(next);
+    }
+  }, []);
+
+  const removePendingPosition = useCallback((kind: 'answer' | 'flag', pos: number) => {
+    if (kind === 'answer') {
+      const next = removeValue(pendingAnswerPositionsRef.current, pos);
+      pendingAnswerPositionsRef.current = next;
+      setPendingAnswerPositions(next);
+    } else {
+      const next = removeValue(pendingFlagPositionsRef.current, pos);
+      pendingFlagPositionsRef.current = next;
+      setPendingFlagPositions(next);
+    }
+  }, []);
+
+  const removePendingPositionsBatch = useCallback(
+    (kind: 'answer' | 'flag', positions: readonly number[]) => {
+      if (positions.length === 0) return;
+      const set = new Set(positions);
+      if (kind === 'answer') {
+        const next = pendingAnswerPositionsRef.current.filter((p) => !set.has(p));
+        pendingAnswerPositionsRef.current = next;
+        setPendingAnswerPositions(next);
+      } else {
+        const next = pendingFlagPositionsRef.current.filter((p) => !set.has(p));
+        pendingFlagPositionsRef.current = next;
+        setPendingFlagPositions(next);
+      }
+    },
+    []
+  );
+
+  const allocateClickServerMs = useCallback((): number => {
+    const estimated = Math.round(Date.now() + serverOffsetMsRef.current);
+    const next = Math.max(estimated, lastClickServerMsRef.current + 1);
+    lastClickServerMsRef.current = next;
+    return next;
+  }, []);
+
+  const clearRetryForKey = useCallback((key: string) => {
+    const existing = retryTimersRef.current.get(key);
+    if (existing !== undefined) {
+      clearTimeout(existing);
+      retryTimersRef.current.delete(key);
+    }
+    retryAttemptsRef.current.delete(key);
+  }, []);
+
+  const clearAllSaveRetryTimers = useCallback(() => {
+    for (const timer of retryTimersRef.current.values()) {
+      clearTimeout(timer);
+    }
+    retryTimersRef.current.clear();
+    retryAttemptsRef.current.clear();
+  }, []);
+
+  const stopSubmitNoReplyPolling = useCallback(() => {
+    if (submitPollTimerRef.current !== null) {
+      clearTimeout(submitPollTimerRef.current);
+      submitPollTimerRef.current = null;
+    }
+    submitPollAttemptRef.current = 0;
+    submitPollInFlightRef.current = false;
+    setSubmitNoReplyPolling(false);
+  }, []);
+
+  const cancelPendingSubmit = useCallback(() => {
+    submitAttemptTokenRef.current += 1;
+    setSavingForSubmit(false);
+    setShowBlockedSubmitBox(false);
+    setSubmitError(null);
+    stopSubmitNoReplyPolling();
+  }, [stopSubmitNoReplyPolling]);
 
   const clearVerifyTimers = useCallback(() => {
     if (verifyTimeoutRef.current !== null) {
@@ -135,10 +301,33 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     }
   }, []);
 
+  const markEndedElsewhere = useCallback(
+    (reason: 'submitted' | 'abandoned', href: string) => {
+      clearAllSaveRetryTimers();
+      stopSubmitNoReplyPolling();
+      submitAttemptTokenRef.current += 1;
+      setSavingForSubmit(false);
+      setShowBlockedSubmitBox(false);
+      setReviewLoading(false);
+      setMenuOpen(false);
+      setAbandonDialogOpen(false);
+      pendingAnswerPositionsRef.current = [];
+      pendingFlagPositionsRef.current = [];
+      setPendingAnswerPositions([]);
+      setPendingFlagPositions([]);
+      setFailedAnswerPositions([]);
+      setFailedFlagPositions([]);
+      setEndedElsewhere({ reason, href });
+    },
+    [clearAllSaveRetryTimers, stopSubmitNoReplyPolling]
+  );
+
   const replaceOutOfAttempt = useCallback(
     (targetUrl: string) => {
       if (redirectedRef.current) return;
       redirectedRef.current = true;
+      clearAllSaveRetryTimers();
+      stopSubmitNoReplyPolling();
       clearVerifyTimers();
       clearAttemptOfflineBuffer(learnerId, attemptId);
       clearAttemptLocalState(learnerId, attemptId);
@@ -164,19 +353,28 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
       router.replace(targetUrl);
     },
-    [attemptId, clearPendingReplaceTimer, clearVerifyTimers, learnerId, router]
+    [
+      attemptId,
+      clearAllSaveRetryTimers,
+      clearPendingReplaceTimer,
+      clearVerifyTimers,
+      learnerId,
+      router,
+      stopSubmitNoReplyPolling,
+    ]
   );
 
   const navigateToResults = useCallback(
     (resultsUrl?: string) => {
-      replaceOutOfAttempt(resultsUrl || `/attempts/${encodeURIComponent(attemptId)}/results`);
+      replaceOutOfAttempt(resultsUrl || resultsPath);
     },
-    [attemptId, replaceOutOfAttempt]
+    [replaceOutOfAttempt, resultsPath]
   );
 
   const syncAttemptWithServer = useCallback(
-    async (options?: { blocking?: boolean }) => {
+    async (options?: { blocking?: boolean; redirectOnEnded?: boolean }) => {
       const blocking = Boolean(options?.blocking);
+      const redirectOnEnded = options?.redirectOnEnded ?? blocking;
       if (!isMountedRef.current || redirectedRef.current) return;
 
       let token = verifyTokenRef.current;
@@ -219,11 +417,15 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       };
 
       try {
-        const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}`, {
-          cache: 'no-store',
-          credentials: 'same-origin',
-          ...(signal ? { signal } : {}),
-        });
+        const res = await fetchWithTimeout(
+          `/api/attempts/${encodeURIComponent(attemptId)}`,
+          {
+            cache: 'no-store',
+            credentials: 'same-origin',
+            ...(signal ? { signal } : {}),
+          },
+          blocking ? VERIFY_TIMEOUT_MS : TEST_REQUEST_TIMEOUT_MS
+        );
         if (!isMountedRef.current || signal?.aborted || redirectedRef.current) return;
 
         if (res.status === 401) {
@@ -240,13 +442,27 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         const fresh = (await res.json()) as ActiveAttemptDetailDTO;
         if (!isMountedRef.current || signal?.aborted || redirectedRef.current) return;
 
+        if (fresh.serverNow && Number.isFinite(Date.parse(fresh.serverNow))) {
+          serverOffsetMsRef.current = Date.parse(fresh.serverNow) - Date.now();
+        }
+
         if (fresh.status === 'submitted' || fresh.status === 'expired') {
-          navigateToResults(fresh.resultsUrl);
+          if (redirectOnEnded || submitNoReplyPollingRef.current) {
+            navigateToResults(fresh.resultsUrl);
+          } else {
+            unlockIfCurrent();
+            markEndedElsewhere('submitted', fresh.resultsUrl || resultsPath);
+          }
           return;
         }
 
         if (fresh.status === 'abandoned') {
-          replaceOutOfAttempt(fresh.returnUrl || initialAttempt.returnUrl || '/course');
+          if (redirectOnEnded) {
+            replaceOutOfAttempt(fresh.returnUrl || fallbackReturnUrl);
+          } else {
+            unlockIfCurrent();
+            markEndedElsewhere('abandoned', fresh.returnUrl || fallbackReturnUrl);
+          }
           return;
         }
 
@@ -256,13 +472,28 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           learnerId,
           attemptId
         );
+        for (const [posStr, optId] of Object.entries(merged.serverConfirmedOptions)) {
+          serverConfirmedOptionsRef.current[Number(posStr)] = optId;
+        }
         if (merged.changed) {
           responsesRef.current = merged.next;
           setResponses(merged.next);
         }
-        if (merged.confirmedPositions.length > 0) {
-          const confirmedSet = new Set(merged.confirmedPositions);
-          setUnconfirmedPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
+        if (merged.confirmedAnswerPositions.length > 0) {
+          const confirmedSet = new Set(merged.confirmedAnswerPositions);
+          removePendingPositionsBatch('answer', merged.confirmedAnswerPositions);
+          setFailedAnswerPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
+          for (const pos of merged.confirmedAnswerPositions) {
+            clearRetryForKey(`answer:${pos}`);
+          }
+        }
+        if (merged.confirmedFlagPositions.length > 0) {
+          const confirmedSet = new Set(merged.confirmedFlagPositions);
+          removePendingPositionsBatch('flag', merged.confirmedFlagPositions);
+          setFailedFlagPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
+          for (const pos of merged.confirmedFlagPositions) {
+            clearRetryForKey(`flag:${pos}`);
+          }
         }
 
         if (!hasLocalPositionRef.current) {
@@ -273,174 +504,363 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
         unlockIfCurrent();
       } catch {
-        // Transient offline/network error or 5s timeout: keep working against local state
+        // Transient offline/network error or timeout: keep working against local state
         unlockIfCurrent();
       }
     },
     [
       attemptId,
+      clearRetryForKey,
       clearVerifyTimers,
-      initialAttempt.returnUrl,
+      fallbackReturnUrl,
       learnerId,
+      markEndedElsewhere,
       navigateToResults,
       replaceOutOfAttempt,
+      resultsPath,
     ]
   );
 
-  const persistSingleResponse = useCallback(
-    async (
-      itemPosition: number,
-      payload: { selectedOptionId: string | null; flagged: boolean; sequenceRev: number }
-    ): Promise<boolean> => {
-      setInFlightCount((c) => c + 1);
-      try {
-        const res = await fetch(
-          `/api/attempts/${encodeURIComponent(attemptId)}/responses/${itemPosition}`,
-          {
-            method: 'PUT',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          }
-        );
+  const retrySinglePendingRef = useRef<
+    (itemPosition: number, kind: 'answer' | 'flag', options?: { force?: boolean }) => Promise<boolean>
+  >(async () => false);
 
-        if (res.status === 401) {
-          setSessionExpired(true);
-          setUnconfirmedPositions((prev) =>
-            prev.includes(itemPosition) ? prev : [...prev, itemPosition].sort((a, b) => a - b)
-          );
+  const scheduleRetryForKey = useCallback((itemPosition: number, kind: 'answer' | 'flag') => {
+    if (!isMountedRef.current || redirectedRef.current || endedElsewhereRef.current) return;
+    const key = `${kind}:${itemPosition}`;
+    const existingTimer = retryTimersRef.current.get(key);
+    if (existingTimer !== undefined) {
+      clearTimeout(existingTimer);
+    }
+    const attemptIndex = retryAttemptsRef.current.get(key) ?? 0;
+    retryAttemptsRef.current.set(key, attemptIndex + 1);
+    const delayMs = computeSaveRetryDelayMs(attemptIndex);
+
+    const timerId = setTimeout(() => {
+      retryTimersRef.current.delete(key);
+      if (!isMountedRef.current || redirectedRef.current || endedElsewhereRef.current) return;
+      void retrySinglePendingRef.current(itemPosition, kind, { force: false });
+    }, delayMs);
+    retryTimersRef.current.set(key, timerId);
+  }, []);
+
+  const persistSingleMutation = useCallback(
+    (
+      itemPosition: number,
+      kind: 'answer' | 'flag',
+      payload: {
+        selectedOptionId?: string | null;
+        flagged?: boolean;
+        sequenceRev: number;
+        answerUpdatedAtMs?: number | null;
+        flagUpdatedAtMs?: number | null;
+      }
+    ): Promise<boolean> => {
+      const key = `${kind}:${itemPosition}`;
+
+      let run!: Promise<boolean>;
+      run = (async (): Promise<boolean> => {
+        if (!isMountedRef.current || redirectedRef.current || endedElsewhereRef.current) {
           return false;
         }
 
-        if (res.status === 409) {
-          const errBody = (await res.json().catch(() => null)) as { error?: unknown } | null;
-          if (
-            errBody?.error === 'attempt_not_in_progress' ||
-            errBody?.error === 'attempt_expired'
-          ) {
-            setUnconfirmedPositions((prev) => prev.filter((pos) => pos !== itemPosition));
-            void syncAttemptWithServer();
+        setInFlightCount((c) => c + 1);
+        try {
+          const requestBody: Record<string, unknown> = {
+            sequenceRev: payload.sequenceRev,
+          };
+          if (kind === 'answer') {
+            requestBody.selectedOptionId = payload.selectedOptionId ?? null;
+            if (typeof payload.answerUpdatedAtMs === 'number') {
+              requestBody.answerUpdatedAtMs = payload.answerUpdatedAtMs;
+            }
+          } else {
+            requestBody.flagged = Boolean(payload.flagged);
+            if (typeof payload.flagUpdatedAtMs === 'number') {
+              requestBody.flagUpdatedAtMs = payload.flagUpdatedAtMs;
+            }
+          }
+
+          const res = await fetchWithTimeout(
+            `/api/attempts/${encodeURIComponent(attemptId)}/responses/${itemPosition}`,
+            {
+              method: 'PUT',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(requestBody),
+            },
+            TEST_REQUEST_TIMEOUT_MS
+          );
+
+          if (!isMountedRef.current || redirectedRef.current) return false;
+
+          if (res.status === 401) {
+            setSessionExpired(true);
+            addPendingPosition(kind, itemPosition);
+            if (kind === 'answer') {
+              setFailedAnswerPositions((prev) => addSortedUnique(prev, itemPosition));
+            } else {
+              setFailedFlagPositions((prev) => addSortedUnique(prev, itemPosition));
+            }
             return false;
           }
-        }
 
-        if (!res.ok) {
-          setUnconfirmedPositions((prev) =>
-            prev.includes(itemPosition) ? prev : [...prev, itemPosition].sort((a, b) => a - b)
-          );
-          return false;
-        }
-
-        setSessionExpired(false);
-        const saved = (await res.json()) as SaveResponseResultDTO;
-        const reconciled = reconcileSavedResponse({
-          learnerId,
-          attemptId,
-          itemPosition,
-          payloadSequenceRev: payload.sequenceRev,
-          saved,
-          latestLocal: responsesRef.current[itemPosition],
-        });
-
-        if (reconciled.shouldUpdateState) {
-          setResponses((prev) => {
-            const cur = prev[itemPosition];
-            if (cur && cur.sequenceRev > reconciled.nextEntry.sequenceRev) {
-              return prev;
+          if (res.status === 409) {
+            const errBody = (await res.json().catch(() => null)) as { error?: unknown } | null;
+            if (
+              errBody?.error === 'attempt_not_in_progress' ||
+              errBody?.error === 'attempt_expired'
+            ) {
+              clearAllSaveRetryTimers();
+              void syncAttemptWithServer({ blocking: false, redirectOnEnded: false });
+              return false;
             }
-            const nextMap = {
-              ...prev,
-              [itemPosition]: reconciled.nextEntry,
-            };
-            responsesRef.current = nextMap;
-            return nextMap;
-          });
-        }
-        if (reconciled.shouldClearUnconfirmed) {
-          setUnconfirmedPositions((prev) => prev.filter((pos) => pos !== itemPosition));
-        }
+          }
 
-        return true;
-      } catch {
-        setUnconfirmedPositions((prev) =>
-          prev.includes(itemPosition) ? prev : [...prev, itemPosition].sort((a, b) => a - b)
-        );
-        return false;
-      } finally {
-        setInFlightCount((c) => Math.max(0, c - 1));
-      }
+          if (!res.ok) {
+            const latest = responsesRef.current[itemPosition];
+            if (
+              kind === 'answer' &&
+              typeof payload.answerUpdatedAtMs === 'number' &&
+              typeof latest?.answerUpdatedAtMs === 'number' &&
+              latest.answerUpdatedAtMs > payload.answerUpdatedAtMs
+            ) {
+              return true;
+            }
+            if (
+              kind === 'flag' &&
+              typeof payload.flagUpdatedAtMs === 'number' &&
+              typeof latest?.flagUpdatedAtMs === 'number' &&
+              latest.flagUpdatedAtMs > payload.flagUpdatedAtMs
+            ) {
+              return true;
+            }
+            addPendingPosition(kind, itemPosition);
+            if (kind === 'answer') {
+              setFailedAnswerPositions((prev) => addSortedUnique(prev, itemPosition));
+            } else {
+              setFailedFlagPositions((prev) => addSortedUnique(prev, itemPosition));
+            }
+            scheduleRetryForKey(itemPosition, kind);
+            return false;
+          }
+
+          setSessionExpired(false);
+          const saved = (await res.json()) as SaveResponseResultDTO;
+          if (!isMountedRef.current || redirectedRef.current) return false;
+
+          if (saved.serverNow && Number.isFinite(Date.parse(saved.serverNow))) {
+            serverOffsetMsRef.current = Date.parse(saved.serverNow) - Date.now();
+          }
+          serverConfirmedOptionsRef.current[itemPosition] = saved.selectedOptionId;
+
+          const reconciled = reconcileSavedResponse({
+            learnerId,
+            attemptId,
+            itemPosition,
+            payloadSequenceRev: payload.sequenceRev,
+            saved,
+            latestLocal: responsesRef.current[itemPosition],
+            kind,
+            sentAnswerUpdatedAtMs: payload.answerUpdatedAtMs ?? null,
+            sentFlagUpdatedAtMs: payload.flagUpdatedAtMs ?? null,
+          });
+
+          if (reconciled.shouldUpdateState) {
+            setResponses((prev) => {
+              const nextMap = {
+                ...prev,
+                [itemPosition]: reconciled.nextEntry,
+              };
+              responsesRef.current = nextMap;
+              return nextMap;
+            });
+          }
+
+          if (reconciled.shouldClearAnswerUnconfirmed) {
+            removePendingPosition('answer', itemPosition);
+            setFailedAnswerPositions((prev) => removeValue(prev, itemPosition));
+            clearRetryForKey(`answer:${itemPosition}`);
+          }
+          if (reconciled.shouldClearFlagUnconfirmed) {
+            removePendingPosition('flag', itemPosition);
+            setFailedFlagPositions((prev) => removeValue(prev, itemPosition));
+            clearRetryForKey(`flag:${itemPosition}`);
+          }
+
+          return kind === 'answer'
+            ? reconciled.shouldClearAnswerUnconfirmed
+            : reconciled.shouldClearFlagUnconfirmed;
+        } catch {
+          if (!isMountedRef.current || redirectedRef.current) return false;
+          const latest = responsesRef.current[itemPosition];
+          if (
+            kind === 'answer' &&
+            typeof payload.answerUpdatedAtMs === 'number' &&
+            typeof latest?.answerUpdatedAtMs === 'number' &&
+            latest.answerUpdatedAtMs > payload.answerUpdatedAtMs
+          ) {
+            return true;
+          }
+          if (
+            kind === 'flag' &&
+            typeof payload.flagUpdatedAtMs === 'number' &&
+            typeof latest?.flagUpdatedAtMs === 'number' &&
+            latest.flagUpdatedAtMs > payload.flagUpdatedAtMs
+          ) {
+            return true;
+          }
+          addPendingPosition(kind, itemPosition);
+          if (kind === 'answer') {
+            setFailedAnswerPositions((prev) => addSortedUnique(prev, itemPosition));
+          } else {
+            setFailedFlagPositions((prev) => addSortedUnique(prev, itemPosition));
+          }
+          scheduleRetryForKey(itemPosition, kind);
+          return false;
+        } finally {
+          if (inFlightPromisesRef.current.get(key) === run) {
+            inFlightPromisesRef.current.delete(key);
+          }
+          if (isMountedRef.current) {
+            setInFlightCount((c) => Math.max(0, c - 1));
+          }
+        }
+      })();
+
+      inFlightPromisesRef.current.set(key, run);
+      return run;
     },
-    [attemptId, learnerId, syncAttemptWithServer]
+    [
+      attemptId,
+      clearAllSaveRetryTimers,
+      clearRetryForKey,
+      learnerId,
+      scheduleRetryForKey,
+      syncAttemptWithServer,
+    ]
   );
 
-  const flushAllUnconfirmed = useCallback(async (): Promise<boolean> => {
-    const pendingEntries = getUnconfirmedOfflineEntries(learnerId, attemptId);
-    if (pendingEntries.length === 0) {
-      setUnconfirmedPositions([]);
-      setFlushGuardHighlighted(false);
-      return true;
-    }
+  const retrySinglePending = useCallback(
+    async (
+      itemPosition: number,
+      kind: 'answer' | 'flag',
+      options?: { force?: boolean }
+    ): Promise<boolean> => {
+      if (!isMountedRef.current || redirectedRef.current || endedElsewhereRef.current) return false;
 
-    setFlushBusy(true);
-    setSubmitError(null);
-    try {
-      let allSucceeded = true;
-      for (const entry of pendingEntries) {
-        const latest = responsesRef.current[entry.itemPosition];
-        const effective =
-          latest && latest.sequenceRev >= entry.sequenceRev
-            ? {
-                selectedOptionId: latest.selectedOptionId,
-                flagged: latest.flagged,
-                sequenceRev: latest.sequenceRev,
-              }
-            : {
-                selectedOptionId: entry.selectedOptionId,
-                flagged: entry.flagged,
-                sequenceRev: entry.sequenceRev,
-              };
+      if (kind === 'answer' && !pendingAnswerPositionsRef.current.includes(itemPosition)) {
+        return true;
+      }
+      if (kind === 'flag' && !pendingFlagPositionsRef.current.includes(itemPosition)) {
+        return true;
+      }
 
-        const ok = await persistSingleResponse(entry.itemPosition, effective);
-        if (!ok) {
-          allSucceeded = false;
+      if (!options?.force && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        scheduleRetryForKey(itemPosition, kind);
+        return false;
+      }
+
+      const latest = responsesRef.current[itemPosition];
+      const buffered = readAttemptOfflineBuffer(learnerId, attemptId)[String(itemPosition)];
+      const base = resolveBaseResponseForMutation(latest, buffered);
+
+      if (kind === 'answer') {
+        if (base.selectedOptionId === null) {
+          removePendingPosition('answer', itemPosition);
+          setFailedAnswerPositions((prev) => removeValue(prev, itemPosition));
+          return true;
         }
+        return persistSingleMutation(itemPosition, 'answer', {
+          selectedOptionId: base.selectedOptionId,
+          sequenceRev: Math.max(1, base.sequenceRev),
+          answerUpdatedAtMs: base.answerUpdatedAtMs ?? allocateClickServerMs(),
+        });
       }
-      if (allSucceeded) {
-        setFlushGuardHighlighted(false);
-      }
-      return allSucceeded;
-    } finally {
-      setFlushBusy(false);
-    }
-  }, [learnerId, attemptId, persistSingleResponse]);
 
-  // StrictMode-safe mount/unmount lifecycle (runs before hydrate/verify useLayoutEffect)
+      return persistSingleMutation(itemPosition, 'flag', {
+        flagged: base.flagged,
+        sequenceRev: Math.max(1, base.sequenceRev),
+        flagUpdatedAtMs: base.flagUpdatedAtMs ?? allocateClickServerMs(),
+      });
+    },
+    [allocateClickServerMs, attemptId, learnerId, persistSingleMutation, scheduleRetryForKey]
+  );
+  retrySinglePendingRef.current = retrySinglePending;
+
+  const retryAllPendingNow = useCallback(
+    async (options?: { force?: boolean }) => {
+      if (endedElsewhereRef.current) return;
+      const force = Boolean(options?.force);
+      const ansPositions = [...pendingAnswerPositionsRef.current];
+      const flagPositions = [...pendingFlagPositionsRef.current];
+
+      const tasks: Promise<boolean>[] = [];
+      for (const pos of ansPositions) {
+        clearRetryForKey(`answer:${pos}`);
+        tasks.push(retrySinglePending(pos, 'answer', { force }));
+      }
+      for (const pos of flagPositions) {
+        clearRetryForKey(`flag:${pos}`);
+        tasks.push(retrySinglePending(pos, 'flag', { force }));
+      }
+      await Promise.all(tasks);
+    },
+    [clearRetryForKey, retrySinglePending]
+  );
+
+  // Automatically hide the blocked-submit box once all pending answers are saved (never auto-submits!)
+  useEffect(() => {
+    if (showBlockedSubmitBox && pendingAnswerPositions.length === 0) {
+      setShowBlockedSubmitBox(false);
+    }
+  }, [pendingAnswerPositions.length, showBlockedSubmitBox]);
+
+  // StrictMode-safe mount/unmount lifecycle
   useLayoutEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      clearAllSaveRetryTimers();
       clearVerifyTimers();
       clearPendingReplaceTimer();
+      if (submitPollTimerRef.current !== null) {
+        clearTimeout(submitPollTimerRef.current);
+        submitPollTimerRef.current = null;
+      }
     };
-  }, [clearPendingReplaceTimer, clearVerifyTimers]);
+  }, [clearAllSaveRetryTimers, clearPendingReplaceTimer, clearVerifyTimers]);
 
   const hydrateFromDeviceStorage = useCallback(() => {
     const buffer = readAttemptOfflineBuffer(learnerId, attemptId);
     const hydrated = hydrateResponsesFromDeviceBuffer(responsesRef.current, items, buffer);
+    for (const [posStr, optId] of Object.entries(hydrated.serverConfirmedOptions)) {
+      serverConfirmedOptionsRef.current[Number(posStr)] = optId;
+    }
     if (hydrated.changed) {
       responsesRef.current = hydrated.next;
       setResponses(hydrated.next);
     }
-    if (hydrated.unconfirmedPositions.length > 0) {
-      setUnconfirmedPositions(hydrated.unconfirmedPositions);
+    if (hydrated.unconfirmedAnswerPositions.length > 0) {
+      setPendingAnswerPositions(hydrated.unconfirmedAnswerPositions);
+      pendingAnswerPositionsRef.current = hydrated.unconfirmedAnswerPositions;
+      setFailedAnswerPositions(hydrated.unconfirmedAnswerPositions);
     }
-    return hydrated.unconfirmedPositions.length > 0;
+    if (hydrated.unconfirmedFlagPositions.length > 0) {
+      setPendingFlagPositions(hydrated.unconfirmedFlagPositions);
+      pendingFlagPositionsRef.current = hydrated.unconfirmedFlagPositions;
+      setFailedFlagPositions(hydrated.unconfirmedFlagPositions);
+    }
+    return (
+      hydrated.unconfirmedAnswerPositions.length > 0 ||
+      hydrated.unconfirmedFlagPositions.length > 0
+    );
   }, [attemptId, items, learnerId]);
 
   const syncAttemptRef = useRef(syncAttemptWithServer);
   syncAttemptRef.current = syncAttemptWithServer;
-  const flushAllUnconfirmedRef = useRef(flushAllUnconfirmed);
-  flushAllUnconfirmedRef.current = flushAllUnconfirmed;
+  const retryAllPendingNowRef = useRef(retryAllPendingNow);
+  retryAllPendingNowRef.current = retryAllPendingNow;
   const hydrateFromDeviceStorageRef = useRef(hydrateFromDeviceStorage);
   hydrateFromDeviceStorageRef.current = hydrateFromDeviceStorage;
   const itemsLengthRef = useRef(items.length);
@@ -449,6 +869,8 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   // Synchronously hydrate device answers, saved position/review mode, and enter waiting state
   // before first paint on Back/Forward/Resume/Reload so "0/N answered" never flashes.
   useLayoutEffect(() => {
+    setIsOnline(typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+
     if (isFreshStartRef.current === null) {
       isFreshStartRef.current = consumeAttemptFreshStart(attemptId);
     }
@@ -474,11 +896,11 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     }
 
     if (!isFreshStartRef.current) {
-      void syncAttemptRef.current({ blocking: true });
+      void syncAttemptRef.current({ blocking: true, redirectOnEnded: true });
     }
 
     if (hasPendingOffline && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-      void flushAllUnconfirmedRef.current();
+      void retryAllPendingNowRef.current({ force: false });
     }
   }, [attemptId, learnerId]);
 
@@ -487,21 +909,124 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     const onPageShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
       hydrateFromDeviceStorage();
-      void syncAttemptWithServer({ blocking: true });
+      void syncAttemptWithServer({ blocking: true, redirectOnEnded: true });
     };
     window.addEventListener('pageshow', onPageShow);
     return () => window.removeEventListener('pageshow', onPageShow);
   }, [hydrateFromDeviceStorage, syncAttemptWithServer]);
 
+  // Poll server after Submit got no reply until it confirms submission
+  useEffect(() => {
+    if (!submitNoReplyPolling) return;
+
+    const runCheck = async () => {
+      if (!isMountedRef.current || redirectedRef.current || !submitNoReplyPollingRef.current) return;
+      if (submitPollInFlightRef.current) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        scheduleNext();
+        return;
+      }
+      submitPollInFlightRef.current = true;
+      try {
+        const res = await fetchWithTimeout(
+          `/api/attempts/${encodeURIComponent(attemptId)}`,
+          { cache: 'no-store', credentials: 'same-origin' },
+          TEST_REQUEST_TIMEOUT_MS
+        );
+        if (!isMountedRef.current || redirectedRef.current || !submitNoReplyPollingRef.current) {
+          return;
+        }
+        if (res.status === 401) {
+          setSessionExpired(true);
+          stopSubmitNoReplyPolling();
+          return;
+        }
+        if (res.ok) {
+          const fresh = (await res.json()) as ActiveAttemptDetailDTO;
+          if (!isMountedRef.current || redirectedRef.current) return;
+          if (fresh.status === 'submitted' || fresh.status === 'expired') {
+            stopSubmitNoReplyPolling();
+            navigateToResults(fresh.resultsUrl);
+            return;
+          }
+          if (fresh.status === 'abandoned') {
+            stopSubmitNoReplyPolling();
+            markEndedElsewhere('abandoned', fresh.returnUrl || fallbackReturnUrl);
+            return;
+          }
+        }
+        scheduleNext();
+      } catch {
+        scheduleNext();
+      } finally {
+        submitPollInFlightRef.current = false;
+      }
+    };
+
+    const scheduleNext = () => {
+      if (submitPollTimerRef.current !== null) {
+        clearTimeout(submitPollTimerRef.current);
+      }
+      if (!isMountedRef.current || redirectedRef.current || !submitNoReplyPollingRef.current) return;
+      const delayMs = computeSaveRetryDelayMs(submitPollAttemptRef.current);
+      submitPollAttemptRef.current += 1;
+      submitPollTimerRef.current = setTimeout(() => {
+        submitPollTimerRef.current = null;
+        void runCheck();
+      }, delayMs);
+    };
+
+    submitPollAttemptRef.current = 0;
+    scheduleNext();
+
+    const triggerNow = () => {
+      if (!submitNoReplyPollingRef.current) return;
+      if (submitPollTimerRef.current !== null) {
+        clearTimeout(submitPollTimerRef.current);
+        submitPollTimerRef.current = null;
+      }
+      submitPollAttemptRef.current = 0;
+      void runCheck();
+    };
+
+    window.addEventListener('online', triggerNow);
+    window.addEventListener('focus', triggerNow);
+    return () => {
+      window.removeEventListener('online', triggerNow);
+      window.removeEventListener('focus', triggerNow);
+      if (submitPollTimerRef.current !== null) {
+        clearTimeout(submitPollTimerRef.current);
+        submitPollTimerRef.current = null;
+      }
+    };
+  }, [
+    attemptId,
+    fallbackReturnUrl,
+    markEndedElsewhere,
+    navigateToResults,
+    stopSubmitNoReplyPolling,
+    submitNoReplyPolling,
+  ]);
+
   // Auto-flush buffered local edits & resync on reconnect; unlock verification immediately if offline
   useEffect(() => {
     const handleOnline = () => {
-      if (getUnconfirmedOfflineEntries(learnerId, attemptId).length > 0) {
-        void flushAllUnconfirmed();
+      setIsOnline(true);
+      if (
+        !endedElsewhereRef.current &&
+        (pendingAnswerPositionsRef.current.length > 0 ||
+          pendingFlagPositionsRef.current.length > 0 ||
+          getUnconfirmedAnswerOfflineEntries(learnerId, attemptId).length > 0 ||
+          getUnconfirmedFlagOfflineEntries(learnerId, attemptId).length > 0)
+      ) {
+        void retryAllPendingNow({ force: true });
       }
-      void syncAttemptWithServer({ blocking: false });
+      if (!endedElsewhereRef.current) {
+        void syncAttemptWithServer({ blocking: false, redirectOnEnded: false });
+      }
     };
     const handleOffline = () => {
+      setIsOnline(false);
       if (isVerifyingRef.current) {
         clearVerifyTimers();
         setIsVerifying(false);
@@ -513,16 +1038,17 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [learnerId, attemptId, clearVerifyTimers, flushAllUnconfirmed, syncAttemptWithServer]);
+  }, [attemptId, clearVerifyTimers, learnerId, retryAllPendingNow, syncAttemptWithServer]);
 
   // Sync attempt state & responses on focus and visibilitychange without disabling options
   useEffect(() => {
     const onFocus = () => {
-      void syncAttemptWithServer({ blocking: false });
+      if (endedElsewhereRef.current) return;
+      void syncAttemptWithServer({ blocking: false, redirectOnEnded: false });
     };
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        void syncAttemptWithServer({ blocking: false });
+      if (document.visibilityState === 'visible' && !endedElsewhereRef.current) {
+        void syncAttemptWithServer({ blocking: false, redirectOnEnded: false });
       }
     };
     window.addEventListener('focus', onFocus);
@@ -540,7 +1066,6 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         const targetUrl = pendingReplaceUrlRef.current;
         pendingReplaceUrlRef.current = null;
         clearPendingReplaceTimer();
-        // Defer one macrotask so Next.js finishes committing its own popstate traverse before replace
         pendingReplaceTimerRef.current = setTimeout(() => {
           pendingReplaceTimerRef.current = null;
           router.replace(targetUrl);
@@ -548,6 +1073,9 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         return;
       }
       const nextMode: RunnerMode = isReviewHistoryActive() ? 'review' : 'question';
+      if (modeRef.current === 'review' && nextMode === 'question') {
+        cancelPendingSubmit();
+      }
       setMode(nextMode);
       modeRef.current = nextMode;
       writeAttemptLocalState(learnerId, attemptId, {
@@ -557,7 +1085,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [attemptId, clearPendingReplaceTimer, learnerId, router]);
+  }, [attemptId, cancelPendingSubmit, clearPendingReplaceTimer, learnerId, router]);
 
   // Adopt cross-tab updates immediately via localStorage storage events
   useEffect(() => {
@@ -575,9 +1103,15 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           responsesRef.current = merged.next;
           setResponses(merged.next);
         }
-        if (merged.confirmedPositions.length > 0) {
-          const confirmedSet = new Set(merged.confirmedPositions);
-          setUnconfirmedPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
+        if (merged.confirmedAnswerPositions.length > 0) {
+          const confirmedSet = new Set(merged.confirmedAnswerPositions);
+          removePendingPositionsBatch('answer', merged.confirmedAnswerPositions);
+          setFailedAnswerPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
+        }
+        if (merged.confirmedFlagPositions.length > 0) {
+          const confirmedSet = new Set(merged.confirmedFlagPositions);
+          removePendingPositionsBatch('flag', merged.confirmedFlagPositions);
+          setFailedFlagPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
         }
       } catch {
         // Ignore malformed storage values
@@ -644,23 +1178,81 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         | { kind: 'select_option'; optionId: string }
         | { kind: 'toggle_flag' }
     ) => {
-      if (isVerifyingRef.current) return;
+      if (isVerifyingRef.current || endedElsewhereRef.current) return;
       const buffered = readAttemptOfflineBuffer(learnerId, attemptId)[String(itemPosition)];
       const base = resolveBaseResponseForMutation(responsesRef.current[itemPosition], buffered);
-      const nextSelectedOptionId =
-        mutation.kind === 'select_option' ? mutation.optionId : base.selectedOptionId;
-      const nextFlagged = mutation.kind === 'toggle_flag' ? !base.flagged : base.flagged;
+      const clickServerMs = allocateClickServerMs();
       const nextRev = base.sequenceRev + 1;
       const nowIso = new Date().toISOString();
+      const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
 
+      if (mutation.kind === 'select_option') {
+        const updated: AttemptResponseStateDTO = {
+          selectedOptionId: mutation.optionId,
+          flagged: base.flagged,
+          sequenceRev: nextRev,
+          updatedAt: nowIso,
+          answerUpdatedAtMs: clickServerMs,
+          flagUpdatedAtMs: base.flagUpdatedAtMs ?? null,
+        };
+
+        setResponses((prev) => ({
+          ...prev,
+          [itemPosition]: updated,
+        }));
+        responsesRef.current = {
+          ...responsesRef.current,
+          [itemPosition]: updated,
+        };
+
+        const flagStillConfirmed = !pendingFlagPositionsRef.current.includes(itemPosition);
+        writeAttemptOfflineEntry(learnerId, attemptId, {
+          itemPosition,
+          selectedOptionId: mutation.optionId,
+          flagged: base.flagged,
+          sequenceRev: nextRev,
+          updatedAt: nowIso,
+          confirmed: false,
+          answerUpdatedAtMs: clickServerMs,
+          flagUpdatedAtMs: base.flagUpdatedAtMs ?? null,
+          answerConfirmed: false,
+          flagConfirmed: flagStillConfirmed,
+          serverConfirmedOptionId: serverConfirmedOptionsRef.current[itemPosition] ?? null,
+        });
+
+        clearRetryForKey(`answer:${itemPosition}`);
+        setPendingAnswerPositions((prev) => {
+          const next = addSortedUnique(prev, itemPosition);
+          pendingAnswerPositionsRef.current = next;
+          return next;
+        });
+
+        if (offlineNow) {
+          setIsOnline(false);
+          setFailedAnswerPositions((prev) => addSortedUnique(prev, itemPosition));
+          scheduleRetryForKey(itemPosition, 'answer');
+          return;
+        }
+
+        void persistSingleMutation(itemPosition, 'answer', {
+          selectedOptionId: mutation.optionId,
+          sequenceRev: nextRev,
+          answerUpdatedAtMs: clickServerMs,
+        });
+        return;
+      }
+
+      // Flag toggle: completely independent from answer state & submission!
+      const nextFlagged = !base.flagged;
       const updated: AttemptResponseStateDTO = {
-        selectedOptionId: nextSelectedOptionId,
+        selectedOptionId: base.selectedOptionId,
         flagged: nextFlagged,
         sequenceRev: nextRev,
         updatedAt: nowIso,
+        answerUpdatedAtMs: base.answerUpdatedAtMs ?? null,
+        flagUpdatedAtMs: clickServerMs,
       };
 
-      // Immediately update UI & write learner+attempt-scoped offline local buffer
       setResponses((prev) => ({
         ...prev,
         [itemPosition]: updated,
@@ -670,34 +1262,68 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         [itemPosition]: updated,
       };
 
+      const answerStillConfirmed = !pendingAnswerPositionsRef.current.includes(itemPosition);
       writeAttemptOfflineEntry(learnerId, attemptId, {
         itemPosition,
-        selectedOptionId: nextSelectedOptionId,
+        selectedOptionId: base.selectedOptionId,
         flagged: nextFlagged,
         sequenceRev: nextRev,
         updatedAt: nowIso,
         confirmed: false,
+        answerUpdatedAtMs: base.answerUpdatedAtMs ?? null,
+        flagUpdatedAtMs: clickServerMs,
+        answerConfirmed: answerStillConfirmed,
+        flagConfirmed: false,
+        serverConfirmedOptionId: serverConfirmedOptionsRef.current[itemPosition] ?? null,
       });
 
-      void persistSingleResponse(itemPosition, {
-        selectedOptionId: nextSelectedOptionId,
+      clearRetryForKey(`flag:${itemPosition}`);
+      setPendingFlagPositions((prev) => {
+        const next = addSortedUnique(prev, itemPosition);
+        pendingFlagPositionsRef.current = next;
+        return next;
+      });
+
+      if (offlineNow) {
+        setIsOnline(false);
+        setFailedFlagPositions((prev) => addSortedUnique(prev, itemPosition));
+        scheduleRetryForKey(itemPosition, 'flag');
+        return;
+      }
+
+      void persistSingleMutation(itemPosition, 'flag', {
         flagged: nextFlagged,
         sequenceRev: nextRev,
+        flagUpdatedAtMs: clickServerMs,
       });
     },
-    [learnerId, attemptId, persistSingleResponse]
+    [
+      allocateClickServerMs,
+      attemptId,
+      clearRetryForKey,
+      learnerId,
+      persistSingleMutation,
+      scheduleRetryForKey,
+    ]
   );
 
   const executeServerSubmit = useCallback(async () => {
-    if (submitBusy) return;
+    if (submitBusy || endedElsewhereRef.current) return;
     setSubmitBusy(true);
     setSubmitError(null);
+    stopSubmitNoReplyPolling();
     let didNavigate = false;
     try {
-      const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}/submit`, {
-        method: 'POST',
-        credentials: 'same-origin',
-      });
+      const res = await fetchWithTimeout(
+        `/api/attempts/${encodeURIComponent(attemptId)}/submit`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+        },
+        TEST_REQUEST_TIMEOUT_MS
+      );
+      if (!isMountedRef.current || redirectedRef.current) return;
+
       if (res.status === 401) {
         setSessionExpired(true);
         setSubmitError('Your session expired. Sign in to submit your answers.');
@@ -710,54 +1336,124 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         message?: unknown;
       } | null;
 
+      if (res.status === 409) {
+        void syncAttemptWithServer({ blocking: false, redirectOnEnded: false });
+        return;
+      }
+
       if (!res.ok || !body?.ok) {
         setSubmitError(
           extractClientErrorMessage(body, `Submission failed (${res.status})`, res.status)
         );
+        setSubmitFeedbackScrollNonce((n) => n + 1);
         return;
       }
 
       didNavigate = true;
       navigateToResults(body.resultsUrl);
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Unable to submit topic test');
+    } catch {
+      if (!isMountedRef.current || redirectedRef.current) return;
+      setSubmitError(SUBMIT_NO_REPLY_MESSAGE);
+      setSubmitFeedbackScrollNonce((n) => n + 1);
+      setSubmitNoReplyPolling(true);
     } finally {
-      if (!didNavigate) {
+      if (!didNavigate && isMountedRef.current) {
         setSubmitBusy(false);
       }
     }
-  }, [attemptId, navigateToResults, submitBusy]);
+  }, [attemptId, navigateToResults, stopSubmitNoReplyPolling, submitBusy, syncAttemptWithServer]);
 
   const handleRequestSubmit = async () => {
-    if (submitBusy || flushBusy) return;
-    const pending = getUnconfirmedOfflineEntries(learnerId, attemptId);
-    if (pending.length > 0 || unconfirmedPositions.length > 0) {
-      const flushed = await flushAllUnconfirmed();
-      if (!flushed) {
-        setFlushGuardHighlighted(true);
+    if (submitBusy || savingForSubmit || endedElsewhereRef.current) return;
+
+    const currentPendingAnswers = [...pendingAnswerPositionsRef.current];
+    if (currentPendingAnswers.length === 0) {
+      await executeServerSubmit();
+      return;
+    }
+
+    const submitToken = submitAttemptTokenRef.current + 1;
+    submitAttemptTokenRef.current = submitToken;
+    setSavingForSubmit(true);
+    setSubmitError(null);
+    stopSubmitNoReplyPolling();
+
+    const deadlineMs = Date.now() + SUBMIT_FLUSH_WAIT_MS;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+
+    try {
+      const promises = currentPendingAnswers.map((pos) => {
+        const key = `answer:${pos}`;
+        const existingInFlight = inFlightPromisesRef.current.get(key);
+        if (existingInFlight) {
+          return existingInFlight;
+        }
+        clearRetryForKey(key);
+        return retrySinglePending(pos, 'answer', { force: true });
+      });
+
+      const remainingMs = Math.max(0, deadlineMs - Date.now());
+      const timeoutPromise = new Promise<'timeout'>((resolve) => {
+        timerId = setTimeout(() => resolve('timeout'), remainingMs);
+      });
+
+      const raceResult = await Promise.race([
+        Promise.all(promises).then(() => 'done' as const),
+        timeoutPromise,
+      ]);
+
+      if (
+        !isMountedRef.current ||
+        redirectedRef.current ||
+        submitAttemptTokenRef.current !== submitToken ||
+        modeRef.current !== 'review' ||
+        endedElsewhereRef.current
+      ) {
         return;
       }
+
+      if (raceResult === 'done' && pendingAnswerPositionsRef.current.length === 0) {
+        setShowBlockedSubmitBox(false);
+        setSavingForSubmit(false);
+        await executeServerSubmit();
+        return;
+      }
+
+      setShowBlockedSubmitBox(true);
+      setSubmitFeedbackScrollNonce((n) => n + 1);
+    } finally {
+      if (timerId !== null) clearTimeout(timerId);
+      if (isMountedRef.current && submitAttemptTokenRef.current === submitToken) {
+        setSavingForSubmit(false);
+      }
     }
-    await executeServerSubmit();
   };
 
-  const handleSubmitServerSavedOnly = async () => {
-    if (submitBusy) return;
+  const handleSubmitWithoutUnsaved = async () => {
+    if (submitBusy || endedElsewhereRef.current) return;
+    submitAttemptTokenRef.current += 1;
+    setSavingForSubmit(false);
     await executeServerSubmit();
   };
 
   const handleConfirmAbandon = async () => {
-    if (abandonBusy) return;
+    if (abandonBusy || endedElsewhereRef.current) return;
     setAbandonBusy(true);
     setAbandonError(null);
     let didNavigate = false;
     try {
-      const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}/abandon`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ confirmed: true }),
-      });
+      const res = await fetchWithTimeout(
+        `/api/attempts/${encodeURIComponent(attemptId)}/abandon`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmed: true }),
+        },
+        TEST_REQUEST_TIMEOUT_MS
+      );
+      if (!isMountedRef.current || redirectedRef.current) return;
+
       const body = (await res.json().catch(() => null)) as {
         ok?: boolean;
         returnUrl?: string;
@@ -767,7 +1463,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
       if (res.status === 409 && body?.error === 'attempt_already_finalized') {
         setAbandonDialogOpen(false);
-        void syncAttemptWithServer();
+        void syncAttemptWithServer({ blocking: false, redirectOnEnded: false });
         return;
       }
 
@@ -779,11 +1475,13 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       }
 
       didNavigate = true;
-      replaceOutOfAttempt(body.returnUrl || initialAttempt.returnUrl || '/course');
-    } catch (err) {
-      setAbandonError(err instanceof Error ? err.message : 'Unable to abandon attempt');
+      replaceOutOfAttempt(body.returnUrl || fallbackReturnUrl);
+    } catch {
+      if (isMountedRef.current) {
+        setAbandonError(ABANDON_NO_REPLY_MESSAGE);
+      }
     } finally {
-      if (!didNavigate) {
+      if (!didNavigate && isMountedRef.current) {
         setAbandonBusy(false);
       }
     }
@@ -791,8 +1489,9 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
   const totalQuestions = items.length;
 
-  const openReviewScreen = useCallback(() => {
-    if (modeRef.current === 'review') return;
+  const openReviewScreenImmediate = useCallback(() => {
+    if (modeRef.current === 'review' || endedElsewhereRef.current) return;
+    setMenuOpen(false);
     setMode('review');
     modeRef.current = 'review';
     hasLocalPositionRef.current = true;
@@ -806,8 +1505,105 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     }
   }, [attemptId, learnerId]);
 
+  const requestOpenReviewScreen = useCallback(async () => {
+    if (modeRef.current === 'review' || reviewLoading || endedElsewhereRef.current) return;
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      openReviewScreenImmediate();
+      return;
+    }
+
+    const token = reviewFetchTokenRef.current + 1;
+    reviewFetchTokenRef.current = token;
+    setReviewLoading(true);
+
+    try {
+      const res = await fetchWithTimeout(
+        `/api/attempts/${encodeURIComponent(attemptId)}`,
+        {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        },
+        REVIEW_FETCH_TIMEOUT_MS
+      );
+      if (!isMountedRef.current || redirectedRef.current || reviewFetchTokenRef.current !== token) {
+        return;
+      }
+      if (res.status === 401) {
+        setSessionExpired(true);
+      } else if (res.ok) {
+        setSessionExpired(false);
+        const fresh = (await res.json()) as ActiveAttemptDetailDTO;
+        if (!isMountedRef.current || redirectedRef.current || reviewFetchTokenRef.current !== token) {
+          return;
+        }
+        if (fresh.serverNow && Number.isFinite(Date.parse(fresh.serverNow))) {
+          serverOffsetMsRef.current = Date.parse(fresh.serverNow) - Date.now();
+        }
+        if (fresh.status === 'submitted' || fresh.status === 'expired') {
+          markEndedElsewhere('submitted', fresh.resultsUrl || resultsPath);
+          return;
+        }
+        if (fresh.status === 'abandoned') {
+          markEndedElsewhere('abandoned', fresh.returnUrl || fallbackReturnUrl);
+          return;
+        }
+
+        const merged = mergeServerItemsIntoResponses(
+          responsesRef.current,
+          fresh.items,
+          learnerId,
+          attemptId
+        );
+        for (const [posStr, optId] of Object.entries(merged.serverConfirmedOptions)) {
+          serverConfirmedOptionsRef.current[Number(posStr)] = optId;
+        }
+        if (merged.changed) {
+          responsesRef.current = merged.next;
+          setResponses(merged.next);
+        }
+        if (merged.confirmedAnswerPositions.length > 0) {
+          const confirmedSet = new Set(merged.confirmedAnswerPositions);
+          removePendingPositionsBatch('answer', merged.confirmedAnswerPositions);
+          setFailedAnswerPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
+          for (const pos of merged.confirmedAnswerPositions) {
+            clearRetryForKey(`answer:${pos}`);
+          }
+        }
+        if (merged.confirmedFlagPositions.length > 0) {
+          const confirmedSet = new Set(merged.confirmedFlagPositions);
+          removePendingPositionsBatch('flag', merged.confirmedFlagPositions);
+          setFailedFlagPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
+          for (const pos of merged.confirmedFlagPositions) {
+            clearRetryForKey(`flag:${pos}`);
+          }
+        }
+      }
+    } catch {
+      // Offline or 5s timeout: open Review with device answers
+    } finally {
+      if (isMountedRef.current && reviewFetchTokenRef.current === token) {
+        setReviewLoading(false);
+        if (!redirectedRef.current && !endedElsewhereRef.current) {
+          openReviewScreenImmediate();
+        }
+      }
+    }
+  }, [
+    attemptId,
+    clearRetryForKey,
+    fallbackReturnUrl,
+    learnerId,
+    markEndedElsewhere,
+    openReviewScreenImmediate,
+    resultsPath,
+    reviewLoading,
+  ]);
+
   const closeReviewToQuestion = useCallback(
     (targetPos?: number) => {
+      if (endedElsewhereRef.current) return;
+      cancelPendingSubmit();
       const nextPos =
         typeof targetPos === 'number'
           ? Math.max(0, Math.min(Math.max(0, totalQuestions - 1), targetPos))
@@ -833,11 +1629,12 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       setMode('question');
       modeRef.current = 'question';
     },
-    [attemptId, learnerId, totalQuestions]
+    [attemptId, cancelPendingSubmit, learnerId, totalQuestions]
   );
 
   const jumpToQuestion = useCallback(
     (nextPos: number) => {
+      if (endedElsewhereRef.current) return;
       const clamped = Math.max(0, Math.min(Math.max(0, totalQuestions - 1), nextPos));
       const targetItem = items[clamped];
       const questionNum = (targetItem?.itemPosition ?? clamped) + 1;
@@ -872,6 +1669,18 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       questionHeadingRef.current.focus({ preventScroll: true });
     }
   }, [currentPosition, mode, questionScrollResetKey]);
+
+  // Keep blocked-submit / submit-error boxes in view right above the Submit button at both laptop sizes
+  useEffect(() => {
+    if (mode !== 'review') return;
+    if (!showBlockedSubmitBox && !submitError) return;
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        submitFeedbackRef.current?.scrollIntoView({ block: 'nearest' });
+      });
+    }
+  }, [mode, showBlockedSubmitBox, submitError, submitFeedbackScrollNonce]);
+
   const answeredCount = useMemo(
     () => items.filter((item) => Boolean(responses[item.itemPosition]?.selectedOptionId)).length,
     [items, responses]
@@ -900,19 +1709,56 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     updatedAt: null,
   };
 
-  const hasUnconfirmedLocal = unconfirmedPositions.length > 0;
-  const saveStatusState: 'saving' | 'local_pending' | 'saved' =
-    inFlightCount > 0 || flushBusy
-      ? 'saving'
-      : hasUnconfirmedLocal
-        ? 'local_pending'
-        : 'saved';
+  const hasPendingAnswers = pendingAnswerPositions.length > 0;
+  const hasFailedAny = failedAnswerPositions.length > 0 || failedFlagPositions.length > 0;
+  const hasAnyPending = hasPendingAnswers || pendingFlagPositions.length > 0;
+
+  const visualSaveStatus: VisualSaveStatus =
+    !isOnline && hasPendingAnswers
+      ? 'offline'
+      : hasFailedAny
+        ? 'failed'
+        : inFlightCount > 0 || hasAnyPending
+          ? 'saving'
+          : 'saved';
+
+  // Announce "Not saved yet" and "Saved" strictly once per state change
+  useEffect(() => {
+    if (endedElsewhere || sessionExpired) return;
+    const transition = resolveSaveAnnouncementTransition(
+      prevAnnouncedBucketRef.current,
+      visualSaveStatus
+    );
+    prevAnnouncedBucketRef.current = transition.nextBucket;
+    if (transition.announcement !== null) {
+      setSaveAnnouncement(transition.announcement);
+    }
+  }, [endedElsewhere, sessionExpired, visualSaveStatus]);
+
+  const blockedSubmitCopy = useMemo(() => {
+    const blankNumbers: number[] = [];
+    const earlierNumbers: number[] = [];
+    for (const pos of pendingAnswerPositions) {
+      const localOpt = responses[pos]?.selectedOptionId ?? null;
+      if (localOpt === null) continue;
+      const serverOpt = serverConfirmedOptionsRef.current[pos] ?? null;
+      if (serverOpt === null) {
+        blankNumbers.push(pos + 1);
+      } else if (serverOpt !== localOpt) {
+        earlierNumbers.push(pos + 1);
+      }
+    }
+    return formatBlockedSubmitBody(blankNumbers, earlierNumbers);
+  }, [pendingAnswerPositions, responses]);
+
+  const isEndedElsewhere = endedElsewhere !== null;
+  const isInteractionDisabled = isVerifying || isEndedElsewhere;
 
   const submitButtonLabel =
     unansweredCount > 0
       ? `Submit with ${unansweredCount} unanswered`
       : 'Submit topic test';
-  const isNextDisabled = currentPosition >= totalQuestions - 1;
+  const isNextDisabled = currentPosition >= totalQuestions - 1 || isEndedElsewhere;
 
   const signInHref = `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}`)}`;
 
@@ -930,6 +1776,15 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       >
         {questionAnnouncement}
       </div>
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-testid="save-status-announcement"
+        className="sr-only"
+      >
+        {saveAnnouncement}
+      </div>
       <div inert={abandonDialogOpen} aria-hidden={abandonDialogOpen || undefined}>
         {/* Distraction-free Runner Bar — strictly NO TopNav or Course links */}
         <header className="sticky top-0 z-30 min-h-14 border-b border-line bg-canvas py-1.5">
@@ -940,25 +1795,43 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
             </div>
 
             <div className="flex shrink-0 items-center gap-3">
-              {saveStatusState === 'local_pending' ? (
+              {!isEndedElsewhere && sessionExpired ? (
                 <button
                   type="button"
-                  onClick={() => void flushAllUnconfirmed()}
+                  onClick={() => void retryAllPendingNow({ force: true })}
                   data-testid="save-status"
                   className="inline-flex min-h-11 items-center text-note text-warn underline underline-offset-4 sm:min-h-0"
                 >
-                  {sessionExpired ? 'Sign in required' : 'Saved locally — retry'}
+                  Sign in required
+                </button>
+              ) : !isEndedElsewhere && visualSaveStatus === 'offline' ? (
+                <button
+                  type="button"
+                  onClick={() => void retryAllPendingNow({ force: true })}
+                  data-testid="save-status"
+                  className="inline-flex min-h-11 items-center text-note text-warn underline underline-offset-4 sm:min-h-0"
+                >
+                  {formatOfflineWaitingStatus(pendingAnswerPositions.length)}
+                </button>
+              ) : !isEndedElsewhere && visualSaveStatus === 'failed' ? (
+                <button
+                  type="button"
+                  onClick={() => void retryAllPendingNow({ force: true })}
+                  data-testid="save-status"
+                  className="inline-flex min-h-11 items-center text-note text-warn underline underline-offset-4 sm:min-h-0"
+                >
+                  Not saved yet. Trying again.
                 </button>
               ) : (
                 <span
-                  role="status"
-                  aria-live="polite"
                   data-testid="save-status"
                   className={`text-note ${
-                    saveStatusState === 'saving' ? 'text-ink-muted' : 'text-ok'
+                    !isEndedElsewhere && visualSaveStatus === 'saving'
+                      ? 'text-ink-muted'
+                      : 'text-ok'
                   }`}
                 >
-                  {saveStatusState === 'saving' ? 'Saving…' : 'Saved'}
+                  {!isEndedElsewhere && visualSaveStatus === 'saving' ? 'Saving…' : 'Saved'}
                 </span>
               )}
 
@@ -991,22 +1864,24 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   <div className="absolute right-0 mt-1.5 w-56 rounded-xl border border-line bg-surface p-1.5 text-ui text-ink">
                     <button
                       type="button"
+                      disabled={isEndedElsewhere || reviewLoading}
+                      data-testid="menu-review-submit"
                       onClick={() => {
-                        setMenuOpen(false);
-                        openReviewScreen();
+                        void requestOpenReviewScreen();
                       }}
-                      className="lesson-menu-item"
+                      className="lesson-menu-item disabled:opacity-50"
                     >
                       Review before submitting
                     </button>
                     <button
                       type="button"
+                      disabled={isEndedElsewhere}
                       data-testid="runner-abandon-trigger"
                       onClick={() => {
                         setMenuOpen(false);
                         setAbandonDialogOpen(true);
                       }}
-                      className="lesson-menu-item text-bad"
+                      className="lesson-menu-item text-bad disabled:opacity-50"
                     >
                       Abandon attempt
                     </button>
@@ -1017,7 +1892,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           </div>
         </header>
 
-        {sessionExpired && (
+        {sessionExpired && !isEndedElsewhere && (
           <div
             role="alert"
             data-testid="session-expired-banner"
@@ -1029,6 +1904,32 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
               </p>
               <Link href={signInHref} className="btn-quiet text-accent">
                 Sign in to save your answers
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {endedElsewhere && (
+          <div
+            role="alert"
+            data-testid="ended-elsewhere-banner"
+            className="border-b border-bad bg-raised px-4 py-3 text-ui text-bad"
+          >
+            <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center">
+              <p>
+                {endedElsewhere.reason === 'submitted'
+                  ? 'You submitted this test in another tab or on another computer.'
+                  : 'You left this test in another tab or on another computer.'}
+              </p>
+              <Link
+                href={endedElsewhere.href}
+                replace
+                data-testid="ended-elsewhere-link"
+                className="btn-quiet text-accent"
+              >
+                {endedElsewhere.reason === 'submitted'
+                  ? 'See results'
+                  : 'Back to the start page'}
               </Link>
             </div>
           </div>
@@ -1060,7 +1961,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
                   <button
                     type="button"
-                    disabled={isVerifying}
+                    disabled={isInteractionDisabled}
                     aria-pressed={currentResponse.flagged}
                     data-testid="flag-toggle-button"
                     onClick={() =>
@@ -1084,7 +1985,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   <PlainMarkdown text={currentItem.stemMarkdown} allowLinks={false} />
                 </div>
 
-                <fieldset className="mt-6 disabled:opacity-50" disabled={isVerifying}>
+                <fieldset className="mt-6 disabled:opacity-50" disabled={isInteractionDisabled}>
                   <legend className="sr-only">
                     Select one best answer for Question {currentItem.itemPosition + 1}
                   </legend>
@@ -1103,7 +2004,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                             name={`question-${currentItem.itemPosition}`}
                             value={opt.optionId}
                             checked={isSelected}
-                            disabled={isVerifying}
+                            disabled={isInteractionDisabled}
                             onChange={() =>
                               applyLocalResponseMutation(currentItem.itemPosition, {
                                 kind: 'select_option',
@@ -1128,7 +2029,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
-                      disabled={currentPosition === 0}
+                      disabled={currentPosition === 0 || isEndedElsewhere}
                       data-testid="prev-question-button"
                       onClick={() => jumpToQuestion(currentPosition - 1)}
                       className="btn-secondary"
@@ -1148,8 +2049,9 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
                   <button
                     type="button"
+                    disabled={isEndedElsewhere || reviewLoading}
                     data-testid="review-submit-button"
-                    onClick={openReviewScreen}
+                    onClick={() => void requestOpenReviewScreen()}
                     className={isNextDisabled ? 'btn-primary' : 'btn-secondary'}
                   >
                     Review &amp; submit
@@ -1221,6 +2123,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                         <button
                           key={item.itemPosition}
                           type="button"
+                          disabled={isEndedElsewhere}
                           data-testid={`nav-item-${item.itemPosition}`}
                           data-answered={isAnswered ? 'true' : 'false'}
                           data-flagged={isFlagged ? 'true' : 'false'}
@@ -1312,55 +2215,6 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 </div>
               </dl>
 
-              {/* Pre-Submit Flush Guard when unconfirmed local edits exist */}
-              {(hasUnconfirmedLocal || flushGuardHighlighted) && (
-                <div
-                  role="alert"
-                  data-testid="pre-submit-flush-guard"
-                  className="panel mt-6 border-warn/50 bg-warn/[0.04] p-5"
-                >
-                  <h2 className="text-body font-medium text-ink">
-                    Some answers are saved on this device only
-                  </h2>
-                  <p className="mt-1.5 text-ui text-ink-muted">
-                    {unconfirmedPositions.length}{' '}
-                    {unconfirmedPositions.length === 1 ? 'question has' : 'questions have'} answers
-                    saved in this browser that have not reached the server yet. Retry saving once you
-                    are online, or submit using only server-saved answers.
-                  </p>
-                  <div className="action-row mt-4">
-                    <button
-                      type="button"
-                      disabled={flushBusy || submitBusy}
-                      data-testid="flush-retry-save"
-                      onClick={() => void flushAllUnconfirmed()}
-                      className="btn-secondary"
-                    >
-                      {flushBusy ? 'Retrying save…' : 'Retry save'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={flushBusy || submitBusy}
-                      data-testid="flush-submit-server-saved"
-                      onClick={() => void handleSubmitServerSavedOnly()}
-                      className="btn-quiet"
-                    >
-                      Submit with server-saved answers
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {submitError && (
-                <div
-                  role="alert"
-                  data-testid="submit-error"
-                  className="panel mt-6 border-bad/50 bg-bad/[0.05] p-4 text-ui text-bad"
-                >
-                  {submitError}
-                </div>
-              )}
-
               {/* Question Review List */}
               <ul className="mt-6 divide-y divide-line border-y border-line">
                 {items.map((item) => {
@@ -1369,15 +2223,16 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                     ? item.options.find((o) => o.optionId === resp.selectedOptionId)
                     : null;
                   const isFlagged = Boolean(resp?.flagged);
-                  const isPendingLocal = unconfirmedPositions.includes(item.itemPosition);
+                  const isPendingLocal = pendingAnswerPositions.includes(item.itemPosition);
 
                   return (
                     <li key={item.itemPosition}>
                       <button
                         type="button"
+                        disabled={isEndedElsewhere}
                         data-testid={`review-jump-${item.itemPosition}`}
                         onClick={() => jumpToQuestion(item.itemPosition)}
-                        className="flex w-full flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-3.5 text-left transition-colors hover:bg-raised"
+                        className="flex w-full flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-3.5 text-left transition-colors hover:bg-raised disabled:opacity-50"
                       >
                         <span className="text-ui font-medium text-ink tabular-nums">
                           Question {item.itemPosition + 1}
@@ -1400,7 +2255,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                           )}
                           {isPendingLocal && (
                             <span className="tag border-warn/45 bg-warn/10 text-warn">
-                              Saved locally
+                              Not saved yet
                             </span>
                           )}
                         </div>
@@ -1410,30 +2265,76 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                 })}
               </ul>
 
-              <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-                <button
-                  type="button"
-                  disabled={submitBusy || flushBusy}
-                  data-testid="review-back-button"
-                  onClick={() => closeReviewToQuestion()}
-                  className="btn-secondary"
-                >
-                  Back to questions
-                </button>
+              <div ref={submitFeedbackRef} className="scroll-mb-8">
+                {/* Pre-Submit Blocked Guard — right above Submit button */}
+                {showBlockedSubmitBox && hasPendingAnswers && blockedSubmitCopy && !isEndedElsewhere && (
+                  <div
+                    role="alert"
+                    data-testid="pre-submit-flush-guard"
+                    className="panel mt-6 border-warn/50 bg-warn/[0.04] p-5"
+                  >
+                    <h2 className="text-body font-medium text-ink">
+                      Some answers are saved on this device only
+                    </h2>
+                    <p className="mt-1.5 text-ui text-ink-muted">{blockedSubmitCopy}</p>
+                    <div className="action-row mt-4">
+                      <button
+                        type="button"
+                        disabled={savingForSubmit || submitBusy || isEndedElsewhere}
+                        data-testid="flush-retry-save"
+                        onClick={() => void handleRequestSubmit()}
+                        className="btn-secondary"
+                      >
+                        Try again
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingForSubmit || submitBusy || isEndedElsewhere}
+                        data-testid="flush-submit-server-saved"
+                        onClick={() => void handleSubmitWithoutUnsaved()}
+                        className="btn-quiet"
+                      >
+                        Submit without them
+                      </button>
+                    </div>
+                  </div>
+                )}
 
-                <button
-                  type="button"
-                  disabled={submitBusy || flushBusy || isVerifying}
-                  data-testid="confirm-submit-button"
-                  onClick={() => void handleRequestSubmit()}
-                  className="btn-primary btn-lg"
-                >
-                  {submitBusy
-                    ? 'Submitting…'
-                    : flushBusy
-                      ? 'Saving answers…'
-                      : submitButtonLabel}
-                </button>
+                {submitError && !isEndedElsewhere && (
+                  <div
+                    role="alert"
+                    data-testid="submit-error"
+                    className="panel mt-6 border-bad/50 bg-bad/[0.05] p-4 text-ui text-bad"
+                  >
+                    {submitError}
+                  </div>
+                )}
+
+                <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+                  <button
+                    type="button"
+                    disabled={submitBusy || isEndedElsewhere}
+                    data-testid="review-back-button"
+                    onClick={() => closeReviewToQuestion()}
+                    className="btn-secondary"
+                  >
+                    Back to questions
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={submitBusy || savingForSubmit || isVerifying || isEndedElsewhere}
+                    data-testid="confirm-submit-button"
+                    onClick={() => void handleRequestSubmit()}
+                    className="btn-primary btn-lg"
+                  >
+                    {submitBusy
+                      ? 'Submitting…'
+                      : savingForSubmit
+                        ? 'Saving answers…'
+                        : submitButtonLabel}
+                  </button>
+                </div>
               </div>
             </section>
           )}

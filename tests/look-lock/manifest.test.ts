@@ -6,9 +6,9 @@ import {
 } from '@/lib/look-lock/manifest';
 
 describe('Look-lock manifest and Linux x64 host guard', () => {
-  it('defines all 70 unique canonical screenshot names across both laptop viewports (1512x850 and 1728x990)', () => {
-    expect(LOOK_LOCK_SCREENSHOT_NAMES).toHaveLength(70);
-    expect(new Set(LOOK_LOCK_SCREENSHOT_NAMES).size).toBe(70);
+  it('defines all 81 unique canonical screenshot names across both laptop viewports (1512x850 and 1728x990)', () => {
+    expect(LOOK_LOCK_SCREENSHOT_NAMES).toHaveLength(81);
+    expect(new Set(LOOK_LOCK_SCREENSHOT_NAMES).size).toBe(81);
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('config-step-done');
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('config-check-again');
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('config-compare-line');
@@ -23,6 +23,21 @@ describe('Look-lock manifest and Linux x64 host guard', () => {
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('tutor-stopped');
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('tutor-stopped-early');
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('tutor-interrupted');
+    for (const name of [
+      'mock-not-saved',
+      'mock-offline',
+      'test-offline',
+      'mock-submit-blocked',
+      'test-submit-blocked',
+      'mock-submit-no-reply',
+      'mock-time-up-offline',
+      'mock-results-blank',
+      'mock-start-no-reply',
+      'mock-ended-elsewhere',
+      'test-ended-elsewhere',
+    ]) {
+      expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain(name);
+    }
     expect(LOOK_LOCK_VIEWPORTS).toEqual([
       { id: '1512x850', width: 1512, height: 850 },
       { id: '1728x990', width: 1728, height: 990 },

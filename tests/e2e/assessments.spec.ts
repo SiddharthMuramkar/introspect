@@ -308,7 +308,7 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     });
 
     await testPage.getByTestId('option-C').click();
-    await expect(testPage.getByTestId('save-status')).toContainText('Saved locally — retry', {
+    await expect(testPage.getByTestId('save-status')).toHaveText('Not saved yet. Trying again.', {
       timeout: 5_000,
     });
 
@@ -320,7 +320,7 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     expect(storedBufferRaw).not.toBeNull();
     expect(storedBufferRaw).toContain('"confirmed":false');
 
-    // Enter Review before submitting -> verify counts, Submit with 4 unanswered, and pre-submit flush guard!
+    // Enter Review before submitting -> verify counts, Submit with 4 unanswered, and blocked Submit guard!
     await testPage.getByTestId('review-submit-button').click();
     await expect(testPage.getByTestId('review-before-submit')).toBeVisible();
     await expect(testPage.getByTestId('review-answered-count')).toHaveText('2');
@@ -329,23 +329,17 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     await expect(testPage.getByTestId('confirm-submit-button')).toHaveText(
       'Submit with 4 unanswered'
     );
-    await expect(testPage.getByTestId('pre-submit-flush-guard')).toBeVisible();
-    await expect(testPage.getByTestId('flush-retry-save')).toBeVisible();
-    await expect(testPage.getByTestId('flush-submit-server-saved')).toBeVisible();
 
-    // Clicking main Submit while offline stays guarded (does NOT silently drop Q2)
+    // Clicking main Submit while saves are failing blocks and shows the yellow guard right above Submit
     await testPage.getByTestId('confirm-submit-button').click();
     await expect(testPage.getByTestId('pre-submit-flush-guard')).toBeVisible();
+    await expect(testPage.getByTestId('flush-retry-save')).toHaveText('Try again');
+    await expect(testPage.getByTestId('flush-submit-server-saved')).toHaveText('Submit without them');
     expect(testPage.url()).toContain(`/attempts/${activeAttemptId}`);
 
-    // Restore connectivity -> click "Retry save" -> flush succeeds & guard disappears!
+    // Restore connectivity -> click "Try again" (same as Submit) -> flushes Q2 and lands on Results!
     blockSaves = false;
     await testPage.getByTestId('flush-retry-save').click();
-    await expect(testPage.getByTestId('pre-submit-flush-guard')).toHaveCount(0, { timeout: 5_000 });
-    await expect(testPage.getByTestId('save-status')).toHaveText('Saved');
-
-    // Submit with 4 unanswered -> lands directly on deterministic $0 Results page!
-    await testPage.getByTestId('confirm-submit-button').click();
     await expect(testPage).toHaveURL(new RegExp(`/attempts/${activeAttemptId}/results$`), {
       timeout: 15_000,
     });
@@ -437,11 +431,13 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
       await route.abort('failed');
     });
     await page.getByTestId('option-D').click();
-    await expect(page.getByTestId('save-status')).toContainText('Saved locally — retry', {
+    await expect(page.getByTestId('save-status')).toHaveText('Not saved yet. Trying again.', {
       timeout: 5_000,
     });
 
     await page.getByTestId('review-submit-button').click();
+    await expect(page.getByTestId('review-before-submit')).toBeVisible();
+    await page.getByTestId('confirm-submit-button').click();
     await expect(page.getByTestId('pre-submit-flush-guard')).toBeVisible();
     await page.route('**/api/attempts/*/submit', (route) => route.fulfill({
       status: 503,
@@ -449,7 +445,7 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     }));
     await page.getByTestId('flush-submit-server-saved').click();
     await expect(page.getByTestId('submit-error')).toContainText('Storage temporarily unavailable.');
-    await expect(page.getByTestId('save-status')).toContainText('Saved locally — retry');
+    await expect(page.getByTestId('save-status')).toHaveText('Not saved yet. Trying again.');
     expect(await page.evaluate((attemptId) => {
       const key = Object.keys(localStorage).find(
         (entry) => entry.startsWith('introspect:attempt:') && entry.endsWith(':' + attemptId)

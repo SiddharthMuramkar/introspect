@@ -91,24 +91,35 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   // New view (1)
   'another-way',
 
-  // Topic Test (8)
+  // Topic Test (11)
   'test-start',
   'test-start-practice',
   'test-start-running',
   'test-question',
+  'test-offline',
   'test-review',
+  'test-submit-blocked',
+  'test-ended-elsewhere',
   'test-results-pass',
   'test-results-practice',
   'test-results-fail',
 
-  // Mock Exam (7)
+  // Mock Exam (15)
   'mocks',
   'mock-start',
   'mock-start-running',
+  'mock-start-no-reply',
   'mock-question',
   'mock-question-waiting',
+  'mock-not-saved',
+  'mock-offline',
+  'mock-time-up-offline',
+  'mock-ended-elsewhere',
   'mock-review',
+  'mock-submit-blocked',
+  'mock-submit-no-reply',
   'mock-results',
+  'mock-results-blank',
 
   // Going over mistakes (2)
   'debrief',

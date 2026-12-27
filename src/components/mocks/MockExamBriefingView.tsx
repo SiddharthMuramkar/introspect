@@ -4,6 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { markAttemptFreshStart } from '@/lib/assessments/offline-buffer';
+import {
+  ABANDON_NO_REPLY_MESSAGE,
+  START_CHECKING_MESSAGE,
+  TEST_REQUEST_TIMEOUT_MS,
+  computeSaveRetryDelayMs,
+  fetchWithTimeout,
+} from '@/lib/assessments/offline-save';
+import { checkStartOutcomeOnce } from '@/components/assessments/briefing-recovery';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -91,11 +99,19 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
   const [abandonBusy, setAbandonBusy] = useState(false);
 
   const [startBusy, setStartBusy] = useState(false);
+  const [checkingStartOutcome, setCheckingStartOutcome] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const startRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startRecoveryAbortRef = useRef<AbortController | null>(null);
+  const startRecoveryAttemptRef = useRef<number>(0);
+  const startRecoveryInFlightRef = useRef<boolean>(false);
+  const isMountedRef = useRef<boolean>(true);
   const waitingForTutorRef = useRef(waitingForTutor);
   waitingForTutorRef.current = waitingForTutor;
+  const checkingStartOutcomeRef = useRef(checkingStartOutcome);
+  checkingStartOutcomeRef.current = checkingStartOutcome;
   const expiryRefreshAttemptsRef = useRef(0);
   const lastExpiryRefreshAtRef = useRef<number | null>(null);
 
@@ -119,17 +135,161 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
     }
   }, []);
 
-  const refreshBriefingFromServer = useCallback(async () => {
+  const stopStartRecovery = useCallback(() => {
+    if (startRecoveryTimerRef.current) {
+      clearTimeout(startRecoveryTimerRef.current);
+      startRecoveryTimerRef.current = null;
+    }
+    if (startRecoveryAbortRef.current) {
+      startRecoveryAbortRef.current.abort();
+      startRecoveryAbortRef.current = null;
+    }
+    startRecoveryInFlightRef.current = false;
+    startRecoveryAttemptRef.current = 0;
+  }, []);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      stopPolling();
+      stopStartRecovery();
+    };
+  }, [stopPolling, stopStartRecovery]);
+
+  const runStartOutcomeCheckRef = useRef<() => Promise<void>>(async () => {});
+
+  const scheduleNextStartOutcomeCheck = useCallback(() => {
+    if (startRecoveryTimerRef.current) {
+      clearTimeout(startRecoveryTimerRef.current);
+      startRecoveryTimerRef.current = null;
+    }
+    if (!isMountedRef.current || !checkingStartOutcomeRef.current) return;
+    const delayMs = computeSaveRetryDelayMs(startRecoveryAttemptRef.current);
+    startRecoveryAttemptRef.current += 1;
+    startRecoveryTimerRef.current = setTimeout(() => {
+      startRecoveryTimerRef.current = null;
+      void runStartOutcomeCheckRef.current();
+    }, delayMs);
+  }, []);
+
+  const runStartOutcomeCheck = useCallback(async () => {
+    if (!isMountedRef.current || !checkingStartOutcomeRef.current) return;
+    if (startRecoveryInFlightRef.current) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      scheduleNextStartOutcomeCheck();
+      return;
+    }
+
+    startRecoveryInFlightRef.current = true;
+    const controller = new AbortController();
+    startRecoveryAbortRef.current = controller;
+
     try {
-      const res = await fetch(
+      const outcome = await checkStartOutcomeOnce(
+        {
+          formId: briefing.formId,
+          stableFormId: briefing.stableFormId,
+          formKind: 'mock_exam',
+        },
+        controller.signal
+      );
+
+      if (!isMountedRef.current || controller.signal.aborted || !checkingStartOutcomeRef.current) {
+        return;
+      }
+
+      if (outcome.kind === 'open_attempt') {
+        stopStartRecovery();
+        stopPolling();
+        setCheckingStartOutcome(false);
+        markAttemptFreshStart(outcome.attemptId);
+        router.push(outcome.resumeUrl);
+        return;
+      }
+
+      if (outcome.kind === 'other_attempt') {
+        stopStartRecovery();
+        setCheckingStartOutcome(false);
+        setErrorMessage(null);
+        setActiveAttempt(outcome.activeAttempt);
+        setWaitingForTutor(false);
+        setReadyAfterWait(false);
+        return;
+      }
+
+      if (outcome.kind === 'tutor_active') {
+        stopStartRecovery();
+        setCheckingStartOutcome(false);
+        setErrorMessage(null);
+        setActiveTutorTurn(outcome.activeTutorTurn);
+        setReadyAfterWait(false);
+        return;
+      }
+
+      if (outcome.kind === 'not_running' || outcome.kind === 'unauthorized') {
+        stopStartRecovery();
+        setCheckingStartOutcome(false);
+        setErrorMessage(outcome.message);
+        return;
+      }
+
+      scheduleNextStartOutcomeCheck();
+    } finally {
+      startRecoveryInFlightRef.current = false;
+    }
+  }, [
+    briefing.formId,
+    briefing.stableFormId,
+    router,
+    scheduleNextStartOutcomeCheck,
+    stopPolling,
+    stopStartRecovery,
+  ]);
+  runStartOutcomeCheckRef.current = runStartOutcomeCheck;
+
+  useEffect(() => {
+    if (!checkingStartOutcome) {
+      stopStartRecovery();
+      return;
+    }
+
+    startRecoveryAttemptRef.current = 0;
+    scheduleNextStartOutcomeCheck();
+
+    const triggerImmediateCheck = () => {
+      if (!checkingStartOutcomeRef.current) return;
+      if (startRecoveryTimerRef.current) {
+        clearTimeout(startRecoveryTimerRef.current);
+        startRecoveryTimerRef.current = null;
+      }
+      startRecoveryAttemptRef.current = 0;
+      void runStartOutcomeCheckRef.current();
+    };
+
+    window.addEventListener('online', triggerImmediateCheck);
+    window.addEventListener('focus', triggerImmediateCheck);
+    return () => {
+      window.removeEventListener('online', triggerImmediateCheck);
+      window.removeEventListener('focus', triggerImmediateCheck);
+      stopStartRecovery();
+    };
+  }, [checkingStartOutcome, scheduleNextStartOutcomeCheck, stopStartRecovery]);
+
+  const refreshBriefingFromServer = useCallback(async () => {
+    if (checkingStartOutcomeRef.current) return;
+    try {
+      const res = await fetchWithTimeout(
         `/api/mocks/${encodeURIComponent(initialBriefing.formId)}`,
         {
           cache: 'no-store',
           credentials: 'same-origin',
-        }
+        },
+        TEST_REQUEST_TIMEOUT_MS
       );
       if (!res.ok) return;
       const fresh = (await res.json()) as MockExamBriefingDTO;
+      if (checkingStartOutcomeRef.current) return;
       const offset = resolveServerOffsetMs(fresh.serverNow);
       if (offset !== null) {
         serverOffsetMsRef.current = offset;
@@ -172,6 +332,8 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
         setStartBusy(false);
+        setCheckingStartOutcome(false);
+        stopStartRecovery();
       }
       void refreshBriefingFromServer();
     };
@@ -192,14 +354,18 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [refreshBriefingFromServer]);
+  }, [refreshBriefingFromServer, stopStartRecovery]);
 
   const checkGateStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/assessments/gate-status', {
-        cache: 'no-store',
-        credentials: 'same-origin',
-      });
+      const res = await fetchWithTimeout(
+        '/api/assessments/gate-status',
+        {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        },
+        TEST_REQUEST_TIMEOUT_MS
+      );
       if (!res.ok) return;
       const status = (await res.json()) as AssessmentGateStatusDTO;
       setActiveAttempt(status.activeAttempt);
@@ -241,19 +407,20 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
   }, [waitingForTutor, checkGateStatus, stopPolling]);
 
   const handleStart = async (action: 'start' | 'stop_tutor_and_start') => {
-    if (startBusy || !initialBriefing.isPublished) return;
+    if (startBusy || checkingStartOutcome || !initialBriefing.isPublished) return;
     setStartBusy(true);
     setErrorMessage(null);
     let didNavigate = false;
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `/api/assessments/${encodeURIComponent(initialBriefing.formId)}/start`,
         {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action }),
-        }
+        },
+        TEST_REQUEST_TIMEOUT_MS
       );
 
       const body = (await res.json().catch(() => null)) as
@@ -270,6 +437,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
 
       if (res.ok && body?.resumeUrl) {
         stopPolling();
+        stopStartRecovery();
         if (body.attemptId) {
           markAttemptFreshStart(body.attemptId);
         }
@@ -294,8 +462,9 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
       setErrorMessage(
         extractClientErrorMessage(body, `Could not start mock exam (${res.status})`, res.status)
       );
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to start mock exam');
+    } catch {
+      setErrorMessage(START_CHECKING_MESSAGE);
+      setCheckingStartOutcome(true);
     } finally {
       if (!didNavigate) {
         setStartBusy(false);
@@ -308,14 +477,15 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
     setAbandonBusy(true);
     setErrorMessage(null);
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `/api/attempts/${encodeURIComponent(activeAttempt.attemptId)}/abandon`,
         {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ confirmed: true }),
-        }
+        },
+        TEST_REQUEST_TIMEOUT_MS
       );
       const body = (await res.json().catch(() => null)) as {
         ok?: boolean;
@@ -334,8 +504,8 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
       setAbandonConfirmOpen(false);
       await refreshBriefingFromServer();
       router.refresh();
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to abandon active attempt');
+    } catch {
+      setErrorMessage(ABANDON_NO_REPLY_MESSAGE);
     } finally {
       setAbandonBusy(false);
     }
@@ -648,7 +818,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 <div className="action-row">
                   <button
                     type="button"
-                    disabled={startBusy || !initialBriefing.isPublished}
+                    disabled={startBusy || checkingStartOutcome || !initialBriefing.isPublished}
                     onClick={() => void handleStart('stop_tutor_and_start')}
                     data-testid="gate-stop-and-start"
                     className="btn-primary"
@@ -669,7 +839,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
               <div className="action-row mt-5">
                 <button
                   type="button"
-                  disabled={startBusy || !initialBriefing.isPublished}
+                  disabled={startBusy || checkingStartOutcome || !initialBriefing.isPublished}
                   onClick={() => void handleStart('stop_tutor_and_start')}
                   data-testid="gate-stop-and-start"
                   className="btn-primary btn-lg"
@@ -678,7 +848,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 </button>
                 <button
                   type="button"
-                  disabled={startBusy}
+                  disabled={startBusy || checkingStartOutcome}
                   onClick={() => {
                     setWaitingForTutor(true);
                     setReadyAfterWait(false);
@@ -708,7 +878,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             <div className="action-row mt-5">
               <button
                 type="button"
-                disabled={startBusy || !initialBriefing.isPublished}
+                disabled={startBusy || checkingStartOutcome || !initialBriefing.isPublished}
                 onClick={() => void handleStart('start')}
                 data-testid="gate-start-now"
                 className="btn-primary btn-lg"
@@ -768,7 +938,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
               <div className="action-row mt-6">
                 <button
                   type="button"
-                  disabled={startBusy || !initialBriefing.isPublished}
+                  disabled={startBusy || checkingStartOutcome || !initialBriefing.isPublished}
                   onClick={() => void handleStart('start')}
                   data-testid="mock-start-anyway-button"
                   className="btn-primary btn-lg"
@@ -790,7 +960,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             <div className="action-row mt-8">
               <button
                 type="button"
-                disabled={startBusy || !initialBriefing.isPublished}
+                disabled={startBusy || checkingStartOutcome || !initialBriefing.isPublished}
                 onClick={() => void handleStart('start')}
                 data-testid="start-mock-button"
                 className="btn-primary btn-lg"

@@ -6,6 +6,8 @@ import { BookOpen, ChevronDown, ExternalLink, Flag, MessageSquare } from 'lucide
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
+import { readAttemptExpiredUnsavedAnswers } from '@/lib/assessments/offline-buffer';
+import { computeResultsExpiredUnsavedDiff } from '@/lib/assessments/offline-save';
 import {
   buildItemTeachingStepPlan,
   type ItemTeachingStepPlan,
@@ -467,6 +469,23 @@ export function MockExamResultsView({
   const [hasExistingDebrief, setHasExistingDebrief] = useState<boolean>(
     initialHasExistingDebrief ?? false
   );
+  const [expiredUnsavedSentence, setExpiredUnsavedSentence] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!(results.status === 'expired' || mockMeta.autoSubmittedOnExpiry)) {
+      setExpiredUnsavedSentence(null);
+      return;
+    }
+    const savedUnsaved = readAttemptExpiredUnsavedAnswers(results.learnerId, results.attemptId);
+    const diff = computeResultsExpiredUnsavedDiff(savedUnsaved, results.items);
+    setExpiredUnsavedSentence(diff.sentence);
+  }, [
+    mockMeta.autoSubmittedOnExpiry,
+    results.attemptId,
+    results.items,
+    results.learnerId,
+    results.status,
+  ]);
 
   const handleSelectScenario = useCallback((scenarioId: string) => {
     setSelectedScenarioId(scenarioId);
@@ -726,6 +745,14 @@ export function MockExamResultsView({
                 server-confirmed answers (blanks graded incorrect). Your Tutor lock was released
                 immediately.
               </p>
+              {expiredUnsavedSentence && (
+                <p
+                  data-testid="mock-results-unsaved-note"
+                  className="mt-2 text-ui text-ink-muted"
+                >
+                  {expiredUnsavedSentence}
+                </p>
+              )}
             </div>
           )}
 
