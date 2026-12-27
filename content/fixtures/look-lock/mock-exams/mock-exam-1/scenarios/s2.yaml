@@ -1,0 +1,51 @@
+scenario_id: mock-exam-1-s2
+archetype: A2
+title: "Scenario 2: Riverbend Florist Order Tools"
+display_order: 2
+body_markdown: Riverbend Florist exposes bouquet and cooler lookup tools to a shop-floor assistant.
+  Staff reported that when an old catalog code is typed, an empty cooler payload misleads the clerk.
+artifacts:
+  - artifact_id: art_m1s2_a2
+    title: Florist Tool Catalog
+    kind: markdown
+    content: |-
+      - lookup_bouquet(code): reads stem list
+      - check_cooler(code): reads chilled stock count
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m1s2_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "2.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: What should `check_cooler` return when a shop clerk enters an unknown bouquet code?
+    options:
+      - option_id: opt_m1s2k7m2p9
+        text_markdown: "Return `is_error: true` with a brief note naming the unknown code and expected
+          `BQ-###` pattern."
+        distractor_flaw_type: null
+      - option_id: opt_m1s2r3v8n5
+        text_markdown: 'Return `{ "count": 0 }` with `is_error: false` so no error appears in logs.'
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m1s2m9c4w6
+        text_markdown: Crash the entire shop server process so the clerk restarts the workstation.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m1s2z2h6b8
+        text_markdown: Tell the model to guess the nearest valid bouquet number from memory.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m1s2k7m2p9
+      per_option_rationales:
+        opt_m1s2k7m2p9: "Signal lookup errors with is_error: true and actionable input hints."
+        opt_m1s2r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m1s2m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m1s2z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: "Signal lookup errors with is_error: true and actionable input hints."
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: platform/handle-tool-calls
+          scope_constraint: standard

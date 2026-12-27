@@ -1,0 +1,44 @@
+asset_id: asset_ll_d2_check_2
+lesson_id: topic-2-1-lesson-1
+widget_kind: concept_check
+title: "Quick Check: Helpful Tool Error Replies"
+check_id: chk_ll_d2_step_2
+check_kind: single_choice
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+tutor_notes: Sample comprehension check for topic-2-1-lesson-1.
+prompt_markdown: When `check_pantry` cannot find an ingredient SKU, what should the tool result send
+  back so the agent can recover cleanly?
+options:
+  - option_id: opt_d2s2f4k8b2
+    label: "Set is_error: true with a plain code, whether retrying helps, and the expected SKU pattern"
+    detail: Tells the agent why the lookup failed and what input shape works.
+  - option_id: opt_d2s2p7m3x9
+    label: "Return an empty object `{}` with is_error: false so the loop stays quiet"
+    detail: Hides the missing SKU from the model.
+  - option_id: opt_d2s2r5n2c6
+    label: Crash the whole process on the first unknown SKU
+    detail: Stops the conversation without giving the model a chance to fix the query.
+  - option_id: opt_d2s2w8q4j1
+    label: Paste a 400-line raw server stack trace into the tool result
+    detail: Fills the context window with internal library paths.
+server_only:
+  correct_option_ids:
+    - opt_d2s2f4k8b2
+  per_option_rationales:
+    opt_d2s2f4k8b2: Structured error flags and actionable recovery hints let the agent correct its input
+      or ask a clear follow-up.
+    opt_d2s2p7m3x9: Returning an empty success payload misleads the agent into thinking stock is zero
+      rather than the SKU being unknown.
+    opt_d2s2r5n2c6: Hard-crashing on recoverable input mistakes breaks the user flow unnecessarily.
+    opt_d2s2w8q4j1: Raw stack traces waste context space and rarely tell the model what input format to use next.
+  explanation_summary: "Return is_error: true with concise, actionable guidance so the agent knows
+    whether to retry or ask for clarification."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: platform/handle-tool-calls
+      scope_constraint: standard

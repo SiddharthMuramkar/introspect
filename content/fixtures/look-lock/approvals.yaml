@@ -1,0 +1,158 @@
+schema_version: 1
+approvals:
+  - target_type: lesson
+    target_id: topic-1-1-lesson-1
+    content_sha256: ffda24f661acea3c2ca9445cc13d76f8444a05755bacaf344997f0952f537a93
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: lesson
+    target_id: topic-2-1-lesson-1
+    content_sha256: ac25be2e6e1a7ce5f340c7115fe11cfe05153967231052dd00a346fb77f33e0b
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: lesson
+    target_id: topic-3-1-lesson-1
+    content_sha256: cc3798ac5df2f81ca8c503dccf4ee7b7937c07aff4f755e8c2bef6a9d35f86c3
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: lesson
+    target_id: topic-4-1-lesson-1
+    content_sha256: c6e322246d21b77a85eb588e64fec5a3e70722f05ce3dbc7075ee087702af7a3
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: lesson
+    target_id: topic-5-1-lesson-1
+    content_sha256: a869662907d3fdb834608cb5d0c863bd9781fd63a177603c3804350567e16327
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_tt_01_v1
+    content_sha256: 5a328f49eac9dbe1dba8900e49aa88509f5f9f7be198dfc640b5a2a290394acb
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_tt_02_v1
+    content_sha256: 0121f337c1e037fdd31892bd8ddecdf2e5f3f2d6afae9a1097cc0fbb69a51a88
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_tt_03_v1
+    content_sha256: 0c48b6f5ee23981f5bacd0c37226286fd12dd0d104d09e33c98547e09d10c7a0
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_tt_04_v1
+    content_sha256: 5d31bf32ec4690002c901dd31b242a5f7f4db01a21591f03a11e4491b0b81131
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_tt_05_v1
+    content_sha256: 252b523c5415ccaefbb23a1e0193b74092e5aa9e61aa00fac3f92173bbdd28d6
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m1s1_01_v1
+    content_sha256: 89c3ba6a51b8800e197bef2e7401cec75d89b56f6dcc8831a7a3de9453166b22
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m1s2_01_v1
+    content_sha256: 4927bd9e23ee61159f4ae7221d2c1fd6906e818b2f72c616b8724f8d2298620b
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m1s3_01_v1
+    content_sha256: 893bbf58d761a63ad873c4a736f0aee550421a1dce7e815e56b9a8f81b4e1f9d
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m1s4_01_v1
+    content_sha256: 11c9ab95b51df221696e966453fe65166335254e12755aff8d4c7905f45e9250
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m2s1_01_v1
+    content_sha256: 8d4d0b9752c0d43ab160101d67df148fb260ead6bb8ceaae2ab02df85287e549
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m2s2_01_v1
+    content_sha256: 45d77c208023e522beb59850349ad9a98d9bdd6a1f1da4fd1775219c9f8f3572
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m2s3_01_v1
+    content_sha256: 19da6ba4581f9bef6d9d420281d2377f0c45707811987bea44cf57f16f167c28
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m2s4_01_v1
+    content_sha256: f0854fa5297690fac3de3e7e46935c00b743009420f1d47586bf02429a764c09
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m3s1_01_v1
+    content_sha256: 942dddf5e8f73192ee45be43a30f115bad2e8d2175d9a5233488d0748bcd213f
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m3s2_01_v1
+    content_sha256: ff4f4bf278ccb4a2b3b3525bb70ce76f442424b408560feb25feb8d4a76a0a39
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m3s3_01_v1
+    content_sha256: bf2449aba14bcc273daebc47bab4f09ec49d11dc254ebacfc9395bf481d4ddc8
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m3s4_01_v1
+    content_sha256: 6f04fc7c12bb5967bb09576800ebe191551540bc43fcd95306d39c586bf4c705
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m4s1_01_v1
+    content_sha256: 066ed04240c7f21cbb509f5a57c9ab94bf154e34f4484e794949d313051e6201
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m4s2_01_v1
+    content_sha256: 64d623d8daa7d793c097c8b345a86611efba7e744103f6c320a06e3dbdafa942
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m4s3_01_v1
+    content_sha256: af94967cb7a5d05ce4c3fa4fbd8fc98afa0b1e8aa021d1203bd9059541e1dc56
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []
+  - target_type: item
+    target_id: item_ll_m4s4_01_v1
+    content_sha256: a8ce1c8d1a520c9ca0edbae0862a8e8ed02d056787e0c5bf879f985248f48f5b
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []

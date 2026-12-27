@@ -1,0 +1,52 @@
+scenario_id: mock-exam-4-s3
+archetype: A4
+title: "Scenario 3: Willow Creek Contract Screening"
+display_order: 3
+body_markdown: Willow Creek’s legal clerk screens vendor renewals every Tuesday. A vague prompt
+  asking to "highlight risky terms" floods the clerk with harmless formatting comments.
+artifacts:
+  - artifact_id: art_m4s3_a4
+    title: Clause Screening Rubric
+    kind: markdown
+    content: |-
+      - Flag only renewal auto-lock clauses and missing indemnity caps
+      - Include two borderline examples
+source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/sub-agents
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m4s3_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "4.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: What prompt improvement cuts false alarms while keeping genuine renewal risks visible?
+    options:
+      - option_id: opt_m4s3k7m2p9
+        text_markdown: Replace the vague line with explicit clause criteria plus concrete examples of a real
+          risk and a harmless clause.
+        distractor_flaw_type: null
+      - option_id: opt_m4s3r3v8n5
+        text_markdown: Paste the firm’s entire 100-page employee travel policy ahead of every contract.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m4s3m9c4w6
+        text_markdown: Tell Claude "be twice as careful" without explaining which clauses matter.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m4s3z2h6b8
+        text_markdown: Ask for a single yes/no word with no clause citation or line reference.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m4s3k7m2p9
+      per_option_rationales:
+        opt_m4s3k7m2p9: Explicit criteria paired with targeted borderline examples sharply reduce noisy
+          review flags.
+        opt_m4s3r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m4s3m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m4s3z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: Explicit criteria paired with targeted borderline examples sharply reduce noisy review flags.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: claude-code/sub-agents
+          scope_constraint: standard

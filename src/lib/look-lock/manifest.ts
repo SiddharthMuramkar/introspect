@@ -1,0 +1,123 @@
+export const LOOK_LOCK_DOCKER_IMAGE =
+  'mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199' as const;
+
+export const LOOK_LOCK_VIEWPORTS = [
+  { id: '1512x850', width: 1512, height: 850 },
+  { id: '1728x990', width: 1728, height: 990 },
+] as const;
+
+export type LookLockViewportId = (typeof LOOK_LOCK_VIEWPORTS)[number]['id'];
+
+export const LOOK_LOCK_BASELINES_REL_DIR = 'tests/visual/baselines' as const;
+export const LOOK_LOCK_ALLOWED_CHANGES_REL_PATH = 'tests/visual/allowed-changes.txt' as const;
+export const LOOK_LOCK_DESIGN_TOKENS_REL_PATH = 'tests/visual/design-tokens.baseline.json' as const;
+export const LOOK_LOCK_SAMPLE_COURSE_REL_DIR = 'content/fixtures/look-lock' as const;
+export const LOOK_LOCK_FROZEN_SAMPLES_REL_DIR = 'content/fixtures/look-lock-frozen' as const;
+
+/** Fixed UTC timestamp used for server + browser clocks during visual capture. */
+export const LOOK_LOCK_FIXED_NOW_ISO = '2026-06-15T14:00:00.000Z' as const;
+
+export const LOOK_LOCK_SCREENSHOT_NAMES = [
+  // Visitor pages (7)
+  'landing',
+  'sign-in',
+  'sign-up',
+  'reset-password',
+  'forgot-password',
+  'verify-email',
+  'page-not-found',
+
+  // Course (5)
+  'course-new',
+  'course-part-way',
+  'topic',
+  'about-exam',
+  'about-exam-open',
+
+  // Lesson page (6)
+  'lesson',
+  'lesson-whole',
+  'lesson-quiz',
+  'lesson-quiz-answered',
+  'lesson-end',
+  'lesson-end-missed',
+
+  // Tutor panel (5)
+  'tutor-start',
+  'tutor-reply',
+  'tutor-source-open',
+  'tutor-guest-limit',
+  'tutor-limit',
+
+  // Quick check (3)
+  'quick-check',
+  'quick-check-wrong',
+  'quick-check-right',
+
+  // Scenario Walkthrough (4)
+  'walkthrough',
+  'walkthrough-outcome',
+  'walkthrough-next-step',
+  'walkthrough-complete',
+
+  // Simulator (4)
+  'simulator',
+  'simulator-running',
+  'simulator-pass',
+  'simulator-violation',
+
+  // Config inspector (4)
+  'config',
+  'config-errors',
+  'config-pass',
+  'config-compare',
+
+  // Diagram (2)
+  'diagram',
+  'diagram-part-open',
+
+  // New view (1)
+  'another-way',
+
+  // Topic Test (5)
+  'test-start',
+  'test-question',
+  'test-review',
+  'test-results-pass',
+  'test-results-fail',
+
+  // Mock Exam (5)
+  'mocks',
+  'mock-start',
+  'mock-question',
+  'mock-review',
+  'mock-results',
+
+  // Going over mistakes (2)
+  'debrief',
+  'debrief-question',
+] as const;
+
+export type LookLockScreenshotName = (typeof LOOK_LOCK_SCREENSHOT_NAMES)[number];
+
+export const LOOK_LOCK_SCREENSHOT_NAME_SET: ReadonlySet<string> = new Set(
+  LOOK_LOCK_SCREENSHOT_NAMES
+);
+
+export function assertLinuxX64ForScreenshots(
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+): void {
+  if (platform === 'darwin') {
+    throw new Error(
+      'Direct screenshot runs on macOS are refused because font rendering differs from Linux CI. ' +
+        'Run `pnpm look:check` (or `bash scripts/look-lock.sh check`) to run inside the pinned linux/amd64 Playwright container.'
+    );
+  }
+  if (platform !== 'linux' || arch !== 'x64') {
+    throw new Error(
+      `Look-lock screenshots must run inside the pinned linux/amd64 Playwright container (current: ${platform}/${arch}). ` +
+        'Run `pnpm look:check` (or `bash scripts/look-lock.sh check`).'
+    );
+  }
+}

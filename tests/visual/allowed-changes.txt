@@ -1,0 +1,9 @@
+# Allowed screenshot changes (one per line: <screenshot-name> #<issue-number>)
+#
+# Rules:
+# - Every added, replaced, or removed reference picture in tests/visual/baselines/
+#   requires a NEW line added in this pull request.
+# - The referenced issue must list that exact screenshot name under
+#   "## Screenshots this ticket may change" BEFORE the pull request's first commit.
+# - Permission lasts for one pull request only. Older lines may stay in this file,
+#   but they allow nothing on later pull requests.

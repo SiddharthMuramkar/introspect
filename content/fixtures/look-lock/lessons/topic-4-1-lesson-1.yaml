@@ -1,0 +1,42 @@
+lesson_id: topic-4-1-lesson-1
+topic_id: topic-4-1
+title: "Topic 4.1 · Lesson 1: Design a press-room review"
+learner_title: Design a press-room review
+slug: topic-4-1-lesson-1-press-review
+display_order: 1
+is_lab: false
+learning_goal: Choose explicit review criteria and structured output schemas for consistent checks.
+summary: Walk through two design choices for Meadowbrook Press invoice reviews.
+task_statement_ids:
+  - "4.1"
+v1_2_flags: []
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/sub-agents
+    scope_constraint: standard
+out_of_scope_guardrails: []
+widget_asset_ids:
+  - asset_ll_d4_walkthrough
+quiz_asset_ids:
+  - asset_ll_d4_quiz_1
+  - asset_ll_d4_quiz_2
+  - asset_ll_d4_quiz_3
+teaching_beats:
+  - beat_id: beat_1_review_choices
+    title: Choose criteria and output shape
+    target_concept: Explicit rubrics plus typed schemas beat vague prompts.
+    exam_traps:
+      - Adding emphatic wording instead of clear criteria
+    check_goal: Learner completes both decisions in the Meadowbrook Press walkthrough.
+    asset_ids:
+      - asset_ll_d4_walkthrough
+    learner:
+      title: Pick clear rules for invoice checks
+      explain: Meadowbrook Press wants repeatable invoice checks without noisy alerts or broken
+        spreadsheet imports. Step through both decisions below to compare how each choice plays out.
+      try_it: Choose an option for Decision 1 and commit it, then complete Decision 2.
+      opener: Start with Decision 1 in the walkthrough. Why did "flag anything odd" create noisy alerts?
+      starters:
+        - How many examples should a rubric include?
+        - Why make optional schema fields nullable?
+        - When does extra reference text hurt accuracy?

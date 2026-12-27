@@ -1,0 +1,52 @@
+scenario_id: mock-exam-1-s1
+archetype: A1
+title: "Scenario 1: Copperleaf Transit Ticket Desk"
+display_order: 1
+body_markdown: "Copperleaf Transit runs a rail-pass support agent with three lookup tools:
+  `find_pass`, `check_delay`, and `issue_voucher`. Clerks noticed stalled sessions after unexpected
+  responses."
+artifacts:
+  - artifact_id: art_m1s1_a1
+    title: Transit Loop Policy
+    kind: markdown
+    content: |-
+      - Loop exit: stop_reason === "end_turn"
+      - Max turns per ticket: 8
+source_refs:
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m1s1_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "1.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: Under Copperleaf Transit’s ticket policy, how should the harness decide whether
+      another model turn is needed after a reply arrives?
+    options:
+      - option_id: opt_m1s1k7m2p9
+        text_markdown: Inspect `response.stop_reason`; run tools only on `"tool_use"` and finish on `"end_turn"`.
+        distractor_flaw_type: null
+      - option_id: opt_m1s1r3v8n5
+        text_markdown: Scan the reply for the words "ticket finished" before closing the session.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m1s1m9c4w6
+        text_markdown: Call `find_pass` twice on every request regardless of the response blocks.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m1s1z2h6b8
+        text_markdown: Finish immediately whenever the assistant text is shorter than eighty characters.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m1s1k7m2p9
+      per_option_rationales:
+        opt_m1s1k7m2p9: Loop continuation must be driven by response.stop_reason rather than text heuristics.
+        opt_m1s1r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m1s1m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m1s1z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: Loop continuation must be driven by response.stop_reason rather than text heuristics.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: agent-sdk/agent-loop
+          scope_constraint: standard

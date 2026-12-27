@@ -1,0 +1,51 @@
+scenario_id: mock-exam-1-s3
+archetype: A3
+title: "Scenario 3: Maplewood Mill Settings & Hooks"
+display_order: 3
+body_markdown: Maplewood Mill maintains a Claude Code project configuration guarding saw-schedule
+  approvals. A broken entry placed a wildcard `.*` matcher under an invented `BeforeApprove` key.
+artifacts:
+  - artifact_id: art_m1s3_a3
+    title: Mill Hook Layout
+    kind: markdown
+    content: |-
+      - Target tool: mcp__mill__approve_lumber_cut
+      - Required guard: PreToolUse matcher
+source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/hooks
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m1s3_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "3.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: How should Maplewood Mill configure `.claude/settings.json` so only
+      `mcp__mill__approve_lumber_cut` triggers the safety script beforehand?
+    options:
+      - option_id: opt_m1s3k7m2p9
+        text_markdown: Register the script under `PreToolUse` with matcher `^mcp__mill__approve_lumber_cut$`.
+        distractor_flaw_type: null
+      - option_id: opt_m1s3r3v8n5
+        text_markdown: Register the script under `PostToolUse` with matcher `.*` so it runs after every file read.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m1s3m9c4w6
+        text_markdown: Keep `BeforeApprove` and add an uppercase reminder inside `README.md`.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m1s3z2h6b8
+        text_markdown: Store the script filename inside an unused comment inside `package.json`.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m1s3k7m2p9
+      per_option_rationales:
+        opt_m1s3k7m2p9: PreToolUse with an anchored tool matcher intercepts the exact tool before execution.
+        opt_m1s3r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m1s3m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m1s3z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: PreToolUse with an anchored tool matcher intercepts the exact tool before execution.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: claude-code/hooks
+          scope_constraint: standard

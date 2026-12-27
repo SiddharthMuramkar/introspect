@@ -1,13 +1,19 @@
 import crypto from 'node:crypto';
+import { isDeterministicShuffleEnabled } from '@/lib/testing/adapters';
 import type { DisplayLetter } from './types';
 
 export const OPTION_DISPLAY_LETTERS: readonly DisplayLetter[] = ['A', 'B', 'C', 'D'] as const;
 
 /**
  * Cryptographically unbiased Fisher-Yates shuffle returning a new array.
+ * In non-production test-adapter mode when deterministic shuffle is explicitly enabled,
+ * preserves input order so visual regression tests render stably without altering production behavior.
  */
 export function cryptoShuffle<T>(items: readonly T[]): T[] {
   const copy = [...items];
+  if (isDeterministicShuffleEnabled()) {
+    return copy;
+  }
   for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = crypto.randomInt(0, i + 1);
     const tmp = copy[i];

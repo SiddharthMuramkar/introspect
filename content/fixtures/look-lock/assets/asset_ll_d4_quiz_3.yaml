@@ -1,0 +1,42 @@
+asset_id: asset_ll_d4_quiz_3
+lesson_id: topic-4-1-lesson-1
+widget_kind: concept_check
+title: Review Instructions Quiz 3
+check_id: chk_ll_d4_q3
+check_kind: single_choice
+covers_beat_id: beat_1_review_choices
+task_statement_ids:
+  - "4.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/sub-agents
+    scope_constraint: standard
+tutor_notes: Sample comprehension check for topic-4-1-lesson-1.
+prompt_markdown: What happens when an entire unrelated accounting handbook is pasted into every invoice prompt?
+options:
+  - option_id: opt_d4q3m4p8x2
+    label: Key check rules get diluted by irrelevant policy pages
+    detail: Matches clear rubric and schema design.
+  - option_id: opt_d4q3v7c3n9
+    label: Every irrelevant page speeds up classification
+    detail: Introduces ambiguity or ignores schema behavior.
+  - option_id: opt_d4q3k5w2r6
+    label: The model automatically deletes unrelated sections before reading
+    detail: Misstates how context or schemas work.
+  - option_id: opt_d4q3h9q4t1
+    label: It replaces the need for an output schema
+    detail: Drops essential evidence or clarity.
+server_only:
+  correct_option_ids:
+    - opt_d4q3m4p8x2
+  per_option_rationales:
+    opt_d4q3m4p8x2: Concrete criteria, targeted examples, and nullable schema fields produce reliable reviews.
+    opt_d4q3v7c3n9: Ambiguous instructions create inconsistent flags.
+    opt_d4q3k5w2r6: Irrelevant context and missing fields degrade output quality.
+    opt_d4q3h9q4t1: Keep prompts focused on the criteria and evidence the downstream user needs.
+  explanation_summary: Pair explicit review criteria with focused examples and typed schemas with
+    nullable optional fields.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: claude-code/sub-agents
+      scope_constraint: standard

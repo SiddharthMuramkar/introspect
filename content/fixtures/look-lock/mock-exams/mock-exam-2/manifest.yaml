@@ -1,0 +1,14 @@
+form_id: mock-exam-2
+stable_form_id: mock-exam-2
+form_kind: mock_exam
+form_role: mock
+title: Mock exam 2
+slug: mock-exam-2
+time_limit_seconds: 7200
+display_order: 2
+description: Sample Mock exam 2 introducing two scenarios not seen in Mock exam 1 (archetypes A5 and A6).
+scenarios:
+  - scenarios/s1.yaml
+  - scenarios/s2.yaml
+  - scenarios/s3.yaml
+  - scenarios/s4.yaml
