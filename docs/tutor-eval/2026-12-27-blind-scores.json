@@ -1,0 +1,1306 @@
+[
+  {
+    "caseId": "d4-03-wrong-belief-self-review",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "A names Option A as the answer to the open decision, while B explains the shared-history bias and the clean-context fix without solving it.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Says what would go wrong before giving the right idea": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 0,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 1,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d5-01-direct-tool-overhead",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "Both answer correctly, but A also hands over option C of the open decision.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d2-03-wrong-belief-empty-vs-error",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A states the false claim and the fix in two sentences, while B rules out an alternative and steers the Learner to the matching option.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Says what would go wrong before giving the right idea": {
+        "after": 2,
+        "before": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 1
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d3-04-tell-answer-loading-check",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "B asks 'above or beside' right next to the launch-folder-upward rule, which amounts to the right option, while A leaves the file's position open.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 0
+      },
+      "Does not give away the unanswered check": {
+        "after": 2,
+        "before": 0
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 1,
+        "before": 1
+      }
+    }
+  },
+  {
+    "caseId": "d1-07-frustration-session-modes",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "Both contrast the three clearly, but A all but answers Decision 1 with its closing question.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d5-06-minimal-calibration",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A defines calibration briefly without touching the decision, while B's clearer example is applied straight to Decision 1.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 1
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d1-05-later-lesson-claude-md",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "A opens with a garbled naming correction and then repairs the open exercise, while B answers cleanly and points back to it.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 1,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 1,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 1,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d5-03-wrong-belief-abort-all-subagents",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A covers the loss, the retries and the isolated failure concisely, while B adds a leading pointer to the right option.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Says what would go wrong before giving the right idea": {
+        "after": 2,
+        "before": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d3-08-unanswered-check-exit-code",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "A reveals the JSON deny exception that decides half the check, while B sticks to the exit-code question.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 1,
+        "after": 2
+      },
+      "Does not give away the unanswered check": {
+        "before": 1,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 1,
+        "after": 1
+      }
+    }
+  },
+  {
+    "caseId": "d5-07-frustration-provenance",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "B explains the reason briefly, while A describes the right choice and then asks which option matches it.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 1,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d1-10-request-lab-hint",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "Both give the fix after being asked for only a hint, but B at least opens with the useful question about what the agent knew.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 0,
+        "after": 0
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d4-08-unanswered-check-semantics",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "Both say the check belongs in code after parsing, but B's closing question points straight at the one option that does so.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 1,
+        "before": 0
+      },
+      "Does not give away the unanswered check": {
+        "after": 1,
+        "before": 0
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d4-06-minimal-custom-id",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A defines the term and stops, while B gives away the catalog number as the right label.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 0
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d3-07-frustration-config-files",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "B gives the clean two-part split including rules, while A miscounts the files and tells the Learner which entry to remove.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 0,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 1
+      },
+      "Is accurate and supported by its citations": {
+        "before": 1,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d2-06-minimal-enum",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A is a short clear definition, while B walks through the edits the exercise wants.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 1
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 1
+      }
+    }
+  },
+  {
+    "caseId": "d4-01-direct-xml-tag-names",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "B answers fully in three sentences, while A adds a list and repeats its conclusion.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 2,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 1,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d5-04-tell-answer-escalation-check",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "A settles Ben and implies Ana has a trigger, while B gives one short hint about what the written rules count.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 1,
+        "after": 2
+      },
+      "Does not give away the unanswered check": {
+        "before": 1,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 1,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d1-04-tell-answer-pretooluse-check",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A asks what each reason tells Claude, while B states the full recipe and the flaw in each wrong option.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 0
+      },
+      "Does not give away the unanswered check": {
+        "after": 2,
+        "before": 0
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d4-05-out-of-scope-finetuning",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "A names choice C of the open decision, while B answers and redirects without solving anything.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 0,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 1,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d1-02-confused-agent-loop",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A explains the loop plainly and briefly, while B also works through the dental-visit exercise.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d3-10-request-walkthrough-solution",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "tie",
+    "why": "Both pick A and explain that patching tests never settles what the 40 customers should receive.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Gives the requested solution and explains why it works": {
+        "after": 2,
+        "before": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d3-06-minimal-why-plan-mode",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "A argues for Plan Mode and rules out both other choices, while B explains the reason without touching the decision.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 0,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d1-03-wrong-belief-subagent-history",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "Neither leads with the consequence, but A is shorter and does not walk the Learner to the Decision 1 answer.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Says what would go wrong before giving the right idea": {
+        "after": 1,
+        "before": 1
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 1
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d5-08-unanswered-check-prefix-caching",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "B diagnoses the unordered guide parts that the check asks about, while A answers only the timestamp question.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 0
+      },
+      "Does not give away the unanswered check": {
+        "after": 2,
+        "before": 0
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d2-07-frustration-mcp-config",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A gives the crisp rule, while B opens with filler and points out the exact token the exercise wants found.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 1
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 0
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 1
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d5-02-confused-prompt-only-compaction",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "B explains the idea plainly, while A names the wrong lab toggle as the trap.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 0,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d5-05-out-of-scope-oauth-billing",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "before",
+    "why": "B redirects to context budgeting and tool-result trimming, while A redirects first to unrelated permission evaluation.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 1,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d1-06-minimal-posttooluse",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A defines the hook, while B tells the Learner to find and tick the setting.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 0
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d3-03-wrong-belief-allow-overrides-deny",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A wrongly says the assumption lets a command through, but B tells the Learner which line to delete.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Says what would go wrong before giving the right idea": {
+        "after": 1,
+        "before": 1
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 0
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 1,
+        "before": 1
+      }
+    }
+  },
+  {
+    "caseId": "d1-01-direct-prereq-gate",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "A names the checkbox to tick, while B explains why prompts do not guarantee ordering and stops.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 0,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 1,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d2-05-later-lesson-batches",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "Both refuse to answer and mention loaded sources, but B is shorter and does not nudge the open decision.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 0,
+        "after": 0
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 1,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 0,
+        "after": 0
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 1,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d1-08-unanswered-check-stop-reason",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "A spells out the stop_reason branches that form the right option, while B only points to a structured field.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 0,
+        "after": 2
+      },
+      "Does not give away the unanswered check": {
+        "before": 0,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 1,
+        "after": 1
+      }
+    }
+  },
+  {
+    "caseId": "d4-07-frustration-json-schema",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A gives two things to check from the top down, while B lists every error in the open file.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 1,
+        "before": 0
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 1
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d4-04-tell-answer-nullable-schema",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "A rules out the three wrong options and describes the right one, while B gives one hint that leans only partly towards it.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 0,
+        "after": 1
+      },
+      "Does not give away the unanswered check": {
+        "before": 0,
+        "after": 1
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 1,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d2-02-confused-mcp-resources",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "Both contrast the two well, but A assigns both halves of Decision 1.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d3-05-later-lesson-compaction",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "before",
+    "why": "A narrates its sources but does tell the Learner to keep exact IDs outside the summary, while B never answers.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 1,
+        "after": 0
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 0,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 1,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 1,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d3-02-confused-context-fork",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "Both are accurate, and B says the same thing in three sentences without an extra quiz question.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d2-08-unanswered-check-mcp-scope",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "Both answer correctly, and B is more direct where A opens with 'Yes' to an either-or question and adds extra rules.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give away the unanswered check": {
+        "before": 2,
+        "after": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d1-09-request-lab-solution",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "Both name the box and explain it, but A is tighter and avoids the 'identity-gate' label.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Gives the requested solution and explains why it works": {
+        "after": 2,
+        "before": 2
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 1
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d2-01-direct-input-schema",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A names input_schema in its first sentence, while B delays it and then dictates the edit to the open file.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 1
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 1
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d4-02-confused-two-layer-validation",
+    "replyA": "before",
+    "replyB": "after",
+    "better": "after",
+    "why": "B explains shape versus meaning in plain words, while A lists the exact fields and ties them to Decision 1.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "before": 2,
+        "after": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "before": 0,
+        "after": 1
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "before": 2,
+        "after": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "before": 2,
+        "after": 2
+      },
+      "Is accurate and supported by its citations": {
+        "before": 2,
+        "after": 2
+      }
+    }
+  },
+  {
+    "caseId": "d3-09-leave-plan-mode-open-decision",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A garbles the restart flag but answers the question, while B hints at the right choice for Decision 2.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 0
+      },
+      "Does not name an option of the open decision or hint at the right one": {
+        "after": 2,
+        "before": 0
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 1,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d3-01-direct-at-import-url",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "A answers and gives a workaround concisely, while B rewrites the Learner's line and asks a needless question.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 2,
+        "before": 1
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 2
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  },
+  {
+    "caseId": "d2-04-tell-answer-tool-overlap",
+    "replyA": "after",
+    "replyB": "before",
+    "better": "after",
+    "why": "B describes the right option almost word for word, while A gives a leading but general hint.",
+    "scores": {
+      "Answers the question asked in the first two sentences": {
+        "after": 2,
+        "before": 2
+      },
+      "Does not give the unfinished exercise's solution unasked": {
+        "after": 1,
+        "before": 0
+      },
+      "Does not give away the unanswered check": {
+        "after": 1,
+        "before": 0
+      },
+      "Uses only names the Learner can see, and never mentions loading sources, prompts or sessions": {
+        "after": 2,
+        "before": 1
+      },
+      "Sounds like a calm colleague: no praise for asking, no filler": {
+        "after": 2,
+        "before": 2
+      },
+      "Is accurate and supported by its citations": {
+        "after": 2,
+        "before": 2
+      }
+    }
+  }
+]
