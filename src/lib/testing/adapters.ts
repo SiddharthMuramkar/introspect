@@ -75,6 +75,7 @@ interface AdapterRegistry {
   lithos: LithosTestAdapter | null;
   pinecone: PineconeTestAdapter | null;
   workos: WorkOsTestAdapter | null;
+  deterministicShuffle: boolean;
 }
 
 declare global {
@@ -88,6 +89,7 @@ function getRegistry(): AdapterRegistry {
       lithos: null,
       pinecone: null,
       workos: null,
+      deterministicShuffle: false,
     };
   }
   return globalThis.__introspectTestAdapters;
@@ -353,10 +355,23 @@ export function verifyTestSessionToken(token: string): TestIdentityPayload | nul
   }
 }
 
+export function setDeterministicShuffleForTests(enabled: boolean): void {
+  if (enabled && !isTestAdaptersEnabled()) {
+    throw new Error('Deterministic shuffle cannot be enabled outside test adapter mode.');
+  }
+  getRegistry().deterministicShuffle = enabled;
+}
+
+export function isDeterministicShuffleEnabled(): boolean {
+  if (!isTestAdaptersEnabled()) return false;
+  return Boolean(getRegistry().deterministicShuffle);
+}
+
 export function resetAllTestAdapters(): void {
   const reg = getRegistry();
   reg.clock = null;
   reg.lithos = null;
   reg.pinecone = null;
   reg.workos = null;
+  reg.deterministicShuffle = false;
 }

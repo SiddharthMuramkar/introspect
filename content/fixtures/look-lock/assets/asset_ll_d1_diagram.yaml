@@ -1,0 +1,58 @@
+asset_id: asset_ll_d1_diagram
+lesson_id: topic-1-1-lesson-1
+widget_kind: architecture_diagram
+title: Harbor Dispatch Parcel Router
+subtitle: How a loop passes a parcel request from intake to final reply
+layout: dag_tb
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: platform/handling-stop-reasons
+    scope_constraint: standard
+tutor_notes: Walk through the Harbor Dispatch diagram from intake to stop check.
+nodes:
+  - id: clerk_intake
+    label: Clerk Request
+    role: user
+    detail: A dock clerk asks whether crate CR-402 can sail on the evening ferry.
+  - id: loop_driver
+    label: Dispatch Harness
+    role: agent
+    detail: Keeps the message list, tool schemas, and turn cap between model calls.
+  - id: stop_gate
+    label: Stop Reason Check
+    role: policy
+    detail: Reads response.stop_reason to decide between running a tool or ending.
+  - id: dock_tools
+    label: Manifest Lookup Tool
+    role: tool
+    detail: Reads ferry space and returns structured berth status to the harness.
+  - id: clerk_reply
+    label: Final Dispatch Note
+    role: user
+    detail: Shown to the clerk once stop_reason equals end_turn.
+edges:
+  - from: clerk_intake
+    to: loop_driver
+    label: Add clerk note
+    kind: data
+  - from: loop_driver
+    to: stop_gate
+    label: Inspect stop_reason
+    kind: data
+  - from: stop_gate
+    to: dock_tools
+    label: stop_reason === "tool_use"
+    kind: allow
+  - from: dock_tools
+    to: loop_driver
+    label: Return tool_result
+    kind: data
+  - from: stop_gate
+    to: clerk_reply
+    label: stop_reason === "end_turn"
+    kind: data

@@ -1,0 +1,41 @@
+asset_id: asset_ll_d1_quiz_1
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: Harbor Dispatch Check 1
+check_id: chk_ll_d1_q1
+check_kind: single_choice
+covers_beat_id: beat_1_route_flow
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+tutor_notes: Sample comprehension check for topic-1-1-lesson-1.
+prompt_markdown: In the Harbor Dispatch loop, which field tells the harness to run `Manifest Lookup Tool` next?
+options:
+  - option_id: opt_d1q1m4k8p2
+    label: response.stop_reason set to "tool_use"
+    detail: Driven directly by the structured API contract.
+  - option_id: opt_d1q1n7v3r9
+    label: A phrase like "checking manifest" inside the reply prose
+    detail: Depends on free-form wording instead of structured fields.
+  - option_id: opt_d1q1c5x2w6
+    label: The total character length of the assistant text block
+    detail: Ignores the structured turn state.
+  - option_id: opt_d1q1h8q4b1
+    label: A fixed timer that triggers one tool on every odd turn
+    detail: Adds arbitrary timing or truncation risk.
+server_only:
+  correct_option_ids:
+    - opt_d1q1m4k8p2
+  per_option_rationales:
+    opt_d1q1m4k8p2: Reading the structured stop_reason and appending tool_result keeps the loop reliable.
+    opt_d1q1n7v3r9: Free-form wording can vary across turns and does not guarantee safe branching.
+    opt_d1q1c5x2w6: Ignoring structured turn state breaks tool handoff ordering.
+    opt_d1q1h8q4b1: Arbitrary timing or truncated output must never drive tool execution.
+  explanation_summary: Branch strictly on stop_reason and return each tool output as a matched tool_result.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: agent-sdk/agent-loop
+      scope_constraint: standard

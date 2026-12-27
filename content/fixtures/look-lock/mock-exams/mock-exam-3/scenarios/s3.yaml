@@ -1,0 +1,53 @@
+scenario_id: mock-exam-3-s3
+archetype: A5
+title: "Scenario 3: Pinecone Ridge Weather Archive"
+display_order: 3
+body_markdown: Pinecone Ridge collects snowpack gauges from mountain stations. During winter
+  squalls, a station endpoint times out repeatedly while the forecasting agent sits in a tight retry
+  loop.
+artifacts:
+  - artifact_id: art_m3s3_a5
+    title: Station Sync Limit
+    kind: markdown
+    content: |-
+      - Remote buoy API drops packets for 15 minutes during storms
+      - Retry cap: 2 consecutive errors
+source_refs:
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m3s3_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "5.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: Why should Pinecone Ridge enforce a retry ceiling inside the agent harness when a
+      mountain gauge stops answering?
+    options:
+      - option_id: opt_m3s3k7m2p9
+        text_markdown: To halt the loop cleanly and flag the offline station for staff instead of spinning
+          indefinitely.
+        distractor_flaw_type: null
+      - option_id: opt_m3s3r3v8n5
+        text_markdown: To invent plausible snowfall numbers after the second timeout passes.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m3s3m9c4w6
+        text_markdown: Because tool_result blocks are forbidden after any network timeout.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m3s3z2h6b8
+        text_markdown: To allow the loop to skip checking stop_reason on subsequent turns.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m3s3k7m2p9
+      per_option_rationales:
+        opt_m3s3k7m2p9: Bounded retry caps prevent runaway loops and allow clean escalation when services fail.
+        opt_m3s3r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m3s3m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m3s3z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: Bounded retry caps prevent runaway loops and allow clean escalation when services fail.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: agent-sdk/agent-loop
+          scope_constraint: standard

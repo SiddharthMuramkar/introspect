@@ -1,0 +1,67 @@
+lesson_id: topic-1-1-lesson-1
+topic_id: topic-1-1
+title: "Topic 1.1 · Lesson 1: Map a parcel-routing loop"
+learner_title: Map a parcel-routing loop
+slug: topic-1-1-lesson-1-parcel-loop
+display_order: 1
+is_lab: false
+learning_goal: Trace how an agent loop inspects stop_reason, runs tools, and stops cleanly.
+summary: Explore the Harbor Dispatch parcel-routing diagram and trace each branch of the loop.
+task_statement_ids:
+  - "1.1"
+v1_2_flags: []
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: platform/handling-stop-reasons
+    scope_constraint: standard
+out_of_scope_guardrails: []
+widget_asset_ids:
+  - asset_ll_d1_diagram
+quiz_asset_ids:
+  - asset_ll_d1_quiz_1
+  - asset_ll_d1_quiz_2
+  - asset_ll_d1_quiz_3
+teaching_beats:
+  - beat_id: beat_1_route_flow
+    title: Trace the dispatch loop
+    target_concept: How the harness passes requests to the model and dispatches tools.
+    exam_traps:
+      - Checking reply wording instead of stop_reason
+    check_goal: Learner inspects the nodes in the Harbor Dispatch diagram.
+    asset_ids:
+      - asset_ll_d1_diagram
+    learner:
+      title: Follow a parcel from intake to ferry slot
+      explain: >-
+        Harbor Dispatch answers dock clerks who need to know if a crate fits on the evening ferry.
+        The loop harness holds the conversation history and checks `stop_reason` after every reply.
+
+
+        Click any part of the diagram to see what that piece reads and hands back.
+      try_it: Select Stop Reason Check in the diagram below to see how the loop decides what runs next.
+      opener: Open any node in the Harbor Dispatch diagram. Which node decides whether a tool runs?
+      starters:
+        - Why does the dispatch harness hold the crate list?
+        - When does Harbor Dispatch invoke Manifest Lookup Tool?
+        - When does the dock clerk see the final berth note?
+  - beat_id: beat_2_stop_checks
+    title: End the loop cleanly
+    target_concept: Stopping only on end_turn and avoiding partial tool calls.
+    exam_traps:
+      - Running a truncated max_tokens tool call
+    check_goal: Learner distinguishes end_turn from tool_use and max_tokens.
+    asset_ids:
+      - asset_ll_d1_diagram
+    learner:
+      title: Know when the dispatch loop should stop
+      explain: A loop ends cleanly only when `stop_reason` equals `end_turn`. If a reply stops because of
+        `max_tokens`, any half-written tool request must be discarded rather than executed.
+      try_it: Select Final Dispatch Note and compare its incoming edge with Manifest Lookup Tool.
+      opener: Why is checking stop_reason safer than searching the reply for the word "done"?
+      starters:
+        - What if a ferry note says "done" before checking berths?
+        - How does Harbor Dispatch recover from cut-off replies?
+        - Why keep a turn cap alongside the berth check?

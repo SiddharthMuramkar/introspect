@@ -1,0 +1,42 @@
+asset_id: asset_ll_d5_quiz_3
+lesson_id: topic-5-1-lesson-1
+widget_kind: concept_check
+title: Loop Reliability Quiz 3
+check_id: chk_ll_d5_q3
+check_kind: single_choice
+covers_beat_id: beat_1_run_loop_sim
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handling-stop-reasons
+    scope_constraint: standard
+tutor_notes: Sample comprehension check for topic-5-1-lesson-1.
+prompt_markdown: Why does the warehouse loop keep a retry cap on consecutive tool errors?
+options:
+  - option_id: opt_d5q3m4p8x2
+    label: To halt cleanly or hand off instead of spinning forever on a broken tool
+    detail: Keeps long runs predictable and bounded.
+  - option_id: opt_d5q3v7c3n9
+    label: To hide tool errors from the model on the first attempt
+    detail: Risks broken execution or silent failure.
+  - option_id: opt_d5q3k5w2r6
+    label: Because tools are only allowed to run once per session
+    detail: Confuses truncation or errors with clean completion.
+  - option_id: opt_d5q3h9q4t1
+    label: To replace stop_reason evaluation
+    detail: Drops safeguards needed for long-running loops.
+server_only:
+  correct_option_ids:
+    - opt_d5q3m4p8x2
+  per_option_rationales:
+    opt_d5q3m4p8x2: Structured stop_reason checks, safe truncation handling, and retry bounds prevent
+      runaway loops.
+    opt_d5q3v7c3n9: Never parse prose for loop control or execute cut-off tool JSON.
+    opt_d5q3k5w2r6: Only end_turn signals a completed reply.
+    opt_d5q3h9q4t1: Keep both structured stop checks and bounded retries in place.
+  explanation_summary: Use stop_reason for control flow, never run partial tool calls, and bound repeated tool errors.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: platform/handling-stop-reasons
+      scope_constraint: standard

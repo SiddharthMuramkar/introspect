@@ -1,0 +1,77 @@
+asset_id: asset_ll_d4_walkthrough
+lesson_id: topic-4-1-lesson-1
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Meadowbrook Press Invoice Review"
+subtitle: Pick the instructions and output format for a monthly print check
+task_statement_ids:
+  - "4.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/sub-agents
+    scope_constraint: standard
+tutor_notes: Guide the learner through both decisions in Meadowbrook Press.
+stages:
+  - stage_id: stage_1_criteria
+    title: "Decision 1: Defining Review Criteria"
+    prompt_markdown: Meadowbrook Press checks 120 print-shop invoices every Friday for paper-weight
+      mismatches and duplicate lot numbers. The current prompt simply says "Be careful and flag
+      anything odd." Reviewers keep getting noisy flags. What should replace it?
+    context_note: Every flagged invoice goes to a bookkeeper before payment.
+    choices:
+      - choice_id: choice_explicit_rubric
+        label: List exact check rules with two concrete examples of real mismatches and one harmless
+          difference
+        summary: Names the exact fields to compare and shows borderline cases.
+        consequence_markdown: Explicit rules and few-shot examples remove guesswork. Paper-weight mismatches
+          and duplicate lot numbers stand out cleanly, while minor date formatting quirks stop
+          triggering false alerts.
+        tradeoff_note: Takes ten minutes to write upfront, and saves hours of bookkeeper triage.
+        risk_level: low
+        next_stage_id: stage_2_output_shape
+      - choice_id: choice_stricter_tone
+        label: Keep the short prompt and add "NEVER miss a mistake or raise false alarms"
+        summary: Quick one-line edit with stronger wording.
+        consequence_markdown: Stronger wording does not define what counts as a mismatch. Different runs
+          still disagree on borderline invoices because the rule itself is still missing.
+        tradeoff_note: Fast to edit, yet leaves the underlying ambiguity untouched.
+        risk_level: high
+        next_stage_id: stage_2_output_shape
+      - choice_id: choice_long_prose_manual
+        label: Paste the entire 40-page company accounting handbook into every invoice check
+        summary: Includes every policy ever written by the finance team.
+        consequence_markdown: Most of the handbook covers payroll and travel, not print invoices. The two
+          rules that matter get buried inside unrelated pages.
+        tradeoff_note: Contains every policy, yet drowns out the specific checks for this task.
+        risk_level: medium
+        next_stage_id: stage_2_output_shape
+  - stage_id: stage_2_output_shape
+    title: "Decision 2: Formatting the Bookkeeper Report"
+    prompt_markdown: The bookkeeper imports flagged invoices into a spreadsheet each afternoon. Right
+      now Claude writes free-form paragraphs that vary in length and occasionally omit the invoice
+      number. How should the output be structured?
+    context_note: Downstream import expects consistent columns for every row.
+    choices:
+      - choice_id: choice_typed_schema
+        label: Require a typed schema with invoice_id, issue_kind, cited_line, and nullable note fields
+        summary: Every flagged item arrives in identical columns.
+        consequence_markdown: A fixed schema guarantees `invoice_id` and `issue_kind` are always present,
+          and making `note` nullable prevents the model from inventing filler text when no extra
+          comment is needed.
+        tradeoff_note: Requires defining the schema once, and eliminates manual copy-paste cleanup.
+        risk_level: low
+        next_stage_id: null
+      - choice_id: choice_prose_template
+        label: Ask for three short bullet points in plain prose and parse them with a regular expression
+        summary: Avoids setting up a schema on the request.
+        consequence_markdown: Small wording variations break the regular expression and drop rows silently during import.
+        tradeoff_note: Simple at first glance, yet fragile whenever wording shifts.
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_single_verdict_word
+        label: Return only "OK" or "FLAG" with no invoice reference or explanation
+        summary: Shortest possible output.
+        consequence_markdown: The bookkeeper sees a flag without knowing which line mismatched, forcing them
+          to re-read every flagged invoice from scratch.
+        tradeoff_note: Minimal output size, yet drops the evidence needed to act.
+        risk_level: high
+        next_stage_id: null

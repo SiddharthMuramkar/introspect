@@ -1,0 +1,46 @@
+asset_id: asset_ll_d2_check_1
+lesson_id: topic-2-1-lesson-1
+widget_kind: concept_check
+title: "Quick Check: Clear Tool Boundaries"
+check_id: chk_ll_d2_step_1
+check_kind: single_choice
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+tutor_notes: Sample comprehension check for topic-2-1-lesson-1.
+prompt_markdown: 'Birchwood Bakery has two tools: `find_recipe` and `check_pantry`. Both
+  descriptions currently say "Looks up kitchen information." Claude keeps calling the wrong tool.
+  What is the cleanest fix?'
+options:
+  - option_id: opt_d2s1m4p8x2
+    label: Give each tool a specific description naming its inputs, returned fields, and when not to
+      call it
+    detail: Spells out that find_recipe reads baking steps while check_pantry reads stock counts.
+  - option_id: opt_d2s1v7c3n9
+    label: Merge both tools into one `kitchen_helper` tool with twenty optional flags
+    detail: Puts recipe lookup and pantry stock behind one shared schema.
+  - option_id: opt_d2s1k5w2r6
+    label: Add "ALWAYS PICK CAREFULLY" in capital letters to the system prompt
+    detail: Keeps the identical descriptions unchanged.
+  - option_id: opt_d2s1h9q4t1
+    label: Rename the tools `tool_1` and `tool_2` so the names are shorter
+    detail: Removes descriptive words from the tool identifiers.
+server_only:
+  correct_option_ids:
+    - opt_d2s1m4p8x2
+  per_option_rationales:
+    opt_d2s1m4p8x2: Clear, non-overlapping descriptions stating inputs, outputs, and boundaries let
+      Claude choose the right tool reliably.
+    opt_d2s1v7c3n9: Combining unrelated actions into one wide schema makes argument choices noisier
+      rather than clearer.
+    opt_d2s1k5w2r6: Emphasis in the prompt cannot replace missing boundary information in the tool definitions.
+    opt_d2s1h9q4t1: Generic numbered names hide intent and increase tool confusion.
+  explanation_summary: Tool descriptions should state each tool’s exact job, inputs, outputs, and
+    boundary against neighboring tools.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: platform/handle-tool-calls
+      scope_constraint: standard

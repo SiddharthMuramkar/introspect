@@ -1,0 +1,52 @@
+scenario_id: mock-exam-2-s3
+archetype: A5
+title: "Scenario 3: Silverpine Clinic Intake Summaries"
+display_order: 3
+body_markdown: Silverpine Clinic summarizes long intake histories before a nurse reviews the chart.
+  Earlier summaries compressed away key allergy flags when transcripts ran long and retried a downed
+  scheduler endlessly.
+artifacts:
+  - artifact_id: art_m2s3_a5
+    title: Clinic Handoff Rules
+    kind: markdown
+    content: |-
+      - Preserve appointment_id, allergy_flags, and source_form across summaries
+      - Escalate after 2 consecutive tool failures
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handling-stop-reasons
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m2s3_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "5.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: How should Silverpine Clinic keep long patient intake runs accurate and bounded?
+    options:
+      - option_id: opt_m2s3k7m2p9
+        text_markdown: Pin structured facts (`appointment_id`, `allergy_flags`) in explicit summary fields
+          and cap consecutive tool retries.
+        distractor_flaw_type: null
+      - option_id: opt_m2s3r3v8n5
+        text_markdown: Drop all earlier messages once the transcript passes ten lines without saving key facts.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m2s3m9c4w6
+        text_markdown: Retry the downed scheduling tool indefinitely until the nurse closes the window.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m2s3z2h6b8
+        text_markdown: Merge every patient intake conversation into a single shared session across the clinic.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m2s3k7m2p9
+      per_option_rationales:
+        opt_m2s3k7m2p9: Preserve critical structured facts across compaction and cap consecutive tool failures.
+        opt_m2s3r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m2s3m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m2s3z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: Preserve critical structured facts across compaction and cap consecutive tool failures.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: platform/handling-stop-reasons
+          scope_constraint: standard

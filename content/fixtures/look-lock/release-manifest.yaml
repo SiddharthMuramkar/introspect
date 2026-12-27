@@ -1,0 +1,41 @@
+schema_version: 1
+version_label: look-lock-sample-v1
+pinecone_namespace: cca-f-look-lock-v1
+corpus_version: 2026-06-15
+syllabus: syllabus.yaml
+lessons:
+  - lessons/topic-1-1-lesson-1.yaml
+  - lessons/topic-2-1-lesson-1.yaml
+  - lessons/topic-3-1-lesson-1.yaml
+  - lessons/topic-4-1-lesson-1.yaml
+  - lessons/topic-5-1-lesson-1.yaml
+widget_assets:
+  - assets/asset_ll_d1_diagram.yaml
+  - assets/asset_ll_d1_quiz_1.yaml
+  - assets/asset_ll_d1_quiz_2.yaml
+  - assets/asset_ll_d1_quiz_3.yaml
+  - assets/asset_ll_d2_check_1.yaml
+  - assets/asset_ll_d2_check_2.yaml
+  - assets/asset_ll_d2_quiz_1.yaml
+  - assets/asset_ll_d2_quiz_2.yaml
+  - assets/asset_ll_d2_quiz_3.yaml
+  - assets/asset_ll_d3_config.yaml
+  - assets/asset_ll_d3_quiz_1.yaml
+  - assets/asset_ll_d3_quiz_2.yaml
+  - assets/asset_ll_d3_quiz_3.yaml
+  - assets/asset_ll_d4_walkthrough.yaml
+  - assets/asset_ll_d4_quiz_1.yaml
+  - assets/asset_ll_d4_quiz_2.yaml
+  - assets/asset_ll_d4_quiz_3.yaml
+  - assets/asset_ll_d5_simulator.yaml
+  - assets/asset_ll_d5_quiz_1.yaml
+  - assets/asset_ll_d5_quiz_2.yaml
+  - assets/asset_ll_d5_quiz_3.yaml
+topic_tests:
+  - topic-tests/tt-1-1-end.yaml
+mock_exams:
+  - mock-exams/mock-exam-1/manifest.yaml
+  - mock-exams/mock-exam-2/manifest.yaml
+  - mock-exams/mock-exam-3/manifest.yaml
+  - mock-exams/mock-exam-4/manifest.yaml
+approvals: approvals.yaml

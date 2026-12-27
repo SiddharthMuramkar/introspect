@@ -1,0 +1,55 @@
+scenario_id: mock-exam-2-s1
+archetype: A1
+title: "Scenario 1: Beacon Marina Berth Scheduler"
+display_order: 1
+body_markdown: Beacon Marina automates overnight slip assignments using a harbor scheduling loop.
+  Occasionally a detailed multi-boat assignment hits the output limit midway through a tool argument
+  object.
+artifacts:
+  - artifact_id: art_m2s1_a1
+    title: Marina Truncation Policy
+    kind: markdown
+    content: |-
+      - Never run half-written JSON from stop_reason === "max_tokens"
+      - Raise output cap before retrying
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handling-stop-reasons
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m2s1_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "1.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: 'When Beacon Marina’s scheduler gets `stop_reason: "max_tokens"` mid-tool-call, what
+      is the safest recovery action?'
+    options:
+      - option_id: opt_m2s1k7m2p9
+        text_markdown: Discard the partial tool call without executing it, raise `max_tokens`, and resend
+          the turn.
+        distractor_flaw_type: null
+      - option_id: opt_m2s1r3v8n5
+        text_markdown: Close the truncated JSON string with a guess and invoke the slip booking tool immediately.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m2s1m9c4w6
+        text_markdown: Treat `max_tokens` as a finished slip assignment and notify the harbor master.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m2s1z2h6b8
+        text_markdown: Delete the marina’s entire message history and ask the captain to phone back tomorrow.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m2s1k7m2p9
+      per_option_rationales:
+        opt_m2s1k7m2p9: Cut-off tool calls from max_tokens must never execute; discard and retry with
+          sufficient budget.
+        opt_m2s1r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m2s1m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m2s1z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: Cut-off tool calls from max_tokens must never execute; discard and retry with
+        sufficient budget.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: platform/handling-stop-reasons
+          scope_constraint: standard

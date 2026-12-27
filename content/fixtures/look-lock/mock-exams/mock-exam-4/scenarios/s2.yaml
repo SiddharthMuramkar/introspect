@@ -1,0 +1,56 @@
+scenario_id: mock-exam-4-s2
+archetype: A3
+title: "Scenario 2: Kestrel Print Shop Guardrails"
+display_order: 2
+body_markdown: Kestrel Print Shop wants to prevent unattended press runs over 5,000 sheets. A
+  developer put a warning note inside the prompt, yet large jobs still slipped through during rush
+  hour.
+artifacts:
+  - artifact_id: art_m4s2_a3
+    title: Print Press Settings
+    kind: markdown
+    content: |-
+      - Tool: mcp__press__start_color_run
+      - Hook must block runs exceeding 5,000 sheets before execution
+source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/hooks
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m4s2_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "3.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: Which configuration reliably prevents `mcp__press__start_color_run` from executing
+      over the 5,000-sheet ceiling?
+    options:
+      - option_id: opt_m4s2k7m2p9
+        text_markdown: Configure a `PreToolUse` hook matched to `^mcp__press__start_color_run$` that
+          inspects sheet count and blocks calls over 5,000.
+        distractor_flaw_type: null
+      - option_id: opt_m4s2r3v8n5
+        text_markdown: Repeat the 5,000-sheet cap in bold font at the bottom of the system instructions.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m4s2m9c4w6
+        text_markdown: Wait until the press finishes printing all 5,000 sheets and record a PostToolUse
+          audit entry.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m4s2z2h6b8
+        text_markdown: "Add an invented `sheet_limit: 5000` attribute to the model name string."
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m4s2k7m2p9
+      per_option_rationales:
+        opt_m4s2k7m2p9: Hard operational boundaries belong in PreToolUse code hooks rather than prompt
+          reminders or post-run logs.
+        opt_m4s2r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m4s2m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m4s2z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: Hard operational boundaries belong in PreToolUse code hooks rather than prompt
+        reminders or post-run logs.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: claude-code/hooks
+          scope_constraint: standard

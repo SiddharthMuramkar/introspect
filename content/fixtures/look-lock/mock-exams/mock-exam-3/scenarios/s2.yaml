@@ -1,0 +1,56 @@
+scenario_id: mock-exam-3-s2
+archetype: A3
+title: "Scenario 2: Redwood Foundry Release Guard"
+display_order: 2
+body_markdown: Redwood Foundry’s furnace tool emits integer codes (`1` warm, `2` pour, `3` cool)
+  that confuse downstream reports. Engineers want a script to convert those codes right after the
+  tool finishes.
+artifacts:
+  - artifact_id: art_m3s2_a3
+    title: Foundry Settings Snippet
+    kind: markdown
+    content: |-
+      - PostToolUse cleanup for mcp__foundry__read_furnace_log
+      - Raw readings arrive as integer codes
+source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/hooks
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m3s2_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "3.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: Which Claude Code hook event should Redwood Foundry use to translate raw furnace
+      codes before Claude reasons over them?
+    options:
+      - option_id: opt_m3s2k7m2p9
+        text_markdown: Attach the translation script to `PostToolUse` matched to
+          `^mcp__foundry__read_furnace_log$`.
+        distractor_flaw_type: null
+      - option_id: opt_m3s2r3v8n5
+        text_markdown: Attach the translation script to `PreToolUse` before the furnace tool has queried any
+          readings.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m3s2m9c4w6
+        text_markdown: Leave out hooks and tell the furnace assistant to guess integer meanings on sight.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m3s2z2h6b8
+        text_markdown: Run the script only on `SessionStart` before any foundry job begins.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m3s2k7m2p9
+      per_option_rationales:
+        opt_m3s2k7m2p9: PostToolUse tidies Redwood Foundry furnace integers immediately after the reading
+          tool returns.
+        opt_m3s2r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m3s2m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m3s2z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: PostToolUse tidies Redwood Foundry furnace integers immediately after the
+        reading tool returns.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: claude-code/hooks
+          scope_constraint: standard

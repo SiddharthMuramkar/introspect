@@ -1,0 +1,132 @@
+asset_id: asset_ll_d3_config
+lesson_id: topic-3-1-lesson-1
+widget_kind: config_inspector
+title: Repair Sunburst Orchards Hook Settings
+subtitle: One file, two hooks, fixed across Step 1 and Step 2
+config_format: json
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/hooks
+    scope_constraint: standard
+tutor_notes: Step 1 fixes the PreToolUse event name and matcher for dispatch_shipment. Step 2 fills
+  in the empty PostToolUse command.
+tabs:
+  - id: orchard_hooks
+    label: .claude/settings.json
+    file_kind: settings_json
+    path: .claude/settings.json
+    language: json
+    summary: First hook guards shipment dispatch; second hook tidies crate weights after reading them.
+    content: |
+      {
+        "hooks": {
+          "BeforeDispatch": [
+            {
+              "matcher": ".*",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "node scripts/check-crate-limit.mjs"
+                }
+              ]
+            }
+          ],
+          "PostToolUse": [
+            {
+              "matcher": "^mcp__orchard__read_crate_scale$",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": ""
+                }
+              ]
+            }
+          ]
+        }
+      }
+    reference_content: |
+      {
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "^mcp__orchard__dispatch_shipment$",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "node scripts/check-crate-limit.mjs"
+                }
+              ]
+            }
+          ],
+          "PostToolUse": [
+            {
+              "matcher": "^mcp__orchard__read_crate_scale$",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "node scripts/clean-scale-weight.mjs"
+                }
+              ]
+            }
+          ]
+        }
+      }
+validation_rules:
+  - id: pretooluse_dispatch_matcher
+    type: hook_exists
+    file_id: orchard_hooks
+    beat_ids:
+      - beat_1_fix_hook_event
+      - beat_2_add_post_hook
+    event: PreToolUse
+    matcher_must_match:
+      - mcp__orchard__dispatch_shipment
+    matcher_must_reject:
+      - mcp__orchard__read_crate_scale
+      - Read
+    require_command: true
+    disallow_echo_only: true
+    message: Use the PreToolUse event with a matcher that targets only mcp__orchard__dispatch_shipment.
+  - id: posttooluse_scale_cleanup
+    type: hook_exists
+    file_id: orchard_hooks
+    beat_ids:
+      - beat_2_add_post_hook
+    event: PostToolUse
+    matcher_must_match:
+      - mcp__orchard__read_crate_scale
+    matcher_must_reject:
+      - mcp__orchard__dispatch_shipment
+      - Read
+    require_command: true
+    message: Add a cleanup command inside the PostToolUse hook for mcp__orchard__read_crate_scale.
+reference_solution:
+  orchard_hooks: |
+    {
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "^mcp__orchard__dispatch_shipment$",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node scripts/check-crate-limit.mjs"
+              }
+            ]
+          }
+        ],
+        "PostToolUse": [
+          {
+            "matcher": "^mcp__orchard__read_crate_scale$",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node scripts/clean-scale-weight.mjs"
+              }
+            ]
+          }
+        ]
+      }
+    }

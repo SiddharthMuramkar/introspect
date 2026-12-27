@@ -1,0 +1,54 @@
+scenario_id: mock-exam-2-s4
+archetype: A6
+title: "Scenario 4: Stonebridge Ferry Maintenance Triage"
+display_order: 4
+body_markdown: Stonebridge Ferry triages hull, engine, and radio inspection reports before dry-dock
+  scheduling. Giving one assistant thirty tools and mixing raw sensor dumps caused missed radio
+  checks.
+artifacts:
+  - artifact_id: art_m2s4_a6
+    title: Maintenance Triage Log
+    kind: markdown
+    content: |-
+      - Separate read-only inspection workers from write approvals
+      - Return finding, severity, part_id, and unchecked_areas
+source_refs:
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m2s4_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "5.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: What coordination layout keeps Stonebridge Ferry’s dry-dock triage focused and auditable?
+    options:
+      - option_id: opt_m2s4k7m2p9
+        text_markdown: Assign scoped read-only specialists per subsystem returning shared structured fields
+          (`finding`, `severity`, `part_id`, `unchecked_areas`).
+        distractor_flaw_type: null
+      - option_id: opt_m2s4r3v8n5
+        text_markdown: Grant every specialist write access to dry-dock bookings alongside all thirty tools.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m2s4m9c4w6
+        text_markdown: Paste raw twenty-thousand-line engine telemetry dumps straight into the coordinator prompt.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m2s4z2h6b8
+        text_markdown: Have each specialist return only a single unlabeled digit from one to five.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m2s4k7m2p9
+      per_option_rationales:
+        opt_m2s4k7m2p9: Scoped read-only specialists returning uniform structured fields with gaps keep
+          triage accurate.
+        opt_m2s4r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m2s4m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m2s4z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: Scoped read-only specialists returning uniform structured fields with gaps keep
+        triage accurate.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: agent-sdk/agent-loop
+          scope_constraint: standard

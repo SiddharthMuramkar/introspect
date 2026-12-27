@@ -1,0 +1,72 @@
+lesson_id: topic-2-1-lesson-1
+topic_id: topic-2-1
+title: "Topic 2.1 · Lesson 1: Write clear tool instructions"
+learner_title: Write clear tool instructions
+slug: topic-2-1-lesson-1-tool-instructions
+display_order: 1
+is_lab: false
+learning_goal: Write distinct tool descriptions and structured error replies so the agent picks and
+  recovers cleanly.
+summary: Practice writing non-overlapping tool boundaries and helpful error payloads for Birchwood Bakery.
+task_statement_ids:
+  - "2.1"
+v1_2_flags: []
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+out_of_scope_guardrails: []
+widget_asset_ids:
+  - asset_ll_d2_check_1
+  - asset_ll_d2_check_2
+quiz_asset_ids:
+  - asset_ll_d2_quiz_1
+  - asset_ll_d2_quiz_2
+  - asset_ll_d2_quiz_3
+teaching_beats:
+  - beat_id: beat_1_tool_boundary
+    title: Separate overlapping tools
+    target_concept: Giving each tool a distinct purpose, input format, and boundary note.
+    exam_traps:
+      - Leaving generic descriptions on neighboring tools
+    check_goal: Learner picks explicit boundary descriptions over prompt shouting.
+    asset_ids:
+      - asset_ll_d2_check_1
+    learner:
+      title: Give each tool a clear boundary
+      explain: >-
+        When two tools share a vague description like "Looks up kitchen information", Claude has to
+        guess which one reads recipes and which one checks stock counts.
+
+
+        Spell out what each tool accepts, what fields it returns, and when to choose the neighboring
+        tool instead.
+      try_it: Pick the cleanest fix for Birchwood Bakery below and click Check answer.
+      opener: Look at the four choices for Birchwood Bakery. Which one removes the overlap between the two
+        tools?
+      starters:
+        - What should a bakery tool description include?
+        - Why keep find_recipe separate from check_pantry?
+        - How do boundary notes cut down wrong kitchen calls?
+  - beat_id: beat_2_tool_errors
+    title: Return actionable tool errors
+    target_concept: "Sending is_error: true with concise recovery guidance."
+    exam_traps:
+      - Returning empty success payloads when a lookup fails
+    check_goal: Learner selects structured error responses over silent empty results.
+    asset_ids:
+      - asset_ll_d2_check_2
+    learner:
+      title: Tell the agent how to recover from a miss
+      explain: "A missing ingredient SKU is not the same as zero flour in stock. Marking the result with
+        `is_error: true` and naming the expected SKU format lets the agent fix its query on the next
+        turn."
+      try_it: Choose the tool error reply below that helps the agent recover cleanly.
+      opener: If `check_pantry` gets an unknown SKU, what happens if it quietly returns `{}`?
+      starters:
+        - "When should a tool set is_error: true?"
+        - Why avoid pasting a huge stack trace?
+        - How does a retry hint help the loop?

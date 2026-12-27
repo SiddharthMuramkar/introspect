@@ -2,13 +2,17 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { verifySameOrigin } from '@/lib/auth/security';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
+import { setTutorQuotaConfigOverrideForTests } from '@/lib/limits/quotas';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
 import {
+  createFixedClock,
   createInMemoryPineconeAdapter,
   isTestAdaptersEnabled,
   resetAllTestAdapters,
+  setDeterministicShuffleForTests,
   setLithosAdapter,
   setPineconeAdapter,
+  setServerClock,
 } from '@/lib/testing/adapters';
 
 export const dynamic = 'force-dynamic';
@@ -48,11 +52,24 @@ const ChunkSchema = z.object({
   docVersion: z.string().default('2026-12-23'),
 });
 
+const QuotaOverrideSchema = z
+  .object({
+    maxInFlightPerLearner: z.number().int().min(1).optional(),
+    guestMaxMessages: z.number().int().min(0).optional(),
+    maxStartsPerMinute: z.number().int().min(0).optional(),
+    maxLogicalTurnsPer24h: z.number().int().min(0).optional(),
+    maxCompletionTokensPer24h: z.number().int().min(0).optional(),
+  })
+  .strict();
+
 const ConfigureAdapterSchema = z.object({
   reset: z.boolean().optional(),
   namespace: z.string().default('ns-e2e-v1'),
   chunks: z.array(ChunkSchema).optional(),
   replies: z.array(ScriptedReplySchema).optional(),
+  fixedNowIso: z.string().datetime().nullable().optional(),
+  deterministicShuffle: z.boolean().optional(),
+  quotaOverride: QuotaOverrideSchema.nullable().optional(),
 });
 
 type ScriptedStep = z.infer<typeof ScriptedStepSchema>;
@@ -170,9 +187,23 @@ export async function POST(request: Request) {
     );
   }
 
-  const { reset, namespace, chunks, replies } = parsed.data;
+  const { reset, namespace, chunks, replies, fixedNowIso, deterministicShuffle, quotaOverride } =
+    parsed.data;
   if (reset) {
     resetAllTestAdapters();
+    setTutorQuotaConfigOverrideForTests(null);
+  }
+
+  if (fixedNowIso !== undefined) {
+    setServerClock(fixedNowIso === null ? null : createFixedClock(fixedNowIso));
+  }
+
+  if (deterministicShuffle !== undefined) {
+    setDeterministicShuffleForTests(deterministicShuffle);
+  }
+
+  if (quotaOverride !== undefined) {
+    setTutorQuotaConfigOverrideForTests(quotaOverride);
   }
 
   if (chunks) {

@@ -1,0 +1,23 @@
+asset_id: asset_ll_d5_simulator
+lesson_id: topic-5-1-lesson-1
+widget_kind: simulation_lab
+title: Cedar Point Warehouse Stock Check
+archetype: agentic_loop
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: platform/handling-stop-reasons
+    scope_constraint: standard
+tutor_notes: Step through the Cedar Point Warehouse stock-check loop across ready, running,
+  completed, and violation states.
+scenario_summary: Cedar Point Warehouse runs a stock-check agent that compares aisle counts against
+  shelf logs. Step through one event at a time to verify clean loop termination and spot unsafe
+  shortcuts.
+initial_state:
+  currentState: idle
+  scenarioDomain: Cedar Point Warehouse stock reconciliation
+  maxIterations: 6

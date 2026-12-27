@@ -17,6 +17,9 @@
     "content:cli": "tsx scripts/content-cli.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "look:check": "bash scripts/look-lock.sh check",
+    "look:update": "bash scripts/look-lock.sh update",
+    "look:check-overlap": "tsx scripts/check-look-lock-overlap.ts",
     "proto:eval-retrieval": "tsx scripts/eval-retrieval.ts"
   },
   "dependencies": {

@@ -1,0 +1,14 @@
+form_id: mock-exam-3
+stable_form_id: mock-exam-3
+form_kind: mock_exam
+form_role: mock
+title: Mock exam 3
+slug: mock-exam-3
+time_limit_seconds: 7200
+display_order: 3
+description: Sample Mock exam 3 across four short scenarios (archetypes A2, A3, A5, A6).
+scenarios:
+  - scenarios/s1.yaml
+  - scenarios/s2.yaml
+  - scenarios/s3.yaml
+  - scenarios/s4.yaml

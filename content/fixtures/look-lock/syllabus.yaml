@@ -1,0 +1,108 @@
+syllabus_scope: subset
+course_id: ccar-f-v1.2
+title: Sample Course for Visual Checks
+exam_code: CCA-F
+exam_guide_version: "1.2"
+summary: Small invented sample Course covering all five Exam Domains, all five interactive widget
+  kinds, one Topic Test, and four short Mock Exams.
+exam_domains:
+  - domain_id: d1
+    title: Agentic Architecture & Orchestration
+    weight_percent: 27
+    display_order: 1
+  - domain_id: d2
+    title: Tool Design & MCP Integration
+    weight_percent: 18
+    display_order: 2
+  - domain_id: d3
+    title: Claude Code Configuration & Workflows
+    weight_percent: 20
+    display_order: 3
+  - domain_id: d4
+    title: Prompt Engineering & Structured Output
+    weight_percent: 20
+    display_order: 4
+  - domain_id: d5
+    title: Context Management & Reliability
+    weight_percent: 15
+    display_order: 5
+task_statements:
+  - task_statement_id: "1.1"
+    domain_id: d1
+    title: Build and control an agent loop using stop reasons
+    description: Control tool runs and clean endings from structured response fields rather than plain text.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 1
+  - task_statement_id: "2.1"
+    domain_id: d2
+    title: Design clear tool names, schemas, and error payloads
+    description: Write distinct tool boundaries and return structured recovery hints when a tool fails.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 1
+  - task_statement_id: "3.1"
+    domain_id: d3
+    title: Configure project hooks and rule files in Claude Code
+    description: Place project settings and hook matchers in the right files so checks run automatically.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: true
+    display_order: 1
+  - task_statement_id: "4.1"
+    domain_id: d4
+    title: Use clear criteria and structured schemas for reviews
+    description: Guide review steps with explicit rubrics and consistent output formats.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 1
+  - task_statement_id: "5.1"
+    domain_id: d5
+    title: Manage context growth and recover from long runs
+    description: Keep working state concise across multi-step runs and halt safely on repeated faults.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: true
+    display_order: 1
+topics:
+  - topic_id: topic-1-1
+    domain_id: d1
+    title: How agents loop
+    summary: Trace how a loop routes tool calls, checks stop reasons, and stops cleanly.
+    task_statement_ids:
+      - "1.1"
+    display_order: 1
+  - topic_id: topic-2-1
+    domain_id: d2
+    title: Designing tools
+    summary: Define crisp tool inputs, clear descriptions, and useful failure notes.
+    task_statement_ids:
+      - "2.1"
+    display_order: 2
+  - topic_id: topic-3-1
+    domain_id: d3
+    title: CLAUDE.md, rules and settings
+    summary: Repair project hook entries in settings files so guards run before risky actions.
+    task_statement_ids:
+      - "3.1"
+    display_order: 3
+  - topic_id: topic-4-1
+    domain_id: d4
+    title: Clear instructions and examples
+    summary: Choose clear roles and structured fields for repeatable document checks.
+    task_statement_ids:
+      - "4.1"
+    display_order: 4
+  - topic_id: topic-5-1
+    domain_id: d5
+    title: Managing context
+    summary: Step through a loop trace and handle stop conditions without losing facts.
+    task_statement_ids:
+      - "5.1"
+    display_order: 5
+out_of_scope_rules:
+  - rule_id: sample_scope_guard
+    title: Sample out-of-scope guardrail
+    section_ref: CCAR-F v1.2
+    description: Keep sample discussions focused on the five core exam areas.
+    redirect_concept: Agent loop control and tool boundaries
+    keywords:
+      - unrelated_cloud_billing
