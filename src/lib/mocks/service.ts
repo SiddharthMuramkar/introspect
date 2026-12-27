@@ -650,6 +650,7 @@ export async function getMockExamBriefingForLearner(
     pastAttempts,
     activeAttempt: formattedActiveAttempt,
     activeTutorTurn,
+    serverNow: now.toISOString(),
   };
 
   assertNoSecretFields(dto, 'getMockExamBriefingForLearner');

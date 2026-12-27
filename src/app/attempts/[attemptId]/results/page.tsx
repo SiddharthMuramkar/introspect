@@ -1,8 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { SiteFooter } from '@/components/chrome/SiteFooter';
-import { TopNav } from '@/components/chrome/TopNav';
 import { MockExamResultsView } from '@/components/results/MockExamResultsView';
 import { TopicTestResultsView } from '@/components/results/TopicTestResultsView';
 import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
@@ -81,28 +78,7 @@ export default async function AttemptResultsPage(props: {
   if (outcome.error === 'attempt_abandoned') {
     const abandoned = await getAttemptForLearner(learner.learnerId, attemptId);
     const returnUrl = abandoned?.returnUrl ?? '/course';
-    const isMock = abandoned?.formKind === 'mock_exam';
-    return (
-      <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-        <TopNav learnerEmail={learner.email} />
-        <main id="main-content" tabIndex={-1} className="page flex-1 py-12 *:max-w-2xl sm:py-16 focus:outline-none">
-          <p className="text-note text-ink-faint">Abandoned attempt</p>
-          <h1 className="mt-3 font-display text-display text-ink">No results recorded</h1>
-          <p className="mt-4 text-lead text-ink-muted">
-            Abandoned attempts do not produce results, answers, or progress updates.
-          </p>
-          <div className="action-row mt-8">
-            <Link href={returnUrl} className="btn-primary">
-              {isMock ? 'Back to mock exam' : 'Back to topic test'}
-            </Link>
-            <Link href="/course" className="btn-quiet">
-              Course
-            </Link>
-          </div>
-        </main>
-        <SiteFooter />
-      </div>
-    );
+    redirect(returnUrl);
   }
 
   notFound();

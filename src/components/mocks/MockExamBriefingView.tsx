@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { markAttemptFreshStart } from '@/lib/assessments/offline-buffer';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -11,6 +12,11 @@ import type {
 } from '@/lib/assessments/types';
 import { formatMockExamName } from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
+import {
+  computeBriefingRemainingSeconds,
+  formatRemainingTime,
+  isSameFormActiveAttempt,
+} from '@/lib/mocks/format-remaining';
 import type { MockExamBriefingDTO } from '@/lib/mocks/types';
 
 export interface MockExamBriefingViewProps {
@@ -49,13 +55,33 @@ function formatTimestamp(iso: string | null): string {
  * on first attempts of Mock Exams 2–4 when gaps exist, omits warnings on Mock Exam 1,
  * and clearly labels subsequent retakes as `Practice`.
  */
+function resolveServerOffsetMs(serverNow: string | undefined): number | null {
+  if (!serverNow) return null;
+  const parsed = Date.parse(serverNow);
+  if (!Number.isFinite(parsed)) return null;
+  return parsed - Date.now();
+}
+
 export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewProps) {
   const router = useRouter();
+  const [briefing, setBriefing] = useState<MockExamBriefingDTO>(initialBriefing);
   const [activeAttempt, setActiveAttempt] = useState<ActiveAssessmentAttemptSummary | null>(
     initialBriefing.activeAttempt
   );
   const [activeTutorTurn, setActiveTutorTurn] = useState<ActiveTutorTurnHint | null>(
     initialBriefing.activeTutorTurn
+  );
+
+  const serverOffsetMsRef = useRef<number | null>(
+    resolveServerOffsetMs(initialBriefing.serverNow)
+  );
+  const [runningRemainingSeconds, setRunningRemainingSeconds] = useState<number>(() =>
+    initialBriefing.activeAttempt
+      ? computeBriefingRemainingSeconds(
+          initialBriefing.activeAttempt,
+          resolveServerOffsetMs(initialBriefing.serverNow)
+        )
+      : 0
   );
 
   const [waitingForTutor, setWaitingForTutor] = useState(false);
@@ -68,6 +94,23 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const waitingForTutorRef = useRef(waitingForTutor);
+  waitingForTutorRef.current = waitingForTutor;
+  const expiryRefreshAttemptsRef = useRef(0);
+  const lastExpiryRefreshAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setBriefing(initialBriefing);
+    setActiveAttempt(initialBriefing.activeAttempt);
+    setActiveTutorTurn(initialBriefing.activeTutorTurn);
+    const offset = resolveServerOffsetMs(initialBriefing.serverNow);
+    serverOffsetMsRef.current = offset;
+    if (initialBriefing.activeAttempt) {
+      setRunningRemainingSeconds(
+        computeBriefingRemainingSeconds(initialBriefing.activeAttempt, offset)
+      );
+    }
+  }, [initialBriefing]);
 
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current) {
@@ -75,6 +118,81 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
       pollTimerRef.current = null;
     }
   }, []);
+
+  const refreshBriefingFromServer = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `/api/mocks/${encodeURIComponent(initialBriefing.formId)}`,
+        {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        }
+      );
+      if (!res.ok) return;
+      const fresh = (await res.json()) as MockExamBriefingDTO;
+      const offset = resolveServerOffsetMs(fresh.serverNow);
+      if (offset !== null) {
+        serverOffsetMsRef.current = offset;
+      }
+      setBriefing(fresh);
+      setActiveAttempt(fresh.activeAttempt);
+      if (fresh.activeAttempt) {
+        const nextRem = computeBriefingRemainingSeconds(
+          fresh.activeAttempt,
+          serverOffsetMsRef.current
+        );
+        setRunningRemainingSeconds(nextRem);
+        if (nextRem > 0) {
+          expiryRefreshAttemptsRef.current = 0;
+          lastExpiryRefreshAtRef.current = null;
+        }
+      } else {
+        expiryRefreshAttemptsRef.current = 0;
+        lastExpiryRefreshAtRef.current = null;
+      }
+      if (fresh.activeTutorTurn) {
+        setActiveTutorTurn(fresh.activeTutorTurn);
+      } else {
+        setActiveTutorTurn(null);
+        if (waitingForTutorRef.current) {
+          setWaitingForTutor(false);
+          setReadyAfterWait(true);
+          stopPolling();
+        }
+      }
+    } catch {
+      // Transient errors keep current briefing state
+    }
+  }, [initialBriefing.formId, stopPolling]);
+
+  // Re-check the server every time this start page appears (mount, Back/bfcache, focus, tab return)
+  useEffect(() => {
+    void refreshBriefingFromServer();
+
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setStartBusy(false);
+      }
+      void refreshBriefingFromServer();
+    };
+    const onFocus = () => {
+      void refreshBriefingFromServer();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshBriefingFromServer();
+      }
+    };
+
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [refreshBriefingFromServer]);
 
   const checkGateStatus = useCallback(async () => {
     try {
@@ -152,6 +270,9 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
 
       if (res.ok && body?.resumeUrl) {
         stopPolling();
+        if (body.attemptId) {
+          markAttemptFreshStart(body.attemptId);
+        }
         didNavigate = true;
         router.push(body.resumeUrl);
         return;
@@ -211,6 +332,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
 
       setActiveAttempt(null);
       setAbandonConfirmOpen(false);
+      await refreshBriefingFromServer();
       router.refresh();
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to abandon active attempt');
@@ -220,24 +342,56 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
   };
 
   const plainTitle = formatMockExamName({
-    displayOrder: initialBriefing.displayOrder,
-    stableFormId: initialBriefing.stableFormId,
-    formId: initialBriefing.formId,
-    rawTitle: initialBriefing.title,
+    displayOrder: briefing.displayOrder,
+    stableFormId: briefing.stableFormId,
+    formId: briefing.formId,
+    rawTitle: briefing.title,
   });
   const isActiveAttemptGate = Boolean(activeAttempt);
+  const isThisTestRunning = isSameFormActiveAttempt(
+    { formId: briefing.formId, stableFormId: briefing.stableFormId, formKind: 'mock_exam' },
+    activeAttempt
+  );
   const isTutorTurnGate = !isActiveAttemptGate && (Boolean(activeTutorTurn) || waitingForTutor);
   const isReadyManualStart = !isActiveAttemptGate && !isTutorTurnGate && readyAfterWait;
-  const isPracticeRetake = initialBriefing.nextAttemptKind === 'practice';
+  const isPracticeRetake = briefing.nextAttemptKind === 'practice';
   const showReadinessNote =
-    !initialBriefing.isColdBaselineForm && initialBriefing.showReadinessWarning;
+    !briefing.isColdBaselineForm && briefing.showReadinessWarning;
+
+  // Live countdown when THIS Mock Exam is running; auto-updates into Attempt history when time runs out
+  useEffect(() => {
+    if (!isThisTestRunning || !activeAttempt) return;
+
+    const tick = () => {
+      const next = computeBriefingRemainingSeconds(activeAttempt, serverOffsetMsRef.current);
+      setRunningRemainingSeconds(next);
+
+      if (next <= 0) {
+        const nowMs = Date.now();
+        if (
+          expiryRefreshAttemptsRef.current < 8 &&
+          (lastExpiryRefreshAtRef.current === null || nowMs - lastExpiryRefreshAtRef.current >= 1_500)
+        ) {
+          expiryRefreshAttemptsRef.current += 1;
+          lastExpiryRefreshAtRef.current = nowMs;
+          void refreshBriefingFromServer().then(() => {
+            router.refresh();
+          });
+        }
+      }
+    };
+
+    tick();
+    const timerId = setInterval(tick, 1_000);
+    return () => clearInterval(timerId);
+  }, [isThisTestRunning, activeAttempt, refreshBriefingFromServer, router]);
 
   return (
     <main
       id="main-content"
       tabIndex={-1}
       data-testid="mock-briefing-view"
-      data-attempt-kind={initialBriefing.nextAttemptKind}
+      data-attempt-kind={briefing.nextAttemptKind}
       className="page flex-1 py-10 sm:py-14 focus:outline-none"
     >
       <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
@@ -327,7 +481,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
         </dl>
 
         {/* Practice Retake Notice (when first attempt already exists) */}
-        {isPracticeRetake && initialBriefing.firstAttemptScore && (
+        {isPracticeRetake && briefing.firstAttemptScore && (
           <section
             aria-label="Practice retake notice"
             data-testid="mock-practice-notice"
@@ -340,19 +494,19 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
               Your saved first-attempt score is{' '}
               <span
                 className={`font-semibold tabular-nums ${getAccuracyColor(
-                  initialBriefing.firstAttemptScore.overallAccuracyPct
+                  briefing.firstAttemptScore.overallAccuracyPct
                 )}`}
               >
-                {formatAccuracyPct(initialBriefing.firstAttemptScore.overallAccuracyPct)} (
-                {initialBriefing.firstAttemptScore.overallCorrect}/
-                {initialBriefing.firstAttemptScore.overallTotal})
+                {formatAccuracyPct(briefing.firstAttemptScore.overallAccuracyPct)} (
+                {briefing.firstAttemptScore.overallCorrect}/
+                {briefing.firstAttemptScore.overallTotal})
               </span>
               . Starting a practice retake will not overwrite your first-attempt score, change your
               topic test progress, or alter your review suggestions.
             </p>
             <div className="mt-3">
               <Link
-                href={initialBriefing.firstAttemptScore.resultsUrl}
+                href={briefing.firstAttemptScore.resultsUrl}
                 className="btn-quiet"
               >
                 View first-attempt results
@@ -362,7 +516,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
         )}
 
         {/* Cold Baseline Note on Mock exam 1 (zero readiness warning!) */}
-        {initialBriefing.isColdBaselineForm && !isPracticeRetake && (
+        {briefing.isColdBaselineForm && !isPracticeRetake && (
           <p
             data-testid="mock-cold-baseline-note"
             className="mt-6 text-ui text-ink-muted"
@@ -391,21 +545,29 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           </div>
         )}
 
-        {/* Gate 1: Another assessment attempt is already in_progress */}
+        {/* Gate 1: This mock exam or another assessment attempt is already in_progress */}
         {isActiveAttemptGate && activeAttempt && (
           <section
-            aria-label="Active assessment conflict"
+            aria-label={isThisTestRunning ? 'Running mock exam' : 'Active assessment conflict'}
             data-testid="attempt-active-gate"
             className="panel mt-8 border-warn/50 bg-warn/[0.04] p-6"
           >
-            <h2 className="text-title text-ink">
-              Another assessment is already in progress
-            </h2>
-            <p className="mt-2 text-ui text-ink-muted">
-              Only one active assessment can run at a time. Resume{' '}
-              <span className="font-medium text-ink">{activeAttempt.title}</span> or explicitly
-              abandon it before starting a new timed mock exam.
-            </p>
+            {isThisTestRunning ? (
+              <h2 className="text-title text-ink tabular-nums">
+                {plainTitle} is running. {formatRemainingTime(runningRemainingSeconds)}.
+              </h2>
+            ) : (
+              <>
+                <h2 className="text-title text-ink">
+                  Another assessment is already in progress
+                </h2>
+                <p className="mt-2 text-ui text-ink-muted">
+                  Only one active assessment can run at a time. Resume{' '}
+                  <span className="font-medium text-ink">{activeAttempt.title}</span> or explicitly
+                  abandon it before starting a new timed mock exam.
+                </p>
+              </>
+            )}
 
             <div className="action-row mt-5">
               <Link
@@ -413,7 +575,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 data-testid="gate-resume-attempt"
                 className="btn-primary btn-lg"
               >
-                Resume active attempt
+                {isThisTestRunning ? 'Resume' : 'Resume active attempt'}
               </Link>
               {!abandonConfirmOpen && (
                 <button
@@ -582,7 +744,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 data-testid="mock-readiness-gaps-list"
                 className="mt-4 divide-y divide-line border-y border-line"
               >
-                {initialBriefing.readinessGaps.map((gap) => (
+                {briefing.readinessGaps.map((gap) => (
                   <li
                     key={gap.id}
                     data-testid={`readiness-gap-${gap.id}`}
@@ -647,7 +809,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
       </section>
 
       {/* Past Submitted / Expired Attempts History (Only shown once attempts exist; abandoned attempts NEVER appear) */}
-      {initialBriefing.pastAttempts.length > 0 && (
+      {briefing.pastAttempts.length > 0 && (
         <section
           aria-labelledby="mock-history-heading"
           data-testid="mock-briefing-history"
@@ -662,7 +824,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           </p>
 
           <ul className="mt-5 divide-y divide-line border-y border-line">
-            {initialBriefing.pastAttempts.map((item) => (
+            {briefing.pastAttempts.map((item) => (
               <li
                 key={item.attemptId}
                 data-testid={`mock-history-attempt-${item.attemptId}`}
