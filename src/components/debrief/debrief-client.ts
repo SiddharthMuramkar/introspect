@@ -83,7 +83,7 @@ export function buildCheckpointMessage(event: WidgetActionEvent): {
     text:
       typeof event.context.prompt === 'string'
         ? event.context.prompt
-        : `Review my remedial drill submission on ${event.surfaceId} (${event.name}).`,
+        : `Review my practice submission on ${event.surfaceId} (${event.name}).`,
     extra: { widgetEvent: event },
   };
 }

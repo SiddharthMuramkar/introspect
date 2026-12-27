@@ -102,6 +102,23 @@ describe('grounded Tutor final replies', () => {
     expect(lessonPrompt).not.toContain('saying what you are checking');
   });
 
+  it('instructs the Debrief Tutor to stay short, handle one mistake at a time, ask once, and avoid internal jargon or unsolicited policy reminders', () => {
+    const debriefPrompt = prompts[1][1]();
+    expect(debriefPrompt).toMatch(/120 words/i);
+    expect(debriefPrompt).toMatch(/150 words/i);
+    expect(debriefPrompt).toMatch(/one missed question at a time/i);
+    expect(debriefPrompt).toMatch(/how many[^\n]*(?:left|remain)/i);
+    expect(debriefPrompt).toMatch(/share[^\n]*(?:cause|reason)/i);
+    expect(debriefPrompt).toMatch(/ask once[^\n]*never twice/i);
+    expect(debriefPrompt).toMatch(/just explain/i);
+    expect(debriefPrompt).toMatch(/100%/);
+    expect(debriefPrompt).toMatch(/harder/i);
+    expect(debriefPrompt).toMatch(/no headings/i);
+    expect(debriefPrompt).toMatch(/no checklists/i);
+    expect(debriefPrompt).not.toMatch(/Always remind the learner when relevant/i);
+    expect(debriefPrompt).not.toMatch(/\$0 deterministic/i);
+  });
+
   it('includes the current step learner text (when present) and full open widget state in the dynamic tail without changing the immutable prefix', () => {
     const beats: TeachingBeatDTO[] = parseTeachingBeats({
       teaching_beats: [

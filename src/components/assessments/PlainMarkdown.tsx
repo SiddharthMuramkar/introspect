@@ -87,11 +87,14 @@ function indentOf(line: string): number {
 
 type PlainBlock =
   | { kind: 'code'; content: string }
+  | { kind: 'hr' }
   | { kind: 'heading'; level: number; content: string }
   | { kind: 'blockquote'; content: string }
   | { kind: 'ul'; items: BulletItem[] }
   | { kind: 'ol'; items: string[] }
   | { kind: 'p'; content: string };
+
+const RE_HR = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
 
 function parsePlainBlocks(raw: string): PlainBlock[] {
   const blocks: PlainBlock[] = [];
@@ -114,6 +117,12 @@ function parsePlainBlocks(raw: string): PlainBlock[] {
     }
 
     if (line.trim().length === 0) {
+      i += 1;
+      continue;
+    }
+
+    if (RE_HR.test(line)) {
+      blocks.push({ kind: 'hr' });
       i += 1;
       continue;
     }
@@ -168,6 +177,7 @@ function parsePlainBlocks(raw: string): PlainBlock[] {
       i < lines.length &&
       lines[i].trim().length > 0 &&
       !/^\s*```/.test(lines[i]) &&
+      !RE_HR.test(lines[i]) &&
       !/^\s*#{1,4}\s+/.test(lines[i]) &&
       !/^\s*>\s?/.test(lines[i]) &&
       !/^\s*[-*]\s+/.test(lines[i]) &&
@@ -213,6 +223,9 @@ function PlainMarkdownImpl({ text, className = '', allowLinks = true }: PlainMar
               <code>{block.content}</code>
             </pre>
           );
+        }
+        if (block.kind === 'hr') {
+          return <hr key={key} className="my-3 border-t border-line" />;
         }
         if (block.kind === 'heading') {
           const children = renderInlineMarkdown(block.content, key, allowLinks);

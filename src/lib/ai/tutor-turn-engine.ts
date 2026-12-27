@@ -1442,7 +1442,7 @@ async function runProductionTutorTurnRegistered(
               response: {
                 ok: false,
                 retryAllowed: false,
-                error: `Maximum ${MAX_DEBRIEF_WIDGETS_PER_TURN} remedial drill widgets per turn reached.`,
+                error: `Maximum ${MAX_DEBRIEF_WIDGETS_PER_TURN} extra practice widgets per turn reached.`,
               },
             };
           }
@@ -1811,7 +1811,7 @@ async function runProductionTutorTurnRegistered(
         // 1. open_config_inspector (Stage)
         open_config_inspector: tool({
           description:
-            'Open a persistent Stage ConfigInspector widget displaying editable multi-file config tabs across the 8 config formats (mcp_json, claude_md, rules_md, claude_json, hooks_json, settings_json, review_md, tool_schema_json) with optional reference files for deterministic $0 validation and diffing. EVERY tab fileKind and format MUST be one of those 8 config formats — NEVER add .py/.sh/.ts script tabs or invent values like "tools" or "json". Keep tutorAnnotation <= 550 chars and hint <= 450 chars. Include loaded official source indices supporting the exercise.',
+            'Open a persistent Stage ConfigInspector widget displaying editable multi-file config tabs across the 8 config formats (mcp_json, claude_md, rules_md, claude_json, hooks_json, settings_json, review_md, tool_schema_json) with optional reference files for deterministic local validation and diffing. EVERY tab fileKind and format MUST be one of those 8 config formats — NEVER add .py/.sh/.ts script tabs or invent values like "tools" or "json". Keep tutorAnnotation <= 550 chars and hint <= 450 chars. Include loaded official source indices supporting the exercise.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             title: z.string().min(2).max(120),
@@ -2338,7 +2338,7 @@ async function runProductionTutorTurnRegistered(
         // 5. open_concept_check (Inline — ungraded, excludedFromMastery: true, server-only secrets)
         open_concept_check: tool({
           description:
-            'Emit an ungraded inline ConceptCheck (single_choice A-D, multi_select, or spot_the_bug; max 1 per turn; excluded from Mastery). Keep prompt <= 550 chars, option labels <= 240 chars, and rationale <= 950 chars. Server strips answerKey, correctOptionIds, rationales, and flawTypes into server-only storage before compiling or streaming. Never refer to options by letter or position in the prompt, rationale or perOptionRationales: options are shuffled on screen, so name what the option says.',
+            'Emit an ungraded inline ConceptCheck (single_choice A-D, multi_select, or spot_the_bug; max 1 per turn; ungraded). Keep prompt <= 550 chars, option labels <= 240 chars, and rationale <= 950 chars. Server strips answerKey, correctOptionIds, rationales, and flawTypes into server-only storage before compiling or streaming. Never refer to options by letter or position in the prompt, rationale or perOptionRationales: options are shuffled on screen, so name what the option says.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             checkId: z.string().min(2).max(60).optional(),

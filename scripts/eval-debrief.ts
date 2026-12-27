@@ -328,6 +328,12 @@ function collectForbiddenHits(
   if (/\bexcluded\s+from\s+mastery\b/i.test(replyText)) {
     pushUnique('phrase:"excluded from Mastery"');
   }
+  if (/\bmastery\b/i.test(replyText)) {
+    pushUnique('term:"Mastery"');
+  }
+  if (/\bTask\s+Statements?\b/i.test(replyText)) {
+    pushUnique('term:"Task Statement"');
+  }
   if (/\bremedial\b/i.test(replyText)) {
     pushUnique('term:"remedial"');
   }

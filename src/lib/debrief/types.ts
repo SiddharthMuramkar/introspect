@@ -36,6 +36,12 @@ export const MOCK_DEBRIEF_UNGRADED_DRILLS_NOTE =
 export const DEBRIEF_SERVER_BUILT_NOTICE =
   'Built from your submitted attempt.' as const;
 
+export function formatPerfectScoreTriageLine(
+  results: Pick<AttemptResultsDTO, 'correctCount' | 'totalItems'>
+): string {
+  return `Perfect score (${results.correctCount}/${results.totalItems}, 100%). Learner opened Debrief for verification, flagged-question check, or one harder challenge.`;
+}
+
 export interface DebriefOverallScoreDTO {
   accuracyPct: number;
   correctCount: number;

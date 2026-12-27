@@ -1,8 +1,10 @@
 import type { AttemptResultsDTO, ResultsItemDTO } from '@/lib/assessments/types';
 import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
+import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { formatAccuracyPct, roundAccuracyPct } from '@/lib/mastery/types';
 import type { MockDomainBreakdownRowDTO, MockResultMetadataDTO } from '@/lib/mocks/types';
 import {
+  formatPerfectScoreTriageLine,
   toDebriefPreloadedItem,
   type DebriefMockGapClusterDTO,
   type DebriefMockGapClusterTaskStatementDTO,
@@ -336,8 +338,8 @@ export function selectMockExamPreloadedItems(params: {
 
   if (mockMeta) {
     const attemptKindLabel = mockMeta.isFirstAttempt
-      ? 'First attempt (preserved permanently; separate from Topic Test Mastery)'
-      : 'Practice retake (never alters first-attempt score, Mastery, or review suggestions)';
+      ? 'First attempt (preserved permanently; separate from Topic test progress)'
+      : 'Practice retake (never alters first-attempt score, progress, or review suggestions)';
     const expiryNote = mockMeta.autoSubmittedOnExpiry
       ? ' · Auto-submitted on 120-minute timer expiry.'
       : '';
@@ -356,7 +358,7 @@ export function selectMockExamPreloadedItems(params: {
     if (mockMeta.scenarioBreakdown.length > 0) {
       const scParts = mockMeta.scenarioBreakdown.map((sc, idx) => {
         const missed = Math.max(0, sc.total - sc.correct);
-        return `Scenario ${idx + 1} (scenarioId=${sc.scenarioId}, ${sc.archetype}): ${sc.correct}/${sc.total} (${missed} missed)`;
+        return `Scenario ${idx + 1} (${sc.title}): ${sc.correct}/${sc.total} (${missed} missed)`;
       });
       triageSummaryLines.push(`Scenario overview: ${scParts.join('; ')}.`);
     }
@@ -365,7 +367,10 @@ export function selectMockExamPreloadedItems(params: {
       if (mockMeta.reviewSuggestionsRaised.length > 0) {
         const raised = mockMeta.reviewSuggestionsRaised
           .slice(0, 8)
-          .map((ev) => `TS ${ev.taskStatementId} (${ev.correct}/${ev.total}, ${formatAccuracyPct(ev.accuracyPct)})`);
+          .map(
+            (ev) =>
+              `${formatExamObjectiveLabel(ev.taskStatementId)} (${ev.correct}/${ev.total}, ${formatAccuracyPct(ev.accuracyPct)})`
+          );
         const overflow =
           mockMeta.reviewSuggestionsRaised.length > 8
             ? ` +${mockMeta.reviewSuggestionsRaised.length - 8} more`
@@ -374,10 +379,12 @@ export function selectMockExamPreloadedItems(params: {
           `Raised/refreshed review suggestions (<80%): ${raised.join(', ')}${overflow}.`
         );
       } else {
-        triageSummaryLines.push('Review suggestions: zero Task Statements fell below 80%.');
+        triageSummaryLines.push('Review suggestions: zero exam objectives fell below 80%.');
       }
       if (mockMeta.reviewSuggestionsCleared.length > 0) {
-        const cleared = mockMeta.reviewSuggestionsCleared.map((ev) => `TS ${ev.taskStatementId}`);
+        const cleared = mockMeta.reviewSuggestionsCleared.map((ev) =>
+          formatExamObjectiveLabel(ev.taskStatementId)
+        );
         triageSummaryLines.push(`Cleared prior review suggestions (>=80%): ${cleared.join(', ')}.`);
       }
     }
@@ -390,14 +397,12 @@ export function selectMockExamPreloadedItems(params: {
         .join(', ')}.`
     );
   } else {
-    triageSummaryLines.push(
-      `Perfect score (${results.correctCount}/${results.totalItems}, 100%). Learner opted into Debrief for verification, flagged-item review, or enrichment Drills.`
-    );
+    triageSummaryLines.push(formatPerfectScoreTriageLine(results));
   }
 
   const lazyRemaining = Math.max(0, results.totalItems - items.length);
   triageSummaryLines.push(
-    `Context budget guard: preloaded ${items.length} of ${results.totalItems} items; ${lazyRemaining} remaining items load lazily on demand via load_attempt_item or load_scenario_misses.`
+    `Context budget guard: preloaded ${items.length} of ${results.totalItems} questions; ${lazyRemaining} remaining questions load on demand.`
   );
 
   return { items, triageSummaryLines, topGapCluster };

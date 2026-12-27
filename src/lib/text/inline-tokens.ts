@@ -53,12 +53,15 @@ const MAX_URI_SCHEME_CHARS = 32;
 
 // Atomic inline code span (always highest precedence)
 const RE_CODE = /`[^`]+`/;
-// Bounded **bold** that may wrap inline code spans while protecting globs/wildcards
+// Bounded ***bold italic*** before **bold**
+const RE_BOLD_ITALIC =
+  /(?<![/*A-Za-z0-9])\*\*\*(?:`[^`]+`|[^\s*/`)\]}])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`]))?\*\*\*(?![/*A-Za-z0-9])/;
+// Bounded **bold** that may wrap inline code spans and nested *italic* while protecting globs/wildcards
 const RE_BOLD =
-  /(?<![/*A-Za-z0-9])\*\*(?:`[^`]+`|[^\s*/`)\]}])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`]))?\*\*(?![/*A-Za-z0-9])/;
-// Bounded *italic* that may wrap inline code spans while protecting globs/math/wildcards
+  /(?<![/*A-Za-z0-9])\*\*(?:`[^`]+`|[^\s*/`)\]}])(?:(?:`[^`]+`|(?!\*\*)\*|[^*\n`])*?(?:`[^`]+`|[^\s*/`]|(?<=[^\s*/])\*(?=\*\*(?![/*A-Za-z0-9]))))?\*\*(?![/*A-Za-z0-9])/;
+// Bounded *italic* that may wrap inline code spans or opening-quoted spans while protecting globs/math/wildcards
 const RE_ITALIC =
-  /(?<![/*A-Za-z0-9.])\*(?:`[^`]+`|[^\s*/`)\]}.,;:"'!?])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`(\[{]))?\*(?![/*A-Za-z0-9])/;
+  /(?<![/*A-Za-z0-9.])\*(?:`[^`]+`|["'](?=[A-Za-z0-9`(\[{])|[^\s*/`)\]}.,;:"'!?])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`(\[{]))?\*(?![/*A-Za-z0-9])/;
 // Balanced prose double-quoted span that may wrap inline code spans without splitting quotes inside backticks
 const RE_QUOTE = /(?<![A-Za-z0-9_\\])"(?:`[^`]+`|[^"\n`])+"(?![A-Za-z0-9_])/;
 // Inline numeric citation handle `[1]`..`[999]`
@@ -74,7 +77,12 @@ function getTokenPattern(includeQuotes: boolean, includeCitations: boolean): str
   const cached = PATTERN_CACHE.get(key);
   if (cached) return cached;
 
-  const branches: string[] = [RE_CODE.source, RE_BOLD.source, RE_ITALIC.source];
+  const branches: string[] = [
+    RE_CODE.source,
+    RE_BOLD_ITALIC.source,
+    RE_BOLD.source,
+    RE_ITALIC.source,
+  ];
   if (includeQuotes) branches.push(RE_QUOTE.source);
   if (includeCitations) branches.push(RE_CITATION.source);
 
@@ -491,6 +499,16 @@ function tokenizeInternal(
 
     if (token.startsWith('`') && token.endsWith('`') && token.length >= 2) {
       tokens.push({ kind: 'code', value: token.slice(1, -1) });
+    } else if (token.startsWith('***') && token.endsWith('***') && token.length >= 7) {
+      tokens.push({
+        kind: 'bold',
+        children: [
+          {
+            kind: 'italic',
+            children: tokenizeInternal(token.slice(3, -3), opts, inQuote, inLink),
+          },
+        ],
+      });
     } else if (token.startsWith('**') && token.endsWith('**') && token.length >= 5) {
       tokens.push({
         kind: 'bold',
