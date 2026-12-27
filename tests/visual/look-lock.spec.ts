@@ -203,11 +203,13 @@ async function openLessonQuiz(page: Page): Promise<void> {
   const nextStep = page.getByTestId('step-next-button');
   for (let i = 0; i < 6; i += 1) {
     if (await takeQuiz.isVisible()) {
+      await page.waitForTimeout(550);
       await takeQuiz.click();
       await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible({ timeout: 15_000 });
       return;
     }
     const prevTitle = (await page.getByTestId('step-title').textContent()) ?? '';
+    await page.waitForTimeout(550);
     await nextStep.click();
     await expect
       .poll(async () => {
@@ -217,6 +219,7 @@ async function openLessonQuiz(page: Page): Promise<void> {
       })
       .not.toBe('waiting');
   }
+  await page.waitForTimeout(550);
   await takeQuiz.click();
   await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible({ timeout: 15_000 });
 }
@@ -237,6 +240,7 @@ async function answerQuizQuestion(
     await options.captureAfterAnswer();
   }
 
+  await page.waitForTimeout(550);
   if (options?.isLast) {
     await page.getByTestId('quiz-finish-button').click();
     await expect(page.getByTestId('lesson-end-screen')).toBeVisible({ timeout: 15_000 });
@@ -246,7 +250,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 88 canonical screenshots and runtime design geometry', async ({
+  test('captures all 93 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -1022,6 +1026,7 @@ test.describe('Look-lock visual capture suite', () => {
     });
     await freezeBrowserClock(page, ttPracticeSubmitIso);
     await page.getByTestId('review-submit-button').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page).toHaveURL(/\/attempts\/.+\/results$/, { timeout: 15_000 });
     await expect(page.getByTestId('results-practice-badge')).toBeVisible({ timeout: 10_000 });
@@ -1066,6 +1071,7 @@ test.describe('Look-lock visual capture suite', () => {
     });
     await freezeBrowserClock(page, ttSubmitIso);
     await page.getByTestId('review-submit-button').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page).toHaveURL(new RegExp(`/attempts/${failAttemptId}/results$`), {
       timeout: 15_000,
@@ -1300,6 +1306,7 @@ test.describe('Look-lock visual capture suite', () => {
     await page.getByTestId('option-B').click();
     await page.getByTestId('review-submit-button').click();
     await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page.getByTestId('pre-submit-flush-guard')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('pre-submit-flush-guard')).toContainText(
@@ -1448,6 +1455,7 @@ test.describe('Look-lock visual capture suite', () => {
 
     await page.getByTestId('review-submit-button').click();
     await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page.getByTestId('pre-submit-flush-guard')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('pre-submit-flush-guard')).toContainText(
@@ -1519,6 +1527,7 @@ test.describe('Look-lock visual capture suite', () => {
       'Clear tool descriptions stop Claude from guessing between overlapping tools',
       { timeout: 15_000 }
     );
+    await page.waitForTimeout(550);
     await page.getByTestId('tutor-stop-button').click();
     await expect(page.getByTestId('tutor-status-notice')).toHaveText('Stopped', {
       timeout: 10_000,
@@ -1554,6 +1563,7 @@ test.describe('Look-lock visual capture suite', () => {
     await page.locator('#lesson-tutor-composer').fill('Why keep tool descriptions distinct?');
     await page.getByTestId('tutor-send-button').click();
     await expect(page.getByTestId('tutor-stop-button')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(550);
     await page.getByTestId('tutor-stop-button').click();
     await expect(page.getByTestId('tutor-status-notice')).toHaveText(
       'Stopped before the reply began.',
@@ -1658,6 +1668,7 @@ test.describe('Look-lock visual capture suite', () => {
     });
     await freezeBrowserClock(page, ttSubmitIso);
     await page.getByTestId('review-submit-button').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page).toHaveURL(/\/attempts\/.+\/results$/, { timeout: 15_000 });
 
@@ -1773,6 +1784,179 @@ test.describe('Look-lock visual capture suite', () => {
     );
 
     // =========================================================================
+    // 7f. Ticket #151 new states (5): `lesson-signed-out`, `lesson-not-found`,
+    // `config-conflict`, `simulator-no-answer`, `quick-check-no-answer`
+    // =========================================================================
+    // `lesson-signed-out` (after Next step while signed out)
+    await signInVisualLearner(page, {
+      workosUserId: `visual_151_signed_out_${viewportId}`,
+      email: 'visual-lesson@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('lesson-sources')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('message-assistant').first()).toBeVisible({ timeout: 10_000 });
+    const progress401Route = async (route: import('@playwright/test').Route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Unauthorized' }),
+        });
+        return;
+      }
+      await route.continue();
+    };
+    await page.route('**/api/lesson/progress', progress401Route);
+    try {
+      await page.getByTestId('step-next-button').click();
+      await expect(page.getByTestId('step-navigation-error')).toContainText(
+        "You're signed out. Sign in to go on.",
+        { timeout: 10_000 }
+      );
+      await captureViewportPage(page, captureDir, viewportId, 'lesson-signed-out');
+    } finally {
+      await page.unroute('**/api/lesson/progress', progress401Route);
+    }
+
+    // `lesson-not-found` (mistyped Lesson URL -> HTTP 404)
+    const missingLessonRes = await page.goto('/lessons/not-a-real-lesson');
+    expect(missingLessonRes?.status()).toBe(404);
+    await expect(page.getByTestId('lesson-not-found')).toBeVisible({ timeout: 10_000 });
+    await captureFullPage(page, captureDir, viewportId, 'lesson-not-found');
+
+    // `config-conflict` (conflict box + config exercise)
+    const conflictUid = `visual_151_conflict_${viewportId}`;
+    await signInVisualLearner(page, {
+      workosUserId: conflictUid,
+      email: 'visual-widgets@example.com',
+    });
+    await page.goto('/lessons/topic-3-1-lesson-1');
+    const conflictConfigWidget = page.getByTestId('config-inspector-widget');
+    await expect(conflictConfigWidget).toBeVisible({ timeout: 20_000 });
+
+    const otherTabContext = await browser.newContext({
+      viewport: page.viewportSize()!,
+      deviceScaleFactor: 1,
+      locale: 'en-US',
+      timezoneId: 'UTC',
+      reducedMotion: 'reduce',
+      colorScheme: 'dark',
+    });
+    try {
+      const otherTabPage = await otherTabContext.newPage();
+      await freezeBrowserClock(otherTabPage, LOOK_LOCK_FIXED_NOW_ISO);
+      await signInVisualLearner(otherTabPage, {
+        workosUserId: conflictUid,
+        email: 'visual-widgets@example.com',
+      });
+      await otherTabPage.goto('/lessons/topic-3-1-lesson-1');
+      const otherEditor = otherTabPage.getByTestId('config-inspector-editor');
+      await expect(otherEditor).toBeVisible({ timeout: 20_000 });
+      const otherPatch = otherTabPage.waitForResponse(
+        (res) =>
+          res.request().method() === 'PATCH' &&
+          res.url().includes('/api/a2ui/surfaces/') &&
+          res.status() === 200,
+        { timeout: 10_000 }
+      );
+      await otherEditor.fill(STEP_1_FIXED_CONFIG_JSON);
+      await otherPatch;
+    } finally {
+      await otherTabContext.close();
+    }
+
+    const conflictEditor = conflictConfigWidget.getByTestId('config-inspector-editor');
+    await conflictEditor.fill(PARTIALLY_EDITED_CONFIG_JSON);
+    await expect(page.getByTestId('draft-conflict-banner')).toBeVisible({ timeout: 10_000 });
+    await conflictEditor.evaluate((el) => {
+      el.scrollTop = 0;
+      el.dispatchEvent(new Event('scroll'));
+    });
+    await conflictEditor.blur();
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="step-widget-region"]',
+      captureDir,
+      viewportId,
+      'config-conflict'
+    );
+
+    // `simulator-no-answer` (after Run event gets no answer)
+    await signInVisualLearner(page, {
+      workosUserId: `visual_151_sim_${viewportId}`,
+      email: 'visual-widgets@example.com',
+    });
+    await page.goto('/lessons/topic-5-1-lesson-1');
+    const noAnswerSim = page.getByTestId('simulation-lab-widget');
+    await expect(noAnswerSim).toBeVisible({ timeout: 20_000 });
+    const abortRpcRoute = async (route: import('@playwright/test').Route) => {
+      if (route.request().method() === 'POST') {
+        await route.abort('failed');
+        return;
+      }
+      await route.continue();
+    };
+    await page.route('**/api/a2ui/rpc', abortRpcRoute);
+    try {
+      await noAnswerSim.getByTestId('sim-step-button').click();
+      await expect(noAnswerSim.locator('[role="alert"]').last()).toContainText(
+        'No answer from the server. Press the button again.',
+        { timeout: 10_000 }
+      );
+      await captureUnclippedWidget(
+        page,
+        '[data-testid="simulation-lab-widget"]',
+        captureDir,
+        viewportId,
+        'simulator-no-answer'
+      );
+    } finally {
+      await page.unroute('**/api/a2ui/rpc', abortRpcRoute);
+    }
+
+    // `quick-check-no-answer` (while Quick check is checking again)
+    await signInVisualLearner(page, {
+      workosUserId: `visual_151_qc_${viewportId}`,
+      email: 'visual-lesson@example.com',
+    });
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    const noAnswerQc = page.getByTestId('step-widget-region').getByTestId('concept-check-card');
+    await expect(noAnswerQc).toBeVisible({ timeout: 20_000 });
+    const abortSessionGetRoute = async (route: import('@playwright/test').Route) => {
+      if (route.request().method() === 'GET') {
+        await route.abort('failed');
+        return;
+      }
+      await route.continue();
+    };
+    await page.route('**/api/a2ui/rpc', abortRpcRoute);
+    await page.route('**/api/lesson/session*', abortSessionGetRoute);
+    try {
+      await noAnswerQc.locator('[data-testid^="concept-check-option-"]').first().click();
+      await noAnswerQc.getByTestId('concept-check-submit').click();
+      await expect(noAnswerQc.locator('[role="alert"]').last()).toContainText(
+        "We don't know yet if your answer arrived. Checking again.",
+        { timeout: 10_000 }
+      );
+      await captureUnclippedWidget(
+        page,
+        '[data-testid="step-widget-region"] [data-testid="concept-check-card"]',
+        captureDir,
+        viewportId,
+        'quick-check-no-answer'
+      );
+    } finally {
+      await page.unroute('**/api/a2ui/rpc', abortRpcRoute);
+      await page.unroute('**/api/lesson/session*', abortSessionGetRoute);
+    }
+
+    // =========================================================================
     // 8. Frozen widget samples (isolated release, never on Course/Topic!)
     // =========================================================================
     await signInVisualLearner(page, {
@@ -1878,7 +2062,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 88 canonical screenshots exist for this viewport
+    // Verify all 93 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

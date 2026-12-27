@@ -1,11 +1,13 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import { Sparkles } from 'lucide-react';
 import { SOURCE_CARD_ID } from '@/components/lesson/SourceCard';
 import type {
   CitationRecord,
+  PersistedSurfaceDTO,
   RpcResponse,
   SimulationConfigDraft,
   WidgetActionEvent,
@@ -23,6 +25,7 @@ export interface WidgetCallbacksValue {
       config?: SimulationConfigDraft;
       beatId?: string;
       firstBeatId?: string;
+      submissionId?: string;
     }
   ) => Promise<void> | void;
   onSubmitConceptCheck: (
@@ -36,19 +39,27 @@ export interface WidgetCallbacksValue {
   ) => Promise<void> | void;
   onValidateConfig?: (
     surfaceId: string,
-    args: { files: Record<string, string>; activeFileId: string | null }
+    args: { files: Record<string, string>; activeFileId: string | null; submissionId?: string }
   ) => Promise<RpcResponse | null | undefined> | void;
   onResetConfigFile?: (
     surfaceId: string,
-    args: { files: Record<string, string>; activeFileId: string | null }
+    args: { files: Record<string, string>; activeFileId: string | null; submissionId?: string }
   ) => Promise<RpcResponse | null | undefined> | void;
   /** Active Teaching beat id (`beatId`) in the Lesson workspace (used for per-Step config check scoping and per-Step simulation runs). */
   activeBeatId?: string | null;
   onCommitScenarioStage?: (
     surfaceId: string,
-    args: { stageId: string; choiceId: string }
+    args: { stageId: string; choiceId: string; submissionId?: string }
   ) => Promise<void> | void;
-  onResetScenarioWalkthrough?: (surfaceId: string) => Promise<void> | void;
+  onResetScenarioWalkthrough?: (surfaceId: string, submissionId?: string) => Promise<void> | void;
+  /** Fetches the latest server state for a surface after a lost request/reply without reloading. */
+  onRefreshSurfaceState?: (surfaceId: string) => Promise<PersistedSurfaceDTO | null>;
+  /** Clears stale local draft overlay for `surfaceId` after dropped-reply recovery confirms server commit. */
+  onClearSurfaceDraft?: (surfaceId: string) => void;
+  /** Sign-in link returning the learner to the exact same Step or quiz question. */
+  signInHref?: string;
+  /** Persists any in-memory unsaved work to browser storage right before navigating to Sign in. */
+  onPrepareSignIn?: () => void;
   onAskTutorAboutElement?: (
     prompt: string,
     context: Record<string, unknown>
@@ -71,6 +82,16 @@ export interface WidgetCallbacksValue {
   /** Ordered Teaching beat IDs for the current Lesson, used to resolve Step-owned walkthrough decisions. */
   beatOrder?: readonly string[];
 }
+
+export const SIGN_IN_INLINE_LINK_CLASS =
+  'font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover';
+
+/** Visual muted classes for aria-disabled Ask-Tutor buttons so keyboard focus never drops to body. */
+export const ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS =
+  'aria-disabled:cursor-not-allowed aria-disabled:border aria-disabled:border-line aria-disabled:bg-raised aria-disabled:text-ink-faint';
+
+export const ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS =
+  'aria-disabled:cursor-not-allowed aria-disabled:text-ink-faint aria-disabled:no-underline';
 
 const noopCallbacks: WidgetCallbacksValue = {
   onDraftChange: () => {},
@@ -863,15 +884,51 @@ export function TutorNote({ state }: { state: Record<string, unknown> | undefine
   );
 }
 
-/** Something the learner did in a widget failed. `detail` is the raw error, kept out of the way. */
-export function WidgetError({ children, detail }: { children: string; detail: string }) {
+/** Inline signed-out message matching the surrounding error's text size and style. */
+export function SignedOutInlineMessage({
+  signInHref = '/sign-in',
+  onPrepareSignIn,
+}: {
+  signInHref?: string;
+  onPrepareSignIn?: () => void;
+}) {
   return (
-    <div role="alert" className="border-l-2 border-bad pl-4 text-ui">
-      <p>{children}</p>
-      <details className="text-note text-ink-faint">
-        <summary>Details</summary>
-        <p className="mt-1 break-words">{detail}</p>
-      </details>
+    <>
+      You&apos;re signed out.{' '}
+      <Link
+        href={signInHref}
+        onClick={() => onPrepareSignIn?.()}
+        data-testid="signed-out-signin-link"
+        className={SIGN_IN_INLINE_LINK_CLASS}
+      >
+        Sign in
+      </Link>{' '}
+      to go on.
+    </>
+  );
+}
+
+/** Something the learner did in a widget failed. Never exposes raw technical error details. */
+export function WidgetError({
+  children,
+  signedOut = false,
+  testId,
+}: {
+  children?: ReactNode;
+  detail?: string;
+  signedOut?: boolean;
+  testId?: string;
+}) {
+  const { signInHref, onPrepareSignIn } = useWidgetCallbacks();
+  return (
+    <div role="alert" data-testid={testId} className="border-l-2 border-bad pl-4 text-ui">
+      <p>
+        {signedOut ? (
+          <SignedOutInlineMessage signInHref={signInHref} onPrepareSignIn={onPrepareSignIn} />
+        ) : (
+          children
+        )}
+      </p>
     </div>
   );
 }

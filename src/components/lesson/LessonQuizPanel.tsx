@@ -229,6 +229,7 @@ export interface LessonQuizPanelProps {
   widgetErrors: StepWidgetLoadErrorDTO[];
   faultedSurfaceIds: Record<string, boolean>;
   headingRef?: RefObject<HTMLHeadingElement | null>;
+  questionProgressRef?: RefObject<HTMLParagraphElement | null>;
   onSelectQuestion: (questionIndex: number) => void;
   onGoToStep: (beatIndex: number) => void;
   onRetryLoad: () => void;
@@ -245,6 +246,7 @@ export function LessonQuizPanel({
   widgetErrors,
   faultedSurfaceIds,
   headingRef,
+  questionProgressRef,
   onSelectQuestion,
   onGoToStep,
   onRetryLoad,
@@ -285,8 +287,10 @@ export function LessonQuizPanel({
             Quiz
           </h2>
           <p
+            ref={questionProgressRef}
+            tabIndex={-1}
             data-testid="quiz-progress-indicator"
-            className="tag bg-surface text-ink-muted tabular-nums"
+            className="tag bg-surface text-ink-muted tabular-nums outline-none focus:outline-none focus-visible:outline-none"
           >
             Question {safeIndex + 1} of {quizQuestions.length}
             {gradedCount > 0 ? ` · ${correctCount} of ${quizQuestions.length} right` : ''}

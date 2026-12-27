@@ -60,3 +60,8 @@ mock-start-readiness #152
 mock-start-readiness-open #152
 tutor-table #147
 tutor-new-view-link #147
+lesson-signed-out #151
+lesson-not-found #151
+config-conflict #151
+simulator-no-answer #151
+quick-check-no-answer #151

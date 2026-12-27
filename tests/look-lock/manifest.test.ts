@@ -6,9 +6,9 @@ import {
 } from '@/lib/look-lock/manifest';
 
 describe('Look-lock manifest and Linux x64 host guard', () => {
-  it('defines all 88 unique canonical screenshot names across both laptop viewports (1512x850 and 1728x990)', () => {
-    expect(LOOK_LOCK_SCREENSHOT_NAMES).toHaveLength(88);
-    expect(new Set(LOOK_LOCK_SCREENSHOT_NAMES).size).toBe(88);
+  it('defines all 93 unique canonical screenshot names across both laptop viewports (1512x850 and 1728x990)', () => {
+    expect(LOOK_LOCK_SCREENSHOT_NAMES).toHaveLength(93);
+    expect(new Set(LOOK_LOCK_SCREENSHOT_NAMES).size).toBe(93);
     for (const name of [
       'lesson-quiz-done',
       'course-test-failed',
@@ -49,6 +49,15 @@ describe('Look-lock manifest and Linux x64 host guard', () => {
     }
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('tutor-table');
     expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain('tutor-new-view-link');
+    for (const name of [
+      'lesson-signed-out',
+      'lesson-not-found',
+      'config-conflict',
+      'simulator-no-answer',
+      'quick-check-no-answer',
+    ]) {
+      expect(LOOK_LOCK_SCREENSHOT_NAMES).toContain(name);
+    }
     expect(LOOK_LOCK_VIEWPORTS).toEqual([
       { id: '1512x850', width: 1512, height: 850 },
       { id: '1728x990', width: 1728, height: 990 },

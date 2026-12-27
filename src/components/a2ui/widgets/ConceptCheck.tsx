@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import { Bug, CheckCircle2, Code2, XCircle } from 'lucide-react';
 import type {
@@ -10,6 +10,17 @@ import type {
   ConceptCheckOption,
 } from '@/lib/contracts';
 import {
+  DOUBLE_CLICK_GUARD_MS,
+  LESSON_NO_ANSWER_MESSAGE,
+  QUIZ_CHECKING_AGAIN_MESSAGE,
+  QUIZ_NOT_CHECKED_MESSAGE,
+  QUIZ_RECHECK_INTERVAL_MS,
+  createDoubleClickGuard,
+  focusElementAfterAction,
+  normalizeLessonActionError,
+} from '@/lib/a2ui/step-resilience';
+import {
+  ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS,
   highlightCodeLine,
   InlineText,
   isRecord,
@@ -182,21 +193,71 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
 
   const [selectedIds, setSelectedIds] = useState<string[]>(initialSelectedIds);
   useEffect(() => {
+    if (uncertainLookupRef.current && !grading) return;
     setSelectedIds(initialSelectedIds);
-  }, [initialSelectedIds]);
+  }, [initialSelectedIds, grading]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRevealing, setIsRevealing] = useState(false);
-  const [rpcError, setRpcError] = useState<string | null>(null);
+  const [isCheckingAgain, setIsCheckingAgain] = useState(false);
+  const [rpcError, setRpcError] = useState<{
+    kind: 'signed_out' | 'no_answer' | 'not_checked';
+    message: string;
+  } | null>(null);
 
   const groupName = useId();
   const resultRef = useRef<HTMLDivElement | null>(null);
+  const discussBtnRef = useRef<HTMLButtonElement | null>(null);
   const answeredHereRef = useRef(false);
   const formRef = useRef<HTMLFormElement | null>(null);
   const focusBeforeRequestRef = useRef<HTMLElement | null>(null);
   const submittingRef = useRef(false);
   const pendingSubmissionRef = useRef<{ key: string; submissionId: string } | null>(null);
-  const pendingRevealRef = useRef<{ key: string; submissionId: string } | null>(null);
+  const pendingRevealRef = useRef<{ key: string; submissionId: string; ambiguous?: boolean } | null>(
+    null
+  );
+  const uncertainLookupRef = useRef<{
+    submissionId: string;
+    lockedSelectedIds: string[];
+    hadFirstAttempt: boolean;
+    inFlight: boolean;
+  } | null>(null);
+  const recheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const actionSwapGuardRef = useRef(createDoubleClickGuard());
+  const hadGradingRef = useRef<boolean>(Boolean(grading));
+
+  const clearRecheckTimer = useCallback(() => {
+    if (recheckTimerRef.current !== null) {
+      clearTimeout(recheckTimerRef.current);
+      recheckTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearRecheckTimer();
+    };
+  }, [clearRecheckTimer]);
+
+  // Arm 500 ms swap guard the moment "Check answer" swaps to "Discuss with tutor"
+  useEffect(() => {
+    const hasGradingNow = Boolean(grading);
+    if (!hadGradingRef.current && hasGradingNow) {
+      actionSwapGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
+    }
+    hadGradingRef.current = hasGradingNow;
+  }, [grading]);
+
+  // Keep locked picks intact while checking again; clear uncertain state once server result arrives
+  useEffect(() => {
+    if (!uncertainLookupRef.current) return;
+    if (grading || (!uncertainLookupRef.current.hadFirstAttempt && firstAttempt)) {
+      clearRecheckTimer();
+      uncertainLookupRef.current = null;
+      setIsCheckingAgain(false);
+      setRpcError(null);
+    }
+  }, [grading, firstAttempt, clearRecheckTimer]);
 
   // Depends on which result is shown, not on its object: a refresh that brings the first try again
   // must not use up the focus move meant for the second.
@@ -221,14 +282,16 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       active instanceof HTMLElement && formRef.current?.contains(active) ? active : null;
   };
   useEffect(() => {
-    if (!rpcError || isBusy) return;
+    if ((!rpcError && !isCheckingAgain) || isBusy) return;
     if (!document.activeElement || document.activeElement === document.body) {
       focusBeforeRequestRef.current?.focus();
     }
-  }, [rpcError, isBusy]);
+  }, [rpcError, isCheckingAgain, isBusy]);
 
   const handleSelectSingle = (optionId: string) => {
-    if (isFinished || isBusy || (isBetweenTries && triedSet.has(optionId))) return;
+    if (isFinished || isBusy || isCheckingAgain || (isBetweenTries && triedSet.has(optionId))) {
+      return;
+    }
     setSelectedIds([optionId]);
     context.dataContext.dataModel.set(`${statePath}/selectedOptionId`, optionId);
     context.dataContext.dataModel.set(`${statePath}/selectedOptionIds`, [optionId]);
@@ -239,7 +302,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
   };
 
   const handleToggleMulti = (optionId: string) => {
-    if (isFinished || isBusy) return;
+    if (isFinished || isBusy || isCheckingAgain) return;
     const next = selectedIds.includes(optionId)
       ? selectedIds.filter((id) => id !== optionId)
       : [...selectedIds, optionId];
@@ -259,7 +322,73 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
     return a.every((val, i) => val === b[i]);
   }, [isBetweenTries, selectedIds, triedOptionIds]);
 
+  const runUncertainServerLookup = useCallback(async () => {
+    const uncertain = uncertainLookupRef.current;
+    if (!uncertain || uncertain.inFlight) return;
+    clearRecheckTimer();
+
+    if (!callbacks.onRefreshSurfaceState) {
+      uncertainLookupRef.current = null;
+      setIsCheckingAgain(false);
+      setRpcError({ kind: 'not_checked', message: QUIZ_NOT_CHECKED_MESSAGE });
+      return;
+    }
+
+    uncertain.inFlight = true;
+    try {
+      const freshSurface = await callbacks.onRefreshSurfaceState(surfaceId);
+      if (uncertainLookupRef.current !== uncertain) return;
+
+      const freshState = isRecord(freshSurface?.state) ? freshSurface.state : null;
+      const freshRawGrading = freshState?.grading ?? freshState?.result ?? freshState?.lastResult;
+      const freshHasGrading =
+        isRecord(freshRawGrading) &&
+        (typeof freshRawGrading.submissionId === 'string' ||
+          typeof freshRawGrading.isCorrect === 'boolean');
+      const freshRawFirst = freshState?.firstAttempt;
+      const freshHasNewFirst =
+        !uncertain.hadFirstAttempt &&
+        isRecord(freshRawFirst) &&
+        typeof freshRawFirst.submissionId === 'string' &&
+        freshRawFirst.submissionId.length > 0;
+
+      if (freshHasGrading || freshHasNewFirst) {
+        uncertainLookupRef.current = null;
+        setIsCheckingAgain(false);
+        setRpcError(null);
+        answeredHereRef.current = true;
+        return;
+      }
+
+      // Server confirmed the answer was NOT graded -> unlock picks and replace message
+      uncertainLookupRef.current = null;
+      setIsCheckingAgain(false);
+      setRpcError({ kind: 'not_checked', message: QUIZ_NOT_CHECKED_MESSAGE });
+    } catch (err) {
+      if (uncertainLookupRef.current !== uncertain) return;
+      const normalized = normalizeLessonActionError(err);
+      if (normalized.kind === 'signed_out') {
+        uncertainLookupRef.current = null;
+        setIsCheckingAgain(false);
+        setRpcError({ kind: 'signed_out', message: normalized.message });
+        return;
+      }
+      // Still no answer from the server -> keep pick locked and retry in 5 seconds
+      recheckTimerRef.current = setTimeout(() => {
+        recheckTimerRef.current = null;
+        void runUncertainServerLookup();
+      }, QUIZ_RECHECK_INTERVAL_MS);
+    } finally {
+      uncertain.inFlight = false;
+    }
+  }, [callbacks, clearRecheckTimer, surfaceId]);
+
   const handleSubmit = async () => {
+    // When waiting to confirm whether an answer arrived, pressing "Check answer" rechecks at once.
+    if (isCheckingAgain || uncertainLookupRef.current) {
+      void runUncertainServerLookup();
+      return;
+    }
     if (
       selectedIds.length === 0 ||
       isSameAsFirstTry ||
@@ -270,28 +399,49 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
     ) {
       return;
     }
+    actionSwapGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
     submittingRef.current = true;
     rememberFocus();
     setRpcError(null);
     setIsSubmitting(true);
     answeredHereRef.current = true;
+    const lockedSelection = [...selectedIds];
+    const hadFirstAttempt = Boolean(firstAttempt);
     const attemptTag = firstAttempt?.submissionId ?? 'try1';
-    const selectionKey = `${surfaceId}:${attemptTag}:${[...selectedIds].sort().join(',')}`;
+    const selectionKey = `${surfaceId}:${attemptTag}:${[...lockedSelection].sort().join(',')}`;
     if (!pendingSubmissionRef.current || pendingSubmissionRef.current.key !== selectionKey) {
       pendingSubmissionRef.current = {
         key: selectionKey,
         submissionId: makeSubmissionId('cc_sub'),
       };
     }
+    const submissionId = pendingSubmissionRef.current.submissionId;
     try {
       await callbacks.onSubmitConceptCheck(
         surfaceId,
-        checkKind === 'multi_select' ? selectedIds : selectedIds[0],
-        pendingSubmissionRef.current.submissionId
+        checkKind === 'multi_select' ? lockedSelection : lockedSelection[0],
+        submissionId
       );
     } catch (err) {
       answeredHereRef.current = false;
-      setRpcError(err instanceof Error ? err.message : 'Could not check your answer. Please try again.');
+      const normalized = normalizeLessonActionError(err, QUIZ_NOT_CHECKED_MESSAGE);
+      if (normalized.kind === 'signed_out') {
+        setRpcError({ kind: 'signed_out', message: normalized.message });
+      } else if (normalized.kind === 'no_answer') {
+        // Lock the pick, show checking-again copy, look up at once, then every 5s and on Check answer
+        setSelectedIds(lockedSelection);
+        setIsCheckingAgain(true);
+        setRpcError(null);
+        uncertainLookupRef.current = {
+          submissionId,
+          lockedSelectedIds: lockedSelection,
+          hadFirstAttempt,
+          inFlight: false,
+        };
+        void runUncertainServerLookup();
+      } else {
+        setRpcError({ kind: 'not_checked', message: QUIZ_NOT_CHECKED_MESSAGE });
+      }
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -305,6 +455,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       submittingRef.current ||
       isSubmitting ||
       isRevealing ||
+      isCheckingAgain ||
       isFinished
     ) {
       return;
@@ -322,17 +473,44 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       };
     }
     try {
+      if (pendingRevealRef.current.ambiguous && callbacks.onRefreshSurfaceState) {
+        const freshSurface = await callbacks.onRefreshSurfaceState(surfaceId);
+        const freshState = isRecord(freshSurface?.state) ? freshSurface.state : null;
+        const freshRawGrading = freshState?.grading ?? freshState?.result ?? freshState?.lastResult;
+        if (
+          isRecord(freshRawGrading) &&
+          (typeof freshRawGrading.submissionId === 'string' ||
+            typeof freshRawGrading.isCorrect === 'boolean')
+        ) {
+          pendingRevealRef.current = null;
+          return;
+        }
+        pendingRevealRef.current.ambiguous = false;
+      }
       await callbacks.onRevealConceptAnswer(surfaceId, pendingRevealRef.current.submissionId);
+      pendingRevealRef.current = null;
     } catch (err) {
       answeredHereRef.current = false;
-      setRpcError(err instanceof Error ? err.message : 'Could not show the answer. Please try again.');
+      const normalized = normalizeLessonActionError(err);
+      if (normalized.kind === 'signed_out') {
+        if (pendingRevealRef.current) pendingRevealRef.current.ambiguous = false;
+        setRpcError({ kind: 'signed_out', message: normalized.message });
+      } else if (normalized.kind === 'no_answer') {
+        if (pendingRevealRef.current) pendingRevealRef.current.ambiguous = true;
+        setRpcError({ kind: 'no_answer', message: LESSON_NO_ANSWER_MESSAGE });
+      } else {
+        setRpcError({ kind: 'not_checked', message: normalized.message });
+      }
     } finally {
       submittingRef.current = false;
       setIsRevealing(false);
     }
   };
 
-  const handleDiscuss = () => {
+  const handleDiscuss = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (actionSwapGuardRef.current.isGuarded() || callbacks.isTutorStreaming) return;
+    actionSwapGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
+    const fromPointer = e.detail > 0;
     callbacks.onTriggerCheckpoint({
       name: 'discuss_concept_check',
       surfaceId,
@@ -347,6 +525,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
         isCorrect: grading?.isCorrect ?? null,
       },
     });
+    focusElementAfterAction(discussBtnRef.current, { fromPointer });
   };
 
   const correctSet = new Set<string>(
@@ -462,7 +641,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       )}
 
       <fieldset
-        disabled={isFinished || isBusy}
+        disabled={isFinished || isBusy || isCheckingAgain}
         className={`${showHeaderRow || Boolean(codeSnippet && codeLanguageMeta) ? 'mt-4 ' : ''}min-w-0 w-full`}
       >
         <legend className="text-body leading-snug font-medium break-words text-ink">
@@ -521,7 +700,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                   name={groupName}
                   value={opt.id}
                   checked={isChecked}
-                  disabled={isFinished || isSingleTriedLocked}
+                  disabled={isFinished || isCheckingAgain || isSingleTriedLocked}
                   onChange={() =>
                     checkKind === 'multi_select'
                       ? handleToggleMulti(opt.id)
@@ -658,9 +837,19 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
         <TutorNote state={grading ? { ...ccState, hint: undefined } : ccState} />
       </div>
 
-      {rpcError && (
+      {isCheckingAgain && (
         <div className="mt-5">
-          <WidgetError detail={rpcError}>Your answer wasn’t checked. Try again.</WidgetError>
+          <WidgetError testId="concept-check-checking-again">
+            {QUIZ_CHECKING_AGAIN_MESSAGE}
+          </WidgetError>
+        </div>
+      )}
+
+      {!isCheckingAgain && rpcError && (
+        <div className="mt-5">
+          <WidgetError signedOut={rpcError.kind === 'signed_out'} testId="concept-check-error">
+            {rpcError.message}
+          </WidgetError>
         </div>
       )}
 
@@ -668,10 +857,11 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
         {grading ? (
           <button
             key="discuss"
+            ref={discussBtnRef}
             type="button"
             onClick={handleDiscuss}
-            disabled={callbacks.isTutorStreaming}
-            className="btn-secondary"
+            aria-disabled={callbacks.isTutorStreaming || undefined}
+            className={`btn-secondary ${ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS}`}
           >
             Discuss with tutor
           </button>
@@ -680,7 +870,9 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
             <button
               key="check"
               type="submit"
-              disabled={selectedIds.length === 0 || isSameAsFirstTry || isBusy}
+              disabled={
+                !isCheckingAgain && (selectedIds.length === 0 || isSameAsFirstTry || isBusy)
+              }
               data-testid="concept-check-submit"
               className="btn-primary"
             >
@@ -691,7 +883,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                 key="show-answer"
                 type="button"
                 onClick={() => void handleRevealAnswer()}
-                disabled={isBusy || !callbacks.onRevealConceptAnswer}
+                disabled={isBusy || isCheckingAgain || !callbacks.onRevealConceptAnswer}
                 data-testid="concept-check-show-answer"
                 className="btn-secondary"
               >

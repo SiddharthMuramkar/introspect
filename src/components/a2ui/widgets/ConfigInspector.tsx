@@ -27,7 +27,14 @@ import type {
   RpcResponse,
 } from '@/lib/contracts';
 import { sanitizeForA2uiDataModel } from '@/lib/a2ui/client-surface-utils';
+import { canonicalDeepEqual } from '@/lib/a2ui/draft-sync';
 import {
+  LESSON_NO_ANSWER_MESSAGE,
+  focusElementAfterAction,
+  normalizeLessonActionError,
+} from '@/lib/a2ui/step-resilience';
+import {
+  ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS,
   getFileKindMeta,
   highlightCodeLine,
   InlineText,
@@ -301,10 +308,11 @@ export async function runConfigValidationRpc(params: {
     action?: 'reset';
     files: Record<string, string>;
     activeFileId: string | null;
+    submissionId?: string;
   };
   onValidateConfig?: (
     surfaceId: string,
-    args: { files: Record<string, string>; activeFileId: string | null }
+    args: { files: Record<string, string>; activeFileId: string | null; submissionId?: string }
   ) => Promise<RpcResponse | { ok: false; error?: string } | null | undefined> | void;
   resolveSessionId: () => Promise<string>;
   fetchImpl?: typeof fetch;
@@ -322,7 +330,8 @@ export async function runConfigValidationRpc(params: {
   }
 
   const sid = await params.resolveSessionId();
-  const submissionId = makeSubmissionId('cfg_val');
+  const submissionId = params.validateArgs.submissionId ?? makeSubmissionId('cfg_val');
+  const { submissionId: _unusedSubId, ...rpcArgs } = params.validateArgs;
   const fetchFn = params.fetchImpl ?? fetch;
   const res = await fetchFn('/api/a2ui/rpc', {
     method: 'POST',
@@ -333,7 +342,7 @@ export async function runConfigValidationRpc(params: {
       surfaceId: params.surfaceId,
       submissionId,
       fn: 'validateConfig',
-      args: params.validateArgs,
+      args: rpcArgs,
     }),
   });
   const body = (await res.json().catch(() => null)) as ValidateConfigRpcBody | null;
@@ -384,7 +393,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   const [copied, setCopied] = useState(false);
   const [copyAnnouncement, setCopyAnnouncement] = useState('');
   const [validating, setValidating] = useState(false);
-  const [rpcError, setRpcError] = useState<string | null>(null);
+  const [rpcError, setRpcError] = useState<{
+    kind: 'signed_out' | 'no_answer' | 'server_error';
+    message: string;
+  } | null>(null);
   const [showDiff, setShowDiff] = useState(false);
   const [focusedLine, setFocusedLine] = useState<number | null>(null);
   const [jumpRequest, setJumpRequest] = useState<{
@@ -403,10 +415,18 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   const gutterRef = useRef<HTMLDivElement | null>(null);
   const backdropRef = useRef<HTMLPreElement | null>(null);
   const diffSectionRef = useRef<HTMLElement | null>(null);
+  const validateBtnRef = useRef<HTMLButtonElement | null>(null);
   const diffJustOpenedRef = useRef(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const prevActiveTabIdRef = useRef<string>('');
+  const pendingFocusValidateRef = useRef<{ fromPointer: boolean } | null>(null);
+  const [focusValidateTick, setFocusValidateTick] = useState(0);
+  const pendingValidateRef = useRef<{
+    submissionId: string;
+    filesSnapshot: Record<string, string>;
+    ambiguous: boolean;
+  } | null>(null);
   const editorScrollMapRef = useRef<
     Map<string, { scrollTop: number; selectionStart: number; selectionEnd: number }>
   >(new Map());
@@ -824,8 +844,17 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     });
   };
 
-  const handleResetActiveFile = async () => {
+  // Keep focus on "Check my work" after Check my work or Reset settles (#151).
+  useEffect(() => {
+    const req = pendingFocusValidateRef.current;
+    if (!req || validating) return;
+    pendingFocusValidateRef.current = null;
+    focusElementAfterAction(validateBtnRef.current, { fromPointer: req.fromPointer });
+  }, [focusValidateTick, validating]);
+
+  const handleResetActiveFile = async (e?: React.MouseEvent<HTMLButtonElement>) => {
     if (!activeTab) return;
+    const fromPointer = Boolean(e && e.detail > 0);
     const updatedMap = {
       ...fileContents,
       [activeTab.id]: activeTab.originalContent,
@@ -836,6 +865,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     setRpcError(null);
     setValidationAnnouncement('');
     lastAnnouncedCheckKeyRef.current = null;
+    pendingValidateRef.current = null;
 
     context.dataContext.dataModel.set(`${statePath}/draftFiles`, updatedMap);
     context.dataContext.dataModel.set(`${statePath}/diagnostics`, []);
@@ -850,16 +880,26 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         await callbacks.onResetConfigFile(surfaceId, {
           files: updatedMap,
           activeFileId: activeTab.id,
+          submissionId: makeSubmissionId('cfg_rst'),
         });
       } catch (err) {
-        setRpcError(err instanceof Error ? err.message : 'Could not reset configuration file.');
+        const normalized = normalizeLessonActionError(err);
+        setRpcError({
+          kind: normalized.kind,
+          message:
+            normalized.kind === 'no_answer' ? LESSON_NO_ANSWER_MESSAGE : normalized.message,
+        });
       }
+      pendingFocusValidateRef.current = { fromPointer };
+      setFocusValidateTick((n) => n + 1);
       return;
     }
 
     callbacks.onDraftChange(surfaceId, {
       draftFiles: { [activeTab.id]: activeTab.originalContent },
     });
+    pendingFocusValidateRef.current = { fromPointer };
+    setFocusValidateTick((n) => n + 1);
   };
 
   const handleNotesChange = (nextNotes: string) => {
@@ -887,15 +927,77 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     updateEditorOverflow();
   };
 
-  const handleValidateConfig = async () => {
+  const handleValidateConfig = async (e?: React.MouseEvent<HTMLButtonElement>) => {
     if (validating || tabs.length === 0) return;
+    const fromPointer = Boolean(e && e.detail > 0);
     setRpcError(null);
     setValidationAnnouncement('');
     setValidating(true);
+
+    const existingPending = pendingValidateRef.current;
+    const filesSnapshot = { ...fileContents };
+    const sameFilesAsPending = Boolean(
+      existingPending && canonicalDeepEqual(existingPending.filesSnapshot, filesSnapshot)
+    );
+    let submissionId =
+      existingPending && sameFilesAsPending
+        ? existingPending.submissionId
+        : makeSubmissionId('cfg_val');
+
     try {
+      // After a lost request/reply, ask the server for its state FIRST so a dropped reply
+      // displays its saved result without running a second validation RPC.
+      if (existingPending?.ambiguous && callbacks.onRefreshSurfaceState) {
+        const freshSurface = await callbacks.onRefreshSurfaceState(surfaceId);
+        const freshState = isRecord(freshSurface?.state) ? freshSurface.state : null;
+        const freshLastVal = isRecord(freshState?.lastValidation)
+          ? (freshState.lastValidation as Record<string, unknown>)
+          : null;
+        if (
+          sameFilesAsPending &&
+          freshLastVal &&
+          freshLastVal.submissionId === existingPending.submissionId
+        ) {
+          const safeDiags = sanitizeForA2uiDataModel<ConfigDiagnostic[]>(
+            Array.isArray(freshState?.diagnostics) ? freshState.diagnostics : []
+          );
+          const safeOtherDiags = sanitizeForA2uiDataModel<ConfigDiagnostic[]>(
+            Array.isArray(freshState?.otherStepDiagnostics) ? freshState.otherStepDiagnostics : []
+          );
+          const safeDiff = sanitizeForA2uiDataModel<ConfigFileDiff[]>(
+            Array.isArray(freshState?.referenceDiff) ? freshState.referenceDiff : []
+          );
+          const safeValidation = sanitizeForA2uiDataModel(freshLastVal);
+          context.dataContext.dataModel.set(`${statePath}/diagnostics`, safeDiags);
+          context.dataContext.dataModel.set(`${statePath}/otherStepDiagnostics`, safeOtherDiags);
+          context.dataContext.dataModel.set(
+            `${statePath}/highlightLines`,
+            isRecord(freshState?.highlightLines) ? freshState.highlightLines : {}
+          );
+          context.dataContext.dataModel.set(`${statePath}/referenceDiff`, safeDiff);
+          context.dataContext.dataModel.set(`${statePath}/lastValidation`, safeValidation);
+          context.dataContext.dataModel.set(`${statePath}/validationStale`, false);
+          pendingValidateRef.current = null;
+          setCheckSeq((n) => n + 1);
+          pendingFocusValidateRef.current = { fromPointer };
+          setFocusValidateTick((n) => n + 1);
+          return;
+        }
+        if (!sameFilesAsPending) {
+          submissionId = makeSubmissionId('cfg_val');
+        }
+      }
+
+      pendingValidateRef.current = {
+        submissionId,
+        filesSnapshot,
+        ambiguous: false,
+      };
+
       const validateArgs = {
-        files: fileContents,
+        files: filesSnapshot,
         activeFileId: activeTab?.id ?? null,
+        submissionId,
       };
       const body = await runConfigValidationRpc({
         surfaceId,
@@ -921,8 +1023,30 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         context.dataContext.dataModel.set(`${statePath}/validationStale`, false);
         setCheckSeq((n) => n + 1);
       }
+      pendingValidateRef.current = null;
+      pendingFocusValidateRef.current = { fromPointer };
+      setFocusValidateTick((n) => n + 1);
     } catch (err) {
-      setRpcError(err instanceof Error ? err.message : 'Config validation failed');
+      const normalized = normalizeLessonActionError(err);
+      if (normalized.kind === 'no_answer') {
+        pendingValidateRef.current = {
+          submissionId: existingPending?.ambiguous && sameFilesAsPending
+            ? existingPending.submissionId
+            : submissionId,
+          filesSnapshot: existingPending?.ambiguous && sameFilesAsPending
+            ? existingPending.filesSnapshot
+            : filesSnapshot,
+          ambiguous: true,
+        };
+        setRpcError({ kind: 'no_answer', message: LESSON_NO_ANSWER_MESSAGE });
+      } else if (normalized.kind === 'signed_out') {
+        if (pendingValidateRef.current) pendingValidateRef.current.ambiguous = false;
+        setRpcError({ kind: 'signed_out', message: normalized.message });
+      } else {
+        setRpcError({ kind: 'server_error', message: normalized.message });
+      }
+      pendingFocusValidateRef.current = { fromPointer };
+      setFocusValidateTick((n) => n + 1);
     } finally {
       setValidating(false);
     }
@@ -946,8 +1070,13 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     }
   };
 
-  const handleAskTutor = (diag?: NormalizedDiagnostic) => {
+  const handleAskTutor = (
+    diag?: NormalizedDiagnostic,
+    e?: React.MouseEvent<HTMLButtonElement>
+  ) => {
     if (callbacks.isTutorStreaming) return;
+    const buttonEl = e?.currentTarget ?? null;
+    const fromPointer = Boolean(e && e.detail > 0);
     const targetFile =
       diag?.filePath ?? activeTab?.filePath ?? (hideHeader ? 'this configuration file' : title);
     const targetFormat = diag?.format ?? activeTab?.format ?? configFormat;
@@ -978,15 +1107,16 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
 
     if (callbacks.onAskTutorAboutElement) {
       callbacks.onAskTutorAboutElement(prompt, ctxPayload);
-      return;
+    } else {
+      callbacks.onTriggerCheckpoint({
+        name: 'inspect_config_checkpoint',
+        surfaceId,
+        sourceComponentId: context.componentModel.id,
+        submissionId: makeSubmissionId('cfg_ask'),
+        context: { ...ctxPayload, prompt },
+      });
     }
-    callbacks.onTriggerCheckpoint({
-      name: 'inspect_config_checkpoint',
-      surfaceId,
-      sourceComponentId: context.componentModel.id,
-      submissionId: makeSubmissionId('cfg_ask'),
-      context: { ...ctxPayload, prompt },
-    });
+    focusElementAfterAction(buttonEl, { fromPointer });
   };
 
   const handleCopy = async () => {
@@ -1354,7 +1484,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     {isActiveFileModified && (
                       <button
                         type="button"
-                        onClick={() => void handleResetActiveFile()}
+                        onClick={(e) => void handleResetActiveFile(e)}
                         data-testid="config-reset-file"
                         className="btn-quiet inline-flex items-center gap-1 text-note"
                       >
@@ -1496,9 +1626,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
           {/* Action Row: Check my work + quiet actions */}
           <div className="action-row">
             <button
+              ref={validateBtnRef}
               type="button"
               disabled={validating || tabs.length === 0}
-              onClick={() => void handleValidateConfig()}
+              onClick={(e) => void handleValidateConfig(e)}
               data-testid="config-inspector-validate-btn"
               className="btn-primary inline-flex items-center gap-2"
             >
@@ -1527,10 +1658,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
 
             <button
               type="button"
-              disabled={callbacks.isTutorStreaming}
-              onClick={() => handleAskTutor()}
+              aria-disabled={callbacks.isTutorStreaming || undefined}
+              onClick={(e) => handleAskTutor(undefined, e)}
               data-testid="config-inspector-ask-tutor"
-              className="btn-quiet inline-flex items-center gap-2"
+              className={`btn-quiet inline-flex items-center gap-2 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
             >
               <MessageSquare className="size-4" aria-hidden="true" />
               Ask Tutor about this file
@@ -1544,7 +1675,9 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       )}
 
       {rpcError && (
-        <WidgetError detail={rpcError}>Could not validate configuration files.</WidgetError>
+        <WidgetError signedOut={rpcError.kind === 'signed_out'} testId="config-rpc-error">
+          {rpcError.message}
+        </WidgetError>
       )}
 
       {/* Validation Status Summary & Line-Indexed Diagnostics */}
@@ -1662,10 +1795,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
 
                     <button
                       type="button"
-                      disabled={callbacks.isTutorStreaming}
-                      onClick={() => handleAskTutor(diag)}
+                      aria-disabled={callbacks.isTutorStreaming || undefined}
+                      onClick={(e) => handleAskTutor(diag, e)}
                       data-testid={`ask-tutor-diagnostic-${idx}`}
-                      className="btn-quiet inline-flex shrink-0 items-center gap-1.5 self-start text-note text-accent"
+                      className={`btn-quiet inline-flex shrink-0 items-center gap-1.5 self-start text-note text-accent ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
                     >
                       <MessageSquare className="size-3.5" aria-hidden="true" />
                       Ask Tutor

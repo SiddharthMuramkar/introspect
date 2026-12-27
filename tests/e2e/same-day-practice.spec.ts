@@ -88,6 +88,7 @@ async function completeTopicTest(
   }
 
   await page.getByTestId('review-submit-button').click();
+  await page.waitForTimeout(550);
   await page.getByTestId('confirm-submit-button').click();
   await expect(page).toHaveURL(new RegExp(`/attempts/${attemptId}/results$`), { timeout: 15_000 });
   return attemptId;
@@ -269,6 +270,7 @@ test.describe('Ticket #148 — Same-day Topic Test practice E2E (browser, timezo
       // Move clock past Tokyo midnight (00:10 June 17 = 15:10Z) BEFORE submitting -> MUST STAY practice!
       await setClock(page, '2026-06-16T15:10:00.000Z');
       await page.getByTestId('review-submit-button').click();
+      await page.waitForTimeout(550);
       await page.getByTestId('confirm-submit-button').click();
       await expect(page).toHaveURL(new RegExp(`/attempts/${crossMidnightId}/results$`), {
         timeout: 15_000,

@@ -184,14 +184,17 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
       // Answer 3 of 3 right
       await page.getByTestId(`concept-check-option-${L1_Q1_CORRECT}`).click();
       await page.getByTestId('concept-check-submit').click();
+      await page.waitForTimeout(550);
       await page.getByTestId('quiz-next-button').click();
 
       await page.getByTestId(`concept-check-option-${L1_Q2_CORRECT}`).click();
       await page.getByTestId('concept-check-submit').click();
+      await page.waitForTimeout(550);
       await page.getByTestId('quiz-next-button').click();
 
       await page.getByTestId(`concept-check-option-${L1_Q3_CORRECT}`).click();
       await page.getByTestId('concept-check-submit').click();
+      await page.waitForTimeout(550);
       await page.getByTestId('quiz-finish-button').click();
 
       const endScreen = page.getByTestId('lesson-end-screen');
@@ -221,21 +224,26 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
       await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible();
 
       // While unfinished retake is active, Step 4 button says "Take the quiz"
+      await page.waitForTimeout(550);
       await page.getByTestId('quiz-back-to-step-button').click();
       await expect(page.getByTestId('take-quiz-button')).toHaveText('Take the quiz');
+      await page.waitForTimeout(550);
       await page.getByTestId('take-quiz-button').click();
 
       // Answer Q1 WRONG (Step 2), Q2 WRONG (Step 3), Q3 RIGHT (Step 1) -> 1 of 3 right, lowest missed = Step 2!
       await page.getByTestId(`concept-check-option-${L1_Q1_WRONG}`).click();
       await page.getByTestId('concept-check-submit').click();
+      await page.waitForTimeout(550);
       await page.getByTestId('quiz-next-button').click();
 
       await page.getByTestId(`concept-check-option-${L1_Q2_WRONG}`).click();
       await page.getByTestId('concept-check-submit').click();
+      await page.waitForTimeout(550);
       await page.getByTestId('quiz-next-button').click();
 
       await page.getByTestId(`concept-check-option-${L1_Q3_CORRECT}`).click();
       await page.getByTestId('concept-check-submit').click();
+      await page.waitForTimeout(550);
       await page.getByTestId('quiz-finish-button').click();
 
       await expect(page.getByTestId('lesson-quiz-score')).toContainText('You got 1 out of 3');
@@ -275,9 +283,11 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
       await page.getByTestId('quiz-dot-1').click();
       await page.getByTestId(`concept-check-option-${L1_Q2_CORRECT}`).click();
       await page.getByTestId('concept-check-submit').click();
+      await page.waitForTimeout(550);
       await page.getByTestId('quiz-next-button').click();
       await page.getByTestId(`concept-check-option-${L1_Q3_WRONG}`).click();
       await page.getByTestId('concept-check-submit').click();
+      await page.waitForTimeout(550);
       await page.getByTestId('quiz-finish-button').click();
       await expect(page.getByTestId('lesson-quiz-score')).toContainText('You got 2 out of 3');
 
@@ -383,6 +393,7 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
         ttItems.rows[4].item_id,
       ]);
       await page.getByTestId('review-submit-button').click();
+      await page.waitForTimeout(550);
       await page.getByTestId('confirm-submit-button').click();
       await expect(page).toHaveURL(new RegExp(`/attempts/${att1Id}/results$`), { timeout: 15_000 });
 
@@ -424,6 +435,7 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
         ttItems.rows[4].item_id,
       ]);
       await page.getByTestId('review-submit-button').click();
+      await page.waitForTimeout(550);
       await page.getByTestId('confirm-submit-button').click();
       await expect(page).toHaveURL(new RegExp(`/attempts/${att2Id}/results$`), { timeout: 15_000 });
       await expect(page.getByTestId('results-review-first-step-cta')).toHaveText(
@@ -494,6 +506,7 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
     await page.getByTestId('start-mock-button').click();
     await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
     await page.getByTestId('review-submit-button').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page).toHaveURL(/\/attempts\/.+\/results$/, { timeout: 15_000 });
 

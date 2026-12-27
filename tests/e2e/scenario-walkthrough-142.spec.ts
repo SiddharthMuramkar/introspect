@@ -285,6 +285,7 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
         for (let beatIdx = 0; beatIdx < lesson.teaching_beats.length; beatIdx += 1) {
           const beat = lesson.teaching_beats[beatIdx];
           if (beatIdx > 0) {
+            await page.waitForTimeout(550);
             await page.getByTestId('step-next-button').click();
             await expect(page.getByTestId('step-indicator')).toHaveText(
               `Step ${beatIdx + 1} of ${lesson.teaching_beats.length}`,
@@ -537,6 +538,7 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
     await expect(widget.getByTestId('scenario-outcome-label')).toHaveText('Latest decision outcome');
 
     // Step 3: opens directly on Decision 3, commit -> completes with Decision 3 outcome on top and rows 1 & 2 closed
+    await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
     await expect(widget.getByTestId('scenario-latest-outcome')).toHaveCount(0);

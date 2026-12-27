@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import {
   buildLessonReturnTo,
   parseLessonDeepLinkSearchParams,
 } from '@/lib/assessments/teaching-steps';
 import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { getCurrentLearner } from '@/lib/auth/session';
+import { getDbPool } from '@/lib/db/pool';
+import { doesLessonExistForLearner } from '@/lib/lesson/session-service';
+import { isNeonOutageError } from '@/lib/limits/degradation';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 import { ProductionLessonWorkspace } from '@/components/lesson/ProductionLessonWorkspace';
 
@@ -19,13 +22,40 @@ export default async function LessonPage(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [{ lessonId }, sp] = await Promise.all([props.params, props.searchParams]);
-  const { initialBeatId, initialStepNumber } = parseLessonDeepLinkSearchParams(sp);
+  const {
+    initialBeatId,
+    initialStepNumber,
+    initialView = null,
+    initialQuizQuestionNumber = null,
+  } = parseLessonDeepLinkSearchParams(sp);
   const learner = await getCurrentLearner();
   const isGuest = !learner && isGuestAllowedLessonId(lessonId);
 
   if (!learner && !isGuest) {
-    const returnTo = buildLessonReturnTo(lessonId, { initialBeatId, initialStepNumber });
+    const returnTo = buildLessonReturnTo(lessonId, {
+      initialBeatId,
+      initialStepNumber,
+      initialView,
+      initialQuizQuestionNumber,
+    });
     redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+  }
+
+  let lessonExists = true;
+  try {
+    const pool = await getDbPool();
+    lessonExists = await doesLessonExistForLearner(pool, {
+      lessonId,
+      learnerId: learner?.learnerId ?? null,
+    });
+  } catch (err) {
+    if (!isNeonOutageError(err)) {
+      throw err;
+    }
+  }
+
+  if (!lessonExists) {
+    notFound();
   }
 
   let stillWorkingDelayMs = PRODUCTION_STILL_WORKING_DELAY_MS;
@@ -45,6 +75,8 @@ export default async function LessonPage(props: {
       stillWorkingDelayMs={stillWorkingDelayMs}
       initialBeatId={initialBeatId}
       initialStepNumber={initialStepNumber}
+      initialView={initialView}
+      initialQuizQuestionNumber={initialQuizQuestionNumber}
     />
   );
 }

@@ -512,7 +512,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     for (let i = 0; i < 6; i += 1) {
       if (await page.getByTestId('take-quiz-button').isVisible()) break;
       await page.getByTestId('step-next-button').click();
-      await page.waitForTimeout(150);
+      await page.waitForTimeout(550);
     }
     await page.getByTestId('take-quiz-button').click();
     await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible({ timeout: 15_000 });
@@ -801,6 +801,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     const attemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
 
     await page.getByTestId('review-submit-button').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page).toHaveURL(new RegExp(`/attempts/${attemptId}/results$`), {
       timeout: 15_000,

@@ -362,7 +362,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(page.getByTestId('lesson-quiz-panel')).toContainText(await readQuizPrompt(1));
     expect(
       await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
-    ).toBe('quiz-heading');
+    ).toBe('quiz-progress-indicator');
     const quizBarLayout = await page.evaluate(() => {
       const pane = document.querySelector('[data-testid="lesson-teaching-pane"]');
       const bar = document.querySelector('[data-testid="lesson-bottom-bar"]');
@@ -445,6 +445,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(page.getByTestId('quiz-missed-step-link')).toHaveCount(0);
 
     // Advance to Q3 and answer RIGHT
+    await page.waitForTimeout(550);
     await page.getByTestId('quiz-next-button').click();
     await expect(page.getByTestId('quiz-progress-indicator')).toContainText('Question 3 of 3');
     await expect(page.getByTestId('lesson-quiz-panel')).toContainText(await readQuizPrompt(3));
@@ -454,6 +455,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(page.getByTestId('concept-check-feedback')).toContainText('Correct.');
 
     // Finish quiz -> End screen with score "2 out of 3", missed Q1 link to Step 2, one main Next Lesson CTA, quiet retake link
+    await page.waitForTimeout(550);
     await page.getByTestId('quiz-finish-button').click();
     const endScreen = page.getByTestId('lesson-end-screen');
     await expect(endScreen).toBeVisible();
@@ -564,14 +566,17 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
 
     await page.getByTestId(`concept-check-option-${Q1_WRONG}`).click();
     await page.getByTestId('concept-check-submit').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('quiz-next-button').click();
 
     await page.getByTestId(`concept-check-option-${Q2_WRONG}`).click();
     await page.getByTestId('concept-check-submit').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('quiz-next-button').click();
 
     await page.getByTestId(`concept-check-option-${Q3_WRONG}`).click();
     await page.getByTestId('concept-check-submit').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('quiz-finish-button').click();
 
     await expect(page.getByTestId('lesson-end-screen')).toBeVisible();
@@ -594,14 +599,17 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
 
     await page.getByTestId('concept-check-option-opt_b7k3m9p4').click();
     await page.getByTestId('concept-check-submit').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('quiz-next-button').click();
 
     await page.getByTestId('concept-check-option-opt_j3v7p6m2').click();
     await page.getByTestId('concept-check-submit').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('quiz-next-button').click();
 
     await page.getByTestId('concept-check-option-opt_p9t3g7d2').click();
     await page.getByTestId('concept-check-submit').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('quiz-finish-button').click();
 
     const endScreen = page.getByTestId('lesson-end-screen');
@@ -641,6 +649,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
       await page.getByTestId(`concept-check-option-${optId}`).click();
       await page.getByTestId('concept-check-submit').click();
       await expect(page.getByTestId('concept-check-feedback')).toBeVisible();
+      await page.waitForTimeout(550);
       if (idx < 2) {
         await page.getByTestId('quiz-next-button').click();
       } else {

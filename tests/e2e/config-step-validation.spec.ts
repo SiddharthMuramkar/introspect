@@ -168,6 +168,7 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
 
     // Navigate to Step 3 (first ConfigInspector step in 3.1.1)
     for (const step of [2, 3]) {
+      if (step > 2) await page.waitForTimeout(550);
       await page.getByTestId('step-next-button').click();
       await expect(page.getByTestId('step-indicator')).toHaveText(`Step ${step} of 4`);
     }
@@ -322,6 +323,7 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     await expect(page.getByTestId('config-inspector-diff-toggle')).toHaveCount(0);
 
     // Go back to Step 3 -> old results do NOT come back!
+    await page.waitForTimeout(550);
     await page.getByTestId('step-back-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
     await expect(page.getByTestId('config-inspector-diagnostics')).toHaveCount(0);
@@ -446,6 +448,7 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     // 2. 4.2.1 Step 3: updated Try it copy, strict mode required, enum items accepted
     await page.goto('/lessons/topic-4-2-lesson-1');
     for (const step of [2, 3]) {
+      if (step > 2) await page.waitForTimeout(550);
       await page.getByTestId('step-next-button').click();
       await expect(page.getByTestId('step-indicator')).toHaveText(`Step ${step} of 4`);
     }

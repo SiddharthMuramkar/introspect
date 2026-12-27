@@ -331,6 +331,7 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
     );
 
     // Clicking main Submit while saves are failing blocks and shows the yellow guard right above Submit
+    await testPage.waitForTimeout(550);
     await testPage.getByTestId('confirm-submit-button').click();
     await expect(testPage.getByTestId('pre-submit-flush-guard')).toBeVisible();
     await expect(testPage.getByTestId('flush-retry-save')).toHaveText('Try again');
@@ -437,6 +438,7 @@ test.describe('Ticket #32 — Assessment Start Gate, Cross-Tab 403 Tutor Lock & 
 
     await page.getByTestId('review-submit-button').click();
     await expect(page.getByTestId('review-before-submit')).toBeVisible();
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page.getByTestId('pre-submit-flush-guard')).toBeVisible();
     await page.route('**/api/attempts/*/submit', (route) => route.fulfill({

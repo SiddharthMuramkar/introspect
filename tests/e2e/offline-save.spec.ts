@@ -623,6 +623,7 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
     const total = await page.locator('[data-testid^="nav-item-"]').count();
     for (let pos = 0; pos < total; pos += 1) {
       if (pos > 0) {
+        if (pos > 1) await page.waitForTimeout(550);
         await page.getByTestId('next-question-button').click();
       }
       if (pos === 1) {
@@ -642,6 +643,7 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
 
     await page.getByTestId('review-submit-button').click();
     await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page).toHaveURL(new RegExp(`/attempts/${attemptId}/results$`), {
       timeout: 25_000,

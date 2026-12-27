@@ -92,6 +92,8 @@ export async function POST(request: Request) {
   // unlocked RPCs skip the standalone lock round trip while preserving exact
   // 403-before-404 precedence and overdue mock lazy-expiry when an attempt is active.
   try {
+    const isDryRunValidation =
+      fn === 'validateConfig' && args.dryRun === true && args.action !== 'reset';
     const runAtomicRpc = () =>
       executeAtomicSurfaceRpc({
         sessionId,
@@ -101,6 +103,7 @@ export async function POST(request: Request) {
         fn,
         args,
         startedAtMs: t0,
+        ...(isDryRunValidation ? { dryRun: true } : {}),
         ...(learner.isGuest ? { allowedLessonId: GUEST_LESSON_ID } : {}),
         ...(expectedAuthoredContentSha256 !== undefined
           ? { expectedAuthoredContentSha256 }

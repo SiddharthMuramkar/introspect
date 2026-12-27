@@ -378,13 +378,16 @@ export function selectTopicTestPrimaryStepCta(
 }
 
 /**
- * Parses `/lessons/[lessonId]?beat=<beatId>` and `?step=<1..N>` search parameters cleanly.
+ * Parses `/lessons/[lessonId]?beat=<beatId>`, `?step=<1..N>`, and `?view=quiz&question=<1..N>`
+ * search parameters cleanly.
  */
 export function parseLessonDeepLinkSearchParams(
   searchParams: Record<string, string | string[] | undefined>
 ): {
   initialBeatId: string | null;
   initialStepNumber: number | null;
+  initialView?: 'quiz' | 'complete' | null;
+  initialQuizQuestionNumber?: number | null;
 } {
   const rawBeat = Array.isArray(searchParams.beat)
     ? searchParams.beat[0]
@@ -403,18 +406,54 @@ export function parseLessonDeepLinkSearchParams(
     }
   }
 
-  return { initialBeatId, initialStepNumber };
+  const rawView = Array.isArray(searchParams.view)
+    ? searchParams.view[0]
+    : searchParams.view;
+  const trimmedView = typeof rawView === 'string' ? rawView.trim().toLowerCase() : '';
+  const initialView: 'quiz' | 'complete' | null =
+    trimmedView === 'quiz' || trimmedView === 'complete' ? trimmedView : null;
+
+  const rawQuestion = Array.isArray(searchParams.question)
+    ? searchParams.question[0]
+    : searchParams.question;
+  let initialQuizQuestionNumber: number | null = null;
+  if (typeof rawQuestion === 'string' && /^\d+$/.test(rawQuestion.trim())) {
+    const parsed = Number.parseInt(rawQuestion.trim(), 10);
+    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 20) {
+      initialQuizQuestionNumber = parsed;
+    }
+  }
+
+  return {
+    initialBeatId,
+    initialStepNumber,
+    ...(initialView !== null || initialQuizQuestionNumber !== null
+      ? { initialView, initialQuizQuestionNumber }
+      : {}),
+  };
 }
 
-/** The Lesson address to return to after sign-in, with the linked step kept. */
+/** The Lesson address to return to after sign-in, with the linked step or quiz question kept. */
 export function buildLessonReturnTo(
   lessonId: string,
-  link: { initialBeatId: string | null; initialStepNumber: number | null }
+  link: {
+    initialBeatId: string | null;
+    initialStepNumber: number | null;
+    initialView?: 'quiz' | 'complete' | null;
+    initialQuizQuestionNumber?: number | null;
+  }
 ): string {
   const params = new URLSearchParams();
-  if (link.initialBeatId) params.set('beat', link.initialBeatId);
-  // `step` is also the fallback for a `beat` that no longer exists, so keep both
-  if (link.initialStepNumber !== null) params.set('step', String(link.initialStepNumber));
+  if (link.initialView === 'quiz' || link.initialView === 'complete') {
+    params.set('view', link.initialView);
+    if (link.initialView === 'quiz' && link.initialQuizQuestionNumber !== null && link.initialQuizQuestionNumber !== undefined) {
+      params.set('question', String(link.initialQuizQuestionNumber));
+    }
+  } else {
+    if (link.initialBeatId) params.set('beat', link.initialBeatId);
+    // `step` is also the fallback for a `beat` that no longer exists, so keep both
+    if (link.initialStepNumber !== null) params.set('step', String(link.initialStepNumber));
+  }
   const query = params.toString();
   return `/lessons/${encodeURIComponent(lessonId)}${query ? `?${query}` : ''}`;
 }
