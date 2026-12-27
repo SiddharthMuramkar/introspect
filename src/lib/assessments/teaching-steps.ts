@@ -21,6 +21,7 @@ export interface LessonTeachingBeatEntry {
 export interface LessonTeachingCatalogEntry {
   lessonId: string;
   lessonTitle: string;
+  displayOrder?: number;
   beatsById: ReadonlyMap<string, LessonTeachingBeatEntry>;
 }
 
@@ -91,6 +92,7 @@ export function buildLessonTeachingCatalogEntry(row: {
   lessonId: string;
   title: string;
   learnerTitle?: string | null;
+  displayOrder?: number;
   blueprint: Record<string, unknown> | null | undefined;
 }): LessonTeachingCatalogEntry {
   const rawBeats = Array.isArray(row.blueprint?.teaching_beats)
@@ -130,6 +132,9 @@ export function buildLessonTeachingCatalogEntry(row: {
   return {
     lessonId: row.lessonId,
     lessonTitle: formatLearnerTitle(row.title, row.learnerTitle ?? null),
+    ...(typeof row.displayOrder === 'number' && Number.isFinite(row.displayOrder)
+      ? { displayOrder: row.displayOrder }
+      : {}),
     beatsById,
   };
 }
@@ -279,17 +284,97 @@ export function buildItemTeachingStepPlan(
   return planByPosition;
 }
 
+function parseLessonSortTuple(lessonId: string): [number, number, number] {
+  const match = /^topic-(\d+)-(\d+)-lesson-(\d+)$/i.exec(lessonId.trim());
+  if (match) {
+    return [Number(match[1]), Number(match[2]), Number(match[3])];
+  }
+  return [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER];
+}
+
+function compareStepsTaughtFirst(
+  a: ResultsTeachingStepDTO,
+  b: ResultsTeachingStepDTO,
+  lessonOrderById?: ReadonlyMap<string, number>
+): number {
+  const orderA = lessonOrderById?.get(a.lessonId);
+  const orderB = lessonOrderById?.get(b.lessonId);
+  if (typeof orderA === 'number' && typeof orderB === 'number' && orderA !== orderB) {
+    return orderA - orderB;
+  }
+  if (a.lessonId !== b.lessonId) {
+    const tupleA = parseLessonSortTuple(a.lessonId);
+    const tupleB = parseLessonSortTuple(b.lessonId);
+    for (let i = 0; i < 3; i += 1) {
+      if (tupleA[i] !== tupleB[i]) return tupleA[i] - tupleB[i];
+    }
+    return a.lessonId.localeCompare(b.lessonId);
+  }
+  if (a.beatIndex !== b.beatIndex) return a.beatIndex - b.beatIndex;
+  return a.beatId.localeCompare(b.beatId);
+}
+
 /**
- * On Topic Tests below 80%, returns the first missed question's teaching step so the
- * primary CTA opens that step with Retake beside it. At >= 80% or when no missed steps
- * are recorded, returns `null` so existing results CTA behavior is preserved unchanged.
+ * Picks the teaching Step behind the most wrong or blank answers (`!item.isCorrect`).
+ * Ties are broken by the Step taught first (Lesson order, then beatIndex ascending).
+ * Returns `null` when no wrong/blank answer has a mapped teaching Step.
+ */
+export function selectMostMissedTeachingStep(
+  items: ReadonlyArray<Pick<ResultsItemDTO, 'isCorrect' | 'itemPosition' | 'teachingSteps'>>,
+  lessonOrderById?: ReadonlyMap<string, number>
+): ResultsTeachingStepDTO | null {
+  const statsByKey = new Map<
+    string,
+    { step: ResultsTeachingStepDTO; missCount: number; firstItemPosition: number }
+  >();
+
+  for (const item of items) {
+    if (item.isCorrect) continue;
+    const steps = item.teachingSteps ?? [];
+    const seenInItem = new Set<string>();
+    for (const step of steps) {
+      if (!step?.lessonId || !step?.beatId || !step?.href) continue;
+      const key = getTeachingStepKey(step);
+      if (seenInItem.has(key)) continue;
+      seenInItem.add(key);
+
+      const existing = statsByKey.get(key);
+      if (existing) {
+        existing.missCount += 1;
+      } else {
+        statsByKey.set(key, {
+          step,
+          missCount: 1,
+          firstItemPosition: item.itemPosition,
+        });
+      }
+    }
+  }
+
+  if (statsByKey.size === 0) return null;
+
+  const sorted = [...statsByKey.values()].sort((a, b) => {
+    if (a.missCount !== b.missCount) return b.missCount - a.missCount;
+    const taughtCmp = compareStepsTaughtFirst(a.step, b.step, lessonOrderById);
+    if (taughtCmp !== 0) return taughtCmp;
+    return a.firstItemPosition - b.firstItemPosition;
+  });
+
+  return sorted[0]?.step ?? null;
+}
+
+/**
+ * On Topic Tests below 80%, returns the teaching step behind the most wrong or blank
+ * answers (tie-breaking by step taught first) so the primary CTA opens that step with
+ * Retake beside it. At >= 80% or when no missed steps are recorded, returns `null` so
+ * existing results CTA behavior is preserved unchanged.
  */
 export function selectTopicTestPrimaryStepCta(
-  results: Pick<AttemptResultsDTO, 'accuracyPct' | 'items'>
+  results: Pick<AttemptResultsDTO, 'accuracyPct' | 'items'>,
+  lessonOrderById?: ReadonlyMap<string, number>
 ): ResultsTeachingStepDTO | null {
   if (results.accuracyPct >= 80) return null;
-  const uniqueMissed = deduplicateMissedTeachingSteps(results.items);
-  return uniqueMissed[0]?.step ?? null;
+  return selectMostMissedTeachingStep(results.items, lessonOrderById);
 }
 
 /**

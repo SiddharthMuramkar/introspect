@@ -297,7 +297,7 @@ export const CPN_AND_PEARSON_VUE_LOGISTICS = {
   pearsonVueDelivery: {
     heading: 'Pearson VUE delivery, score and validity',
     details:
-      'Anthropic delivers the exam through Pearson VUE via either online proctoring (OnVUE, requiring a private workspace, webcam, microphone, and pre-exam system test) or an authorized in-person test center. It has 60 multiple-choice questions across 4 scenarios in 120 minutes (plan about 135 minutes total seat time). Scores use a 100–1,000 scale with 720 out of 1000 to pass. Passing issues a Credly digital badge valid for 12 months.',
+      'Anthropic delivers the exam through Pearson VUE via either online proctoring (OnVUE, requiring a private workspace, webcam, microphone, and pre-exam system test) or an authorized in-person test center. It has 60 multiple-choice questions across 4 scenarios in 120 minutes (plan about 135 minutes total seat time). Scores use a 100–1,000 scale with 720 out of 1000 to pass. Passing issues a Credly digital badge valid for 12 months. The exam is available in English and Japanese only. It is closed book: no notes, documentation, translation tools, or AI assistants are allowed. If English is your second language, you can request a time extension through Pearson VUE before scheduling (processing takes 3 to 5 business days; extra time cannot be added to an already-scheduled exam).',
   },
   registrationAndRetakes: {
     heading: 'Rescheduling, cancellations and retakes',
@@ -305,6 +305,8 @@ export const CPN_AND_PEARSON_VUE_LOGISTICS = {
       'You can reschedule or cancel an in-person test center appointment up to 48 hours before it starts, or an online proctored (OnVUE) appointment up to 1 hour before it starts. Canceling on time starts an automatic refund (7–10 business days); late changes, late cancellations, or no-shows forfeit the exam fee. Retake waiting periods are 14 days after the 1st failed attempt, 30 days after the 2nd, and 90 days after the 3rd, with a maximum of 4 attempts in any rolling 12-month period and a separate exam fee per attempt.',
   },
 } as const;
+
+export const ANTHROPIC_LOGISTICS_CHECKED_ON = 'December 27, 2026' as const;
 
 export const ANTHROPIC_CERTIFICATION_LINKS = [
   {

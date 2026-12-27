@@ -78,14 +78,22 @@ async function loadReleaseLessonTeachingCatalog(
     title: string;
     learner_title: string | null;
     teaching_beats: unknown;
+    curriculum_order: number | string;
   }>(
     `SELECT
-       lesson_id,
-       title,
-       NULLIF(BTRIM(blueprint_json->>'learner_title'), '') AS learner_title,
-       COALESCE(blueprint_json->'teaching_beats', '[]'::jsonb) AS teaching_beats
-     FROM lessons
-    WHERE content_release_id = $1`,
+       l.lesson_id,
+       l.title,
+       NULLIF(BTRIM(l.blueprint_json->>'learner_title'), '') AS learner_title,
+       COALESCE(l.blueprint_json->'teaching_beats', '[]'::jsonb) AS teaching_beats,
+       (COALESCE(d.display_order, 0) * 10000 + COALESCE(t.display_order, 0) * 100 + COALESCE(l.display_order, 0)) AS curriculum_order
+     FROM lessons l
+     LEFT JOIN topics t
+       ON t.content_release_id = l.content_release_id
+      AND t.topic_id = l.topic_id
+     LEFT JOIN exam_domains d
+       ON d.content_release_id = t.content_release_id
+      AND d.domain_id = t.domain_id
+    WHERE l.content_release_id = $1`,
     [releaseId]
   );
 
@@ -97,6 +105,7 @@ async function loadReleaseLessonTeachingCatalog(
         lessonId: row.lesson_id,
         title: row.title,
         learnerTitle: row.learner_title,
+        displayOrder: Number(row.curriculum_order),
         blueprint: { teaching_beats: row.teaching_beats },
       })
     );

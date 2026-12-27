@@ -511,14 +511,13 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
     await expect(page.getByTestId('step-title')).toHaveText('One field says what to do next');
 
-    // Return to end screen via Step 4 -> Take the quiz -> Finish quiz (all 3 answers preserved!), then test retake
+    // Return to end screen via Step 4 -> "See your quiz result" opens the end screen directly (#152)
     await page.getByTestId('step-indicator').click();
     await page.getByTestId('step-menu-item-3').click();
+    await expect(page.getByTestId('take-quiz-button')).toHaveText('See your quiz result');
     await page.getByTestId('take-quiz-button').click();
-    await page.getByTestId('quiz-next-button').click();
-    await page.getByTestId('quiz-next-button').click();
-    await page.getByTestId('quiz-finish-button').click();
     await expect(page.getByTestId('lesson-end-screen')).toBeVisible();
+    await expect(page.getByTestId('lesson-quiz-score')).toContainText('2 out of 3');
 
     // Click "Take the quiz again" -> cleanly resets Q1 of 3 with no prior selection or grading
     await page.getByTestId('lesson-quiz-retake-button').click();
