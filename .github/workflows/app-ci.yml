@@ -181,8 +181,10 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           LOOK_LOCK_REPORT_DIR: ${{ runner.temp }}/look-lock-report
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           args=(--mode check --report-dir "$LOOK_LOCK_REPORT_DIR")
           if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
+            git rev-parse --verify "${PR_BASE_SHA}^{commit}" >/dev/null
             args+=(--base-ref "$PR_BASE_SHA")
           fi
           pnpm exec tsx scripts/look-lock-verify.ts "${args[@]}"
