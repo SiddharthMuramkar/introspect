@@ -52,7 +52,7 @@ export function LandingPage({ learner }: LandingPageProps) {
                 aria-hidden="true"
                 className="mb-2.5 h-0.5 w-10 rounded-full bg-accent/85 sm:mb-3.5"
               />
-              <h1 className="font-display text-display text-balance text-ink">
+              <h1 className="font-display text-display text-balance text-[#ff00ff]">
                 Get ready for the Claude Certified Architect exam
               </h1>
               <p className="mt-2.5 max-w-[58ch] text-body leading-relaxed text-ink-body sm:mt-3.5 sm:text-lead">
