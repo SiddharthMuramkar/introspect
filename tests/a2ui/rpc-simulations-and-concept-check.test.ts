@@ -174,8 +174,8 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
       },
       validation_retry: {
         prepEvents: ['generate_candidate'],
-        faultEvent: 'inject_semantic_mismatch',
-        expectedFaultState: 'semantic_violation',
+        faultEvent: 'inject_misread_charge',
+        expectedFaultState: 'misread_total_mismatch',
       },
     };
 
@@ -1599,8 +1599,11 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
       config: { requireIdentityGate: false },
     });
     expect(devonFail.result.lastRun?.passed).toBe(false);
-    expect(devonFail.result.lastRun?.policyVerdict).toContain('Devon Alvarez');
-    expect(devonFail.result.lastRun?.policyVerdict).toContain('$680');
+    expect(devonFail.result.lastRun?.policyVerdict).toContain(
+      "— the agent doesn't follow the policy yet"
+    );
+    expect(devonFail.result.lastRun?.steps[0]?.payloadSummary).toContain('Devon Alvarez');
+    expect(devonFail.result.lastRun?.steps[0]?.payloadSummary).toContain('$680');
     expect(devonFail.result.lastRun?.policyVerdict).not.toContain('Maya Chen');
 
     const devonPass = await callSimRpc(devonSim.surfaceId, 'sub_devon_pass', {
@@ -1652,7 +1655,7 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
       action: 'step',
       event: 'select_auto',
     });
-    expect(autoStep.result.variables.thinkingEnabled).toBe(true);
+    expect(autoStep.result.variables.thinkingEnabled).toBe(false);
 
     await callSimRpc(routerSim.surfaceId, 'sub_rt_reset1', { action: 'reset' });
     const forcedStep = await callSimRpc(routerSim.surfaceId, 'sub_rt_forced', {
@@ -1928,8 +1931,10 @@ function assertSimulationChoiceLabelsAndAria(params: {
     expect(inputAttrs).toContain('type="radio"');
     expect(inputAttrs).toContain(`value="${ev.id}"`);
 
-    // The first listed choice starts selected, whatever its type
-    expect(/\bchecked\b/.test(inputAttrs), `${contextLabel} / ${ev.id}: selected`).toBe(i === 0);
+    // Single choice starts selected; >= 2 choices start unselected (#145)
+    expect(/\bchecked\b/.test(inputAttrs), `${contextLabel} / ${ev.id}: selected`).toBe(
+      listedEvents.length === 1 && i === 0
+    );
 
     const nameMatch = inputAttrs.match(/\bname="([^"]+)"/);
     expect(nameMatch, `${contextLabel} / ${ev.id}: radio missing name`).not.toBeNull();
@@ -2115,11 +2120,11 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
         path: [],
       },
       {
-        label: 'tool_choice_router: routed_auto (single-choice)',
+        label: 'tool_choice_router: routed_auto (multi-choice Step + Step)',
         archetype: 'tool_choice_router',
         expectedState: 'routed_auto',
-        expectedCount: 1,
-        expectedKinds: ['normal'],
+        expectedCount: 2,
+        expectedKinds: ['normal', 'normal'],
         path: [{ action: 'step', event: 'select_auto' }],
       },
       {
@@ -2139,7 +2144,7 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
         path: [{ action: 'step', event: 'select_forced_tool' }],
       },
 
-      // 3. validation_retry (single-choice schema_ready + multi-choice validating, retrying_once)
+      // 3. validation_retry (single-choice schema_ready + multi-choice validating, retrying_once, mismatch & repair states)
       {
         label: 'validation_retry: schema_ready (single-choice)',
         archetype: 'validation_retry',
@@ -2149,11 +2154,11 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
         path: [],
       },
       {
-        label: 'validation_retry: validating (multi-choice Step + 2 Fault)',
+        label: 'validation_retry: validating (multi-choice Step + 3 Fault)',
         archetype: 'validation_retry',
         expectedState: 'validating',
-        expectedCount: 3,
-        expectedKinds: ['normal', 'fault', 'fault'],
+        expectedCount: 4,
+        expectedKinds: ['normal', 'fault', 'fault', 'fault'],
         path: [{ action: 'step', event: 'generate_candidate' }],
       },
       {
@@ -2168,30 +2173,53 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
         ],
       },
       {
-        label: 'validation_retry: semantic_violation (multi-choice Step + Branch)',
+        label: 'validation_retry: misread_total_mismatch (multi-choice Step + Branch)',
         archetype: 'validation_retry',
-        expectedState: 'semantic_violation',
+        expectedState: 'misread_total_mismatch',
         expectedCount: 2,
         expectedKinds: ['normal', 'branch'],
         path: [
           { action: 'step', event: 'generate_candidate' },
-          { action: 'inject', event: 'inject_semantic_mismatch' },
+          { action: 'inject', event: 'inject_misread_charge' },
         ],
       },
       {
-        label: 'validation_retry: semantic_retrying_once (multi-choice Step + Branch)',
+        label: 'validation_retry: misread_retrying_once (multi-choice Step + Branch)',
         archetype: 'validation_retry',
-        expectedState: 'semantic_retrying_once',
+        expectedState: 'misread_retrying_once',
         expectedCount: 2,
         expectedKinds: ['normal', 'branch'],
         path: [
           { action: 'step', event: 'generate_candidate' },
-          { action: 'inject', event: 'inject_semantic_mismatch' },
+          { action: 'inject', event: 'inject_misread_charge' },
+          { action: 'step', event: 'repair_semantic_with_difference' },
+        ],
+      },
+      {
+        label: 'validation_retry: waived_fee_mismatch (multi-choice Step + Branch)',
+        archetype: 'validation_retry',
+        expectedState: 'waived_fee_mismatch',
+        expectedCount: 2,
+        expectedKinds: ['normal', 'branch'],
+        path: [
+          { action: 'step', event: 'generate_candidate' },
+          { action: 'inject', event: 'inject_waived_fee' },
+        ],
+      },
+      {
+        label: 'validation_retry: waived_fee_retrying_once (multi-choice Step + Branch)',
+        archetype: 'validation_retry',
+        expectedState: 'waived_fee_retrying_once',
+        expectedCount: 2,
+        expectedKinds: ['normal', 'branch'],
+        path: [
+          { action: 'step', event: 'generate_candidate' },
+          { action: 'inject', event: 'inject_waived_fee' },
           { action: 'step', event: 'repair_semantic_with_difference' },
         ],
       },
 
-      // 4. context_compaction (single-choice healthy_window + multi-choice threshold_exceeded + single-choice compacted_cleanly)
+      // 4. context_compaction (healthy_window -> healthy_window_filled -> threshold_exceeded / compacted_early / compacted_late)
       {
         label: 'context_compaction: healthy_window (single-choice)',
         archetype: 'context_compaction',
@@ -2201,20 +2229,43 @@ describe('Issue #100 — SimulationLab per-choice type labels without legend & s
         path: [],
       },
       {
+        label: 'context_compaction: healthy_window_filled (multi-choice 2 Step + 3 Fault)',
+        archetype: 'context_compaction',
+        expectedState: 'healthy_window_filled',
+        expectedCount: 5,
+        expectedKinds: ['normal', 'normal', 'fault', 'fault', 'fault'],
+        path: [{ action: 'step', event: 'append_verbose_tool_outputs' }],
+      },
+      {
         label: 'context_compaction: threshold_exceeded (multi-choice Step + 3 Fault)',
         archetype: 'context_compaction',
         expectedState: 'threshold_exceeded',
         expectedCount: 4,
         expectedKinds: ['normal', 'fault', 'fault', 'fault'],
-        path: [{ action: 'step', event: 'append_verbose_tool_outputs' }],
+        path: [
+          { action: 'step', event: 'append_verbose_tool_outputs' },
+          { action: 'step', event: 'append_verbose_tool_outputs' },
+        ],
       },
       {
-        label: 'context_compaction: compacted_cleanly (single-choice)',
+        label: 'context_compaction: compacted_early (single-choice)',
         archetype: 'context_compaction',
-        expectedState: 'compacted_cleanly',
+        expectedState: 'compacted_early',
         expectedCount: 1,
         expectedKinds: ['normal'],
         path: [
+          { action: 'step', event: 'append_verbose_tool_outputs' },
+          { action: 'step', event: 'compact_preserve_prefix' },
+        ],
+      },
+      {
+        label: 'context_compaction: compacted_late (single-choice)',
+        archetype: 'context_compaction',
+        expectedState: 'compacted_late',
+        expectedCount: 1,
+        expectedKinds: ['normal'],
+        path: [
+          { action: 'step', event: 'append_verbose_tool_outputs' },
           { action: 'step', event: 'append_verbose_tool_outputs' },
           { action: 'step', event: 'compact_preserve_prefix' },
         ],
@@ -2416,14 +2467,24 @@ describe('Compaction lab prompt size', () => {
         createInitialSimulationMachineState('context_compaction')
       );
 
-    const before = run(['append_verbose_tool_outputs']);
-    expect(before.variables.promptTokens).toBe(34_400);
-
-    const choices = before.availableEvents.map((e) => e.id);
-    expect(choices).toHaveLength(4);
-    for (const event of choices) {
+    const beforeEarly = run(['append_verbose_tool_outputs']);
+    expect(beforeEarly.variables.promptTokens).toBe(22_900);
+    const earlyCompactionChoices = beforeEarly.availableEvents
+      .map((e) => e.id)
+      .filter((id) => id !== 'append_verbose_tool_outputs');
+    expect(earlyCompactionChoices).toHaveLength(4);
+    for (const event of earlyCompactionChoices) {
       const after = run(['append_verbose_tool_outputs', event]);
-      expect(after.variables.promptTokens, event).toBe(11_200);
+      expect(after.variables.promptTokens, `early ${event}`).toBe(11_200);
+    }
+
+    const beforeLate = run(['append_verbose_tool_outputs', 'append_verbose_tool_outputs']);
+    expect(beforeLate.variables.promptTokens).toBe(34_400);
+    const lateChoices = beforeLate.availableEvents.map((e) => e.id);
+    expect(lateChoices).toHaveLength(4);
+    for (const event of lateChoices) {
+      const after = run(['append_verbose_tool_outputs', 'append_verbose_tool_outputs', event]);
+      expect(after.variables.promptTokens, `late ${event}`).toBe(11_200);
     }
   });
 });

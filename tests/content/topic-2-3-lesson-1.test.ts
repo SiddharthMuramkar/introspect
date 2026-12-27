@@ -80,8 +80,9 @@ describe('topic-2-3-lesson-1 content audit regressions (F3, F5, F6)', () => {
     expect(inspector?.widget_kind).toBe('config_inspector');
     if (inspector?.widget_kind !== 'config_inspector') return;
 
-    // Ground truth on the shared inspector: fixing ONLY the two hardcoded credentials in Step 2
-    // clears both MCP_JSON_HARDCODED_SECRET diagnostics, while Step 3 transport errors remain.
+    // Ground truth on the shared inspector (#143 Step-scoped validation): fixing ONLY the two
+    // hardcoded credentials in Step 2 passes Step 2 cleanly while tucking Step 3 transport errors
+    // into otherStepDiagnostics.
     const step2Files: Record<string, string> = {};
     for (const tab of inspector.tabs) {
       step2Files[tab.id] = tab.content
@@ -97,11 +98,14 @@ describe('topic-2-3-lesson-1 content audit regressions (F3, F5, F6)', () => {
         fileKind: tab.file_kind,
         content: tab.content,
       })),
+      validationRules: inspector.validation_rules,
+      beatId: 'beat_2_env_var_expansion',
+      exerciseSteps: inspector.steps,
     });
-    expect(
-      step2Validation.diagnostics.filter((d) => d.code === 'MCP_JSON_HARDCODED_SECRET')
-    ).toHaveLength(0);
-    expect(step2Validation.valid).toBe(false);
+    expect(step2Validation.valid).toBe(true);
+    expect(step2Validation.diagnostics).toHaveLength(0);
+    expect(step2Validation.summary).toMatch(/^Step 2 done\./);
+    expect((step2Validation.otherStepDiagnostics ?? []).length).toBeGreaterThan(0);
 
     const beat2 = bundle.lesson.teaching_beats.find(
       (b) => b.beat_id === 'beat_2_env_var_expansion'
@@ -112,19 +116,16 @@ describe('topic-2-3-lesson-1 content audit regressions (F3, F5, F6)', () => {
     expect(beat2).toBeDefined();
     expect(beat3).toBeDefined();
 
-    // Beat 2 check_goal must NOT claim validateConfig clears cleanly on Step 2;
-    // it must target clearing hardcoded-credential errors in both files and note Step 3 transport errors.
-    expect(beat2!.check_goal).not.toMatch(/and clears validateConfig\.?$/i);
+    // Beat 2 check_goal targets clearing hardcoded-credential errors in both files while Step 3 handles transport.
     expect(beat2!.check_goal).toMatch(/\.mcp\.json/);
     expect(beat2!.check_goal).toMatch(/~\/\.claude\.json/);
     expect(beat2!.check_goal).toMatch(/credential|secret/i);
     expect(beat2!.check_goal).toMatch(/transport/i);
     expect(beat2!.check_goal).toMatch(/Step 3/i);
 
-    // Beat 2 learner.try_it must tell the learner that credential errors clear while transport errors wait for Step 3.
+    // Beat 2 learner.try_it focuses on credentials and does NOT tell the learner to ignore Step 3 findings (#143).
     expect(beat2!.learner?.try_it).toMatch(/credential|secret/i);
-    expect(beat2!.learner?.try_it).toMatch(/transport/i);
-    expect(beat2!.learner?.try_it).toMatch(/Step 3/i);
+    expect(beat2!.learner?.try_it).not.toMatch(/Leave any finding/i);
 
     // Beat 3 check_goal must include BOTH .mcp.json and ~/.claude.json (including personal-scratchpad).
     expect(beat3!.check_goal).toMatch(/\.mcp\.json/);

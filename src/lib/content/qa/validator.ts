@@ -386,6 +386,35 @@ export function runDraftPrQaOnLoadedRelease(
           message: `ConceptCheck "${loadedAsset.asset.asset_id}" declares unknown covers_beat_id "${loadedAsset.asset.covers_beat_id}" for Lesson "${lesson.lesson_id}"`,
         });
       }
+
+      if (loadedAsset.asset.widget_kind === 'scenario_walkthrough') {
+        const referencingBeats = new Set(
+          lesson.teaching_beats
+            .filter((b) => b.asset_ids.includes(loadedAsset.asset.asset_id))
+            .map((b) => b.beat_id)
+        );
+        for (const st of loadedAsset.asset.stages) {
+          if (st.beat_id && !referencingBeats.has(st.beat_id)) {
+            blockers.push({
+              code: 'INVALID_WALKTHROUGH_BEAT_MAPPING',
+              severity: 'blocker',
+              category: 'structural_integrity',
+              targetType: 'lesson_asset',
+              targetId: loadedAsset.asset.asset_id,
+              message: `ScenarioWalkthrough "${loadedAsset.asset.asset_id}" stage "${st.stage_id}" declares beat_id "${st.beat_id}" which does not reference this walkthrough in Lesson "${lesson.lesson_id}"`,
+            });
+          } else if (referencingBeats.size > 1 && !st.beat_id) {
+            blockers.push({
+              code: 'INVALID_WALKTHROUGH_BEAT_MAPPING',
+              severity: 'blocker',
+              category: 'structural_integrity',
+              targetType: 'lesson_asset',
+              targetId: loadedAsset.asset.asset_id,
+              message: `ScenarioWalkthrough "${loadedAsset.asset.asset_id}" spans ${referencingBeats.size} Steps in Lesson "${lesson.lesson_id}" but stage "${st.stage_id}" is missing beat_id`,
+            });
+          }
+        }
+      }
     }
 
     if (!Array.isArray(lesson.quiz_asset_ids) || lesson.quiz_asset_ids.length !== 3) {

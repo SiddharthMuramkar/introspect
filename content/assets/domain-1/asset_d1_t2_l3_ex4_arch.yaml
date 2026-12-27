@@ -82,6 +82,9 @@ tabs:
       - If a filing was amended this year, open the amendment too and return both records.
       - Stop when PJM's 2026 filings are covered.
       - If a call fails, report which call it was and whether trying again might help. Don't guess a missing number.
+steps:
+  - beat_id: beat_1_coordinator_contract
+    step_number: 1
 validation_rules:
   - id: worker_can_find_and_read_filings
     type: value_present

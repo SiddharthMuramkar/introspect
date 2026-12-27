@@ -365,19 +365,27 @@ describe('Widget color rules & diagnostics across all 217 real YAML assets', () 
     expect(loopMachine.trace.at(-1)?.outcome).toBe('tool_error');
     expect(OUTCOME_META.tool_error.label).toBe('Error reported');
 
-    // 2. context_compaction: append_verbose_tool_outputs emits outcome 'over_budget'
+    // 2. context_compaction: first append_verbose_tool_outputs stays healthy (allow), second emits 'over_budget'
     const compactInit = createInitialSimulationMachineState('context_compaction');
-    const compactNext = executeDeclarativeSimulationStep({
+    const compactMid = executeDeclarativeSimulationStep({
       archetype: 'context_compaction',
       currentMachine: compactInit,
       args: { action: 'step', event: 'append_verbose_tool_outputs' },
       submissionId: 'sub_compact_1',
       nowIso: '2026-12-26T00:00:00Z',
     }).machine;
+    expect(compactMid.trace.at(-1)?.outcome).toBe('allow');
+    const compactNext = executeDeclarativeSimulationStep({
+      archetype: 'context_compaction',
+      currentMachine: compactMid,
+      args: { action: 'step', event: 'append_verbose_tool_outputs' },
+      submissionId: 'sub_compact_2',
+      nowIso: '2026-12-26T00:00:01Z',
+    }).machine;
     expect(compactNext.trace.at(-1)?.outcome).toBe('over_budget');
     expect(OUTCOME_META.over_budget.label).toBe('Over budget');
 
-    // 3. validation_retry: inject_semantic_mismatch has kind === 'fault'
+    // 3. validation_retry: inject_misread_charge & inject_waived_fee have kind === 'fault' and emit 'check_error'
     const valInit = createInitialSimulationMachineState('validation_retry');
     const valValidating = executeDeclarativeSimulationStep({
       archetype: 'validation_retry',
@@ -386,20 +394,20 @@ describe('Widget color rules & diagnostics across all 217 real YAML assets', () 
       submissionId: 'sub_val_1',
       nowIso: '2026-12-26T00:00:00Z',
     }).machine;
-    const semanticMismatchEvent = valValidating.availableEvents.find(
-      (e) => e.id === 'inject_semantic_mismatch'
-    );
-    expect(semanticMismatchEvent).toBeDefined();
-    expect(semanticMismatchEvent?.kind).toBe('fault');
-    const valFaulted = executeDeclarativeSimulationStep({
-      archetype: 'validation_retry',
-      currentMachine: valValidating,
-      args: { action: 'inject', event: 'inject_semantic_mismatch' },
-      submissionId: 'sub_val_2',
-      nowIso: '2026-12-26T00:00:01Z',
-    }).machine;
-    expect(valFaulted.trace.at(-1)?.outcome).toBe('violation');
-    expect(valFaulted.trace.at(-1)?.passed).toBe(false);
+    for (const evId of ['inject_misread_charge', 'inject_waived_fee']) {
+      const mismatchEvent = valValidating.availableEvents.find((e) => e.id === evId);
+      expect(mismatchEvent).toBeDefined();
+      expect(mismatchEvent?.kind).toBe('fault');
+      const valFaulted = executeDeclarativeSimulationStep({
+        archetype: 'validation_retry',
+        currentMachine: valValidating,
+        args: { action: 'inject', event: evId },
+        submissionId: `sub_val_${evId}`,
+        nowIso: '2026-12-26T00:00:01Z',
+      }).machine;
+      expect(valFaulted.trace.at(-1)?.outcome).toBe('check_error');
+      expect(valFaulted.trace.at(-1)?.passed).toBe(true);
+    }
   });
 
   it('verifies every config_inspector tool_schema_json asset reports both input_schema and nested property/required errors on initial validation without early return', () => {

@@ -21,6 +21,7 @@ tutor_notes: >
   recommended next step. A transcript can be linked but can't replace a missing part.
 stages:
   - stage_id: stage_2_prereq_state
+    beat_id: beat_2_session_scoped_state
     title: "Decision 1: What the Record Says"
     prompt_markdown: >
       Harborline Appliances has two checks. `ship_replacement` needs a passed
@@ -70,6 +71,7 @@ stages:
         risk_level: low
         next_stage_id: stage_3_escalation_packet
   - stage_id: stage_3_escalation_packet
+    beat_id: beat_4_structured_handoff_packets
     title: "Decision 2: Passing On a $1,250 Claim"
     prompt_markdown: >
       A verified customer wants a replacement for a commercial espresso boiler worth

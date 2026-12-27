@@ -55,23 +55,30 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'quick-check-wrong',
   'quick-check-right',
 
-  // Scenario Walkthrough (4)
+  // Scenario Walkthrough (6)
   'walkthrough',
   'walkthrough-outcome',
+  'walkthrough-others-open',
   'walkthrough-next-step',
   'walkthrough-complete',
+  'walkthrough-row-open',
 
-  // Simulator (4)
+  // Simulator (7)
   'simulator',
   'simulator-running',
   'simulator-pass',
   'simulator-violation',
+  'simulator-safety-stop',
+  'simulator-rules-pass',
+  'simulator-rules-changed',
 
-  // Config inspector (4)
+  // Config inspector (6)
   'config',
   'config-errors',
   'config-pass',
   'config-compare',
+  'config-step-done',
+  'config-check-again',
 
   // Diagram (2)
   'diagram',

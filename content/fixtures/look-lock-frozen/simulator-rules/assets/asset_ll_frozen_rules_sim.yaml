@@ -1,0 +1,42 @@
+asset_id: asset_ll_frozen_rules_sim
+lesson_id: topic-1-3-lesson-1
+widget_kind: simulation_lab
+title: Harborline Kayaks Support Rules
+archetype: hook_lifecycle
+task_statement_ids:
+  - "1.4"
+  - "1.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/hooks
+    scope_constraint: standard
+tutor_notes: Isolated frozen fixture for capturing simulator-rules-pass and simulator-rules-changed screenshots.
+scenario_summary: Harborline Kayaks customer Nora Patel (cust_5204) requests a $680 refund on kayak order ord_3187, above the shop's $500 self-serve limit. Configure the rules and run a check.
+initial_state:
+  customerName: "Nora Patel (cust_5204)"
+  customerId: cust_5204
+  orderId: ord_3187
+  refundAmountUsd: 680
+  policyLimitUsd: 500
+  config:
+    requireIdentityGate: false
+    refundThresholdUsd: 1000
+    preToolUseAction: prompt_only
+    postToolUseNormalize: false
+    handoffFields:
+      customerId: true
+      rootCause: false
+      refundAmount: true
+      recommendedAction: false
+    learnerNotes: ""
+expected_passing_config:
+  requireIdentityGate: true
+  refundThresholdUsd: 500
+  preToolUseAction: deny_and_escalate
+  postToolUseNormalize: true
+  handoffFields:
+    customerId: true
+    rootCause: true
+    refundAmount: true
+    recommendedAction: true
+  learnerNotes: ""

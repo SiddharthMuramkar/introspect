@@ -16,9 +16,8 @@ source_refs:
 tutor_notes: >
   In Step 3, have the learner find the lines that break the step's guidance (the @import whose
   path doesn't lead to the guide, and the clashing test instructions) and repair them, WITHOUT
-  naming the faults first. The vague line and the unsafe bypass line stay flagged until Step 4. In
-  Step 4, guide them through the remaining lines while keeping a concrete test command and clear
-  headings, without giving exact lines to paste, until all errors and warnings clear.
+  naming the faults first. In Step 4, have them run Check my work and fix the remaining lines
+  while keeping a concrete test command and clear headings, without dictating exact text.
 tabs:
   - id: root_claude_md
     label: ".claude/CLAUDE.md"
@@ -51,6 +50,21 @@ tabs:
       ## Escalation & Policy Boundaries
       - Ask for maintainer review before altering public event schemas in `packages/contracts/`.
       - Enforce shell and file write restrictions in `.claude/settings.json` rather than prose alone.
+steps:
+  - beat_id: beat_3_at_import_modularity
+    step_number: 3
+    format_checks:
+      - code: CLAUDE_MD_INVALID_IMPORT_PATH
+      - code: CLAUDE_MD_REMOTE_IMPORT_UNSUPPORTED
+      - code: CLAUDE_MD_EXTERNAL_IMPORT_PATH
+      - code: CLAUDE_MD_CONTRADICTORY_RULES
+  - beat_id: beat_4_actionable_vs_advisory
+    step_number: 4
+    format_checks:
+      - code: CLAUDE_MD_VAGUE_RULE
+      - code: CLAUDE_MD_UNBOUNDED_OR_UNSAFE_RULE
+      - code: CLAUDE_MD_NO_STRUCTURE
+      - code: CLAUDE_MD_TOKEN_BLOAT
 validation_rules:
   - id: claude_md_test_command_kept
     type: value_present
@@ -70,7 +84,7 @@ validation_rules:
     beat_ids:
       - beat_3_at_import_modularity
       - beat_4_actionable_vs_advisory
-    pattern: '(?:^|\s)@(?:https?://|(?:\./)?docs/)'
+    pattern: '(?:^|[ \t])@(?:https?://|(?:\./)?docs/)'
     message: "An import doesn't lead to a guide in this repository, so it loads nothing."
   - id: claude_md_contradiction_gone
     type: value_absent

@@ -12,9 +12,9 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   In Step 1, have the learner work out which single pattern in sql-migrations.md matches
-  README.md and delete it; do not name the pattern. Everything else stays flagged until Step 3.
-  In Step 3, guide them to repair the glob patterns in each file until both tabs
-  pass with 0 errors and 0 warnings, without giving away the exact text to type.
+  README.md and delete it; do not name the pattern. In Step 3, guide them to repair the glob
+  patterns in each file until both tabs pass with 0 errors and 0 warnings, without giving away
+  the exact text to type.
 tabs:
   - id: api_handlers_rule
     label: ".claude/rules/api-handlers.md"
@@ -68,6 +68,16 @@ tabs:
       - Write additive migrations using `CREATE INDEX CONCURRENTLY` for high-traffic tables.
       - Keep schema drops in a follow-up release after all application queries stop reading the column.
       - Include a rollback note in the migration header comment explaining safe forward recovery.
+steps:
+  - beat_id: beat_1_conditional_context
+    step_number: 1
+    format_checks:
+      - code: RULES_MD_OVERLY_BROAD_GLOB
+  - beat_id: beat_3_glob_precision
+    step_number: 3
+    format_checks:
+      - code: RULES_MD_MALFORMED_GLOB
+      - code: RULES_MD_USE_PATHS_KEY
 validation_rules:
   - id: sql_migrations_no_match_everything
     type: value_absent
@@ -75,7 +85,7 @@ validation_rules:
     beat_ids:
       - beat_1_conditional_context
       - beat_3_glob_precision
-    pattern: '^\s*(?:paths:\s*\[?|-)[^\n#]*(?:^|[\s"'',\[])/?\*\*(?:/\*{1,2}(?:\.\*)?)?/?(?=["'',\]\s]|$)'
+    pattern: '^[ \t]*(?:paths:[ \t]*\[?|-)[^\n#]*(?:^|[ \t"'',\[])/?\*\*(?:/\*{1,2}(?:\.\*)?)?/?(?=["'',\] \t]|$)'
     message: "Remove the pattern that makes the SQL migration rule load for every file in the repository."
   - id: api_handlers_glob_scope
     type: glob_matches

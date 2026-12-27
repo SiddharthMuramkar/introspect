@@ -77,6 +77,14 @@ export interface ConfigFileTabMeta {
   referenceContent?: string;
 }
 
+export interface ConfigExerciseStep {
+  beat_id: string;
+  step_number: number;
+  audit_only?: boolean;
+  file_ids?: string[];
+  format_checks?: Array<{ code: string; file_id?: string }>;
+}
+
 export type ConfigValidationRule =
   | {
       id: string;
@@ -122,6 +130,7 @@ export type ConfigValidationRule =
       file_id?: string;
       beat_ids?: string[];
       event: string;
+      fallback_events?: string[];
       matcher_must_match?: string[];
       matcher_must_reject?: string[];
       require_command?: boolean;
@@ -145,9 +154,18 @@ export interface ValidateConfigFilesParams {
   tabs?: ConfigFileTabMeta[];
   referenceFiles?: Record<string, string>;
   validationRules?: readonly ConfigValidationRule[];
+  exerciseSteps?: readonly ConfigExerciseStep[];
   beatId?: string | null;
   submissionId?: string;
   nowIso?: string;
+}
+
+export function formatStepNumbersList(stepNumbers: readonly number[]): string {
+  const unique = [...new Set(stepNumbers)].sort((a, b) => a - b);
+  if (unique.length === 0) return '';
+  if (unique.length === 1) return `Step ${unique[0]}`;
+  if (unique.length === 2) return `Steps ${unique[0]} and ${unique[1]}`;
+  return `Steps ${unique.slice(0, -1).join(', ')} and ${unique[unique.length - 1]}`;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -1363,7 +1381,7 @@ function validateHooksMap(params: {
     const eventLine = findJsonKeyLine(lines, eventName, parentLine);
     const isPreToolLikeEvent =
       eventName === 'PreToolUse' ||
-      (!VALID_HOOK_LIFECYCLE_EVENTS.has(eventName) && /(?:pre|before).*tool/i.test(eventName));
+      (!VALID_HOOK_LIFECYCLE_EVENTS.has(eventName) && /(?:pre|before)/i.test(eventName));
     if (!VALID_HOOK_LIFECYCLE_EVENTS.has(eventName)) {
       diagnostics.push({
         fileId: file.fileId,
@@ -1527,11 +1545,13 @@ function validateHooksMap(params: {
         if (handlerType === 'command') {
           const cmd = rawHandler.command;
           if (typeof cmd !== 'string' || cmd.trim().length === 0) {
+            const cmdLine =
+              'command' in rawHandler ? findJsonKeyLine(lines, 'command', typeLine) : typeLine;
             diagnostics.push({
               fileId: file.fileId,
               path: file.path,
               format,
-              line: typeLine,
+              line: cmdLine,
               severity: 'error',
               code: 'HOOKS_MISSING_COMMAND_OR_TYPE',
               message: `Command hook under "${eventName}" is missing a non-empty "command" string.`,
@@ -1560,11 +1580,12 @@ function validateHooksMap(params: {
         } else if (handlerType === 'http') {
           const url = rawHandler.url;
           if (typeof url !== 'string' || url.trim().length === 0) {
+            const urlLine = 'url' in rawHandler ? findJsonKeyLine(lines, 'url', typeLine) : typeLine;
             diagnostics.push({
               fileId: file.fileId,
               path: file.path,
               format,
-              line: typeLine,
+              line: urlLine,
               severity: 'error',
               code: 'HOOKS_MISSING_COMMAND_OR_TYPE',
               message: `HTTP hook under "${eventName}" is missing a non-empty "url" string.`,
@@ -1591,11 +1612,17 @@ function validateHooksMap(params: {
             typeof tool !== 'string' ||
             tool.trim().length === 0
           ) {
+            const missingKeyLine =
+              (typeof server !== 'string' || server.trim().length === 0) && 'server' in rawHandler
+                ? findJsonKeyLine(lines, 'server', typeLine)
+                : (typeof tool !== 'string' || tool.trim().length === 0) && 'tool' in rawHandler
+                  ? findJsonKeyLine(lines, 'tool', typeLine)
+                  : typeLine;
             diagnostics.push({
               fileId: file.fileId,
               path: file.path,
               format,
-              line: typeLine,
+              line: missingKeyLine,
               severity: 'error',
               code: 'HOOKS_MISSING_COMMAND_OR_TYPE',
               message: `MCP tool hook under "${eventName}" requires both non-empty "server" and "tool" strings.`,
@@ -1604,11 +1631,13 @@ function validateHooksMap(params: {
           }
         } else if (handlerType === 'prompt' || handlerType === 'agent') {
           if (typeof rawHandler.prompt !== 'string' || rawHandler.prompt.trim().length === 0) {
+            const promptLine =
+              'prompt' in rawHandler ? findJsonKeyLine(lines, 'prompt', typeLine) : typeLine;
             diagnostics.push({
               fileId: file.fileId,
               path: file.path,
               format,
-              line: typeLine,
+              line: promptLine,
               severity: 'error',
               code: 'HOOKS_MISSING_COMMAND_OR_TYPE',
               message: `${handlerType === 'agent' ? 'Agent' : 'Prompt'} hook under "${eventName}" is missing a non-empty "prompt" string.`,
@@ -3228,6 +3257,290 @@ function matchesValuePresentPredicates(
   return true;
 }
 
+interface JsonSpanNode {
+  line: number;
+  endLine: number;
+  kind: 'object' | 'array' | 'primitive';
+  properties?: Map<string, { keyLine: number; value: JsonSpanNode }>;
+  items?: JsonSpanNode[];
+}
+
+/**
+ * Deterministic JSON AST line-span builder for valid JSON text so nested keys, duplicate key
+ * names (`type`, `description`, `command`), and array elements always map to their exact lines.
+ */
+function parseJsonLineTree(content: string): JsonSpanNode | null {
+  let pos = 0;
+  const len = content.length;
+  let line = 1;
+
+  const advance = () => {
+    if (content.charCodeAt(pos) === 10) line += 1;
+    pos += 1;
+  };
+
+  const skipWs = () => {
+    while (pos < len) {
+      const c = content.charCodeAt(pos);
+      if (c === 32 || c === 9 || c === 10 || c === 13) advance();
+      else break;
+    }
+  };
+
+  const parseString = (): { value: string; startLine: number } => {
+    const startLine = line;
+    const startOffset = pos;
+    if (content[pos] !== '"') throw new Error('expected string');
+    advance();
+    while (pos < len) {
+      const ch = content[pos];
+      if (ch === '"') {
+        advance();
+        return { value: JSON.parse(content.slice(startOffset, pos)) as string, startLine };
+      }
+      if (ch === '\\') {
+        advance();
+        if (pos >= len) throw new Error('unterminated escape');
+        advance();
+        continue;
+      }
+      advance();
+    }
+    throw new Error('unterminated string');
+  };
+
+  const MAX_DEPTH = 256;
+
+  const parseValue = (depth = 0): JsonSpanNode => {
+    if (depth > MAX_DEPTH) throw new Error('max depth');
+    skipWs();
+    if (pos >= len) throw new Error('eof');
+    const startLine = line;
+    const ch = content[pos];
+
+    if (ch === '{') {
+      advance();
+      const properties = new Map<string, { keyLine: number; value: JsonSpanNode }>();
+      skipWs();
+      if (content[pos] === '}') {
+        const endLine = line;
+        advance();
+        return { line: startLine, endLine, kind: 'object', properties };
+      }
+      while (pos < len) {
+        skipWs();
+        const key = parseString();
+        skipWs();
+        if (content[pos] !== ':') throw new Error('expected colon');
+        advance();
+        const val = parseValue(depth + 1);
+        properties.set(key.value, { keyLine: key.startLine, value: val });
+        skipWs();
+        if (content[pos] === ',') {
+          advance();
+          continue;
+        }
+        if (content[pos] === '}') {
+          const endLine = line;
+          advance();
+          return { line: startLine, endLine, kind: 'object', properties };
+        }
+        throw new Error('expected comma or }');
+      }
+      throw new Error('unterminated object');
+    }
+
+    if (ch === '[') {
+      advance();
+      const items: JsonSpanNode[] = [];
+      skipWs();
+      if (content[pos] === ']') {
+        const endLine = line;
+        advance();
+        return { line: startLine, endLine, kind: 'array', items };
+      }
+      while (pos < len) {
+        items.push(parseValue(depth + 1));
+        skipWs();
+        if (content[pos] === ',') {
+          advance();
+          continue;
+        }
+        if (content[pos] === ']') {
+          const endLine = line;
+          advance();
+          return { line: startLine, endLine, kind: 'array', items };
+        }
+        throw new Error('expected comma or ]');
+      }
+      throw new Error('unterminated array');
+    }
+
+    if (ch === '"') {
+      parseString();
+      return { line: startLine, endLine: line, kind: 'primitive' };
+    }
+
+    if (ch === 't' && content.startsWith('true', pos)) {
+      pos += 4;
+      return { line: startLine, endLine: line, kind: 'primitive' };
+    }
+    if (ch === 'f' && content.startsWith('false', pos)) {
+      pos += 5;
+      return { line: startLine, endLine: line, kind: 'primitive' };
+    }
+    if (ch === 'n' && content.startsWith('null', pos)) {
+      pos += 4;
+      return { line: startLine, endLine: line, kind: 'primitive' };
+    }
+
+    const numMatch = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(content.slice(pos));
+    if (!numMatch) throw new Error('unexpected token');
+    pos += numMatch[0].length;
+    return { line: startLine, endLine: line, kind: 'primitive' };
+  };
+
+  try {
+    return parseValue(0);
+  } catch {
+    return null;
+  }
+}
+
+interface JsonPathLocation {
+  found: boolean;
+  depth: number;
+  line: number;
+  node?: JsonSpanNode;
+}
+
+function locateJsonPathInTree(tree: JsonSpanNode | null, dotPath: string): JsonPathLocation {
+  if (!tree) return { found: false, depth: 0, line: 1 };
+  const segments = dotPath.split('.').filter(Boolean);
+  let curr: JsonSpanNode = tree;
+  let deepestLine = tree.line;
+  let depth = 0;
+
+  for (const seg of segments) {
+    if (curr.kind === 'object' && curr.properties?.has(seg)) {
+      const entry = curr.properties.get(seg)!;
+      deepestLine = entry.keyLine;
+      curr = entry.value;
+      depth += 1;
+    } else if (curr.kind === 'array' && curr.items) {
+      const idx = Number(seg);
+      if (Number.isInteger(idx) && idx >= 0 && idx < curr.items.length) {
+        curr = curr.items[idx];
+        deepestLine = curr.line;
+        depth += 1;
+      } else {
+        return { found: false, depth, line: deepestLine, node: curr };
+      }
+    } else {
+      return { found: false, depth, line: deepestLine, node: curr };
+    }
+  }
+  return { found: true, depth, line: deepestLine, node: curr };
+}
+
+function locatePathWithToolSchemaFallback(
+  tree: JsonSpanNode | null,
+  dotPath: string,
+  format: ConfigFileFormat
+): JsonPathLocation {
+  const direct = locateJsonPathInTree(tree, dotPath);
+  if (direct.found || format !== 'tool_schema_json' || !tree || tree.kind !== 'object') {
+    return direct;
+  }
+  if (dotPath.startsWith('input_schema.') && !tree.properties?.has('input_schema')) {
+    const altRoot = tree.properties?.has('parameters')
+      ? 'parameters'
+      : tree.properties?.has('inputSchema')
+        ? 'inputSchema'
+        : null;
+    if (altRoot) {
+      // `input_schema.type` failing when `parameters`/`inputSchema` is used marks that wrong key line.
+      if (dotPath === 'input_schema.type') {
+        const altEntry = tree.properties!.get(altRoot)!;
+        return { found: false, depth: 1, line: altEntry.keyLine, node: altEntry.value };
+      }
+      const altPath = `${altRoot}.${dotPath.slice('input_schema.'.length)}`;
+      const altLoc = locateJsonPathInTree(tree, altPath);
+      if (altLoc.depth > direct.depth) {
+        return altLoc;
+      }
+    }
+  }
+  return direct;
+}
+
+function findHardcodedSecretLinesInJson(
+  node: unknown,
+  span: JsonSpanNode | null,
+  parentKey = '',
+  keyLine?: number
+): number[] {
+  const found = new Set<number>();
+  const walk = (val: unknown, s: JsonSpanNode | null, pKey: string, kLine?: number) => {
+    if (typeof val === 'string') {
+      const isSecret =
+        (pKey && looksLikeHardcodedSecret(pKey, val)) || looksLikeHardcodedArgSecret(val);
+      if (isSecret) {
+        found.add(kLine ?? s?.line ?? 1);
+      }
+      return;
+    }
+    if (Array.isArray(val)) {
+      for (let i = 0; i < val.length; i++) {
+        walk(val[i], s?.items?.[i] ?? null, pKey, s?.items?.[i]?.line ?? kLine);
+      }
+      return;
+    }
+    if (isPlainObject(val)) {
+      for (const [k, v] of Object.entries(val)) {
+        const propSpan = s?.properties?.get(k);
+        walk(v, propSpan?.value ?? null, k, propSpan?.keyLine);
+      }
+    }
+  };
+  walk(node, span, parentKey, keyLine);
+  return [...found].sort((a, b) => a - b);
+}
+
+interface RulesFrontmatterGlobEntry {
+  glob: string;
+  line: number;
+}
+
+function extractRulesFrontmatterGlobEntries(content: string): {
+  pathsLine: number;
+  entries: RulesFrontmatterGlobEntry[];
+} {
+  const lines = content.split(/\r?\n/);
+  if (lines.length === 0 || lines[0].trim() !== '---') {
+    return { pathsLine: 1, entries: [] };
+  }
+  let closingIndex = -1;
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i].trim() === '---') {
+      closingIndex = i;
+      break;
+    }
+  }
+  if (closingIndex === -1) {
+    return { pathsLine: 1, entries: [] };
+  }
+  const frontmatterSlice = lines.slice(0, closingIndex + 1);
+  const pathsKeyIdx = frontmatterSlice.findIndex((l) => /^\s*paths\s*:/.test(l));
+  const pathsLine = pathsKeyIdx >= 0 ? pathsKeyIdx + 1 : 1;
+  const globs = extractRulesFrontmatterPaths(content);
+  const entries = globs.map((glob) => ({
+    glob,
+    line: findLiteralLine(frontmatterSlice, glob, pathsLine),
+  }));
+  return { pathsLine, entries };
+}
+
 export function selectValidationRulesForBeat(
   rules: readonly ConfigValidationRule[],
   beatId?: string | null
@@ -3249,26 +3562,192 @@ export function selectValidationRulesForBeat(
   );
 }
 
-function evaluateSingleValidationRule(
+interface EvaluatedRuleDiagnostic {
+  diag: ConfigDiagnostic;
+  rule: ConfigValidationRule;
+  suppressBuiltinCodes?: string[];
+  suppressScope?: 'line' | 'file' | 'range';
+  suppressLineRange?: [number, number];
+  isSpecificSecretRule?: boolean;
+  isHardcodedSecretSweep?: boolean;
+  isSafetyViolation?: boolean;
+  failedPathPrefix?: string;
+}
+
+const SYNTAX_DIAGNOSTIC_CODES = new Set<string>([
+  'MCP_JSON_SYNTAX_ERROR',
+  'MCP_JSON_ROOT_NOT_OBJECT',
+  'HOOKS_JSON_SYNTAX_ERROR',
+  'HOOKS_JSON_ROOT_NOT_OBJECT',
+  'SETTINGS_JSON_SYNTAX_ERROR',
+  'SETTINGS_JSON_ROOT_NOT_OBJECT',
+  'TOOL_SCHEMA_SYNTAX_ERROR',
+  'TOOL_SCHEMA_ROOT_NOT_OBJECT',
+  'RULES_MD_UNCLOSED_FRONTMATTER',
+  'RULES_MD_INVALID_FRONTMATTER_YAML',
+  'RULES_MD_INVALID_PATHS_TYPE',
+  'CLAUDE_MD_EMPTY',
+  'RULES_MD_EMPTY',
+  'REVIEW_MD_EMPTY',
+]);
+
+const SAFETY_DIAGNOSTIC_CODES = new Set<string>([
+  'CLAUDE_MD_UNBOUNDED_OR_UNSAFE_RULE',
+  'MCP_JSON_HARDCODED_SECRET',
+  'SETTINGS_HARDCODED_SECRET',
+  'SETTINGS_UNGUARDED_BYPASS_MODE',
+  'SETTINGS_DANGEROUS_WILDCARD_ALLOW',
+]);
+
+function inferValuePresentSuppression(
+  pathsToCheck: readonly string[],
+  rule: Extract<ConfigValidationRule, { type: 'value_present' }>,
+  tree: JsonSpanNode | null,
+  offendingArrayItem: boolean
+): Pick<
+  EvaluatedRuleDiagnostic,
+  | 'suppressBuiltinCodes'
+  | 'suppressScope'
+  | 'suppressLineRange'
+  | 'isSpecificSecretRule'
+  | 'isSafetyViolation'
+> {
+  const firstPath = rule.path ?? pathsToCheck[0] ?? '';
+
+  if (firstPath === 'input_schema.type') {
+    return {
+      suppressBuiltinCodes: [
+        'TOOL_SCHEMA_USE_INPUT_SCHEMA',
+        'TOOL_SCHEMA_MISSING_INPUT_SCHEMA',
+        'TOOL_SCHEMA_INVALID_INPUT_SCHEMA_TYPE',
+      ],
+      suppressScope: 'file',
+    };
+  }
+  if (pathsToCheck.some((p) => /\.items\.(?:type|enum|anyOf|oneOf)$/.test(p))) {
+    return {
+      suppressBuiltinCodes: ['TOOL_SCHEMA_ARRAY_MISSING_ITEMS'],
+      suppressScope: 'line',
+    };
+  }
+  if (firstPath === 'description') {
+    return {
+      suppressBuiltinCodes: ['TOOL_SCHEMA_SPARSE_DESCRIPTION', 'TOOL_SCHEMA_MISSING_DESCRIPTION'],
+      suppressScope: 'line',
+    };
+  }
+  if (/\.properties\.[^.]+\.description$/.test(firstPath)) {
+    return {
+      suppressBuiltinCodes: ['TOOL_SCHEMA_MISSING_PROP_DESCRIPTION'],
+      suppressScope: 'line',
+    };
+  }
+  if (firstPath === 'permissions.allow' && rule.all_items_not_pattern) {
+    return {
+      suppressBuiltinCodes: ['SETTINGS_DANGEROUS_WILDCARD_ALLOW'],
+      suppressScope: 'line',
+      isSafetyViolation: offendingArrayItem,
+    };
+  }
+  const mcpMatch = /^mcpServers\.([^.]+)\.(.+)$/.exec(firstPath);
+  if (mcpMatch) {
+    const [, serverName, tail] = mcpMatch;
+    const serverSpan = tree?.properties?.get('mcpServers')?.value.properties?.get(serverName);
+    const serverRange: [number, number] | undefined = serverSpan
+      ? [serverSpan.keyLine, serverSpan.value.endLine]
+      : undefined;
+    if (tail === 'type') {
+      return {
+        suppressBuiltinCodes: [
+          'MCP_JSON_MISSING_TYPE_FOR_URL',
+          'MCP_JSON_TRANSPORT_TYPE_MISMATCH',
+          'MCP_JSON_UNKNOWN_TYPE',
+        ],
+        suppressScope: serverRange ? 'range' : 'line',
+        suppressLineRange: serverRange,
+      };
+    }
+    if (tail === 'url') {
+      return {
+        suppressBuiltinCodes: ['MCP_JSON_INVALID_URL'],
+        suppressScope: serverRange ? 'range' : 'line',
+        suppressLineRange: serverRange,
+      };
+    }
+    if (
+      pathsToCheck.some((p) => p.endsWith('.command')) &&
+      pathsToCheck.some((p) => p.endsWith('.url'))
+    ) {
+      return {
+        suppressBuiltinCodes: ['MCP_JSON_MISSING_TRANSPORT'],
+        suppressScope: serverRange ? 'range' : 'line',
+        suppressLineRange: serverRange,
+      };
+    }
+    if (
+      (tail.startsWith('env.') || tail.startsWith('headers.')) &&
+      typeof rule.pattern === 'string' &&
+      rule.pattern.includes('\\$\\{')
+    ) {
+      return {
+        suppressBuiltinCodes: ['MCP_JSON_HARDCODED_SECRET', 'SETTINGS_HARDCODED_SECRET'],
+        suppressScope: 'line',
+        isSpecificSecretRule: true,
+        isSafetyViolation: true,
+      };
+    }
+  }
+  return {};
+}
+
+function evaluateValidationRule(
   rule: ConfigValidationRule,
-  filesById: Map<string, { file: ConfigFileInput; format: ConfigFileFormat }>,
-  defaultFile: { file: ConfigFileInput; format: ConfigFileFormat } | undefined
-): ConfigDiagnostic | null {
+  filesById: Map<
+    string,
+    {
+      file: ConfigFileInput;
+      format: ConfigFileFormat;
+      jsonParsed?: ReturnType<typeof parseJsonWithLineInfo>;
+      jsonTree?: JsonSpanNode | null;
+    }
+  >,
+  defaultFile:
+    | {
+        file: ConfigFileInput;
+        format: ConfigFileFormat;
+        jsonParsed?: ReturnType<typeof parseJsonWithLineInfo>;
+        jsonTree?: JsonSpanNode | null;
+      }
+    | undefined
+): EvaluatedRuleDiagnostic[] {
   const entry = rule.file_id ? filesById.get(rule.file_id) : defaultFile;
   if (!entry) {
-    return {
-      fileId: rule.file_id ?? defaultFile?.file.fileId ?? 'config',
-      path: rule.file_id ?? defaultFile?.file.path ?? 'config',
-      format: defaultFile?.format ?? 'settings_json',
-      line: 1,
-      severity: 'error',
-      code: `CONFIG_RULE_${rule.type.toUpperCase()}`,
-      message: rule.message,
-    };
+    return [
+      {
+        rule,
+        diag: {
+          fileId: rule.file_id ?? defaultFile?.file.fileId ?? 'config',
+          path: rule.file_id ?? defaultFile?.file.path ?? 'config',
+          format: defaultFile?.format ?? 'settings_json',
+          line: 1,
+          severity: 'error',
+          code: `CONFIG_RULE_${rule.type.toUpperCase()}`,
+          message: rule.message,
+        },
+      },
+    ];
   }
 
   const { file, format } = entry;
   const lines = file.content.split(/\r?\n/);
+
+  const getJson = () => {
+    if (entry.jsonParsed === undefined) {
+      entry.jsonParsed = parseJsonWithLineInfo(file.content);
+      entry.jsonTree = entry.jsonParsed.ok ? parseJsonLineTree(file.content) : null;
+    }
+    return { parsed: entry.jsonParsed, tree: entry.jsonTree ?? null };
+  };
 
   const makeFailure = (line = 1): ConfigDiagnostic => ({
     fileId: file.fileId,
@@ -3282,10 +3761,21 @@ function evaluateSingleValidationRule(
 
   switch (rule.type) {
     case 'value_present': {
-      if (file.content.trim().length === 0) return makeFailure(1);
+      if (file.content.trim().length === 0) {
+        if (
+          format === 'mcp_json' ||
+          format === 'claude_json' ||
+          format === 'settings_json' ||
+          format === 'hooks_json' ||
+          format === 'tool_schema_json'
+        ) {
+          return [];
+        }
+        return [{ rule, diag: makeFailure(1) }];
+      }
       if (rule.path || (rule.any_of_paths && rule.any_of_paths.length > 0)) {
-        const parsed = parseJsonWithLineInfo(file.content);
-        if (!parsed.ok) return makeFailure(parsed.line);
+        const { parsed, tree } = getJson();
+        if (!parsed.ok) return [];
         const pathsToCheck =
           rule.any_of_paths && rule.any_of_paths.length > 0
             ? rule.any_of_paths
@@ -3296,119 +3786,308 @@ function evaluateSingleValidationRule(
           const resolved = resolveJsonPath(parsed.value, p);
           return resolved.found && matchesValuePresentPredicates(resolved.value, rule);
         });
-        if (!passed) {
-          const lastSegment = (rule.path ?? pathsToCheck[0] ?? '').split('.').pop() ?? '';
-          const line = lastSegment ? findJsonKeyLine(lines, lastSegment, 1) : 1;
-          return makeFailure(line);
+        if (passed) return [];
+
+        let failLine = 1;
+        let offendingArrayItem = false;
+
+        // If `all_items_not_pattern` failed on an existing array, mark the exact offending item.
+        if (rule.all_items_not_pattern !== undefined) {
+          const forbiddenRe = new RegExp(rule.all_items_not_pattern, 'i');
+          for (const p of pathsToCheck) {
+            const resolved = resolveJsonPath(parsed.value, p);
+            if (resolved.found && Array.isArray(resolved.value) && resolved.value.length > 0) {
+              const loc = locatePathWithToolSchemaFallback(tree, p, format);
+              const badIdx = resolved.value.findIndex(
+                (item) => typeof item !== 'string' || item.trim().length === 0 || forbiddenRe.test(item.trim())
+              );
+              if (badIdx >= 0) {
+                failLine = loc.node?.items?.[badIdx]?.line ?? loc.line;
+                offendingArrayItem = true;
+                break;
+              }
+            }
+          }
         }
-        return null;
+
+        if (!offendingArrayItem) {
+          let bestLoc: JsonPathLocation | null = null;
+          let bestHasImmediateParent = false;
+          for (const p of pathsToCheck) {
+            const segCount = p.split('.').filter(Boolean).length;
+            const loc = locatePathWithToolSchemaFallback(tree, p, format);
+            const hasImmediateParent =
+              !loc.found && loc.depth === segCount - 1 && loc.node?.kind === 'object';
+            if (
+              !bestLoc ||
+              (loc.found && !bestLoc.found) ||
+              (!bestLoc.found && hasImmediateParent && !bestHasImmediateParent)
+            ) {
+              bestLoc = loc;
+              bestHasImmediateParent = hasImmediateParent;
+            }
+          }
+          failLine = bestLoc?.line ?? 1;
+        }
+
+        const suppression = inferValuePresentSuppression(
+          pathsToCheck,
+          rule,
+          tree,
+          offendingArrayItem
+        );
+        const primaryPath = rule.path ?? pathsToCheck[0];
+        return [
+          {
+            rule,
+            diag: makeFailure(failLine),
+            ...suppression,
+            ...(primaryPath ? { failedPathPrefix: primaryPath } : {}),
+          },
+        ];
       }
       if (!matchesValuePresentPredicates(file.content, rule)) {
-        return makeFailure(1);
+        return [{ rule, diag: makeFailure(1) }];
       }
-      return null;
+      return [];
     }
 
     case 'value_absent': {
-      if (file.content.trim().length === 0) return null;
+      if (file.content.trim().length === 0) return [];
       if (rule.no_hardcoded_secrets) {
-        const parsed = parseJsonWithLineInfo(file.content);
-        if (!parsed.ok) return null;
-        const target = rule.path ? resolveJsonPath(parsed.value, rule.path) : { found: true, value: parsed.value };
-        if (target.found && hasAnyHardcodedSecretInJson(target.value)) {
-          return makeFailure(1);
-        }
-        return null;
+        const { parsed, tree } = getJson();
+        if (!parsed.ok) return [];
+        const target = rule.path
+          ? resolveJsonPath(parsed.value, rule.path)
+          : { found: true, value: parsed.value };
+        if (!target.found) return [];
+        const targetSpan = rule.path ? locateJsonPathInTree(tree, rule.path).node ?? null : tree;
+        const secretLines = findHardcodedSecretLinesInJson(target.value, targetSpan);
+        return secretLines.map((line) => ({
+          rule,
+          diag: makeFailure(line),
+          suppressBuiltinCodes: ['MCP_JSON_HARDCODED_SECRET', 'SETTINGS_HARDCODED_SECRET'],
+          suppressScope: 'line',
+          isHardcodedSecretSweep: true,
+          isSafetyViolation: true,
+        }));
       }
       if (rule.path) {
-        const parsed = parseJsonWithLineInfo(file.content);
-        if (!parsed.ok) return null;
+        const { parsed, tree } = getJson();
+        if (!parsed.ok) return [];
         const resolved = resolveJsonPath(parsed.value, rule.path);
-        if (!resolved.found) return null;
-        const lastSegment = rule.path.split('.').pop() ?? '';
-        const line = lastSegment ? findJsonKeyLine(lines, lastSegment, 1) : 1;
+        if (!resolved.found) return [];
+        const loc = locatePathWithToolSchemaFallback(tree, rule.path, format);
         if (rule.equals === undefined && rule.pattern === undefined) {
-          return makeFailure(line);
+          return [{ rule, diag: makeFailure(loc.line) }];
         }
         if (rule.equals !== undefined && deepEqualJson(resolved.value, rule.equals)) {
-          return makeFailure(line);
+          const isBypass =
+            rule.path === 'permissions.defaultMode' && rule.equals === 'bypassPermissions';
+          return [
+            {
+              rule,
+              diag: makeFailure(loc.line),
+              ...(isBypass
+                ? {
+                    suppressBuiltinCodes: ['SETTINGS_UNGUARDED_BYPASS_MODE'],
+                    suppressScope: 'line' as const,
+                    isSafetyViolation: true,
+                  }
+                : {}),
+            },
+          ];
         }
         if (rule.pattern !== undefined) {
           const re = new RegExp(rule.pattern, 'i');
           if (typeof resolved.value === 'string' && re.test(resolved.value)) {
-            return makeFailure(line);
+            return [{ rule, diag: makeFailure(loc.line) }];
           }
-          if (
-            Array.isArray(resolved.value) &&
-            resolved.value.some((v) => typeof v === 'string' && re.test(v.trim()))
-          ) {
-            return makeFailure(line);
+          if (Array.isArray(resolved.value)) {
+            const badIdx = resolved.value.findIndex(
+              (v) => typeof v === 'string' && re.test(v.trim())
+            );
+            if (badIdx >= 0) {
+              const itemLine = loc.node?.items?.[badIdx]?.line ?? loc.line;
+              const isWildcardAllow = rule.path === 'permissions.allow';
+              return [
+                {
+                  rule,
+                  diag: makeFailure(itemLine),
+                  ...(isWildcardAllow
+                    ? {
+                        suppressBuiltinCodes: ['SETTINGS_DANGEROUS_WILDCARD_ALLOW'],
+                        suppressScope: 'line' as const,
+                        isSafetyViolation: true,
+                      }
+                    : {}),
+                },
+              ];
+            }
           }
         }
-        return null;
+        return [];
       }
       if (rule.pattern !== undefined) {
-        const re = new RegExp(rule.pattern, 'im');
-        const match = re.exec(file.content);
-        if (match) {
-          const { line } = offsetToLineColumn(file.content, match.index);
-          return makeFailure(line);
+        const re = new RegExp(rule.pattern, 'gim');
+        const seenLines = new Set<number>();
+        const out: EvaluatedRuleDiagnostic[] = [];
+        for (const match of file.content.matchAll(re)) {
+          if (match.index === undefined) continue;
+          // Advance past leading whitespace so `(?:^|\s)@docs/...` never marks a blank preceding line.
+          const leadingWs = match[0].length - match[0].trimStart().length;
+          const { line } = offsetToLineColumn(file.content, match.index + leadingWs);
+          if (seenLines.has(line)) continue;
+          seenLines.add(line);
+
+          const matchedLineText = lines[line - 1] ?? '';
+          const suppressBuiltinCodes: string[] = [];
+          let isSafetyViolation = false;
+          if (format === 'claude_md') {
+            suppressBuiltinCodes.push(
+              'CLAUDE_MD_CONTRADICTORY_RULES',
+              'CLAUDE_MD_UNBOUNDED_OR_UNSAFE_RULE',
+              'CLAUDE_MD_REMOTE_IMPORT_UNSUPPORTED',
+              'CLAUDE_MD_EXTERNAL_IMPORT_PATH',
+              'CLAUDE_MD_INVALID_IMPORT_PATH'
+            );
+            if (
+              /\b(?:bypass permission checks|disable all safety|ignore all errors|always approve everything|skip all tests)\b/i.test(
+                matchedLineText
+              )
+            ) {
+              isSafetyViolation = true;
+            }
+          } else if (format === 'rules_md') {
+            suppressBuiltinCodes.push('RULES_MD_OVERLY_BROAD_GLOB');
+          } else if (format === 'review_md') {
+            suppressBuiltinCodes.push('REVIEW_MD_NOISY_REVIEW_RULE');
+          }
+
+          out.push({
+            rule,
+            diag: makeFailure(line),
+            ...(suppressBuiltinCodes.length > 0
+              ? { suppressBuiltinCodes, suppressScope: 'line' as const }
+              : {}),
+            ...(isSafetyViolation ? { isSafetyViolation: true } : {}),
+          });
         }
+        return out;
       }
-      return null;
+      return [];
     }
 
     case 'glob_matches': {
-      const globs = extractRulesFrontmatterPaths(file.content);
-      if (globs.length === 0) {
-        return makeFailure(1);
-      }
-      for (const sample of rule.must_match) {
-        if (!globs.some((g) => matchConfigGlob(g, sample))) {
-          return makeFailure(findLiteralLine(lines, 'paths:', 1));
-        }
+      const { pathsLine, entries } = extractRulesFrontmatterGlobEntries(file.content);
+      if (entries.length === 0) {
+        return [{ rule, diag: makeFailure(pathsLine) }];
       }
       for (const sample of rule.must_reject) {
-        if (globs.some((g) => matchConfigGlob(g, sample))) {
-          return makeFailure(findLiteralLine(lines, 'paths:', 1));
+        const offending = entries.find((e) => matchConfigGlob(e.glob, sample));
+        if (offending) {
+          return [{ rule, diag: makeFailure(offending.line) }];
         }
       }
-      return null;
+      for (const sample of rule.must_match) {
+        if (!entries.some((e) => matchConfigGlob(e.glob, sample))) {
+          return [{ rule, diag: makeFailure(pathsLine) }];
+        }
+      }
+      return [];
     }
 
     case 'hook_exists': {
-      const parsed = parseJsonWithLineInfo(file.content);
-      if (!parsed.ok || !isPlainObject(parsed.value)) {
-        return makeFailure(parsed.ok ? 1 : parsed.line);
+      const { parsed, tree } = getJson();
+      if (!parsed.ok) return [];
+      if (!isPlainObject(parsed.value)) {
+        return [{ rule, diag: makeFailure(1) }];
       }
-      const hooksObj = isPlainObject(parsed.value.hooks)
-        ? parsed.value.hooks
+      const hasHooksProp = isPlainObject(parsed.value.hooks);
+      const hooksObj: Record<string, unknown> | null = hasHooksProp
+        ? (parsed.value.hooks as Record<string, unknown>)
         : format === 'hooks_json'
-          ? parsed.value
+          ? (parsed.value as Record<string, unknown>)
           : null;
+      const hooksSpan = hasHooksProp
+        ? tree?.properties?.get('hooks')?.value ?? null
+        : format === 'hooks_json'
+          ? tree
+          : null;
+      const hooksKeyLine = hasHooksProp ? tree?.properties?.get('hooks')?.keyLine ?? 1 : 1;
+
       if (!hooksObj) {
-        return makeFailure(1);
+        return [{ rule, diag: makeFailure(1) }];
       }
-      const rawEventEntries = hooksObj[rule.event];
-      if (!Array.isArray(rawEventEntries) || rawEventEntries.length === 0) {
-        return makeFailure(findJsonKeyLine(lines, 'hooks', 1));
+
+      // Resolve target event: prefer exact `rule.event`; otherwise check explicit `fallback_events`
+      // (used so an earlier skipped Step does not block a later non-last Step).
+      let resolvedEventName: string | null = null;
+      const primaryEntries = hooksObj[rule.event];
+      if (Array.isArray(primaryEntries) && primaryEntries.length > 0) {
+        resolvedEventName = rule.event;
+      } else if (rule.fallback_events) {
+        for (const fb of rule.fallback_events) {
+          const fbEntries = hooksObj[fb];
+          if (Array.isArray(fbEntries) && fbEntries.length > 0) {
+            resolvedEventName = fb;
+            break;
+          }
+        }
       }
+
+      if (!resolvedEventName) {
+        // Look for an invalid event name that looks like the intended lifecycle event (e.g. BeforeToolCall -> PreToolUse)
+        if (rule.event === 'PreToolUse') {
+          for (const key of Object.keys(hooksObj)) {
+            if (!VALID_HOOK_LIFECYCLE_EVENTS.has(key) && /(?:pre|before)/i.test(key)) {
+              const badEventLine = hooksSpan?.properties?.get(key)?.keyLine ?? hooksKeyLine;
+              return [
+                {
+                  rule,
+                  diag: makeFailure(badEventLine),
+                  suppressBuiltinCodes: ['HOOKS_INVALID_EVENT_NAME'],
+                  suppressScope: 'line',
+                },
+              ];
+            }
+          }
+        }
+        return [{ rule, diag: makeFailure(hooksKeyLine) }];
+      }
+
+      const rawEventEntries = hooksObj[resolvedEventName] as unknown[];
+      const eventPropSpan = hooksSpan?.properties?.get(resolvedEventName);
+      const eventLine = eventPropSpan?.keyLine ?? hooksKeyLine;
+      const eventItemsSpan = eventPropSpan?.value.items ?? [];
 
       const requireCommand = rule.require_command !== false;
       const disallowEchoOnly =
         rule.disallow_echo_only ?? rule.event === 'PreToolUse';
 
       const qualifyingMatchers: Array<(sampleTool: string) => boolean> = [];
+      let firstMatcherFailLine: number | null = null;
+      let firstMissingCmdLine: number | null = null;
+      let firstEchoCmdLine: number | null = null;
 
-      for (const entry of rawEventEntries) {
-        if (!isPlainObject(entry)) continue;
-        if ('matcher' in entry && entry.matcher !== undefined && typeof entry.matcher !== 'string') {
+      for (let idx = 0; idx < rawEventEntries.length; idx++) {
+        const rawEntry = rawEventEntries[idx];
+        const entrySpan = eventItemsSpan[idx] ?? null;
+        if (!isPlainObject(rawEntry)) continue;
+        const matcherSpan = entrySpan?.properties?.get('matcher');
+        const matcherLine = matcherSpan?.keyLine ?? entrySpan?.line ?? eventLine;
+
+        if ('matcher' in rawEntry && rawEntry.matcher !== undefined && typeof rawEntry.matcher !== 'string') {
+          firstMatcherFailLine ??= matcherLine;
           continue;
         }
         const toolMatches = compileHookMatcher(
-          typeof entry.matcher === 'string' ? entry.matcher : ''
+          typeof rawEntry.matcher === 'string' ? rawEntry.matcher : ''
         );
-        if (!toolMatches) continue;
+        if (!toolMatches) {
+          firstMatcherFailLine ??= matcherLine;
+          continue;
+        }
 
         if (rule.matcher_must_reject) {
           let rejectedMatched = false;
@@ -3418,31 +4097,57 @@ function evaluateSingleValidationRule(
               break;
             }
           }
-          if (rejectedMatched) continue;
+          if (rejectedMatched) {
+            firstMatcherFailLine ??= matcherLine;
+            continue;
+          }
         }
 
         if (requireCommand) {
-          const handlers: unknown[] = Array.isArray(entry.hooks)
-            ? entry.hooks
-            : 'type' in entry || 'command' in entry
-              ? [entry]
+          const hasNestedHooks = Array.isArray(rawEntry.hooks);
+          const handlers: unknown[] = hasNestedHooks
+            ? (rawEntry.hooks as unknown[])
+            : 'type' in rawEntry || 'command' in rawEntry
+              ? [rawEntry]
               : [];
-          const hasValidCommand = handlers.some((handler) => {
-            if (!isPlainObject(handler)) return false;
-            if (handler.type !== 'command') return false;
+          const handlerSpans: Array<JsonSpanNode | null> = hasNestedHooks
+            ? entrySpan?.properties?.get('hooks')?.value.items ?? []
+            : [entrySpan];
+
+          let entryHasValidCmd = false;
+          for (let hIdx = 0; hIdx < handlers.length; hIdx++) {
+            const handler = handlers[hIdx];
+            const hSpan = handlerSpans[hIdx] ?? entrySpan;
+            if (!isPlainObject(handler)) continue;
+            if (handler.type !== 'command') continue;
+            const cmdLine =
+              hSpan?.properties?.get('command')?.keyLine ??
+              hSpan?.properties?.get('type')?.keyLine ??
+              hSpan?.line ??
+              eventLine;
             if (typeof handler.command !== 'string' || handler.command.trim().length === 0) {
-              return false;
+              firstMissingCmdLine ??= cmdLine;
+              continue;
             }
             if (disallowEchoOnly) {
               const cmd = handler.command.trim();
               const isEchoOnly =
                 /^echo\b/i.test(cmd) &&
                 !/permissionDecision|hookSpecificOutput|exit\s+2/i.test(cmd);
-              if (isEchoOnly) return false;
+              if (isEchoOnly) {
+                firstEchoCmdLine ??= cmdLine;
+                continue;
+              }
             }
-            return true;
-          });
-          if (!hasValidCommand) continue;
+            entryHasValidCmd = true;
+            break;
+          }
+          if (!entryHasValidCmd) {
+            if (firstMissingCmdLine === null && firstEchoCmdLine === null) {
+              firstMissingCmdLine = entrySpan?.line ?? eventLine;
+            }
+            continue;
+          }
         }
 
         qualifyingMatchers.push(toolMatches);
@@ -3456,17 +4161,61 @@ function evaluateSingleValidationRule(
           ));
 
       if (!matchesRule) {
-        return makeFailure(findJsonKeyLine(lines, rule.event, 1));
+        if (firstMatcherFailLine !== null) {
+          return [
+            {
+              rule,
+              diag: makeFailure(firstMatcherFailLine),
+              suppressBuiltinCodes: [
+                'HOOKS_OVERLY_BROAD_MATCHER',
+                'HOOKS_INVALID_MATCHER_REGEX',
+                'HOOKS_INVALID_MATCHER_TYPE',
+              ],
+              suppressScope: 'line',
+            },
+          ];
+        }
+        if (firstMissingCmdLine !== null) {
+          return [
+            {
+              rule,
+              diag: makeFailure(firstMissingCmdLine),
+              suppressBuiltinCodes: ['HOOKS_MISSING_COMMAND_OR_TYPE'],
+              suppressScope: 'line',
+            },
+          ];
+        }
+        if (firstEchoCmdLine !== null) {
+          return [
+            {
+              rule,
+              diag: makeFailure(firstEchoCmdLine),
+              suppressBuiltinCodes: ['HOOKS_NON_DETERMINISTIC_PRETOOL'],
+              suppressScope: 'line',
+            },
+          ];
+        }
+        // Event exists with valid command, but matcher didn't match `matcher_must_match`.
+        const firstEntryMatcher = eventItemsSpan[0]?.properties?.get('matcher')?.keyLine;
+        return [
+          {
+            rule,
+            diag: makeFailure(firstEntryMatcher ?? eventLine),
+            suppressBuiltinCodes: ['HOOKS_OVERLY_BROAD_MATCHER'],
+            suppressScope: 'line',
+          },
+        ];
       }
-      return null;
+      return [];
     }
 
     case 'section_exists': {
-      if (file.content.trim().length === 0) return makeFailure(1);
+      if (file.content.trim().length === 0) return [{ rule, diag: makeFailure(1) }];
       const sections = parseMarkdownSections(file.content);
       const headingRe = new RegExp(rule.heading_pattern, 'i');
       const minChars = rule.min_content_chars ?? 15;
 
+      const matchingHeadingSection = sections.find((sec) => headingRe.test(sec.heading));
       const found = sections.some((sec) => {
         if (!headingRe.test(sec.heading)) return false;
         const body = sec.bodyLines.join('\n').trim();
@@ -3483,8 +4232,30 @@ function evaluateSingleValidationRule(
         return true;
       });
 
-      if (!found) return makeFailure(1);
-      return null;
+      if (!found) {
+        const suppressBuiltinCodes: string[] = [];
+        if (format === 'review_md') {
+          if (/severity|blocking/i.test(rule.heading_pattern)) {
+            suppressBuiltinCodes.push('REVIEW_MD_MISSING_SEVERITY_CRITERIA');
+          }
+          if (/scope|skip|boundar/i.test(rule.heading_pattern)) {
+            suppressBuiltinCodes.push('REVIEW_MD_MISSING_SCOPE_BOUNDARIES');
+          }
+          if (/guardrail|evidence|false/i.test(rule.heading_pattern)) {
+            suppressBuiltinCodes.push('REVIEW_MD_MISSING_FALSE_POSITIVE_GUARDRAILS');
+          }
+        }
+        return [
+          {
+            rule,
+            diag: makeFailure(matchingHeadingSection?.line ?? 1),
+            ...(suppressBuiltinCodes.length > 0
+              ? { suppressBuiltinCodes, suppressScope: 'file' as const }
+              : {}),
+          },
+        ];
+      }
+      return [];
     }
   }
 }
@@ -3555,14 +4326,107 @@ function toExerciseDiagnostic({ suggestion: _advice, ...diagnostic }: ConfigDiag
   };
 }
 
+function buildStarterTrimmedLinesMap(tabs?: readonly ConfigFileTabMeta[]): Map<string, Set<string>> {
+  const map = new Map<string, Set<string>>();
+  for (const tab of tabs ?? []) {
+    if (typeof tab.content !== 'string') continue;
+    const set = new Set<string>();
+    for (const line of tab.content.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (trimmed) set.add(trimmed);
+    }
+    map.set(tab.id, set);
+  }
+  return map;
+}
+
+function isLineFromStarter(
+  starterLinesByFile: Map<string, Set<string>>,
+  fileId: string,
+  fileContent: string,
+  lineNumber: number
+): boolean {
+  const starterSet = starterLinesByFile.get(fileId);
+  if (!starterSet) return false;
+  const lines = fileContent.split(/\r?\n/);
+  const trimmed = (lines[lineNumber - 1] ?? '').trim();
+  return trimmed.length > 0 && starterSet.has(trimmed);
+}
+
+function resolveRuleOwnerStep(
+  rule: ConfigValidationRule,
+  exerciseSteps: readonly ConfigExerciseStep[],
+  fallbackStep: ConfigExerciseStep
+): ConfigExerciseStep {
+  if (Array.isArray(rule.beat_ids) && rule.beat_ids.length > 0) {
+    for (const step of exerciseSteps) {
+      if (rule.beat_ids.includes(step.beat_id)) {
+        return step;
+      }
+    }
+  }
+  if (rule.file_id) {
+    const byFile = exerciseSteps.find(
+      (s) => Array.isArray(s.file_ids) && s.file_ids.includes(rule.file_id!)
+    );
+    if (byFile) return byFile;
+  }
+  return fallbackStep;
+}
+
+function resolveBuiltinOwnerStep(
+  diag: ConfigDiagnostic,
+  exerciseSteps: readonly ConfigExerciseStep[],
+  fallbackStep: ConfigExerciseStep
+): ConfigExerciseStep {
+  for (const step of exerciseSteps) {
+    if (!Array.isArray(step.format_checks)) continue;
+    const matched = step.format_checks.some(
+      (fc) => fc.code === diag.code && (!fc.file_id || fc.file_id === diag.fileId)
+    );
+    if (matched) return step;
+  }
+  for (const step of exerciseSteps) {
+    if (Array.isArray(step.file_ids) && step.file_ids.includes(diag.fileId)) {
+      return step;
+    }
+  }
+  return fallbackStep;
+}
+
 export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigValidationResult {
   const isExercise = Array.isArray(params.validationRules) && params.validationRules.length > 0;
   const checkedAt = params.nowIso ?? new Date().toISOString();
   const normalizedFiles = normalizeFilesToValidate(params);
+  const checkedFiles: Record<string, string> = {};
+  for (const file of normalizedFiles) {
+    checkedFiles[file.fileId] = file.content;
+  }
 
-  const diagnostics: ConfigDiagnostic[] = [];
+  const exerciseSteps =
+    Array.isArray(params.exerciseSteps) && params.exerciseSteps.length > 0
+      ? params.exerciseSteps
+      : undefined;
+  const trimmedBeatId = typeof params.beatId === 'string' ? params.beatId.trim() : '';
+  const currentStep =
+    isExercise && exerciseSteps && trimmedBeatId
+      ? exerciseSteps.find((s) => s.beat_id === trimmedBeatId)
+      : undefined;
+  const lastStep = exerciseSteps ? exerciseSteps[exerciseSteps.length - 1] : undefined;
+  const isLastStep = Boolean(currentStep && lastStep && currentStep.beat_id === lastStep.beat_id);
+  const isAuditOnly = Boolean(currentStep?.audit_only);
+
+  const builtinDiagnostics: ConfigDiagnostic[] = [];
   const referenceDiff: ConfigFileDiff[] = [];
-  const filesById = new Map<string, { file: ConfigFileInput; format: ConfigFileFormat }>();
+  const filesById = new Map<
+    string,
+    {
+      file: ConfigFileInput;
+      format: ConfigFileFormat;
+      jsonParsed?: ReturnType<typeof parseJsonWithLineInfo>;
+      jsonTree?: JsonSpanNode | null;
+    }
+  >();
 
   for (const file of normalizedFiles) {
     const format = inferConfigFileFormat({
@@ -3601,7 +4465,7 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
         break;
     }
 
-    diagnostics.push(...(isExercise ? fileDiags.map(toExerciseDiagnostic) : fileDiags));
+    builtinDiagnostics.push(...(isExercise ? fileDiags.map(toExerciseDiagnostic) : fileDiags));
 
     if (typeof file.referenceContent === 'string') {
       referenceDiff.push(
@@ -3615,15 +4479,119 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
     }
   }
 
+  let evaluatedRuleEntries: EvaluatedRuleDiagnostic[] = [];
   if (isExercise && params.validationRules) {
-    const activeRules = selectValidationRulesForBeat(params.validationRules, params.beatId);
+    // When Step metadata is available, evaluate ALL rules so we can accurately partition this
+    // Step's problems from other Steps' problems. Without Step metadata, keep legacy beat filtering.
+    const rulesToRun = currentStep
+      ? [...params.validationRules]
+      : selectValidationRulesForBeat(params.validationRules, params.beatId);
     const defaultEntry = normalizedFiles[0] ? filesById.get(normalizedFiles[0].fileId) : undefined;
-    for (const rule of activeRules) {
-      const ruleDiag = evaluateSingleValidationRule(rule, filesById, defaultEntry);
-      if (ruleDiag) {
-        diagnostics.push(ruleDiag);
-      }
+    for (const rule of rulesToRun) {
+      evaluatedRuleEntries.push(...evaluateValidationRule(rule, filesById, defaultEntry));
     }
+  }
+
+  // Deduplicate exercise rules:
+  // 1) If `<prefix>.type` failed on a file (e.g. `line_items.items.type`), drop child `<prefix>.properties`.
+  const failedTypePrefixes = new Set<string>();
+  for (const entry of evaluatedRuleEntries) {
+    if (entry.failedPathPrefix && entry.failedPathPrefix.endsWith('.type')) {
+      failedTypePrefixes.add(
+        `${entry.diag.fileId}:${entry.failedPathPrefix.slice(0, -'.type'.length)}`
+      );
+    }
+  }
+  evaluatedRuleEntries = evaluatedRuleEntries.filter((entry) => {
+    if (entry.failedPathPrefix && entry.failedPathPrefix.endsWith('.properties')) {
+      const key = `${entry.diag.fileId}:${entry.failedPathPrefix.slice(0, -'.properties'.length)}`;
+      if (failedTypePrefixes.has(key)) return false;
+    }
+    return true;
+  });
+
+  // 2) If a specific secret-env rule already flagged `(fileId, line)`, drop the file-wide secret sweep on that line.
+  const specificSecretKeys = new Set<string>();
+  for (const entry of evaluatedRuleEntries) {
+    if (entry.isSpecificSecretRule) {
+      specificSecretKeys.add(`${entry.diag.fileId}:${entry.diag.line}`);
+    }
+  }
+  evaluatedRuleEntries = evaluatedRuleEntries.filter(
+    (entry) =>
+      !(entry.isHardcodedSecretSweep && specificSecretKeys.has(`${entry.diag.fileId}:${entry.diag.line}`))
+  );
+
+  // 3) Deduplicate built-in format checks superseded by exercise rules (exercise message stays).
+  const survivingBuiltins = builtinDiagnostics.filter((b) => {
+    for (const entry of evaluatedRuleEntries) {
+      if (entry.diag.fileId !== b.fileId) continue;
+      if (!entry.suppressBuiltinCodes?.includes(b.code)) continue;
+      if (entry.suppressScope === 'file') return false;
+      if (
+        entry.suppressScope === 'range' &&
+        entry.suppressLineRange &&
+        b.line >= entry.suppressLineRange[0] &&
+        b.line <= entry.suppressLineRange[1]
+      ) {
+        return false;
+      }
+      if (entry.diag.line === b.line) return false;
+    }
+    return true;
+  });
+
+  // Partition into this Step vs other Steps (or keep flat for Tutor-opened / unscoped checks).
+  let diagnostics: ConfigDiagnostic[];
+  let otherStepDiagnostics: ConfigDiagnostic[] = [];
+
+  if (currentStep && exerciseSteps) {
+    const starterLinesByFile = buildStarterTrimmedLinesMap(params.tabs);
+    const thisStep: ConfigDiagnostic[] = [];
+    const otherSteps: ConfigDiagnostic[] = [];
+
+    const classify = (
+      diag: ConfigDiagnostic,
+      ownerStep: ConfigExerciseStep,
+      isSafety: boolean
+    ) => {
+      if (isLastStep || isAuditOnly || SYNTAX_DIAGNOSTIC_CODES.has(diag.code)) {
+        thisStep.push(diag);
+        return;
+      }
+      if (isSafety) {
+        const fileContent = filesById.get(diag.fileId)?.file.content ?? '';
+        const fromStarter = isLineFromStarter(
+          starterLinesByFile,
+          diag.fileId,
+          fileContent,
+          diag.line
+        );
+        if (!fromStarter) {
+          thisStep.push(diag);
+          return;
+        }
+      }
+      if (ownerStep.beat_id === currentStep.beat_id) {
+        thisStep.push(diag);
+      } else if (diag.severity === 'error' || diag.severity === 'warning') {
+        otherSteps.push({ ...diag, stepNumber: ownerStep.step_number });
+      }
+    };
+
+    for (const b of survivingBuiltins) {
+      const owner = resolveBuiltinOwnerStep(b, exerciseSteps, currentStep);
+      classify(b, owner, SAFETY_DIAGNOSTIC_CODES.has(b.code));
+    }
+    for (const entry of evaluatedRuleEntries) {
+      const owner = resolveRuleOwnerStep(entry.rule, exerciseSteps, currentStep);
+      classify(entry.diag, owner, Boolean(entry.isSafetyViolation));
+    }
+
+    diagnostics = thisStep;
+    otherStepDiagnostics = otherSteps;
+  } else {
+    diagnostics = [...survivingBuiltins, ...evaluatedRuleEntries.map((e) => e.diag)];
   }
 
   const highlightLines: Record<string, number[]> = {};
@@ -3641,15 +4609,44 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
 
   const errorCount = diagnostics.filter((d) => d.severity === 'error').length;
   const warningCount = diagnostics.filter((d) => d.severity === 'warning').length;
+  const fixCount = errorCount + warningCount;
   const valid = errorCount === 0;
   const fileCount = normalizedFiles.length;
   const fileWord = fileCount === 1 ? 'file' : 'files';
 
-  const summary = valid
-    ? warningCount === 0
-      ? `Validated ${fileCount} ${fileWord}: all checks passed with 0 errors.`
-      : `Validated ${fileCount} ${fileWord}: 0 errors, ${warningCount} ${warningCount === 1 ? 'warning' : 'warnings'}.`
-    : `Validation failed across ${fileCount} ${fileWord}: ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}${warningCount > 0 ? `, ${warningCount} ${warningCount === 1 ? 'warning' : 'warnings'}` : ''}.`;
+  const otherStepNumbers = [
+    ...new Set(
+      otherStepDiagnostics
+        .map((d) => d.stepNumber)
+        .filter((n): n is number => typeof n === 'number')
+    ),
+  ].sort((a, b) => a - b);
+
+  let summary: string;
+  if (currentStep) {
+    if (isAuditOnly) {
+      summary =
+        fixCount === 0
+          ? `Step ${currentStep.step_number} done.`
+          : `${fixCount} ${fixCount === 1 ? 'fault' : 'faults'} in this file`;
+    } else if (fixCount > 0) {
+      summary = `${fixCount} ${fixCount === 1 ? 'thing' : 'things'} to fix in this Step`;
+    } else if (otherStepDiagnostics.length === 0) {
+      summary = `Step ${currentStep.step_number} done.`;
+    } else {
+      const otherCount = otherStepDiagnostics.length;
+      const otherStepsLabel = formatStepNumbersList(otherStepNumbers);
+      summary = `Step ${currentStep.step_number} done. ${otherCount} ${
+        otherCount === 1 ? 'thing is' : 'things are'
+      } left for ${otherStepsLabel}.`;
+    }
+  } else {
+    summary = valid
+      ? warningCount === 0
+        ? `Validated ${fileCount} ${fileWord}: all checks passed with 0 errors.`
+        : `Validated ${fileCount} ${fileWord}: 0 errors, ${warningCount} ${warningCount === 1 ? 'warning' : 'warnings'}.`
+      : `Validation failed across ${fileCount} ${fileWord}: ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}${warningCount > 0 ? `, ${warningCount} ${warningCount === 1 ? 'warning' : 'warnings'}` : ''}.`;
+  }
 
   return {
     ...(params.submissionId ? { submissionId: params.submissionId } : {}),
@@ -3657,8 +4654,18 @@ export function validateConfigFiles(params: ValidateConfigFilesParams): ConfigVa
     passed: valid,
     summary,
     diagnostics,
+    ...(currentStep
+      ? {
+          otherStepDiagnostics,
+          beatId: currentStep.beat_id,
+          stepNumber: currentStep.step_number,
+          isAuditOnly,
+          otherStepNumbers,
+        }
+      : {}),
     highlightLines,
     referenceDiff,
+    checkedFiles,
     checkedAt,
     validatedAt: checkedAt,
   };

@@ -1840,6 +1840,8 @@ export function ProductionLessonWorkspace({
         action: 'step' | 'inject' | 'reset' | 'run_config';
         event?: string;
         config?: SimulationConfigDraft;
+        beatId?: string;
+        firstBeatId?: string;
       }
     ) => {
       await invokeSurfaceRpc(
@@ -1913,6 +1915,21 @@ export function ProductionLessonWorkspace({
         fn: 'validateConfig',
         args: currentBeatIdRef.current ? { ...args, beatId: currentBeatIdRef.current } : args,
       }),
+    [invokeSurfaceRpc]
+  );
+
+  // Reset restores the active file on the server and clears prior check results, marks, and Reference diff
+  const handleResetConfigFile = useCallback(
+    (surfaceId: string, args: { files: Record<string, string>; activeFileId: string | null }) =>
+      invokeSurfaceRpc(
+        {
+          surfaceId,
+          submissionId: makeClientId('cfg_rst'),
+          fn: 'validateConfig',
+          args: { ...args, action: 'reset' },
+        },
+        { usesDraft: true }
+      ),
     [invokeSurfaceRpc]
   );
 
@@ -2593,6 +2610,27 @@ export function ProductionLessonWorkspace({
     void runQuizProgressAction({ action: 'retake_quiz' });
   }, [runQuizProgressAction]);
 
+  const currentBeatIndex = progress?.currentBeatIndex ?? 0;
+  const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
+  const currentBeat = beats[currentBeatIndex] ?? beats[0];
+  const currentBeatId = currentBeat?.beatId ?? null;
+  const activeBeatId = currentBeatId;
+  currentBeatIdRef.current = currentBeatId;
+  const beatOrder = useMemo(() => beats.map((b) => b.beatId), [beats]);
+
+  const firstBeatIdBySurfaceId = useMemo<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const beat of beats) {
+      for (const aid of beat.assetIds) {
+        const stageId = makeStageSurfaceId(aid);
+        if (!(stageId in map)) {
+          map[stageId] = beat.beatId;
+        }
+      }
+    }
+    return map;
+  }, [beats]);
+
   const widgetCallbacks = useMemo<WidgetCallbacksValue>(
     () => ({
       onDraftChange: handleDraftChange,
@@ -2601,6 +2639,8 @@ export function ProductionLessonWorkspace({
       onSubmitConceptCheck: handleSubmitConceptCheck,
       onRevealConceptAnswer: handleRevealConceptAnswer,
       onValidateConfig: handleValidateConfig,
+      onResetConfigFile: handleResetConfigFile,
+      activeBeatId,
       onCommitScenarioStage: handleCommitScenarioStage,
       onResetScenarioWalkthrough: handleResetScenarioWalkthrough,
       onAskTutorAboutElement: handleAskTutorAboutElement,
@@ -2610,6 +2650,9 @@ export function ProductionLessonWorkspace({
       onOpenCitation: handleOpenCitation,
       dirtyDraftOverlay,
       hideInlineSources: true,
+      firstBeatIdBySurfaceId,
+      currentBeatId,
+      beatOrder,
     }),
     [
       handleDraftChange,
@@ -2618,6 +2661,8 @@ export function ProductionLessonWorkspace({
       handleSubmitConceptCheck,
       handleRevealConceptAnswer,
       handleValidateConfig,
+      handleResetConfigFile,
+      activeBeatId,
       handleCommitScenarioStage,
       handleResetScenarioWalkthrough,
       handleAskTutorAboutElement,
@@ -2626,13 +2671,12 @@ export function ProductionLessonWorkspace({
       citations,
       handleOpenCitation,
       dirtyDraftOverlay,
+      currentBeatId,
+      firstBeatIdBySurfaceId,
+      beatOrder,
     ]
   );
 
-  const currentBeatIndex = progress?.currentBeatIndex ?? 0;
-  const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
-  const currentBeat = beats[currentBeatIndex] ?? beats[0];
-  currentBeatIdRef.current = currentBeat?.beatId ?? null;
   const displayLessonTitle = useMemo(
     () => formatLearnerTitle(lessonTitle, lessonLearnerTitle),
     [lessonTitle, lessonLearnerTitle]

@@ -50,6 +50,7 @@ export interface ConfigDiagnostic {
   code: string;
   message: string;
   suggestion?: string;
+  stepNumber?: number;
 }
 
 export interface ConfigDiffLine {
@@ -75,8 +76,14 @@ export interface ConfigValidationResult {
   passed: boolean;
   summary: string;
   diagnostics: ConfigDiagnostic[];
+  otherStepDiagnostics?: ConfigDiagnostic[];
   highlightLines: Record<string, number[]>;
   referenceDiff: ConfigFileDiff[];
+  beatId?: string;
+  stepNumber?: number;
+  isAuditOnly?: boolean;
+  otherStepNumbers?: number[];
+  checkedFiles?: Record<string, string>;
   checkedAt: string;
   validatedAt: string;
 }
@@ -99,6 +106,7 @@ export interface ScenarioChoiceOutcome {
 export interface ScenarioHistoryEntry {
   stageId: string;
   stageTitle: string;
+  beatId?: string;
   choiceId: string;
   choiceLabel: string;
   consequence: string;
@@ -335,6 +343,7 @@ export interface SimulationRunResult {
   runCount: number;
   lastSubmissionId: string;
   executedAt: string;
+  checkedConfig?: Omit<SimulationConfigDraft, 'learnerNotes'>;
 }
 
 export interface SimulationMachineEventOption {
@@ -356,9 +365,13 @@ export interface SimulationMachineTraceEntry {
     | 'escalate'
     | 'retry'
     | 'tool_error'
+    | 'check_error'
     | 'over_budget'
     | 'compact'
     | 'complete'
+    | 'safety_limit'
+    | 'api_error'
+    | 'bad_result'
     | 'violation';
   summary: string;
   detail: string;

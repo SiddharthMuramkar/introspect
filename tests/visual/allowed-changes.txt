@@ -5,7 +5,7 @@
 #   requires a NEW line added in this pull request.
 # - The referenced issue must list that exact screenshot name under
 #   "## Screenshots this ticket may change" BEFORE the pull request's first commit.
-# - Permission lasts for one pull request only. Older lines may stay in this file,
+# - Permission lasts for one pull request only. Older lines may stay in the file,
 #   but they allow nothing on later pull requests.
 about-exam-open #148
 test-start-practice #148
@@ -14,6 +14,22 @@ topic-practice #148
 mock-question-waiting #149
 mock-start-running #149
 test-start-running #149
+walkthrough-outcome #142
+walkthrough-next-step #142
+walkthrough-complete #142
+walkthrough-others-open #142
+walkthrough-row-open #142
+config-errors #143
+config-pass #143
+config-compare #143
+config-step-done #143
+config-check-again #143
+simulator-running #145
+simulator-pass #145
+simulator-violation #145
+simulator-safety-stop #145
+simulator-rules-pass #145
+simulator-rules-changed #145
 mock-not-saved #150
 mock-offline #150
 test-offline #150

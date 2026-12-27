@@ -32,6 +32,7 @@ tutor_notes: >
   handoff that includes what has already been done.
 stages:
   - stage_id: stage_ambiguous_target
+    beat_id: beat_2_resolving_ambiguity
     title: "Decision 1: A Message From Dana"
     prompt_markdown: >
       A pet owner writes to a vet clinic's assistant: "It's Dana. Please cancel Milo's
@@ -68,6 +69,7 @@ stages:
         next_stage_id: stage_can_use_tool_gate
 
   - stage_id: stage_can_use_tool_gate
+    beat_id: beat_3_can_use_tool_gates
     title: "Decision 2: The Vet Saw Nothing"
     prompt_markdown: >
       Dana's booking is `appt-318`, a hernia operation. By clinic policy, the vet on duty
@@ -108,6 +110,7 @@ stages:
         next_stage_id: stage_handoff_packet
 
   - stage_id: stage_handoff_packet
+    beat_id: beat_4_structured_escalation_packets
     title: "Decision 3: What the Surgeon Receives"
     prompt_markdown: >
       The vet on duty said no in `canUseTool`, because the surgeon decides on cancellations

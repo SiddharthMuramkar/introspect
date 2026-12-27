@@ -434,6 +434,7 @@ export const ConfigValidationRuleSchema = z.discriminatedUnion('type', [
       ...ConfigValidationRuleBaseFields,
       type: z.literal('hook_exists'),
       event: z.string().trim().min(1),
+      fallback_events: z.array(z.string().trim().min(1)).min(1).optional(),
       matcher_must_match: z.array(z.string().trim().min(1)).min(1).optional(),
       matcher_must_reject: z.array(z.string().trim().min(1)).min(1).optional(),
       require_command: z.boolean().optional(),
@@ -453,6 +454,28 @@ export const ConfigValidationRuleSchema = z.discriminatedUnion('type', [
 ]);
 
 export type ConfigValidationRuleDocument = z.infer<typeof ConfigValidationRuleSchema>;
+
+export const ConfigExerciseStepSchema = z
+  .object({
+    beat_id: z.string().trim().min(1),
+    step_number: z.number().int().min(1),
+    audit_only: z.boolean().optional(),
+    file_ids: z.array(z.string().trim().min(1)).min(1).optional(),
+    format_checks: z
+      .array(
+        z
+          .object({
+            code: z.string().trim().min(1),
+            file_id: z.string().trim().min(1).optional(),
+          })
+          .strict()
+      )
+      .min(1)
+      .optional(),
+  })
+  .strict();
+
+export type ConfigExerciseStepDocument = z.infer<typeof ConfigExerciseStepSchema>;
 
 export const ConfigInspectorAssetSchema = z
   .object({
@@ -485,6 +508,7 @@ export const ConfigInspectorAssetSchema = z
           .strict()
       )
       .min(1),
+    steps: z.array(ConfigExerciseStepSchema).min(1).optional(),
     validation_rules: z.array(ConfigValidationRuleSchema).default([]),
     reference_solution: z.record(z.string(), z.string()).optional(),
   })
@@ -570,6 +594,7 @@ export const ScenarioWalkthroughAssetSchema = z
         z
           .object({
             stage_id: z.string().trim().min(1),
+            beat_id: z.string().trim().min(1).optional(),
             title: z.string().trim().min(1).optional(),
             prompt_markdown: z.string().trim().min(1),
             context_note: z.string().trim().min(1).optional(),
