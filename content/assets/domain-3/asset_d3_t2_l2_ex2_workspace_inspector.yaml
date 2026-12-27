@@ -148,6 +148,19 @@ tabs:
           ]
         }
       }
+steps:
+  - beat_id: beat_1_refactor_root_claude_md
+    step_number: 1
+    file_ids:
+      - meridian_claude_md
+  - beat_id: beat_2_extract_path_rules
+    step_number: 2
+    file_ids:
+      - meridian_rules_md
+  - beat_id: beat_3_enforce_settings_and_hooks
+    step_number: 3
+    file_ids:
+      - meridian_settings_json
 validation_rules:
   - id: meridian_claude_test_cmd
     type: value_present

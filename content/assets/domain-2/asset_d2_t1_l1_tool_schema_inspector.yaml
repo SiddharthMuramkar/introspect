@@ -138,6 +138,29 @@ tabs:
           "required": ["warehouse_code"]
         }
       }
+steps:
+  - beat_id: beat_2_strict_input_schema
+    step_number: 2
+    format_checks:
+      - code: TOOL_SCHEMA_INVALID_NAME
+      - code: TOOL_SCHEMA_MISSING_DESCRIPTION
+      - code: TOOL_SCHEMA_SPARSE_DESCRIPTION
+      - code: TOOL_SCHEMA_USE_INPUT_SCHEMA
+      - code: TOOL_SCHEMA_MISSING_INPUT_SCHEMA
+      - code: TOOL_SCHEMA_INVALID_INPUT_SCHEMA_TYPE
+      - code: TOOL_SCHEMA_MISSING_PROPERTIES
+      - code: TOOL_SCHEMA_INVALID_PROP
+      - code: TOOL_SCHEMA_MISSING_PROP_TYPE
+      - code: TOOL_SCHEMA_AMBIGUOUS_PROP_TYPE
+      - code: TOOL_SCHEMA_INVALID_PROP_TYPE
+      - code: TOOL_SCHEMA_ARRAY_MISSING_ITEMS
+      - code: TOOL_SCHEMA_INVALID_REQUIRED
+      - code: TOOL_SCHEMA_DUPLICATE_REQUIRED
+      - code: TOOL_SCHEMA_REQUIRED_NOT_IN_PROPERTIES
+  - beat_id: beat_3_format_and_units
+    step_number: 3
+    format_checks:
+      - code: TOOL_SCHEMA_MISSING_PROP_DESCRIPTION
 validation_rules:
   - id: credit_description_purpose_and_boundary
     type: value_present

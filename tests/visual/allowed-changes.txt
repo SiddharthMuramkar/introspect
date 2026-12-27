@@ -19,6 +19,11 @@ walkthrough-next-step #142
 walkthrough-complete #142
 walkthrough-others-open #142
 walkthrough-row-open #142
+config-errors #143
+config-pass #143
+config-compare #143
+config-step-done #143
+config-check-again #143
 tutor-stopped #146
 tutor-stopped-early #146
 tutor-interrupted #146

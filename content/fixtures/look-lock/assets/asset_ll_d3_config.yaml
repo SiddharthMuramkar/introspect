@@ -73,6 +73,18 @@ tabs:
           ]
         }
       }
+steps:
+  - beat_id: beat_1_fix_hook_event
+    step_number: 1
+    format_checks:
+      - code: HOOKS_INVALID_EVENT_NAME
+      - code: HOOKS_OVERLY_BROAD_MATCHER
+      - code: HOOKS_INVALID_MATCHER_REGEX
+      - code: HOOKS_INVALID_MATCHER_TYPE
+  - beat_id: beat_2_add_post_hook
+    step_number: 2
+    format_checks:
+      - code: HOOKS_MISSING_COMMAND_OR_TYPE
 validation_rules:
   - id: pretooluse_dispatch_matcher
     type: hook_exists

@@ -61,7 +61,7 @@ teaching_beats:
         Instead, save each topic as a Markdown file inside `.claude/rules/`, such as `api-handlers.md`. A header at the top lists patterns for the files it covers. For example, `client/*.css` covers stylesheets in `client/`, and `client/**/*.css` also covers every folder below it. Claude Code finds these files itself, even in subfolders.
 
         A **path-scoped (conditional) rule** loads only when Claude reads, writes, or edits a file that matches one of its patterns. An **unconditional** rule loads at startup in every session.
-      try_it: "Open the sql-migrations.md tab below. One pattern in its header makes the rule load even when Claude edits README.md. Delete that line and click Check my work. Leave the other flagged lines, and the api-handlers.md tab, for Step 3."
+      try_it: "Open the sql-migrations.md tab below. One pattern in its header makes the rule load even when Claude edits README.md. Delete that line and click Check my work."
       opener: "Look at the patterns in the `sql-migrations.md` header. If Claude edits `README.md`, which pattern would match it, and how can you tell?"
       starters:
         - "What if Claude edits a file with sed?"

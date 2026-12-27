@@ -25,6 +25,62 @@ import {
   signInVisualLearner,
 } from './helpers';
 
+const STEP_1_FIXED_CONFIG_JSON = `{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__orchard__dispatch_shipment$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/check-crate-limit.mjs"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__orchard__read_crate_scale$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ""
+          }
+        ]
+      }
+    ]
+  }
+}
+`;
+
+const PARTIALLY_EDITED_CONFIG_JSON = `{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/check-crate-limit.mjs"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__orchard__read_crate_scale$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ""
+          }
+        ]
+      }
+    ]
+  }
+}
+`;
+
 const REFERENCE_CONFIG_JSON = `{
   "hooks": {
     "PreToolUse": [
@@ -138,7 +194,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 64 canonical screenshots and runtime design geometry', async ({
+  test('captures all 66 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -501,7 +557,7 @@ test.describe('Look-lock visual capture suite', () => {
     await captureViewportPage(page, captureDir, viewportId, 'tutor-limit');
 
     // =========================================================================
-    // 5. Widget states: Walkthrough (6), Simulator (4), Config (4), Diagram (2)
+    // 5. Widget states: Walkthrough (6), Simulator (4), Config (6), Diagram (2)
     // =========================================================================
     await signInVisualLearner(page, {
       workosUserId: `visual_widgets_${viewportId}`,
@@ -647,7 +703,7 @@ test.describe('Look-lock visual capture suite', () => {
       'simulator-violation'
     );
 
-    // 5c. Config inspector (4)
+    // 5c. Config inspector (6)
     await page.goto('/lessons/topic-3-1-lesson-1');
     const configWidget = page.getByTestId('config-inspector-widget');
     await expect(configWidget).toBeVisible({ timeout: 20_000 });
@@ -687,11 +743,67 @@ test.describe('Look-lock visual capture suite', () => {
     await expect(configWidget.getByTestId('config-inspector-reference-diff')).toBeHidden({
       timeout: 5_000,
     });
-    await configWidget.getByTestId('config-inspector-editor').fill(REFERENCE_CONFIG_JSON);
+
+    // Helper: fill editor and wait for the debounced draft PATCH to settle so no 409 merge notice races with capture
+    const configEditor = configWidget.getByTestId('config-inspector-editor');
+    const fillConfigAndSettle = async (text: string, scrollMode: 'top' | 'bottom') => {
+      const patchSettled = page.waitForResponse(
+        (res) =>
+          res.request().method() === 'PATCH' &&
+          res.url().includes('/api/a2ui/surfaces/') &&
+          res.status() === 200,
+        { timeout: 10_000 }
+      );
+      await configEditor.fill(text);
+      await patchSettled;
+      await configEditor.evaluate((el, mode) => {
+        el.scrollTop = mode === 'top' ? 0 : el.scrollHeight;
+        el.dispatchEvent(new Event('scroll'));
+      }, scrollMode);
+      await configEditor.blur();
+    };
+
+    // After any edit, result box stays in place with "Check again" in note grey and cleared line marks
+    await fillConfigAndSettle(PARTIALLY_EDITED_CONFIG_JSON, 'top');
+    await expect(configWidget.getByTestId('config-validation-summary')).toHaveText('Check again', {
+      timeout: 5_000,
+    });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="config-inspector-widget"]',
+      captureDir,
+      viewportId,
+      'config-check-again'
+    );
+
+    // Step 1 done with Step 2 still left, and the other-Step disclosure line OPEN
+    await fillConfigAndSettle(STEP_1_FIXED_CONFIG_JSON, 'bottom');
     await configWidget.getByTestId('config-inspector-validate-btn').click();
     await expect(configWidget.getByTestId('config-validation-summary')).toHaveClass(/text-ok/, {
       timeout: 10_000,
     });
+    await expect(configWidget.getByTestId('config-other-steps-summary')).toBeVisible({
+      timeout: 5_000,
+    });
+    await configWidget.getByTestId('config-other-steps-summary').click();
+    await expect(configWidget.getByTestId('config-other-steps-list')).toBeVisible({
+      timeout: 5_000,
+    });
+    await configWidget.getByTestId('config-other-steps-summary').blur();
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="config-inspector-widget"]',
+      captureDir,
+      viewportId,
+      'config-step-done'
+    );
+
+    await fillConfigAndSettle(REFERENCE_CONFIG_JSON, 'bottom');
+    await configWidget.getByTestId('config-inspector-validate-btn').click();
+    await expect(configWidget.getByTestId('config-validation-summary')).toHaveText('Step 1 done.', {
+      timeout: 10_000,
+    });
+    await configWidget.getByTestId('config-inspector-validate-btn').blur();
     await captureUnclippedWidget(
       page,
       '[data-testid="config-inspector-widget"]',
@@ -1136,7 +1248,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 64 canonical screenshots exist for this viewport
+    // Verify all 66 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

@@ -1216,6 +1216,20 @@ export function DebriefWorkspace({
     [runWidgetAction]
   );
 
+  const handleResetConfigFile = useCallback<NonNullable<WidgetCallbacksValue['onResetConfigFile']>>(
+    (surfaceId, args) =>
+      runWidgetAction(
+        {
+          surfaceId,
+          submissionId: makeClientId('cfg_rst'),
+          fn: 'validateConfig',
+          args: { ...args, action: 'reset' },
+        },
+        { usesUpDraft: true }
+      ),
+    [runWidgetAction]
+  );
+
   const handleScenarioAction = useCallback(
     async (surfaceId: string, args: Record<string, unknown>) => {
       await runWidgetAction(
@@ -1918,6 +1932,7 @@ export function DebriefWorkspace({
       onStepSimulation: handleStepSimulation,
       onSubmitConceptCheck: handleSubmitConceptCheck,
       onValidateConfig: handleValidateConfig,
+      onResetConfigFile: handleResetConfigFile,
       onCommitScenarioStage: handleScenarioAction,
       onResetScenarioWalkthrough: handleResetScenario,
       onAskTutorAboutElement: handleAskTutorAboutElement,
@@ -1933,6 +1948,7 @@ export function DebriefWorkspace({
       handleStepSimulation,
       handleSubmitConceptCheck,
       handleValidateConfig,
+      handleResetConfigFile,
       handleScenarioAction,
       handleResetScenario,
       handleAskTutorAboutElement,
