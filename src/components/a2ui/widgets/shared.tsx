@@ -21,6 +21,8 @@ export interface WidgetCallbacksValue {
       action: 'step' | 'inject' | 'reset' | 'run_config';
       event?: string;
       config?: SimulationConfigDraft;
+      beatId?: string;
+      firstBeatId?: string;
     }
   ) => Promise<void> | void;
   onSubmitConceptCheck: (
@@ -40,7 +42,7 @@ export interface WidgetCallbacksValue {
     surfaceId: string,
     args: { files: Record<string, string>; activeFileId: string | null }
   ) => Promise<RpcResponse | null | undefined> | void;
-  /** Active lesson step (`beatId`) when rendered inside a lesson workspace, used to keep config check results scoped to the active Step. */
+  /** Active Teaching beat id (`beatId`) in the Lesson workspace (used for per-Step config check scoping and per-Step simulation runs). */
   activeBeatId?: string | null;
   onCommitScenarioStage?: (
     surfaceId: string,
@@ -62,6 +64,8 @@ export interface WidgetCallbacksValue {
   hideHeader?: boolean;
   /** When true, ConceptCheck renders as a scored end-of-lesson quiz item rather than an ungraded practice check. */
   isLessonQuiz?: boolean;
+  /** First Teaching beat id that uses each authored surfaceId (for migrating pre-change saved runs into the first Step). */
+  firstBeatIdBySurfaceId?: Record<string, string>;
   /** Active Teaching beat ID when rendered inside a Lesson Step (undefined in Debrief or standalone widgets). */
   currentBeatId?: string | null;
   /** Ordered Teaching beat IDs for the current Lesson, used to resolve Step-owned walkthrough decisions. */
@@ -367,9 +371,13 @@ export type OutcomeKey =
   | 'escalate'
   | 'retry'
   | 'tool_error'
+  | 'check_error'
   | 'over_budget'
   | 'compact'
   | 'complete'
+  | 'safety_limit'
+  | 'api_error'
+  | 'bad_result'
   | 'violation'
   | 'policy_violation';
 
@@ -413,6 +421,12 @@ export const OUTCOME_META: Record<
     borderClass: 'border-l-warn',
     className: 'text-warn',
   },
+  safety_limit: {
+    label: 'Stopped by the safety limit',
+    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    borderClass: 'border-l-warn',
+    className: 'text-warn',
+  },
   retry: {
     label: 'Retried',
     badgeClass: 'border-warn/45 bg-warn/14 text-warn',
@@ -425,11 +439,29 @@ export const OUTCOME_META: Record<
     borderClass: 'border-l-warn',
     className: 'text-warn',
   },
+  check_error: {
+    label: 'Error reported',
+    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    borderClass: 'border-l-warn',
+    className: 'text-warn',
+  },
   over_budget: {
     label: 'Over budget',
     badgeClass: 'border-warn/45 bg-warn/14 text-warn',
     borderClass: 'border-l-warn',
     className: 'text-warn',
+  },
+  api_error: {
+    label: 'API error',
+    badgeClass: 'border-bad/45 bg-bad/15 text-bad',
+    borderClass: 'border-l-bad',
+    className: 'text-bad',
+  },
+  bad_result: {
+    label: 'Bad result',
+    badgeClass: 'border-bad/45 bg-bad/15 text-bad',
+    borderClass: 'border-l-bad',
+    className: 'text-bad',
   },
   violation: {
     label: 'Policy violation',

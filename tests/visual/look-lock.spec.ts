@@ -2,12 +2,16 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { Pool } from 'pg';
+import { activateRelease, publishRelease } from '../../src/lib/content/release-cli';
 import {
   LOOK_LOCK_FIXED_NOW_ISO,
+  LOOK_LOCK_FROZEN_SAMPLES_REL_DIR,
   LOOK_LOCK_SCREENSHOT_NAMES,
   type LookLockViewportId,
 } from '../../src/lib/look-lock/manifest';
 import {
+  LOOK_LOCK_NAMESPACE,
+  LOOK_LOCK_RELEASE_ID,
   captureElement,
   captureFullPage,
   captureLessonWhole,
@@ -194,7 +198,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 63 canonical screenshots and runtime design geometry', async ({
+  test('captures all 66 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -643,7 +647,7 @@ test.describe('Look-lock visual capture suite', () => {
       'walkthrough-row-open'
     );
 
-    // 5b. Simulator (4) — state-machine archetype `agentic_loop`
+    // 5b. Simulator (5 on agentic_loop; 2 more on isolated frozen hook_lifecycle sample in Section 8)
     await page.goto('/lessons/topic-5-1-lesson-1');
     const simulator = page.getByTestId('simulation-lab-widget');
     await expect(simulator).toBeVisible({ timeout: 20_000 });
@@ -655,11 +659,20 @@ test.describe('Look-lock visual capture suite', () => {
       'simulator'
     );
 
-    await simulator.getByTestId('sim-event-send_user_request').click();
-    await simulator.getByTestId('sim-step-button').click();
-    await expect(simulator.getByTestId('simulation-step-count')).toContainText('1', {
-      timeout: 10_000,
-    });
+    const runSimEvent = async (eventId: string | null, expectedStepCount: number) => {
+      if (eventId) {
+        await simulator.getByTestId(`sim-event-${eventId}`).click();
+      }
+      await expect(simulator.getByTestId('sim-step-button')).toBeEnabled({ timeout: 5_000 });
+      await page.waitForTimeout(520);
+      await simulator.getByTestId('sim-step-button').click();
+      await expect(simulator.getByTestId('simulation-step-count')).toContainText(
+        `Steps: ${expectedStepCount}`,
+        { timeout: 10_000 }
+      );
+    };
+
+    await runSimEvent('send_user_request', 1);
     await captureUnclippedWidget(
       page,
       '[data-testid="simulation-lab-widget"]',
@@ -668,8 +681,7 @@ test.describe('Look-lock visual capture suite', () => {
       'simulator-running'
     );
 
-    await simulator.getByTestId('sim-event-model_returns_end_turn').click();
-    await simulator.getByTestId('sim-step-button').click();
+    await runSimEvent('model_returns_end_turn', 2);
     await expect(simulator.getByTestId('simulation-verdict')).toContainText(/completed/i, {
       timeout: 10_000,
     });
@@ -685,14 +697,44 @@ test.describe('Look-lock visual capture suite', () => {
     await expect(simulator.getByTestId('sim-event-send_user_request')).toBeVisible({
       timeout: 10_000,
     });
-    await simulator.getByTestId('sim-event-send_user_request').click();
-    await simulator.getByTestId('sim-step-button').click();
+    await runSimEvent('send_user_request', 1);
     await expect(simulator.getByTestId('sim-event-inject_parse_text_antipattern')).toBeVisible({
       timeout: 10_000,
     });
-    await simulator.getByTestId('sim-event-inject_parse_text_antipattern').click();
-    await simulator.getByTestId('sim-step-button').click();
-    await expect(simulator.getByTestId('simulation-verdict')).toContainText(/violation/i, {
+    await runSimEvent('inject_parse_text_antipattern', 2);
+    await expect(simulator.getByTestId('simulation-verdict')).toContainText(
+      /The program stopped at the word DONE/i,
+      {
+        timeout: 10_000,
+      }
+    );
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="simulation-lab-widget"]',
+      captureDir,
+      viewportId,
+      'simulator-violation'
+    );
+
+    // `simulator-safety-stop`: hit maxIterations (6) via normal tool rounds
+    await simulator.getByTestId('sim-reset-button').click();
+    await expect(simulator.getByTestId('sim-event-send_user_request')).toBeVisible({
+      timeout: 10_000,
+    });
+    await runSimEvent('send_user_request', 1); // iter 1
+    let simStep = 1;
+    for (let round = 0; round < 5; round += 1) {
+      simStep += 1;
+      await runSimEvent('model_returns_tool_use', simStep);
+      simStep += 1;
+      await runSimEvent('execute_tool_success', simStep); // round 5 hits iter 6 -> safety limit
+    }
+    await expect(simulator.getByTestId('simulation-current-state')).toHaveAttribute(
+      'data-state-id',
+      'max_iterations_reached',
+      { timeout: 10_000 }
+    );
+    await expect(simulator.getByTestId('simulation-verdict')).toContainText(/Safety cap reached/i, {
       timeout: 10_000,
     });
     await captureUnclippedWidget(
@@ -700,7 +742,7 @@ test.describe('Look-lock visual capture suite', () => {
       '[data-testid="simulation-lab-widget"]',
       captureDir,
       viewportId,
-      'simulator-violation'
+      'simulator-safety-stop'
     );
 
     // 5c. Config inspector (6)
@@ -1106,8 +1148,84 @@ test.describe('Look-lock visual capture suite', () => {
     await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
 
     // =========================================================================
-    // 8. Future frozen widget samples (isolated release, never on Course/Topic!)
+    // 8. Frozen widget samples (isolated release, never on Course/Topic!)
     // =========================================================================
+    await signInVisualLearner(page, {
+      workosUserId: `visual_frozen_rules_${viewportId}`,
+      email: 'visual-frozen-rules@example.com',
+    });
+    const rulesFixtureDir = path.resolve(
+      process.cwd(),
+      LOOK_LOCK_FROZEN_SAMPLES_REL_DIR,
+      'simulator-rules'
+    );
+    await publishRelease({
+      dir: rulesFixtureDir,
+      releaseId: 'rel-look-lock-frozen-simulator-rules-v1',
+      namespace: LOOK_LOCK_NAMESPACE,
+      databaseUrl: dbUrl,
+      releaseProfile: 'fixture_slice',
+      requireApprovals: false,
+      actor: 'look-lock-frozen-sample',
+    });
+    await activateRelease({
+      releaseId: 'rel-look-lock-frozen-simulator-rules-v1',
+      namespace: LOOK_LOCK_NAMESPACE,
+      databaseUrl: dbUrl,
+      releaseProfile: 'fixture_slice',
+      actor: 'look-lock-frozen-sample',
+    });
+    try {
+      await page.goto('/lessons/topic-1-3-lesson-1');
+      const rulesSim = page.getByTestId('simulation-lab-widget');
+      await expect(rulesSim).toBeVisible({ timeout: 20_000 });
+
+      await rulesSim.getByLabel('Verify the customer first').check();
+      await rulesSim.getByLabel('Clean up order data').check();
+      await rulesSim.getByRole('textbox', { name: 'When a refund is over $' }).fill('500');
+      await rulesSim.getByLabel('Deny and escalate').check();
+      await rulesSim.getByLabel('Root cause').check();
+      await rulesSim.getByLabel('Recommended action').check();
+      await rulesSim.getByTestId('sim-run-config-button').click();
+
+      await expect(rulesSim.getByTestId('simulation-score-badge')).toContainText(
+        '4/4 checks passed',
+        { timeout: 10_000 }
+      );
+      await expect(rulesSim.getByTestId('simulation-verdict')).toContainText(/PASS \(4\/4\)/, {
+        timeout: 10_000,
+      });
+      await captureUnclippedWidget(
+        page,
+        '[data-testid="simulation-lab-widget"]',
+        captureDir,
+        viewportId,
+        'simulator-rules-pass'
+      );
+
+      // Change one rule after passing -> neutral "Check again" without score tag; rows stay
+      await rulesSim.getByRole('textbox', { name: 'When a refund is over $' }).fill('400');
+      await expect(rulesSim.getByTestId('simulation-verdict')).toHaveText('Check again', {
+        timeout: 10_000,
+      });
+      await expect(rulesSim.getByTestId('simulation-score-badge')).toHaveCount(0);
+      await captureUnclippedWidget(
+        page,
+        '[data-testid="simulation-lab-widget"]',
+        captureDir,
+        viewportId,
+        'simulator-rules-changed'
+      );
+    } finally {
+      await activateRelease({
+        releaseId: LOOK_LOCK_RELEASE_ID,
+        namespace: LOOK_LOCK_NAMESPACE,
+        databaseUrl: dbUrl,
+        releaseProfile: 'fixture_slice',
+        actor: 'look-lock-visual-suite',
+      });
+    }
+
     await runRegisteredFrozenSamples({
       page,
       dbUrl,
@@ -1134,7 +1252,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 63 canonical screenshots exist for this viewport
+    // Verify all 66 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

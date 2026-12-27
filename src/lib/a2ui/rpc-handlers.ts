@@ -36,6 +36,9 @@ import {
   executeDeclarativeSimulationStep,
   isSimulationArchetype,
   normalizeSimulationConfig,
+  reconcileSavedSimulationMachine,
+  resolveActiveSimulationMachine,
+  usesPerStepSimulationRuns,
   type StepSimulationArgs,
 } from './simulations';
 import type { ProductionSurfaceRowInternal } from './surface-store';
@@ -85,10 +88,30 @@ function handleStepSimulation(params: {
     ? rawArchetype
     : 'hook_lifecycle';
 
-  const currentMachine =
-    currentState.machine && typeof currentState.machine === 'object'
-      ? (currentState.machine as SimulationMachineState)
+  const beatId =
+    typeof args.beatId === 'string' && args.beatId.trim().length > 0 && args.beatId.length <= 120
+      ? args.beatId.trim()
+      : undefined;
+  const firstBeatId =
+    typeof args.firstBeatId === 'string' &&
+    args.firstBeatId.trim().length > 0 &&
+    args.firstBeatId.length <= 120
+      ? args.firstBeatId.trim()
+      : undefined;
+
+  const initialVariables =
+    currentState.initialVariables &&
+    typeof currentState.initialVariables === 'object' &&
+    !Array.isArray(currentState.initialVariables)
+      ? (currentState.initialVariables as Record<string, unknown>)
       : null;
+
+  const currentMachine = resolveActiveSimulationMachine({
+    archetype,
+    state: currentState,
+    beatId,
+    firstBeatId,
+  });
 
   const currentConfig =
     currentState.config && typeof currentState.config === 'object'
@@ -100,13 +123,6 @@ function handleStepSimulation(params: {
   const initialConfig =
     currentState.initialConfig && typeof currentState.initialConfig === 'object'
       ? normalizeSimulationConfig(currentState.initialConfig)
-      : null;
-
-  const initialVariables =
-    currentState.initialVariables &&
-    typeof currentState.initialVariables === 'object' &&
-    !Array.isArray(currentState.initialVariables)
-      ? (currentState.initialVariables as Record<string, unknown>)
       : null;
 
   const currentLastRun =
@@ -128,6 +144,8 @@ function handleStepSimulation(params: {
       args.config && typeof args.config === 'object' && !Array.isArray(args.config)
         ? (args.config as Partial<SimulationConfigDraft>)
         : undefined,
+    ...(beatId ? { beatId } : {}),
+    ...(firstBeatId ? { firstBeatId } : {}),
   };
 
   let outcome;
@@ -150,6 +168,37 @@ function handleStepSimulation(params: {
     );
   }
 
+  let nextMachinesByBeat: Record<string, SimulationMachineState> | undefined;
+  if (usesPerStepSimulationRuns(archetype) && beatId) {
+    const existingMap =
+      currentState.machinesByBeat &&
+      typeof currentState.machinesByBeat === 'object' &&
+      !Array.isArray(currentState.machinesByBeat)
+        ? { ...(currentState.machinesByBeat as Record<string, SimulationMachineState>) }
+        : {};
+    // When migrating a pre-change surface on a later Step, keep the legacy run on firstBeatId.
+    if (
+      !(
+        currentState.machinesByBeat &&
+        typeof currentState.machinesByBeat === 'object' &&
+        !Array.isArray(currentState.machinesByBeat)
+      ) &&
+      firstBeatId &&
+      firstBeatId !== beatId &&
+      currentState.machine &&
+      typeof currentState.machine === 'object' &&
+      !Array.isArray(currentState.machine)
+    ) {
+      existingMap[firstBeatId] = reconcileSavedSimulationMachine(
+        archetype,
+        currentState.machine as SimulationMachineState,
+        initialVariables
+      );
+    }
+    existingMap[beatId] = outcome.machine;
+    nextMachinesByBeat = existingMap;
+  }
+
   const nextCreateSurfaceMessage = applyRpcResultToSurface(
     surface.publicSnapshot,
     'simulation_lab',
@@ -157,6 +206,7 @@ function handleStepSimulation(params: {
     {
       config: outcome.config,
       machine: outcome.machine,
+      ...(nextMachinesByBeat ? { machinesByBeat: nextMachinesByBeat } : {}),
       lastRun: outcome.lastRun,
     }
   );

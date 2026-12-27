@@ -24,3 +24,9 @@ config-pass #143
 config-compare #143
 config-step-done #143
 config-check-again #143
+simulator-running #145
+simulator-pass #145
+simulator-violation #145
+simulator-safety-stop #145
+simulator-rules-pass #145
+simulator-rules-changed #145
