@@ -43,6 +43,7 @@ export interface ActiveTutorTurnHint {
 export interface SubmittedAttemptHistoryItem {
   attemptId: string;
   status: 'submitted' | 'expired';
+  isPractice?: boolean;
   startedAt: string;
   submittedAt: string | null;
   answeredCount: number;
@@ -66,10 +67,13 @@ export interface AssessmentBriefingDTO {
   timeLimitMinutes: number | null;
   timingPolicy: 'untimed' | 'timed';
   unassistedPolicySummary: string;
+  /** Latest submitted/expired/abandoned end timestamp of this exact Topic Test (null if none or Mock Exam). */
+  lastEndedAt?: string | null;
+  /** Authoritative server timestamp when this briefing was loaded. */
+  serverNow?: string;
   pastAttempts: SubmittedAttemptHistoryItem[];
   activeAttempt: ActiveAssessmentAttemptSummary | null;
   activeTutorTurn: ActiveTutorTurnHint | null;
-  serverNow?: string;
 }
 
 export interface AssessmentGateStatusDTO {
@@ -122,6 +126,7 @@ export interface ActiveAttemptDetailDTO {
   description: string;
   pinnedContentReleaseId: string;
   status: AttemptStatus;
+  isPractice?: boolean;
   startedAt: string;
   expiresAt: string | null;
   submittedAt: string | null;
@@ -227,6 +232,7 @@ export interface AttemptResultsDTO {
   title: string;
   pinnedContentReleaseId: string;
   status: 'submitted' | 'expired';
+  isPractice?: boolean;
   startedAt: string;
   submittedAt: string | null;
   gradedAt: string;

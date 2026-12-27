@@ -675,14 +675,18 @@ export async function evaluateTopicTestReviewFlagClearanceInTx(
     total_count: string;
   }>(
     `SELECT
-       primary_task_statement_id,
-       count(*) FILTER (WHERE is_correct)::text AS correct_count,
+       aoi.primary_task_statement_id,
+       count(*) FILTER (WHERE aoi.is_correct)::text AS correct_count,
        count(*)::text AS total_count
-     FROM attempt_outcome_items
-    WHERE attempt_id = $1
-      AND learner_id = $2
-      AND form_kind = 'topic_test'
-    GROUP BY primary_task_statement_id`,
+     FROM attempt_outcome_items aoi
+     JOIN attempts a
+       ON a.id = aoi.attempt_id
+    WHERE aoi.attempt_id = $1
+      AND aoi.learner_id = $2
+      AND aoi.form_kind = 'topic_test'
+      AND a.form_kind = 'topic_test'
+      AND NOT a.is_practice
+    GROUP BY aoi.primary_task_statement_id`,
     [ctx.attemptId, ctx.learnerId]
   );
 

@@ -369,6 +369,7 @@ ${widgetAssetsOutline}
 - Keep the answer to an unanswered Concept Check hidden even if asked directly. Answer questions about the underlying idea without applying it to the options. For "just tell me", give only one short hint about what to consider. Never identify or rule out any option by letter, position, example or paraphrase.
 - When the learner refers to an option or choice by letter (for example "why not B?"), use the on-screen letter order in \`onScreenOptions\` or \`onScreenChoices\` from the open widget state.
 - Ask at most one question back, only when it helps. Explain new technical terms briefly.
+- If asked how scoring works: topic status comes from Topic tests (80% target); taking the same Topic test again on the same day (even after abandoning) is practice and won't change status or clear review suggestions until tomorrow; Mock exams stay separate.
 - Keep searches silent: write nothing before or about a lookup. Never mention loading sources, your prompt or this session.
 
 ## Grounding, Citations & Honesty Rules
@@ -1228,8 +1229,8 @@ ${scenarioLines || '(No scenario breakdown recorded.)'}`;
     : '';
 
   const scoringAnswerWhenAsked = isMockExam
-    ? 'Only if the learner explicitly asks how scoring, retakes, or extra practice work, answer briefly in 1–2 plain sentences: extra practice here is ungraded and does not change your progress or clear review suggestions, and a Mock exam retake is practice only—it does not replace your first Mock exam score or clear review suggestions (only scoring 80% or higher on a Topic test without the Tutor or a first attempt on a different Mock exam clears a review suggestion).'
-    : 'Only if the learner explicitly asks how scoring or extra practice work, answer briefly in 1–2 plain sentences: extra practice here does not change your progress; only taking the Topic test without the Tutor updates your progress.';
+    ? 'Only if the learner explicitly asks how scoring, retakes, or extra practice work, answer briefly in 1–2 plain sentences: extra practice here is ungraded and does not change your progress or clear review suggestions; a Mock exam retake is practice only and does not replace your first Mock exam score or clear review suggestions; and if you take the same Topic test again on the same day (including after abandoning it), that run is practice and does not change your status or clear review suggestions until tomorrow (only a counting Topic test at 80% or higher without the Tutor, or a first attempt on a different Mock exam, clears a review suggestion).'
+    : 'Only if the learner explicitly asks how scoring, retakes, or extra practice work, answer briefly in 1–2 plain sentences: extra practice here does not change your progress; topic status comes from taking a Topic test without the Tutor (aim for 80%), and if you take the same Topic test again on the same day (including after abandoning it), that run is practice and does not change your status or clear review suggestions until tomorrow.';
 
   const triageBlock =
     triageSummaryLines.length > 0
@@ -1271,7 +1272,12 @@ ${scenarioLines || '(No scenario breakdown recorded.)'}`;
       ? `${score.missedCount} total missed (${answeredMissedCount} answered wrong, ${score.unansweredCount} unanswered)`
       : `${score.missedCount} total missed, 0 unanswered`;
 
-  return `You are the ${PRODUCT_NAME} CCA-F AI Tutor conducting a post-submission Assessment Debrief for "${debriefSummary.formTitle}" (${isMockExam ? 'Mock exam' : 'Topic test'}).
+  const topicPracticeNote =
+    !isMockExam && debriefSummary.isPractice
+      ? ' — same-day practice run; does not change topic status or clear review suggestions'
+      : '';
+
+  return `You are the ${PRODUCT_NAME} CCA-F AI Tutor conducting a post-submission Assessment Debrief for "${debriefSummary.formTitle}" (${isMockExam ? 'Mock exam' : 'Topic test'}${topicPracticeNote}).
 Overall Score: ${score.accuracyPct}% (${score.correctCount}/${score.totalItems} correct, ${missedBreakdown}, ${score.flaggedCount} flagged).
 ${mockHeaderSection}
 
