@@ -1499,6 +1499,7 @@ export function applyRpcResultToSurface(
   options?: {
     config?: SimulationConfigDraft;
     machine?: SimulationMachineState;
+    machinesByBeat?: Record<string, SimulationMachineState>;
     lastRun?: SimulationRunResult | null;
   }
 ): Record<string, unknown> {
@@ -1522,6 +1523,9 @@ export function applyRpcResultToSurface(
       stateObj.machine = options.machine;
     } else if (result && typeof result === 'object' && 'currentState' in result) {
       stateObj.machine = result;
+    }
+    if (options?.machinesByBeat) {
+      stateObj.machinesByBeat = options.machinesByBeat;
     }
     if (options?.lastRun !== undefined) {
       stateObj.lastRun = options.lastRun;

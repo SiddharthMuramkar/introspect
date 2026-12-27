@@ -25,6 +25,7 @@ const SERVER_OWNED_MERGE_KEYS = new Set([
   'lastRun',
   'lastValidation',
   'machine',
+  'machinesByBeat',
   'grading',
   'firstAttempt',
   'maxAttempts',

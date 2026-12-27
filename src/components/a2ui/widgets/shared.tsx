@@ -21,6 +21,8 @@ export interface WidgetCallbacksValue {
       action: 'step' | 'inject' | 'reset' | 'run_config';
       event?: string;
       config?: SimulationConfigDraft;
+      beatId?: string;
+      firstBeatId?: string;
     }
   ) => Promise<void> | void;
   onSubmitConceptCheck: (
@@ -56,6 +58,10 @@ export interface WidgetCallbacksValue {
   hideHeader?: boolean;
   /** When true, ConceptCheck renders as a scored end-of-lesson quiz item rather than an ungraded practice check. */
   isLessonQuiz?: boolean;
+  /** Active Teaching beat id in the Lesson workspace (used for per-Step independent simulation runs). */
+  activeBeatId?: string | null;
+  /** First Teaching beat id that uses each authored surfaceId (for migrating pre-change saved runs into the first Step). */
+  firstBeatIdBySurfaceId?: Record<string, string>;
 }
 
 const noopCallbacks: WidgetCallbacksValue = {
@@ -357,9 +363,13 @@ export type OutcomeKey =
   | 'escalate'
   | 'retry'
   | 'tool_error'
+  | 'check_error'
   | 'over_budget'
   | 'compact'
   | 'complete'
+  | 'safety_limit'
+  | 'api_error'
+  | 'bad_result'
   | 'violation'
   | 'policy_violation';
 
@@ -403,6 +413,12 @@ export const OUTCOME_META: Record<
     borderClass: 'border-l-warn',
     className: 'text-warn',
   },
+  safety_limit: {
+    label: 'Stopped by the safety limit',
+    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    borderClass: 'border-l-warn',
+    className: 'text-warn',
+  },
   retry: {
     label: 'Retried',
     badgeClass: 'border-warn/45 bg-warn/14 text-warn',
@@ -415,11 +431,29 @@ export const OUTCOME_META: Record<
     borderClass: 'border-l-warn',
     className: 'text-warn',
   },
+  check_error: {
+    label: 'Error reported',
+    badgeClass: 'border-warn/45 bg-warn/14 text-warn',
+    borderClass: 'border-l-warn',
+    className: 'text-warn',
+  },
   over_budget: {
     label: 'Over budget',
     badgeClass: 'border-warn/45 bg-warn/14 text-warn',
     borderClass: 'border-l-warn',
     className: 'text-warn',
+  },
+  api_error: {
+    label: 'API error',
+    badgeClass: 'border-bad/45 bg-bad/15 text-bad',
+    borderClass: 'border-l-bad',
+    className: 'text-bad',
+  },
+  bad_result: {
+    label: 'Bad result',
+    badgeClass: 'border-bad/45 bg-bad/15 text-bad',
+    borderClass: 'border-l-bad',
+    className: 'text-bad',
   },
   violation: {
     label: 'Policy violation',

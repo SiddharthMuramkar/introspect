@@ -168,7 +168,7 @@ const TRY_IT_RUNS: Array<{
       3: [
         ['Send user request', 'Model returns stop_reason: "end_turn"'],
         ...[
-          'Stop retrying and explain the failure (end_turn)',
+          'Stop retrying and explain the failure',
           'Hand off to a human with error details',
         ].map((ending) => [
           'Send user request',
@@ -209,8 +209,14 @@ const TRY_IT_RUNS: Array<{
           'Set tool_choice: { type: "tool", name: "extract_invoice" }',
           'Enable manual extended thinking with forced tool_choice',
         ],
-        ['Set tool_choice: { type: "any" }'],
-        ['Set tool_choice: { type: "auto" }'],
+        [
+          'Set tool_choice: { type: "any" }',
+          'Enable manual extended thinking with tool_choice: "any"',
+        ],
+        [
+          'Set tool_choice: { type: "auto" }',
+          'Enable manual extended thinking with tool_choice: "auto"',
+        ],
       ],
     },
   },
@@ -221,18 +227,19 @@ const TRY_IT_RUNS: Array<{
       3: [
         [
           'Generate structured JSON candidate',
-          'Candidate fits schema, but line sum differs from total',
+          'Claude reads $700 where the manifest prints $1,200',
           'Send the $500 difference back for 1 repair',
+          'Retry 1 reconciles the line sum and total',
         ],
         [
           'Generate structured JSON candidate',
-          'Candidate fits schema, but line sum differs from total',
-          'Route to a person (source contradicts itself)',
+          'Claude leaves out the $500 storage fee stamped waived',
+          'Route to a person',
         ],
         [
           'Generate structured JSON candidate',
           'Candidate omits a required field or enum value',
-          'Retry 1 still fails schema -> route to quarantine',
+          'Retry 1 still fails schema',
         ],
       ],
     },
@@ -719,12 +726,29 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
               .filter({ has: page.getByText(label, { exact: true }) });
             await expect(choice, `${where}: "${label}" is on screen`).toHaveCount(1);
             const radio = choice.getByRole('radio');
-            await sim.locator('input[type="radio"]:checked').focus();
-            for (let i = 0; i < 6 && !(await radio.isChecked()); i += 1) {
-              await page.keyboard.press('ArrowDown');
+            const totalChoices = await sim.locator('input[type="radio"]').count();
+            const stepBtn = sim.getByTestId('sim-step-button');
+            if (totalChoices >= 2) {
+              await expect(
+                sim.locator('input[type="radio"]:checked'),
+                `${where}: nothing pre-selected when ${totalChoices} choices exist`
+              ).toHaveCount(0);
+              await expect(stepBtn).toBeDisabled();
+              await sim.locator('input[type="radio"]').first().focus();
+              if (await radio.evaluate((el) => el === document.activeElement)) {
+                await page.keyboard.press('Space');
+              } else {
+                for (let i = 0; i < 8 && !(await radio.isChecked()); i += 1) {
+                  await page.keyboard.press('ArrowDown');
+                }
+              }
+            } else {
+              await sim.locator('input[type="radio"]:checked').focus();
             }
             await expect(radio, `${where}: "${label}" is picked`).toBeChecked();
-            await tabTo(sim.getByTestId('sim-step-button'));
+            await expect(stepBtn).toBeEnabled();
+            await tabTo(stepBtn);
+            await page.waitForTimeout(520);
             await page.keyboard.press('Enter');
             await expect(stepCount).toContainText(`Steps: ${index + 1}`);
           }

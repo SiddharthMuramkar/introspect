@@ -85,6 +85,9 @@ import {
 import {
   DEFAULT_SIMULATION_CONFIG,
   HOOK_LIFECYCLE_EXAM_DOMAIN as LESSON_EXAM_DOMAIN,
+  isSimulationArchetype,
+  resolveActiveSimulationMachine,
+  usesPerStepSimulationRuns,
 } from '@/lib/a2ui/simulations';
 import {
   startOrResumeLessonSession,
@@ -983,6 +986,27 @@ async function runProductionTutorTurnRegistered(
           ),
         }
       : persistedSummary;
+    if (
+      s.widgetKind === 'simulation_lab' &&
+      !isDebrief &&
+      currentBeat?.beatId &&
+      isSimulationArchetype(mergedSummary.archetype) &&
+      usesPerStepSimulationRuns(mergedSummary.archetype)
+    ) {
+      const firstBeatForAsset = lessonLoadedContext?.beats.find((b) =>
+        b.assetIds.some(
+          (aid) => s.assetId === aid || s.surfaceId === makeStageSurfaceId(aid)
+        )
+      )?.beatId;
+      const resolvedMachine = resolveActiveSimulationMachine({
+        archetype: mergedSummary.archetype,
+        state: mergedSummary,
+        beatId: currentBeat.beatId,
+        firstBeatId: firstBeatForAsset ?? null,
+      });
+      mergedSummary.machine = resolvedMachine;
+      delete mergedSummary.machinesByBeat;
+    }
     return {
       surfaceId: s.surfaceId,
       widgetKind: s.widgetKind,

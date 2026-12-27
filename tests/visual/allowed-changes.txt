@@ -7,3 +7,9 @@
 #   "## Screenshots this ticket may change" BEFORE the pull request's first commit.
 # - Permission lasts for one pull request only. Older lines may stay in this file,
 #   but they allow nothing on later pull requests.
+simulator-running #145
+simulator-pass #145
+simulator-violation #145
+simulator-safety-stop #145
+simulator-rules-pass #145
+simulator-rules-changed #145

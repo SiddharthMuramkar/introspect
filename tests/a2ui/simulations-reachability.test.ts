@@ -244,11 +244,13 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
         }
       }
 
-      // 4. Every non-terminal state (except hook_lifecycle order_unnormalized where a prior violation was intentionally unrecovered)
+      // 4. Every non-terminal state (except intentional unrecoverable branches like hook_lifecycle order_unnormalized
+      // or validation_retry waived_fee_retrying_once where a repair was already wasted on a contradictory source)
       // must reach a passing terminal state directly WITHOUT even needing Reset!
       for (const [stateId, snapshot] of reachableMap.entries()) {
         if (snapshot.isTerminal) continue;
         if (archetype === 'hook_lifecycle' && stateId === 'order_unnormalized') continue;
+        if (archetype === 'validation_retry' && stateId === 'waived_fee_retrying_once') continue;
         const directPath = findPassingPathFromMachine(archetype, snapshot);
         expect(
           directPath,
@@ -273,7 +275,7 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
     expect(unsafe.currentState).toBe('truncated_tool_violation');
     expect(unsafe.isTerminal).toBe(true);
     expect(unsafe.passed).toBe(false);
-    expect(unsafe.trace.at(-1)?.outcome).toBe('violation');
+    expect(unsafe.trace.at(-1)?.outcome).toBe('bad_result');
     expect(unsafe.trace.at(-1)?.detail.toLowerCase()).toContain('max_tokens');
 
     // Recovery 1: raising max_tokens and re-sending recovers cleanly
@@ -336,7 +338,7 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
     expect(handedOff.variables.handedOff).toBe(true);
   });
 
-  it('validation_retry: wrong total can be repaired once (passing or escalating), or sent directly to a person on source contradiction', () => {
+  it('validation_retry: misread charge repairs once (passing or escalating) while waived fee goes straight to a person', () => {
     const initialVars = {
       companyName: 'Helios Freight Logistics',
       manifestId: 'mfst_7419',
@@ -348,32 +350,33 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
       variables: initialVars,
     });
     const validating = stepMachine('validation_retry', start, 'generate_candidate', 1, initialVars);
-    const mismatch = stepMachine(
+
+    // Misread $700 branch
+    const misread = stepMachine(
       'validation_retry',
       validating,
-      'inject_semantic_mismatch',
+      'inject_misread_charge',
       2,
       initialVars
     );
-
-    expect(mismatch.currentState).toBe('semantic_violation');
-    expect(mismatch.isTerminal).toBe(false);
-    expect(mismatch.trace.at(-1)?.outcome).toBe('violation');
-    expect(mismatch.trace.at(-1)?.passed).toBe(false);
-    expect(mismatch.availableEvents.map((e) => e.id)).toEqual([
+    expect(misread.currentState).toBe('misread_total_mismatch');
+    expect(misread.isTerminal).toBe(false);
+    expect(misread.trace.at(-1)?.outcome).toBe('check_error');
+    expect(misread.trace.at(-1)?.passed).toBe(true);
+    expect(misread.availableEvents.map((e) => e.id)).toEqual([
       'repair_semantic_with_difference',
-      'escalate_contradictory_source',
+      'escalate_to_person',
     ]);
 
     // Path A: repair once with the $500 difference -> passes!
     const repairing = stepMachine(
       'validation_retry',
-      mismatch,
+      misread,
       'repair_semantic_with_difference',
       3,
       initialVars
     );
-    expect(repairing.currentState).toBe('semantic_retrying_once');
+    expect(repairing.currentState).toBe('misread_retrying_once');
     expect(String(repairing.variables.feedbackSent)).toContain('$500');
     const repaired = stepMachine(
       'validation_retry',
@@ -387,7 +390,7 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
     expect(repaired.passed).toBe(true);
     expect(repaired.variables.semanticValid).toBe(true);
 
-    // Path B: repair once -> totals still disagree -> routed to a person!
+    // Path B: repair once -> totals still disagree -> routed to a person (passes, NOT sourceContradiction)
     const repairEsc = stepMachine(
       'validation_retry',
       repairing,
@@ -399,14 +402,23 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
     expect(repairEsc.isTerminal).toBe(true);
     expect(repairEsc.passed).toBe(true);
     expect(repairEsc.variables.fallbackEmitted).toBe(true);
-    expect(repairEsc.variables.sourceContradiction).toBe(true);
+    expect(repairEsc.variables.sourceContradiction).toBe(false);
 
-    // Path C: source contradicts itself -> goes straight to a person!
+    // Path C: waived fee (source contradicts itself) -> goes straight to a person!
+    const feeMismatch = stepMachine(
+      'validation_retry',
+      validating,
+      'inject_waived_fee',
+      6,
+      initialVars
+    );
+    expect(feeMismatch.currentState).toBe('waived_fee_mismatch');
+    expect(feeMismatch.variables.sourceContradiction).toBe(true);
     const directEsc = stepMachine(
       'validation_retry',
-      mismatch,
+      feeMismatch,
       'escalate_contradictory_source',
-      6,
+      7,
       initialVars
     );
     expect(directEsc.currentState).toBe('fallback_emitted');
@@ -420,7 +432,7 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
       variables: customVars,
     });
     const cVal = stepMachine('validation_retry', cStart, 'generate_candidate', 10, customVars);
-    const cMis = stepMachine('validation_retry', cVal, 'inject_semantic_mismatch', 11, customVars);
+    const cMis = stepMachine('validation_retry', cVal, 'inject_misread_charge', 11, customVars);
     expect(cMis.currentStateLabel).toContain('$4,900');
     expect(cMis.currentStateLabel).toContain('$5,200');
     expect(cMis.availableEvents[0].label).toContain('$300');
@@ -450,7 +462,7 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
     expect(html(run([]))).not.toContain(LINE_SUM);
     expect(html(run(['generate_candidate', 'inject_schema_error']))).not.toContain(LINE_SUM);
 
-    const mismatch = run(['generate_candidate', 'inject_semantic_mismatch']);
+    const mismatch = run(['generate_candidate', 'inject_misread_charge']);
     expect(mismatch.variables.computedLineSumUsd).toBe(17950);
     expect(reading(html(mismatch), LINE_SUM)).toContain('17,950');
 
@@ -459,7 +471,7 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
       ['generate_candidate', 'inject_schema_error', 'retry_succeeds'],
       [
         'generate_candidate',
-        'inject_semantic_mismatch',
+        'inject_misread_charge',
         'repair_semantic_with_difference',
         'semantic_repair_succeeds',
       ],
@@ -474,14 +486,14 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
 
     const repaired = run([
       'generate_candidate',
-      'inject_semantic_mismatch',
+      'inject_misread_charge',
       'repair_semantic_with_difference',
       'semantic_repair_succeeds',
     ]);
     expect(repaired.trace.at(-1)?.summary).toContain('$500');
 
     // Equal totals still give the mismatch path a real difference.
-    const equal = run(['generate_candidate', 'inject_semantic_mismatch'], {
+    const equal = run(['generate_candidate', 'inject_misread_charge'], {
       declaredTotalUsd: 5200,
       computedLineSumUsd: 5200,
     });
@@ -504,7 +516,10 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
     const cutOff = legend('agentic_loop', ['send_user_request', 'model_returns_max_tokens']);
     expect(cutOff).toContain('reply hit its max_tokens output limit');
     expect(cutOff).not.toContain('prompt above input limit');
-    const tooLong = legend('context_compaction', ['append_verbose_tool_outputs']);
+    const tooLong = legend('context_compaction', [
+      'append_verbose_tool_outputs',
+      'append_verbose_tool_outputs',
+    ]);
     expect(tooLong).toContain('prompt above input limit');
     expect(tooLong).not.toContain('max_tokens output limit');
   });
@@ -672,7 +687,8 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
         'generate_candidate',
         'validation_passes',
         'inject_schema_error',
-        'inject_semantic_mismatch',
+        'inject_misread_charge',
+        'inject_waived_fee',
         'retry_succeeds',
         'retry_fails_fallback',
       ],
@@ -780,7 +796,7 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
           'Model returns stop_reason: "end_turn"',
           'Return tool error (is_error: true)',
           'Model adjusts arguments and retries tool_use',
-          'Stop retrying and explain the failure (end_turn)',
+          'Stop retrying and explain the failure',
           'Hand off to a human with error details',
           'Stop loop by scanning reply text for "DONE"',
           'Model returns stop_reason: "max_tokens" mid-tool-call',
@@ -805,11 +821,12 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
         // the shared first event. The rest must still exist for those situations to be playable.
         requiredPhrasesInLesson: ['Generate structured JSON candidate'],
         requiredLiveLabels: [
-          'Candidate fits schema, but line sum differs from total',
+          'Claude reads $700 where the manifest prints $1,200',
+          'Claude leaves out the $500 storage fee stamped waived',
           'Send the $500 difference back for 1 repair',
-          'Route to a person (source contradicts itself)',
+          'Route to a person',
           'Candidate omits a required field or enum value',
-          'Retry 1 still fails schema -> route to quarantine',
+          'Retry 1 still fails schema',
         ],
       },
       {

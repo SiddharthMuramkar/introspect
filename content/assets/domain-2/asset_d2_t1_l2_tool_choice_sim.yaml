@@ -24,8 +24,8 @@ tutor_notes: >
   extended thinking (thinking: { type: "enabled" }) requires tool_choice: "auto" (or "none"),
   whereas adaptive thinking skips thinking on a forced turn.
 scenario_summary: >
-  A procurement triage agent receives incoming vendor invoices alongside 4 scoped tools.
+  A procurement triage agent on Claude Sonnet 4.6 receives incoming vendor invoices alongside 4 scoped tools.
   Test Messages API tool_choice modes ("auto", "any", "tool", and "none") to verify
-  dispatch behavior and manual extended-thinking compatibility before deploying the workflow.
+  dispatch behavior and manual extended-thinking compatibility.
 initial_state:
   currentState: router_ready

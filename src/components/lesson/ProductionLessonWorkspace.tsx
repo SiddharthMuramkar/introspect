@@ -1840,6 +1840,8 @@ export function ProductionLessonWorkspace({
         action: 'step' | 'inject' | 'reset' | 'run_config';
         event?: string;
         config?: SimulationConfigDraft;
+        beatId?: string;
+        firstBeatId?: string;
       }
     ) => {
       await invokeSurfaceRpc(
@@ -2593,6 +2595,24 @@ export function ProductionLessonWorkspace({
     void runQuizProgressAction({ action: 'retake_quiz' });
   }, [runQuizProgressAction]);
 
+  const currentBeatIndex = progress?.currentBeatIndex ?? 0;
+  const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
+  const currentBeat = beats[currentBeatIndex] ?? beats[0];
+  currentBeatIdRef.current = currentBeat?.beatId ?? null;
+
+  const firstBeatIdBySurfaceId = useMemo<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const beat of beats) {
+      for (const aid of beat.assetIds) {
+        const stageId = makeStageSurfaceId(aid);
+        if (!(stageId in map)) {
+          map[stageId] = beat.beatId;
+        }
+      }
+    }
+    return map;
+  }, [beats]);
+
   const widgetCallbacks = useMemo<WidgetCallbacksValue>(
     () => ({
       onDraftChange: handleDraftChange,
@@ -2610,6 +2630,8 @@ export function ProductionLessonWorkspace({
       onOpenCitation: handleOpenCitation,
       dirtyDraftOverlay,
       hideInlineSources: true,
+      activeBeatId: currentBeat?.beatId ?? null,
+      firstBeatIdBySurfaceId,
     }),
     [
       handleDraftChange,
@@ -2626,13 +2648,11 @@ export function ProductionLessonWorkspace({
       citations,
       handleOpenCitation,
       dirtyDraftOverlay,
+      currentBeat?.beatId,
+      firstBeatIdBySurfaceId,
     ]
   );
 
-  const currentBeatIndex = progress?.currentBeatIndex ?? 0;
-  const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
-  const currentBeat = beats[currentBeatIndex] ?? beats[0];
-  currentBeatIdRef.current = currentBeat?.beatId ?? null;
   const displayLessonTitle = useMemo(
     () => formatLearnerTitle(lessonTitle, lessonLearnerTitle),
     [lessonTitle, lessonLearnerTitle]

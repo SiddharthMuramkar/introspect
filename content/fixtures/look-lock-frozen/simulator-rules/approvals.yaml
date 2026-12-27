@@ -1,0 +1,8 @@
+schema_version: 1
+approvals:
+  - target_type: lesson
+    target_id: topic-1-3-lesson-1
+    content_sha256: 85bb2a05913a6ddd92b76b04df83939a97accb21163c10a4421fed28eb147bb9
+    approved_by: look-lock-fixture@introspect.test
+    approved_at: 2026-06-15T12:00:00Z
+    adjudications: []

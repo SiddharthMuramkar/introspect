@@ -23,6 +23,7 @@ import type {
   SimulationRunResult,
   SimulationTraceStep,
 } from '@/lib/contracts';
+import { resolveActiveSimulationMachine } from '@/lib/a2ui/simulations';
 import {
   getOutcomeMeta,
   InlineText,
@@ -76,7 +77,7 @@ const STATE_ID_LABELS: Record<string, string> = {
   truncated_tool_violation: 'Unsafe truncated call',
   escalated_to_human: 'Handed off to human',
   max_iterations_reached: 'Max iterations reached',
-  antipattern_violation: 'Policy violation',
+  antipattern_violation: 'Stopped at the word DONE',
   completed: 'Completed',
   request_received: 'Request received',
   identity_verified: 'Identity verified',
@@ -89,10 +90,13 @@ const STATE_ID_LABELS: Record<string, string> = {
   routed_auto: 'Routed (auto)',
   routed_any: 'Routed (any)',
   routed_forced: 'Routed (forced tool)',
-  router_violation: 'Routing violation',
+  router_violation: 'Request refused by the API',
   healthy_window: 'Healthy window',
+  healthy_window_filled: 'Healthy window',
   threshold_exceeded: 'Ceiling exceeded',
   compacted_cleanly: 'Compacted cleanly',
+  compacted_early: 'Compacted cleanly',
+  compacted_late: 'Compacted cleanly',
   cache_busted: 'Prefix cache missed',
   facts_lost: 'Facts lost',
   history_overwritten: 'History overwritten',
@@ -101,6 +105,13 @@ const STATE_ID_LABELS: Record<string, string> = {
   retrying_once: 'Retrying once',
   semantic_violation: 'Total mismatch',
   semantic_retrying_once: 'Repairing total (retry 1)',
+  misread_total_mismatch: 'Total mismatch',
+  misread_retrying_once: 'Repairing total (retry 1)',
+  waived_fee_mismatch: 'Total mismatch',
+  waived_fee_retrying_once: 'Repairing total (retry 1)',
+  escalated_too_early: 'Escalated too early',
+  waived_fee_saved: 'Waived fee saved',
+  repair_wasted: 'Repair wasted',
   fallback_emitted: 'Human review quarantine',
   accepted: 'Accepted',
 };
@@ -156,6 +167,34 @@ const MACHINE_PHASE_STYLES = {
     verdictClass: 'text-ok',
     Icon: CheckCircle2,
   },
+  safety_limit: {
+    label: 'Stopped by the safety limit',
+    containerClass: 'border-warn/45 bg-warn/[0.08]',
+    pillClass: 'border-warn/45 bg-warn/14 text-warn',
+    verdictClass: 'text-warn',
+    Icon: AlertTriangle,
+  },
+  escalated: {
+    label: 'Escalated',
+    containerClass: 'border-warn/45 bg-warn/[0.08]',
+    pillClass: 'border-warn/45 bg-warn/14 text-warn',
+    verdictClass: 'text-warn',
+    Icon: AlertTriangle,
+  },
+  api_error: {
+    label: 'API error',
+    containerClass: 'border-bad/45 bg-bad/[0.09]',
+    pillClass: 'border-bad/45 bg-bad/15 text-bad',
+    verdictClass: 'text-bad',
+    Icon: ShieldAlert,
+  },
+  bad_result: {
+    label: 'Bad result',
+    containerClass: 'border-bad/45 bg-bad/[0.09]',
+    pillClass: 'border-bad/45 bg-bad/15 text-bad',
+    verdictClass: 'text-bad',
+    Icon: ShieldAlert,
+  },
   violation: {
     label: 'Policy violation',
     containerClass: 'border-bad/45 bg-bad/[0.09]',
@@ -164,6 +203,30 @@ const MACHINE_PHASE_STYLES = {
     Icon: ShieldAlert,
   },
 } as const;
+
+function resolveMachinePhaseKey(
+  machine: SimulationMachineState | null
+): keyof typeof MACHINE_PHASE_STYLES {
+  if (!machine) return 'ready';
+  if (machine.isTerminal) {
+    if (machine.passed) return 'passed';
+    const lastOutcome = machine.trace[machine.trace.length - 1]?.outcome;
+    if (lastOutcome === 'safety_limit' || machine.currentState === 'max_iterations_reached') {
+      return 'safety_limit';
+    }
+    if (lastOutcome === 'escalate') {
+      return 'escalated';
+    }
+    if (lastOutcome === 'api_error' || machine.currentState === 'router_violation') {
+      return 'api_error';
+    }
+    if (lastOutcome === 'violation' && machine.archetype === 'hook_lifecycle') {
+      return 'violation';
+    }
+    return 'bad_result';
+  }
+  return machine.stepCount === 0 ? 'ready' : 'running';
+}
 
 type ShownEventKind = Exclude<SimulationMachineEventOption['kind'], 'fault'>;
 
@@ -217,7 +280,8 @@ export function orderSimulationChoices(
 }
 
 const NEGATIVE_BOOLEAN_KEYS =
-  /anti.?pattern|violation|error|loop.?exceeded|failed|stale|overflow|truncated|contradiction/i;
+  /anti.?pattern|violation|error|loop.?exceeded|failed|stale|overflow|truncated/i;
+const WARN_BOOLEAN_KEYS = /contradiction/i;
 const POSITIVE_BOOLEAN_KEYS =
   /complete|passed|safe|valid|verified|resolved|succeeded|normalized|preserved|intact|cache.?hit|refund.?blocked|fallback.?emitted|handed.?off/i;
 
@@ -225,6 +289,11 @@ function getBooleanBadgeClass(key: string, value: boolean): string {
   if (NEGATIVE_BOOLEAN_KEYS.test(key)) {
     return value
       ? 'border-bad/35 bg-bad/15 text-bad'
+      : 'border-line bg-raised text-ink-muted';
+  }
+  if (WARN_BOOLEAN_KEYS.test(key)) {
+    return value
+      ? 'border-warn/45 bg-warn/14 text-warn'
       : 'border-line bg-raised text-ink-muted';
   }
   if (POSITIVE_BOOLEAN_KEYS.test(key)) {
@@ -255,9 +324,13 @@ const TRACE_OUTCOME_GLOSS: Record<string, string> = {
   normalize: 'data cleaned',
   compact: 'prompt trimmed',
   escalate: 'handed to human',
+  safety_limit: 'too many rounds',
   retry: 'recovered & retried',
   tool_error: 'tool failed; model can recover',
+  check_error: 'found by a check',
   over_budget: 'prompt above input limit',
+  api_error: 'request refused',
+  bad_result: 'the run ended badly',
   violation: 'rule broken',
   policy_violation: 'rule broken',
 };
@@ -296,7 +369,16 @@ function resolveValidationReadings(
       ? { ...variables, computedLineSumUsd: variables.declaredTotalUsd }
       : variables;
   }
-  if (trace.some((entry) => entry.event === 'inject_semantic_mismatch')) return variables;
+  if (
+    trace.some(
+      (entry) =>
+        entry.event === 'inject_misread_charge' ||
+        entry.event === 'inject_waived_fee' ||
+        entry.event === 'inject_semantic_mismatch'
+    )
+  ) {
+    return variables;
+  }
   return Object.fromEntries(
     Object.entries(variables).filter(([key]) => key !== 'computedLineSumUsd')
   );
@@ -716,6 +798,69 @@ function TraceStep({ step, isPointedAt }: { step: SimulationTraceStep; isPointed
   );
 }
 
+const STEP_CLICK_COOLDOWN_MS = 500;
+
+type CheckedHookConfig = Omit<SimulationConfigDraft, 'learnerNotes'>;
+
+function isHookConfigEqual(draft: SimulationConfigDraft, checked: CheckedHookConfig): boolean {
+  return (
+    draft.requireIdentityGate === checked.requireIdentityGate &&
+    draft.refundThresholdUsd === checked.refundThresholdUsd &&
+    draft.preToolUseAction === checked.preToolUseAction &&
+    draft.postToolUseNormalize === checked.postToolUseNormalize &&
+    draft.handoffFields.customerId === checked.handoffFields.customerId &&
+    draft.handoffFields.rootCause === checked.handoffFields.rootCause &&
+    draft.handoffFields.refundAmount === checked.handoffFields.refundAmount &&
+    draft.handoffFields.recommendedAction === checked.handoffFields.recommendedAction
+  );
+}
+
+function resolveCheckedHookConfig(runResult: SimulationRunResult | undefined): CheckedHookConfig | null {
+  if (!runResult) return null;
+  if (runResult.checkedConfig) return runResult.checkedConfig;
+  const steps = Array.isArray(runResult.steps) ? runResult.steps : [];
+  const idStep = steps.find((s) => s.phase === 'identity_check');
+  const postStep = steps.find((s) => s.phase === 'post_tool_use');
+  const preStep = steps.find((s) => s.phase === 'pre_tool_use');
+  const handoffStep = steps.find((s) => s.phase === 'escalation_handoff');
+  if (!idStep || !postStep || !preStep || !handoffStep) return null;
+
+  let refundThresholdUsd: number | null = null;
+  let preToolUseAction: SimulationConfigDraft['preToolUseAction'] | null = null;
+  if (preStep.passed) {
+    preToolUseAction = 'deny_and_escalate';
+    const m = />\s*\$(\d+)/.exec(preStep.payloadSummary);
+    if (m) refundThresholdUsd = Number(m[1]);
+  } else {
+    const m = /threshold=\$(\d+),\s*action=(deny_and_escalate|allow_warn|prompt_only)/.exec(
+      preStep.payloadSummary
+    );
+    if (m) {
+      refundThresholdUsd = Number(m[1]);
+      preToolUseAction = m[2] as SimulationConfigDraft['preToolUseAction'];
+    }
+  }
+  if (refundThresholdUsd === null || preToolUseAction === null) return null;
+
+  const missingMatch = /missing:\s*(.+)$/.exec(handoffStep.payloadSummary);
+  const missingSet = new Set(
+    missingMatch ? missingMatch[1].split(',').map((s) => s.trim()) : []
+  );
+
+  return {
+    requireIdentityGate: Boolean(idStep.passed),
+    postToolUseNormalize: Boolean(postStep.passed),
+    refundThresholdUsd,
+    preToolUseAction,
+    handoffFields: {
+      customerId: handoffStep.passed || !missingSet.has('customerId'),
+      rootCause: handoffStep.passed || !missingSet.has('rootCause'),
+      refundAmount: handoffStep.passed || !missingSet.has('refundAmount'),
+      recommendedAction: handoffStep.passed || !missingSet.has('recommendedAction'),
+    },
+  };
+}
+
 export function SimulationLabView({ context }: { context: ComponentContext }) {
   const callbacks = useWidgetCallbacks();
   const hideHeader = Boolean(callbacks.hideHeader);
@@ -725,6 +870,8 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
 
   const simState = useDataModelSlice<Record<string, unknown>>(context, statePath);
   const overlay = callbacks.dirtyDraftOverlay?.[surfaceId];
+  const activeBeatId = callbacks.activeBeatId ?? null;
+  const firstBeatId = callbacks.firstBeatIdBySurfaceId?.[surfaceId] ?? null;
 
   const rawArchetype =
     typeof simState?.archetype === 'string'
@@ -744,9 +891,18 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
   const title = resolveTextProp(context, props.title, 'Simulation Lab');
   const scenarioSummary = resolveTextProp(context, props.scenarioSummary, '');
 
-  const machine = isRecord(simState?.machine)
-    ? (simState.machine as unknown as SimulationMachineState)
-    : null;
+  const machine = useMemo(
+    () =>
+      isRecord(simState?.machine)
+        ? resolveActiveSimulationMachine({
+            archetype,
+            state: simState,
+            beatId: activeBeatId,
+            firstBeatId,
+          })
+        : null,
+    [archetype, simState, activeBeatId, firstBeatId]
+  );
   const hasConfigControls = archetype === 'hook_lifecycle' && isRecord(simState?.config);
   const draft = useMemo(() => extractSimulationDraft(simState, overlay), [simState, overlay]);
 
@@ -754,20 +910,48 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
   const [isStepping, setIsStepping] = useState(false);
   const [rpcError, setRpcError] = useState<string | null>(null);
   const traceRef = useRef<HTMLOListElement>(null);
+  const lastStepClickAtRef = useRef<number>(-Infinity);
+
+  useEffect(() => {
+    setPickedEventId('');
+    lastStepClickAtRef.current = -Infinity;
+  }, [activeBeatId]);
 
   const machineEvents = machine?.availableEvents;
   const availableEvents = useMemo(
     () => orderSimulationChoices(machineEvents ?? []),
     [machineEvents]
   );
-  // The first listed choice starts selected, whatever its type.
+  // Nothing is chosen in advance when two or more events are possible (#145).
   const selectedEventId = availableEvents.some((ev) => ev.id === pickedEventId)
     ? pickedEventId
-    : (availableEvents[0]?.id ?? '');
+    : availableEvents.length === 1
+      ? availableEvents[0].id
+      : '';
 
   const runResult = (simState?.lastRun ??
     simState?.lastResult ??
     simState?.result) as SimulationRunResult | undefined;
+
+  const checkedHookConfig = useMemo(() => resolveCheckedHookConfig(runResult), [runResult]);
+  const policyLimitUsd =
+    typeof machine?.variables?.policyLimitUsd === 'number'
+      ? machine.variables.policyLimitUsd
+      : 500;
+  const isStaleLegacyPass = Boolean(
+    hasConfigControls &&
+      runResult &&
+      !runResult.checkedConfig &&
+      runResult.passed &&
+      checkedHookConfig &&
+      checkedHookConfig.refundThresholdUsd !== policyLimitUsd
+  );
+  const isHookConfigChanged = Boolean(
+    hasConfigControls &&
+      runResult &&
+      (isStaleLegacyPass ||
+        (checkedHookConfig && !isHookConfigEqual(draft, checkedHookConfig)))
+  );
 
   const highlightStepIndex =
     typeof simState?.highlightStepIndex === 'number'
@@ -810,14 +994,19 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
   };
 
   const handleStepMachine = async () => {
-    if (isStepping || !machine || machine.isTerminal) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - lastStepClickAtRef.current < STEP_CLICK_COOLDOWN_MS) return;
+    if (isStepping || !machine || machine.isTerminal || !selectedEventId) return;
+    lastStepClickAtRef.current = now;
     setRpcError(null);
     setIsStepping(true);
     try {
       if (callbacks.onStepSimulation) {
         await callbacks.onStepSimulation(surfaceId, {
           action: 'step',
-          ...(selectedEventId ? { event: selectedEventId } : {}),
+          event: selectedEventId,
+          ...(activeBeatId ? { beatId: activeBeatId } : {}),
+          ...(firstBeatId ? { firstBeatId } : {}),
         });
         setPickedEventId('');
       }
@@ -830,11 +1019,17 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
 
   const handleResetMachine = async () => {
     if (isStepping) return;
+    lastStepClickAtRef.current = -Infinity;
+    setPickedEventId('');
     setRpcError(null);
     setIsStepping(true);
     try {
       if (callbacks.onStepSimulation) {
-        await callbacks.onStepSimulation(surfaceId, { action: 'reset' });
+        await callbacks.onStepSimulation(surfaceId, {
+          action: 'reset',
+          ...(activeBeatId ? { beatId: activeBeatId } : {}),
+          ...(firstBeatId ? { firstBeatId } : {}),
+        });
       }
     } catch (err) {
       setRpcError(err instanceof Error ? err.message : 'Simulation reset failed');
@@ -906,35 +1101,25 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
 
   const presentTraceOutcomes = useMemo(() => {
     const entries = machine?.trace ?? [];
-    const seenLabels = new Set<string>();
+    const seenKeys = new Set<string>();
     const ordered: string[] = [];
     for (const entry of entries) {
       const k = entry.outcome.trim().toLowerCase();
       const label = getOutcomeMeta(k).label;
-      if (!seenLabels.has(label)) {
-        seenLabels.add(label);
+      const gloss =
+        k === 'over_budget' && archetype === 'agentic_loop'
+          ? MAX_TOKENS_GLOSS
+          : TRACE_OUTCOME_GLOSS[k] ?? '';
+      const dedupeKey = `${label}|${gloss}`;
+      if (!seenKeys.has(dedupeKey)) {
+        seenKeys.add(dedupeKey);
         ordered.push(k);
       }
     }
     return ordered;
-  }, [machine?.trace]);
+  }, [archetype, machine?.trace]);
 
-  const latestMachineEntry = machine?.trace?.[machine.trace.length - 1];
-  const isMachineViolation = Boolean(
-    machine &&
-      ((machine.isTerminal && !machine.passed) ||
-        latestMachineEntry?.outcome === 'violation' ||
-        /violation|antipattern/i.test(machine.currentState))
-  );
-  const machinePhaseKey: keyof typeof MACHINE_PHASE_STYLES = !machine
-    ? 'ready'
-    : isMachineViolation
-      ? 'violation'
-      : machine.isTerminal && machine.passed
-        ? 'passed'
-        : machine.stepCount === 0
-          ? 'ready'
-          : 'running';
+  const machinePhaseKey = resolveMachinePhaseKey(machine);
   const machinePhaseStyle = MACHINE_PHASE_STYLES[machinePhaseKey];
   const MachinePhaseIcon = machinePhaseStyle.Icon;
 
@@ -1014,8 +1199,11 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                 if (item.kind === 'meter') {
                   const pct = Math.round((item.value / item.cap) * 100);
                   const fillWidth = Math.min(100, Math.max(0, pct));
+                  const isWarnOnlyCapMeter =
+                    item.key === 'iterations_maxIterations' ||
+                    item.key === 'consecutiveToolErrors_maxToolRetries';
                   const barTone =
-                    pct >= 100
+                    pct >= 100 && !isWarnOnlyCapMeter
                       ? {
                           fillClass: 'bg-bad',
                           pillClass: 'border-bad/35 bg-bad/15 text-bad',
@@ -1249,7 +1437,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
               <button
                 type="button"
                 onClick={() => void handleStepMachine()}
-                disabled={isStepping || availableEvents.length === 0}
+                disabled={isStepping || !selectedEventId || availableEvents.length === 0}
                 data-testid="sim-step-button"
                 className="btn-primary"
               >
@@ -1309,7 +1497,15 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
             {machine.trace.map((entry) => {
               const isHighlighted = highlightStepIndex === entry.stepIndex;
               const outcomeMeta = getOutcomeMeta(entry.outcome);
-              const isViolationEntry = !entry.passed || entry.outcome === 'violation';
+              const isWarnEnd =
+                entry.outcome === 'safety_limit' ||
+                (!entry.passed && entry.outcome === 'escalate');
+              const isBadEnd =
+                !isWarnEnd &&
+                (!entry.passed ||
+                  entry.outcome === 'violation' ||
+                  entry.outcome === 'api_error' ||
+                  entry.outcome === 'bad_result');
               const fromLabel = humanizeStateId(entry.fromState);
               const toLabel = humanizeStateId(entry.toState);
 
@@ -1320,15 +1516,19 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                   className={`relative flex gap-3 border-l-[3px] px-4 py-4 text-ui sm:px-5 ${outcomeMeta.borderClass} ${
                     isHighlighted
                       ? 'bg-accent/[0.06]'
-                      : isViolationEntry
+                      : isBadEnd
                         ? 'bg-bad/[0.04]'
                         : ''
                   }`}
                 >
                   <span aria-hidden="true" className="mt-0.5 grid size-5 shrink-0 place-items-center">
-                    {!entry.passed ? (
+                    {isWarnEnd ? (
+                      <AlertTriangle className="size-4 text-warn" />
+                    ) : isBadEnd ? (
                       <X className="size-5 text-bad" />
-                    ) : entry.outcome === 'tool_error' || entry.outcome === 'over_budget' ? (
+                    ) : entry.outcome === 'tool_error' ||
+                      entry.outcome === 'check_error' ||
+                      entry.outcome === 'over_budget' ? (
                       <AlertTriangle className="size-4 text-warn" />
                     ) : entry.outcome === 'retry' ? (
                       <RotateCcw className="size-4 text-warn" />
@@ -1366,7 +1566,7 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                       </p>
                     )}
                     <TraceDetailDisclosure
-                      defaultOpen={isViolationEntry}
+                      defaultOpen={isWarnEnd || isBadEnd}
                       srContext={`Step ${entry.stepIndex + 1}: ${fromLabel} to ${toLabel}`}
                       detail={entry.detail}
                     />
@@ -1500,12 +1700,16 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
           {runResult && (
             <div
               className={`flex flex-wrap items-start gap-3 rounded-lg border px-4 py-3 text-ui ${
-                runResult.passed
-                  ? 'border-ok/40 bg-ok/[0.08]'
-                  : 'border-bad/45 bg-bad/[0.09]'
+                isHookConfigChanged
+                  ? 'border-line bg-canvas/70'
+                  : runResult.passed
+                    ? 'border-ok/40 bg-ok/[0.08]'
+                    : 'border-bad/45 bg-bad/[0.09]'
               }`}
             >
-              {runResult.passed ? (
+              {isHookConfigChanged ? (
+                <CircleDot aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ink-muted" />
+              ) : runResult.passed ? (
                 <CheckCircle2 aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ok" />
               ) : (
                 <XCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-bad" />
@@ -1514,21 +1718,27 @@ export function SimulationLabView({ context }: { context: ComponentContext }) {
                 role="status"
                 data-testid="simulation-verdict"
                 className={`min-w-0 flex-1 font-medium break-words ${
-                  runResult.passed ? 'text-ok' : 'text-bad'
+                  isHookConfigChanged
+                    ? 'text-ink-muted'
+                    : runResult.passed
+                      ? 'text-ok'
+                      : 'text-bad'
                 }`}
               >
-                <InlineText text={runResult.policyVerdict} />
+                {isHookConfigChanged ? 'Check again' : <InlineText text={runResult.policyVerdict} />}
               </p>
-              <span
-                data-testid="simulation-score-badge"
-                className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-note font-semibold tabular-nums ${
-                  runResult.passed
-                    ? 'border-ok/40 bg-ok/15 text-ok'
-                    : 'border-bad/45 bg-bad/15 text-bad'
-                }`}
-              >
-                {runResult.score}/{runResult.maxScore} checks passed
-              </span>
+              {!isHookConfigChanged && (
+                <span
+                  data-testid="simulation-score-badge"
+                  className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-note font-semibold tabular-nums ${
+                    runResult.passed
+                      ? 'border-ok/40 bg-ok/15 text-ok'
+                      : 'border-bad/45 bg-bad/15 text-bad'
+                  }`}
+                >
+                  {runResult.score}/{runResult.maxScore} checks passed
+                </span>
+              )}
             </div>
           )}
 

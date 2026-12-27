@@ -335,6 +335,7 @@ export interface SimulationRunResult {
   runCount: number;
   lastSubmissionId: string;
   executedAt: string;
+  checkedConfig?: Omit<SimulationConfigDraft, 'learnerNotes'>;
 }
 
 export interface SimulationMachineEventOption {
@@ -356,9 +357,13 @@ export interface SimulationMachineTraceEntry {
     | 'escalate'
     | 'retry'
     | 'tool_error'
+    | 'check_error'
     | 'over_budget'
     | 'compact'
     | 'complete'
+    | 'safety_limit'
+    | 'api_error'
+    | 'bad_result'
     | 'violation';
   summary: string;
   detail: string;

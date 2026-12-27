@@ -60,11 +60,14 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'walkthrough-next-step',
   'walkthrough-complete',
 
-  // Simulator (4)
+  // Simulator (7)
   'simulator',
   'simulator-running',
   'simulator-pass',
   'simulator-violation',
+  'simulator-safety-stop',
+  'simulator-rules-pass',
+  'simulator-rules-changed',
 
   // Config inspector (4)
   'config',

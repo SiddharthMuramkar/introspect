@@ -25,8 +25,7 @@ tutor_notes: >
 scenario_summary: >
   Helios Freight Logistics extracts manifest mfst_7419 into its billing system. Each
   candidate goes through a schema check, then a check in code that the line items add up
-  to the declared total. One line on this manifest is a $500 storage fee with a stamp
-  beside it: "Storage waived." Choose what goes wrong and what the pipeline does next.
+  to the declared total. Choose what goes wrong and what the pipeline does next.
 initial_state:
   currentState: schema_ready
   companyName: "Helios Freight Logistics"
