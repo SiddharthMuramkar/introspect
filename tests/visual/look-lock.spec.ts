@@ -445,6 +445,16 @@ test.describe('Look-lock visual capture suite', () => {
       'another-way'
     );
 
+    // Isolate Lesson Quiz / End captures on a fresh learner so prior Tutor turns
+    // (e.g. "Show me another way") do not leak into the Tutor sidebar.
+    await signInVisualLearner(page, {
+      workosUserId: `visual_lesson_quiz_${viewportId}`,
+      email: 'visual-lesson-quiz@example.com',
+    });
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('message-assistant').first()).toBeVisible({ timeout: 10_000 });
+
     // Lesson Quiz: `lesson-quiz`, `lesson-quiz-answered`, `lesson-end`, `lesson-end-missed`
     await openLessonQuiz(page);
     await captureViewportPage(page, captureDir, viewportId, 'lesson-quiz');
