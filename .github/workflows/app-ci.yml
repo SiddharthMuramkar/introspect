@@ -181,8 +181,10 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           LOOK_LOCK_REPORT_DIR: ${{ runner.temp }}/look-lock-report
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           args=(--mode check --report-dir "$LOOK_LOCK_REPORT_DIR")
           if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
+            git rev-parse --verify "${PR_BASE_SHA}^{commit}" >/dev/null
             args+=(--base-ref "$PR_BASE_SHA")
           fi
           pnpm exec tsx scripts/look-lock-verify.ts "${args[@]}"
@@ -226,8 +228,10 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           WIDGET_HEIGHTS_OUTPUT_DIR: ${{ runner.temp }}/widget-heights
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           args=(--mode check --output-dir "$WIDGET_HEIGHTS_OUTPUT_DIR")
           if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
+            git rev-parse --verify "${PR_BASE_SHA}^{commit}" >/dev/null
             args+=(--base-ref "$PR_BASE_SHA")
           fi
           pnpm exec tsx scripts/widget-heights-verify.ts "${args[@]}"

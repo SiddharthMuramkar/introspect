@@ -374,7 +374,8 @@ function queryTopicTestSupersessionLineage(db: DbQueryable, activeReleaseId: str
 }
 
 function queryLearnerTopicTestOutcomes(db: DbQueryable, learnerId: string) {
-  // Strictly ONLY submitted Topic Tests — NEVER Mock Exams, abandoned, or in_progress!
+  // Strictly ONLY counting submitted Topic Tests — NEVER same-day practice runs,
+  // Mock Exams, abandoned, or in_progress attempts!
   return db.query<RawTopicTestOutcomeItemRow>(
     `SELECT
        aoi.attempt_id,
@@ -389,6 +390,7 @@ function queryLearnerTopicTestOutcomes(db: DbQueryable, learnerId: string) {
       AND aoi.form_kind = 'topic_test'
       AND a.form_kind = 'topic_test'
       AND a.status = 'submitted'
+      AND NOT a.is_practice
       AND aoi.slot_id IS NOT NULL
     ORDER BY aoi.graded_at DESC, COALESCE(a.submitted_at, aoi.graded_at) DESC, aoi.attempt_id DESC`,
     [learnerId]

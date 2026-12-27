@@ -319,6 +319,7 @@ export interface GradeAttemptTxContext {
   startedAt: Date;
   finalizedAt: Date;
   finalStatus?: 'submitted' | 'expired';
+  isPractice?: boolean;
 }
 
 export interface GradeAttemptTxResult {
@@ -394,6 +395,9 @@ export async function gradeAttemptInTx(
     [ctx.attemptId]
   );
 
+  const isPractice = Boolean(ctx.isPractice);
+  const appliesToMastery = ctx.formKind === 'topic_test' && !isPractice;
+
   if (existingRes.rows.length > 0) {
     const row = existingRes.rows[0];
     return {
@@ -405,7 +409,7 @@ export async function gradeAttemptInTx(
       accuracyPct: Number(row.accuracy_pct),
       elapsedSeconds: Number(row.elapsed_seconds),
       masteryDelta: row.mastery_delta_json ?? {
-        appliesToMastery: ctx.formKind === 'topic_test',
+        appliesToMastery,
         topic: null,
         examDomain: null,
       },
@@ -417,7 +421,7 @@ export async function gradeAttemptInTx(
   //    concurrent Content Release cutover can NEVER mix two releases and we never repeat
   //    static release/lineage queries under `learners FOR UPDATE`.
   let pinnedActiveMasteryReleaseId: string | null = null;
-  if (ctx.formKind === 'topic_test') {
+  if (appliesToMastery) {
     const activeRelRes = await client.query<{ content_release_id: string }>(
       `SELECT content_release_id FROM active_release WHERE singleton_id = 1 LIMIT 1`
     );
@@ -425,7 +429,7 @@ export async function gradeAttemptInTx(
   }
 
   const releaseMasteryContext =
-    ctx.formKind === 'topic_test' && pinnedActiveMasteryReleaseId
+    appliesToMastery && pinnedActiveMasteryReleaseId
       ? await loadReleaseMasteryContext(client, pinnedActiveMasteryReleaseId)
       : null;
 
@@ -765,7 +769,7 @@ export async function gradeAttemptInTx(
     }));
 
   const initialMasteryDelta: AttemptMasteryDeltaDTO = {
-    appliesToMastery: ctx.formKind === 'topic_test',
+    appliesToMastery,
     topic: null,
     examDomain: null,
   };
@@ -942,7 +946,7 @@ export async function gradeAttemptInTx(
   //    `releaseMasteryContext` & persist mastery_delta_json inside same tx.
   let masteryDelta: AttemptMasteryDeltaDTO = initialMasteryDelta;
   if (
-    ctx.formKind === 'topic_test' &&
+    appliesToMastery &&
     preMastery &&
     releaseMasteryContext &&
     ctx.topicId
@@ -1060,12 +1064,13 @@ export async function ensureAttemptOutcomeInTx(
     topic_id: string | null;
     pinned_content_release_id: string;
     status: AttemptStatus;
+    is_practice: boolean;
     started_at: Date | string;
     submitted_at: Date | string | null;
     updated_at: Date | string | null;
   }>(
     `SELECT id, learner_id, form_id, form_kind, topic_id, pinned_content_release_id,
-            status, started_at, submitted_at, updated_at
+            status, is_practice, started_at, submitted_at, updated_at
        FROM attempts
       WHERE id = $1
         AND learner_id = $2
@@ -1106,7 +1111,7 @@ export async function ensureAttemptOutcomeInTx(
       accuracyPct: Number(row.accuracy_pct),
       elapsedSeconds: Number(row.elapsed_seconds),
       masteryDelta: row.mastery_delta_json ?? {
-        appliesToMastery: attempt.form_kind === 'topic_test',
+        appliesToMastery: attempt.form_kind === 'topic_test' && !attempt.is_practice,
         topic: null,
         examDomain: null,
       },
@@ -1138,6 +1143,7 @@ export async function ensureAttemptOutcomeInTx(
     startedAt,
     finalizedAt,
     finalStatus: attempt.status,
+    isPractice: Boolean(attempt.is_practice),
   });
 }
 
@@ -1313,6 +1319,7 @@ export async function getAttemptResultsForLearner(
       topic_id: string | null;
       pinned_content_release_id: string;
       status: AttemptStatus;
+      is_practice: boolean;
       started_at: Date | string;
       submitted_at: Date | string | null;
       form_title: string | null;
@@ -1332,6 +1339,7 @@ export async function getAttemptResultsForLearner(
          a.topic_id,
          a.pinned_content_release_id,
          a.status,
+         a.is_practice,
          a.started_at,
          a.submitted_at,
          af.title AS form_title,
@@ -1517,11 +1525,19 @@ export async function getAttemptResultsForLearner(
   const returnUrl = buildReturnUrl(attempt.topic_id, attempt.form_id, attempt.form_kind);
   const topicUrl = attempt.topic_id ? `/topics/${encodeURIComponent(attempt.topic_id)}` : null;
 
-  const rawMasteryDelta: AttemptMasteryDeltaDTO = outcome.mastery_delta_json ?? {
-    appliesToMastery: attempt.form_kind === 'topic_test',
-    topic: null,
-    examDomain: null,
-  };
+  const isPractice = Boolean(attempt.is_practice);
+  const rawMasteryDelta: AttemptMasteryDeltaDTO =
+    attempt.form_kind === 'topic_test' && isPractice
+      ? {
+          appliesToMastery: false,
+          topic: null,
+          examDomain: null,
+        }
+      : outcome.mastery_delta_json ?? {
+          appliesToMastery: attempt.form_kind === 'topic_test',
+          topic: null,
+          examDomain: null,
+        };
   const normalizedMasteryDelta = normalizeAttemptMasteryDelta(rawMasteryDelta);
   const formattedTopicTitle = attempt.topic_title
     ? formatLearnerTitle(attempt.topic_title, attempt.topic_learner_title)
@@ -1556,6 +1572,7 @@ export async function getAttemptResultsForLearner(
     title: formattedTitle,
     pinnedContentReleaseId: attempt.pinned_content_release_id,
     status: attempt.status,
+    isPractice,
     startedAt: toIso(attempt.started_at) ?? new Date().toISOString(),
     submittedAt: toIso(attempt.submitted_at),
     gradedAt: toIso(outcome.graded_at) ?? new Date().toISOString(),

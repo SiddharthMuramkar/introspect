@@ -4,6 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
+import {
+  getBrowserCalendarContext,
+  getMsUntilNextLocalMidnight,
+  isSameCalendarDate,
+} from '@/lib/assessments/same-day-practice';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import type {
@@ -63,8 +68,61 @@ export function TopicTestBriefingView({
 
   const [startBusy, setStartBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [wouldBePractice, setWouldBePractice] = useState(false);
 
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    const lastEndedAt = initialBriefing.lastEndedAt ?? null;
+    if (!lastEndedAt) {
+      setWouldBePractice(false);
+      return;
+    }
+
+    const serverNowMs =
+      typeof initialBriefing.serverNow === 'string' &&
+      !Number.isNaN(Date.parse(initialBriefing.serverNow))
+        ? Date.parse(initialBriefing.serverNow)
+        : null;
+    const mountClientMs = Date.now();
+    const getEffectiveNow = () =>
+      serverNowMs !== null ? new Date(serverNowMs + (Date.now() - mountClientMs)) : new Date();
+
+    let midnightTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearMidnightTimer = () => {
+      if (midnightTimer) {
+        clearTimeout(midnightTimer);
+        midnightTimer = null;
+      }
+    };
+
+    const recompute = () => {
+      clearMidnightTimer();
+      const ctx = getBrowserCalendarContext();
+      const effectiveNow = getEffectiveNow();
+      const isPracticeNow = isSameCalendarDate(lastEndedAt, effectiveNow, ctx);
+      setWouldBePractice(isPracticeNow);
+      if (isPracticeNow) {
+        const msUntilMidnight = getMsUntilNextLocalMidnight(effectiveNow, ctx);
+        midnightTimer = setTimeout(recompute, Math.min(msUntilMidnight + 500, 24 * 60 * 60 * 1000));
+      }
+    };
+
+    recompute();
+    const onFocusOrVisible = () => {
+      if (document.visibilityState !== 'hidden') {
+        recompute();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    return () => {
+      clearMidnightTimer();
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [initialBriefing.lastEndedAt, initialBriefing.serverNow]);
 
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current) {
@@ -125,13 +183,20 @@ export function TopicTestBriefingView({
     setErrorMessage(null);
     let didNavigate = false;
     try {
+      const clientCalendar = getBrowserCalendarContext();
       const res = await fetch(
         `/api/assessments/${encodeURIComponent(initialBriefing.formId)}/start`,
         {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action }),
+          body: JSON.stringify({
+            action,
+            ...(clientCalendar.timeZone ? { clientTimeZone: clientCalendar.timeZone } : {}),
+            ...(typeof clientCalendar.tzOffsetMinutes === 'number'
+              ? { clientTzOffsetMinutes: clientCalendar.tzOffsetMinutes }
+              : {}),
+          }),
         }
       );
 
@@ -293,6 +358,16 @@ export function TopicTestBriefingView({
             {initialBriefing.unassistedPolicySummary}
           </p>
         </div>
+
+        {wouldBePractice && !isActiveAttemptGate && (
+          <p
+            data-testid="topic-test-practice-notice"
+            className="mt-6 text-ui text-ink-muted"
+          >
+            You&apos;ve seen these questions today. This run is practice. From tomorrow it counts
+            again.
+          </p>
+        )}
 
         {errorMessage && (
           <div
@@ -542,6 +617,14 @@ export function TopicTestBriefingView({
                     {item.answeredCount < item.questionCount && (
                       <span className="ml-2 text-warn tabular-nums">
                         · {item.questionCount - item.answeredCount} unanswered
+                      </span>
+                    )}
+                    {item.isPractice && (
+                      <span
+                        data-testid={`briefing-practice-tag-${item.attemptId}`}
+                        className="tag ml-2"
+                      >
+                        Practice
                       </span>
                     )}
                   </p>

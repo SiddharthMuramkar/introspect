@@ -623,7 +623,7 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
     const token = mintTestSessionToken({
       workosUserId: learner.workosUserId,
       email: learner.email,
-      ttlMs: 12 * 60 * 60 * 1000,
+      ttlMs: 72 * 60 * 60 * 1000,
     });
 
     // 1. Master ALL 5 Exam Domains via Topic Tests (100% across all 5 Domains!)
@@ -760,8 +760,8 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
       { task_statement_id: '3.1', status: 'open' },
     ]);
 
-    // 4. Topic Test at >= 80% on TS 1.1 DOES clear TS 1.1 (leaving 3.1 open)!
-    clock.advanceMs(15 * 60 * 1000);
+    // 4. Counting Topic Test (next day per #148) at >= 80% on TS 1.1 DOES clear TS 1.1 (leaving 3.1 open)!
+    clock.advanceMs(24 * 60 * 60 * 1000);
     const ttClear = await completeAssessmentWithRule(token, 'tt-1-1-end', () => true);
     const flagsAfterTopicTest = await dbQuery<{
       task_statement_id: string;
@@ -820,7 +820,7 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
     const token = mintTestSessionToken({
       workosUserId: learner.workosUserId,
       email: learner.email,
-      ttlMs: 12 * 60 * 60 * 1000,
+      ttlMs: 72 * 60 * 60 * 1000,
     });
 
     const fetchHome = async (): Promise<CourseHomeDTO> => {
@@ -886,8 +886,8 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
     expect(homeFlag.primaryAction.taskStatementId).toBe('2.1');
     expect(homeFlag.primaryAction.ctaHref).toBe('/topics/topic-2-1');
 
-    // Level 2: Needs Review Topic (tt-4-1-end at 1/6 = 16.7%) beats Level 3 (open review flag)!
-    clock.advanceMs(5 * 60 * 1000);
+    // Level 2: Needs Review Topic (tt-4-1-end at 1/6 = 16.7% on next day so retake counts per #148) beats Level 3 (open review flag)!
+    clock.advanceMs(24 * 60 * 60 * 1000);
     const tt41Fail = await completeAssessmentWithRule(token, 'tt-4-1-end', (item) => item.itemPosition === 0);
     const homeNeedsReview = await fetchHome();
     expect(homeNeedsReview.primaryAction.kind).toBe('review_topic');
@@ -932,7 +932,8 @@ describe('Ticket #35 — Timed Mock Exam Lifecycle, 120m Server Expiry, Separate
       status: 'completed',
       updatedAtIso: clock.now().toISOString(),
     });
-    clock.advanceMs(5 * 60 * 1000);
+    // Next day so retakes of tt-4-1-end and tt-2-1-end count per #148.
+    clock.advanceMs(24 * 60 * 60 * 1000);
     await completeAssessmentWithRule(token, 'tt-4-1-end', () => true);
     await completeAssessmentWithRule(token, 'tt-2-1-end', () => true);
 
