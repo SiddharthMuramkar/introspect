@@ -102,6 +102,7 @@ import { AssessmentLockBanner } from './AssessmentLockBanner';
 import { CitationText } from './CitationText';
 import { DegradationNotice } from './DegradationNotice';
 import {
+  computeLessonQuizProgress,
   LessonEndScreen,
   LessonQuizNavButtons,
   LessonQuizPanel,
@@ -530,6 +531,8 @@ export interface LessonPersistentBottomBarProps {
   totalBeats: number;
   progressBusy: boolean;
   progressError: string | null;
+  lessonCompleted?: boolean;
+  quizRetakeInProgress?: boolean;
   assessmentLocked?: boolean;
   openTutorSheetBtnRef?: React.RefObject<HTMLButtonElement | null>;
   onOpenTutorSheet: () => void;
@@ -549,6 +552,8 @@ export function LessonPersistentBottomBar({
   totalBeats,
   progressBusy,
   progressError,
+  lessonCompleted = false,
+  quizRetakeInProgress = false,
   assessmentLocked = false,
   openTutorSheetBtnRef,
   onOpenTutorSheet,
@@ -560,6 +565,13 @@ export function LessonPersistentBottomBar({
 }: LessonPersistentBottomBarProps) {
   const isQuizView = lessonView === 'quiz' && quizQuestions.length > 0;
   const isCompleteView = lessonView === 'complete';
+  const { allGraded: allQuizGraded } = computeLessonQuizProgress(
+    quizQuestions,
+    quizQuestionIndex,
+    surfaces
+  );
+  const showSeeQuizResult =
+    lessonCompleted && !quizRetakeInProgress && quizQuestions.length > 0 && allQuizGraded;
   const bottomBarShellClass =
     'shrink-0 border-t border-line bg-surface/95 shadow-[inset_0_1px_0_rgb(252_224_177/0.09),0_-10px_24px_-12px_rgba(0,0,0,0.85)] backdrop-blur-sm';
 
@@ -686,11 +698,12 @@ export function LessonPersistentBottomBar({
                     : undefined
                 }
                 aria-describedby={assessmentLocked ? 'take-quiz-lock-helper' : undefined}
-                onClick={onStartQuiz}
+                onClick={showSeeQuizResult ? onCompleteLesson : onStartQuiz}
                 data-testid="take-quiz-button"
+                data-quiz-action={showSeeQuizResult ? 'see-result' : 'take-quiz'}
                 className="btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5"
               >
-                <span>Take the quiz</span>
+                <span>{showSeeQuizResult ? 'See your quiz result' : 'Take the quiz'}</span>
                 <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
               </button>
             )}
@@ -3795,6 +3808,7 @@ export function ProductionLessonWorkspace({
             <LessonEndScreen
               quizQuestions={quizQuestions}
               surfaces={surfaces}
+              totalBeats={totalBeats}
               nextStep={nextStep}
               busy={progressBusy}
               isGuest={guestMode}
@@ -3836,6 +3850,8 @@ export function ProductionLessonWorkspace({
         totalBeats={totalBeats}
         progressBusy={progressBusy}
         progressError={progressError}
+        lessonCompleted={progress?.status === 'completed'}
+        quizRetakeInProgress={Boolean(progress?.quizRetakeInProgress)}
         assessmentLocked={Boolean(assessmentLock)}
         openTutorSheetBtnRef={openTutorSheetBtnRef}
         onOpenTutorSheet={openTutorSheet}

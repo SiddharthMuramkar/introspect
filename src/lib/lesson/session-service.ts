@@ -1705,6 +1705,7 @@ export async function applyLessonProgressActionForLearner(params: {
       mutation: params.mutation,
       quizCount: quizAssetIds.length,
       quizSurfaceIds,
+      quizQuestions,
       expectedPinnedContentReleaseId: session.pinnedContentReleaseId,
       fencedTurn: params.fencedTurn,
       onLockedBeforeCommit:

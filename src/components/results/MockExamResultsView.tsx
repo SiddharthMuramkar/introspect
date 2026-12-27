@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, ChevronDown, ExternalLink, Flag, MessageSquare } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
@@ -470,6 +470,8 @@ export function MockExamResultsView({
     initialHasExistingDebrief ?? false
   );
   const [expiredUnsavedSentence, setExpiredUnsavedSentence] = useState<string | null>(null);
+  const [pageChangeSeq, setPageChangeSeq] = useState<number>(0);
+  const questionListRef = useRef<HTMLOListElement | null>(null);
 
   useEffect(() => {
     if (!(results.status === 'expired' || mockMeta.autoSubmittedOnExpiry)) {
@@ -507,7 +509,22 @@ export function MockExamResultsView({
     setCurrentPage(nextPage);
     setBulkExpandMode('default');
     setExpandOverrides({});
+    setPageChangeSeq((n) => n + 1);
   }, []);
+
+  useEffect(() => {
+    if (pageChangeSeq === 0) return;
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const listEl = questionListRef.current;
+    if (!listEl) return;
+    const firstQuestion = (listEl.firstElementChild as HTMLElement | null) ?? listEl;
+    const headerHeight = document.querySelector('header')?.getBoundingClientRect().height ?? 56;
+    const targetTop = Math.max(
+      0,
+      window.scrollY + firstQuestion.getBoundingClientRect().top - headerHeight - 16
+    );
+    window.scrollTo({ top: targetTop, behavior: 'auto' });
+  }, [pageChangeSeq]);
 
   const handleToggleItemExpand = useCallback(
     (itemPosition: number, currentlyExpanded: boolean) => {
@@ -817,6 +834,14 @@ export function MockExamResultsView({
               <p className="mt-0.5 text-note text-ink-faint">Topic progress unchanged</p>
             </div>
           </dl>
+
+          <p
+            data-testid="mock-results-pass-mark-note"
+            className="mt-3 text-note text-ink-faint"
+          >
+            This is practice, not a prediction. The real exam needs 720 on a scale of 100 to 1,000.
+            Anthropic doesn&apos;t say how many right answers that is. Aim for 80% here.
+          </p>
 
           {/* Actions Bar — strictly ONE .btn-primary */}
           <div className="action-row mt-7">
@@ -1293,7 +1318,7 @@ export function MockExamResultsView({
                 </div>
               )}
 
-              <ol className="mt-5 space-y-4">
+              <ol ref={questionListRef} className="mt-5 space-y-4">
                 {displayedItems.map((item, idx) => {
                   const scenarioId = mockMeta.itemScenarioByPosition[item.itemPosition] ?? null;
                   const scenarioInfo = scenarioId ? scenarioLabelById.get(scenarioId) : null;

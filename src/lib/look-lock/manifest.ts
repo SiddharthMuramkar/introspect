@@ -27,19 +27,22 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'verify-email',
   'page-not-found',
 
-  // Course (6)
+  // Course (8)
   'course-new',
   'course-part-way',
+  'course-test-failed',
   'topic',
   'topic-practice',
+  'topic-test-failed',
   'about-exam',
   'about-exam-open',
 
-  // Lesson page (6)
+  // Lesson page (7)
   'lesson',
   'lesson-whole',
   'lesson-quiz',
   'lesson-quiz-answered',
+  'lesson-quiz-done',
   'lesson-end',
   'lesson-end-missed',
 
@@ -106,9 +109,11 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'test-results-practice',
   'test-results-fail',
 
-  // Mock Exam (15)
+  // Mock Exam (17)
   'mocks',
   'mock-start',
+  'mock-start-readiness',
+  'mock-start-readiness-open',
   'mock-start-running',
   'mock-start-no-reply',
   'mock-question',

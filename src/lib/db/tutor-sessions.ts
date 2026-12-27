@@ -6,6 +6,7 @@ import type {
   CompactionSummary,
   LessonProgressDTO,
   LessonProgressStatus,
+  LessonQuizQuestionMetaDTO,
   LessonViewMode,
   StoredMessageStatus,
   TeachingBeatDTO,
@@ -213,6 +214,10 @@ interface RawLessonProgressRow {
   completed_beats_json: string;
   completed_at: Date | string | null;
   updated_at: Date | string;
+  last_quiz_correct_count?: number | string | null;
+  last_quiz_total_count?: number | string | null;
+  last_quiz_missed_beats_json?: string | null;
+  quiz_retake_in_progress?: boolean | null;
 }
 
 function toIso(val: Date | string | null | undefined): string | null {
@@ -382,6 +387,23 @@ function mapLessonProgressRow(row: RawLessonProgressRow): LessonProgressDTO {
     .map(Number)
     .filter((n) => Number.isInteger(n) && n >= 0)
     .sort((a, b) => a - b);
+  const lastQuizMissedBeats = [
+    ...new Set(
+      safeParseJson<number[]>(row.last_quiz_missed_beats_json ?? '[]', [])
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n >= 0)
+    ),
+  ].sort((a, b) => a - b);
+  const rawCorrect = row.last_quiz_correct_count;
+  const parsedCorrect =
+    rawCorrect !== null && rawCorrect !== undefined && Number.isFinite(Number(rawCorrect))
+      ? Number(rawCorrect)
+      : null;
+  const rawTotal = row.last_quiz_total_count;
+  const parsedTotal =
+    rawTotal !== null && rawTotal !== undefined && Number.isFinite(Number(rawTotal))
+      ? Number(rawTotal)
+      : null;
 
   return {
     learnerId: row.learner_id,
@@ -392,6 +414,10 @@ function mapLessonProgressRow(row: RawLessonProgressRow): LessonProgressDTO {
     completedBeats,
     completedAt: toIso(row.completed_at),
     updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
+    lastQuizCorrectCount: parsedCorrect,
+    lastQuizTotalCount: parsedTotal,
+    lastQuizMissedBeats,
+    quizRetakeInProgress: Boolean(row.quiz_retake_in_progress),
   };
 }
 
@@ -511,7 +537,9 @@ export async function createOrGetPinnedLessonSession(params: {
                 ELSE lesson_progress.updated_at
               END
        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                 completed_beats_json, completed_at, updated_at`,
+                 completed_beats_json, completed_at, updated_at,
+                 last_quiz_correct_count, last_quiz_total_count,
+                 last_quiz_missed_beats_json, quiz_retake_in_progress`,
       [params.learnerId, params.lessonId, safeTotalBeats, now]
     );
 
@@ -1093,7 +1121,9 @@ export async function getLessonProgress(
 ): Promise<LessonProgressDTO | null> {
   const res = await dbQuery<RawLessonProgressRow>(
     `SELECT learner_id, lesson_id, status, current_beat_index, total_beats,
-            completed_beats_json, completed_at, updated_at
+            completed_beats_json, completed_at, updated_at,
+            last_quiz_correct_count, last_quiz_total_count,
+            last_quiz_missed_beats_json, quiz_retake_in_progress
        FROM lesson_progress
       WHERE learner_id = $1 AND lesson_id = $2
       LIMIT 1`,
@@ -1175,7 +1205,9 @@ export async function migrateUnfinishedLessonSession(params: {
 
     const progRes = await client.query<RawLessonProgressRow>(
       `SELECT learner_id, lesson_id, status, current_beat_index, total_beats,
-              completed_beats_json, completed_at, updated_at
+              completed_beats_json, completed_at, updated_at,
+              last_quiz_correct_count, last_quiz_total_count,
+              last_quiz_missed_beats_json, quiz_retake_in_progress
          FROM lesson_progress
         WHERE learner_id = $1 AND lesson_id = $2
         FOR UPDATE`,
@@ -1278,7 +1310,9 @@ export async function migrateUnfinishedLessonSession(params: {
               completed_beats_json = EXCLUDED.completed_beats_json,
               updated_at = EXCLUDED.updated_at
        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                 completed_beats_json, completed_at, updated_at`,
+                 completed_beats_json, completed_at, updated_at,
+                 last_quiz_correct_count, last_quiz_total_count,
+                 last_quiz_missed_beats_json, quiz_retake_in_progress`,
       [
         params.learnerId,
         lessonId,
@@ -1362,20 +1396,30 @@ export type UpdateLessonProgressResult =
       currentContentReleaseId: string;
     };
 
+function extractRawQuizSurfaceGrading(row: {
+  widget_kind: string;
+  state_json: string;
+}): { isCorrect: boolean } | null {
+  if (row.widget_kind !== 'concept_check') return null;
+  const parsed = safeParseJson<Record<string, unknown>>(row.state_json, {});
+  const raw = parsed.grading ?? parsed.result ?? parsed.lastResult;
+  if (
+    raw &&
+    typeof raw === 'object' &&
+    !Array.isArray(raw) &&
+    typeof (raw as Record<string, unknown>).submissionId === 'string' &&
+    typeof (raw as Record<string, unknown>).isCorrect === 'boolean'
+  ) {
+    return { isCorrect: Boolean((raw as Record<string, unknown>).isCorrect) };
+  }
+  return null;
+}
+
 function isRawQuizSurfaceRowGraded(row: {
   widget_kind: string;
   state_json: string;
 }): boolean {
-  if (row.widget_kind !== 'concept_check') return false;
-  const parsed = safeParseJson<Record<string, unknown>>(row.state_json, {});
-  const raw = parsed.grading ?? parsed.result ?? parsed.lastResult;
-  return Boolean(
-    raw &&
-      typeof raw === 'object' &&
-      !Array.isArray(raw) &&
-      typeof (raw as Record<string, unknown>).submissionId === 'string' &&
-      typeof (raw as Record<string, unknown>).isCorrect === 'boolean'
-  );
+  return extractRawQuizSurfaceGrading(row) !== null;
 }
 
 export async function applyLessonProgressMutation(params: {
@@ -1385,6 +1429,7 @@ export async function applyLessonProgressMutation(params: {
   mutation: LessonProgressAction;
   quizCount?: number;
   quizSurfaceIds?: ReadonlyArray<string>;
+  quizQuestions?: ReadonlyArray<Pick<LessonQuizQuestionMetaDTO, 'surfaceId' | 'coversBeatIndex'>>;
   allQuizQuestionsGraded?: boolean;
   expectedPinnedContentReleaseId?: string;
   fencedTurn?: { turnId: string; expectedGeneration: number };
@@ -1463,7 +1508,9 @@ export async function applyLessonProgressMutation(params: {
        ON CONFLICT (learner_id, lesson_id) DO UPDATE
           SET total_beats = EXCLUDED.total_beats
        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                 completed_beats_json, completed_at, updated_at`,
+                 completed_beats_json, completed_at, updated_at,
+                 last_quiz_correct_count, last_quiz_total_count,
+                 last_quiz_missed_beats_json, quiz_retake_in_progress`,
       [params.learnerId, lessonId, totalBeats, now]
     );
 
@@ -1476,6 +1523,10 @@ export async function applyLessonProgressMutation(params: {
     let completedAt: Date | null = current.completedAt ? new Date(current.completedAt) : null;
     let nextLessonView: LessonViewMode = lockedSession.lessonView;
     let nextQuizQuestionIndex = lockedSession.quizQuestionIndex;
+    let nextLastQuizCorrectCount: number | null = current.lastQuizCorrectCount ?? null;
+    let nextLastQuizTotalCount: number | null = current.lastQuizTotalCount ?? null;
+    let nextLastQuizMissedBeats: number[] = current.lastQuizMissedBeats ?? [];
+    let nextQuizRetakeInProgress = Boolean(current.quizRetakeInProgress);
 
     const closingBeatIndex = totalBeats - 1;
     const mutation = params.mutation;
@@ -1567,6 +1618,7 @@ export async function applyLessonProgressMutation(params: {
       }
       nextLessonView = 'quiz';
       nextQuizQuestionIndex = 0;
+      nextQuizRetakeInProgress = true;
     } else if (mutation.action === 'complete_lesson') {
       if (!hasQuiz) {
         return {
@@ -1590,10 +1642,33 @@ export async function applyLessonProgressMutation(params: {
           [params.sessionId, [...quizSurfaceIds]]
         );
         const byId = new Map(surfRes.rows.map((r) => [r.surface_id, r]));
-        allGraded = quizSurfaceIds.every((sid) => {
+        const beatIndexBySurfaceId = new Map(
+          (params.quizQuestions ?? []).map((q) => [q.surfaceId, q.coversBeatIndex])
+        );
+        let gradedCorrectCount = 0;
+        const missedBeatsSet = new Set<number>();
+        allGraded = true;
+        for (const sid of quizSurfaceIds) {
           const row = byId.get(sid);
-          return Boolean(row && isRawQuizSurfaceRowGraded(row));
-        });
+          const grading = row ? extractRawQuizSurfaceGrading(row) : null;
+          if (!grading) {
+            allGraded = false;
+            break;
+          }
+          if (grading.isCorrect) {
+            gradedCorrectCount += 1;
+          } else {
+            const coversIdx = beatIndexBySurfaceId.get(sid);
+            if (typeof coversIdx === 'number' && Number.isInteger(coversIdx) && coversIdx >= 0) {
+              missedBeatsSet.add(coversIdx);
+            }
+          }
+        }
+        if (allGraded) {
+          nextLastQuizCorrectCount = gradedCorrectCount;
+          nextLastQuizTotalCount = quizSurfaceIds.length;
+          nextLastQuizMissedBeats = [...missedBeatsSet].sort((a, b) => a - b);
+        }
       } else {
         allGraded = Boolean(params.allQuizQuestionsGraded);
       }
@@ -1608,6 +1683,7 @@ export async function applyLessonProgressMutation(params: {
       nextStatus = 'completed';
       completedAt = completedAt ?? now;
       nextLessonView = 'complete';
+      nextQuizRetakeInProgress = false;
     }
 
     const sortedCompleted = [...completedSet].sort((a, b) => a - b);
@@ -1619,10 +1695,16 @@ export async function applyLessonProgressMutation(params: {
               total_beats = $5,
               completed_beats_json = $6,
               completed_at = $7,
-              updated_at = $8
+              updated_at = $8,
+              last_quiz_correct_count = $9,
+              last_quiz_total_count = $10,
+              last_quiz_missed_beats_json = $11,
+              quiz_retake_in_progress = $12
         WHERE learner_id = $1 AND lesson_id = $2
         RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                  completed_beats_json, completed_at, updated_at`,
+                  completed_beats_json, completed_at, updated_at,
+                  last_quiz_correct_count, last_quiz_total_count,
+                  last_quiz_missed_beats_json, quiz_retake_in_progress`,
       [
         params.learnerId,
         lessonId,
@@ -1632,6 +1714,10 @@ export async function applyLessonProgressMutation(params: {
         JSON.stringify(sortedCompleted),
         completedAt,
         now,
+        nextLastQuizCorrectCount,
+        nextLastQuizTotalCount,
+        JSON.stringify(nextLastQuizMissedBeats),
+        nextQuizRetakeInProgress,
       ]
     );
 

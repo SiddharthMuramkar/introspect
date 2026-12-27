@@ -168,7 +168,10 @@ const TUTOR_TABLE_REPLY = [
   '1. Name the boundary right in each description.',
   '',
   '```json',
-  '{ "is_error": true, "expected_pattern": "FLR-###" }',
+  '{',
+  '  "is_error": true,',
+  '  "expected_pattern": "FLR-###"',
+  '}',
   '```',
   '',
   '2. Keep error fields clear so the next turn recovers cleanly.',
@@ -243,7 +246,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 83 canonical screenshots and runtime design geometry', async ({
+  test('captures all 88 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -1598,7 +1601,102 @@ test.describe('Look-lock visual capture suite', () => {
     );
 
     // =========================================================================
-    // 7d. Ticket #147 new states (2): `tutor-table`, `tutor-new-view-link`
+    // 7d. Ticket #152 new states (5): `lesson-quiz-done`, `course-test-failed`,
+    // `topic-test-failed`, `mock-start-readiness`, `mock-start-readiness-open`
+    // =========================================================================
+    // `lesson-quiz-done`: Step 2 (last step of sample Lesson 2.1.1) after a finished quiz
+    await signInVisualLearner(page, {
+      workosUserId: `visual_quiz_done_${viewportId}`,
+      email: 'visual-quiz-done@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await openLessonQuiz(page);
+    await answerQuizQuestion(page, 0);
+    await answerQuizQuestion(page, 0);
+    await answerQuizQuestion(page, 0, { isLast: true });
+    await page.getByTestId('step-indicator').click();
+    await page.getByTestId('step-menu-item-1').click();
+    await expect(page.getByTestId('take-quiz-button')).toHaveText('See your quiz result', {
+      timeout: 15_000,
+    });
+    await captureViewportPage(page, captureDir, viewportId, 'lesson-quiz-done');
+
+    // `course-test-failed` & `topic-test-failed`: all Lessons of Topic 1.1 finished + Topic Test 1.1 failed (40%)
+    await signInVisualLearner(page, {
+      workosUserId: `visual_tt_failed_${viewportId}`,
+      email: 'visual-tt-failed@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    await expect(page.getByTestId('architecture-diagram-widget')).toBeVisible({ timeout: 20_000 });
+    await openLessonQuiz(page);
+    await answerQuizQuestion(page, 0);
+    await answerQuizQuestion(page, 0);
+    await answerQuizQuestion(page, 0, { isLast: true });
+
+    await page.goto('/topics/topic-1-1/tests/tt-1-1-end');
+    await page.getByTestId('start-assessment-button').click();
+    await expect(page.getByTestId('topic-test-runner')).toBeVisible({ timeout: 15_000 });
+    for (let pos = 0; pos < 5; pos += 1) {
+      await page.getByTestId(`nav-item-${pos}`).click();
+      await page.getByTestId(pos < 2 ? 'option-A' : 'option-B').click();
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+    }
+    await configureVisualAdapters(page, {
+      fixedNowIso: ttSubmitIso,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, ttSubmitIso);
+    await page.getByTestId('review-submit-button').click();
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page).toHaveURL(/\/attempts\/.+\/results$/, { timeout: 15_000 });
+
+    await page.goto('/course');
+    await expect(page.getByTestId('primary-action-cta')).toContainText('Review Step:', {
+      timeout: 15_000,
+    });
+    await captureFullPage(page, captureDir, viewportId, 'course-test-failed');
+
+    await page.goto('/topics/topic-1-1');
+    await expect(page.getByTestId('topic-primary-cta')).toContainText('Review Step:', {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('topic-secondary-retake-cta')).toHaveText('Retake topic test');
+    await captureFullPage(page, captureDir, viewportId, 'topic-test-failed');
+
+    // `mock-start-readiness` & `mock-start-readiness-open`: Mock exam 2 of the sample Course with readiness note
+    await signInVisualLearner(page, {
+      workosUserId: `visual_mock_readiness_${viewportId}`,
+      email: 'visual-mock-readiness@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+    await page.goto('/mocks/mock-exam-2');
+    await expect(page.getByTestId('start-mock-button')).toHaveText('Start Mock exam 2', {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('mock-readiness-warning')).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'mock-start-readiness');
+
+    await page.getByTestId('mock-readiness-summary').click();
+    await expect(page.getByTestId('mock-readiness-gaps-list')).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'mock-start-readiness-open');
+
+    // =========================================================================
+    // 7e. Ticket #147 new states (2): `tutor-table`, `tutor-new-view-link`
     // =========================================================================
     await signInVisualLearner(page, {
       workosUserId: `visual_table_${viewportId}`,
@@ -1615,6 +1713,7 @@ test.describe('Look-lock visual capture suite', () => {
         },
       ],
     });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
     await page.goto('/lessons/topic-2-1-lesson-1');
     await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
     await page.locator('#lesson-tutor-composer').fill('Compare the two bakery tools in a table.');
@@ -1655,6 +1754,7 @@ test.describe('Look-lock visual capture suite', () => {
         },
       ],
     });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
     await page.goto('/lessons/topic-2-1-lesson-1');
     await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('show-another-way-button').click();
@@ -1778,7 +1878,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 83 canonical screenshots exist for this viewport
+    // Verify all 88 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);
