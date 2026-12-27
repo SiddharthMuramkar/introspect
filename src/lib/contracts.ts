@@ -50,6 +50,7 @@ export interface ConfigDiagnostic {
   code: string;
   message: string;
   suggestion?: string;
+  stepNumber?: number;
 }
 
 export interface ConfigDiffLine {
@@ -75,8 +76,14 @@ export interface ConfigValidationResult {
   passed: boolean;
   summary: string;
   diagnostics: ConfigDiagnostic[];
+  otherStepDiagnostics?: ConfigDiagnostic[];
   highlightLines: Record<string, number[]>;
   referenceDiff: ConfigFileDiff[];
+  beatId?: string;
+  stepNumber?: number;
+  isAuditOnly?: boolean;
+  otherStepNumbers?: number[];
+  checkedFiles?: Record<string, string>;
   checkedAt: string;
   validatedAt: string;
 }

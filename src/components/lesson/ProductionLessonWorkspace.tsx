@@ -1916,6 +1916,21 @@ export function ProductionLessonWorkspace({
     [invokeSurfaceRpc]
   );
 
+  // Reset restores the active file on the server and clears prior check results, marks, and Reference diff
+  const handleResetConfigFile = useCallback(
+    (surfaceId: string, args: { files: Record<string, string>; activeFileId: string | null }) =>
+      invokeSurfaceRpc(
+        {
+          surfaceId,
+          submissionId: makeClientId('cfg_rst'),
+          fn: 'validateConfig',
+          args: { ...args, action: 'reset' },
+        },
+        { usesDraft: true }
+      ),
+    [invokeSurfaceRpc]
+  );
+
   const handleCommitScenarioStage = useCallback(
     async (surfaceId: string, args: { stageId: string; choiceId: string }) => {
       await invokeSurfaceRpc(
@@ -2597,6 +2612,7 @@ export function ProductionLessonWorkspace({
   const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
   const currentBeat = beats[currentBeatIndex] ?? beats[0];
   const currentBeatId = currentBeat?.beatId ?? null;
+  const activeBeatId = currentBeatId;
   currentBeatIdRef.current = currentBeatId;
   const beatOrder = useMemo(() => beats.map((b) => b.beatId), [beats]);
 
@@ -2608,6 +2624,8 @@ export function ProductionLessonWorkspace({
       onSubmitConceptCheck: handleSubmitConceptCheck,
       onRevealConceptAnswer: handleRevealConceptAnswer,
       onValidateConfig: handleValidateConfig,
+      onResetConfigFile: handleResetConfigFile,
+      activeBeatId,
       onCommitScenarioStage: handleCommitScenarioStage,
       onResetScenarioWalkthrough: handleResetScenarioWalkthrough,
       onAskTutorAboutElement: handleAskTutorAboutElement,
@@ -2627,6 +2645,8 @@ export function ProductionLessonWorkspace({
       handleSubmitConceptCheck,
       handleRevealConceptAnswer,
       handleValidateConfig,
+      handleResetConfigFile,
+      activeBeatId,
       handleCommitScenarioStage,
       handleResetScenarioWalkthrough,
       handleAskTutorAboutElement,
@@ -2639,6 +2659,7 @@ export function ProductionLessonWorkspace({
       beatOrder,
     ]
   );
+
   const displayLessonTitle = useMemo(
     () => formatLearnerTitle(lessonTitle, lessonLearnerTitle),
     [lessonTitle, lessonLearnerTitle]

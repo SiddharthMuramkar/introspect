@@ -99,6 +99,23 @@ tabs:
           }
         }
       }
+steps:
+  - beat_id: beat_2_env_var_expansion
+    step_number: 2
+    format_checks:
+      - code: MCP_JSON_HARDCODED_SECRET
+      - code: SETTINGS_HARDCODED_SECRET
+      - code: MCP_JSON_INVALID_ENV_OR_HEADERS
+  - beat_id: beat_3_transport_declarations
+    step_number: 3
+    format_checks:
+      - code: MCP_JSON_INVALID_ARGS
+      - code: MCP_JSON_MISSING_TYPE_FOR_URL
+      - code: MCP_JSON_AMBIGUOUS_TRANSPORT
+      - code: MCP_JSON_MISSING_TRANSPORT
+      - code: MCP_JSON_UNKNOWN_TYPE
+      - code: MCP_JSON_TRANSPORT_TYPE_MISMATCH
+      - code: MCP_JSON_INVALID_URL
 validation_rules:
   - id: team_server_kept
     type: value_present

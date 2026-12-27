@@ -14,8 +14,10 @@ export const ACTIVE_LEARNER_STORAGE_KEY = 'introspect:active_learner_id' as cons
 const SERVER_OWNED_MERGE_KEYS = new Set([
   'tutorAnnotation',
   'diagnostics',
+  'otherStepDiagnostics',
   'highlightLines',
   'referenceDiff',
+  'validationStale',
   'citations',
   'hint',
   'activeTraceNodeIds',

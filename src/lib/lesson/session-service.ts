@@ -4,6 +4,7 @@ import { redactSecretsDeep } from '@/lib/a2ui/redaction';
 import {
   ReleaseChangedError,
   backfillSurfaceAuthoredMetadataInTx,
+  clearConfigInspectorValidationInTx,
   deleteProductionSurfaceInTx,
   ensureActiveStageTabInTx,
   insertFreshSurfaceInTx,
@@ -1589,6 +1590,10 @@ export async function applyLessonProgressActionForLearner(params: {
                   await appendStepOpenerMessageInTx(client, {
                     sessionId: session.id,
                     beat: beats[txState.nextBeatIndex] ?? beats[0],
+                    now: txState.now,
+                  });
+                  await clearConfigInspectorValidationInTx(client, {
+                    sessionId: session.id,
                     now: txState.now,
                   });
                 }

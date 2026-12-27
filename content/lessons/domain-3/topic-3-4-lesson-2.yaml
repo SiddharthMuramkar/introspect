@@ -74,7 +74,7 @@ teaching_beats:
         `CLAUDE.md` holds everyday project rules, such as test commands. **`REVIEW.md`**, a plain Markdown file at the repository root, holds only review rules: what to flag, how serious it is, what to skip.
 
         Code Review reads `REVIEW.md` from your default or base branch, never from the pull request's own unmerged edits. Protect your default branch: only then does it honor lowering a finding's severity, excluding paths or issue types, and capping nits (minor comments).
-      try_it: "One line in the starter REVIEW.md below is an everyday project rule that belongs in CLAUDE.md. Delete it, then click Check my work. Leave the other flagged lines for Steps 2 and 3."
+      try_it: "One line in the starter REVIEW.md below is an everyday project rule that belongs in CLAUDE.md. Delete it, then click Check my work."
       opener: "Read each line of this starter `REVIEW.md` and ask who needs it: someone reviewing a pull request, or anyone working in the repo?"
       starters:
         - "Can I put another REVIEW.md inside a subfolder?"
@@ -111,7 +111,7 @@ teaching_beats:
         `{"nit":1,"normal":2,"pre_existing":0}`
 
         Here `normal` means Important. To block merges, add a CI step that fails when `normal` is above zero. A `claude -p` job can return its own count with `--json-schema`.
-      try_it: "Solstice Analytics charges customers from services/billing/ and generates API clients into packages/generated/. Add rules to REVIEW.md below that define Important and Nit and say what to always check and what to skip, then click Check my work. You're done when the messages about severity and scope are gone. Leave the starter lines that begin with Flag, Comment, and Leave for Step 3."
+      try_it: "Solstice Analytics charges customers from services/billing/ and generates API clients into packages/generated/. Add rules to REVIEW.md below that define Important and Nit and say what to always check and what to skip, then click Check my work."
       opener: "Picture a pull request that updates dependencies and also fixes a billing bug. Which of its files should a reviewer spend time on, and which findings should stop the merge?"
       starters:
         - "What does the Pre-existing severity tag mean?"
@@ -142,7 +142,7 @@ teaching_beats:
 
         On a warehouse export handler, for example, a useful finding names the exact line where one customer could read another customer's rows.
       try_it: "Find the starter lines that would fill pull requests with noise and remove them. Then add guardrails for style and for evidence, and click Check my work until every error and warning clears."
-      opener: "Look at the lines still flagged in `REVIEW.md`. What comments would each one produce on a real pull request?"
+      opener: "Run Check my work on `REVIEW.md` to see the flagged lines. What comments would each make on a pull request?"
       starters:
         - "How do I test REVIEW.md changes on past bugs?"
         - "Can I set a stricter bar just for scripts/?"

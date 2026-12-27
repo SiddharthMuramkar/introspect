@@ -23,7 +23,11 @@ import {
   redactSecretsDeep,
   stripUnrevealedScenarioOutcomes,
 } from './redaction';
-import { extractSurfaceState, validateA2uiMessages } from './server-compiler';
+import {
+  clearConfigInspectorValidationState,
+  extractSurfaceState,
+  validateA2uiMessages,
+} from './server-compiler';
 
 export { TurnFencedError, type TurnFenceSpec };
 
@@ -1768,4 +1772,51 @@ export async function linkSubmissionToLogicalTurn(params: {
 
     return { ok: true, logicalTurnId: params.logicalTurnId, found: true };
   });
+}
+
+/**
+ * Clears validation results, line marks, and Reference diff on every `config_inspector`
+ * surface belonging to `sessionId` inside an active transaction (e.g. when changing Steps),
+ * preserving all learner drafts (`draftFiles`), `notes`, and active tabs.
+ */
+export async function clearConfigInspectorValidationInTx(
+  client: PoolClient,
+  params: { sessionId: string; now: Date }
+): Promise<number> {
+  const res = await client.query<{
+    surface_id: string;
+    public_snapshot_json: string;
+  }>(
+    `SELECT surface_id, public_snapshot_json
+       FROM surfaces
+      WHERE session_id = $1
+        AND widget_kind = 'config_inspector'
+      FOR UPDATE`,
+    [params.sessionId]
+  );
+
+  let updatedCount = 0;
+  for (const row of res.rows) {
+    const snapshot = safeParseObject(row.public_snapshot_json);
+    const cleared = clearConfigInspectorValidationState(snapshot);
+    if (!cleared.changed) continue;
+    assertZeroSecretsSerialized(cleared.nextCreateSurfaceMessage, 'clearConfigInspectorValidationInTx');
+    await client.query(
+      `UPDATE surfaces
+          SET public_snapshot_json = $3,
+              state_json = $4,
+              revision = revision + 1,
+              updated_at = $5
+        WHERE session_id = $1 AND surface_id = $2`,
+      [
+        params.sessionId,
+        row.surface_id,
+        JSON.stringify(cleared.nextCreateSurfaceMessage),
+        JSON.stringify(cleared.nextState),
+        params.now,
+      ]
+    );
+    updatedCount += 1;
+  }
+  return updatedCount;
 }

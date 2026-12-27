@@ -168,6 +168,7 @@ export function compileAuthoredWidgetAsset(params: {
       })),
       referenceFiles: asset.reference_solution,
       validationRules: asset.validation_rules,
+      exerciseSteps: asset.steps,
       citations: citationIndices,
     });
     return {

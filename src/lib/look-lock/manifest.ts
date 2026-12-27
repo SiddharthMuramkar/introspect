@@ -69,11 +69,13 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'simulator-pass',
   'simulator-violation',
 
-  // Config inspector (4)
+  // Config inspector (6)
   'config',
   'config-errors',
   'config-pass',
   'config-compare',
+  'config-step-done',
+  'config-check-again',
 
   // Diagram (2)
   'diagram',
