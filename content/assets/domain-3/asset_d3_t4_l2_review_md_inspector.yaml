@@ -114,11 +114,12 @@ validation_rules:
     topic_patterns:
       - '\b(?:evidence|file:line|citation|cite|line\s+number|diff|caller|verify|proof|concrete|confidence|false[- ]positive)\b'
     accepted_patterns:
-      - '^(?:(?!\b(?:without|skip|omit|no\s+need\s+for|don[''’]t\s+(?:require|need|cite)|do\s+not\s+(?:require|need|cite))\b)[^\n])*\b(?:evidence|file:line|citation|cite|line\s+number|callers?|verify\s+before|proof|concrete)\b'
+      - '^(?!.*\b(?:without\s+(?:citing|tracing|checking|reading|verifying)|skip\s+(?:citing|tracing|checking)|omit|no\s+need\s+(?:for|to)|don[''’]t\s+(?:require|need|cite|trace|check)|do\s+not\s+(?:require|need|cite|trace|check))\b)[^\n]*\b(?:evidence|file:line|citation|cite|line\s+number|callers?|verify\s+before|proof|concrete)\b'
     rejected_patterns:
-      - '^(?:(?!\b(?:do not|don[''’]t|never|avoid)\b)[^\n])*\b(?:infer|guess|assume)\b[^.\n]{0,45}\b(?:from\s+(?:variable\s+)?names?|without\s+(?:reading|checking|verifying|evidence|citation))\b'
-      - '\b(?:without\s+citing|skip\s+citing|omit|no\s+need\s+for|don[''’]t\s+(?:require|need|cite)|do\s+not\s+(?:require|need|cite))\b[^.\n]{0,45}\b(?:evidence|file:line|citation|line\s+numbers?|proof|callers?)\b'
-      - '^(?:(?!\b(?:do not|don[''’]t|never|avoid)\b)[^\n])*\b(?:rely\s+on|use|filter\s+by)\s+(?:a\s+)?(?:self[- ]?rated\s+)?confidence\s+(?:scores?|levels?|ratings?)\b'
+      - '^(?:(?!\b(?:do not|don[''’]t|never|avoid)\b)[^\n])*\b(?:infer|guess|assume|speculate)\b[^.\n]{0,55}\b(?:from\s+(?:variable\s+|function\s+)?names?|without\s+(?:reading|checking|verifying|tracing|evidence|citation))\b'
+      - '^(?:(?!\b(?:do not|don[''’]t|never|avoid)\b)[^\n])*\b(?:flag|report|comment\s+on)\b[^.\n]{0,65}\b(?:(?:variable|function)\s+names?\s+that\s+look|from\s+(?:variable|function)\s+names?|naming\s+alone|speculative\s+(?:issues?|bugs?|defects?|comments?|findings?))\b'
+      - '\b(?:without\s+(?:citing|tracing|checking|reading|verifying)|skip\s+(?:citing|tracing|checking)|omit|no\s+need\s+(?:for|to)|don[''’]t\s+(?:require|need|cite|trace)|do\s+not\s+(?:require|need|cite|trace))\b[^.\n]{0,55}\b(?:evidence|file:line|citation|line\s+numbers?|proof|callers?|upstream|validation|diff)\b'
+      - '^(?:(?!\b(?:do not|don[''’]t|never|avoid)\b)[^\n])*\b(?:rely\s+on|use|filter\s+by|include|add|attach|assign|report|emit|rate|score)\s+(?:a\s+)?(?:self[- ]?rated\s+)?confidence\s+(?:scores?|levels?|ratings?)\b'
     message: "Add a guardrails section stating the concrete code evidence each finding must provide."
     rejected_message: "One guardrail tells the reviewer to guess instead of backing findings with concrete code evidence."
   - id: review_style_guardrail

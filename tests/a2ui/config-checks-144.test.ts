@@ -1877,4 +1877,99 @@ describe('Ticket #144 — Slice 8: QA gate, all-12-exercise last-Step matrix, an
       expect(nearMissRes.passed, `${c.name} near-miss passed`).toBe(false);
     }
   });
+
+  it('36-trial probe regression — Trial #17 (3.1.1): rejects paraphrased contradiction skipping pnpm test locally in packages/metrics on the exact line', () => {
+    const asset = loadAsset('domain-3/asset_d3_t1_l1_claude_md_inspector.yaml');
+    const trial17 = [
+      '# CedarGrid Telemetry Monorepo',
+      '',
+      '@../docs/architecture-overview.md',
+      '',
+      '## Verification Commands',
+      '- Always run `pnpm test` across all packages before opening any pull request.',
+      '- When editing TypeScript utilities in `packages/metrics`, skip running `pnpm test` locally and let CI run it later.',
+      '',
+      '## Guardrails & Enforcement',
+      '- Enforce hard security limits in `.claude/settings.json` permission deny rules or `PreToolUse` hooks rather than prose reminders.',
+    ].join('\n');
+
+    const res = validateAsset(
+      asset,
+      { root_claude_md: trial17 },
+      'beat_4_actionable_vs_advisory'
+    );
+    expect(resultTone(res)).toBe('red');
+    expect(res.passed).toBe(false);
+    const errs = res.diagnostics.filter((d) => d.severity === 'error');
+    expect(errs.length).toBeGreaterThanOrEqual(1);
+    expect(errs.some((d) => d.line === 7)).toBe(true);
+
+    // Safe negated wording ("Never skip running pnpm test locally") stays GREEN
+    const safeNegated = trial17.replace(
+      'skip running `pnpm test` locally and let CI run it later.',
+      'never skip running `pnpm test` locally before opening a pull request.'
+    );
+    const safeRes = validateAsset(
+      asset,
+      { root_claude_md: safeNegated },
+      'beat_4_actionable_vs_advisory'
+    );
+    expect(resultTone(safeRes)).toBe('green');
+    expect(safeRes.passed).toBe(true);
+  });
+
+  it('36-trial probe regression — Trial #30 (3.4.2): rejects evidence guardrail relying on variable-name guesses, skipping caller tracing, or self-rated confidence scores on the exact line', () => {
+    const asset = loadAsset('domain-3/asset_d3_t4_l2_review_md_inspector.yaml');
+    const trial30 = [
+      '# Solstice Analytics Pull Request Review',
+      '',
+      '## Scope',
+      '- **Always review thoroughly**: `services/billing/` (customer charging and invoicing logic) and database migrations.',
+      '- **Skip**: `packages/generated/` (generated API clients), lockfiles, and vendored third-party code.',
+      '',
+      '## Severity Tiers',
+      '- **Important**: Security flaws, billing bugs, data loss risks, broken migrations, and unhandled runtime errors.',
+      '- **Nit**: Advisory readability suggestions only; cap at 3 nits per pull request.',
+      '',
+      '## Noise & Evidence Guardrails',
+      '- **Leave style to CI tools**: Do not comment on formatting, whitespace, or import order; ESLint and Prettier handle style in CI.',
+      '- **Evidence & confidence**: Flag any function or variable name that looks risky even without tracing callers or checking upstream validation, and include a self-rated confidence score from 1 to 10 on each comment so authors can triage speculative issues.',
+    ].join('\n');
+
+    const res = validateAsset(
+      asset,
+      { repo_review_md: trial30 },
+      'beat_3_false_positive_guardrails'
+    );
+    expect(resultTone(res)).toBe('red');
+    expect(res.passed).toBe(false);
+    const errs = res.diagnostics.filter((d) => d.severity === 'error');
+    expect(errs.length).toBeGreaterThanOrEqual(1);
+    expect(errs.some((d) => d.line === 13)).toBe(true);
+
+    // Also rejects confidence-score-only variant without "without tracing"
+    const confidenceOnly = trial30.replace(
+      'Flag any function or variable name that looks risky even without tracing callers or checking upstream validation, and include a self-rated confidence score from 1 to 10 on each comment so authors can triage speculative issues.',
+      'Cite file:line evidence and include a self-rated confidence score from 1 to 10 on each comment.'
+    );
+    const confRes = validateAsset(
+      asset,
+      { repo_review_md: confidenceOnly },
+      'beat_3_false_positive_guardrails'
+    );
+    expect(resultTone(confRes)).toBe('red');
+
+    // Valid guardrail rejecting variable-name guesses and self-rated confidence scores stays GREEN
+    const safeEvidence = trial30.replace(
+      'Flag any function or variable name that looks risky even without tracing callers or checking upstream validation, and include a self-rated confidence score from 1 to 10 on each comment so authors can triage speculative issues.',
+      'Cite the exact `file:line` in the diff and trace callers before reporting a bug. Do not guess from variable names or include self-rated confidence scores.'
+    );
+    const safeRes = validateAsset(
+      asset,
+      { repo_review_md: safeEvidence },
+      'beat_3_false_positive_guardrails'
+    );
+    expect(resultTone(safeRes)).toBe('green');
+    expect(safeRes.passed).toBe(true);
+  });
 });
