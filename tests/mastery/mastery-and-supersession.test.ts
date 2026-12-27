@@ -381,7 +381,11 @@ describe('Ticket #33 — Mastery Engine Bands, Non-Topic-Test Isolation, slot_id
     const pool = await getDbPool();
 
     const learner = await upsertLearnerByWorkOsUserId('wos_t33_bands', 'bands@example.com');
-    const token = mintTestSessionToken({ workosUserId: learner.workosUserId, email: learner.email });
+    const token = mintTestSessionToken({
+      workosUserId: learner.workosUserId,
+      email: learner.email,
+      ttlMs: 72 * 60 * 60 * 1000,
+    });
 
     // 0. Brand-new learner -> Not Started everywhere
     let snap = await computeLearnerMastery(pool, learner.id);
@@ -523,8 +527,8 @@ describe('Ticket #33 — Mastery Engine Bands, Non-Topic-Test Isolation, slot_id
     });
     expect(snap.domainsById['d1'].band).toBe('needs_review');
 
-    // 3. Partial coverage >= 80% on Topic 1.2 Mid Test (6/6 = 100%, End Test still untaken) -> Developing!
-    clock.advanceMs(60_000);
+    // 3. Partial coverage >= 80% on Topic 1.2 Mid Test (6/6 = 100% next day per #148, End Test still untaken) -> Developing!
+    clock.advanceMs(24 * 60 * 60 * 1000);
     await runTopicTestWithExactCorrectCount({
       token,
       formId: 'tt-1-2-mid',
@@ -583,8 +587,8 @@ describe('Ticket #33 — Mastery Engine Bands, Non-Topic-Test Isolation, slot_id
       everyConstituentTopicAtLeast65: false,
     });
 
-    // 6. Raise Topic 1.1 to 4/6 = 66.67% (Developing, >= 65%) -> Domain 1 = 18/20 = 90% with ALL Topics >= 65% -> Domain 1 Mastered!
-    clock.advanceMs(60_000);
+    // 6. Raise Topic 1.1 to 4/6 = 66.67% (Developing, >= 65%) on the next day (counts per #148) -> Domain 1 = 18/20 = 90% with ALL Topics >= 65% -> Domain 1 Mastered!
+    clock.advanceMs(24 * 60 * 60 * 1000);
     await runTopicTestWithExactCorrectCount({
       token,
       formId: 'tt-1-1-end',
@@ -611,7 +615,11 @@ describe('Ticket #33 — Mastery Engine Bands, Non-Topic-Test Isolation, slot_id
     setServerClock(clock);
 
     const learner = await upsertLearnerByWorkOsUserId('wos_t33_cascade', 'cascade@example.com');
-    const token = mintTestSessionToken({ workosUserId: learner.workosUserId, email: learner.email });
+    const token = mintTestSessionToken({
+      workosUserId: learner.workosUserId,
+      email: learner.email,
+      ttlMs: 72 * 60 * 60 * 1000,
+    });
 
     // Create 3 Needs Review Topics:
     // - topic-3-1 (Domain 3, Mid Test): 3/6 = 50%
@@ -675,8 +683,8 @@ describe('Ticket #33 — Mastery Engine Bands, Non-Topic-Test Isolation, slot_id
     expect(home1.primaryAction.topicId).toBe('topic-5-1');
     expect(home1.primaryAction.ctaHref).toBe('/topics/topic-5-1');
 
-    // Fix topic-5-1 to Mastered (6/6 = 100%) -> now topic-2-1 (50%, D2) and topic-3-1 (50%, D3) tie!
-    clock.advanceMs(60_000);
+    // Fix topic-5-1 to Mastered (6/6 = 100%) on the next day (counts per #148) -> now topic-2-1 (50%, D2) and topic-3-1 (50%, D3) tie!
+    clock.advanceMs(24 * 60 * 60 * 1000);
     await runTopicTestWithExactCorrectCount({
       token,
       formId: 'tt-5-1-end',
@@ -779,7 +787,11 @@ describe('Ticket #33 — Mastery Engine Bands, Non-Topic-Test Isolation, slot_id
     const pool = await getDbPool();
 
     const learner = await upsertLearnerByWorkOsUserId('wos_t33_super', 'super@example.com');
-    const token = mintTestSessionToken({ workosUserId: learner.workosUserId, email: learner.email });
+    const token = mintTestSessionToken({
+      workosUserId: learner.workosUserId,
+      email: learner.email,
+      ttlMs: 72 * 60 * 60 * 1000,
+    });
 
     // 1. Learner aces Topic 1.1 on rel-t33-base-v1 (6/6 = 100% -> Mastered)
     const r1AttemptId = await runTopicTestWithExactCorrectCount({
@@ -928,8 +940,8 @@ describe('Ticket #33 — Mastery Engine Bands, Non-Topic-Test Isolation, slot_id
       })
     ).toBe(originalR1Snapshot);
 
-    // Fresh Topic Test on rel-t33-objchg-v5 restores Mastered!
-    clock.advanceMs(60_000);
+    // Fresh Topic Test on rel-t33-objchg-v5 the next day (counts per #148) restores Mastered!
+    clock.advanceMs(24 * 60 * 60 * 1000);
     await runTopicTestWithExactCorrectCount({
       token,
       formId: 'tt-1-1-end',

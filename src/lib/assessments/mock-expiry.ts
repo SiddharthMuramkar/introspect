@@ -10,6 +10,7 @@ interface RawExpiredAttemptRow {
   form_kind: AssessmentFormKind;
   topic_id: string | null;
   pinned_content_release_id: string;
+  is_practice: boolean;
   started_at: Date | string;
   expires_at: Date | string;
 }
@@ -47,6 +48,7 @@ export async function finalizeExpiredMockAttemptsInTx(
        form_kind,
        topic_id,
        pinned_content_release_id,
+       is_practice,
        started_at,
        expires_at
      FROM attempts
@@ -93,6 +95,7 @@ export async function finalizeExpiredMockAttemptsInTx(
       startedAt,
       finalizedAt: effectiveFinalizedAt,
       finalStatus: 'expired',
+      isPractice: Boolean(row.is_practice),
     });
 
     if (row.form_kind === 'mock_exam') {

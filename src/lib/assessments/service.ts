@@ -26,6 +26,7 @@ import {
   recordMockResultAndReviewFlagsInTx,
 } from '@/lib/mocks/review-flags';
 import { ensureAttemptOutcomeInTx, gradeAttemptInTx } from './grading';
+import { isSameCalendarDate, type ClientCalendarContext } from './same-day-practice';
 import { cryptoShuffle, shuffleOptionsToDisplayLetters } from './shuffle';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -147,7 +148,7 @@ export async function getAssessmentBriefing(
   const form = await getPublicAssessmentForm(pool, cleanFormId);
   if (!form) return null;
 
-  const [topicRes, siblingPosition, historyRes, activeAttempt, activeTutorTurn] = await Promise.all([
+  const [topicRes, siblingPosition, historyRes, lastEndedRes, activeAttempt, activeTutorTurn] = await Promise.all([
     form.topicId
       ? pool.query<{ title: string; learner_title: string | null }>(
           `SELECT t.title,
@@ -174,6 +175,7 @@ export async function getAssessmentBriefing(
     pool.query<{
       id: string;
       status: 'submitted' | 'expired';
+      is_practice: boolean;
       started_at: Date | string;
       submitted_at: Date | string | null;
       question_count: string;
@@ -185,6 +187,7 @@ export async function getAssessmentBriefing(
       `SELECT
          a.id,
          a.status,
+         a.is_practice,
          a.started_at,
          a.submitted_at,
          (SELECT count(*)::text FROM attempt_items ai WHERE ai.attempt_id = a.id) AS question_count,
@@ -204,13 +207,34 @@ export async function getAssessmentBriefing(
       LIMIT 25`,
       [learnerId, form.formId, form.stableFormId]
     ),
+    // Same-day practice rule (#148): latest submitted, expired, OR abandoned run of this exact Topic Test.
+    form.formKind === 'topic_test'
+      ? pool.query<{ ended_at: Date | string | null }>(
+          `SELECT COALESCE(a.submitted_at, a.abandoned_at, a.updated_at, a.started_at) AS ended_at
+             FROM attempts a
+             LEFT JOIN assessment_forms af
+               ON af.content_release_id = a.pinned_content_release_id
+              AND af.form_id = a.form_id
+            WHERE a.learner_id = $1
+              AND a.form_kind = 'topic_test'
+              AND (a.form_id = $2 OR af.stable_form_id = $3)
+              AND a.status IN ('submitted', 'expired', 'abandoned')
+            ORDER BY COALESCE(a.submitted_at, a.abandoned_at, a.updated_at, a.started_at) DESC,
+                     a.id DESC
+            LIMIT 1`,
+          [learnerId, form.formId, form.stableFormId]
+        )
+      : Promise.resolve({ rows: [] as Array<{ ended_at: Date | string | null }> }),
     getActiveAssessmentAttempt(learnerId, pool),
     queryActiveTutorTurn(pool, learnerId, now),
   ]);
 
+  const lastEndedAt = toIso(lastEndedRes.rows[0]?.ended_at);
+
   const pastAttempts: SubmittedAttemptHistoryItem[] = historyRes.rows.map((row) => ({
     attemptId: row.id,
     status: row.status,
+    isPractice: Boolean(row.is_practice),
     startedAt: toIso(row.started_at) ?? now.toISOString(),
     submittedAt: toIso(row.submitted_at),
     answeredCount: Number(row.answered_count),
@@ -260,6 +284,8 @@ export async function getAssessmentBriefing(
     unassistedPolicySummary: isMock
       ? `This mock exam has ${questionCount} ${questionWord} and a strict ${timeLimitMinutes ?? 120}-minute timer with no pause. The Tutor is off until you finish.`
       : `This topic test has ${questionCount} multiple-choice ${questionWord} with no time limit. The Tutor is off until you finish.`,
+    lastEndedAt,
+    serverNow: now.toISOString(),
     pastAttempts,
     activeAttempt,
     activeTutorTurn,
@@ -302,6 +328,7 @@ export type StartAssessmentResult =
       title: string;
       resumeUrl: string;
       pinnedContentReleaseId: string;
+      isPractice: boolean;
     }
   | {
       ok: false;
@@ -334,6 +361,7 @@ export async function startAssessmentAttempt(params: {
   learnerId: string;
   formId: string;
   action?: 'start' | 'stop_tutor_and_start';
+  clientCalendar?: ClientCalendarContext;
 }): Promise<StartAssessmentResult> {
   const cleanFormId = params.formId.trim();
   const action = params.action ?? 'start';
@@ -350,6 +378,7 @@ export async function startAssessmentAttempt(params: {
         topicId: string | null;
         rawTitle: string;
         pinnedContentReleaseId: string;
+        isPractice: boolean;
       }
     | Exclude<StartAssessmentResult, { ok: true }>;
 
@@ -456,6 +485,32 @@ export async function startAssessmentAttempt(params: {
         ])
       );
 
+      // 4b. Same-day Topic Test practice rule (#148, ADR-0003):
+      //     A Topic Test run is practice iff the latest submitted, expired, or abandoned run
+      //     of this exact Topic Test ended on the same calendar date on the learner's device.
+      //     Mock Exams track first_attempt vs practice separately in mock_results.
+      let isPractice = false;
+      if (form.formKind === 'topic_test') {
+        const lastEndedRes = await client.query<{ ended_at: Date | string | null }>(
+          `SELECT COALESCE(a.submitted_at, a.abandoned_at, a.updated_at, a.started_at) AS ended_at
+             FROM attempts a
+             LEFT JOIN assessment_forms af
+               ON af.content_release_id = a.pinned_content_release_id
+              AND af.form_id = a.form_id
+            WHERE a.learner_id = $1
+              AND a.form_kind = 'topic_test'
+              AND (a.form_id = $2 OR af.stable_form_id = $3)
+              AND a.status IN ('submitted', 'expired', 'abandoned')
+            ORDER BY COALESCE(a.submitted_at, a.abandoned_at, a.updated_at, a.started_at) DESC,
+                     a.id DESC
+            LIMIT 1`,
+          [params.learnerId, form.formId, form.stableFormId]
+        );
+        const lastEndedAt = lastEndedRes.rows[0]?.ended_at ?? null;
+        isPractice =
+          lastEndedAt !== null && isSameCalendarDate(lastEndedAt, now, params.clientCalendar);
+      }
+
       // 5. Create attempts row pinned to (content_release_id, pinecone_namespace)
       const attemptId = `att_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
       const mockLimitSeconds =
@@ -471,9 +526,9 @@ export async function startAssessmentAttempt(params: {
         `INSERT INTO attempts (
            id, learner_id, form_id, form_kind, topic_id,
            pinned_content_release_id, pinned_corpus_namespace,
-           status, started_at, expires_at, updated_at
+           status, is_practice, started_at, expires_at, updated_at
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'in_progress', $8, $9, $8)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'in_progress', $8, $9, $10, $9)`,
         [
           attemptId,
           params.learnerId,
@@ -482,6 +537,7 @@ export async function startAssessmentAttempt(params: {
           form.topicId,
           activePair.contentReleaseId,
           activePair.pineconeNamespace,
+          isPractice,
           now,
           expiresAt,
         ]
@@ -584,6 +640,7 @@ export async function startAssessmentAttempt(params: {
         topicId: form.topicId,
         rawTitle: form.title,
         pinnedContentReleaseId: activePair.contentReleaseId,
+        isPractice,
       };
     }
   );
@@ -689,6 +746,7 @@ export async function startAssessmentAttempt(params: {
     title: formattedTitle,
     resumeUrl: `/attempts/${encodeURIComponent(txOutcome.attemptId)}`,
     pinnedContentReleaseId: txOutcome.pinnedContentReleaseId,
+    isPractice: txOutcome.isPractice,
   };
 
   assertNoSecretFields(result, 'startAssessmentAttempt');
@@ -718,6 +776,7 @@ export async function getAttemptForLearner(
     topic_id: string | null;
     pinned_content_release_id: string;
     status: AttemptStatus;
+    is_practice: boolean;
     started_at: Date | string;
     expires_at: Date | string | null;
     submitted_at: Date | string | null;
@@ -740,6 +799,7 @@ export async function getAttemptForLearner(
        a.topic_id,
        a.pinned_content_release_id,
        a.status,
+       a.is_practice,
        a.started_at,
        a.expires_at,
        a.submitted_at,
@@ -831,6 +891,7 @@ export async function getAttemptForLearner(
       description: attempt.form_description ?? '',
       pinnedContentReleaseId: attempt.pinned_content_release_id,
       status: 'abandoned',
+      isPractice: Boolean(attempt.is_practice),
       startedAt: toIso(attempt.started_at) ?? new Date().toISOString(),
       expiresAt: toIso(attempt.expires_at),
       submittedAt: null,
@@ -1012,6 +1073,7 @@ export async function getAttemptForLearner(
     description: attempt.form_description ?? '',
     pinnedContentReleaseId: attempt.pinned_content_release_id,
     status: attempt.status,
+    isPractice: Boolean(attempt.is_practice),
     startedAt: toIso(attempt.started_at) ?? new Date().toISOString(),
     expiresAt: toIso(attempt.expires_at),
     submittedAt: toIso(attempt.submitted_at),
@@ -1376,13 +1438,14 @@ export async function submitAttempt(params: {
         topic_id: string | null;
         pinned_content_release_id: string;
         status: AttemptStatus;
+        is_practice: boolean;
         started_at: Date | string;
         expires_at: Date | string | null;
         submitted_at: Date | string | null;
         updated_at: Date | string | null;
       }>(
         `SELECT id, form_id, form_kind, topic_id, pinned_content_release_id, status,
-                started_at, expires_at, submitted_at, updated_at
+                is_practice, started_at, expires_at, submitted_at, updated_at
            FROM attempts
           WHERE id = $1
             AND learner_id = $2
@@ -1461,6 +1524,7 @@ export async function submitAttempt(params: {
         startedAt: startedAtDate,
         finalizedAt,
         finalStatus,
+        isPractice: Boolean(attempt.is_practice),
       });
 
       if (attempt.form_kind === 'mock_exam') {
@@ -1472,7 +1536,7 @@ export async function submitAttempt(params: {
           finalizedAt,
           autoSubmittedOnExpiry: isExpiredNow,
         });
-      } else if (attempt.form_kind === 'topic_test') {
+      } else if (attempt.form_kind === 'topic_test' && !attempt.is_practice) {
         await evaluateTopicTestReviewFlagClearanceInTx(client, {
           attemptId: attempt.id,
           learnerId: params.learnerId,
