@@ -65,45 +65,83 @@ validation_rules:
     beat_ids:
       - beat_1_review_md_purpose
       - beat_3_false_positive_guardrails
-    pattern: '\bpnpm\s+(?:install|dev)\b'
+    pattern: '\b(?:p?npm|yarn|bun)\s+(?:install|dev|start)\b'
     message: "Remove the everyday project instruction that isn't about reviewing pull requests."
   - id: review_severity_levels
-    type: section_exists
+    type: meaning_check
     file_id: repo_review_md
     beat_ids:
       - beat_2_severity_and_scope_boundaries
       - beat_3_false_positive_guardrails
-    heading_pattern: 'severity|priority|priorities|blocking|tier|level|criteria'
-    content_all_patterns:
-      - '\b(?:important|blocking|must[- ]fix|critical|blocker|high[- ]severity)\b'
-      - '\b(?:nit|nits|advisory|non[- ]blocking|minor|low[- ]severity|optional)\b'
-    min_content_chars: 30
+    section_heading_pattern: 'severity|priority|priorities|blocking|tier|level|criteria'
+    min_section_chars: 30
+    topic_patterns:
+      - '\b(?:important|blocking|must[- ]fix|critical|blocker|high[- ]severity|nit|nits|advisory|non[- ]blocking|minor|low[- ]severity|severity)\b'
+    accepted_patterns:
+      - - '(?:\*\*?)?\b(?:important|blocking|must[- ]fix|critical|blocker|high[- ]severity)\b[^.\n]*\b(?:security|vulnerabilit\w*|correctness|data[- ]loss|bug|bugs|defect|defects|crash|crashes|error|errors|migration|migrations|access|secret|race|races|failure|failures|break|breaks|safety|injection|leak)\b'
+        - '(?:\*\*?)?\b(?:nit|nits|advisory|non[- ]blocking|minor|low[- ]severity|optional)\b[^.\n]*\b(?:readability|maintainability|style|naming|minor|optional|suggestion|suggestions|advisory|non[- ]blocking|small|cleanup|polish)\b'
+    rejected_patterns:
+      - '(?:\*\*?)?\b(?:important|blocking|must[- ]fix|blocker|critical)\b[^.\n]{0,30}[:—-](?:(?!\b(?:not|never|except|excluding)\b)[^.\n]){0,80}\b(?:formatting|whitespace|style\s+(?:nit|preference)|indentation|naming\s+style|cosmetic)\b'
+      - '(?:\*\*?)?\b(?:nit|nits|advisory|non[- ]blocking|minor)\b[^.\n]{0,30}[:—-](?:(?!\b(?:do not|don''t|not\s+affect|without\s+affecting|no\s+effect\s+on)\b)[^.\n]){0,90}\b(?:security|vulnerabilit\w*|injection|data[- ]loss|broken\s+migration|access\s+check|secret\s+exposure|concurrency\s+race|crash|correctness\s+bug)\b'
+      - '\b(?:block\s+(?:merges?|prs?|pull\s+requests?)\s+on\s+(?:nits?|style|formatting|whitespace)|treat\s+nits?\s+as\s+blocking)\b'
     message: "Add a severity section defining blocking versus advisory review levels."
+    rejected_message: "The severity rules put blocking and advisory issues backwards."
   - id: review_skip_boundaries
-    type: section_exists
+    type: meaning_check
     file_id: repo_review_md
     beat_ids:
       - beat_2_severity_and_scope_boundaries
       - beat_3_false_positive_guardrails
-    heading_pattern: 'scope|skip|ignore|exclu|out[- ]of[- ]scope|boundar|files'
-    content_pattern: '\b(?:skip|ignore|exclu|out[- ]of[- ]scope|do not review|don''t review)\b'
-    min_content_chars: 25
+    section_heading_pattern: 'scope|skip|ignore|exclu|out[- ]of[- ]scope|boundar|files'
+    min_section_chars: 25
+    topic_patterns:
+      - '\b(?:scope|skip|ignore|exclu\w*|out[- ]of[- ]scope|always\s+check|files|paths|folders|directories)\b'
+    accepted_patterns:
+      - '\b(?:skip|ignore|exclu\w*|out[- ]of[- ]scope|do not\s+review|don[''’]t\s+review|leave\s+out)\b[^.\n]{0,90}\b(?:generated|auto[- ]generated|lockfile|lockfiles|pnpm-lock|package-lock|yarn\.lock|snapshot|snapshots|bundle|bundles|compiled|vendored|vendor|fixture|fixtures|packages/generated)\b'
+      - '\b(?:generated|auto[- ]generated|lockfile|lockfiles|snapshot|snapshots|compiled\s+bundles?|vendored|packages/generated)\b[^.\n]{0,60}\b(?:skip|skipped|ignore|ignored|exclu\w*|out[- ]of[- ]scope|do not\s+review|don[''’]t\s+review)\b'
+    rejected_patterns:
+      - '\b(?:skip|ignore|exclu\w*|out[- ]of[- ]scope|do not\s+review|don[''’]t\s+review|do not\s+check)\b[^.\n]{0,70}\b(?:services/billing|services/query-engine|db/migrations|billing|migrations|security|business\s+logic|authored\s+code)\b'
+      - '\b(?:always\s+check|always\s+review|focus\s+on|prioritize|carefully\s+review)\b[^.\n]{0,70}\b(?:packages/generated|generated\s+(?:files|clients|code)|lockfiles?|pnpm-lock|vendored|snapshots?)\b'
     message: "Add a scope section explaining which generated or low-value files reviewers should skip."
+    rejected_message: "The scope rules skip high-risk code or focus review on generated and lock files."
   - id: review_evidence_requirement
-    type: section_exists
+    type: meaning_check
     file_id: repo_review_md
     beat_ids:
       - beat_3_false_positive_guardrails
-    heading_pattern: 'guardrail|evidence|false[- ]positive|quality|standard|noise|rule|guideline|citation'
-    content_pattern: '\b(?:evidence|file:line|citation|cite|line number|diff|caller|verify|proof|concrete)\b'
-    min_content_chars: 25
+    section_heading_pattern: 'guardrail|evidence|false[- ]positive|quality|standard|noise|rule|guideline|citation'
+    min_section_chars: 25
+    topic_patterns:
+      - '\b(?:evidence|file:line|citation|cite|line\s+number|diff|caller|verify|proof|concrete|confidence|false[- ]positive)\b'
+    accepted_patterns:
+      - '^(?!.*\b(?:without\s+(?:citing|tracing|checking|reading|verifying)|skip\s+(?:citing|tracing|checking)|omit|no\s+need\s+(?:for|to)|don[''’]t\s+(?:require|need|cite|trace|check)|do\s+not\s+(?:require|need|cite|trace|check))\b)[^\n]*\b(?:evidence|file:line|citation|cite|line\s+number|callers?|verify\s+before|proof|concrete)\b'
+    rejected_patterns:
+      - '^(?:(?!\b(?:do not|don[''’]t|never|avoid)\b)[^\n])*\b(?:infer|guess|assume|speculate)\b[^.\n]{0,55}\b(?:from\s+(?:variable\s+|function\s+)?names?|without\s+(?:reading|checking|verifying|tracing|evidence|citation))\b'
+      - '^(?:(?!\b(?:do not|don[''’]t|never|avoid)\b)[^\n])*\b(?:flag|report|comment\s+on)\b[^.\n]{0,65}\b(?:(?:variable|function)\s+names?\s+that\s+look|from\s+(?:variable|function)\s+names?|naming\s+alone|speculative\s+(?:issues?|bugs?|defects?|comments?|findings?))\b'
+      - '\b(?:without\s+(?:citing|tracing|checking|reading|verifying)|skip\s+(?:citing|tracing|checking)|omit|no\s+need\s+(?:for|to)|don[''’]t\s+(?:require|need|cite|trace)|do\s+not\s+(?:require|need|cite|trace))\b[^.\n]{0,55}\b(?:evidence|file:line|citation|line\s+numbers?|proof|callers?|upstream|validation|diff)\b'
+      - '^(?:(?!\b(?:do not|don[''’]t|never|avoid)\b)[^\n])*\b(?:rely\s+on|use|filter\s+by|include|add|attach|assign|report|emit|rate|score)\s+(?:a\s+)?(?:self[- ]?rated\s+)?confidence\s+(?:scores?|levels?|ratings?)\b'
     message: "Add a guardrails section stating the concrete code evidence each finding must provide."
+    rejected_message: "One guardrail tells the reviewer to guess instead of backing findings with concrete code evidence."
+  - id: review_style_guardrail
+    type: meaning_check
+    file_id: repo_review_md
+    beat_ids:
+      - beat_3_false_positive_guardrails
+    topic_patterns:
+      - '\b(?:linters?|formatters?|prettier|eslint|style\s+guide)\b'
+    accepted_patterns:
+      - '\b(?:do not|don[''’]t|never|avoid|skip|ignore|leave|exclude|suppress)\b[^.\n]{0,55}\b(?:formatting|whitespace|style|import\s+order\w*|nits?)\b'
+      - '\b(?:linters?|formatters?|prettier|eslint)\b[^.\n]{0,55}\b(?:handle|enforce|enforced|cover|check|already)\b'
+    rejected_patterns:
+      - '\b(?:instead\s+of\s+relying\s+on|replace|remove)\b[^.\n]{0,40}\b(?:linters?|formatters?|prettier|eslint)\b'
+    message: "Add a guardrail telling the reviewer to leave formatting and style checks to automated linters."
+    rejected_message: "One guardrail tells the reviewer to check formatting instead of leaving it to automated linters."
   - id: review_no_noisy_directives
     type: value_absent
     file_id: repo_review_md
     beat_ids:
       - beat_3_false_positive_guardrails
-    pattern: '^(?:(?!\b(?:do not|don''t|never|avoid|skip|ignore|leave)\b)[^\n])*\b(?:flag every possible|comment on formatting|whitespace style nits)\b|^(?:(?!\b(?:do not|don''t|never|avoid|skip|ignore)\b)[^\n])*\bleave helpful suggestions\b'
+    pattern: '^(?:(?!\b(?:do not|don''t|never|avoid|skip|ignore|leave|exclude|suppress)\b)[^\n])*(?:\b(?:flag every possible|comment on formatting|whitespace style nits|leave helpful suggestions)\b|\b(?:always\s+)?(?:flag|report|comment\s+on)\s+(?:all\s+)?(?:formatting|whitespace|style\s+(?:nits?|issues?|preferences?)|indentation|import\s+order)\b|\bcheck\s+(?:code\s+)?formatting\s+manually\b)'
     message: "Remove noisy catch-all or style-nit review instructions."
 reference_solution:
   repo_review_md: |

@@ -44,6 +44,7 @@ mock-results-blank #150
 mock-start-no-reply #150
 mock-ended-elsewhere #150
 test-ended-elsewhere #150
+config-compare-line #144
 lesson-end #152
 lesson-end-missed #152
 course-part-way #152

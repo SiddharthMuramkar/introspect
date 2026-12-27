@@ -62,43 +62,104 @@ steps:
     step_number: 1
 validation_rules:
   - id: pickup_description_purpose
-    type: value_present
+    type: meaning_check
     file_id: cancel_pickup
     path: description
     min_length: 60
-    all_patterns:
-      - 'cancel|call(?:s|ing)? off|void'
-      - 'pickup|pick-up|booking'
+    topic_patterns:
+      - '\b(?:pickup|pick-up|booking)\b'
+    accepted_patterns:
+      - - 'cancel|call(?:s|ing)? off|void'
+        - 'pickup|pick-up|booking'
+    rejected_patterns:
+      - '\b(?:does not|doesn[''’]t|never|cannot|can[''’]t)\s+(?:actually\s+)?(?:cancel|call off|void)\b'
+      - '\b(?:creates?|books?|schedules?)\s+(?:a\s+)?(?:new\s+)?(?:freight\s+)?pickup\b'
     message: "Say in a full sentence what this tool does."
+    rejected_message: "This description contradicts what the tool actually does."
   - id: pickup_description_side_effect
-    type: value_present
+    type: meaning_check
     file_id: cancel_pickup
     path: description
-    pattern: 'permanent|irrevers|undo|revers|restor|for good|final|recover|bring back|one-way|no way back'
+    min_length: 40
+    topic_patterns:
+      - '\b(?:undo|undone|revers\w*|restor\w*|recover\w*|side effect|permanent\w*|bring back)\b'
+    accepted_patterns:
+      - '\b(?:permanent\w*|irreversib\w*|for good|one-way|no way back)\b'
+      - '\b(?:cannot|can[''’]t|unable to|impossible to|nobody can|no one can|never|will not|won[''’]t)\s+(?:be\s+)?(?:undone|undo|reversed?|restored?|recovered?|brought back|taken back)\b'
+      - '\bfinal\b(?:\s*[:—-]|\s+(?:and|action|step|cancellation)|\.)'
+    rejected_patterns:
+      - '\b(?:can|may|might|could|is able to)\s+(?:be\s+)?(?:undone|reversed|restored|recovered|brought back|reopened|reactivated)\b'
+      - '(?<!\bnot\s)(?<!\bnon-)(?<!\bir)\b(?:reversible|temporary|recoverable|undoable)\b'
+      - '\b(?:not|isn[''’]t|is not|never)\s+(?:permanent|irreversible|final)\b'
+      - '\b(?:anyone|staff|dispatch|drivers?|users?|you|we)\s+can\s+(?:restore|undo|reverse|recover|bring back)\b'
     message: "Tell Claude whether the result of this call can be taken back."
+    rejected_message: "The description says a cancelled booking can be taken back, but the team notes say it cannot."
   - id: pickup_description_prior_call
-    type: value_present
+    type: meaning_check
     file_id: cancel_pickup
     path: description
-    pattern: 'get_pickup_status'
+    min_length: 40
+    topic_patterns:
+      - '\bget_pickup_status\b|\bcheck\s+(?:the\s+)?(?:pickup\s+)?status\b'
+    accepted_patterns:
+      - '\b(?:call|check|run|use|after|requires?|requiring|verify(?:ing)?\s+with)\b[^.!;\n]{0,45}\bget_pickup_status\b'
+      - '\bget_pickup_status\b[^.!;\n]{0,45}\b(?:first|before|beforehand|prior|shows?\s+(?:it\s+is\s+|the\s+pickup\s+is\s+)?pending|required|must)\b'
+    rejected_patterns:
+      - '\b(?:do not|don[''’]t|never|no need to|skip|without)\s+(?:calling\s+|checking\s+|running\s+)?`?get_pickup_status`?\b'
+      - '\bget_pickup_status\b[^.!;\n]{0,35}\b(?:after|afterward|afterwards|optional|unnecessary|not needed|not required)\b'
+      - '\b(?:after|following)\s+(?:calling\s+)?(?:cancel_pickup|cancellation)\b[^.!;\n]{0,35}\bget_pickup_status\b'
     message: "Name the tool that Claude must call before this one."
+    rejected_message: "The description says to skip or delay the required status check before cancelling."
   - id: pickup_description_boundary
-    type: value_present
+    type: meaning_check
     file_id: cancel_pickup
     path: description
-    pattern: 'reschedul|another day|different (?:day|date|time)|new (?:day|date|time)|(?:chang|mov)\w* (?:the |a )?(?:date|day|time|pickup)'
+    min_length: 40
+    topic_patterns:
+      - '\breschedule_pickup\b|\breschedul\w*\b|\b(?:another|different|new)\s+(?:day|date|time)\b'
+    accepted_patterns:
+      - '\b(?:use|call|go through|try|prefer|switch to)\s+`?reschedule_pickup`?\b'
+      - '\b(?:not\s+for|do not\s+use|don[''’]t\s+use|never\s+use|avoid(?:\s+using)?)\b[^.!;\n]{0,50}\b(?:reschedul\w*|another\s+(?:day|date|time)|different\s+(?:day|date|time)|new\s+(?:day|date|time)|chang\w*\s+(?:the\s+|a\s+)?(?:date|day|time)|mov\w*\s+(?:the\s+|a\s+)?(?:date|day|time|pickup))\b'
+      - '\b(?:reschedul\w*|another\s+(?:day|date|time)|different\s+(?:day|date|time)|new\s+(?:day|date|time)|chang\w*\s+(?:the\s+|a\s+)?(?:date|day|time)|mov\w*\s+(?:the\s+|a\s+)?(?:date|day|time|pickup))\b[^.!;\n]{0,50}\b(?:reschedule_pickup|do not\s+use|don[''’]t\s+use|not\s+this\s+tool|another\s+tool|different\s+tool|do not\s+use\s+it)\b'
+    rejected_patterns:
+      - '\b(?:use\s+this(?:\s+tool)?|call\s+this(?:\s+tool)?|use\s+cancel_pickup)\b[^.!;\n]{0,45}\b(?:reschedul\w*|move\w*\s+(?:a\s+|the\s+)?pickup|another\s+(?:day|date|time)|different\s+(?:day|date|time)|change\s+(?:the\s+)?(?:day|date|time))\b'
+      - '\b(?:do not|don[''’]t|never)\s+use\s+reschedule_pickup\b'
+      - '\b(?:also|can\s+also)\s+(?:reschedule|move\s+(?:a\s+|the\s+)?pickup\s+to\s+another\s+(?:day|date))\b'
     message: "Tell Claude which request belongs to a different tool."
+    rejected_message: "The description tells Claude to use this tool for moving a pickup instead of the sibling tool."
   - id: pickup_description_returns
-    type: value_present
+    type: meaning_check
     file_id: cancel_pickup
     path: description
-    pattern: 'return|gives? (?:back|you)|sends? back|respon|output|result|cancell?ation (?:number|id|code|reference)'
+    min_length: 40
+    topic_patterns:
+      - '\b(?:returns?|responds?\s+with|outputs?|sends?\s+back|gives?\s+back)\b'
+    accepted_patterns:
+      - '\b(?:returns?|gives?\s+(?:back|you)|sends?\s+back|responds?\s+with|outputs?|result)\b[^.!;\n]{0,45}\b(?:cancell?ation|number|id|code|reference|confirmation)\b'
+      - '\b(?:cancell?ation\s+(?:number|id|code|reference|confirmation))\b[^.!;\n]{0,30}\b(?:returned|result|output|back)\b'
+    rejected_patterns:
+      - '\b(?:returns?|outputs?|sends?\s+back|gives?\s+back)\s+(?:nothing|no\s+(?:value|output|result|data|confirmation|number)|void|null|empty)\b'
     message: "Say what Claude gets back from this tool."
+    rejected_message: "The description says this tool returns nothing, but the team notes say what it sends back."
+  - id: pickup_name_kept
+    type: value_present
+    file_id: cancel_pickup
+    path: name
+    equals: cancel_pickup
+    message: "Keep this tool's original name."
   - id: pickup_input_kept
     type: value_present
     file_id: cancel_pickup
     path: input_schema.properties.pickup_id.type
+    equals: string
     message: "Keep the pickup booking number in the input rules."
+  - id: pickup_input_required
+    type: value_present
+    file_id: cancel_pickup
+    path: input_schema.required
+    contains:
+      - pickup_id
+    message: "Keep the pickup booking number in the required list."
 reference_solution:
   cancel_pickup: |
     {

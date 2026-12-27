@@ -142,7 +142,7 @@ teaching_beats:
     exam_traps:
       - "Using OpenAI-style parameters or camelCase inputSchema keys or listing undeclared fields in required"
       - "Packing repeating multi-field records into a single delimiter-separated string instead of an array of typed objects"
-    check_goal: "Learner resolves all structural diagnostics, descriptions, and array items in extract_vendor_contract.schema.json, keeps its nullable fields, then compares strict mode and the enum escape hatch in Reference diff."
+    check_goal: "Learner resolves all structural diagnostics, strict mode, closed objects, descriptions, and array items in extract_vendor_contract.schema.json, keeps its nullable fields, then compares the enum escape hatch in Reference diff."
     asset_ids:
       - asset_d4_t2_l1_schema_inspector
     learner:
@@ -155,7 +155,7 @@ teaching_beats:
         For repeating records, such as lab tests with a name and day interval, use an **array of objects** (`"items": {"type": "object", ...}`), not one packed string.
 
         When sources write the same value in different ways, add a **format rule** to the prompt too: "Give every notice period in days, even if the contract says two weeks."
-      try_it: "Repair extract_vendor_contract.schema.json below until Check my work passes with zero errors and warnings. Then open Reference diff to compare your strict setting and how you handle unusual billing schedules."
+      try_it: "Repair extract_vendor_contract.schema.json below and make it strict, until Check my work passes with zero errors and warnings. Then open Reference diff to compare how you handle unusual billing schedules."
       opener: "Run Check my work on extract_vendor_contract.schema.json and fix all structural, description, and array gaps. Which defect breaks the API request right away, and which one only breaks your data later?"
       starters:
         - "Why do other APIs use parameters or inputSchema instead of input_schema?"
