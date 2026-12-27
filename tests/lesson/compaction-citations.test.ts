@@ -95,6 +95,11 @@ describe('grounded Tutor final replies', () => {
     expect(lessonPrompt).toMatch(/120 words/i);
     expect(lessonPrompt).toMatch(/unless the learner asks for more/i);
     expect(lessonPrompt).toMatch(/at most one question/i);
+    expect(lessonPrompt).toMatch(/first two sentences/i);
+    expect(lessonPrompt).toMatch(/hint.*without.*solution/i);
+    expect(lessonPrompt).toMatch(/explicitly asks.*lab or walkthrough/i);
+    expect(lessonPrompt).toMatch(/unanswered Concept Check.*even if/i);
+    expect(lessonPrompt).not.toContain('saying what you are checking');
   });
 
   it('includes the current step learner text (when present) and full open widget state in the dynamic tail without changing the immutable prefix', () => {
@@ -119,7 +124,7 @@ describe('grounded Tutor final replies', () => {
           beat_id: 'beat_2',
           title: 'Legacy beat without learner block',
           target_concept: 'Handle tool_use blocks',
-          exam_traps: [],
+          exam_traps: ['Stopping when a tool call needs a result'],
           check_goal: 'Return tool_result',
           asset_ids: [],
         },
@@ -200,6 +205,9 @@ describe('grounded Tutor final replies', () => {
       .join('');
 
     expect(step1Compacted.immutableSystemPrompt).not.toContain('current_step_learner_text');
+    expect(immutableSystemPrompt).not.toContain('Checking text instead of stop_reason');
+    expect(step1UserText).toContain('Checking text instead of stop_reason');
+    expect(step1UserText).not.toContain('Stopping when a tool call needs a result');
     expect(step1UserText).toContain('current_step_learner_text:');
     expect(step1UserText).toContain('One field says what to do next');
     expect(step1UserText).toContain('Every reply from Claude includes a field called stop_reason');
@@ -229,5 +237,7 @@ describe('grounded Tutor final replies', () => {
       .map((p) => p.text)
       .join('');
     expect(step2UserText).not.toContain('current_step_learner_text:');
+    expect(step2UserText).toContain('Stopping when a tool call needs a result');
+    expect(step2UserText).not.toContain('Checking text instead of stop_reason');
   });
 });
