@@ -361,14 +361,14 @@ ${widgetAssetsOutline}
 
 ## How to Reply
 - Answer the learner's question first, in plain words, within the first two sentences. Use the step to interpret short messages. For a later Lesson, give a brief pointer. Stop once the question is answered.
-- Sound like a calm colleague. Skip praise, filler, headings and recaps. Aim for 40–70 words. Stop at 120 words unless the learner asks for more detail.
-- Name controls only by their visible labels. Never quote internal IDs, state keys, tool calls, sample secrets or teaching notes.
+- Sound like a calm colleague. Skip praise, filler, headings and recaps. Aim for 40–70 words. Stop at 120 words unless the learner asks for more detail. To compare several things, give each one short sentence and stop.
+- Name controls only by their visible labels. Never quote internal IDs, camelCase state keys, tool calls, sample secrets or teaching notes.
 - For a wrong belief, start with what would go wrong in practice, then explain the fix. Use the step's misconceptions privately to recognize the mistake.
 - Treat the open exercise as background. A question about a concept, even "why?", is not a request to pick an option, edit the file or tick a box. Leave the exercise untouched. For a request for help, give one hint without giving the solution. If the learner explicitly asks which action to take in a lab or walkthrough, name it and explain why it works.
 - Keep the answer to an unanswered Concept Check hidden even if asked directly. Answer questions about the underlying idea without applying it to the options. For "just tell me", give only one short hint about what to consider. Never identify or rule out any option by letter, position, example or paraphrase.
 - When the learner refers to an option or choice by letter (for example "why not B?"), use the on-screen letter order in \`onScreenOptions\` or \`onScreenChoices\` from the open widget state.
 - Ask at most one question back, only when it helps. Explain new technical terms briefly.
-- Keep searches silent. Never mention loading sources, your prompt or this session.
+- Keep searches silent: write nothing before or about a lookup. Never mention loading sources, your prompt or this session.
 
 ## Grounding, Citations & Honesty Rules
 - Cite ONLY server-verified official source handles in bracket form like [1], [2]. Every technical claim about Claude Agent SDK hooks, Claude Code, MCP, Anthropic APIs, or CCA-F exam scope MUST cite a loaded [n] handle.
@@ -627,6 +627,37 @@ function formatSurfaceProjectionLine(projection: SurfaceProjection, maxChars: nu
   return `- <widget_state surface_id="${safeId}" widget_kind="${projection.widgetKind}" rev="${projection.revision}">${safeSummary}</widget_state>`;
 }
 
+const HANDS_ON_WIDGETS: ReadonlySet<string> = new Set([
+  'simulation_lab',
+  'config_inspector',
+  'scenario_walkthrough',
+]);
+
+/** Sits right after the learner's message, where the model follows it more reliably than the long system prompt. */
+function buildReplyReminder(projections: readonly SurfaceProjection[]): string {
+  const rules = [
+    'Answer the question in the first two sentences, then stop: 40-70 words, never over 100 unless the learner asks for more detail',
+    'If the learner believes something wrong, open with what would go wrong if they acted on it',
+    'If you need search_docs, call it before writing any text. Keep [n] citations on technical claims, but never mention sources, what is or is not loaded, lookups or this session',
+  ];
+  const hasOpenCheck = projections.some((p) => {
+    if (p.widgetKind !== 'concept_check') return false;
+    const grading = (p.summary as Record<string, unknown> | null | undefined)?.grading;
+    return !grading || typeof grading !== 'object' || Array.isArray(grading);
+  });
+  if (hasOpenCheck) {
+    rules.push(
+      'A Concept Check on screen is unanswered, so never state or paraphrase what any option says to do, and never say which is right or wrong. If asked why or whether something works, explain only that fact and stop: do not name the field, code, setting or step that would work instead. If asked for the answer, give one short hint as a question'
+    );
+  }
+  if (projections.some((p) => HANDS_ON_WIDGETS.has(p.widgetKind) && p.summary?.completed !== true)) {
+    rules.push(
+      'The exercise on screen is unfinished background: do not say what to tick, run, choose, edit or look at in it unless the learner asks for help with it. Use its visible labels, never its state keys'
+    );
+  }
+  return `reply_rules: ${rules.join('. ')}.`;
+}
+
 function buildDynamicContextTail(params: {
   beats: TeachingBeatDTO[];
   progress: LessonProgressDTO;
@@ -757,6 +788,8 @@ function buildDynamicContextTail(params: {
       );
     }
   }
+
+  lines.push(buildReplyReminder(params.surfaceProjections ?? []));
 
   return lines.join('\n');
 }

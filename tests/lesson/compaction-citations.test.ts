@@ -240,4 +240,67 @@ describe('grounded Tutor final replies', () => {
     expect(step2UserText).toContain('Stopping when a tool call needs a result');
     expect(step2UserText).not.toContain('Checking text instead of stop_reason');
   });
+
+  describe('reply rules beside the learner message', () => {
+    const beats = parseTeachingBeats({
+      teaching_beats: [
+        {
+          beat_id: 'beat_1',
+          title: 'Stop reason basics',
+          target_concept: 'Read stop_reason before looping',
+          exam_traps: [],
+          check_goal: 'Pick the right branch',
+          asset_ids: [],
+        },
+      ],
+    });
+
+    function liveContextFor(
+      widgetKind: 'concept_check' | 'simulation_lab' | 'architecture_diagram',
+      summary: Record<string, unknown> = {}
+    ): string {
+      return buildCompactedPromptContext({
+        immutableSystemPrompt: 'system',
+        committedMessages: [],
+        pendingUserMessage: {
+          id: 'u1',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Just tell me the answer' }],
+        },
+        existingSummary: null,
+        beats,
+        progress: {
+          learnerId: 'learner_1',
+          lessonId: 'test-lesson',
+          status: 'in_progress',
+          currentBeatIndex: 0,
+          totalBeats: 1,
+          completedBeats: [],
+          completedAt: null,
+          updatedAt: '2026-12-25T00:00:00.000Z',
+        },
+        dynamicCitations: [],
+        surfaceProjections: [
+          { surfaceId: 'stage_1', widgetKind, placement: 'stage', revision: 1, summary },
+        ],
+      })
+        .promptMessages.at(-1)!
+        .parts.map((p) => (p.type === 'text' ? p.text : ''))
+        .join('');
+    }
+
+    it('guards a Concept Check only until it is graded', () => {
+      const guard = /Concept Check on screen is unanswered/;
+      expect(liveContextFor('concept_check')).toMatch(guard);
+      expect(liveContextFor('concept_check', { firstAttempt: { feedback: 'Not yet' } })).toMatch(guard);
+      expect(liveContextFor('concept_check', { grading: { isCorrect: true } })).not.toMatch(guard);
+    });
+
+    it('protects an open exercise, but not a diagram', () => {
+      const guard = /exercise on screen is unfinished background/;
+      expect(liveContextFor('simulation_lab')).toMatch(guard);
+      expect(liveContextFor('simulation_lab', { completed: true })).not.toMatch(guard);
+      expect(liveContextFor('architecture_diagram')).not.toMatch(guard);
+    });
+  });
 });
