@@ -23,6 +23,7 @@ import {
   measurePageWidth,
   measureResolvedSharedClasses,
   resolveCaptureDir,
+  resolveLookLockReleaseId,
   resolveVisualDbUrl,
   runRegisteredFrozenSamples,
   seedLookLockCourse,
@@ -1595,8 +1596,9 @@ test.describe('Look-lock visual capture suite', () => {
         'simulator-rules-changed'
       );
     } finally {
+      const mainReleaseId = await resolveLookLockReleaseId();
       await activateRelease({
-        releaseId: LOOK_LOCK_RELEASE_ID,
+        releaseId: mainReleaseId,
         namespace: LOOK_LOCK_NAMESPACE,
         databaseUrl: dbUrl,
         releaseProfile: 'fixture_slice',

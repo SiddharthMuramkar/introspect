@@ -89,7 +89,9 @@ export function resolveCaptureDir(): string {
   return process.env.LOOK_LOCK_CAPTURE_DIR || '/tmp/introspect-look-lock-captures';
 }
 
-async function resolveLookLockReleaseId(sampleDir: string): Promise<string> {
+export async function resolveLookLockReleaseId(
+  sampleDir: string = path.resolve(process.cwd(), LOOK_LOCK_SAMPLE_COURSE_REL_DIR)
+): Promise<string> {
   const loaded = await loadContentRelease({ dir: sampleDir, requireApprovals: true });
   return `${LOOK_LOCK_RELEASE_ID}-${loaded.manifestHash.slice(0, 10)}`;
 }
