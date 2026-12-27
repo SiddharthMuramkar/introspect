@@ -226,7 +226,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 81 canonical screenshots and runtime design geometry', async ({
+  test('captures all 86 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
