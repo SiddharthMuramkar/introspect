@@ -162,4 +162,5 @@ export interface MockExamBriefingDTO {
   pastAttempts: MockBriefingHistoryItemDTO[];
   activeAttempt: ActiveAssessmentAttemptSummary | null;
   activeTutorTurn: ActiveTutorTurnHint | null;
+  serverNow?: string;
 }

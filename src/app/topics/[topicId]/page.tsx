@@ -1,5 +1,7 @@
+import crypto from 'node:crypto';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { RefreshOnBackNavigation } from '@/components/chrome/RefreshOnBackNavigation';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { getTopicDetailForLearner } from '@/lib/course/home-service';
 import { getDbPool } from '@/lib/db/pool';
@@ -26,5 +28,11 @@ export default async function TopicDetailPage(props: {
     notFound();
   }
 
-  return <TopicDetailView detail={detail} learnerEmail={learner.email} />;
+  const renderId = crypto.randomUUID();
+  return (
+    <>
+      <RefreshOnBackNavigation renderId={renderId} />
+      <TopicDetailView detail={detail} learnerEmail={learner.email} />
+    </>
+  );
 }

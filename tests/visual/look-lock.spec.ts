@@ -194,7 +194,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 58 canonical screenshots and runtime design geometry', async ({
+  test('captures all 61 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -719,14 +719,27 @@ test.describe('Look-lock visual capture suite', () => {
       timeout: 5_000,
     });
 
-    // After any edit, result box stays in place with "Check again" in note grey and cleared line marks
+    // Helper: fill editor and wait for the debounced draft PATCH to settle so no 409 merge notice races with capture
     const configEditor = configWidget.getByTestId('config-inspector-editor');
-    await configEditor.fill(PARTIALLY_EDITED_CONFIG_JSON);
-    await configEditor.evaluate((el) => {
-      el.scrollTop = 0;
-      el.dispatchEvent(new Event('scroll'));
-    });
-    await configEditor.blur();
+    const fillConfigAndSettle = async (text: string, scrollMode: 'top' | 'bottom') => {
+      const patchSettled = page.waitForResponse(
+        (res) =>
+          res.request().method() === 'PATCH' &&
+          res.url().includes('/api/a2ui/surfaces/') &&
+          res.status() === 200,
+        { timeout: 10_000 }
+      );
+      await configEditor.fill(text);
+      await patchSettled;
+      await configEditor.evaluate((el, mode) => {
+        el.scrollTop = mode === 'top' ? 0 : el.scrollHeight;
+        el.dispatchEvent(new Event('scroll'));
+      }, scrollMode);
+      await configEditor.blur();
+    };
+
+    // After any edit, result box stays in place with "Check again" in note grey and cleared line marks
+    await fillConfigAndSettle(PARTIALLY_EDITED_CONFIG_JSON, 'top');
     await expect(configWidget.getByTestId('config-validation-summary')).toHaveText('Check again', {
       timeout: 5_000,
     });
@@ -739,7 +752,7 @@ test.describe('Look-lock visual capture suite', () => {
     );
 
     // Step 1 done with Step 2 still left, and the other-Step disclosure line OPEN
-    await configEditor.fill(STEP_1_FIXED_CONFIG_JSON);
+    await fillConfigAndSettle(STEP_1_FIXED_CONFIG_JSON, 'bottom');
     await configWidget.getByTestId('config-inspector-validate-btn').click();
     await expect(configWidget.getByTestId('config-validation-summary')).toHaveClass(/text-ok/, {
       timeout: 10_000,
@@ -751,6 +764,7 @@ test.describe('Look-lock visual capture suite', () => {
     await expect(configWidget.getByTestId('config-other-steps-list')).toBeVisible({
       timeout: 5_000,
     });
+    await configWidget.getByTestId('config-other-steps-summary').blur();
     await captureUnclippedWidget(
       page,
       '[data-testid="config-inspector-widget"]',
@@ -759,11 +773,12 @@ test.describe('Look-lock visual capture suite', () => {
       'config-step-done'
     );
 
-    await configEditor.fill(REFERENCE_CONFIG_JSON);
+    await fillConfigAndSettle(REFERENCE_CONFIG_JSON, 'bottom');
     await configWidget.getByTestId('config-inspector-validate-btn').click();
     await expect(configWidget.getByTestId('config-validation-summary')).toHaveText('Step 1 done.', {
       timeout: 10_000,
     });
+    await configWidget.getByTestId('config-inspector-validate-btn').blur();
     await captureUnclippedWidget(
       page,
       '[data-testid="config-inspector-widget"]',
@@ -977,6 +992,95 @@ test.describe('Look-lock visual capture suite', () => {
     await captureFullPage(page, captureDir, viewportId, 'mock-results');
 
     // =========================================================================
+    // 7b. Ticket #149 new states (3): `test-start-running`, `mock-start-running`, `mock-question-waiting`
+    // Isolated learners after all 56 baseline captures so existing PNGs remain untouched.
+    // =========================================================================
+    await signInVisualLearner(page, {
+      workosUserId: `visual_test_running_${viewportId}`,
+      email: 'visual-test-running@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/topics/topic-1-1/tests/tt-1-1-end');
+    await expect(page.getByTestId('start-assessment-button')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('start-assessment-button').click();
+    await expect(page.getByTestId('topic-test-runner')).toBeVisible({ timeout: 15_000 });
+    await page.goBack();
+    await expect(page.getByTestId('attempt-active-gate')).toContainText(
+      'This topic test is running.',
+      { timeout: 15_000 }
+    );
+    await captureFullPage(page, captureDir, viewportId, 'test-start-running');
+
+    await signInVisualLearner(page, {
+      workosUserId: `visual_mock_running_${viewportId}`,
+      email: 'visual-mock-running@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/mocks/mock-exam-1');
+    await expect(page.getByTestId('start-mock-button')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('start-mock-button').click();
+    await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('option-A').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+
+    // Advance 48 minutes -> exact "Mock exam 1 is running. 1h 12m left."
+    const mockRunningIso = '2026-06-15T14:48:00.000Z';
+    await configureVisualAdapters(page, {
+      fixedNowIso: mockRunningIso,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, mockRunningIso);
+
+    await page.goBack();
+    await expect(page.getByTestId('attempt-active-gate')).toContainText(
+      'Mock exam 1 is running. 1h 12m left.',
+      { timeout: 15_000 }
+    );
+    await captureFullPage(page, captureDir, viewportId, 'mock-start-running');
+
+    // Hold GET /api/attempts/* while resuming so options/flag are off and clock shows "-:--:--"
+    const waitingHoldResolvers: Array<() => void> = [];
+    let holdWaiting = true;
+    await page.route('**/api/attempts/*', async (route) => {
+      if (route.request().method() === 'GET' && holdWaiting) {
+        await new Promise<void>((resolve) => {
+          waitingHoldResolvers.push(resolve);
+        });
+      }
+      await route.continue().catch(() => {});
+    });
+
+    await page.getByTestId('gate-resume-attempt').click();
+    await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('mock-timer-display')).toHaveText('-:--:--', { timeout: 10_000 });
+    await expect(page.getByTestId('option-A').locator('input[type="radio"]')).toBeChecked();
+    await expect(page.getByTestId('option-A').locator('input[type="radio"]')).toBeDisabled();
+    await expect(page.getByTestId('flag-toggle-button')).toBeDisabled();
+    await captureFullPage(page, captureDir, viewportId, 'mock-question-waiting');
+
+    holdWaiting = false;
+    while (waitingHoldResolvers.length > 0) {
+      waitingHoldResolvers.shift()?.();
+    }
+    await page.unroute('**/api/attempts/*');
+
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    // =========================================================================
     // 8. Future frozen widget samples (isolated release, never on Course/Topic!)
     // =========================================================================
     await runRegisteredFrozenSamples({
@@ -1005,7 +1109,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 58 canonical screenshots exist for this viewport
+    // Verify all 61 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

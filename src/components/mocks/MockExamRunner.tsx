@@ -12,10 +12,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Clock, Ellipsis, Eye, EyeOff, Flag } from 'lucide-react';
 import {
+  clearAttemptLocalState,
   clearAttemptOfflineBuffer,
+  consumeAttemptFreshStart,
   getAttemptBufferStorageKey,
   getUnconfirmedOfflineEntries,
+  readAttemptLocalState,
   readAttemptOfflineBuffer,
+  writeAttemptLocalState,
   writeAttemptOfflineEntry,
   type AttemptOfflineBuffer,
 } from '@/lib/assessments/offline-buffer';
@@ -33,13 +37,21 @@ import type {
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import {
+  clearReviewHashIfDirect,
+  hasPushedQuestionEntryBeforeReview,
+  hydrateResponsesFromDeviceBuffer,
+  isReviewHistoryActive,
   mergeServerItemsIntoResponses,
   mergeStorageBufferIntoResponses,
+  pushReviewHistoryEntry,
   reconcileSavedResponse,
   resolveBaseResponseForMutation,
+  resolveLastTouchedItemPosition,
   trapDialogTabKey,
   type LocalResponseMap,
 } from '@/components/assessments/runner-sync';
+
+const VERIFY_TIMEOUT_MS = 5_000;
 
 export interface MockExamRunnerProps {
   initialAttempt: ActiveAttemptDetailDTO;
@@ -174,6 +186,7 @@ export interface MockExamTimerProps {
   expiresAtMs: number;
   serverOffsetMs: number;
   expiredLock: boolean;
+  isVerifying?: boolean;
   onExpired: () => void;
 }
 
@@ -187,6 +200,7 @@ function MockExamTimerImpl({
   expiresAtMs,
   serverOffsetMs,
   expiredLock,
+  isVerifying = false,
   onExpired,
 }: MockExamTimerProps) {
   const [remainingSeconds, setRemainingSeconds] = useState<number>(() =>
@@ -210,6 +224,10 @@ function MockExamTimerImpl({
       notifiedExpiredRef.current = true;
       setRemainingSeconds(0);
       setTimerHidden(false);
+      return;
+    }
+
+    if (isVerifying) {
       return;
     }
 
@@ -240,27 +258,32 @@ function MockExamTimerImpl({
     tick();
     const intervalId = setInterval(tick, 500);
     return () => clearInterval(intervalId);
-  }, [expiresAtMs, serverOffsetMs, expiredLock, onExpired, announcedThresholds]);
+  }, [expiresAtMs, serverOffsetMs, expiredLock, isVerifying, onExpired, announcedThresholds]);
 
+  const waitingForServer = isVerifying && !expiredLock;
   const effectiveRemaining = expiredLock ? 0 : remainingSeconds;
-  const isUrgent = effectiveRemaining <= 300;
-  const isWarn = !isUrgent && effectiveRemaining <= 900;
-  const timerState: 'expired' | 'urgent' | 'warn' | 'normal' =
-    expiredLock || effectiveRemaining <= 0
-      ? 'expired'
-      : isUrgent
-        ? 'urgent'
-        : isWarn
-          ? 'warn'
-          : 'normal';
-  const effectiveTimerHidden = timerHidden && !isUrgent && !expiredLock;
+  const isUrgent = !waitingForServer && effectiveRemaining <= 300;
+  const isWarn = !waitingForServer && !isUrgent && effectiveRemaining <= 900;
+  const timerState: 'waiting' | 'expired' | 'urgent' | 'warn' | 'normal' =
+    waitingForServer
+      ? 'waiting'
+      : expiredLock || effectiveRemaining <= 0
+        ? 'expired'
+        : isUrgent
+          ? 'urgent'
+          : isWarn
+            ? 'warn'
+            : 'normal';
+  const effectiveTimerHidden = timerHidden && !isUrgent && !expiredLock && !waitingForServer;
 
   const timerClass =
-    timerState === 'expired' || timerState === 'urgent'
-      ? 'border-bad bg-raised text-bad'
-      : timerState === 'warn'
-        ? 'border-warn bg-raised text-warn'
-        : 'border-line bg-surface text-ink';
+    timerState === 'waiting'
+      ? 'border-line bg-surface text-ink-muted'
+      : timerState === 'expired' || timerState === 'urgent'
+        ? 'border-bad bg-raised text-bad'
+        : timerState === 'warn'
+          ? 'border-warn bg-raised text-warn'
+          : 'border-line bg-surface text-ink';
 
   return (
     <div className="flex items-center gap-1.5">
@@ -277,13 +300,19 @@ function MockExamTimerImpl({
           className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-note font-semibold tabular-nums ${timerClass}`}
         >
           <Clock aria-hidden="true" className="size-3.5 shrink-0" />
-          <span>{formatHms(effectiveRemaining)}</span>
+          {waitingForServer ? (
+            <span className="inline-grid text-center after:invisible after:col-start-1 after:row-start-1 after:h-0 after:overflow-hidden after:content-['0:00:00']">
+              <span className="col-start-1 row-start-1">-:--:--</span>
+            </span>
+          ) : (
+            <span>{formatHms(effectiveRemaining)}</span>
+          )}
         </span>
       )}
 
       <button
         type="button"
-        disabled={isUrgent || expiredLock}
+        disabled={isUrgent || expiredLock || waitingForServer}
         aria-label={effectiveTimerHidden ? 'Show timer' : 'Hide timer'}
         title={
           isUrgent
@@ -294,7 +323,7 @@ function MockExamTimerImpl({
         }
         data-testid="mock-timer-toggle"
         onClick={() => {
-          if (!isUrgent && !expiredLock) {
+          if (!isUrgent && !expiredLock && !waitingForServer) {
             setTimerHidden((prev) => !prev);
           }
         }}
@@ -349,15 +378,18 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const [responses, setResponses] = useState<LocalResponseMap>(() =>
     buildInitialResponses(initialAttempt)
   );
-  const [currentPosition, setCurrentPosition] = useState<number>(0);
+  const [currentPosition, setCurrentPosition] = useState<number>(() =>
+    resolveLastTouchedItemPosition(initialAttempt.items)
+  );
   const [navFilter, setNavFilter] = useState<NavFilter>('all');
   const [mode, setMode] = useState<RunnerMode>('question');
+  const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [mobileTab, setMobileTab] = useState<MobileTab>('question');
   const [isDesktopSplit, setIsDesktopSplit] = useState<boolean>(false);
   const [questionScrollResetKey, setQuestionScrollResetKey] = useState<number>(0);
   const [questionAnnouncement, setQuestionAnnouncement] = useState<string>('');
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mql = window.matchMedia('(min-width: 1024px)');
     const update = () => setIsDesktopSplit(mql.matches);
@@ -425,8 +457,21 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
   const responsesRef = useRef<LocalResponseMap>(responses);
   responsesRef.current = responses;
+  const currentPositionRef = useRef<number>(currentPosition);
+  currentPositionRef.current = currentPosition;
+  const modeRef = useRef<RunnerMode>(mode);
+  modeRef.current = mode;
+  const isVerifyingRef = useRef<boolean>(isVerifying);
+  isVerifyingRef.current = isVerifying;
   const isMountedRef = useRef<boolean>(true);
   const redirectedRef = useRef<boolean>(false);
+  const isFreshStartRef = useRef<boolean | null>(null);
+  const hasLocalPositionRef = useRef<boolean>(false);
+  const verifyTokenRef = useRef<number>(0);
+  const verifyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const verifyAbortRef = useRef<AbortController | null>(null);
+  const pendingReplaceUrlRef = useRef<string | null>(null);
+  const pendingReplaceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const expiryRetryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const expiryAbortRef = useRef<AbortController | null>(null);
   const expirySyncInFlightRef = useRef<boolean>(false);
@@ -438,6 +483,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const questionHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const pendingQuestionFocusRef = useRef<boolean>(false);
   const pendingMobileTabScrollRef = useRef<boolean>(false);
+  const suppressScenarioScrollSaveRef = useRef<boolean>(false);
   const scenarioScrollByIdRef = useRef<Record<string, number>>({});
   const scenarioWindowScrollByIdRef = useRef<Record<string, number>>({});
   const questionScrollRef = useRef<number>(0);
@@ -527,17 +573,33 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     return idx >= 0 ? idx : 0;
   }, [currentScenarioGroup, currentItem]);
 
-  // Restore saved scroll position synchronously whenever switching mobile tabs, Scenario, or jumping questions
+  const saveCurrentScenarioScroll = useCallback(() => {
+    if (scenarioPaneRef.current && (isDesktopSplit || mobileTab === 'scenario')) {
+      scenarioScrollByIdRef.current[currentScenarioId] = scenarioPaneRef.current.scrollTop;
+    }
+  }, [currentScenarioId, isDesktopSplit, mobileTab]);
+
+  // Restore saved scroll position synchronously whenever switching Scenario, mobile tabs, or returning from Review.
+  // An unvisited Scenario always opens at its title (scrollTop = 0); returning to a visited Scenario restores its scrollTop.
   useLayoutEffect(() => {
     if (mode !== 'question') return;
     const shouldRestoreMobileWindow = pendingMobileTabScrollRef.current;
     pendingMobileTabScrollRef.current = false;
 
-    if (mobileTab === 'scenario') {
-      if (scenarioPaneRef.current) {
-        scenarioPaneRef.current.scrollTop =
-          scenarioScrollByIdRef.current[currentScenarioId] ?? 0;
+    if (scenarioPaneRef.current && (isDesktopSplit || mobileTab === 'scenario')) {
+      const targetScroll = scenarioScrollByIdRef.current[currentScenarioId] ?? 0;
+      suppressScenarioScrollSaveRef.current = true;
+      scenarioPaneRef.current.scrollTop = targetScroll;
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          suppressScenarioScrollSaveRef.current = false;
+        });
+      } else {
+        suppressScenarioScrollSaveRef.current = false;
       }
+    }
+
+    if (mobileTab === 'scenario') {
       if (
         shouldRestoreMobileWindow &&
         !isDesktopSplit &&
@@ -632,6 +694,52 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     [handleSelectMobileTab, mobileTab]
   );
 
+  const openReviewScreen = useCallback(() => {
+    if (modeRef.current === 'review') return;
+    saveCurrentScenarioScroll();
+    setMode('review');
+    modeRef.current = 'review';
+    hasLocalPositionRef.current = true;
+    writeAttemptLocalState(learnerId, attemptId, {
+      currentPosition: currentPositionRef.current,
+      mode: 'review',
+    });
+    pushReviewHistoryEntry(attemptId);
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [attemptId, learnerId, saveCurrentScenarioScroll]);
+
+  const closeReviewToQuestion = useCallback(
+    (targetPos?: number) => {
+      const nextPos =
+        typeof targetPos === 'number'
+          ? Math.max(0, Math.min(Math.max(0, totalQuestions - 1), targetPos))
+          : currentPositionRef.current;
+      hasLocalPositionRef.current = true;
+      setCurrentPosition(nextPos);
+      currentPositionRef.current = nextPos;
+      writeAttemptLocalState(learnerId, attemptId, {
+        currentPosition: nextPos,
+        mode: 'question',
+      });
+
+      if (
+        hasPushedQuestionEntryBeforeReview(attemptId) &&
+        typeof window !== 'undefined' &&
+        typeof window.history?.back === 'function'
+      ) {
+        window.history.back();
+        return;
+      }
+
+      clearReviewHashIfDirect(attemptId);
+      setMode('question');
+      modeRef.current = 'question';
+    },
+    [attemptId, learnerId, totalQuestions]
+  );
+
   // Jump to any question from review, navigator, or prev/next:
   // always switches to Question mode + mobile Question tab and scrolls Question pane to top,
   // while preserving Scenario scroll position in scenarioScrollByIdRef.
@@ -640,19 +748,31 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       const clamped = Math.max(0, Math.min(Math.max(0, totalQuestions - 1), nextPos));
       const targetItem = items[clamped];
       const questionNum = (targetItem?.itemPosition ?? clamped) + 1;
+      saveCurrentScenarioScroll();
       questionScrollRef.current = 0;
       questionWindowScrollRef.current = 0;
       pendingQuestionFocusRef.current = true;
+      hasLocalPositionRef.current = true;
       if (questionPaneRef.current) {
         questionPaneRef.current.scrollTop = 0;
       }
       setCurrentPosition(clamped);
-      setMode('question');
+      currentPositionRef.current = clamped;
       setMobileTab('question');
       setQuestionAnnouncement(`Question ${questionNum} of ${totalQuestions}`);
       setQuestionScrollResetKey((k) => k + 1);
+      if (modeRef.current === 'review') {
+        closeReviewToQuestion(clamped);
+      } else {
+        setMode('question');
+        modeRef.current = 'question';
+        writeAttemptLocalState(learnerId, attemptId, {
+          currentPosition: clamped,
+          mode: 'question',
+        });
+      }
     },
-    [items, totalQuestions]
+    [attemptId, closeReviewToQuestion, items, learnerId, saveCurrentScenarioScroll, totalQuestions]
   );
 
   const clearExpiryRetryTimer = useCallback(() => {
@@ -662,22 +782,78 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     }
   }, []);
 
-  const navigateToResults = useCallback(
-    (resultsUrl?: string) => {
+  const clearVerifyTimers = useCallback(() => {
+    if (verifyTimeoutRef.current !== null) {
+      clearTimeout(verifyTimeoutRef.current);
+      verifyTimeoutRef.current = null;
+    }
+    if (verifyAbortRef.current) {
+      verifyAbortRef.current.abort();
+      verifyAbortRef.current = null;
+    }
+  }, []);
+
+  const clearPendingReplaceTimer = useCallback(() => {
+    if (pendingReplaceTimerRef.current !== null) {
+      clearTimeout(pendingReplaceTimerRef.current);
+      pendingReplaceTimerRef.current = null;
+    }
+  }, []);
+
+  const replaceOutOfAttempt = useCallback(
+    (targetUrl: string) => {
       if (redirectedRef.current) return;
       redirectedRef.current = true;
       clearExpiryRetryTimer();
+      clearVerifyTimers();
       clearAttemptOfflineBuffer(learnerId, attemptId);
-      router.push(resultsUrl || `/attempts/${encodeURIComponent(attemptId)}/results`);
+      clearAttemptLocalState(learnerId, attemptId);
+
+      if (
+        hasPushedQuestionEntryBeforeReview(attemptId) &&
+        typeof window !== 'undefined' &&
+        typeof window.history?.back === 'function'
+      ) {
+        pendingReplaceUrlRef.current = targetUrl;
+        clearPendingReplaceTimer();
+        pendingReplaceTimerRef.current = setTimeout(() => {
+          pendingReplaceTimerRef.current = null;
+          if (pendingReplaceUrlRef.current) {
+            const url = pendingReplaceUrlRef.current;
+            pendingReplaceUrlRef.current = null;
+            router.replace(url);
+          }
+        }, 150);
+        window.history.back();
+        return;
+      }
+
+      router.replace(targetUrl);
     },
-    [attemptId, clearExpiryRetryTimer, learnerId, router]
+    [
+      attemptId,
+      clearExpiryRetryTimer,
+      clearPendingReplaceTimer,
+      clearVerifyTimers,
+      learnerId,
+      router,
+    ]
+  );
+
+  const navigateToResults = useCallback(
+    (resultsUrl?: string) => {
+      replaceOutOfAttempt(resultsUrl || `/attempts/${encodeURIComponent(attemptId)}/results`);
+    },
+    [attemptId, replaceOutOfAttempt]
   );
 
   const resultsPath = `/attempts/${encodeURIComponent(attemptId)}/results`;
   const signInAttemptHref = `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}`)}`;
   const signInResultsHref = `/sign-in?returnTo=${encodeURIComponent(resultsPath)}`;
 
-  const syncAttemptRef = useRef<(triggeredByExpiry?: boolean) => Promise<void>>(async () => {});
+  const syncAttemptRef = useRef<
+    (triggeredByExpiry?: boolean, options?: { blocking?: boolean }) => Promise<void>
+  >(async () => {});
 
   const scheduleExpiryRetry = useCallback(
     (delayMs: number) => {
@@ -693,8 +869,56 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   );
 
   const syncAttemptWithServer = useCallback(
-    async (triggeredByExpiry = false) => {
+    async (triggeredByExpiry = false, options?: { blocking?: boolean }) => {
+      const blocking = Boolean(options?.blocking) && !triggeredByExpiry;
       if (!isMountedRef.current || redirectedRef.current) return;
+
+      let verifyToken = verifyTokenRef.current;
+      let verifyController: AbortController | null = null;
+
+      if (blocking) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          clearVerifyTimers();
+          setIsVerifying(false);
+          return;
+        }
+        clearVerifyTimers();
+        verifyToken = verifyTokenRef.current + 1;
+        verifyTokenRef.current = verifyToken;
+        verifyController = new AbortController();
+        verifyAbortRef.current = verifyController;
+        setIsVerifying(true);
+        verifyTimeoutRef.current = setTimeout(() => {
+          verifyTimeoutRef.current = null;
+          if (verifyAbortRef.current === verifyController) {
+            verifyAbortRef.current = null;
+          }
+          verifyController?.abort();
+          if (
+            isMountedRef.current &&
+            verifyTokenRef.current === verifyToken &&
+            !redirectedRef.current
+          ) {
+            setIsVerifying(false);
+          }
+        }, VERIFY_TIMEOUT_MS);
+      }
+
+      const unlockVerifyIfCurrent = () => {
+        if (!blocking) return;
+        if (verifyTimeoutRef.current !== null && verifyTokenRef.current === verifyToken) {
+          clearTimeout(verifyTimeoutRef.current);
+          verifyTimeoutRef.current = null;
+        }
+        if (
+          isMountedRef.current &&
+          verifyTokenRef.current === verifyToken &&
+          !redirectedRef.current
+        ) {
+          setIsVerifying(false);
+        }
+      };
+
       if (triggeredByExpiry) {
         if (expirySyncInFlightRef.current) return;
         expirySyncInFlightRef.current = true;
@@ -702,12 +926,17 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         setExpirySyncing(true);
       }
 
-      let abortController = expiryAbortRef.current;
-      if (!abortController || abortController.signal.aborted) {
-        abortController = new AbortController();
-        expiryAbortRef.current = abortController;
+      let signal: AbortSignal;
+      if (verifyController) {
+        signal = verifyController.signal;
+      } else {
+        let abortController = expiryAbortRef.current;
+        if (!abortController || abortController.signal.aborted) {
+          abortController = new AbortController();
+          expiryAbortRef.current = abortController;
+        }
+        signal = abortController.signal;
       }
-      const { signal } = abortController;
 
       try {
         const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}`, {
@@ -727,6 +956,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               clearExpiryRetryTimer();
               router.push(signInResultsHref);
             }
+          } else {
+            unlockVerifyIfCurrent();
           }
           return;
         }
@@ -758,6 +989,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                 )
               );
             }
+          } else {
+            unlockVerifyIfCurrent();
           }
           return;
         }
@@ -776,12 +1009,9 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         }
 
         if (fresh.status === 'abandoned') {
-          if (!redirectedRef.current) {
-            redirectedRef.current = true;
-            clearExpiryRetryTimer();
-            clearAttemptOfflineBuffer(learnerId, attemptId);
-            router.push(fresh.returnUrl || `/mocks/${encodeURIComponent(initialAttempt.formId)}`);
-          }
+          replaceOutOfAttempt(
+            fresh.returnUrl || `/mocks/${encodeURIComponent(initialAttempt.formId)}`
+          );
           return;
         }
 
@@ -801,6 +1031,12 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           setUnconfirmedPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
         }
 
+        if (!hasLocalPositionRef.current) {
+          const serverPos = resolveLastTouchedItemPosition(fresh.items);
+          setCurrentPosition(serverPos);
+          currentPositionRef.current = serverPos;
+        }
+
         let nextExpiresAtMs = expiresAtMsRef.current;
         let nextServerOffsetMs = serverOffsetMsRef.current;
         if (fresh.expiresAt && Number.isFinite(Date.parse(fresh.expiresAt))) {
@@ -812,15 +1048,22 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           serverOffsetMsRef.current = nextServerOffsetMs;
         }
         setTimerClock({ expiresAtMs: nextExpiresAtMs, serverOffsetMs: nextServerOffsetMs });
+        writeAttemptLocalState(learnerId, attemptId, {
+          expiresAtMs: nextExpiresAtMs,
+          serverOffsetMs: nextServerOffsetMs,
+        });
 
         const nextRem = computeRemainingSeconds();
         if (nextRem <= 0) {
           setExpiredLock(true);
           // Server still had a tiny positive clock delta; retry shortly until server expires
           scheduleExpiryRetry(400);
-        } else if (triggeredByExpiry) {
-          // Server had more time remaining than stale local clock; keep unlocked
-          setExpiredLock(false);
+        } else {
+          if (triggeredByExpiry) {
+            // Server had more time remaining than stale local clock; keep unlocked
+            setExpiredLock(false);
+          }
+          unlockVerifyIfCurrent();
         }
       } catch (err) {
         if (!isMountedRef.current || signal.aborted || isAbortError(err)) {
@@ -833,6 +1076,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           const delayMs = computeExpiryRetryDelayMs(expiryRetryAttemptRef.current, null);
           expiryRetryAttemptRef.current += 1;
           scheduleExpiryRetry(delayMs);
+        } else {
+          unlockVerifyIfCurrent();
         }
       } finally {
         if (triggeredByExpiry && !signal.aborted) {
@@ -846,10 +1091,12 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     [
       attemptId,
       clearExpiryRetryTimer,
+      clearVerifyTimers,
       computeRemainingSeconds,
       initialAttempt.formId,
       learnerId,
       navigateToResults,
+      replaceOutOfAttempt,
       router,
       scheduleExpiryRetry,
       signInResultsHref,
@@ -857,8 +1104,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   );
   syncAttemptRef.current = syncAttemptWithServer;
 
-  // StrictMode-safe mount/unmount lifecycle: abort in-flight syncs and clear retry timers on unmount
-  useEffect(() => {
+  // StrictMode-safe mount/unmount lifecycle (runs before hydrate/verify useLayoutEffect)
+  useLayoutEffect(() => {
     isMountedRef.current = true;
     expiryAbortRef.current = new AbortController();
     return () => {
@@ -867,8 +1114,10 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       expiryAbortRef.current = null;
       expirySyncInFlightRef.current = false;
       clearExpiryRetryTimer();
+      clearVerifyTimers();
+      clearPendingReplaceTimer();
     };
-  }, [clearExpiryRetryTimer]);
+  }, [clearExpiryRetryTimer, clearPendingReplaceTimer, clearVerifyTimers]);
 
   // Single authoritative expiry-sync trigger whenever expiredLock is active
   useEffect(() => {
@@ -1052,38 +1301,97 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     }
   }, [attemptId, expiredLock, learnerId, persistSingleResponse]);
 
-  // Hydrate learner+attempt-scoped offline edits on mount
-  useEffect(() => {
+  const hydrateFromDeviceStorage = useCallback(() => {
     const buffer = readAttemptOfflineBuffer(learnerId, attemptId);
-    const pendingPositions: number[] = [];
-    const mergedOverlay: LocalResponseMap = {};
+    const hydrated = hydrateResponsesFromDeviceBuffer(responsesRef.current, items, buffer);
+    if (hydrated.changed) {
+      responsesRef.current = hydrated.next;
+      setResponses(hydrated.next);
+    }
+    if (hydrated.unconfirmedPositions.length > 0) {
+      setUnconfirmedPositions(hydrated.unconfirmedPositions);
+    }
+    return hydrated.unconfirmedPositions.length > 0;
+  }, [attemptId, items, learnerId]);
 
-    for (const item of items) {
-      const buffered = buffer[String(item.itemPosition)];
-      if (!buffered) continue;
-      if (buffered.sequenceRev > item.response.sequenceRev && !buffered.confirmed) {
-        mergedOverlay[item.itemPosition] = {
-          selectedOptionId: buffered.selectedOptionId,
-          flagged: buffered.flagged,
-          sequenceRev: buffered.sequenceRev,
-          updatedAt: buffered.updatedAt,
-        };
-        pendingPositions.push(item.itemPosition);
-      }
+  const flushAllUnconfirmedRef = useRef(flushAllUnconfirmed);
+  flushAllUnconfirmedRef.current = flushAllUnconfirmed;
+  const hydrateFromDeviceStorageRef = useRef(hydrateFromDeviceStorage);
+  hydrateFromDeviceStorageRef.current = hydrateFromDeviceStorage;
+  const itemsLengthRef = useRef(items.length);
+  itemsLengthRef.current = items.length;
+  const expiredLockRef = useRef(expiredLock);
+  expiredLockRef.current = expiredLock;
+
+  // Synchronously hydrate device answers, saved position/review mode, and server clock before first paint
+  // on Back/Forward/Resume/Reload so "0/60 answered" never flashes and stale clocks never show.
+  useLayoutEffect(() => {
+    if (isFreshStartRef.current === null) {
+      isFreshStartRef.current = consumeAttemptFreshStart(attemptId);
     }
 
-    if (pendingPositions.length > 0) {
-      setResponses((prev) => {
-        const nextMap = { ...prev, ...mergedOverlay };
-        responsesRef.current = nextMap;
-        return nextMap;
+    const hasPendingOffline = hydrateFromDeviceStorageRef.current();
+
+    const savedState = readAttemptLocalState(learnerId, attemptId);
+    const reviewHashActive = isReviewHistoryActive();
+    if (savedState) {
+      hasLocalPositionRef.current = true;
+      const clampedPos = Math.max(
+        0,
+        Math.min(Math.max(0, itemsLengthRef.current - 1), savedState.currentPosition)
+      );
+      setCurrentPosition(clampedPos);
+      currentPositionRef.current = clampedPos;
+      const restoredMode: RunnerMode = reviewHashActive ? 'review' : 'question';
+      setMode(restoredMode);
+      modeRef.current = restoredMode;
+
+      if (savedState.expiresAtMs !== null && savedState.serverOffsetMs !== null) {
+        expiresAtMsRef.current = savedState.expiresAtMs;
+        serverOffsetMsRef.current = savedState.serverOffsetMs;
+        setTimerClock({
+          expiresAtMs: savedState.expiresAtMs,
+          serverOffsetMs: savedState.serverOffsetMs,
+        });
+      }
+    } else {
+      if (reviewHashActive) {
+        setMode('review');
+        modeRef.current = 'review';
+      }
+      writeAttemptLocalState(learnerId, attemptId, {
+        currentPosition: currentPositionRef.current,
+        mode: reviewHashActive ? 'review' : 'question',
+        expiresAtMs: expiresAtMsRef.current,
+        serverOffsetMs: serverOffsetMsRef.current,
       });
-      setUnconfirmedPositions(pendingPositions.sort((a, b) => a - b));
-      if (!expiredLock && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-        void flushAllUnconfirmed();
-      }
     }
-  }, [attemptId, expiredLock, flushAllUnconfirmed, items, learnerId]);
+
+    if (!expiredLockRef.current && !isFreshStartRef.current) {
+      void syncAttemptRef.current(false, { blocking: true });
+    }
+
+    if (
+      hasPendingOffline &&
+      !expiredLockRef.current &&
+      (typeof navigator === 'undefined' || navigator.onLine !== false)
+    ) {
+      void flushAllUnconfirmedRef.current();
+    }
+  }, [attemptId, learnerId]);
+
+  // Re-verify with blocking lock on bfcache restore (`pageshow` with persisted === true)
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      hydrateFromDeviceStorage();
+      if (!expiredLock && !redirectedRef.current) {
+        void syncAttemptWithServer(false, { blocking: true });
+      }
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, [expiredLock, hydrateFromDeviceStorage, syncAttemptWithServer]);
 
   useEffect(() => {
     const handleOnline = () => {
@@ -1092,9 +1400,55 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       }
       void syncAttemptWithServer(false);
     };
+    const handleOffline = () => {
+      if (isVerifyingRef.current) {
+        clearVerifyTimers();
+        setIsVerifying(false);
+      }
+    };
     window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
-  }, [attemptId, expiredLock, flushAllUnconfirmed, learnerId, syncAttemptWithServer]);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [
+    attemptId,
+    clearVerifyTimers,
+    expiredLock,
+    flushAllUnconfirmed,
+    learnerId,
+    syncAttemptWithServer,
+  ]);
+
+  // Sync Review screen Back/Forward and handle history replace on submit/abandon
+  useEffect(() => {
+    const onPopState = () => {
+      if (pendingReplaceUrlRef.current) {
+        const targetUrl = pendingReplaceUrlRef.current;
+        pendingReplaceUrlRef.current = null;
+        clearPendingReplaceTimer();
+        // Defer one macrotask so Next.js finishes committing its own popstate traverse before replace
+        pendingReplaceTimerRef.current = setTimeout(() => {
+          pendingReplaceTimerRef.current = null;
+          router.replace(targetUrl);
+        }, 0);
+        return;
+      }
+      const nextMode: RunnerMode = isReviewHistoryActive() ? 'review' : 'question';
+      if (nextMode === 'review' && modeRef.current === 'question') {
+        saveCurrentScenarioScroll();
+      }
+      setMode(nextMode);
+      modeRef.current = nextMode;
+      writeAttemptLocalState(learnerId, attemptId, {
+        currentPosition: currentPositionRef.current,
+        mode: nextMode,
+      });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [attemptId, clearPendingReplaceTimer, learnerId, router, saveCurrentScenarioScroll]);
 
   // Close overflow popover on Escape / outside click
   useEffect(() => {
@@ -1153,7 +1507,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         | { kind: 'select_option'; optionId: string }
         | { kind: 'toggle_flag' }
     ) => {
-      if (expiredLock) return;
+      if (expiredLock || isVerifyingRef.current) return;
       const buffered = readAttemptOfflineBuffer(learnerId, attemptId)[String(itemPosition)];
       const base = resolveBaseResponseForMutation(responsesRef.current[itemPosition], buffered);
       const nextSelectedOptionId =
@@ -1287,9 +1641,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       }
 
       didNavigate = true;
-      redirectedRef.current = true;
-      clearAttemptOfflineBuffer(learnerId, attemptId);
-      router.push(body.returnUrl || initialAttempt.returnUrl || '/mocks');
+      replaceOutOfAttempt(body.returnUrl || initialAttempt.returnUrl || '/mocks');
     } catch (err) {
       setAbandonError(err instanceof Error ? err.message : 'Unable to abandon attempt');
     } finally {
@@ -1351,6 +1703,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         ? 'local_pending'
         : 'saved';
 
+  const isInteractionDisabled = expiredLock || isVerifying;
   const submitButtonLabel =
     unansweredCount > 0
       ? `Submit with ${unansweredCount} unanswered`
@@ -1387,6 +1740,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   expiresAtMs={timerClock.expiresAtMs}
                   serverOffsetMs={timerClock.serverOffsetMs}
                   expiredLock={expiredLock}
+                  isVerifying={isVerifying}
                   onExpired={handleTimerExpired}
                 />
 
@@ -1435,7 +1789,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                         disabled={expiredLock}
                         onClick={() => {
                           setMenuOpen(false);
-                          setMode('review');
+                          openReviewScreen();
                         }}
                         className="lesson-menu-item"
                       >
@@ -1603,6 +1957,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               data-testid="mock-scenario-pane"
               data-scenario-id={currentScenarioId}
               onScroll={(e) => {
+                if (suppressScenarioScrollSaveRef.current) return;
+                if (!isDesktopSplit && mobileTab !== 'scenario') return;
                 scenarioScrollByIdRef.current[currentScenarioId] = e.currentTarget.scrollTop;
               }}
               className={`panel max-h-[calc(100dvh-9rem)] overflow-y-auto p-5 sm:p-6 lg:sticky lg:top-20 lg:col-span-5 lg:block lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto ${
@@ -1698,7 +2054,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
                   <button
                     type="button"
-                    disabled={expiredLock}
+                    disabled={isInteractionDisabled}
                     aria-pressed={currentResponse.flagged}
                     data-testid="flag-toggle-button"
                     onClick={() =>
@@ -1719,7 +2075,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   <PlainMarkdown text={currentItem.stemMarkdown} allowLinks={false} />
                 </div>
 
-                <fieldset className="mt-6" disabled={expiredLock}>
+                <fieldset className="mt-6 disabled:opacity-50" disabled={isInteractionDisabled}>
                   <legend className="sr-only">
                     Select one best answer for Question {currentItem.itemPosition + 1}
                   </legend>
@@ -1738,7 +2094,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                             name={`question-${currentItem.itemPosition}`}
                             value={opt.optionId}
                             checked={isSelected}
-                            disabled={expiredLock}
+                            disabled={isInteractionDisabled}
                             onChange={() =>
                               applyLocalResponseMutation(currentItem.itemPosition, {
                                 kind: 'select_option',
@@ -1785,7 +2141,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                     type="button"
                     disabled={expiredLock}
                     data-testid="review-submit-button"
-                    onClick={() => setMode('review')}
+                    onClick={openReviewScreen}
                     className={isNextDisabled ? 'btn-primary' : 'btn-secondary'}
                   >
                     Review &amp; submit
@@ -2073,7 +2429,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               <div className="action-row mt-8">
                 <button
                   type="button"
-                  disabled={submitBusy || flushBusy || expiredLock}
+                  disabled={submitBusy || flushBusy || expiredLock || isVerifying}
                   data-testid="confirm-submit-button"
                   onClick={() => void handleRequestSubmit()}
                   className="btn-primary btn-lg"
@@ -2084,7 +2440,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
                   type="button"
                   disabled={submitBusy || expiredLock}
                   data-testid="back-to-questions-button"
-                  onClick={() => setMode('question')}
+                  onClick={() => closeReviewToQuestion()}
                   className="btn-quiet"
                 >
                   Back to questions

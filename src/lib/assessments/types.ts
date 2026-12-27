@@ -12,6 +12,7 @@ export type ResultsFilterTab = 'missed' | 'all' | 'flagged';
 export interface ActiveAssessmentAttemptSummary {
   attemptId: string;
   formId: string;
+  stableFormId?: string | null;
   formKind: AssessmentFormKind;
   topicId: string | null;
   title: string;

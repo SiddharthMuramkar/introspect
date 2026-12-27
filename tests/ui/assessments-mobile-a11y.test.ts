@@ -719,13 +719,14 @@ describe('Slice 3 — Results Views and Attempt Route Pages', () => {
     );
     expect(resultsPageSrc).toContain('findDebriefSessionForLearnerAndAttempt');
     expect(resultsPageSrc).toContain('hasExistingDebrief=');
-    expect(resultsPageSrc).toContain('id="main-content"');
+    // Ticket #149: abandoned attempts redirect straight to start page (no "Attempt abandoned" view)
+    expect(resultsPageSrc).toContain('redirect(returnUrl)');
 
     const attemptPageSrc = await fs.readFile(
       path.resolve(process.cwd(), 'src/app/attempts/[attemptId]/page.tsx'),
       'utf8'
     );
-    expect(attemptPageSrc).toContain('id="main-content"');
+    expect(attemptPageSrc).toContain("redirect(attempt.returnUrl || '/course')");
   });
 });
 
@@ -1499,13 +1500,17 @@ function createHookHarness() {
 async function withBehavioralHarness<T>(
   run: (ctx: {
     mount: ReturnType<typeof createHookHarness>['mount'];
-    router: { push: ReturnType<typeof vi.fn>; refresh: ReturnType<typeof vi.fn> };
+    router: {
+      push: ReturnType<typeof vi.fn>;
+      replace: ReturnType<typeof vi.fn>;
+      refresh: ReturnType<typeof vi.fn>;
+    };
     windowListeners: Map<string, Set<EventListener>>;
     FakeNode: { new (): object };
   }) => Promise<T>
 ): Promise<T> {
   const { hooks, mount } = createHookHarness();
-  const router = { push: vi.fn(), refresh: vi.fn() };
+  const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
   const windowListeners = new Map<string, Set<EventListener>>();
   const docListeners = new Map<string, Set<EventListener>>();
   class FakeNode {}
@@ -1838,6 +1843,10 @@ describe('Slice 6 — Review fixes: overflow menu a11y/WebKit blur, MockExamTime
         resolveJson2({ ...expiredAttempt, status: 'expired' });
         await flushMicrotasks();
         expect(
+          router.replace,
+          'Post-unmount res.json() resolution must NOT call router.replace'
+        ).not.toHaveBeenCalled();
+        expect(
           router.push,
           'Post-unmount res.json() resolution must NOT call router.push'
         ).not.toHaveBeenCalled();
@@ -1882,8 +1891,8 @@ describe('Slice 6 — Review fixes: overflow menu a11y/WebKit blur, MockExamTime
           })
         );
         await flushMicrotasks();
-        expect(router.push).toHaveBeenCalledTimes(1);
-        expect(router.push).toHaveBeenCalledWith('/attempts/att_mock_1/results');
+        expect(router.replace).toHaveBeenCalledTimes(1);
+        expect(router.replace).toHaveBeenCalledWith('/attempts/att_mock_1/results');
         inst3.unmount();
       } finally {
         setTimeoutSpy.mockRestore();

@@ -1,5 +1,7 @@
+import crypto from 'node:crypto';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { RefreshOnBackNavigation } from '@/components/chrome/RefreshOnBackNavigation';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { getCourseHomeForLearner } from '@/lib/course/home-service';
 import { getDbPool } from '@/lib/db/pool';
@@ -17,5 +19,11 @@ export default async function CourseHomePage() {
   const pool = await getDbPool();
   const data = await getCourseHomeForLearner(pool, learner.learnerId);
 
-  return <CourseHomeView data={data} learnerEmail={learner.email} />;
+  const renderId = crypto.randomUUID();
+  return (
+    <>
+      <RefreshOnBackNavigation renderId={renderId} />
+      <CourseHomeView data={data} learnerEmail={learner.email} />
+    </>
+  );
 }
