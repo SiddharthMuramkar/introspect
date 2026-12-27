@@ -80,12 +80,13 @@ steps:
       - code: RULES_MD_USE_PATHS_KEY
 validation_rules:
   - id: sql_migrations_no_match_everything
-    type: value_absent
+    type: glob_matches
     file_id: sql_migrations_rule
     beat_ids:
       - beat_1_conditional_context
       - beat_3_glob_precision
-    pattern: '^[ \t]*(?:paths:[ \t]*\[?|-)[^\n#]*(?:^|[ \t"'',\[])/?\*\*(?:/\*{1,2}(?:\.\*)?)?/?(?=["'',\] \t]|$)'
+    must_reject:
+      - README.md
     message: "Remove the pattern that makes the SQL migration rule load for every file in the repository."
   - id: api_handlers_glob_scope
     type: glob_matches
@@ -95,7 +96,13 @@ validation_rules:
     must_match:
       - services/api/src/routes/orders.ts
       - services/api/src/routes/v2/invoices.ts
+      - services/api/src/routes/v2/nested/health.ts
     must_reject:
+      - services/billing/src/routes/orders.ts
+      - services/api/src/middleware/auth.ts
+      - services/api/src/routes/orders.js
+      - services/api/src/routes/README.md
+      - services/api/src/routes/orders.ts.bak
       - README.md
       - db/migrations/001_init.sql
       - apps/web/src/App.tsx
@@ -108,7 +115,12 @@ validation_rules:
     must_match:
       - db/migrations/001_create_orders.sql
       - db/migrations/2026/002_add_index.sql
+      - db/migrations/2026/q1/003_backfill.sql
     must_reject:
+      - db/seeds/001_seed.sql
+      - services/api/db/migrations/001_init.sql
+      - db/migrations/README.md
+      - db/migrations/001_create_orders.ts
       - README.md
       - services/api/src/routes/orders.ts
       - scripts/seed.sql

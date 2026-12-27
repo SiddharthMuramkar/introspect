@@ -368,4 +368,144 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     expect(afterLines[0]).toBe(beforeLines[0]);
     expect(afterLines[targetLineNum - 1]).toBe(`Z${beforeLines[targetLineNum - 1]}`);
   });
+
+  test('Ticket #144: yellow "1 line to compare" with screen-reader announcement and working Next step (1.3.2), plus 4.2.1 strict mode and enum list items', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(90_000);
+    await authenticateLearner(page, `wos_e2e_144_${testInfo.project.name}_${Date.now()}`);
+
+    // 1. 1.3.2 Step 2: unjudgable inline hook command -> yellow "1 line to compare", no "Step 2 done", Next step still works
+    await page.goto('/lessons/topic-1-3-lesson-2');
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+
+    const widget = page.getByTestId('config-inspector-widget');
+    const editor = widget.getByTestId('config-inspector-editor');
+    const summary = widget.getByTestId('config-validation-summary');
+    const liveRegion = widget.getByTestId('config-validation-live');
+    await expect(widget).toBeVisible();
+
+    const compareHooksJson = JSON.stringify(
+      {
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: '^mcp__billing__issue_account_credit$',
+              hooks: [
+                {
+                  type: 'command',
+                  command: "jq -e '.tool_input.amount <= 500'",
+                },
+              ],
+            },
+          ],
+          PostToolUse: [
+            {
+              matcher: '^mcp__billing__fetch_ledger_entry$',
+              hooks: [
+                {
+                  type: 'command',
+                  command: 'node scripts/normalize-ledger-payload.mjs',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      null,
+      2
+    );
+
+    await editor.fill(compareHooksJson);
+    await widget.getByTestId('config-inspector-validate-btn').click();
+
+    await expect(widget.getByTestId('config-inspector-diagnostics')).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(summary).toHaveText('1 line to compare');
+    await expect(summary).toHaveClass(/text-warn/);
+    await expect(summary).not.toContainText('Step 2 done');
+    await expect(liveRegion).toContainText('1 line to compare');
+
+    const diagRow = widget.getByTestId('config-diagnostic-0');
+    await expect(diagRow).toContainText("We can't judge this line. Compare it in Reference diff.");
+    await expect(diagRow).toContainText('Warning');
+    const cmdLineNum = Number(await diagRow.getAttribute('data-line'));
+    expect(cmdLineNum).toBeGreaterThan(1);
+    await expect(
+      widget
+        .getByTestId('config-editor-gutter')
+        .locator(`[data-line="${cmdLineNum}"][data-highlighted="true"]`)
+    ).toHaveCount(1);
+
+    // Next step still works normally while a compare line is present
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
+
+    // 2. 4.2.1 Step 3: updated Try it copy, strict mode required, enum items accepted
+    await page.goto('/lessons/topic-4-2-lesson-1');
+    for (const step of [2, 3]) {
+      await page.getByTestId('step-next-button').click();
+      await expect(page.getByTestId('step-indicator')).toHaveText(`Step ${step} of 4`);
+    }
+
+    await expect(page.locator('body')).toContainText('below and make it strict,');
+    await expect(page.locator('body')).toContainText(
+      'Then open Reference diff to compare how you handle unusual billing schedules.'
+    );
+
+    const schemaWidget = page.getByTestId('config-inspector-widget');
+    const schemaEditor = schemaWidget.getByTestId('config-inspector-editor');
+    const schemaSummary = schemaWidget.getByTestId('config-validation-summary');
+
+    const schemaWithoutStrict = {
+      name: 'extract_vendor_contract',
+      description:
+        'Extract key commercial terms from a parsed vendor agreement text. Use null for any clause not explicitly stated in the source contract.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          vendor_name: { type: 'string', description: 'Legal vendor name on the contract.' },
+          billing_cadence: {
+            type: 'string',
+            enum: ['monthly', 'quarterly', 'annual'],
+            description: 'Recurring billing cadence.',
+          },
+          renewal_notice_days: {
+            type: ['integer', 'null'],
+            description: 'Notice days before auto-renewal, or null if absent.',
+          },
+          termination_fee_usd: {
+            type: ['number', 'null'],
+            description: 'Early termination fee in USD, or null if absent.',
+          },
+          covered_regions: {
+            type: 'array',
+            description: 'Covered contract regions.',
+            items: { enum: ['NA', 'EMEA', 'APAC'] },
+          },
+        },
+        required: [
+          'vendor_name',
+          'billing_cadence',
+          'renewal_notice_days',
+          'termination_fee_usd',
+          'covered_regions',
+        ],
+        additionalProperties: false,
+      },
+    };
+
+    await schemaEditor.fill(JSON.stringify(schemaWithoutStrict, null, 2));
+    await schemaWidget.getByTestId('config-inspector-validate-btn').click();
+    await expect(schemaSummary).toHaveText('1 thing to fix in this Step', { timeout: 10_000 });
+    await expect(schemaSummary).toHaveClass(/text-bad/);
+
+    // Add strict: true -> passes green even with enum-based covered_regions.items!
+    await schemaEditor.fill(JSON.stringify({ ...schemaWithoutStrict, strict: true }, null, 2));
+    await schemaWidget.getByTestId('config-inspector-validate-btn').click();
+    await expect(schemaSummary).toHaveText('Step 3 done.', { timeout: 10_000 });
+    await expect(schemaSummary).toHaveClass(/text-ok/);
+  });
 });

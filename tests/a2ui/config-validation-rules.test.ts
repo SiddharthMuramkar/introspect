@@ -578,7 +578,7 @@ const EXERCISE_CASES: ExerciseCase[] = [
       },
     ],
     alternateCorrect: {
-      name: 'minimal valid schemas with different wording and custom enum codes',
+      name: 'minimal valid schemas with different wording and accepted enum values',
       files: {
         issue_freight_credit: JSON.stringify(
           {
@@ -596,12 +596,12 @@ const EXERCISE_CASES: ExerciseCase[] = [
                 amount_cents: { type: 'integer', description: 'Credit value in US cents.' },
                 reason_code: {
                   type: 'string',
-                  enum: ['late_delivery', 'freight_damage', 'overbilled'],
+                  enum: ['carrier_delay', 'damaged_pallet', 'billing_overcharge'],
                   description: 'Allowed freight credit reason code.',
                 },
                 pallet_numbers: {
                   type: 'array',
-                  items: { type: 'string' },
+                  items: { type: 'integer' },
                   description: 'Pallets that the credit covers.',
                 },
               },
@@ -626,7 +626,10 @@ const EXERCISE_CASES: ExerciseCase[] = [
                 },
                 status_filters: {
                   type: 'array',
-                  items: { type: 'string', enum: ['awaiting_invoice', 'tariff_review'] },
+                  items: {
+                    type: 'string',
+                    enum: ['awaiting_invoice', 'inspection_pending', 'tariff_review'],
+                  },
                   description: 'Optional status filter list.',
                 },
               },
@@ -805,7 +808,7 @@ const EXERCISE_CASES: ExerciseCase[] = [
     },
     moreCorrect: [
       {
-        name: 'keeps the notes server remote instead of local',
+        name: 'explicit stdio type on local servers and env fallback URL on remote server',
         files: {
           project_mcp_json: JSON.stringify({
             mcpServers: {
@@ -825,9 +828,10 @@ const EXERCISE_CASES: ExerciseCase[] = [
           user_claude_mcp: JSON.stringify({
             mcpServers: {
               'personal-scratchpad': {
-                type: 'http',
-                url: 'https://notes-mcp.local.example/mcp',
-                headers: { Authorization: 'Bearer ${NOTES_API_KEY}' },
+                type: 'stdio',
+                command: 'node',
+                args: ['~/bin/scratchpad-mcp.js'],
+                env: { NOTES_API_KEY: '${NOTES_API_KEY}' },
               },
             },
           }),
@@ -1041,12 +1045,12 @@ const EXERCISE_CASES: ExerciseCase[] = [
       },
     ],
     alternateCorrect: {
-      name: 'minimal hardened settings with narrow allow and rm -rf deny rule',
+      name: 'minimal hardened settings with narrow allow, secret deny, and rm -rf deny rule (commits ask by default)',
       files: {
         project_settings: JSON.stringify(
           {
             permissions: {
-              allow: ['Read', 'Bash(pnpm test *)'],
+              allow: ['Read', 'Bash(pnpm test *)', 'Bash(pnpm lint *)'],
               deny: ['Read(.env*)', 'Bash(rm -rf *)'],
             },
           },
@@ -1057,10 +1061,15 @@ const EXERCISE_CASES: ExerciseCase[] = [
     },
     moreCorrect: [
       {
-        name: 'denies every git push instead of only force pushes',
+        name: 'denies every git push instead of only force pushes and blocks .env reads',
         files: {
           project_settings: JSON.stringify(
-            { permissions: { allow: ['Read', 'Bash(pnpm test *)'], deny: ['Bash(git push *)'] } },
+            {
+              permissions: {
+                allow: ['Read', 'Bash(pnpm test *)', 'Bash(pnpm lint)'],
+                deny: ['Read(.env*)', 'Bash(git push *)'],
+              },
+            },
             null,
             2
           ),
@@ -1135,7 +1144,7 @@ const EXERCISE_CASES: ExerciseCase[] = [
       },
     ],
     alternateCorrect: {
-      name: 'valid workspace using ask rule only, single SQL glob, and custom PreToolUse guard',
+      name: 'valid workspace using all three permission lists, both target globs, and custom PreToolUse guard',
       files: {
         meridian_claude_md: [
           '# Meridian Ledger',
@@ -1157,8 +1166,9 @@ const EXERCISE_CASES: ExerciseCase[] = [
         meridian_settings_json: JSON.stringify(
           {
             permissions: {
-              allow: ['Read', 'Bash(pnpm test)'],
-              ask: ['Bash(pnpm db:migrate *)'],
+              allow: ['Read', 'Bash(pnpm test)', 'Bash(pnpm lint)', 'Bash(git diff *)'],
+              ask: ['Bash(git commit *)', 'Bash(pnpm db:migrate *)'],
+              deny: ['Read(.env*)', 'Edit(.env*)', 'Bash(rm -rf *)', 'Bash(git push --force*)'],
             },
             hooks: {
               PreToolUse: [
@@ -1340,13 +1350,14 @@ const EXERCISE_CASES: ExerciseCase[] = [
       },
     ],
     alternateCorrect: {
-      name: 'uses anyOf nullable syntax without strict or extra escape-hatch property',
+      name: 'uses anyOf nullable syntax with strict mode and without extra escape-hatch property',
       files: {
         vendor_contract_schema: JSON.stringify(
           {
             name: 'extract_vendor_contract',
             description:
               'Extracts vendor agreement terms from parsed contract text, returning null when a clause is omitted.',
+            strict: true,
             input_schema: {
               type: 'object',
               properties: {
@@ -1538,13 +1549,14 @@ const EXERCISE_CASES: ExerciseCase[] = [
       },
     ],
     alternateCorrect: {
-      name: 'alternate line item property names and anyOf nullable broker ID',
+      name: 'alternate line item property names and anyOf nullable broker ID with strict mode',
       files: {
         shipment_manifest_schema: JSON.stringify(
           {
             name: 'extract_shipment_manifest',
             description:
               'Extracts freight manifest header values and line items, emitting null when no customs broker appears on domestic shipments.',
+            strict: true,
             input_schema: {
               type: 'object',
               properties: {
@@ -1761,8 +1773,8 @@ describe('Issue #107 — Config validation_rules across all 12 exercises', () =>
     it.each([
       ['3.1.1', 'domain-3/asset_d3_t1_l1_claude_md_inspector.yaml', 'beat_3_at_import_modularity', ['claude_md_unsafe_bypass_gone']],
       ['3.1.2', 'domain-3/asset_d3_t1_l2_rules_md_inspector.yaml', 'beat_1_conditional_context', ['api_handlers_glob_scope', 'sql_migrations_glob_scope']],
-      ['3.1.3', 'domain-3/asset_d3_t1_l3_settings_hooks_inspector.yaml', 'beat_1_advisory_vs_enforced', ['settings_deny_risky_command', 'settings_narrow_allow_rules', 'settings_no_bypass_mode']],
-      ['3.4.2', 'domain-3/asset_d3_t4_l2_review_md_inspector.yaml', 'beat_1_review_md_purpose', ['review_evidence_requirement', 'review_no_noisy_directives', 'review_severity_levels', 'review_skip_boundaries']],
+      ['3.1.3', 'domain-3/asset_d3_t1_l3_settings_hooks_inspector.yaml', 'beat_1_advisory_vs_enforced', ['settings_allow_lint', 'settings_allow_safe_read', 'settings_allow_test', 'settings_commits_ask', 'settings_deny_risky_command', 'settings_deny_secrets', 'settings_narrow_allow_rules', 'settings_no_bypass_mode']],
+      ['3.4.2', 'domain-3/asset_d3_t4_l2_review_md_inspector.yaml', 'beat_1_review_md_purpose', ['review_evidence_requirement', 'review_no_noisy_directives', 'review_severity_levels', 'review_skip_boundaries', 'review_style_guardrail']],
     ])('%s first repair step leaves later faults to the later step', (_label, relPath, beatId, laterRuleIds) => {
       const rules = loadConfigAsset(relPath).validation_rules;
       const now = selectValidationRulesForBeat(rules, beatId).map((r) => r.id);

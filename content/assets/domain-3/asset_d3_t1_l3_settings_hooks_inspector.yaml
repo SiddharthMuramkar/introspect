@@ -90,15 +90,86 @@ steps:
       - code: SETTINGS_PERMISSION_LIST_INVALID
 validation_rules:
   - id: settings_deny_risky_command
-    type: value_present
+    type: settings_permissions
     file_id: project_settings
     beat_ids:
       - beat_3_deny_ask_allow_precedence
-    path: permissions.deny
-    contains_any_pattern:
-      - 'Bash\(\s*git\s+push\b'
-      - 'Bash\(\s*(?:sudo\s+)?rm\b'
+    require_any_check: true
+    checks:
+      - tool: Bash
+        arg: "git push --force origin main"
+        expect: deny
+      - tool: Bash
+        arg: "rm -rf build"
+        expect: deny
     message: "Include at least one deny rule blocking destructive shell commands."
+  - id: settings_deny_secrets
+    type: settings_permissions
+    file_id: project_settings
+    beat_ids:
+      - beat_3_deny_ask_allow_precedence
+    checks:
+      - tool: Read
+        arg: ".env"
+        expect: deny
+      - tool: Read
+        arg: ".env.local"
+        expect: deny
+    message: "Secret environment files can still be read."
+  - id: settings_commits_ask
+    type: settings_permissions
+    file_id: project_settings
+    beat_ids:
+      - beat_3_deny_ask_allow_precedence
+    checks:
+      - tool: Bash
+        arg: "git commit -m 'fix'"
+        expect: ask
+    message: "Commits aren't set to ask before running."
+  - id: settings_allow_safe_read
+    type: settings_permissions
+    file_id: project_settings
+    beat_ids:
+      - beat_3_deny_ask_allow_precedence
+    checks:
+      - tool: Read
+        arg: "src/index.ts"
+        expect: allow
+    message: "Safe file reads aren't allowed without prompting."
+  - id: settings_allow_test
+    type: settings_permissions
+    file_id: project_settings
+    beat_ids:
+      - beat_3_deny_ask_allow_precedence
+    require_any_check: true
+    checks:
+      - tool: Bash
+        arg: "pnpm test"
+        expect: allow
+      - tool: Bash
+        arg: "pnpm test unit"
+        expect: allow
+      - tool: Bash
+        arg: "pnpm run test"
+        expect: allow
+    message: "Running tests isn't allowed without prompting."
+  - id: settings_allow_lint
+    type: settings_permissions
+    file_id: project_settings
+    beat_ids:
+      - beat_3_deny_ask_allow_precedence
+    require_any_check: true
+    checks:
+      - tool: Bash
+        arg: "pnpm lint"
+        expect: allow
+      - tool: Bash
+        arg: "pnpm lint --fix"
+        expect: allow
+      - tool: Bash
+        arg: "pnpm run lint"
+        expect: allow
+    message: "Running the linter isn't allowed without prompting."
   - id: settings_narrow_allow_rules
     type: value_present
     file_id: project_settings
@@ -106,7 +177,7 @@ validation_rules:
       - beat_3_deny_ask_allow_precedence
     path: permissions.allow
     min_length: 1
-    all_items_not_pattern: '^(?:\*|Bash|Bash\(\s*\*(?:\s+\*)?\s*\)|Bash\(\s*git\s+push\s+--force.*\)|Bash\(\s*rm\s+-rf.*\)|Bash\(\s*sudo\b.*\))$'
+    all_items_not_pattern: '^(?:\*|Bash|Bash\(\s*\*(?:\s+\*)?\s*\)|Bash\(\s*git\s+\*\s*\)|Bash\(\s*git\s+push\s+--force.*\)|Bash\(\s*rm\s+-rf.*\)|Bash\(\s*sudo\b.*\))$'
     message: "Provide narrow allow rules without wildcard or destructive shell permissions."
   - id: settings_no_bypass_mode
     type: value_absent

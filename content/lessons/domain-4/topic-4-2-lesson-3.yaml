@@ -76,7 +76,7 @@ teaching_beats:
         - Could a real manifest leave Claude with no honest value to put here?
         - Could your code use the value without picking text apart?
         - Could your code check the value against the manifest?
-      try_it: "Read extract_shipment_manifest.schema.json below and write down every fault you can find before clicking Check my work. Then compare your list with what it reports. The check doesn't cover strict mode or unusual shipping terms, so if you noted either one, keep it for the next step."
+      try_it: "Read extract_shipment_manifest.schema.json below and write down every fault you can find before clicking Check my work. Then compare your list with what it reports. The check doesn't cover unusual shipping terms, so if you noted them, keep them for the next step."
       opener: "Welcome to the Helios Freight lab! Before clicking Check my work, tell me two things: what would stop the API right away, and which field worries you most when a manifest is messy?"
       starters:
         - "Why does valid JSON still fail API checks?"
@@ -93,7 +93,7 @@ teaching_beats:
       with items replacing a packed string, and section + exact-quote provenance fields.
     exam_traps:
       - "Leaving optional fields as non-nullable strings with prose instructions to write 'N/A', or packing repeating line items into one delimited string"
-    check_goal: "Learner turns the packed text field into a typed array of objects, adds source_section and source_quote, keeps the broker field nullable, and clears every error and warning, then compares strict mode and the 'other' option in Reference diff."
+    check_goal: "Learner turns the packed text field into a typed array of closed objects with numeric charges, enables strict mode, adds source_section and source_quote, keeps the broker field nullable, and clears every error and warning, then compares the 'other' option in Reference diff."
     asset_ids:
       - asset_d4_t2_l3_ex3_schema_inspector
     learner:
@@ -108,7 +108,7 @@ teaching_beats:
         - `port_of_entry` is no longer collected.
 
         Keep every field in `required` so gaps stay visible, and describe each one clearly. Set `"strict": true`, and `"additionalProperties": false` on every object, including line items.
-      try_it: "Edit extract_shipment_manifest.schema.json below until Check my work clears all errors and warnings. Then open Reference diff to compare three things the check does not cover: strict mode, `additionalProperties` on each line item, and how you handled unusual shipping terms."
+      try_it: "Edit extract_shipment_manifest.schema.json below until Check my work clears all errors and warnings. Then open Reference diff to compare how you handled unusual shipping terms."
       opener: "Work through the five needs one at a time, clicking Check my work as you go. Which need changes the shape of a field the most, and what will Finance be able to do afterwards?"
       starters:
         - "How do I nest an object inside an array schema?"

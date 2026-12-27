@@ -11,7 +11,6 @@ import {
 } from '../../src/lib/look-lock/manifest';
 import {
   LOOK_LOCK_NAMESPACE,
-  LOOK_LOCK_RELEASE_ID,
   captureElement,
   captureFullPage,
   captureLessonWhole,
@@ -95,6 +94,34 @@ const REFERENCE_CONFIG_JSON = `{
           {
             "type": "command",
             "command": "node scripts/check-crate-limit.mjs"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__orchard__read_crate_scale$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/clean-scale-weight.mjs"
+          }
+        ]
+      }
+    ]
+  }
+}
+`;
+
+const COMPARE_LINE_CONFIG_JSON = `{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__orchard__dispatch_shipment$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -e '.tool_input.crate_weight_kg <= 500'"
           }
         ]
       }
@@ -199,7 +226,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 80 canonical screenshots and runtime design geometry', async ({
+  test('captures all 81 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -863,6 +890,23 @@ test.describe('Look-lock visual capture suite', () => {
       captureDir,
       viewportId,
       'config-pass'
+    );
+
+    // Yellow "1 line to compare" result when a command cannot be judged (#144)
+    await fillConfigAndSettle(COMPARE_LINE_CONFIG_JSON, 'top');
+    await configWidget.getByTestId('config-inspector-validate-btn').click();
+    await expect(configWidget.getByTestId('config-validation-summary')).toHaveText(
+      '1 line to compare',
+      { timeout: 10_000 }
+    );
+    await expect(configWidget.getByTestId('config-validation-summary')).toHaveClass(/text-warn/);
+    await configWidget.getByTestId('config-inspector-validate-btn').blur();
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="config-inspector-widget"]',
+      captureDir,
+      viewportId,
+      'config-compare-line'
     );
 
     // 5d. Diagram (2)
@@ -1642,7 +1686,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 80 canonical screenshots exist for this viewport
+    // Verify all 81 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

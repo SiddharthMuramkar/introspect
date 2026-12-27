@@ -84,13 +84,15 @@ export function checkConfigAssetValidationRules(
     tabs,
     validationRules: asset.validation_rules,
   });
-  const refErrors = refResult.diagnostics.filter((d) => d.severity === 'error');
-  if (!refResult.valid || refErrors.length > 0) {
-    const summary = refErrors
+  const refBlocking = refResult.diagnostics.filter(
+    (d) => d.severity === 'error' || d.code === 'CONFIG_LINE_TO_COMPARE'
+  );
+  if (!refResult.valid || !refResult.passed || refBlocking.length > 0) {
+    const summary = refBlocking
       .map((d) => `${d.path}:${d.line} [${d.code}] ${d.message}`)
       .join('; ');
     errors.push(
-      `ConfigInspector "${asset.asset_id}" reference solution failed validation_rules (${refErrors.length} error(s)): ${summary}`
+      `ConfigInspector "${asset.asset_id}" reference solution failed validation_rules (${refBlocking.length} diagnostic(s)): ${summary}`
     );
   }
 
@@ -118,9 +120,11 @@ export function checkConfigAssetValidationRules(
         beatId: step.beat_id,
         exerciseSteps: asset.steps,
       });
-      const stepRefErrors = stepRef.diagnostics.filter((d) => d.severity === 'error');
-      if (!stepRef.valid || stepRefErrors.length > 0) {
-        const summary = stepRefErrors
+      const stepRefBlocking = stepRef.diagnostics.filter(
+        (d) => d.severity === 'error' || d.code === 'CONFIG_LINE_TO_COMPARE'
+      );
+      if (!stepRef.valid || !stepRef.passed || stepRefBlocking.length > 0) {
+        const summary = stepRefBlocking
           .map((d) => `${d.path}:${d.line} [${d.code}] ${d.message}`)
           .join('; ');
         errors.push(

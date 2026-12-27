@@ -406,6 +406,9 @@ export const ConfigValidationRuleSchema = z.discriminatedUnion('type', [
       min_length: z.number().int().min(1).optional(),
       nullable: z.boolean().optional(),
       all_items_not_pattern: RegexSourceSchema.optional(),
+      all_items_match_pattern: RegexSourceSchema.optional(),
+      regex_must_match: z.array(z.string()).min(1).optional(),
+      regex_must_reject: z.array(z.string()).min(1).optional(),
     })
     .strict(),
   z
@@ -425,7 +428,7 @@ export const ConfigValidationRuleSchema = z.discriminatedUnion('type', [
     .object({
       ...ConfigValidationRuleBaseFields,
       type: z.literal('glob_matches'),
-      must_match: z.array(z.string().trim().min(1)).min(1),
+      must_match: z.array(z.string().trim().min(1)).min(1).optional(),
       must_reject: z.array(z.string().trim().min(1)).min(1),
     })
     .strict(),
@@ -451,6 +454,61 @@ export const ConfigValidationRuleSchema = z.discriminatedUnion('type', [
       min_content_chars: z.number().int().min(1).optional(),
     })
     .strict(),
+  z
+    .object({
+      ...ConfigValidationRuleBaseFields,
+      type: z.literal('settings_permissions'),
+      require_lists: z.array(z.enum(['allow', 'ask', 'deny'])).min(1).optional(),
+      skip_if_list_missing: z.enum(['allow', 'ask', 'deny']).optional(),
+      require_any_check: z.boolean().optional(),
+      checks: z
+        .array(
+          z
+            .object({
+              tool: z.string().trim().min(1),
+              arg: z.string(),
+              expect: z.enum(['allow', 'ask', 'explicit_ask', 'deny', 'not_allow']),
+            })
+            .strict()
+        )
+        .min(1)
+        .optional(),
+    })
+    .strict()
+    .refine((rule) => (rule.require_lists && rule.require_lists.length > 0) || (rule.checks && rule.checks.length > 0), {
+      message: 'settings_permissions needs require_lists or checks',
+    }),
+  z
+    .object({
+      ...ConfigValidationRuleBaseFields,
+      type: z.literal('meaning_check'),
+      path: z.string().trim().min(1).optional(),
+      min_length: z.number().int().min(1).optional(),
+      section_heading_pattern: RegexSourceSchema.optional(),
+      min_section_chars: z.number().int().min(1).optional(),
+      topic_patterns: z.array(RegexSourceSchema).min(1),
+      accepted_patterns: z
+        .array(z.union([RegexSourceSchema, z.array(RegexSourceSchema).min(1)]))
+        .min(1),
+      rejected_patterns: z.array(RegexSourceSchema).default([]),
+      rejected_message: z.string().trim().min(1).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      ...ConfigValidationRuleBaseFields,
+      type: z.literal('tool_schema_check'),
+      check: z.enum(['nested_objects_closed', 'object_array_has_numeric_field']),
+      array_property: z.string().trim().min(1).optional(),
+    })
+    .strict()
+    .refine(
+      (rule) =>
+        rule.check !== 'object_array_has_numeric_field' || Boolean(rule.array_property),
+      {
+        message: 'object_array_has_numeric_field requires array_property',
+      }
+    ),
 ]);
 
 export type ConfigValidationRuleDocument = z.infer<typeof ConfigValidationRuleSchema>;
