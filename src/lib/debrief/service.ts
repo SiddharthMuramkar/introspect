@@ -380,6 +380,7 @@ export function buildDebriefSummaryDTO(
     topicTitle: results.topicTitle,
     pinnedContentReleaseId: results.pinnedContentReleaseId,
     status: results.status,
+    isPractice: Boolean(results.isPractice),
     submittedAt: results.submittedAt,
     gradedAt: results.gradedAt,
     overallScore: {

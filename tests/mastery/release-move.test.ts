@@ -31,9 +31,11 @@ import { computeLearnerMastery } from '@/lib/mastery';
 import { getLearnerMockResultsByForm } from '@/lib/mocks/service';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
 import {
+  createFixedClock,
   createInMemoryPineconeAdapter,
   resetAllTestAdapters,
   setPineconeAdapter,
+  setServerClock,
 } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
@@ -433,6 +435,7 @@ describe('Ticket #129: moving a Learner to a new content release', () => {
     await publishRelease({ ...release(RELEASE_A), dir: dirA });
     await activateRelease(release(RELEASE_A));
 
+    setServerClock(createFixedClock('2026-12-23T10:00:00.000Z'));
     const learner = await upsertLearnerByWorkOsUserId('wos_t129', 't129@introspect.test');
     learnerId = learner.id;
     await studyLesson(learnerId, DONE_LESSON, 3, true);
@@ -520,6 +523,8 @@ describe('Ticket #129: moving a Learner to a new content release', () => {
 
   it('counts the new answers after a retake, and leaves the first results alone', async () => {
     await activateRelease(release(RELEASE_B));
+    // Next calendar day so the retake counts under the same-day practice rule (#148).
+    setServerClock(createFixedClock('2026-12-24T10:00:00.000Z'));
     await takeTest(learnerId, PASSED_TEST, 6);
     const afterOne = await masteryOf(learnerId);
     expect(afterOne.needsAnswer).toEqual(['item_tt_d1_t3_mid_01_v2']);

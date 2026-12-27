@@ -410,6 +410,14 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                       <p className="mt-0.5 text-note text-ink-faint tabular-nums">
                         {formatAttemptDate(attempt.submittedAt)} ·{' '}
                         {formatElapsedShort(attempt.elapsedSeconds)}
+                        {attempt.isPractice && (
+                          <span
+                            data-testid={`topic-practice-tag-${attempt.attemptId}`}
+                            className="tag ml-2"
+                          >
+                            Practice
+                          </span>
+                        )}
                       </p>
                     </div>
 
