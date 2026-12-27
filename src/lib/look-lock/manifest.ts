@@ -79,17 +79,20 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   // New view (1)
   'another-way',
 
-  // Topic Test (5)
+  // Topic Test (6)
   'test-start',
+  'test-start-running',
   'test-question',
   'test-review',
   'test-results-pass',
   'test-results-fail',
 
-  // Mock Exam (5)
+  // Mock Exam (7)
   'mocks',
   'mock-start',
+  'mock-start-running',
   'mock-question',
+  'mock-question-waiting',
   'mock-review',
   'mock-results',
 

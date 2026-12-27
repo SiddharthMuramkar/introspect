@@ -1,14 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Ellipsis, Flag } from 'lucide-react';
 import {
+  clearAttemptLocalState,
   clearAttemptOfflineBuffer,
+  consumeAttemptFreshStart,
   getAttemptBufferStorageKey,
   getUnconfirmedOfflineEntries,
+  readAttemptLocalState,
   readAttemptOfflineBuffer,
+  writeAttemptLocalState,
   writeAttemptOfflineEntry,
   type AttemptOfflineBuffer,
 } from '@/lib/assessments/offline-buffer';
@@ -20,13 +24,21 @@ import type {
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 import { PlainMarkdown } from './PlainMarkdown';
 import {
+  clearReviewHashIfDirect,
+  hasPushedQuestionEntryBeforeReview,
+  hydrateResponsesFromDeviceBuffer,
+  isReviewHistoryActive,
   mergeServerItemsIntoResponses,
   mergeStorageBufferIntoResponses,
+  pushReviewHistoryEntry,
   reconcileSavedResponse,
   resolveBaseResponseForMutation,
+  resolveLastTouchedItemPosition,
   trapDialogTabKey,
   type LocalResponseMap,
 } from './runner-sync';
+
+const VERIFY_TIMEOUT_MS = 5_000;
 
 export interface TopicTestRunnerProps {
   initialAttempt: ActiveAttemptDetailDTO;
@@ -59,9 +71,12 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   const [responses, setResponses] = useState<LocalResponseMap>(() =>
     buildInitialResponses(initialAttempt)
   );
-  const [currentPosition, setCurrentPosition] = useState<number>(0);
+  const [currentPosition, setCurrentPosition] = useState<number>(() =>
+    resolveLastTouchedItemPosition(initialAttempt.items)
+  );
   const [navFilter, setNavFilter] = useState<NavFilter>('all');
   const [mode, setMode] = useState<RunnerMode>('question');
+  const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [questionScrollResetKey, setQuestionScrollResetKey] = useState<number>(0);
   const [questionAnnouncement, setQuestionAnnouncement] = useState<string>('');
 
@@ -86,66 +101,191 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   const pendingQuestionFocusRef = useRef<boolean>(false);
   const responsesRef = useRef<LocalResponseMap>(responses);
   responsesRef.current = responses;
+  const currentPositionRef = useRef<number>(currentPosition);
+  currentPositionRef.current = currentPosition;
+  const modeRef = useRef<RunnerMode>(mode);
+  modeRef.current = mode;
+  const isVerifyingRef = useRef<boolean>(isVerifying);
+  isVerifyingRef.current = isVerifying;
+  const isMountedRef = useRef<boolean>(true);
   const redirectedRef = useRef<boolean>(false);
+  const isFreshStartRef = useRef<boolean | null>(null);
+  const hasLocalPositionRef = useRef<boolean>(false);
+  const verifyTokenRef = useRef<number>(0);
+  const verifyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const verifyAbortRef = useRef<AbortController | null>(null);
+  const pendingReplaceUrlRef = useRef<string | null>(null);
+  const pendingReplaceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearVerifyTimers = useCallback(() => {
+    if (verifyTimeoutRef.current !== null) {
+      clearTimeout(verifyTimeoutRef.current);
+      verifyTimeoutRef.current = null;
+    }
+    if (verifyAbortRef.current) {
+      verifyAbortRef.current.abort();
+      verifyAbortRef.current = null;
+    }
+  }, []);
+
+  const clearPendingReplaceTimer = useCallback(() => {
+    if (pendingReplaceTimerRef.current !== null) {
+      clearTimeout(pendingReplaceTimerRef.current);
+      pendingReplaceTimerRef.current = null;
+    }
+  }, []);
+
+  const replaceOutOfAttempt = useCallback(
+    (targetUrl: string) => {
+      if (redirectedRef.current) return;
+      redirectedRef.current = true;
+      clearVerifyTimers();
+      clearAttemptOfflineBuffer(learnerId, attemptId);
+      clearAttemptLocalState(learnerId, attemptId);
+
+      if (
+        hasPushedQuestionEntryBeforeReview(attemptId) &&
+        typeof window !== 'undefined' &&
+        typeof window.history?.back === 'function'
+      ) {
+        pendingReplaceUrlRef.current = targetUrl;
+        clearPendingReplaceTimer();
+        pendingReplaceTimerRef.current = setTimeout(() => {
+          pendingReplaceTimerRef.current = null;
+          if (pendingReplaceUrlRef.current) {
+            const url = pendingReplaceUrlRef.current;
+            pendingReplaceUrlRef.current = null;
+            router.replace(url);
+          }
+        }, 150);
+        window.history.back();
+        return;
+      }
+
+      router.replace(targetUrl);
+    },
+    [attemptId, clearPendingReplaceTimer, clearVerifyTimers, learnerId, router]
+  );
 
   const navigateToResults = useCallback(
     (resultsUrl?: string) => {
-      if (redirectedRef.current) return;
-      redirectedRef.current = true;
-      clearAttemptOfflineBuffer(learnerId, attemptId);
-      router.push(resultsUrl || `/attempts/${encodeURIComponent(attemptId)}/results`);
+      replaceOutOfAttempt(resultsUrl || `/attempts/${encodeURIComponent(attemptId)}/results`);
     },
-    [attemptId, learnerId, router]
+    [attemptId, replaceOutOfAttempt]
   );
 
-  const syncAttemptWithServer = useCallback(async () => {
-    if (redirectedRef.current) return;
-    try {
-      const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}`, {
-        cache: 'no-store',
-        credentials: 'same-origin',
-      });
-      if (res.status === 401) {
-        setSessionExpired(true);
-        return;
-      }
-      if (!res.ok) return;
+  const syncAttemptWithServer = useCallback(
+    async (options?: { blocking?: boolean }) => {
+      const blocking = Boolean(options?.blocking);
+      if (!isMountedRef.current || redirectedRef.current) return;
 
-      setSessionExpired(false);
-      const fresh = (await res.json()) as ActiveAttemptDetailDTO;
+      let token = verifyTokenRef.current;
+      let signal: AbortSignal | undefined;
 
-      if (fresh.status === 'submitted' || fresh.status === 'expired') {
-        navigateToResults(fresh.resultsUrl);
-        return;
-      }
-
-      if (fresh.status === 'abandoned') {
-        if (!redirectedRef.current) {
-          redirectedRef.current = true;
-          clearAttemptOfflineBuffer(learnerId, attemptId);
-          router.push(fresh.returnUrl || initialAttempt.returnUrl || '/course');
+      if (blocking) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          clearVerifyTimers();
+          setIsVerifying(false);
+          return;
         }
-        return;
+        clearVerifyTimers();
+        token = verifyTokenRef.current + 1;
+        verifyTokenRef.current = token;
+        const controller = new AbortController();
+        verifyAbortRef.current = controller;
+        signal = controller.signal;
+        setIsVerifying(true);
+        verifyTimeoutRef.current = setTimeout(() => {
+          verifyTimeoutRef.current = null;
+          if (verifyAbortRef.current === controller) {
+            verifyAbortRef.current = null;
+          }
+          controller.abort();
+          if (isMountedRef.current && verifyTokenRef.current === token && !redirectedRef.current) {
+            setIsVerifying(false);
+          }
+        }, VERIFY_TIMEOUT_MS);
       }
 
-      const merged = mergeServerItemsIntoResponses(
-        responsesRef.current,
-        fresh.items,
-        learnerId,
-        attemptId
-      );
-      if (merged.changed) {
-        responsesRef.current = merged.next;
-        setResponses(merged.next);
+      const unlockIfCurrent = () => {
+        if (!blocking) return;
+        if (verifyTimeoutRef.current !== null && verifyTokenRef.current === token) {
+          clearTimeout(verifyTimeoutRef.current);
+          verifyTimeoutRef.current = null;
+        }
+        if (isMountedRef.current && verifyTokenRef.current === token && !redirectedRef.current) {
+          setIsVerifying(false);
+        }
+      };
+
+      try {
+        const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+          ...(signal ? { signal } : {}),
+        });
+        if (!isMountedRef.current || signal?.aborted || redirectedRef.current) return;
+
+        if (res.status === 401) {
+          setSessionExpired(true);
+          unlockIfCurrent();
+          return;
+        }
+        if (!res.ok) {
+          unlockIfCurrent();
+          return;
+        }
+
+        setSessionExpired(false);
+        const fresh = (await res.json()) as ActiveAttemptDetailDTO;
+        if (!isMountedRef.current || signal?.aborted || redirectedRef.current) return;
+
+        if (fresh.status === 'submitted' || fresh.status === 'expired') {
+          navigateToResults(fresh.resultsUrl);
+          return;
+        }
+
+        if (fresh.status === 'abandoned') {
+          replaceOutOfAttempt(fresh.returnUrl || initialAttempt.returnUrl || '/course');
+          return;
+        }
+
+        const merged = mergeServerItemsIntoResponses(
+          responsesRef.current,
+          fresh.items,
+          learnerId,
+          attemptId
+        );
+        if (merged.changed) {
+          responsesRef.current = merged.next;
+          setResponses(merged.next);
+        }
+        if (merged.confirmedPositions.length > 0) {
+          const confirmedSet = new Set(merged.confirmedPositions);
+          setUnconfirmedPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
+        }
+
+        if (!hasLocalPositionRef.current) {
+          const serverPos = resolveLastTouchedItemPosition(fresh.items);
+          setCurrentPosition(serverPos);
+          currentPositionRef.current = serverPos;
+        }
+
+        unlockIfCurrent();
+      } catch {
+        // Transient offline/network error or 5s timeout: keep working against local state
+        unlockIfCurrent();
       }
-      if (merged.confirmedPositions.length > 0) {
-        const confirmedSet = new Set(merged.confirmedPositions);
-        setUnconfirmedPositions((prev) => prev.filter((pos) => !confirmedSet.has(pos)));
-      }
-    } catch {
-      // Transient offline/network error: keep working against local state
-    }
-  }, [attemptId, initialAttempt.returnUrl, learnerId, navigateToResults, router]);
+    },
+    [
+      attemptId,
+      clearVerifyTimers,
+      initialAttempt.returnUrl,
+      learnerId,
+      navigateToResults,
+      replaceOutOfAttempt,
+    ]
+  );
 
   const persistSingleResponse = useCallback(
     async (
@@ -274,59 +414,115 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     }
   }, [learnerId, attemptId, persistSingleResponse]);
 
-  // Hydrate any unconfirmed learner+attempt-scoped offline edits on mount (e.g. after reload)
-  useEffect(() => {
+  // StrictMode-safe mount/unmount lifecycle (runs before hydrate/verify useLayoutEffect)
+  useLayoutEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      clearVerifyTimers();
+      clearPendingReplaceTimer();
+    };
+  }, [clearPendingReplaceTimer, clearVerifyTimers]);
+
+  const hydrateFromDeviceStorage = useCallback(() => {
     const buffer = readAttemptOfflineBuffer(learnerId, attemptId);
-    const pendingPositions: number[] = [];
-    const mergedOverlay: LocalResponseMap = {};
+    const hydrated = hydrateResponsesFromDeviceBuffer(responsesRef.current, items, buffer);
+    if (hydrated.changed) {
+      responsesRef.current = hydrated.next;
+      setResponses(hydrated.next);
+    }
+    if (hydrated.unconfirmedPositions.length > 0) {
+      setUnconfirmedPositions(hydrated.unconfirmedPositions);
+    }
+    return hydrated.unconfirmedPositions.length > 0;
+  }, [attemptId, items, learnerId]);
 
-    for (const item of items) {
-      const buffered = buffer[String(item.itemPosition)];
-      if (!buffered) continue;
-      if (buffered.sequenceRev > item.response.sequenceRev && !buffered.confirmed) {
-        mergedOverlay[item.itemPosition] = {
-          selectedOptionId: buffered.selectedOptionId,
-          flagged: buffered.flagged,
-          sequenceRev: buffered.sequenceRev,
-          updatedAt: buffered.updatedAt,
-        };
-        pendingPositions.push(item.itemPosition);
-      }
+  const syncAttemptRef = useRef(syncAttemptWithServer);
+  syncAttemptRef.current = syncAttemptWithServer;
+  const flushAllUnconfirmedRef = useRef(flushAllUnconfirmed);
+  flushAllUnconfirmedRef.current = flushAllUnconfirmed;
+  const hydrateFromDeviceStorageRef = useRef(hydrateFromDeviceStorage);
+  hydrateFromDeviceStorageRef.current = hydrateFromDeviceStorage;
+  const itemsLengthRef = useRef(items.length);
+  itemsLengthRef.current = items.length;
+
+  // Synchronously hydrate device answers, saved position/review mode, and enter waiting state
+  // before first paint on Back/Forward/Resume/Reload so "0/N answered" never flashes.
+  useLayoutEffect(() => {
+    if (isFreshStartRef.current === null) {
+      isFreshStartRef.current = consumeAttemptFreshStart(attemptId);
     }
 
-    if (pendingPositions.length > 0) {
-      setResponses((prev) => {
-        const nextMap = { ...prev, ...mergedOverlay };
-        responsesRef.current = nextMap;
-        return nextMap;
-      });
-      setUnconfirmedPositions(pendingPositions.sort((a, b) => a - b));
-      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-        void flushAllUnconfirmed();
-      }
-    }
-  }, [attemptId, learnerId, items, flushAllUnconfirmed]);
+    const hasPendingOffline = hydrateFromDeviceStorageRef.current();
 
-  // Auto-flush buffered local edits & resync when browser connectivity returns
+    const savedState = readAttemptLocalState(learnerId, attemptId);
+    const reviewHashActive = isReviewHistoryActive();
+    if (savedState) {
+      hasLocalPositionRef.current = true;
+      const clampedPos = Math.max(
+        0,
+        Math.min(Math.max(0, itemsLengthRef.current - 1), savedState.currentPosition)
+      );
+      setCurrentPosition(clampedPos);
+      currentPositionRef.current = clampedPos;
+      const restoredMode: RunnerMode = reviewHashActive ? 'review' : 'question';
+      setMode(restoredMode);
+      modeRef.current = restoredMode;
+    } else if (reviewHashActive) {
+      setMode('review');
+      modeRef.current = 'review';
+    }
+
+    if (!isFreshStartRef.current) {
+      void syncAttemptRef.current({ blocking: true });
+    }
+
+    if (hasPendingOffline && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      void flushAllUnconfirmedRef.current();
+    }
+  }, [attemptId, learnerId]);
+
+  // Re-verify with blocking lock on bfcache restore (`pageshow` with persisted === true)
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      hydrateFromDeviceStorage();
+      void syncAttemptWithServer({ blocking: true });
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, [hydrateFromDeviceStorage, syncAttemptWithServer]);
+
+  // Auto-flush buffered local edits & resync on reconnect; unlock verification immediately if offline
   useEffect(() => {
     const handleOnline = () => {
       if (getUnconfirmedOfflineEntries(learnerId, attemptId).length > 0) {
         void flushAllUnconfirmed();
       }
-      void syncAttemptWithServer();
+      void syncAttemptWithServer({ blocking: false });
+    };
+    const handleOffline = () => {
+      if (isVerifyingRef.current) {
+        clearVerifyTimers();
+        setIsVerifying(false);
+      }
     };
     window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
-  }, [learnerId, attemptId, flushAllUnconfirmed, syncAttemptWithServer]);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [learnerId, attemptId, clearVerifyTimers, flushAllUnconfirmed, syncAttemptWithServer]);
 
-  // Sync attempt state & responses on focus and visibilitychange (multi-tab convergence)
+  // Sync attempt state & responses on focus and visibilitychange without disabling options
   useEffect(() => {
     const onFocus = () => {
-      void syncAttemptWithServer();
+      void syncAttemptWithServer({ blocking: false });
     };
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void syncAttemptWithServer();
+        void syncAttemptWithServer({ blocking: false });
       }
     };
     window.addEventListener('focus', onFocus);
@@ -336,6 +532,32 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [syncAttemptWithServer]);
+
+  // Sync Review screen Back/Forward and handle history replace on submit/abandon
+  useEffect(() => {
+    const onPopState = () => {
+      if (pendingReplaceUrlRef.current) {
+        const targetUrl = pendingReplaceUrlRef.current;
+        pendingReplaceUrlRef.current = null;
+        clearPendingReplaceTimer();
+        // Defer one macrotask so Next.js finishes committing its own popstate traverse before replace
+        pendingReplaceTimerRef.current = setTimeout(() => {
+          pendingReplaceTimerRef.current = null;
+          router.replace(targetUrl);
+        }, 0);
+        return;
+      }
+      const nextMode: RunnerMode = isReviewHistoryActive() ? 'review' : 'question';
+      setMode(nextMode);
+      modeRef.current = nextMode;
+      writeAttemptLocalState(learnerId, attemptId, {
+        currentPosition: currentPositionRef.current,
+        mode: nextMode,
+      });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [attemptId, clearPendingReplaceTimer, learnerId, router]);
 
   // Adopt cross-tab updates immediately via localStorage storage events
   useEffect(() => {
@@ -422,6 +644,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         | { kind: 'select_option'; optionId: string }
         | { kind: 'toggle_flag' }
     ) => {
+      if (isVerifyingRef.current) return;
       const buffered = readAttemptOfflineBuffer(learnerId, attemptId)[String(itemPosition)];
       const base = resolveBaseResponseForMutation(responsesRef.current[itemPosition], buffered);
       const nextSelectedOptionId =
@@ -556,9 +779,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       }
 
       didNavigate = true;
-      redirectedRef.current = true;
-      clearAttemptOfflineBuffer(learnerId, attemptId);
-      router.push(body.returnUrl || initialAttempt.returnUrl || '/course');
+      replaceOutOfAttempt(body.returnUrl || initialAttempt.returnUrl || '/course');
     } catch (err) {
       setAbandonError(err instanceof Error ? err.message : 'Unable to abandon attempt');
     } finally {
@@ -570,18 +791,74 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
   const totalQuestions = items.length;
 
+  const openReviewScreen = useCallback(() => {
+    if (modeRef.current === 'review') return;
+    setMode('review');
+    modeRef.current = 'review';
+    hasLocalPositionRef.current = true;
+    writeAttemptLocalState(learnerId, attemptId, {
+      currentPosition: currentPositionRef.current,
+      mode: 'review',
+    });
+    pushReviewHistoryEntry(attemptId);
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [attemptId, learnerId]);
+
+  const closeReviewToQuestion = useCallback(
+    (targetPos?: number) => {
+      const nextPos =
+        typeof targetPos === 'number'
+          ? Math.max(0, Math.min(Math.max(0, totalQuestions - 1), targetPos))
+          : currentPositionRef.current;
+      hasLocalPositionRef.current = true;
+      setCurrentPosition(nextPos);
+      currentPositionRef.current = nextPos;
+      writeAttemptLocalState(learnerId, attemptId, {
+        currentPosition: nextPos,
+        mode: 'question',
+      });
+
+      if (
+        hasPushedQuestionEntryBeforeReview(attemptId) &&
+        typeof window !== 'undefined' &&
+        typeof window.history?.back === 'function'
+      ) {
+        window.history.back();
+        return;
+      }
+
+      clearReviewHashIfDirect(attemptId);
+      setMode('question');
+      modeRef.current = 'question';
+    },
+    [attemptId, learnerId, totalQuestions]
+  );
+
   const jumpToQuestion = useCallback(
     (nextPos: number) => {
       const clamped = Math.max(0, Math.min(Math.max(0, totalQuestions - 1), nextPos));
       const targetItem = items[clamped];
       const questionNum = (targetItem?.itemPosition ?? clamped) + 1;
       pendingQuestionFocusRef.current = true;
+      hasLocalPositionRef.current = true;
       setCurrentPosition(clamped);
-      setMode('question');
+      currentPositionRef.current = clamped;
       setQuestionAnnouncement(`Question ${questionNum} of ${totalQuestions}`);
       setQuestionScrollResetKey((k) => k + 1);
+      if (modeRef.current === 'review') {
+        closeReviewToQuestion(clamped);
+      } else {
+        setMode('question');
+        modeRef.current = 'question';
+        writeAttemptLocalState(learnerId, attemptId, {
+          currentPosition: clamped,
+          mode: 'question',
+        });
+      }
     },
-    [items, totalQuestions]
+    [attemptId, closeReviewToQuestion, items, learnerId, totalQuestions]
   );
 
   // On question navigation, scroll back to top and move keyboard focus to the question heading
@@ -716,7 +993,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                       type="button"
                       onClick={() => {
                         setMenuOpen(false);
-                        setMode('review');
+                        openReviewScreen();
                       }}
                       className="lesson-menu-item"
                     >
@@ -783,12 +1060,13 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
                   <button
                     type="button"
+                    disabled={isVerifying}
                     aria-pressed={currentResponse.flagged}
                     data-testid="flag-toggle-button"
                     onClick={() =>
                       applyLocalResponseMutation(currentItem.itemPosition, { kind: 'toggle_flag' })
                     }
-                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-1.5 text-ui font-medium transition-colors ${
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-1.5 text-ui font-medium transition-colors disabled:opacity-50 ${
                       currentResponse.flagged
                         ? 'border-warn/60 bg-warn/10 text-warn'
                         : 'border-line text-ink-muted hover:border-ink-faint hover:text-ink'
@@ -806,7 +1084,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   <PlainMarkdown text={currentItem.stemMarkdown} allowLinks={false} />
                 </div>
 
-                <fieldset className="mt-6">
+                <fieldset className="mt-6 disabled:opacity-50" disabled={isVerifying}>
                   <legend className="sr-only">
                     Select one best answer for Question {currentItem.itemPosition + 1}
                   </legend>
@@ -825,6 +1103,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                             name={`question-${currentItem.itemPosition}`}
                             value={opt.optionId}
                             checked={isSelected}
+                            disabled={isVerifying}
                             onChange={() =>
                               applyLocalResponseMutation(currentItem.itemPosition, {
                                 kind: 'select_option',
@@ -870,7 +1149,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   <button
                     type="button"
                     data-testid="review-submit-button"
-                    onClick={() => setMode('review')}
+                    onClick={openReviewScreen}
                     className={isNextDisabled ? 'btn-primary' : 'btn-secondary'}
                   >
                     Review &amp; submit
@@ -1136,7 +1415,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
                   type="button"
                   disabled={submitBusy || flushBusy}
                   data-testid="review-back-button"
-                  onClick={() => setMode('question')}
+                  onClick={() => closeReviewToQuestion()}
                   className="btn-secondary"
                 >
                   Back to questions
@@ -1144,7 +1423,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
                 <button
                   type="button"
-                  disabled={submitBusy || flushBusy}
+                  disabled={submitBusy || flushBusy || isVerifying}
                   data-testid="confirm-submit-button"
                   onClick={() => void handleRequestSubmit()}
                   className="btn-primary btn-lg"

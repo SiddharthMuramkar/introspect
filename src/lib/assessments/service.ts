@@ -263,6 +263,7 @@ export async function getAssessmentBriefing(
     pastAttempts,
     activeAttempt,
     activeTutorTurn,
+    serverNow: now.toISOString(),
   };
 
   assertNoSecretFields(dto, 'getAssessmentBriefing');
