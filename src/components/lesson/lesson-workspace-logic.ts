@@ -5,6 +5,7 @@ import type {
   LessonViewMode,
   PersistedSurfaceDTO,
   StepWidgetLoadErrorDTO,
+  StoredMessageStatus,
 } from '@/lib/contracts';
 import { extractClientSurfaceState } from '@/lib/a2ui/client-surface-utils';
 import {
@@ -38,12 +39,31 @@ export function draftBaseFromSurface(surface: PersistedSurfaceDTO): DraftBase {
  */
 export async function requestLessonSession(
   lessonId: string,
-  method: 'GET' | 'POST'
+  method: 'GET' | 'POST',
+  options?: {
+    ensureBeatId?: string | null;
+    ensureBeatIndex?: number | null;
+    timeoutMs?: number;
+  }
 ): Promise<{ status: number; body: unknown }> {
-  const res = await fetch(`/api/lesson/session?lessonId=${encodeURIComponent(lessonId)}`, {
+  const qs = new URLSearchParams({ lessonId });
+  if (options?.ensureBeatId) {
+    qs.set('beatId', options.ensureBeatId);
+  } else if (typeof options?.ensureBeatIndex === 'number' && Number.isInteger(options.ensureBeatIndex)) {
+    qs.set('beatIndex', String(options.ensureBeatIndex));
+  }
+  const signal =
+    typeof options?.timeoutMs === 'number' &&
+    options.timeoutMs > 0 &&
+    typeof AbortSignal !== 'undefined' &&
+    typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(options.timeoutMs)
+      : undefined;
+  const res = await fetch(`/api/lesson/session?${qs.toString()}`, {
     method,
     cache: 'no-store',
     credentials: 'same-origin',
+    ...(signal ? { signal } : {}),
   });
   return { status: res.status, body: await res.json().catch(() => null) };
 }
@@ -56,6 +76,8 @@ export interface StepMoveBody extends Record<string, unknown> {
   pinnedContentReleaseId?: string;
   surfaces?: PersistedSurfaceDTO[];
   messages?: UIMessage[];
+  messageSeqs?: Record<string, number>;
+  messageStatuses?: Record<string, StoredMessageStatus>;
   widgetErrors?: StepWidgetLoadErrorDTO[];
 }
 

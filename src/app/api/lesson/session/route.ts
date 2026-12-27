@@ -37,6 +37,14 @@ async function handleLessonSession(
     const url = new URL(request.url);
     let requestedSessionId = url.searchParams.get('sessionId')?.trim() || null;
     let requestedLessonId = url.searchParams.get('lessonId')?.trim() || null;
+    const requestedBeatId = url.searchParams.get('beatId')?.trim() || null;
+    const rawBeatIndex = url.searchParams.get('beatIndex')?.trim() || null;
+    const parsedBeatIndex =
+      rawBeatIndex !== null && /^\d+$/.test(rawBeatIndex) ? Number(rawBeatIndex) : null;
+    const requestedBeatIndex =
+      parsedBeatIndex !== null && Number.isInteger(parsedBeatIndex) && parsedBeatIndex <= 50
+        ? parsedBeatIndex
+        : null;
 
     if (options.methodLabel === 'POST' && !requestedSessionId && !requestedLessonId) {
       try {
@@ -136,6 +144,8 @@ async function handleLessonSession(
         startOrResumeLessonSession({
           learnerId: learner.learnerId,
           sessionId: requestedSessionId,
+          ensureBeatId: requestedBeatId,
+          ensureBeatIndex: requestedBeatIndex,
         }),
         loadGuestUsage(),
       ]);
@@ -175,6 +185,8 @@ async function handleLessonSession(
         learnerId: learner.learnerId,
         lessonId: targetLessonId,
         activeReleasePair: activePair,
+        ensureBeatId: requestedBeatId,
+        ensureBeatIndex: requestedBeatIndex,
       }),
       loadGuestUsage(),
     ]);

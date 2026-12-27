@@ -161,6 +161,8 @@ export type TurnStatus =
   | 'incomplete_empty'
   | 'failed';
 
+export type StoredMessageStatus = 'stopped';
+
 export type LessonProgressStatus = 'not_started' | 'in_progress' | 'completed';
 
 export type LessonViewMode = 'step' | 'quiz' | 'complete';
@@ -226,6 +228,13 @@ export interface TurnSummaryDTO {
   resolvedNamespace: string | null;
   submissionId: string | null;
   showAnotherWay?: boolean;
+  userMessage?: UIMessage | null;
+  partialAssistantText?: string | null;
+  anchorSeq?: number | null;
+  hasVisibleOutput?: boolean;
+  beatIndex?: number | null;
+  beatId?: string | null;
+  lessonView?: LessonViewMode | null;
   leaseExpiresAt: string;
   createdAt: string;
   updatedAt: string;
@@ -499,6 +508,9 @@ export interface SessionStateResponse {
   compactionVersion?: number;
   latestIncompleteTurn?: TurnSummaryDTO | null;
   runningTurn?: TurnSummaryDTO | null;
+  unfinishedTurns?: TurnSummaryDTO[];
+  messageSeqs?: Record<string, number>;
+  messageStatuses?: Record<string, StoredMessageStatus>;
   widgetErrors?: StepWidgetLoadErrorDTO[];
   lessonView?: LessonViewMode;
   quizQuestionIndex?: number;
@@ -572,6 +584,10 @@ export interface TutorRequestBody {
   logicalTurnId?: string;
   retry?: boolean;
   showAnotherWay?: boolean;
+  beatIndex?: number;
+  beatId?: string;
+  lessonView?: LessonViewMode;
+  quizQuestionIndex?: number;
   submissionId?: string;
   widgetEvent?: WidgetActionEvent;
   surfaceProjections?: SurfaceProjection[];

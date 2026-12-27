@@ -666,6 +666,7 @@ function buildDynamicContextTail(params: {
   quizQuestionIndex?: number;
   dynamicCitations: CitationRecord[];
   surfaceProjections?: SurfaceProjection[];
+  previousReplyStopped?: boolean;
 }): string {
   const currentBeat = params.beats[params.progress.currentBeatIndex] ?? params.beats[0];
   const lessonView = params.lessonView ?? 'step';
@@ -790,7 +791,19 @@ function buildDynamicContextTail(params: {
     }
   }
 
+  if (params.previousReplyStopped) {
+    lines.push(
+      'previous_reply_stopped: true (Your immediately preceding reply was stopped mid-way by the learner. If they ask you to carry on or continue, pick up from where that reply ended without repeating what you already said.)'
+    );
+  }
+
   lines.push(buildReplyReminder(params.surfaceProjections ?? []));
+
+  if (params.previousReplyStopped) {
+    lines.push(
+      'previous_reply_stopped: true (Your immediately preceding reply was stopped mid-way by the learner. If they ask you to carry on or continue, pick up from where that reply ended without repeating what you already said.)'
+    );
+  }
 
   return lines.join('\n');
 }
@@ -944,6 +957,7 @@ export function buildCompactedPromptContext(params: {
   quizQuestionIndex?: number;
   dynamicCitations: CitationRecord[];
   surfaceProjections?: SurfaceProjection[];
+  previousReplyStopped?: boolean;
   maxInputTokens?: number;
 }): CompactedPromptResult {
   const maxInputTokens = params.maxInputTokens ?? TUTOR_MAX_INPUT_TOKENS;
@@ -955,6 +969,7 @@ export function buildCompactedPromptContext(params: {
     quizQuestionIndex: params.quizQuestionIndex,
     dynamicCitations: params.dynamicCitations,
     surfaceProjections: params.surfaceProjections,
+    previousReplyStopped: params.previousReplyStopped,
   });
   const tailTokens = estimateModelInputTokens(dynamicTail) + 16;
 
@@ -1351,6 +1366,7 @@ function buildDebriefDynamicContextTail(params: {
   focusedScenario?: DebriefFocusedScenarioDTO | null;
   dynamicCitations: CitationRecord[];
   surfaceProjections?: SurfaceProjection[];
+  previousReplyStopped?: boolean;
 }): string {
   const lines: string[] = [
     '[LIVE_DEBRIEF_CONTEXT]',
@@ -1395,6 +1411,12 @@ function buildDebriefDynamicContextTail(params: {
         `- [${c.index}] ${c.docTitle} — ${c.headingPath} (${c.docSlug}, version=${c.corpusVersion ?? 'active'})`
       );
     }
+  }
+
+  if (params.previousReplyStopped) {
+    lines.push(
+      'previous_reply_stopped: true (Your immediately preceding reply was stopped mid-way by the learner. If they ask you to carry on or continue, pick up from where that reply ended without repeating what you already said.)'
+    );
   }
 
   return lines.join('\n');
@@ -1473,6 +1495,7 @@ export function buildDebriefCompactedPromptContext(params: {
   focusedScenario?: DebriefFocusedScenarioDTO | null;
   dynamicCitations: CitationRecord[];
   surfaceProjections?: SurfaceProjection[];
+  previousReplyStopped?: boolean;
   maxInputTokens?: number;
 }): CompactedPromptResult {
   const maxInputTokens = params.maxInputTokens ?? TUTOR_MAX_INPUT_TOKENS;
@@ -1484,6 +1507,7 @@ export function buildDebriefCompactedPromptContext(params: {
     focusedScenario: params.focusedScenario,
     dynamicCitations: params.dynamicCitations,
     surfaceProjections: params.surfaceProjections,
+    previousReplyStopped: params.previousReplyStopped,
   });
   const tailTokens = estimateModelInputTokens(dynamicTail) + 16;
 

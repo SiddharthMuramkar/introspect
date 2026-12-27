@@ -7,10 +7,12 @@ import {
   getProductionSubmission,
   linkSubmissionToLogicalTurn,
 } from '@/lib/a2ui/surface-store';
+import { sanitizeMessageForPersistence } from '@/lib/ai/compaction';
 import {
   LITHOSAI_MODEL_ID,
   LITHOSAI_TOOL_CHOICE,
   createTutorTurnRuntimeContext,
+  getInterruptedTutorAttemptUsage,
   getVerifiedTutorAttemptUsage,
   resolveTutorReasoningEffort,
   runWithTutorTurnContext,
@@ -18,6 +20,7 @@ import {
   type TutorTurnRuntimeContext,
 } from '@/lib/ai/lithosai';
 import {
+  attachActiveTurnSettledPromise,
   registerActiveTurnAbort,
   runProductionTutorTurn,
   unregisterActiveTurnAbort,
@@ -202,6 +205,10 @@ const TutorRequestSchema = z.object({
   logicalTurnId: z.string().trim().regex(SAFE_CLIENT_ID_RE).optional(),
   retry: z.boolean().optional(),
   showAnotherWay: z.boolean().optional(),
+  beatIndex: z.number().int().min(0).max(50).optional(),
+  beatId: z.string().trim().regex(SAFE_CLIENT_ID_RE).optional(),
+  lessonView: z.enum(['step', 'quiz']).optional(),
+  quizQuestionIndex: z.number().int().min(0).max(20).optional(),
   submissionId: z.string().trim().regex(SAFE_CLIENT_ID_RE).optional(),
   widgetEvent: WidgetActionEventSchema.optional(),
   surfaceProjections: z.array(SurfaceProjectionSchema).max(12).optional(),
@@ -552,6 +559,23 @@ export async function POST(request: Request) {
       }
     }
 
+    let initialUserMessageJson: string | null = null;
+    if (Array.isArray(body.messages)) {
+      for (let i = body.messages.length - 1; i >= 0; i--) {
+        const candidate = body.messages[i];
+        if (candidate && candidate.role === 'user') {
+          const sanitized = sanitizeMessageForPersistence(candidate);
+          if (sanitized) {
+            initialUserMessageJson = JSON.stringify({
+              ...sanitized,
+              id: `usr_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
+            });
+          }
+          break;
+        }
+      }
+    }
+
     let admission: Awaited<ReturnType<typeof admitTutorTurn>>;
     try {
       admission = await admitTutorTurn({
@@ -561,7 +585,11 @@ export async function POST(request: Request) {
         resolvedNamespace,
         submissionId: body.submissionId ?? null,
         showAnotherWay: Boolean(body.showAnotherWay),
+        userMessageJson: initialUserMessageJson,
         allowIncompleteRetry: Boolean(body.retry),
+        beatIndex: body.beatIndex ?? null,
+        beatId: body.beatId ?? null,
+        lessonView: body.lessonView ?? null,
       });
     } catch (err) {
       if (isNeonOutageError(err)) {
@@ -655,7 +683,7 @@ export async function POST(request: Request) {
     // Register turnAbort IMMEDIATELY after admitTutorTurn so /api/tutor/stop and
     // stop_tutor_and_start can abort this turn even before budget reservation or preloading!
     const turnAbort = new AbortController();
-    registerActiveTurnAbort(turn.id, turnAbort);
+    registerActiveTurnAbort(turn.id, turnAbort, prodSession.id);
 
     // Another request may have moved the session to a new release or step before this turn was
     // admitted. A running turn blocks release migration, so this read stays true for the turn.
@@ -692,8 +720,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
 
+    const effectiveLessonView =
+      turnSession.sessionKind === 'lesson'
+        ? (body.lessonView ?? turn.lessonView ?? turnSession.lessonView ?? 'step')
+        : 'step';
     const isLessonStepView =
-      turnSession.sessionKind === 'lesson' && (turnSession.lessonView ?? 'step') === 'step';
+      turnSession.sessionKind === 'lesson' && effectiveLessonView === 'step';
     const inheritedShowAnotherWay =
       'showAnotherWay' in turn &&
       Boolean((turn as { showAnotherWay?: unknown }).showAnotherWay);
@@ -827,8 +859,9 @@ export async function POST(request: Request) {
       throw err;
     }
 
-    // If stopped/aborted in-process during budget reservation, release immediately without calling LithosAI
-    if (turnAbort.signal.aborted || request.signal.aborted) {
+    // If explicitly stopped in-process during budget reservation, release immediately without calling LithosAI.
+    // Client browser disconnects (reloads/navigation) do NOT abort the turn — it finishes in the background (#146).
+    if (turnAbort.signal.aborted) {
       unregisterActiveTurnAbort(turn.id);
       if (activeReservationId) {
         await settleSpendReservation({
@@ -851,12 +884,10 @@ export async function POST(request: Request) {
         userMessageText: null,
         assistantMessageText: null,
       }).catch(() => {});
-      return request.signal.aborted
-        ? new Response(null, { status: 204 })
-        : NextResponse.json(
-            { error: 'This Tutor turn was stopped before execution.', code: 'TURN_FENCED' },
-            { status: 409 }
-          );
+      return NextResponse.json(
+        { error: 'This Tutor turn was stopped before execution.', code: 'TURN_FENCED' },
+        { status: 409 }
+      );
     }
 
     // Commit 1-to-1 submission <-> logical_turn_id link ONLY AFTER admission + budget succeeded!
@@ -1043,7 +1074,7 @@ export async function POST(request: Request) {
         };
       }
       if (
-        !request.signal.aborted &&
+        !turnAbort.signal.aborted &&
         turnCtx.lastHttpStatus !== null &&
         turnCtx.lastHttpStatus >= 400
       ) {
@@ -1056,7 +1087,7 @@ export async function POST(request: Request) {
       return {
         providerStatus: 'stopped',
         httpStatus: turnCtx.lastHttpStatus ?? 200,
-        errorClass: request.signal.aborted ? 'client_cancelled' : null,
+        errorClass: null,
         abortedBeforeSend: !turnCtx.currentAttemptDispatched,
       };
     };
@@ -1092,6 +1123,12 @@ export async function POST(request: Request) {
       clearTimeout(timer);
     };
 
+    let resolveTurnSettled!: () => void;
+    const turnSettledPromise = new Promise<void>((resolve) => {
+      resolveTurnSettled = resolve;
+    });
+    attachActiveTurnSettledPromise(turn.id, turnSettledPromise);
+
     const settleAndLogOnce = async (finalState: {
       providerStatus: string;
       httpStatus: number | null;
@@ -1102,90 +1139,112 @@ export async function POST(request: Request) {
       if (settledAndLogged) return;
       settledAndLogged = true;
 
-      const usage = getVerifiedTutorAttemptUsage(turnCtx);
-      const inputTokens = usage?.inputTokens ?? null;
-      const completionTokens = usage?.completionTokens ?? null;
-      const cachedTokens = usage?.cachedTokens ?? null;
-      const costMicrousd = usage ? computeLithosAttemptCostMicrousd(usage) : null;
-
-      if (activeReservationId) {
-        if (usage && costMicrousd !== null) {
-          await settleReservationBounded(activeReservationId, {
-            status: 'settled',
-            actualCompletionTokens: usage.completionTokens,
-            actualCostMicrousd: costMicrousd,
-          });
-        } else if (
+      try {
+        const hasVisibleWord = firstVisibleWordPerfMs !== null || turnCtx.hasVisibleWord;
+        const verifiedUsage = getVerifiedTutorAttemptUsage(turnCtx);
+        const isCompletedTurn =
+          observedTurnStatus?.status === 'completed' ||
+          observedTurnStatus?.status === 'incomplete_length' ||
+          observedTurnStatus?.status === 'incomplete_empty';
+        const isPreDispatchOrHttpError =
           finalState.abortedBeforeSend ||
           !turnCtx.currentAttemptDispatched ||
           (!turnCtx.usage.receivedSuccessfulResponse &&
             turnCtx.lastHttpStatus !== null &&
-            turnCtx.lastHttpStatus >= 400)
-        ) {
-          await settleReservationBounded(activeReservationId, { status: 'released' });
-        } else {
-          // Provider/stream terminated with UNKNOWN usage -> retain full reservation ceiling!
-          await settleReservationBounded(activeReservationId, { status: 'ceiling_retained' });
+            turnCtx.lastHttpStatus >= 400);
+        const isInterrupted =
+          !isCompletedTurn &&
+          !isPreDispatchOrHttpError &&
+          (!turnCtx.providerFailure || turnCtx.usage.receivedSuccessfulResponse) &&
+          (finalState.providerStatus === 'stopped' ||
+            finalState.providerStatus === 'timeout' ||
+            turnCtx.deadlineExceeded ||
+            turnAbort.signal.aborted ||
+            turnCtx.usage.receivedSuccessfulResponse);
+
+        const usage = isPreDispatchOrHttpError
+          ? null
+          : verifiedUsage ?? (isInterrupted ? getInterruptedTutorAttemptUsage(turnCtx) : null);
+        const inputTokens = usage?.inputTokens ?? null;
+        const completionTokens = usage?.completionTokens ?? null;
+        const cachedTokens = usage?.cachedTokens ?? null;
+        const costMicrousd = usage ? computeLithosAttemptCostMicrousd(usage) : null;
+
+        if (activeReservationId) {
+          if (isPreDispatchOrHttpError) {
+            await settleReservationBounded(activeReservationId, { status: 'released' });
+          } else if (usage && costMicrousd !== null) {
+            await settleReservationBounded(activeReservationId, {
+              status: 'settled',
+              actualCompletionTokens: usage.completionTokens,
+              actualCostMicrousd: costMicrousd,
+              countsForGuestLimit: hasVisibleWord,
+            });
+          } else {
+            // Provider/stream terminated with UNKNOWN usage -> retain full reservation ceiling!
+            await settleReservationBounded(activeReservationId, {
+              status: 'ceiling_retained',
+              countsForGuestLimit: hasVisibleWord,
+            });
+          }
         }
-      }
 
-      const latencyMs = Math.max(0, Math.round(performance.now() - requestStartMs));
-      const ttftMs =
-        firstVisibleWordPerfMs !== null
-          ? Math.min(latencyMs, Math.max(0, Math.round(firstVisibleWordPerfMs - requestStartMs)))
-          : observedTurnStatus?.ttftMs !== undefined && observedTurnStatus.ttftMs !== null
-            ? Math.min(latencyMs, Math.max(0, Math.round(observedTurnStatus.ttftMs)))
-            : null;
+        const latencyMs = Math.max(0, Math.round(performance.now() - requestStartMs));
+        const ttftMs =
+          firstVisibleWordPerfMs !== null
+            ? Math.min(latencyMs, Math.max(0, Math.round(firstVisibleWordPerfMs - requestStartMs)))
+            : observedTurnStatus?.ttftMs !== undefined && observedTurnStatus.ttftMs !== null
+              ? Math.min(latencyMs, Math.max(0, Math.round(observedTurnStatus.ttftMs)))
+              : null;
 
-      const recordAndEvaluateAlerts = async () => {
-        await safeRecordTelemetry({
-          requestId,
-          traceId: turnCtx.lastTraceresponse || traceId,
-          learnerId: learner.learnerId,
-          mode,
-          provider: 'lithosai',
-          providerStatus: finalState.providerStatus,
-          httpStatus: finalState.httpStatus ?? turnCtx.lastHttpStatus,
-          ttftMs,
-          latencyMs,
-          inputTokens,
-          completionTokens,
-          cachedTokens,
-          costMicrousd,
-          redactedErrorClass: finalState.errorClass ?? turnCtx.lastErrorClass,
-          retryCount: turnCtx.retriesAttempted,
-          lockOutcome: finalState.lockOutcome ?? 'admitted',
-        });
+        const recordAndEvaluateAlerts = async () => {
+          await safeRecordTelemetry({
+            requestId,
+            traceId: turnCtx.lastTraceresponse || traceId,
+            learnerId: learner.learnerId,
+            mode,
+            provider: 'lithosai',
+            providerStatus: finalState.providerStatus,
+            httpStatus: finalState.httpStatus ?? turnCtx.lastHttpStatus,
+            ttftMs,
+            latencyMs,
+            inputTokens,
+            completionTokens,
+            cachedTokens,
+            costMicrousd,
+            redactedErrorClass: finalState.errorClass ?? turnCtx.lastErrorClass,
+            retryCount: turnCtx.retriesAttempted,
+            lockOutcome: finalState.lockOutcome ?? 'admitted',
+          });
 
-        await Promise.all([
-          evaluateTutorFailureRateAlert({ pool }).catch(() => {}),
-          finalState.providerStatus === 'error' ||
-          finalState.providerStatus === 'unavailable' ||
-          finalState.providerStatus === 'timeout'
-            ? evaluateDependencyOutageAlert({ provider: 'lithosai', pool }).catch(() => {})
-            : Promise.resolve(),
-        ]);
-      };
+          await Promise.all([
+            evaluateTutorFailureRateAlert({ pool }).catch(() => {}),
+            finalState.providerStatus === 'error' ||
+            finalState.providerStatus === 'unavailable' ||
+            finalState.providerStatus === 'timeout'
+              ? evaluateDependencyOutageAlert({ provider: 'lithosai', pool }).catch(() => {})
+              : Promise.resolve(),
+          ]);
+        };
 
-      // On Vercel production/preview, offload non-blocking telemetry & alert queries off the
-      // SSE stream-close critical path via `waitUntil`; locally & in Vitest await deterministically.
-      if (process.env.VERCEL) {
-        waitUntil(recordAndEvaluateAlerts());
-      } else {
-        await recordAndEvaluateAlerts();
+        // On Vercel production/preview, offload non-blocking telemetry & alert queries off the
+        // SSE stream-close critical path via `waitUntil`; locally & in Vitest await deterministically.
+        if (process.env.VERCEL) {
+          waitUntil(recordAndEvaluateAlerts());
+        } else {
+          await recordAndEvaluateAlerts();
+        }
+      } finally {
+        resolveTurnSettled();
       }
     };
 
     let reader: ReadableStreamDefaultReader<UIMessageChunk> | null = null;
-    let onRequestAbortMidFlight: (() => void) | null = null;
-    const detachAbortListener = () => {
-      if (onRequestAbortMidFlight) {
-        request.signal.removeEventListener('abort', onRequestAbortMidFlight);
-        onRequestAbortMidFlight = null;
-      }
-    };
+    const peekAbortWaiter: { detach: (() => void) | null } = { detach: null };
 
     try {
+      // Do NOT bind abortSignal to request.signal: reloads/navigations detach the HTTP stream
+      // while the server finishes & persists the reply in the background (#146).
       const rawStream = await runWithTutorTurnContext(turnCtx, () =>
         runProductionTutorTurn({
           sessionId: prodSession.id,
@@ -1193,7 +1252,6 @@ export async function POST(request: Request) {
           turn,
           turnKind,
           requestBody: effectiveRequestBody,
-          abortSignal: request.signal,
           turnAbort,
           requestStartMs,
           existingSession: turnSession,
@@ -1203,12 +1261,33 @@ export async function POST(request: Request) {
 
       // Peek pre-output control chunks so an upstream LithosAI outage before first public
       // output returns a clean HTTP 503 degradation JSON instead of a 200 broken stream.
+      // If the browser disconnects during thinking/peeking, detach and drain in the background.
       reader = rawStream.getReader();
       const bufferedChunks: UIMessageChunk[] = [];
       let streamDone = false;
+      let clientDetachedDuringPeek = false;
+      let pendingPeekRead: Promise<ReadableStreamReadResult<UIMessageChunk>> | null = null;
+
+      const requestAbortPromise: Promise<'client_aborted'> = request.signal.aborted
+        ? Promise.resolve('client_aborted')
+        : new Promise<'client_aborted'>((resolve) => {
+            const onAbort = () => resolve('client_aborted');
+            request.signal.addEventListener('abort', onAbort, { once: true });
+            peekAbortWaiter.detach = () => request.signal.removeEventListener('abort', onAbort);
+          });
 
       while (true) {
-        const { done, value } = await reader.read();
+        pendingPeekRead = reader.read();
+        const raced = await Promise.race([
+          pendingPeekRead.then((res) => ({ kind: 'read' as const, res })),
+          requestAbortPromise.then(() => ({ kind: 'client_aborted' as const })),
+        ]);
+        if (raced.kind === 'client_aborted') {
+          clientDetachedDuringPeek = true;
+          break;
+        }
+        pendingPeekRead = null;
+        const { done, value } = raced.res;
         if (done) {
           streamDone = true;
           break;
@@ -1226,6 +1305,8 @@ export async function POST(request: Request) {
           (turnCtx.providerFailure || turnCtx.deadlineExceeded) &&
           !turnCtx.hasPublicOutput
         ) {
+          peekAbortWaiter.detach?.();
+          peekAbortWaiter.detach = null;
           const isTimeout = turnCtx.deadlineExceeded;
           const failureClass = isTimeout
             ? 'upstream_timeout'
@@ -1272,6 +1353,55 @@ export async function POST(request: Request) {
         }
       }
 
+      peekAbortWaiter.detach?.();
+      peekAbortWaiter.detach = null;
+
+      // Client disconnected during pre-output thinking/peeking: keep draining in the background
+      // so the reply finishes & saves cleanly unless explicitly stopped (#146).
+      if (clientDetachedDuringPeek) {
+        const activeReader = reader;
+        const firstPending = pendingPeekRead;
+        const detachedDrainPromise = (async () => {
+          try {
+            let nextResult = firstPending ? await firstPending : await activeReader.read();
+            while (!nextResult.done) {
+              const value = nextResult.value;
+              observeVisibleWord(value);
+              const statusChunk = extractTurnStatusChunk(value);
+              if (statusChunk) observedTurnStatus = statusChunk;
+              if (isErrorChunk(value)) observedErrorChunk = true;
+              if (
+                (value as { type?: string }).type === 'text-delta' ||
+                (value as { type?: string }).type === 'data-a2ui'
+              ) {
+                turnCtx.hasPublicOutput = true;
+              }
+              nextResult = await activeReader.read();
+            }
+            await settleAndLogOnce(classifyFinalStreamTelemetry());
+          } catch (err) {
+            await settleAndLogOnce({
+              providerStatus: turnCtx.deadlineExceeded ? 'timeout' : 'error',
+              httpStatus: turnCtx.deadlineExceeded ? 504 : (turnCtx.lastHttpStatus ?? 503),
+              errorClass: turnCtx.deadlineExceeded
+                ? 'upstream_timeout'
+                : normalizeRedactedErrorClass(err),
+            });
+          }
+        })();
+        if (process.env.VERCEL) {
+          waitUntil(detachedDrainPromise);
+        } else {
+          void detachedDrainPromise;
+        }
+        // Allow already-ended or fast-finishing streams to settle before returning 204.
+        await Promise.race([
+          detachedDrainPromise.catch(() => {}),
+          new Promise<void>((resolve) => setTimeout(resolve, 500)),
+        ]);
+        return new Response(null, { status: 204 });
+      }
+
       if (streamDone && (turnCtx.providerFailure || turnCtx.deadlineExceeded) && !turnCtx.hasPublicOutput) {
         const isTimeout = turnCtx.deadlineExceeded;
         const failureClass = isTimeout
@@ -1310,113 +1440,84 @@ export async function POST(request: Request) {
         );
       }
 
-      // If client aborted before response construction, finalize + settle synchronously and return 204
-      // so abandoned/unread streams NEVER strand `'reserved'` rows or cause 409 lockouts!
-      if (request.signal.aborted) {
-        if (!turnAbort.signal.aborted) {
-          turnAbort.abort();
-        }
-        unregisterActiveTurnAbort(turn.id);
-        await finalizeTutorTurnFenced({
-          turnId: turn.id,
-          sessionId: prodSession.id,
-          learnerId: learner.learnerId,
-          logicalTurnId: turn.logicalTurnId,
-          expectedGeneration: turn.generation,
-          status: 'stopped',
-          finishReason: 'stopped',
-          inputTokens: null,
-          completionTokens: null,
-          cachedTokens: null,
-          userMessageText: null,
-          assistantMessageText: null,
-        }).catch(() => {});
-        if (!streamDone) {
-          await reader.cancel('Client aborted request').catch(() => {});
-        }
-        await settleAndLogOnce({
-          providerStatus: 'stopped',
-          httpStatus: turnCtx.lastHttpStatus,
-          errorClass: 'client_cancelled',
-          abortedBeforeSend: !turnCtx.currentAttemptDispatched,
-        });
-        return new Response(null, { status: 204 });
-      }
-
       // If the upstream stream already finished during the peek loop, settle synchronously
       // BEFORE returning the ReadableStream so backpressure/unread streams cannot drop settlement!
+      let wrappedStream: ReadableStream<UIMessageChunk>;
       if (streamDone) {
         await settleAndLogOnce(classifyFinalStreamTelemetry());
-      } else {
-        // Guard mid-flight disconnects when response body is abandoned before pull()/cancel() runs
-        onRequestAbortMidFlight = () => {
-          const cleanupPromise = (async () => {
-            await reader?.cancel('Client disconnected').catch(() => {});
-            if (!turnAbort.signal.aborted) {
-              turnAbort.abort();
+        let bufferIdx = 0;
+        wrappedStream = new ReadableStream<UIMessageChunk>({
+          pull(controller) {
+            if (bufferIdx < bufferedChunks.length) {
+              controller.enqueue(bufferedChunks[bufferIdx++]);
             }
-            await settleAndLogOnce({
-              providerStatus: 'stopped',
-              httpStatus: turnCtx.lastHttpStatus,
-              errorClass: 'client_cancelled',
-              abortedBeforeSend: !turnCtx.currentAttemptDispatched,
-            });
-          })();
-          if (process.env.VERCEL) {
-            waitUntil(cleanupPromise);
+            if (bufferIdx >= bufferedChunks.length) {
+              controller.close();
+            }
+          },
+        });
+      } else {
+        // Detached background pump: forwards chunks while client is connected and keeps draining
+        // to completion & DB commit if the browser reloads, navigates away, or closes the tab (#146).
+        const activeReader = reader;
+        const pendingForClient: UIMessageChunk[] = [...bufferedChunks];
+        const clientSink: {
+          controller: ReadableStreamDefaultController<UIMessageChunk> | null;
+        } = { controller: null };
+        let clientDisconnected = request.signal.aborted;
+        let pumpDone = false;
+        let pumpError: unknown = null;
+
+        const onClientDisconnect = () => {
+          clientDisconnected = true;
+          clientSink.controller = null;
+          pendingForClient.length = 0;
+        };
+        if (!clientDisconnected) {
+          request.signal.addEventListener('abort', onClientDisconnect, { once: true });
+        }
+
+        const deliverChunkToClient = (chunk: UIMessageChunk) => {
+          if (clientDisconnected) return;
+          if (clientSink.controller) {
+            try {
+              clientSink.controller.enqueue(chunk);
+            } catch {
+              clientDisconnected = true;
+              clientSink.controller = null;
+            }
           } else {
-            void cleanupPromise;
+            pendingForClient.push(chunk);
           }
         };
-        request.signal.addEventListener('abort', onRequestAbortMidFlight, { once: true });
-      }
 
-      // Wrap stream to replay peeked chunks, track usage, and settle reservation before close!
-      let bufferIdx = 0;
-      const activeReader = reader;
-      const wrappedStream = new ReadableStream<UIMessageChunk>({
-        async pull(controller) {
-          if (bufferIdx < bufferedChunks.length) {
-            const chunk = bufferedChunks[bufferIdx++];
-            controller.enqueue(chunk);
-            if (streamDone && bufferIdx >= bufferedChunks.length) {
-              detachAbortListener();
-              await settleAndLogOnce(classifyFinalStreamTelemetry());
-              controller.close();
-            }
-            return;
-          }
-
-          if (streamDone) {
-            detachAbortListener();
-            await settleAndLogOnce(classifyFinalStreamTelemetry());
-            controller.close();
-            return;
-          }
-
+        const pumpPromise = (async () => {
           try {
-            const { done, value } = await activeReader.read();
-            if (done) {
-              streamDone = true;
-              detachAbortListener();
-              await settleAndLogOnce(classifyFinalStreamTelemetry());
-              controller.close();
-              return;
+            while (true) {
+              const { done, value } = await activeReader.read();
+              if (done) {
+                streamDone = true;
+                break;
+              }
+              observeVisibleWord(value);
+              const statusChunk = extractTurnStatusChunk(value);
+              if (statusChunk) {
+                observedTurnStatus = statusChunk;
+              }
+              if (isErrorChunk(value)) {
+                observedErrorChunk = true;
+              }
+              if (
+                (value as { type?: string }).type === 'text-delta' ||
+                (value as { type?: string }).type === 'data-a2ui'
+              ) {
+                turnCtx.hasPublicOutput = true;
+              }
+              deliverChunkToClient(value);
             }
-            observeVisibleWord(value);
-            const statusChunk = extractTurnStatusChunk(value);
-            if (statusChunk) {
-              observedTurnStatus = statusChunk;
-            }
-            if (isErrorChunk(value)) {
-              observedErrorChunk = true;
-            }
-            if ((value as { type?: string }).type === 'text-delta' || (value as { type?: string }).type === 'data-a2ui') {
-              turnCtx.hasPublicOutput = true;
-            }
-            controller.enqueue(value);
+            await settleAndLogOnce(classifyFinalStreamTelemetry());
           } catch (err) {
-            detachAbortListener();
+            pumpError = err;
             await settleAndLogOnce({
               providerStatus: turnCtx.deadlineExceeded ? 'timeout' : 'error',
               httpStatus: turnCtx.deadlineExceeded ? 504 : (turnCtx.lastHttpStatus ?? 503),
@@ -1424,20 +1525,63 @@ export async function POST(request: Request) {
                 ? 'upstream_timeout'
                 : normalizeRedactedErrorClass(err),
             });
-            controller.error(err);
+          } finally {
+            pumpDone = true;
+            request.signal.removeEventListener('abort', onClientDisconnect);
+            const activeCtrl = clientSink.controller;
+            if (!clientDisconnected && activeCtrl) {
+              try {
+                if (pumpError) {
+                  activeCtrl.error(pumpError);
+                } else {
+                  activeCtrl.close();
+                }
+              } catch {
+                // Already closed
+              } finally {
+                clientSink.controller = null;
+              }
+            }
           }
-        },
-        async cancel(reason) {
-          detachAbortListener();
-          await activeReader.cancel(reason).catch(() => {});
-          await settleAndLogOnce({
-            providerStatus: turnCtx.deadlineExceeded ? 'timeout' : 'stopped',
-            httpStatus: turnCtx.deadlineExceeded ? 504 : turnCtx.lastHttpStatus,
-            errorClass: turnCtx.deadlineExceeded ? 'upstream_timeout' : 'client_cancelled',
-            abortedBeforeSend: !turnCtx.currentAttemptDispatched,
-          });
-        },
-      });
+        })();
+
+        if (process.env.VERCEL) {
+          waitUntil(pumpPromise);
+        } else {
+          void pumpPromise;
+        }
+
+        wrappedStream = new ReadableStream<UIMessageChunk>({
+          start(controller) {
+            if (clientDisconnected) {
+              try {
+                controller.close();
+              } catch {
+                // ignore
+              }
+              return;
+            }
+            while (pendingForClient.length > 0) {
+              controller.enqueue(pendingForClient.shift()!);
+            }
+            if (pumpDone) {
+              if (pumpError) {
+                controller.error(pumpError);
+              } else {
+                controller.close();
+              }
+              return;
+            }
+            clientSink.controller = controller;
+          },
+          cancel() {
+            clientDisconnected = true;
+            clientSink.controller = null;
+            pendingForClient.length = 0;
+            request.signal.removeEventListener('abort', onClientDisconnect);
+          },
+        });
+      }
 
       // Measure real non-model server preparation up to the first outbound provider
       // dispatch so pre-output stream peeking (for clean 503 outage responses) does
@@ -1460,6 +1604,9 @@ export async function POST(request: Request) {
           'X-Introspect-Turn-Id': turn.id,
           'X-Introspect-Logical-Turn-Id': turn.logicalTurnId,
           'X-Introspect-Turn-Generation': String(turn.generation),
+          ...(turnCtx.anchorSeq !== null
+            ? { 'X-Introspect-Anchor-Seq': String(turnCtx.anchorSeq) }
+            : {}),
           'X-Introspect-Model': LITHOSAI_MODEL_ID,
           'X-Introspect-Reasoning-Effort': resolvedEffortHeader,
           'X-Introspect-Tool-Choice': LITHOSAI_TOOL_CHOICE,
@@ -1468,7 +1615,8 @@ export async function POST(request: Request) {
         },
       });
     } catch (err) {
-      detachAbortListener();
+      peekAbortWaiter.detach?.();
+      peekAbortWaiter.detach = null;
       if (!turnAbort.signal.aborted) {
         turnAbort.abort();
       }

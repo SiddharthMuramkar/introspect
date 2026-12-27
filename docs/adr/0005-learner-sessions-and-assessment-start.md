@@ -8,7 +8,7 @@ A learner can change devices, lose a connection or sign in again after a **Cours
 
 ## Why save checkpoints
 
-A stream can end between a widget action and the **Tutor** reply. Replaying both can advance a simulation twice. Save the action result and its widget revision together, then associate at most one logical **Tutor** turn with that submission. A retry can finish the missing reply from committed history. This keeps Stop useful and avoids storing a live stream for every session.
+A stream can end between a widget action and the **Tutor** reply. Replaying both can advance a simulation twice. Save the action result and its widget revision together, then associate at most one logical **Tutor** turn with that submission. A retry can finish the missing reply from committed history. Under [#146](https://github.com/SiddharthMuramkar/introspect/issues/146), a stopped reply keeps its text, and a running one is saved as it grows so reloading, leaving the page, or changing Steps never discards what the learner was reading. When a running reply is stopped by starting an active assessment, its saved text stays hidden from the browser until the assessment ends.
 
 ## What a release changes
 

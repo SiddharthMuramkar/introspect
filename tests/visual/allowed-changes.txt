@@ -7,3 +7,6 @@
 #   "## Screenshots this ticket may change" BEFORE the pull request's first commit.
 # - Permission lasts for one pull request only. Older lines may stay in this file,
 #   but they allow nothing on later pull requests.
+tutor-stopped #146
+tutor-stopped-early #146
+tutor-interrupted #146

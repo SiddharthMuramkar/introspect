@@ -460,31 +460,39 @@ export async function createGuestLearnerWithIpLimit(params: {
  */
 export async function getGuestTutorUsage(
   guestLearnerId: string,
-  options?: { pool?: Pool; limit?: number }
+  options?: { pool?: Pool; limit?: number; now?: Date; inFlightLeaseMs?: number }
 ): Promise<{ used: number; limit: number }> {
   const pool = options?.pool ?? (await getDbPool());
   const limit = options?.limit ?? GUEST_MAX_TUTOR_MESSAGES;
+  const now = options?.now ?? getServerClock().now();
+  const leaseCutoff = new Date(now.getTime() - (options?.inFlightLeaseMs ?? 150_000));
   const res = await pool.query<{ cnt: number }>(
     `WITH learner_resv AS (
        SELECT
          CASE
-           WHEN turn_id IS NOT NULL THEN 'turn:' || turn_id
-           WHEN attempt_number = 1
-             AND logical_turn_id IS NOT NULL
+           WHEN s.turn_id IS NOT NULL THEN 'turn:' || s.turn_id
+           WHEN s.attempt_number = 1
+             AND s.logical_turn_id IS NOT NULL
              AND ROW_NUMBER() OVER (
-                   PARTITION BY logical_turn_id, attempt_number
-                   ORDER BY created_at ASC, id ASC
+                   PARTITION BY s.logical_turn_id, s.attempt_number
+                   ORDER BY s.created_at ASC, s.id ASC
                  ) > 1
-             THEN 'dup:' || id
-           ELSE 'lt:' || COALESCE(logical_turn_id, id)
-         END AS turn_key
-       FROM spend_reservations
-      WHERE learner_id = $1
-        AND status IN ('reserved', 'settled', 'ceiling_retained')
+             THEN 'dup:' || s.id
+           ELSE 'lt:' || COALESCE(s.logical_turn_id, s.id)
+         END AS turn_key,
+         CASE
+           WHEN s.status = 'reserved' AND s.created_at <= $2
+             THEN COALESCE(t.has_visible_output, FALSE)
+           ELSE COALESCE(s.counts_for_guest_limit, TRUE)
+         END AS eff_counts_for_guest
+       FROM spend_reservations s
+       LEFT JOIN turns t ON t.id = s.turn_id
+      WHERE s.learner_id = $1
+        AND s.status IN ('reserved', 'settled', 'ceiling_retained')
      )
-     SELECT COUNT(DISTINCT turn_key)::int AS cnt
+     SELECT COUNT(DISTINCT turn_key) FILTER (WHERE eff_counts_for_guest = TRUE)::int AS cnt
        FROM learner_resv`,
-    [guestLearnerId]
+    [guestLearnerId, leaseCutoff]
   );
   return {
     used: Number(res.rows[0]?.cnt ?? 0),
