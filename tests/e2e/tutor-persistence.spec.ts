@@ -183,7 +183,7 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
       namespace: NAMESPACE,
       actor: 'e2e-t146',
       databaseUrl: TEST_DB_URL,
-      skipApprovals: true,
+      requireApprovals: false,
     });
     await activateRelease({
       releaseId: RELEASE_ID,
