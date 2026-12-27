@@ -278,6 +278,14 @@ export function TopicTestResultsView({
             <span className="text-ok">
               Submitted · {formatTimestamp(results.submittedAt ?? results.gradedAt)}
             </span>
+            {results.isPractice && (
+              <span
+                data-testid="results-practice-badge"
+                className="tag"
+              >
+                Practice
+              </span>
+            )}
             <span
               data-testid="results-deterministic-badge"
               className="tag"
@@ -294,8 +302,9 @@ export function TopicTestResultsView({
           </h1>
 
           <p className="mt-3 max-w-[62ch] text-lead text-ink-muted">
-            Your score, how your progress changed, and why each option is right or wrong. Lessons
-            and the Tutor are available again.
+            {results.isPractice
+              ? 'Your score, and why each option is right or wrong. Lessons and the Tutor are available again.'
+              : 'Your score, how your progress changed, and why each option is right or wrong. Lessons and the Tutor are available again.'}
           </p>
 
           <dl
@@ -439,7 +448,8 @@ export function TopicTestResultsView({
         </section>
 
         {/* Mastery Delta Banner */}
-        {results.masteryDelta.appliesToMastery &&
+        {!results.isPractice &&
+          results.masteryDelta.appliesToMastery &&
           (results.masteryDelta.topic || results.masteryDelta.examDomain) && (
             <section
               aria-labelledby="mastery-delta-heading"

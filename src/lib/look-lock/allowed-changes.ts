@@ -450,24 +450,112 @@ export async function fetchGitHubIssueRevisionHistory(params: {
   };
 }
 
+const GIT_MISSING_PATH_RE =
+  /^fatal: path '.*' (?:does not exist in|exists on disk, but not in|exists, but not) /m;
+
+function extractGitStderr(err: unknown): string {
+  if (err && typeof err === 'object' && 'stderr' in err) {
+    const stderr = (err as { stderr?: string | Buffer | null }).stderr;
+    if (typeof stderr === 'string' && stderr.trim()) return stderr.trim();
+    if (Buffer.isBuffer(stderr) && stderr.toString('utf8').trim()) {
+      return stderr.toString('utf8').trim();
+    }
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
+function isGitMissingPathError(err: unknown): boolean {
+  const status =
+    err && typeof err === 'object' && 'status' in err
+      ? (err as { status?: unknown }).status
+      : undefined;
+  if (status !== 128) return false;
+  return GIT_MISSING_PATH_RE.test(extractGitStderr(err));
+}
+
+function execGit(
+  repoRoot: string,
+  args: string[],
+  options: { encoding: 'utf8'; maxBuffer?: number }
+): string;
+function execGit(
+  repoRoot: string,
+  args: string[],
+  options?: { encoding?: undefined; maxBuffer?: number }
+): Buffer;
+function execGit(
+  repoRoot: string,
+  args: string[],
+  options?: { encoding?: 'utf8'; maxBuffer?: number }
+): string | Buffer {
+  const resolvedRoot = path.resolve(repoRoot);
+  let realRoot = resolvedRoot;
+  try {
+    realRoot = fs.realpathSync(resolvedRoot);
+  } catch {
+    // Let git surface any missing-directory error cleanly
+  }
+
+  const safeDirArgs =
+    realRoot !== resolvedRoot
+      ? ['-c', `safe.directory=${resolvedRoot}`, '-c', `safe.directory=${realRoot}`]
+      : ['-c', `safe.directory=${resolvedRoot}`];
+
+  const env = { ...process.env, LC_ALL: 'C' };
+  const maxBufferOption = options?.maxBuffer ? { maxBuffer: options.maxBuffer } : {};
+
+  if (options?.encoding === 'utf8') {
+    return execFileSync('git', [...safeDirArgs, ...args], {
+      cwd: resolvedRoot,
+      encoding: 'utf8',
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      ...maxBufferOption,
+    });
+  }
+
+  return execFileSync('git', [...safeDirArgs, ...args], {
+    cwd: resolvedRoot,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    ...maxBufferOption,
+  });
+}
+
 /**
- * Reads sha256 hashes of all baseline PNGs at a git ref (e.g. `origin/main`).
+ * Verifies that `gitRef` resolves to a readable commit in `repoRoot`.
+ * Throws loudly (with git's stderr) on dubious ownership, shallow fetches missing
+ * the commit, invalid refs, or non-git directories so CI never silently skips checks.
+ */
+export function assertGitRefReadable(repoRoot: string, gitRef: string): void {
+  if (!gitRef || !gitRef.trim()) {
+    throw new Error(`Cannot read git ref in "${repoRoot}": gitRef is empty.`);
+  }
+  try {
+    execGit(repoRoot, ['cat-file', '-e', `${gitRef}^{commit}`], { encoding: 'utf8' });
+  } catch (err) {
+    throw new Error(
+      `Git ref "${gitRef}" is not readable as a commit in "${repoRoot}": ${extractGitStderr(err)}`
+    );
+  }
+}
+
+/**
+ * Reads git blob hashes of all baseline PNGs at a git ref (e.g. `origin/main`).
  */
 export function readGitRefBaselineHashes(
   repoRoot: string,
   gitRef: string
 ): Map<string, string> {
+  assertGitRefReadable(repoRoot, gitRef);
+
   const map = new Map<string, string>();
-  let lsTreeOut: string;
-  try {
-    lsTreeOut = execFileSync(
-      'git',
-      ['ls-tree', '-r', '--full-tree', gitRef, '--', LOOK_LOCK_BASELINES_REL_DIR],
-      { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
-    );
-  } catch {
-    return map;
-  }
+  // On a valid commit, `git ls-tree` exits 0 with empty stdout when the path does not exist.
+  const lsTreeOut = execGit(
+    repoRoot,
+    ['ls-tree', '-r', '--full-tree', gitRef, '--', LOOK_LOCK_BASELINES_REL_DIR],
+    { encoding: 'utf8' }
+  );
 
   const prefix = `${LOOK_LOCK_BASELINES_REL_DIR}/`;
   for (const line of lsTreeOut.split(/\r?\n/)) {
@@ -523,14 +611,17 @@ export function readGitRefFileUtf8(
   gitRef: string,
   relPath: string
 ): string | null {
+  assertGitRefReadable(repoRoot, gitRef);
+
   try {
-    return execFileSync('git', ['show', `${gitRef}:${relPath}`], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-  } catch {
-    return null;
+    return execGit(repoRoot, ['show', `${gitRef}:${relPath}`], { encoding: 'utf8' });
+  } catch (err) {
+    if (isGitMissingPathError(err)) {
+      return null;
+    }
+    throw new Error(
+      `Failed to read "${relPath}" at git ref "${gitRef}" in "${repoRoot}": ${extractGitStderr(err)}`
+    );
   }
 }
 
@@ -539,14 +630,19 @@ export function readGitRefFileBuffer(
   gitRef: string,
   relPath: string
 ): Buffer | null {
+  assertGitRefReadable(repoRoot, gitRef);
+
   try {
-    return execFileSync('git', ['show', `${gitRef}:${relPath}`], {
-      cwd: repoRoot,
-      stdio: ['ignore', 'pipe', 'pipe'],
+    return execGit(repoRoot, ['show', `${gitRef}:${relPath}`], {
       maxBuffer: 50 * 1024 * 1024,
     });
-  } catch {
-    return null;
+  } catch (err) {
+    if (isGitMissingPathError(err)) {
+      return null;
+    }
+    throw new Error(
+      `Failed to read "${relPath}" at git ref "${gitRef}" in "${repoRoot}": ${extractGitStderr(err)}`
+    );
   }
 }
 
@@ -560,25 +656,24 @@ export function resolvePrFirstCommitIso(
   baseRef: string,
   headRef: string = 'HEAD'
 ): string | null {
-  try {
-    const out = execFileSync(
-      'git',
-      ['log', '--reverse', '--format=%aI|%cI', `${baseRef}..${headRef}`],
-      { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
-    ).trim();
-    if (!out) return null;
-    const firstLine = out.split(/\r?\n/)[0]?.trim();
-    if (!firstLine) return null;
-    const [authorIso, commitIso] = firstLine.split('|');
-    const authorMs = Date.parse(authorIso ?? '');
-    const commitMs = Date.parse(commitIso ?? '');
-    if (Number.isFinite(authorMs) && Number.isFinite(commitMs)) {
-      return new Date(Math.min(authorMs, commitMs)).toISOString();
-    }
-    if (Number.isFinite(commitMs)) return new Date(commitMs).toISOString();
-    if (Number.isFinite(authorMs)) return new Date(authorMs).toISOString();
-    return null;
-  } catch {
-    return null;
+  assertGitRefReadable(repoRoot, baseRef);
+  assertGitRefReadable(repoRoot, headRef);
+
+  const out = execGit(
+    repoRoot,
+    ['log', '--reverse', '--format=%aI|%cI', `${baseRef}..${headRef}`],
+    { encoding: 'utf8' }
+  ).trim();
+  if (!out) return null;
+  const firstLine = out.split(/\r?\n/)[0]?.trim();
+  if (!firstLine) return null;
+  const [authorIso, commitIso] = firstLine.split('|');
+  const authorMs = Date.parse(authorIso ?? '');
+  const commitMs = Date.parse(commitIso ?? '');
+  if (Number.isFinite(authorMs) && Number.isFinite(commitMs)) {
+    return new Date(Math.min(authorMs, commitMs)).toISOString();
   }
+  if (Number.isFinite(commitMs)) return new Date(commitMs).toISOString();
+  if (Number.isFinite(authorMs)) return new Date(authorMs).toISOString();
+  return null;
 }
