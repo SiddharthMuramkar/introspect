@@ -813,7 +813,10 @@ describe('Issue #84 — Mock exam start / briefing page (MockExamBriefingView)',
     expect(text).not.toContain(RAW_DESCRIPTIONS[2]);
     expect(text).not.toContain('Financial Disputes');
     expect(html).toContain('data-testid="mock-readiness-warning"');
-    expect(html).toContain('data-testid="mock-start-anyway-button"');
+    expect(html).toContain('data-testid="start-mock-button"');
+    expect(html).not.toContain('mock-start-anyway-button');
+    expect(text).toContain('Start Mock exam 2');
+    expect(text).toContain('Readiness note: 1 thing to review first');
     expect(html).toContain('href="/topics/topic-1-1"');
     expect(html).not.toContain('mock-briefing-history');
   });

@@ -145,6 +145,9 @@ items:
         - ref_type: doc_slug
           ref_value: agent-sdk/agent-loop
           scope_constraint: standard
+    teaching_steps:
+      - lesson_id: topic-1-1-lesson-1
+        beat_id: beat_2_stop_checks
   - item_id: item_ll_tt_05_v1
     content_version: 1
     slot_id: slot_ll_tt_05
@@ -181,3 +184,6 @@ items:
         - ref_type: doc_slug
           ref_value: agent-sdk/agent-loop
           scope_constraint: standard
+    teaching_steps:
+      - lesson_id: topic-1-1-lesson-1
+        beat_id: beat_2_stop_checks

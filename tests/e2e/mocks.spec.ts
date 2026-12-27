@@ -159,9 +159,12 @@ test.describe('Ticket #35 — Timed Mock Exams, 120m Timer/Expiry, Separate Scor
     await expect(page.getByTestId('mock-exam-runner')).toHaveCount(0);
     await expect(page.getByTestId('attempt-active-gate')).toHaveCount(0);
     await assertCleanNoOverflowAndSinglePrimary(page, { expectTopNav: true });
+    await expect(page.getByTestId('start-mock-button')).toHaveText('Start Mock exam 2');
+    await expect(page.getByTestId('mock-start-anyway-button')).toHaveCount(0);
     await expect(page.getByTestId('mock-readiness-warning')).toBeVisible();
+    await expect(page.getByTestId('mock-readiness-summary')).toContainText('Readiness note:');
+    await page.getByTestId('mock-readiness-summary').click();
     await expect(page.getByTestId('readiness-gap-link-d1')).toHaveAttribute('href', '/topics/topic-1-1');
-    await expect(page.getByTestId('mock-start-anyway-button')).toHaveText('Start anyway');
     await expect(page.getByTestId('mock-briefing-history')).toHaveCount(0);
     await expect(page.getByTestId('mock-briefing-view')).not.toContainText('Financial Disputes');
 

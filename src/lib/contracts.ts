@@ -221,6 +221,10 @@ export interface LessonProgressDTO {
   completedBeats: number[];
   completedAt: string | null;
   updatedAt: string;
+  lastQuizCorrectCount?: number | null;
+  lastQuizTotalCount?: number | null;
+  lastQuizMissedBeats?: number[];
+  quizRetakeInProgress?: boolean;
 }
 
 export interface TurnSummaryDTO {

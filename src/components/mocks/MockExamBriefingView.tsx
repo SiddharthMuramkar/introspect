@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ChevronDown } from 'lucide-react';
 import { markAttemptFreshStart } from '@/lib/assessments/offline-buffer';
 import {
   ABANDON_NO_REPLY_MESSAGE,
@@ -892,88 +893,83 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           </section>
         )}
 
-        {/* Readiness Note on first attempts of Mock Exams 2–4 when gaps exist */}
+        {/* Start CTA (Mock Exam 1, Mock 2–4 with or without readiness note, or Practice retakes) */}
+        {!isActiveAttemptGate && !isTutorTurnGate && !isReadyManualStart && (
+          <div className="action-row mt-8">
+            <button
+              type="button"
+              disabled={startBusy || checkingStartOutcome || !initialBriefing.isPublished}
+              onClick={() => void handleStart('start')}
+              data-testid="start-mock-button"
+              className="btn-primary btn-lg"
+            >
+              {startBusy
+                ? 'Starting mock exam…'
+                : isPracticeRetake
+                  ? 'Start Practice retake'
+                  : `Start ${plainTitle}`}
+            </button>
+            <Link href="/mocks" className="btn-quiet">
+              Back to mock exams
+            </Link>
+          </div>
+        )}
+
+        {/* Readiness Note on first attempts of Mock Exams 2–4 when gaps exist (closed accordion below buttons) */}
         {!isActiveAttemptGate &&
           !isTutorTurnGate &&
           !isReadyManualStart &&
           showReadinessNote && (
-            <section
-              aria-labelledby="mock-readiness-heading"
-              data-testid="mock-readiness-warning"
-              className="panel mt-8 border-warn/50 bg-warn/[0.04] p-6"
-            >
-              <h2 id="mock-readiness-heading" className="text-title text-warn">
-                Readiness note before starting {plainTitle}
-              </h2>
-              <p className="mt-2 text-ui text-ink-muted">
-                You still have exam areas below 80% or open review suggestions. Save fresh mock
-                exams for when you are ready, or start anyway if you prefer to test now.
-              </p>
-
-              <ul
-                data-testid="mock-readiness-gaps-list"
-                className="mt-4 divide-y divide-line border-y border-line"
+            <div className="mt-7">
+              <details
+                data-testid="mock-readiness-warning"
+                className="group panel overflow-hidden transition-colors hover:border-ink-faint/35"
               >
-                {briefing.readinessGaps.map((gap) => (
-                  <li
-                    key={gap.id}
-                    data-testid={`readiness-gap-${gap.id}`}
-                    className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-ui font-medium text-ink break-words">{gap.label}</p>
-                      <p className="text-note text-ink-muted">{gap.detail}</p>
-                    </div>
-                    <Link
-                      href={gap.href}
-                      data-testid={`readiness-gap-link-${gap.id}`}
-                      className="btn-quiet shrink-0"
-                    >
-                      Study topic
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="action-row mt-6">
-                <button
-                  type="button"
-                  disabled={startBusy || checkingStartOutcome || !initialBriefing.isPublished}
-                  onClick={() => void handleStart('start')}
-                  data-testid="mock-start-anyway-button"
-                  className="btn-primary btn-lg"
+                <summary
+                  data-testid="mock-readiness-summary"
+                  className="flex min-h-12 items-center justify-between gap-4 rounded-xl px-4 py-3 sm:px-5 text-ui sm:text-body font-medium text-ink select-none list-none transition-colors hover:bg-raised/60 group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent [&::-webkit-details-marker]:hidden"
                 >
-                  {startBusy ? 'Starting mock exam…' : 'Start anyway'}
-                </button>
-                <Link href="/mocks" className="btn-quiet">
-                  Back to mock exams
-                </Link>
-              </div>
-            </section>
-          )}
+                  <span>
+                    Readiness note: {briefing.readinessGaps.length}{' '}
+                    {briefing.readinessGaps.length === 1 ? 'thing' : 'things'} to review first
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                  />
+                </summary>
+                <div className="border-t border-line/70 px-4 pt-3.5 pb-5 sm:px-5">
+                  <p className="text-ui text-ink-muted">
+                    You still have exam areas below 80% or open review suggestions. Save fresh mock
+                    exams for when you are ready, or start anyway if you prefer to test now.
+                  </p>
 
-        {/* Default Ready CTA (Mock Exam 1, Mock 2–4 with zero gaps, or Practice retakes) */}
-        {!isActiveAttemptGate &&
-          !isTutorTurnGate &&
-          !isReadyManualStart &&
-          !showReadinessNote && (
-            <div className="action-row mt-8">
-              <button
-                type="button"
-                disabled={startBusy || checkingStartOutcome || !initialBriefing.isPublished}
-                onClick={() => void handleStart('start')}
-                data-testid="start-mock-button"
-                className="btn-primary btn-lg"
-              >
-                {startBusy
-                  ? 'Starting mock exam…'
-                  : isPracticeRetake
-                    ? `Start Practice retake`
-                    : `Start ${plainTitle}`}
-              </button>
-              <Link href="/mocks" className="btn-quiet">
-                Back to mock exams
-              </Link>
+                  <ul
+                    data-testid="mock-readiness-gaps-list"
+                    className="mt-4 divide-y divide-line border-y border-line"
+                  >
+                    {briefing.readinessGaps.map((gap) => (
+                      <li
+                        key={gap.id}
+                        data-testid={`readiness-gap-${gap.id}`}
+                        className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-ui font-medium text-ink break-words">{gap.label}</p>
+                          <p className="text-note text-ink-muted">{gap.detail}</p>
+                        </div>
+                        <Link
+                          href={gap.href}
+                          data-testid={`readiness-gap-link-${gap.id}`}
+                          className="btn-quiet shrink-0"
+                        >
+                          Study topic
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </details>
             </div>
           )}
       </section>

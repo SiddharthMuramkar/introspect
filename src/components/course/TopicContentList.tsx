@@ -8,6 +8,7 @@ export interface TopicContentLessonItem {
   lessonId: string;
   title: string;
   status: LessonCompletionStatus | 'upcoming';
+  needsReview?: boolean;
   href?: string;
   isLab?: boolean;
 }
@@ -169,6 +170,14 @@ export function TopicContentList({
                             </>
                           )}
                           {isInProgress && <span className="font-medium text-warn">In progress</span>}
+                          {isCompleted && lesson.needsReview && (
+                            <span
+                              data-testid={`lesson-review-flag-${lesson.lessonId}`}
+                              className="font-medium text-warn"
+                            >
+                              Review
+                            </span>
+                          )}
                           {isCompleted && (
                             <span className="inline-flex items-center text-ok">
                               <CheckCircle2 aria-hidden="true" className="size-4" />

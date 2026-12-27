@@ -7,6 +7,7 @@ import { GUEST_LESSON_ID } from '@/lib/auth/guest';
 import { PRODUCT_NAME } from '@/lib/brand';
 import {
   ANTHROPIC_CERTIFICATION_LINKS,
+  ANTHROPIC_LOGISTICS_CHECKED_ON,
   CANONICAL_EXAM_DOMAINS,
   CANONICAL_EXAM_TOPICS,
   CCAR_F_EXAM_FORMAT,
@@ -481,6 +482,10 @@ export function CourseOverviewView({
                     </a>
                   </span>
                 ))}
+                {' · '}
+                <span data-testid="overview-logistics-checked-on" className="text-ink-faint">
+                  Checked on {ANTHROPIC_LOGISTICS_CHECKED_ON}
+                </span>
               </div>
             </div>
           </details>

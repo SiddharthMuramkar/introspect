@@ -4,7 +4,7 @@ widget_kind: concept_check
 title: Tool Design Quiz 2
 check_id: chk_ll_d2_q2
 check_kind: single_choice
-covers_beat_id: beat_2_tool_errors
+covers_beat_id: beat_1_tool_boundary
 task_statement_ids:
   - "2.1"
 source_refs:

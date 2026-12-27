@@ -258,7 +258,7 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
 
     // Now run the exact live countdown-to-zero offline flow on Mock Exam 2!
     await page.goto('/mocks/mock-exam-2');
-    await page.getByTestId('mock-start-anyway-button').click();
+    await page.getByTestId('start-mock-button').click();
     await expect(page).toHaveURL(/\/attempts\/att_/, { timeout: 20_000 });
     const attempt2Id = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
 

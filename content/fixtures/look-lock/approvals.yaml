@@ -8,7 +8,7 @@ approvals:
     adjudications: []
   - target_type: lesson
     target_id: topic-2-1-lesson-1
-    content_sha256: ac25be2e6e1a7ce5f340c7115fe11cfe05153967231052dd00a346fb77f33e0b
+    content_sha256: 338ad4694e9fa776c463d8c9c99141032c40d74ace5db8006b3ee0736c0adc4a
     approved_by: look-lock-fixture@introspect.test
     approved_at: 2026-06-15T12:00:00Z
     adjudications: []
@@ -50,13 +50,13 @@ approvals:
     adjudications: []
   - target_type: item
     target_id: item_ll_tt_04_v1
-    content_sha256: 5d31bf32ec4690002c901dd31b242a5f7f4db01a21591f03a11e4491b0b81131
+    content_sha256: cf837fb810a12d31d289a375c10a5dce1eac50a0b26b834fbec01cf5d7faa542
     approved_by: look-lock-fixture@introspect.test
     approved_at: 2026-06-15T12:00:00Z
     adjudications: []
   - target_type: item
     target_id: item_ll_tt_05_v1
-    content_sha256: 252b523c5415ccaefbb23a1e0193b74092e5aa9e61aa00fac3f92173bbdd28d6
+    content_sha256: 50cb1fe8b07746c6de43d2e2262aa71c1b28c34ac4473a94c8c93efc78c66053
     approved_by: look-lock-fixture@introspect.test
     approved_at: 2026-06-15T12:00:00Z
     adjudications: []

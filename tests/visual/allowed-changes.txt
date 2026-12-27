@@ -44,3 +44,16 @@ mock-results-blank #150
 mock-start-no-reply #150
 mock-ended-elsewhere #150
 test-ended-elsewhere #150
+lesson-end #152
+lesson-end-missed #152
+course-part-way #152
+topic #152
+test-results-fail #152
+mock-results #152
+mock-results-blank #152
+about-exam-open #152
+lesson-quiz-done #152
+course-test-failed #152
+topic-test-failed #152
+mock-start-readiness #152
+mock-start-readiness-open #152

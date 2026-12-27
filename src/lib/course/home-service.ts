@@ -1,4 +1,9 @@
-import type { ActiveAssessmentAttemptSummary } from '@/lib/assessments/types';
+import { loadTeachingStepResolver } from '@/lib/assessments/grading';
+import { selectMostMissedTeachingStep } from '@/lib/assessments/teaching-steps';
+import type {
+  ActiveAssessmentAttemptSummary,
+  ResultsTeachingStepDTO,
+} from '@/lib/assessments/types';
 import {
   assertNoSecretFields,
   getActiveReleasePair,
@@ -99,6 +104,7 @@ export interface CourseHomePrimaryActionDTO {
   formId?: string | null;
   taskStatementId?: string | null;
   mockFormId?: string | null;
+  listNextStep?: { kind: 'lesson' | 'topic_test'; id: string } | null;
   secondaryActions: CourseHomeSecondaryActionDTO[];
 }
 
@@ -109,6 +115,7 @@ export interface CourseHomeTopicLessonSummaryDTO {
   displayOrder: number;
   isLab: boolean;
   status: LessonCompletionStatus;
+  needsReview?: boolean;
   href: string;
   unlocked: true;
 }
@@ -125,6 +132,7 @@ export interface CourseHomeTopicTestSummaryDTO {
   unlocked: true;
   completed?: boolean;
   latestAccuracyPct?: number | null;
+  mostMissedStep?: ResultsTeachingStepDTO | null;
 }
 
 export interface CourseHomeTopicSummaryDTO {
@@ -224,6 +232,7 @@ export interface TopicDetailLessonDTO {
   displayOrder: number;
   isLab: boolean;
   status: LessonCompletionStatus;
+  needsReview?: boolean;
   currentBeatIndex: number;
   totalBeats: number | null;
   completedAt: string | null;
@@ -248,6 +257,7 @@ export interface TopicDetailTopicTestDTO {
   unlocked: true;
   completed?: boolean;
   latestAccuracyPct?: number | null;
+  mostMissedStep?: ResultsTeachingStepDTO | null;
 }
 
 export interface TopicDetailPastAttemptDTO {
@@ -282,6 +292,7 @@ export interface TopicDetailPrimaryActionDTO {
   lessonId?: string | null;
   formId?: string | null;
   attemptId?: string | null;
+  secondaryAction?: { label: string; href: string } | null;
 }
 
 export interface TopicDetailDTO {
@@ -342,6 +353,44 @@ interface RawLearnerLessonProgressRow {
   total_beats: number;
   completed_at: Date | string | null;
   updated_at: Date | string;
+  last_quiz_correct_count?: number | string | null;
+  last_quiz_total_count?: number | string | null;
+  last_quiz_missed_beats_json?: string | null;
+}
+
+function resolveLessonQuizReviewMeta(
+  lessonId: string,
+  row: RawLearnerLessonProgressRow | undefined
+): { needsReview: boolean; href: string } {
+  const baseHref = `/lessons/${encodeURIComponent(lessonId)}`;
+  if (!row || row.status !== 'completed') {
+    return { needsReview: false, href: baseHref };
+  }
+  const rawCorrect = row.last_quiz_correct_count;
+  const correctCount =
+    rawCorrect !== null && rawCorrect !== undefined && Number.isFinite(Number(rawCorrect))
+      ? Number(rawCorrect)
+      : null;
+  if (correctCount === null || correctCount > 1) {
+    return { needsReview: false, href: baseHref };
+  }
+  let missedBeats: number[] = [];
+  if (typeof row.last_quiz_missed_beats_json === 'string' && row.last_quiz_missed_beats_json) {
+    try {
+      const parsed = JSON.parse(row.last_quiz_missed_beats_json) as unknown;
+      if (Array.isArray(parsed)) {
+        missedBeats = parsed
+          .map(Number)
+          .filter((n) => Number.isInteger(n) && n >= 0)
+          .sort((a, b) => a - b);
+      }
+    } catch {
+      missedBeats = [];
+    }
+  }
+  const href =
+    missedBeats.length > 0 ? `${baseHref}?step=${missedBeats[0] + 1}` : baseHref;
+  return { needsReview: true, href };
 }
 
 function toIsoString(value: Date | string | null | undefined): string | null {
@@ -711,7 +760,49 @@ export function resolveCourseHomePrimaryAction(
     };
   }
 
-  // Priority 2 (#33): Needs Review Topics — lowest accuracy first, then Exam Domain order,
+  // Shared Topic Test completion helper across Priority 2 list-next-step, Priority 4 (due Topic Test),
+  // and Priority 6 (Mock Exam gate)
+  const isTopicTestTaken = (test: {
+    formId: string;
+    stableFormId: string;
+    completed?: boolean;
+  }) =>
+    Boolean(test.completed) ||
+    completedTopicTestFormIds.has(test.formId) ||
+    completedTopicTestFormIds.has(test.stableFormId);
+
+  const findNextCurriculumListStep = (): { kind: 'lesson' | 'topic_test'; id: string } | null => {
+    for (const domain of examDomains) {
+      for (const topic of domain.topics) {
+        if (topic.topicTests.length === 0) continue;
+        const sortedTests = [...topic.topicTests].sort(compareTopicTestsForDisplay);
+        const sequence = buildTopicContentSequence(topic.lessons, sortedTests);
+        let precedingLessonCount = 0;
+        let allPrecedingLessonsCompleted = true;
+        for (const entry of sequence) {
+          if (entry.kind === 'lesson') {
+            precedingLessonCount += 1;
+            if (entry.lesson.status !== 'completed') {
+              allPrecedingLessonsCompleted = false;
+            }
+          } else if (
+            !isTopicTestTaken(entry.test) &&
+            precedingLessonCount > 0 &&
+            allPrecedingLessonsCompleted
+          ) {
+            return { kind: 'topic_test', id: entry.test.formId };
+          }
+        }
+      }
+    }
+    const nextIncomplete = orderedLessons.find((entry) => entry.lesson.status !== 'completed');
+    if (nextIncomplete) {
+      return { kind: 'lesson', id: nextIncomplete.lesson.lessonId };
+    }
+    return null;
+  };
+
+  // Priority 2 (#33, #152): Needs Review Topics — lowest accuracy first, then Exam Domain order,
   // then Topic display order within the Domain.
   const needsReviewTopics = examDomains
     .flatMap((domain) =>
@@ -748,10 +839,33 @@ export function resolveCourseHomePrimaryAction(
       forbiddenIds: [top.topicId],
     });
     const accuracyPct = top.mastery?.accuracyPct;
-    const description =
-      typeof accuracyPct === 'number' && Number.isFinite(accuracyPct)
-        ? `You got ${formatAccuracyPct(accuracyPct)} on the topic test`
-        : 'Review this topic before moving on';
+    const hasFiniteAccuracy = typeof accuracyPct === 'number' && Number.isFinite(accuracyPct);
+    const description = hasFiniteAccuracy
+      ? `You got ${formatAccuracyPct(accuracyPct)} on the topic test`
+      : 'Review this topic before moving on';
+
+    let reviewStep: ResultsTeachingStepDTO | null = null;
+    if (hasFiniteAccuracy && top.topicTests.length > 0) {
+      const scoredTests = top.topicTests
+        .filter(
+          (tt) =>
+            isTopicTestTaken(tt) &&
+            typeof tt.latestAccuracyPct === 'number' &&
+            Number.isFinite(tt.latestAccuracyPct)
+        )
+        .sort((a, b) => {
+          const accA = a.latestAccuracyPct!;
+          const accB = b.latestAccuracyPct!;
+          if (accA !== accB) return accA - accB;
+          return compareTopicTestsForDisplay(a, b);
+        });
+      const decidingTest = scoredTests[0];
+      if (decidingTest && decidingTest.latestAccuracyPct! < 80) {
+        reviewStep = decidingTest.mostMissedStep ?? null;
+      }
+    }
+
+    const listNextStep = hasFiniteAccuracy ? findNextCurriculumListStep() : null;
 
     return {
       kind: 'review_topic',
@@ -759,11 +873,12 @@ export function resolveCourseHomePrimaryAction(
       label: 'Worth another look',
       headline: topicTitle,
       description,
-      ctaLabel: 'Review topic',
-      ctaHref: top.href,
+      ctaLabel: reviewStep ? `Review Step: ${reviewStep.stepTitle}` : 'Review topic',
+      ctaHref: reviewStep ? reviewStep.href : top.href,
       lessonId: null,
       topicId: top.topicId,
       attemptId: null,
+      ...(listNextStep ? { listNextStep } : {}),
       secondaryActions: [],
     };
   }
@@ -803,16 +918,6 @@ export function resolveCourseHomePrimaryAction(
       secondaryActions: [],
     };
   }
-
-  // Shared Topic Test completion helper across Priority 4 (due Topic Test) and Priority 6 (Mock Exam gate)
-  const isTopicTestTaken = (test: {
-    formId: string;
-    stableFormId: string;
-    completed?: boolean;
-  }) =>
-    Boolean(test.completed) ||
-    completedTopicTestFormIds.has(test.formId) ||
-    completedTopicTestFormIds.has(test.stableFormId);
 
   const completedCount = orderedLessons.filter(
     (entry) => entry.lesson.status === 'completed'
@@ -1178,13 +1283,120 @@ function toMasterySummary(
   };
 }
 
+function buildLessonOrderByIdFromOutline(
+  outline: CourseOutlineDTO | null
+): Map<string, number> {
+  const map = new Map<string, number>();
+  let seq = 0;
+  for (const domain of outline?.examDomains ?? []) {
+    for (const topic of domain.topics) {
+      for (const lesson of topic.lessons) {
+        map.set(lesson.lessonId, seq);
+        seq += 1;
+      }
+    }
+  }
+  return map;
+}
+
+async function loadMostMissedStepByAttemptId(
+  db: DbQueryable,
+  attempts: ReadonlyArray<{ attemptId: string; pinnedContentReleaseId: string }>,
+  activeContentReleaseId: string | null | undefined,
+  lessonOrderById?: ReadonlyMap<string, number>
+): Promise<Map<string, ResultsTeachingStepDTO | null>> {
+  const result = new Map<string, ResultsTeachingStepDTO | null>();
+  if (attempts.length === 0) return result;
+
+  const uniqueAttempts = new Map<string, string>();
+  for (const att of attempts) {
+    if (att.attemptId && att.pinnedContentReleaseId) {
+      uniqueAttempts.set(att.attemptId, att.pinnedContentReleaseId);
+    }
+  }
+  const attemptIds = [...uniqueAttempts.keys()];
+  if (attemptIds.length === 0) return result;
+
+  const res = await db.query<{
+    attempt_id: string;
+    pinned_content_release_id: string;
+    item_position: number;
+    raw_teaching_steps_json: unknown;
+  }>(
+    `SELECT
+       aoi.attempt_id,
+       a.pinned_content_release_id,
+       aoi.item_position,
+       COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json
+     FROM attempt_outcome_items aoi
+     JOIN attempts a ON a.id = aoi.attempt_id
+     JOIN items i
+       ON i.content_release_id = a.pinned_content_release_id
+      AND i.item_id = aoi.item_id
+    WHERE aoi.attempt_id = ANY($1::text[])
+      AND NOT aoi.is_correct
+    ORDER BY aoi.attempt_id ASC, aoi.item_position ASC`,
+    [attemptIds]
+  );
+
+  const rowsByAttempt = new Map<
+    string,
+    {
+      pinnedReleaseId: string;
+      rows: Array<{ itemPosition: number; rawRefs: unknown }>;
+    }
+  >();
+  const rawRefsByRelease = new Map<string, unknown[]>();
+  for (const row of res.rows) {
+    let bucket = rowsByAttempt.get(row.attempt_id);
+    if (!bucket) {
+      bucket = { pinnedReleaseId: row.pinned_content_release_id, rows: [] };
+      rowsByAttempt.set(row.attempt_id, bucket);
+    }
+    bucket.rows.push({
+      itemPosition: Number(row.item_position),
+      rawRefs: row.raw_teaching_steps_json,
+    });
+    const relRefs = rawRefsByRelease.get(row.pinned_content_release_id) ?? [];
+    relRefs.push(row.raw_teaching_steps_json);
+    rawRefsByRelease.set(row.pinned_content_release_id, relRefs);
+  }
+
+  const resolverByRelease = new Map<string, (raw: unknown) => ResultsTeachingStepDTO[]>();
+  for (const [pinnedReleaseId, rawRefs] of rawRefsByRelease.entries()) {
+    const resolver = await loadTeachingStepResolver(db, {
+      pinnedReleaseId,
+      targetReleaseId: activeContentReleaseId ?? pinnedReleaseId,
+      rawRefs,
+    });
+    resolverByRelease.set(pinnedReleaseId, resolver);
+  }
+
+  for (const [attemptId, bucket] of rowsByAttempt.entries()) {
+    const resolve = resolverByRelease.get(bucket.pinnedReleaseId);
+    if (!resolve) {
+      result.set(attemptId, null);
+      continue;
+    }
+    const wrongItems = bucket.rows.map((r) => ({
+      isCorrect: false,
+      itemPosition: r.itemPosition,
+      teachingSteps: resolve(r.rawRefs),
+    }));
+    result.set(attemptId, selectMostMissedTeachingStep(wrongItems, lessonOrderById));
+  }
+
+  return result;
+}
+
 function buildMergedExamDomains(
   outline: CourseOutlineDTO | null,
   progressByLessonId: ReadonlyMap<string, RawLearnerLessonProgressRow>,
   masterySnapshot: LearnerMasterySnapshot | null,
   openReviewFlags: readonly OpenReviewFlagDTO[],
   completedTopicTestFormIds: ReadonlySet<string>,
-  latestTopicTestAccuracyByFormId: ReadonlyMap<string, number | null>
+  latestTopicTestAccuracyByFormId: ReadonlyMap<string, number | null>,
+  mostMissedStepByFormId: ReadonlyMap<string, ResultsTeachingStepDTO | null>
 ): CourseHomeExamDomainDTO[] {
   const liveDomainsById = new Map(
     (outline?.examDomains ?? []).map((domain) => [domain.domainId, domain])
@@ -1210,6 +1422,7 @@ function buildMergedExamDomains(
       const lessons: CourseHomeTopicLessonSummaryDTO[] = topic.lessons.map((lesson) => {
         const row = progressByLessonId.get(lesson.lessonId);
         const status: LessonCompletionStatus = row?.status ?? 'not_started';
+        const reviewMeta = resolveLessonQuizReviewMeta(lesson.lessonId, row);
         return {
           lessonId: lesson.lessonId,
           title: sanitizeHumanTitle(lesson.title, 'Lesson', {
@@ -1220,7 +1433,8 @@ function buildMergedExamDomains(
           displayOrder: lesson.displayOrder,
           isLab: lesson.isLab,
           status,
-          href: `/lessons/${encodeURIComponent(lesson.lessonId)}`,
+          ...(reviewMeta.needsReview ? { needsReview: true } : {}),
+          href: reviewMeta.href,
           unlocked: true,
         };
       });
@@ -1235,6 +1449,10 @@ function buildMergedExamDomains(
         const latestAccuracyPct =
           latestTopicTestAccuracyByFormId.get(tt.formId) ??
           latestTopicTestAccuracyByFormId.get(tt.stableFormId) ??
+          null;
+        const mostMissedStep =
+          mostMissedStepByFormId.get(tt.formId) ??
+          mostMissedStepByFormId.get(tt.stableFormId) ??
           null;
         return {
           formId: tt.formId,
@@ -1253,6 +1471,7 @@ function buildMergedExamDomains(
           unlocked: true,
           completed: isCompleted,
           latestAccuracyPct,
+          ...(mostMissedStep ? { mostMissedStep } : {}),
         };
       });
 
@@ -1463,7 +1682,10 @@ export async function getCourseHomeForLearner(
 
   const queryProgress = () =>
     db.query<RawLearnerLessonProgressRow>(
-      `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at
+      `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at,
+              (to_jsonb(lesson_progress) ->> 'last_quiz_correct_count')::int AS last_quiz_correct_count,
+              (to_jsonb(lesson_progress) ->> 'last_quiz_total_count')::int AS last_quiz_total_count,
+              COALESCE(to_jsonb(lesson_progress) ->> 'last_quiz_missed_beats_json', '[]') AS last_quiz_missed_beats_json
          FROM lesson_progress
         WHERE learner_id = $1
         ORDER BY updated_at DESC, lesson_id ASC`,
@@ -1477,11 +1699,15 @@ export async function getCourseHomeForLearner(
     options?.completedTopicTestFormIds !== undefined
       ? Promise.resolve(null)
       : db.query<{
+          attempt_id: string;
+          pinned_content_release_id: string;
           form_id: string;
           stable_form_id: string | null;
           accuracy_pct: string | null;
         }>(
           `SELECT DISTINCT ON (COALESCE(af.stable_form_id, a.form_id))
+                  a.id AS attempt_id,
+                  a.pinned_content_release_id,
                   a.form_id,
                   af.stable_form_id,
                   ao.accuracy_pct::text AS accuracy_pct
@@ -1535,10 +1761,17 @@ export async function getCourseHomeForLearner(
 
   let completedTopicTestFormIds: ReadonlySet<string>;
   const latestTopicTestAccuracyByFormId = new Map<string, number | null>();
+  const mostMissedStepByFormId = new Map<string, ResultsTeachingStepDTO | null>();
   if (options?.completedTopicTestFormIds) {
     completedTopicTestFormIds = options.completedTopicTestFormIds;
   } else {
     const idSet = new Set<string>();
+    const below80Attempts: Array<{
+      attemptId: string;
+      pinnedContentReleaseId: string;
+      formId: string;
+      stableFormId: string | null;
+    }> = [];
     for (const r of submittedFormsRes?.rows ?? []) {
       idSet.add(r.form_id);
       if (r.stable_form_id) {
@@ -1554,8 +1787,36 @@ export async function getCourseHomeForLearner(
       if (r.stable_form_id && !latestTopicTestAccuracyByFormId.has(r.stable_form_id)) {
         latestTopicTestAccuracyByFormId.set(r.stable_form_id, parsedPct);
       }
+      if (parsedPct !== null && parsedPct < 80 && r.attempt_id && r.pinned_content_release_id) {
+        below80Attempts.push({
+          attemptId: r.attempt_id,
+          pinnedContentReleaseId: r.pinned_content_release_id,
+          formId: r.form_id,
+          stableFormId: r.stable_form_id,
+        });
+      }
     }
     completedTopicTestFormIds = idSet;
+
+    if (below80Attempts.length > 0) {
+      const stepByAttemptId = await loadMostMissedStepByAttemptId(
+        db,
+        below80Attempts,
+        releaseId ?? outline?.contentReleaseId,
+        buildLessonOrderByIdFromOutline(outline)
+      );
+      for (const att of below80Attempts) {
+        const step = stepByAttemptId.get(att.attemptId) ?? null;
+        if (step) {
+          if (!mostMissedStepByFormId.has(att.formId)) {
+            mostMissedStepByFormId.set(att.formId, step);
+          }
+          if (att.stableFormId && !mostMissedStepByFormId.has(att.stableFormId)) {
+            mostMissedStepByFormId.set(att.stableFormId, step);
+          }
+        }
+      }
+    }
   }
 
   const progressByLessonId = new Map<string, RawLearnerLessonProgressRow>();
@@ -1569,7 +1830,8 @@ export async function getCourseHomeForLearner(
     masterySnapshot,
     openReviewFlags,
     completedTopicTestFormIds,
-    latestTopicTestAccuracyByFormId
+    latestTopicTestAccuracyByFormId,
+    mostMissedStepByFormId
   );
   const mockExams = buildMockExamSummaries(
     outline,
@@ -1692,6 +1954,7 @@ export interface ResolveTopicDetailPrimaryActionInput {
     | 'href'
     | 'completed'
     | 'latestAccuracyPct'
+    | 'mostMissedStep'
   >[];
   mastery: Pick<MasterySummaryDTO, 'band'>;
   activeAttempt?: ActiveAssessmentAttemptSummary | null;
@@ -1798,6 +2061,28 @@ export function resolveTopicDetailPrimaryAction(
       if (accA !== accB) return accA - accB;
       return compareTopicTestsForDisplay(a, b);
     })[0];
+    const retakeTestBelow80 =
+      typeof retakeTest.latestAccuracyPct === 'number' &&
+      Number.isFinite(retakeTest.latestAccuracyPct) &&
+      retakeTest.latestAccuracyPct < 80;
+    const missedStep = retakeTestBelow80 ? retakeTest.mostMissedStep ?? null : null;
+
+    if (missedStep) {
+      return {
+        kind: 'retake_topic_test',
+        ctaLabel: `Review Step: ${missedStep.stepTitle}`,
+        ctaHref: missedStep.href,
+        description: 'Review the step you missed most, then try the topic test again.',
+        lessonId: null,
+        formId: retakeTest.formId,
+        attemptId: null,
+        secondaryAction: {
+          label: 'Retake topic test',
+          href: retakeTest.href,
+        },
+      };
+    }
+
     return {
       kind: 'retake_topic_test',
       ctaLabel: 'Retake topic test',
@@ -1862,7 +2147,10 @@ export async function getTopicDetailForLearner(
   const queryTopicProgress = () =>
     lessonIds.length > 0
       ? db.query<RawLearnerLessonProgressRow>(
-          `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at
+          `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at,
+                  (to_jsonb(lesson_progress) ->> 'last_quiz_correct_count')::int AS last_quiz_correct_count,
+                  (to_jsonb(lesson_progress) ->> 'last_quiz_total_count')::int AS last_quiz_total_count,
+                  COALESCE(to_jsonb(lesson_progress) ->> 'last_quiz_missed_beats_json', '[]') AS last_quiz_missed_beats_json
              FROM lesson_progress
             WHERE learner_id = $1
               AND lesson_id = ANY($2::text[])`,
@@ -2018,11 +2306,15 @@ export async function getTopicDetailForLearner(
   // (checks BOTH form_id and stable_form_id; NEVER capped by the pastAttempts display LIMIT).
   const querySubmittedTopicTestForms = () =>
     db.query<{
+      attempt_id: string;
+      pinned_content_release_id: string;
       form_id: string;
       stable_form_id: string | null;
       accuracy_pct: string | null;
     }>(
       `SELECT DISTINCT ON (COALESCE(af.stable_form_id, a.form_id))
+              a.id AS attempt_id,
+              a.pinned_content_release_id,
               a.form_id,
               af.stable_form_id,
               ao.accuracy_pct::text AS accuracy_pct
@@ -2049,6 +2341,12 @@ export async function getTopicDetailForLearner(
 
   const completedTopicTestFormIds = new Set<string>();
   const latestTopicTestAccuracyByFormId = new Map<string, number | null>();
+  const below80TopicAttempts: Array<{
+    attemptId: string;
+    pinnedContentReleaseId: string;
+    formId: string;
+    stableFormId: string | null;
+  }> = [];
   for (const row of submittedTopicTestFormsRes.rows) {
     completedTopicTestFormIds.add(row.form_id);
     if (row.stable_form_id) {
@@ -2064,6 +2362,35 @@ export async function getTopicDetailForLearner(
     if (row.stable_form_id && !latestTopicTestAccuracyByFormId.has(row.stable_form_id)) {
       latestTopicTestAccuracyByFormId.set(row.stable_form_id, parsedPct);
     }
+    if (parsedPct !== null && parsedPct < 80 && row.attempt_id && row.pinned_content_release_id) {
+      below80TopicAttempts.push({
+        attemptId: row.attempt_id,
+        pinnedContentReleaseId: row.pinned_content_release_id,
+        formId: row.form_id,
+        stableFormId: row.stable_form_id,
+      });
+    }
+  }
+
+  const mostMissedStepByFormId = new Map<string, ResultsTeachingStepDTO | null>();
+  if (below80TopicAttempts.length > 0) {
+    const stepByAttemptId = await loadMostMissedStepByAttemptId(
+      db,
+      below80TopicAttempts,
+      outline.contentReleaseId,
+      buildLessonOrderByIdFromOutline(outline)
+    );
+    for (const att of below80TopicAttempts) {
+      const step = stepByAttemptId.get(att.attemptId) ?? null;
+      if (step) {
+        if (!mostMissedStepByFormId.has(att.formId)) {
+          mostMissedStepByFormId.set(att.formId, step);
+        }
+        if (att.stableFormId && !mostMissedStepByFormId.has(att.stableFormId)) {
+          mostMissedStepByFormId.set(att.stableFormId, step);
+        }
+      }
+    }
   }
 
   const progressByLessonId = new Map<string, RawLearnerLessonProgressRow>();
@@ -2074,6 +2401,7 @@ export async function getTopicDetailForLearner(
   const lessons: TopicDetailLessonDTO[] = matchedTopic.lessons.map((lesson) => {
     const prog = progressByLessonId.get(lesson.lessonId);
     const status: LessonCompletionStatus = prog?.status ?? 'not_started';
+    const reviewMeta = resolveLessonQuizReviewMeta(lesson.lessonId, prog);
     return {
       lessonId: lesson.lessonId,
       title: formatLearnerTitle(lesson.title, lesson.learnerTitle),
@@ -2081,11 +2409,12 @@ export async function getTopicDetailForLearner(
       displayOrder: lesson.displayOrder,
       isLab: lesson.isLab,
       status,
+      ...(reviewMeta.needsReview ? { needsReview: true } : {}),
       currentBeatIndex: prog ? Number(prog.current_beat_index) : 0,
       totalBeats: prog ? Number(prog.total_beats) : null,
       completedAt: toIsoString(prog?.completed_at),
       updatedAt: toIsoString(prog?.updated_at),
-      href: `/lessons/${encodeURIComponent(lesson.lessonId)}`,
+      href: reviewMeta.href,
       unlocked: true,
     };
   });
@@ -2104,6 +2433,10 @@ export async function getTopicDetailForLearner(
     const latestAccuracyPct =
       latestTopicTestAccuracyByFormId.get(row.form_id) ??
       latestTopicTestAccuracyByFormId.get(row.stable_form_id) ??
+      null;
+    const mostMissedStep =
+      mostMissedStepByFormId.get(row.form_id) ??
+      mostMissedStepByFormId.get(row.stable_form_id) ??
       null;
     return {
       formId: row.form_id,
@@ -2126,6 +2459,7 @@ export async function getTopicDetailForLearner(
       unlocked: true,
       completed,
       latestAccuracyPct,
+      ...(mostMissedStep ? { mostMissedStep } : {}),
     };
   });
 
