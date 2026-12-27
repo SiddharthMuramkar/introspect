@@ -94,7 +94,7 @@ async function resolveLookLockReleaseId(sampleDir: string): Promise<string> {
   return `${LOOK_LOCK_RELEASE_ID}-${loaded.manifestHash.slice(0, 10)}`;
 }
 
-export async function seedLookLockCourse(dbUrl: string = resolveVisualDbUrl()): Promise<void> {
+export async function seedLookLockCourse(dbUrl: string = resolveVisualDbUrl()): Promise<string> {
   const sampleDir = path.resolve(process.cwd(), LOOK_LOCK_SAMPLE_COURSE_REL_DIR);
   const releaseId = await resolveLookLockReleaseId(sampleDir);
   const pool = new Pool({ connectionString: dbUrl });
@@ -128,6 +128,7 @@ export async function seedLookLockCourse(dbUrl: string = resolveVisualDbUrl()): 
     releaseProfile: 'fixture_slice',
     actor: 'look-lock-visual-suite',
   });
+  return releaseId;
 }
 
 export async function configureVisualAdapters(

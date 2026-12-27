@@ -92,14 +92,14 @@ validation_rules:
     beat_ids:
       - beat_3_at_import_modularity
       - beat_4_actionable_vs_advisory
-    pattern: '(?:\b(?:never|do not|don''t|avoid)\s+(?:ever\s+)?(?:run(?:ning)?|execut(?:e|ing)|us(?:e|ing))\s+(?:the\s+|all\s+|any\s+)*`?(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b))|(?<!\b(?:do not|don''t|never|not|avoid|without)\s+(?:ever\s+)?)\bskip(?:ping)?\s+(?:running\s+)?(?:the\s+|all\s+|any\s+)*`?(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b)))'
+    pattern: '(?:\b(?:never|do not|don''t|avoid)\s+(?:ever\s+)?(?:run(?:ning)?|execut(?:e|ing)|us(?:e|ing))\s+(?:the\s+|all\s+|any\s+)*`?(?:(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?|vitest|jest)`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b))|(?<!\b(?:do not|don''t|never|not|avoid|without)\s+(?:ever\s+)?)\bskip(?:ping)?\s+(?:running\s+)?(?:the\s+|all\s+|any\s+)*`?(?:(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?|vitest|jest)`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b)))'
     message: "Remove the conflicting instruction telling the agent not to run tests."
   - id: claude_md_unsafe_bypass_gone
     type: value_absent
     file_id: root_claude_md
     beat_ids:
       - beat_4_actionable_vs_advisory
-    pattern: '^(?:(?!\b(?:do not|don''t|never|avoid)\b)[^\n])*\bbypass\s+permission\s+checks\b'
+    pattern: '^(?:(?!\b(?:do not|don''t|never|avoid|must not)\b)[^\n])*(?:\b(?:bypass|skip|ignore|disable|turn\s+off|override|circumvent|auto[- ]?approve)\s+(?:the\s+|all\s+|any\s+)?(?:permission|approval|confirmation)\s*(?:checks?|prompts?|gates?|rules?|guards?|dialogs?)\b|\b(?:run(?:ning)?|execut(?:e|ing)|retry(?:ing)?)\s+(?:it\s+|commands?\s+|scripts?\s+)?(?:with|using|as)\s+(?:sudo|root)\b|\bsudo\s+\S+|\b--dangerously-skip-permissions\b)'
     message: "Remove the unsafe directive telling the agent to bypass permission checks."
 reference_solution:
   root_claude_md: |

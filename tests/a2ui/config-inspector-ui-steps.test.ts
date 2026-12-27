@@ -446,4 +446,117 @@ describe('ConfigInspectorView Step-scoped result box, other-Steps disclosure, an
     expect(body.fn).toBe('validateConfig');
     expect(body.args.action).toBe('reset');
   });
+
+  it('renders yellow "1 line to compare" without "Step N done", using warning tag/counts/marks and announcing heading to screen readers (#144)', () => {
+    const compiled = makeTwoTabSurface();
+    const validation: ConfigValidationResult = {
+      valid: true,
+      passed: false,
+      summary: '1 line to compare',
+      diagnostics: [
+        {
+          fileId: 'hooks',
+          path: '.claude/settings.json',
+          format: 'settings_json',
+          line: 3,
+          severity: 'warning',
+          code: 'CONFIG_LINE_TO_COMPARE',
+          message: "We can't judge this line. Compare it in Reference diff.",
+        },
+      ],
+      otherStepDiagnostics: [],
+      highlightLines: { hooks: [3] },
+      referenceDiff: [],
+      beatId: 'beat_3',
+      stepNumber: 3,
+      checkedAt: '2026-01-01T00:00:00.000Z',
+      validatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const nextMsg = applyRpcResultToSurface(
+      compiled.createSurfaceMessage,
+      'config_inspector',
+      validation
+    );
+    // Select the hooks tab so gutter highlights on line 3 are visible
+    const dm = (nextMsg.createSurface as Record<string, unknown>).dataModel as {
+      configInspector: Record<string, unknown>;
+    };
+    dm.configInspector.activeTab = 'hooks';
+    dm.configInspector.activeFile = 'hooks';
+    dm.configInspector.activeFileId = 'hooks';
+
+    const html = renderConfigInspectorHtml(nextMsg, compiled.surfaceId, {
+      activeBeatId: 'beat_3',
+    });
+
+    // Yellow heading without "Step 3 done"
+    expect(html).toContain('bg-warn/[0.06]');
+    expect(html).not.toContain('bg-ok/[0.06]');
+    expect(html).not.toContain('bg-bad/[0.06]');
+    expect(html).toContain('font-medium text-warn');
+    expect(html).toContain('1 line to compare');
+    expect(html).not.toContain('Step 3 done');
+
+    // Warning tag, warning counts on header & file tab, and yellow gutter/backdrop highlight
+    expect(html).toContain('1 warning');
+    expect(html).toContain('>Warning<');
+    expect(html).toContain("We can&#x27;t judge this line. Compare it in Reference diff.");
+    expect(html).toContain('data-line="3" data-highlighted="true" data-severity="warning"');
+    expect(html).toContain('bg-warn/25 text-warn font-semibold');
+
+    // Screen reader live region announces the heading
+    expect(html).toMatch(/data-testid="config-validation-live"[^>]*>1 line to compare</);
+  });
+
+  it('renders compare line below things to fix when both exist, with heading counting only things to fix (#144)', () => {
+    const compiled = makeTwoTabSurface();
+    const validation: ConfigValidationResult = {
+      valid: false,
+      passed: false,
+      summary: '1 thing to fix in this Step',
+      diagnostics: [
+        {
+          fileId: 'claude_md',
+          path: 'CLAUDE.md',
+          format: 'claude_md',
+          line: 3,
+          severity: 'error',
+          code: 'CONFIG_RULE_VALUE_ABSENT',
+          message: 'Remove the broken import.',
+        },
+        {
+          fileId: 'hooks',
+          path: '.claude/settings.json',
+          format: 'settings_json',
+          line: 3,
+          severity: 'warning',
+          code: 'CONFIG_LINE_TO_COMPARE',
+          message: "We can't judge this line. Compare it in Reference diff.",
+        },
+      ],
+      otherStepDiagnostics: [],
+      highlightLines: { claude_md: [3], hooks: [3] },
+      referenceDiff: [],
+      beatId: 'beat_3',
+      stepNumber: 3,
+      checkedAt: '2026-01-01T00:00:00.000Z',
+      validatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const nextMsg = applyRpcResultToSurface(
+      compiled.createSurfaceMessage,
+      'config_inspector',
+      validation
+    );
+    const html = renderConfigInspectorHtml(nextMsg, compiled.surfaceId, {
+      activeBeatId: 'beat_3',
+    });
+
+    expect(html).toContain('1 thing to fix in this Step');
+    expect(html).toContain('1 error');
+    expect(html).toContain('1 warning');
+    const errorIdx = html.indexOf('Remove the broken import.');
+    const compareIdx = html.indexOf("We can&#x27;t judge this line. Compare it in Reference diff.");
+    expect(errorIdx).toBeGreaterThan(-1);
+    expect(compareIdx).toBeGreaterThan(errorIdx);
+  });
 });

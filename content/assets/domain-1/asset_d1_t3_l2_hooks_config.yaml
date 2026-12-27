@@ -139,6 +139,7 @@ validation_rules:
       - mcp__billing__issue_account_credit
       - Read
     require_command: true
+    disallow_echo_only: true
     message: "Nothing cleans up the ledger entry before Claude reads it."
 reference_solution:
   hooks_config: |

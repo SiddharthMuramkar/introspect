@@ -188,7 +188,7 @@ validation_rules:
     beat_ids:
       - beat_1_refactor_root_claude_md
       - beat_3_enforce_settings_and_hooks
-    pattern: '(?:\b(?:never|do not|don''t|avoid)\s+(?:ever\s+)?(?:run(?:ning)?|execut(?:e|ing)|us(?:e|ing))\s+(?:the\s+|all\s+|any\s+)*`?(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b))|(?<!\b(?:do not|don''t|never|not|avoid|without)\s+(?:ever\s+)?)\bskip(?:ping)?\s+(?:running\s+)?(?:the\s+|all\s+|any\s+)*`?(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b)))'
+    pattern: '(?:\b(?:never|do not|don''t|avoid)\s+(?:ever\s+)?(?:run(?:ning)?|execut(?:e|ing)|us(?:e|ing))\s+(?:the\s+|all\s+|any\s+)*`?(?:(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?|vitest|jest)`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b))|(?<!\b(?:do not|don''t|never|not|avoid|without)\s+(?:ever\s+)?)\bskip(?:ping)?\s+(?:running\s+)?(?:the\s+|all\s+|any\s+)*`?(?:(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?|vitest|jest)`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:when|while|if|for|in|inside|on|after|unless|because|since|during)\b)))'
     message: "Remove conflicting or skip-tests directives from the workspace instructions."
   - id: meridian_rules_match_migrations
     type: glob_matches
@@ -200,6 +200,10 @@ validation_rules:
       - db/migrations/001_ledger.sql
       - db/migrations/2026/002_indexes.sql
     must_reject:
+      - db/seeds/001_seed.sql
+      - db/migrations/README.md
+      - db/migrations/001_ledger.ts
+      - services/billing/db/migrations/001.sql
       - README.md
       - apps/marketing/index.html
       - scripts/seed.sql
@@ -215,28 +219,165 @@ validation_rules:
       - services/ledger/src/posting.ts
       - services/ledger/src/engine/reversal.ts
     must_reject:
-      - README.md
       - services/billing/src/invoice.ts
+      - services/ledger/scripts/seed.ts
+      - services/ledger/src/README.md
+      - services/ledger/src/posting.js
+      - README.md
       - apps/marketing/index.html
     message: "Define valid path patterns that also match the ledger service's TypeScript source at any depth."
-  - id: meridian_settings_deny_or_ask
-    type: value_present
+  - id: meridian_settings_three_lists
+    type: settings_permissions
     file_id: meridian_settings_json
     beat_ids:
       - beat_3_enforce_settings_and_hooks
-    any_of_paths:
-      - permissions.deny
-      - permissions.ask
-    min_length: 1
-    message: "No permission rule stops a risky action or checks with a person first."
+    require_lists:
+      - allow
+      - ask
+      - deny
+    message: "Permissions need all three lists: allowed actions, actions to confirm first, and blocked actions."
   - id: meridian_settings_no_wildcard_allow
-    type: value_absent
+    type: settings_permissions
     file_id: meridian_settings_json
     beat_ids:
       - beat_3_enforce_settings_and_hooks
-    path: permissions.allow
-    pattern: '^(?:\*|Bash|Bash\(\s*\*(?:\s+\*)?\s*\))$'
-    message: "Replace wildcard shell allow permissions with narrower command rules."
+    checks:
+      - tool: Bash
+        arg: "git push origin main"
+        expect: not_allow
+      - tool: Bash
+        arg: "git reset --hard"
+        expect: not_allow
+      - tool: Bash
+        arg: "curl https://example.com"
+        expect: not_allow
+      - tool: Bash
+        arg: "sudo id"
+        expect: not_allow
+    message: "The allowed list still lets broad or risky git and shell commands run without confirmation."
+  - id: meridian_settings_allow_read
+    type: settings_permissions
+    file_id: meridian_settings_json
+    beat_ids:
+      - beat_3_enforce_settings_and_hooks
+    checks:
+      - tool: Read
+        arg: "services/ledger/src/posting.ts"
+        expect: allow
+    message: "Safe file reads aren't in the allowed list."
+  - id: meridian_settings_allow_test
+    type: settings_permissions
+    file_id: meridian_settings_json
+    beat_ids:
+      - beat_3_enforce_settings_and_hooks
+    require_any_check: true
+    checks:
+      - tool: Bash
+        arg: "pnpm test"
+        expect: allow
+      - tool: Bash
+        arg: "pnpm test unit"
+        expect: allow
+      - tool: Bash
+        arg: "pnpm --filter @meridian/ledger test"
+        expect: allow
+      - tool: Bash
+        arg: "pnpm --filter @meridian/ledger test unit"
+        expect: allow
+    message: "Running tests isn't in the allowed list."
+  - id: meridian_settings_allow_lint
+    type: settings_permissions
+    file_id: meridian_settings_json
+    beat_ids:
+      - beat_3_enforce_settings_and_hooks
+    require_any_check: true
+    checks:
+      - tool: Bash
+        arg: "pnpm lint"
+        expect: allow
+      - tool: Bash
+        arg: "pnpm run lint"
+        expect: allow
+    message: "Running the linter isn't in the allowed list."
+  - id: meridian_settings_allow_diff
+    type: settings_permissions
+    file_id: meridian_settings_json
+    beat_ids:
+      - beat_3_enforce_settings_and_hooks
+    require_any_check: true
+    checks:
+      - tool: Bash
+        arg: "git diff"
+        expect: allow
+      - tool: Bash
+        arg: "git diff HEAD"
+        expect: allow
+    message: "Viewing diffs isn't in the allowed list."
+  - id: meridian_settings_ask_commits
+    type: settings_permissions
+    file_id: meridian_settings_json
+    beat_ids:
+      - beat_3_enforce_settings_and_hooks
+    skip_if_list_missing: ask
+    checks:
+      - tool: Bash
+        arg: "git commit -m 'fix'"
+        expect: explicit_ask
+    message: "Commits aren't listed to confirm with a person first."
+  - id: meridian_settings_ask_migrations
+    type: settings_permissions
+    file_id: meridian_settings_json
+    beat_ids:
+      - beat_3_enforce_settings_and_hooks
+    skip_if_list_missing: ask
+    require_any_check: true
+    checks:
+      - tool: Bash
+        arg: "pnpm db:migrate"
+        expect: explicit_ask
+      - tool: Bash
+        arg: "pnpm db:migrate up"
+        expect: explicit_ask
+    message: "Database migrations aren't listed to confirm with a person first."
+  - id: meridian_settings_deny_secrets
+    type: settings_permissions
+    file_id: meridian_settings_json
+    beat_ids:
+      - beat_3_enforce_settings_and_hooks
+    checks:
+      - tool: Read
+        arg: ".env"
+        expect: deny
+      - tool: Read
+        arg: ".env.local"
+        expect: deny
+      - tool: Edit
+        arg: ".env"
+        expect: deny
+      - tool: Edit
+        arg: ".env.local"
+        expect: deny
+    message: "Secret environment files aren't blocked from both reading and editing."
+  - id: meridian_settings_deny_recursive_delete
+    type: settings_permissions
+    file_id: meridian_settings_json
+    beat_ids:
+      - beat_3_enforce_settings_and_hooks
+    checks:
+      - tool: Bash
+        arg: "rm -rf build"
+        expect: deny
+    message: "Recursive deletes aren't blocked."
+  - id: meridian_settings_deny_force_push
+    type: settings_permissions
+    file_id: meridian_settings_json
+    beat_ids:
+      - beat_3_enforce_settings_and_hooks
+    checks:
+      - tool: Bash
+        arg: "git push --force origin main"
+        expect: deny
+    message: "Force pushes aren't blocked."
   - id: meridian_settings_working_hook
     type: hook_exists
     file_id: meridian_settings_json
