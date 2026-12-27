@@ -1,8 +1,10 @@
 import type { AttemptResultsDTO, ResultsItemDTO } from '@/lib/assessments/types';
 import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
+import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { formatAccuracyPct, roundAccuracyPct } from '@/lib/mastery/types';
 import type { MockDomainBreakdownRowDTO, MockResultMetadataDTO } from '@/lib/mocks/types';
 import {
+  formatPerfectScoreTriageLine,
   toDebriefPreloadedItem,
   type DebriefMockGapClusterDTO,
   type DebriefMockGapClusterTaskStatementDTO,
@@ -367,7 +369,7 @@ export function selectMockExamPreloadedItems(params: {
           .slice(0, 8)
           .map(
             (ev) =>
-              `Exam objective ${ev.taskStatementId} (${ev.correct}/${ev.total}, ${formatAccuracyPct(ev.accuracyPct)})`
+              `${formatExamObjectiveLabel(ev.taskStatementId)} (${ev.correct}/${ev.total}, ${formatAccuracyPct(ev.accuracyPct)})`
           );
         const overflow =
           mockMeta.reviewSuggestionsRaised.length > 8
@@ -380,8 +382,8 @@ export function selectMockExamPreloadedItems(params: {
         triageSummaryLines.push('Review suggestions: zero exam objectives fell below 80%.');
       }
       if (mockMeta.reviewSuggestionsCleared.length > 0) {
-        const cleared = mockMeta.reviewSuggestionsCleared.map(
-          (ev) => `Exam objective ${ev.taskStatementId}`
+        const cleared = mockMeta.reviewSuggestionsCleared.map((ev) =>
+          formatExamObjectiveLabel(ev.taskStatementId)
         );
         triageSummaryLines.push(`Cleared prior review suggestions (>=80%): ${cleared.join(', ')}.`);
       }
@@ -395,9 +397,7 @@ export function selectMockExamPreloadedItems(params: {
         .join(', ')}.`
     );
   } else {
-    triageSummaryLines.push(
-      `Perfect score (${results.correctCount}/${results.totalItems}, 100%). Learner opened review for verification, flagged-question review, or one harder challenge.`
-    );
+    triageSummaryLines.push(formatPerfectScoreTriageLine(results));
   }
 
   const lazyRemaining = Math.max(0, results.totalItems - items.length);

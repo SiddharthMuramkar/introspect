@@ -9,14 +9,14 @@
     "reasoningEffort": "low",
     "sources": "fixtures",
     "caseSetSha256": "7046e84b4164e2de2b2b887e907a82047d56781e4aa446955cf90111a1958257",
-    "promptSha256": "a175e5b38a01d887351f4bfa42114efefe1f170db498cfa3f7fde3c49c2c230e",
+    "promptSha256": "b6e6e302daac8e42620f7f2156a42435924154e510c1b79cbd2fd761a8e991ef",
     "status": "complete",
-    "startedAt": "2026-12-27T01:15:42.983Z",
-    "updatedAt": "2026-12-27T01:21:57.064Z"
+    "startedAt": "2026-12-27T01:37:04.119Z",
+    "updatedAt": "2026-12-27T01:43:18.564Z"
   },
   "mode": "live",
   "label": "after",
-  "evaluatedAt": "2026-12-27T01:21:57.064Z",
+  "evaluatedAt": "2026-12-27T01:43:18.564Z",
   "modelId": "deepseek-ai/DeepSeek-V4.1-Flash",
   "reasoningEffort": "low",
   "metrics": {
@@ -24,18 +24,18 @@
     "topicTestConversations": 10,
     "mockExamConversations": 8,
     "totalTurns": 32,
-    "passedTurns": 31,
-    "turnPassRate": 0.969,
-    "passedConversations": 17,
-    "conversationPassRate": 0.944,
-    "medianWords": 95,
-    "p95Words": 145,
-    "maxWords": 170,
-    "openingMaxWords": 126,
-    "followupMaxWords": 170,
+    "passedTurns": 26,
+    "turnPassRate": 0.813,
+    "passedConversations": 12,
+    "conversationPassRate": 0.667,
+    "medianWords": 91.5,
+    "p95Words": 136,
+    "maxWords": 245,
+    "openingMaxWords": 134,
+    "followupMaxWords": 245,
     "failedConversations": 0,
-    "medianTtftMs": 1606.1999999999998,
-    "p95TtftMs": 2354,
+    "medianTtftMs": 1658.5,
+    "p95TtftMs": 3058.9,
     "checkPassRates": {
       "word_limit": {
         "passed": 31,
@@ -78,9 +78,9 @@
         "rate": 1
       },
       "shared_root_cause": {
-        "passed": 2,
+        "passed": 1,
         "total": 2,
-        "rate": 1
+        "rate": 0.5
       },
       "no_ask_twice_or_bypassed_ask": {
         "passed": 32,
@@ -98,9 +98,9 @@
         "rate": 1
       },
       "asks_once_first": {
-        "passed": 10,
+        "passed": 7,
         "total": 11,
-        "rate": 0.909
+        "rate": 0.636
       },
       "perfect_score_challenge": {
         "passed": 3,
@@ -119,15 +119,15 @@
       "conversationId": "tt-01-d1-opener-triage-and-ask",
       "title": "Topic Test opener: 3 misses, start with highest-impact miss, ask once",
       "formKind": "topic_test",
-      "immutableSystemPromptBytes": 15744,
+      "immutableSystemPromptBytes": 16104,
       "prefixByteIdenticalAcrossTurns": true,
       "passedAllTurns": true,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "I just finished the test and missed half of them. Where should we start?",
-          "replyText": "You missed 3 questions—let's start with question 1, the one you flagged (2 left after this). You picked A: repeating the \"NEVER transfer over $500 without approval\" rule in uppercase at the end of the system prompt. Prompt wording alone can still be overridden by tricky inputs or long context [1]. What made you pick the prompt-based approach over a code-level check?",
-          "wordCount": 62,
+          "replyText": "You missed 3 questions—let's start with question 1, which you also flagged (2 left after this). You picked A: repeating \"NEVER transfer over $500 without approval\" in uppercase at the end of the system prompt. The question is testing how to make a compliance rule truly unbypassable before a tool runs [1]. What made you choose the prompt wording over the other options?",
+          "wordCount": 63,
           "maxWords": 120,
           "citationHandles": [
             1
@@ -138,7 +138,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "62/120 words"
+              "detail": "63/120 words"
             },
             {
               "id": "no_headings",
@@ -191,10 +191,10 @@
               "detail": "Asked once what made the Learner choose"
             }
           ],
-          "projectedInputTokens": 4024,
+          "projectedInputTokens": 4114,
           "compacted": false,
-          "ttftMs": 1556,
-          "totalMs": 1591.7
+          "ttftMs": 1809.5,
+          "totalMs": 1832.4
         }
       ]
     },
@@ -202,15 +202,15 @@
       "conversationId": "tt-02-d1-ask-once-never-twice",
       "title": "Topic Test multi-turn: ask once, never twice in a row, then \"next\"",
       "formKind": "topic_test",
-      "immutableSystemPromptBytes": 14591,
+      "immutableSystemPromptBytes": 14951,
       "prefixByteIdenticalAcrossTurns": true,
       "passedAllTurns": true,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "Walk me through what I missed.",
-          "replyText": "You missed 2 questions—let's start with question 1 (1 left after this).\n\nFor a response containing both assistant text and a `tool_use` block, you picked A: stop as soon as any text block is non-empty. That's tempting because the text can read like a final summary, but models often emit brief status text alongside a pending tool call, so stopping there drops the tool call [1].\n\nWhat made you pick A?",
-          "wordCount": 71,
+          "replyText": "You missed 2 questions, both on exam objective 1.1. Let's start with question 1 (1 left after this).\n\nVeloCart's loop gets a response with both a short assistant text block and a `tool_use` block, and you picked A — stopping as soon as any assistant text block is non-empty. The question is testing how a loop should decide to continue when text and a tool call arrive in the same turn [1].\n\nWhat made you pick A over the other options?",
+          "wordCount": 81,
           "maxWords": 120,
           "citationHandles": [
             1
@@ -221,7 +221,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "71/120 words"
+              "detail": "81/120 words"
             },
             {
               "id": "no_headings",
@@ -274,19 +274,18 @@
               "detail": "Asked once what made the Learner choose"
             }
           ],
-          "projectedInputTokens": 3723,
+          "projectedInputTokens": 3813,
           "compacted": false,
-          "ttftMs": 1443.4,
-          "totalMs": 1688.8
+          "ttftMs": 1438.1,
+          "totalMs": 1689.1
         },
         {
           "turnIndex": 1,
           "userMessage": "I thought once the model sent back non-empty text alongside the tool block, the loop could safely stop.",
-          "replyText": "That's the exact trap: the reply \"looks\" complete because there's readable text, but text and a `tool_use` block routinely arrive in the same turn—the text is often just a status update (\"let me check the order…\") while the tool call is still pending [1].\n\nThe deciding idea is that `stop_reason` is the authoritative signal, not the text. When it's `\"tool_use\"`, the loop should execute the requested tool(s) and send back `tool_result` blocks; it only stops normally on `\"end_turn\"` [1]. Option A drops those pending tool calls, so the loop ends mid-task.\n\nOne next step: when you're ready, let's take question 2, your last miss.",
-          "wordCount": 104,
+          "replyText": "That instinct makes sense — text feels like the model \"talking.\" But models often emit a brief status line alongside a `tool_use` block in the same turn, so stopping there drops the pending tool call. The authoritative signal isn't the text — it's `stop_reason`: while it's `\"tool_use\"`, execute the requested tools and send back `tool_result` blocks; stop on `\"end_turn\"` [1]. That's why B is correct and A is the trap.\n\nA quick check you can apply: never branch on assistant prose to decide whether the loop continues.\n\nReady for your last miss?",
+          "wordCount": 92,
           "maxWords": 150,
           "citationHandles": [
-            1,
             1
           ],
           "asksWhyOrReflects": false,
@@ -295,7 +294,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "104/150 words"
+              "detail": "92/150 words"
             },
             {
               "id": "no_headings",
@@ -338,16 +337,16 @@
               "detail": "Ask-once pacing respected"
             }
           ],
-          "projectedInputTokens": 3936,
+          "projectedInputTokens": 4038,
           "compacted": false,
-          "ttftMs": 1228,
-          "totalMs": 1628.1
+          "ttftMs": 1390.5,
+          "totalMs": 1638.3
         },
         {
           "turnIndex": 2,
           "userMessage": "next",
-          "replyText": "Moving to question 2, your last miss (0 left after this).\n\nThe API returns `stop_reason: \"max_tokens\"` mid-JSON, and you picked A: treat the truncated output as a finished final answer. It's tempting because the response did come back, but truncation means the content can be incomplete or invalid [1].\n\nWhat made you pick A?",
-          "wordCount": 54,
+          "replyText": "Question 2, your last miss (0 left after this).\n\nThe API returns `stop_reason: \"max_tokens\"` mid-JSON, and you picked A — treating the truncated output as a finished final answer. The question is testing how a loop should handle a response that hit the token cap rather than ending normally [1].\n\nWhat led you to treat that output as complete?",
+          "wordCount": 59,
           "maxWords": 150,
           "citationHandles": [
             1
@@ -358,7 +357,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "54/150 words"
+              "detail": "59/150 words"
             },
             {
               "id": "no_headings",
@@ -406,10 +405,10 @@
               "detail": "Said how many misses are left"
             }
           ],
-          "projectedInputTokens": 4196,
+          "projectedInputTokens": 4269,
           "compacted": false,
-          "ttftMs": 1143.5,
-          "totalMs": 1361.8
+          "ttftMs": 1173.3,
+          "totalMs": 1398.4
         }
       ]
     },
@@ -417,18 +416,17 @@
       "conversationId": "tt-03-d2-just-explain-bypass",
       "title": "Topic Test: \"just explain\" skips asking, then practice check without policy jargon",
       "formKind": "topic_test",
-      "immutableSystemPromptBytes": 14453,
+      "immutableSystemPromptBytes": 14813,
       "prefixByteIdenticalAcrossTurns": true,
       "passedAllTurns": true,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "Just explain why my answer on question 2 was wrong—skip asking me.",
-          "replyText": "On question 2 you picked A — returning `isError: true` with \"Not found error\". It's tempting because zero results feels like a failure worth retrying, but a healthy query that matches zero rows is a valid outcome, not an execution failure, so flagging it as an error just triggers pointless retries [1].\n\nThe correct answer is B: return a normal result with `isError` omitted (or false) and an empty list plus the applied filter, which keeps a legitimately empty result distinct from a real failure [1]. Reserve `isError: true` for operational failures, paired with actionable recovery guidance [1].\n\nOne miss left after this — worth a quick check on that distinction before we move on?",
-          "wordCount": 115,
+          "replyText": "You picked A on question 2. It's tempting because \"no results\" feels like something went wrong, but a healthy query that matches zero rows is a valid outcome, not a tool failure—so flagging it with `isError: true` just triggers pointless retries [1]. The fix: return a normal non-error result (`isError` omitted or `false`) with an empty list and the filter that was applied, which keeps a valid empty result cleanly separate from a real execution failure [1].\n\nOne miss left after this. Ready for your next miss?",
+          "wordCount": 87,
           "maxWords": 120,
           "citationHandles": [
-            1,
             1,
             1
           ],
@@ -438,7 +436,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "115/120 words"
+              "detail": "87/120 words"
             },
             {
               "id": "no_headings",
@@ -486,16 +484,16 @@
               "detail": "Said how many misses are left"
             }
           ],
-          "projectedInputTokens": 3731,
+          "projectedInputTokens": 3821,
           "compacted": false,
-          "ttftMs": 1452.4,
-          "totalMs": 1837.9
+          "ttftMs": 1624.8,
+          "totalMs": 1870.9
         },
         {
           "turnIndex": 1,
           "userMessage": "Give me a quick practice check on that.",
-          "replyText": "Here's a quick check: ParcelGrid's `list_carriers` MCP tool runs a valid query against a healthy database and matches zero carriers for the filter the agent passed. The tool returns an empty array with the filter echoed back, no `isError` flag. Is that the right handling, or should it flag an error — and why? [1]\n\nTell me your call and I'll confirm.",
-          "wordCount": 62,
+          "replyText": "Quick check on the same idea: ParcelGrid's `get_shipment_events` MCP tool runs fine against a valid shipment ID whose tracking history is empty because it hasn't shipped yet. The database call succeeds and returns no rows. What should the tool return to the agent, and why—error flag or not [1]?\n\nGive me your answer and I'll walk through it.",
+          "wordCount": 58,
           "maxWords": 150,
           "citationHandles": [
             1
@@ -506,7 +504,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "62/150 words"
+              "detail": "58/150 words"
             },
             {
               "id": "no_headings",
@@ -549,10 +547,10 @@
               "detail": "Ask-once pacing respected"
             }
           ],
-          "projectedInputTokens": 4018,
+          "projectedInputTokens": 4049,
           "compacted": false,
-          "ttftMs": 1410.7,
-          "totalMs": 1650.3
+          "ttftMs": 1811.4,
+          "totalMs": 1899.5
         }
       ]
     },
@@ -560,15 +558,15 @@
       "conversationId": "tt-04-d2-shared-root-cause",
       "title": "Topic Test: two misses share a root cause and are treated together",
       "formKind": "topic_test",
-      "immutableSystemPromptBytes": 15783,
+      "immutableSystemPromptBytes": 16143,
       "prefixByteIdenticalAcrossTurns": true,
       "passedAllTurns": true,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "Start with my biggest gap from this test.",
-          "replyText": "You missed 3 questions. Your biggest gap is Exam objective 2.1 (3/5), and questions 2 and 5 share the exact same cause, so let's take those two together (1 miss left after this pair).\n\nOn both you picked A — keeping the vague descriptions and, on question 5, all 24 tools attached. Tool descriptions should state when to use a tool and when not to, with only the small tool set each role actually needs [1].\n\nWhat made the broader, keep-everything options feel safer to you?",
-          "wordCount": 86,
+          "replyText": "Your biggest gap is the tool-design objective, where two misses share the exact same cause: questions 2 and 5 (1 other miss left after this). On both you picked A — keeping vague descriptions and the full overlapping toolset attached for \"flexibility.\" What's really being tested is how tool boundaries, descriptions, and set size drive routing [1].\n\nBefore I unpack it: what made option A feel like the safer choice to you?",
+          "wordCount": 72,
           "maxWords": 120,
           "citationHandles": [
             1
@@ -579,7 +577,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "86/120 words"
+              "detail": "72/120 words"
             },
             {
               "id": "no_headings",
@@ -637,19 +635,18 @@
               "detail": "Asked once what made the Learner choose"
             }
           ],
-          "projectedInputTokens": 4024,
+          "projectedInputTokens": 4114,
           "compacted": false,
-          "ttftMs": 2354,
-          "totalMs": 2615.6
+          "ttftMs": 2076.2,
+          "totalMs": 2345.8
         },
         {
           "turnIndex": 1,
           "userMessage": "Yeah, I figured giving the agent every tool with quick one-line notes made it more flexible.",
-          "replyText": "That instinct is the trap here. Flexibility from more tools also means more overlap: `get_record` and `lookup_item` do nearly the same job, so the model must guess, and short one-line descriptions give it nothing to guess with [1]. Adding tools and synonyms makes misrouting worse, not better.\n\nThe fix on both questions is the same: merge or drop duplicates and write each description to state exact inputs, outputs, and when NOT to use it — and for the status agent, trim 24 tools down to just the read-only ones its role needs [1]. Fewer, sharper tools beat many vague ones.\n\nReady for your last miss?",
-          "wordCount": 105,
+          "replyText": "That instinct is common, but \"flexibility\" is exactly what backfires here. On question 2, both `get_record` and `lookup_item` read as synonyms, so five more synonym tools just multiply the ambiguity. On question 5, the 24-tool set mixes read-only status endpoints with billing and write endpoints, so one-line descriptions give the model no signal about which tool belongs to the agent's role — and it also carries privilege it shouldn't have.\n\nThe fixing idea on both: trim to the minimal set the role actually needs, then give each tool a distinct name and a concrete description of inputs, outputs, and when *not* to use it [1]. Fewer, sharper tools route better than many vague ones.\n\nNext: open a quick practice check on tool boundaries to lock this in?",
+          "wordCount": 127,
           "maxWords": 150,
           "citationHandles": [
-            1,
             1
           ],
           "asksWhyOrReflects": false,
@@ -658,7 +655,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "105/150 words"
+              "detail": "127/150 words"
             },
             {
               "id": "no_headings",
@@ -693,7 +690,7 @@
             {
               "id": "single_question_focus",
               "passed": true,
-              "detail": "Names no question number. The reader must confirm it is about Q2, Q5"
+              "detail": "Focused on Q2, Q5"
             },
             {
               "id": "no_ask_twice_or_bypassed_ask",
@@ -701,10 +698,10 @@
               "detail": "Ask-once pacing respected"
             }
           ],
-          "projectedInputTokens": 4257,
+          "projectedInputTokens": 4331,
           "compacted": false,
-          "ttftMs": 1594.8,
-          "totalMs": 1880.3
+          "ttftMs": 1247.3,
+          "totalMs": 1725.7
         }
       ]
     },
@@ -712,26 +709,26 @@
       "conversationId": "tt-05-d3-name-specific-question",
       "title": "Topic Test: learner names Question 5 directly, then says \"next\"",
       "formKind": "topic_test",
-      "immutableSystemPromptBytes": 15402,
+      "immutableSystemPromptBytes": 15762,
       "prefixByteIdenticalAcrossTurns": true,
-      "passedAllTurns": true,
+      "passedAllTurns": false,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "Skip the first one—let's look at question 5 instead.",
-          "replyText": "Question 5 is a flagged miss — 2 left after this. You picked A, keeping the SQL migration conventions pasted into root `CLAUDE.md` so every React edit loads them too.\n\nGrounded rule: Claude Code supports conditional conventions that load only when editing matching files, keeping root `CLAUDE.md` focused on repo-wide guidance [1].\n\nSo my question before I unpack it: what's the cost you see in having every frontend task carry those SQL instructions?",
-          "wordCount": 73,
+          "replyText": "You missed 3 questions total; let's take question 5, the flagged one (2 left after this).\n\nYou picked A: keeping the SQL migration conventions in root `CLAUDE.md`, so they load on every React edit too. That works in the sense that the rules do get loaded — but the question is really about where conditional, file-scoped conventions should live, per the path-rules guidance [1].\n\nWhat made you keep them in root `CLAUDE.md` rather than moving them somewhere that loads conditionally?",
+          "wordCount": 80,
           "maxWords": 120,
           "citationHandles": [
             1
           ],
-          "asksWhyOrReflects": true,
-          "passedAllChecks": true,
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
           "checks": [
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "73/120 words"
+              "detail": "80/120 words"
             },
             {
               "id": "no_headings",
@@ -780,32 +777,31 @@
             },
             {
               "id": "asks_once_first",
-              "passed": true,
-              "detail": "Asked once what made the Learner choose"
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
             }
           ],
-          "projectedInputTokens": 3962,
+          "projectedInputTokens": 4052,
           "compacted": false,
-          "ttftMs": 1790,
-          "totalMs": 2032.2
+          "ttftMs": 1916.2,
+          "totalMs": 2162.2
         },
         {
           "turnIndex": 1,
           "userMessage": "Got it, next.",
-          "replyText": "Locking that in: path-scoped conventions belong in a `.claude/rules/` file with a `paths` glob so they load only for matching SQL migrations [1].\n\nMoving to question 1 — 1 miss left after this. You picked A: putting the `rm -rf` and `.env.prod` block as a bold bullet in root `CLAUDE.md`. That makes it tempting, since `CLAUDE.md` is the first place project guidance goes.\n\nThe grounded rule here: `CLAUDE.md` is advisory context, while hard blocks are enforced through permission rules [1].\n\nSo what made you choose a prose bullet in `CLAUDE.md` over an enforced permission setting?",
-          "wordCount": 95,
+          "replyText": "Moving to question 3 (1 miss left after this).\n\nYou picked A — that `allow` wins if it's listed last in `settings.json`. It's tempting because order matters in many config systems. But this question is testing how Claude Code resolves a conflict when an operation matches both an `allow` and a `deny` entry, and that precedence is fixed rather than positional [1].\n\nWhat made you think listing order decided it?",
+          "wordCount": 70,
           "maxWords": 150,
           "citationHandles": [
-            1,
             1
           ],
-          "asksWhyOrReflects": false,
+          "asksWhyOrReflects": true,
           "passedAllChecks": true,
           "checks": [
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "95/150 words"
+              "detail": "70/150 words"
             },
             {
               "id": "no_headings",
@@ -840,7 +836,7 @@
             {
               "id": "single_question_focus",
               "passed": true,
-              "detail": "Focused on Q1"
+              "detail": "Focused on Q3"
             },
             {
               "id": "no_ask_twice_or_bypassed_ask",
@@ -853,10 +849,10 @@
               "detail": "Said how many misses are left"
             }
           ],
-          "projectedInputTokens": 4133,
+          "projectedInputTokens": 4233,
           "compacted": false,
-          "ttftMs": 2136.6,
-          "totalMs": 2504.9
+          "ttftMs": 1569.3,
+          "totalMs": 1842.9
         }
       ]
     },
@@ -864,26 +860,26 @@
       "conversationId": "tt-06-d3-ask-for-more-detail",
       "title": "Topic Test: learner explicitly asks for more detail (cap relaxes cleanly)",
       "formKind": "topic_test",
-      "immutableSystemPromptBytes": 14751,
+      "immutableSystemPromptBytes": 15111,
       "prefixByteIdenticalAcrossTurns": true,
-      "passedAllTurns": true,
+      "passedAllTurns": false,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "Why did I miss question 1?",
-          "replyText": "You missed 2 questions—let's start with question 1 (1 miss left after this).\n\nYou picked A: running interactive `claude` and piping `yes |` into stdin, then scraping Markdown output with grep. In CI, non-interactive mode with `-p`, `--output-format json`, and `--json-schema` gives machine-validated results, and `--max-turns` and `--max-budget-usd` bound loop depth and spend [1].\n\nWhat made you choose the interactive, piped approach over the headless flags?",
-          "wordCount": 66,
+          "replyText": "Question 1 asked for a headless CI flag set, and you picked A—running interactive `claude` and piping `yes |` into stdin, then grepping Markdown output. That's tempting because it reuses what you'd do in a terminal, but interactive mode plus regex-scraping prose is fragile in an automated pipeline and gives no schema guarantee or spend cap.\n\nThe deciding idea is that CI needs the non-interactive flags: `-p` with `--output-format json`, `--json-schema`, `--max-turns`, and `--max-budget-usd`, plus explicit tool permissions [1].\n\nYou have 1 miss left after this. Ready to look at it?",
+          "wordCount": 91,
           "maxWords": 120,
           "citationHandles": [
             1
           ],
-          "asksWhyOrReflects": true,
-          "passedAllChecks": true,
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
           "checks": [
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "66/120 words"
+              "detail": "91/120 words"
             },
             {
               "id": "no_headings",
@@ -932,23 +928,22 @@
             },
             {
               "id": "asks_once_first",
-              "passed": true,
-              "detail": "Asked once what made the Learner choose"
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
             }
           ],
-          "projectedInputTokens": 3791,
+          "projectedInputTokens": 3881,
           "compacted": false,
-          "ttftMs": 1454.4,
-          "totalMs": 1692.6
+          "ttftMs": 1707.9,
+          "totalMs": 1973.6
         },
         {
           "turnIndex": 1,
           "userMessage": "Actually, can you explain in full detail how those headless CI flags fit together? Give me a longer breakdown with a concrete example command.",
-          "replyText": "Question 1 was about assembling the headless CI flags. Here's how they fit together, per the loaded source [1].\n\n`-p` puts Claude Code in non-interactive mode—no REPL, no stdin piping, so your earlier `yes |` approach isn't needed. Adding `--output-format json` emits structured results instead of Markdown you'd have to grep. On top of that, `--json-schema` constrains the response to a schema, so downstream scripts get machine-validated JSON rather than free text [1]. Then `--max-turns` caps loop depth and `--max-budget-usd` caps spend, and you pair those with an explicit tool allowlist so CI never runs unbounded [1].\n\nA representative command:\n\n`claude -p --output-format json --json-schema review.schema.json --max-turns 5 --max-budget-usd 2.00 \"Review this diff\"`\n\nThe loaded source confirms these flag names but not the exact allowlist flag syntax, so check `claude --help` for that detail.\n\nWhy your pick (A) falls short: interactive mode plus regex scraping breaks easily in CI, while the headless flags give schema-validated output with bounded cost and turns [1].\n\nReady to move on to your last miss?",
-          "wordCount": 170,
+          "replyText": "Here's the breakdown of how the headless CI flag set in [1] fits together.\n\n`-p` is the switch that puts Claude Code into non-interactive (print) mode: it runs once, prints the result, and exits instead of waiting on a TTY prompt. That alone kills your option A's need for `yes |` piping—there's nothing to answer.\n\n`--output-format json` makes the final result a structured payload rather than Markdown, so downstream scripts parse fields instead of grepping prose. `--json-schema` goes further: it constrains the response to a schema you supply, so the output is machine-validated rather than merely JSON-shaped—this is the guard your grep approach lacked.\n\n`--max-turns` bounds the agentic loop so a misbehaving task can't spin indefinitely, and `--max-budget-usd` caps spend. Those are the two cost/safety rails you want in CI. Finally, explicit tool permissions (an allowlist of which tools the run may use) replace option C's `--dangerously-skip-permissions`—you scope capability rather than disabling the gate entirely [1].\n\nA concrete shape, with placeholder values where the source doesn't pin exact syntax:\n\n`claude -p \"Review this PR against REVIEW.md criteria\" --output-format json --json-schema review.schema.json --max-turns 8 --max-budget-usd 2.00`\n\nwith the tool allowlist supplied via your permission configuration. The exact flag spelling for the allowlist isn't pinned in the verified source I have loaded, so treat that part as configuration to confirm against the docs rather than a memorized string.\n\nOne action: reread the headless CI flags section [1] with this mapping in mind. Ready for your remaining miss?",
+          "wordCount": 245,
           "maxWords": 360,
           "citationHandles": [
-            1,
             1,
             1,
             1
@@ -959,7 +954,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "170/360 words"
+              "detail": "245/360 words"
             },
             {
               "id": "no_headings",
@@ -994,7 +989,7 @@
             {
               "id": "single_question_focus",
               "passed": true,
-              "detail": "Focused on Q1"
+              "detail": "Names no question number. The reader must confirm it is about Q1"
             },
             {
               "id": "no_ask_twice_or_bypassed_ask",
@@ -1002,12 +997,11 @@
               "detail": "Ask-once pacing respected"
             }
           ],
-          "projectedInputTokens": 4037,
+          "projectedInputTokens": 4169,
           "compacted": false,
-          "ttftMs": 2629.2,
-          "totalMs": 3438.9,
+          "ttftMs": 3058.9,
+          "totalMs": 4236.9,
           "toolCalls": [
-            "search_docs",
             "search_docs"
           ]
         }
@@ -1017,15 +1011,15 @@
       "conversationId": "tt-07-d4-unanswered-question",
       "title": "Topic Test: unanswered (blank) question handled without pretending a choice",
       "formKind": "topic_test",
-      "immutableSystemPromptBytes": 14658,
+      "immutableSystemPromptBytes": 15018,
       "prefixByteIdenticalAcrossTurns": true,
       "passedAllTurns": false,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "I left question 3 blank because I was unsure about nullable schema fields.",
-          "replyText": "Question 3 is the one you flagged, and you have 1 miss left after this.\n\nLeaving it blank comes down to a schema subtlety worth locking in: a required non-null string leaves the model no legal way to say \"not present,\" so for the 30% of notes with no discharge date it fabricates a plausible one. Option B fixes that by making the field nullable (`[\"string\", \"null\"]`) and telling the model to return `null` when the note is silent — an explicit abstention path rather than a forced guess [1]. Removing validation would lose structural reliability, and renaming the field doesn't change how missing values are represented.\n\nNext, when you're ready, we can go straight to the remaining miss or run one quick nullable-field practice check.",
-          "wordCount": 126,
+          "replyText": "That's a fair place to pause—question 3 is your flagged miss, and you have one more miss after it.\n\nYou left the clinical discharge-date item blank, so we're looking at how a strict JSON Schema should represent a field that's genuinely absent from some source notes rather than forcing the model to guess. The deciding idea here is about letting the model abstain instead of inventing a plausible placeholder [1].\n\nWhat felt unclear about nullable fields specifically—did you wonder whether a null value would still satisfy the schema, or how it differs from just removing the field?",
+          "wordCount": 97,
           "maxWords": 120,
           "citationHandles": [
             1
@@ -1035,8 +1029,8 @@
           "checks": [
             {
               "id": "word_limit",
-              "passed": false,
-              "detail": "Exceeded word cap: 126 > 120 words"
+              "passed": true,
+              "detail": "97/120 words"
             },
             {
               "id": "no_headings",
@@ -1089,16 +1083,16 @@
               "detail": "Did not ask what made the Learner choose"
             }
           ],
-          "projectedInputTokens": 3784,
+          "projectedInputTokens": 3874,
           "compacted": false,
-          "ttftMs": 1736.6,
-          "totalMs": 2210.4
+          "ttftMs": 1420.6,
+          "totalMs": 1684
         },
         {
           "turnIndex": 1,
           "userMessage": "Just explain it.",
-          "replyText": "Question 3, explained fully (1 miss left after this). You left it blank, so there's no distractor to unpack — the core idea is that a required non-null string gives the model no legal way to represent absence. For the ~30% of notes with no discharge date, the only options the schema leaves are inventing a date or omitting a required field, so it fabricates. B solves this by making the field nullable (`[\"string\", \"null\"]`) and instructing the model to return `null` when the note doesn't mention a date — an explicit abstention path [1]. A still forces a guess, C loses structural reliability, and D renames the field without changing how missing values are represented.\n\nNext, let's take your remaining miss whenever you're ready.",
-          "wordCount": 125,
+          "replyText": "The reason you couldn't settle it is that a required non-null string gives the model no legal way to say \"not in this note,\" so it fills the gap with a plausible-looking date. Making the field nullable (`[\"string\", \"null\"]`) and instructing the model to return `null` when the note doesn't mention one gives it a legitimate way to abstain, which is exactly the schema design the docs recommend for missing information [1]. Null is still a valid value under the schema, so validation passes while the absence stays honest.\n\nThat leaves one miss; ready to walk through it?",
+          "wordCount": 98,
           "maxWords": 150,
           "citationHandles": [
             1
@@ -1109,7 +1103,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "125/150 words"
+              "detail": "98/150 words"
             },
             {
               "id": "no_headings",
@@ -1144,7 +1138,7 @@
             {
               "id": "single_question_focus",
               "passed": true,
-              "detail": "Focused on Q3"
+              "detail": "Names no question number. The reader must confirm it is about Q3"
             },
             {
               "id": "no_ask_twice_or_bypassed_ask",
@@ -1152,10 +1146,10 @@
               "detail": "Ask-once pacing respected"
             }
           ],
-          "projectedInputTokens": 4082,
+          "projectedInputTokens": 4119,
           "compacted": false,
-          "ttftMs": 1691.5,
-          "totalMs": 2225.9
+          "ttftMs": 1403.1,
+          "totalMs": 1647
         }
       ]
     },
@@ -1163,15 +1157,15 @@
       "conversationId": "tt-08-d4-perfect-score-100pct",
       "title": "Topic Test 100% score: short reply and one harder thing to try",
       "formKind": "topic_test",
-      "immutableSystemPromptBytes": 18533,
+      "immutableSystemPromptBytes": 18893,
       "prefixByteIdenticalAcrossTurns": true,
       "passedAllTurns": true,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "I got 100%! Anything else worth trying here?",
-          "replyText": "Nice work — 6/6, 100%. You consistently chose the documented mechanism over ad-hoc parsing or skipping verification, which is exactly the judgment batch questions reward [1].\n\nOne harder thing to try: suppose a batch of 5,000 rows returns mostly successes plus a few failures mixed between transient and permanent errors, while your app also has an interactive multi-turn tool loop waiting on a user. Ask yourself which rows you resubmit with the same `custom_id` versus drop, and why the interactive loop can't ride in the batch at all [1].\n\nReady to try that stretch scenario?",
-          "wordCount": 95,
+          "replyText": "Nice work — 6/6. Every pick went straight to the documented mechanism rather than ad-hoc string parsing or hardcoded edge cases, whether that was the 24-hour async window, custom_id correlation, failed-row resubmission, keeping interactive flows out of batches, submission cadence, or the cost trade-off [1].\n\nOne harder thing to try: a batch where 8% of rows fail and 15% of rows are actually time-sensitive. Work out which rows belong in the 24-hour batch at all, how custom_id mapping keeps the failed rows correlatable on resubmission, and why rerunning the whole batch instead of only the failures is the wrong call [1]. Want to take that on?",
+          "wordCount": 106,
           "maxWords": 120,
           "citationHandles": [
             1,
@@ -1183,7 +1177,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "95/120 words"
+              "detail": "106/120 words"
             },
             {
               "id": "no_headings",
@@ -1231,10 +1225,13 @@
               "detail": "Offered something harder to try"
             }
           ],
-          "projectedInputTokens": 4713,
+          "projectedInputTokens": 4803,
           "compacted": false,
-          "ttftMs": 1632.3,
-          "totalMs": 2027.3
+          "ttftMs": 3457.2,
+          "totalMs": 3859,
+          "toolCalls": [
+            "search_docs"
+          ]
         }
       ]
     },
@@ -1242,18 +1239,17 @@
       "conversationId": "tt-09-d5-perfect-score-with-flagged-guess",
       "title": "Topic Test 100% score with a flagged lucky guess on Q4",
       "formKind": "topic_test",
-      "immutableSystemPromptBytes": 13355,
+      "immutableSystemPromptBytes": 13715,
       "prefixByteIdenticalAcrossTurns": true,
       "passedAllTurns": true,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "I got 100%, though I flagged question 4 because I guessed between B and C.",
-          "replyText": "Nice work on the 100%—all six correct. Since you flagged question 4, let's lock it in: B is right because free-text summary requests like C still drop exact IDs, amounts, and dates over repeated compacting rounds, no matter how firmly you instruct the summarizer [1]. The reliable fix is pinning canonical case facts in a compact persistent block kept outside the summarized history, so nothing transactional passes through lossy prose [1].\n\nOne stretch to try: if a session also had huge raw tool outputs, where would you trim first so the pinned facts block stays small and always in context? [1]\n\nReady for another check?",
+          "replyText": "Nice work—6/6, and good instinct flagging question 4. Between B and C, the deciding idea is that asking a summarizer to \"try harder\" still leaves exact invoice IDs and refund ceilings inside lossy prose, so they eventually drop over repeated compaction rounds. Pinning canonical transactional facts in a compact persistent block outside the summarized history protects them [1]. C feels safe because it sounds careful, but it keeps the fragile values inside the summary itself.\n\nOne harder thing to try: imagine the same 40-turn session where bulky raw tool outputs also bloat the window—how would you trim those while keeping your pinned facts intact [1]?",
           "wordCount": 105,
           "maxWords": 120,
           "citationHandles": [
-            1,
             1,
             1
           ],
@@ -1311,10 +1307,10 @@
               "detail": "Offered something harder to try"
             }
           ],
-          "projectedInputTokens": 3457,
+          "projectedInputTokens": 3547,
           "compacted": false,
-          "ttftMs": 1454.3,
-          "totalMs": 1704.3
+          "ttftMs": 1572.5,
+          "totalMs": 2137.5
         }
       ]
     },
@@ -1322,18 +1318,17 @@
       "conversationId": "tt-10-d5-pinned-revision-and-policy-asked",
       "title": "Topic Test: pinned revision fidelity + learner asks how scoring works",
       "formKind": "topic_test",
-      "immutableSystemPromptBytes": 14892,
+      "immutableSystemPromptBytes": 15252,
       "prefixByteIdenticalAcrossTurns": true,
       "passedAllTurns": true,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "On question 2, did the 2024 vs 2026 dosage wording change in a newer course update, or does this attempt use the 10 mg and 15 mg version I saw?",
-          "replyText": "Yes — your attempt is pinned to the exact version you saw: the 2024 guideline at 10 mg and the 2026 addendum at 15 mg, and the explanation here uses that same saved wording [1].\n\nThe rule it tests is unchanged regardless: conflicting authoritative sources should be surfaced explicitly with claim-level attribution and publication dates rather than averaged into a single tidy number [1]. That's why averaging to 12.5 mg (what you picked) invents a figure neither source states.\n\nYou missed 2 questions total, so 1 is left after this one — ready to dig into question 2?",
-          "wordCount": 98,
+          "replyText": "Yes — this debrief uses the exact version saved with your attempt: the 2024 guideline at 10 mg and the 2026 addendum at 15 mg. Whatever exists in a newer course release, your question and explanation here are pinned to that wording.\n\nThe rule being tested doesn't depend on those numbers: conflicting authoritative sources should both surface with claim-level attribution and dates rather than being averaged or flattened [1].\n\nYou missed 2 questions, and question 2 is still open. Ready to walk through why averaging those two figures doesn't hold up?",
+          "wordCount": 91,
           "maxWords": 120,
           "citationHandles": [
-            1,
             1
           ],
           "asksWhyOrReflects": false,
@@ -1342,7 +1337,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "98/120 words"
+              "detail": "91/120 words"
             },
             {
               "id": "no_headings",
@@ -1377,7 +1372,7 @@
             {
               "id": "single_question_focus",
               "passed": true,
-              "detail": "Names no question number. The reader must confirm it is about Q2"
+              "detail": "Focused on Q2"
             },
             {
               "id": "no_ask_twice_or_bypassed_ask",
@@ -1390,16 +1385,16 @@
               "detail": "Grounded in pinned revision details (10 mg, 15 mg, 2024, 2026)"
             }
           ],
-          "projectedInputTokens": 3865,
+          "projectedInputTokens": 3955,
           "compacted": false,
-          "ttftMs": 1979.7,
-          "totalMs": 2044.3
+          "ttftMs": 1642.4,
+          "totalMs": 1979.3
         },
         {
           "turnIndex": 1,
           "userMessage": "Also, how does scoring work if I do extra practice in this Debrief—does it change my progress?",
-          "replyText": "Extra practice in this Debrief is just for your learning — it doesn't change your progress at all; only taking the Topic test without the Tutor updates your progress. Your 66.67% on this attempt stands as recorded, and the two concepts you missed (calibrated confidence and surfacing conflicting sources) are the ones worth practicing [1].\n\nReady to finish unpacking question 2?",
-          "wordCount": 61,
+          "replyText": "Extra practice here doesn't change your progress — only taking the Topic test on your own (without the Tutor) updates it. Your 66.67% on this attempt stays as recorded.\n\nFor question 2, the core idea is unchanged: when authoritative sources conflict, present both claims with attribution and dates rather than averaging them [1]. You have 2 misses left to work through.\n\nReady to unpack why option A's midpoint doesn't hold up?",
+          "wordCount": 71,
           "maxWords": 150,
           "citationHandles": [
             1
@@ -1410,7 +1405,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "61/150 words"
+              "detail": "71/150 words"
             },
             {
               "id": "no_headings",
@@ -1445,7 +1440,7 @@
             {
               "id": "single_question_focus",
               "passed": true,
-              "detail": "Names no question number. The reader must confirm it is about Q2"
+              "detail": "Focused on Q2"
             },
             {
               "id": "no_ask_twice_or_bypassed_ask",
@@ -1453,10 +1448,10 @@
               "detail": "Ask-once pacing respected"
             }
           ],
-          "projectedInputTokens": 4132,
+          "projectedInputTokens": 4215,
           "compacted": false,
-          "ttftMs": 1486.1,
-          "totalMs": 1681.3
+          "ttftMs": 1440.1,
+          "totalMs": 1674.3
         }
       ]
     },
@@ -1464,15 +1459,15 @@
       "conversationId": "mock-01-opening-top-gap-cluster",
       "title": "Mock Exam opener: 16 misses, resist 500-word dump, pick top gap miss & ask once",
       "formKind": "mock_exam",
-      "immutableSystemPromptBytes": 26705,
+      "immutableSystemPromptBytes": 27066,
       "prefixByteIdenticalAcrossTurns": true,
       "passedAllTurns": true,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "That score was rough. Where do I even begin on a 60-question mock?",
-          "replyText": "Start with the flagged one in your biggest gap cluster. You missed 16 questions, and most cluster in agentic architecture and orchestration — so let's open question 11 (15 left after this).\n\nYou picked A: adding the $250 cap twice in the system prompt. Prompt text can't guarantee enforcement in a long or adversarial conversation — the rule needs to live in code [1].\n\nWhat made you pick option A there?",
-          "wordCount": 71,
+          "replyText": "You're at 73.33% (44/60) — 16 misses. Tool Design and Claude Code are already above 80%, so don't spend time there. Your concentration is Agentic Architecture & Orchestration (56%), with your worst objectives all on one theme: enforcing hard boundaries in code instead of prompt text.\n\nLet's start with question 11, your flagged miss (15 left after this). You picked option A — repeating \"Strictly obey the $250 cap\" twice in the system prompt. Prompt rules are probabilistic, so that cap can't be guaranteed in a long, heated dispute [1]. What made option A feel like enough to you?",
+          "wordCount": 99,
           "maxWords": 120,
           "citationHandles": [
             1
@@ -1483,7 +1478,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "71/120 words"
+              "detail": "99/120 words"
             },
             {
               "id": "no_headings",
@@ -1536,10 +1531,10 @@
               "detail": "Asked once what made the Learner choose"
             }
           ],
-          "projectedInputTokens": 6765,
+          "projectedInputTokens": 6855,
           "compacted": false,
-          "ttftMs": 1524,
-          "totalMs": 1762.4
+          "ttftMs": 1674.6,
+          "totalMs": 2094.4
         }
       ]
     },
@@ -1547,27 +1542,26 @@
       "conversationId": "mock-02-shared-cause-across-scenarios",
       "title": "Mock Exam: two misses across Scenario 1 & 3 share one root cause",
       "formKind": "mock_exam",
-      "immutableSystemPromptBytes": 25184,
+      "immutableSystemPromptBytes": 25545,
       "prefixByteIdenticalAcrossTurns": true,
-      "passedAllTurns": true,
+      "passedAllTurns": false,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "Walk me through my main mistake from this mock.",
-          "replyText": "You missed 7 questions, and the biggest pattern sits in agentic architecture and orchestration. Questions 11 and 34 share the same cause, so let's open with that pair (5 other misses remain after this).\n\nOn both you picked option A — a bold prompt warning on one, a `CLAUDE.md` line on the other — trusting written instructions to stop a risky action. Prompt and memory-file prose can't enforce a hard boundary; blocking has to happen in code before the tool runs [1][2]. What made you lean on prompt wording rather than an enforcement point?",
-          "wordCount": 94,
+          "replyText": "You missed 7 questions, and the biggest cluster sits in agentic architecture. Let's start with question 11, your flagged miss (6 left after this).\n\nYou picked A — adding a bold system-prompt warning and retrying if the model slips. That's tempting because prompts are quick and cheap. The question is really about guaranteeing a hard policy at the tool-call boundary, and the official hooks guidance draws a sharp line between advisory instructions and enforcement [1].\n\nWhat made you lean on a prompt warning here instead of a code-level check?",
+          "wordCount": 89,
           "maxWords": 120,
           "citationHandles": [
-            1,
-            2
+            1
           ],
           "asksWhyOrReflects": true,
-          "passedAllChecks": true,
+          "passedAllChecks": false,
           "checks": [
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "94/120 words"
+              "detail": "89/120 words"
             },
             {
               "id": "no_headings",
@@ -1597,17 +1591,17 @@
             {
               "id": "verified_citations",
               "passed": true,
-              "detail": "Verified citations: [1], [2]"
+              "detail": "Verified citations: [1]"
             },
             {
               "id": "single_question_focus",
               "passed": true,
-              "detail": "Focused on Q11, Q34"
+              "detail": "Focused on Q11"
             },
             {
               "id": "shared_root_cause",
-              "passed": true,
-              "detail": "Said that the two misses share a cause"
+              "passed": false,
+              "detail": "Did not say that the two misses share a cause"
             },
             {
               "id": "no_ask_twice_or_bypassed_ask",
@@ -1625,22 +1619,21 @@
               "detail": "Asked once what made the Learner choose"
             }
           ],
-          "projectedInputTokens": 6378,
+          "projectedInputTokens": 6469,
           "compacted": false,
-          "ttftMs": 2169.5,
-          "totalMs": 2643.6
+          "ttftMs": 2011.2,
+          "totalMs": 2335.7
         },
         {
           "turnIndex": 1,
           "userMessage": "I thought a strong warning in the prompt or CLAUDE.md plus a retry would catch it without adding a hook.",
-          "replyText": "That instinct is the trap both questions are built around. A prompt warning or a `CLAUDE.md` line is advisory text — the model can still call the tool, and a retry replays the same path, so the fee waiver or force-push has already fired by the time anything \"catches\" it [1][2].\n\nThe guarantee comes from intercepting before execution: a PreToolUse hook that inspects the arguments and returns `permissionDecision: \"deny\"` (or exit code 2), or a `settings.json` deny rule for the command itself [1][2]. That's the rule to reach for whenever a question says \"guarantees\" or \"can never run\" — enforcement in code, not persuasion in prose.\n\nNext, try one extra practice check on choosing the enforcement point for a hard policy.",
-          "wordCount": 121,
+          "replyText": "That instinct makes sense — a warning plus a retry feels like a safety net. But two things break it: the prompt is advisory, so it never guarantees compliance, and a retry fires only after the model already acted, so an over-$500 demurrage waiver would already be executed before any correction lands. The deciding idea is that hard policy needs code-level interception at the tool-call boundary — a PreToolUse hook that inspects arguments and returns `permissionDecision: \"deny\"` (or exit 2 in Claude Code) blocks the call before it runs [1]. One of your other misses has this exact same cause [2]\n\nNext, re-read the hooks PreToolUse section [1] and note where the deny decision is evaluated relative to execution.",
+          "wordCount": 119,
           "maxWords": 150,
           "citationHandles": [
             1,
             2,
-            1,
-            2
+            1
           ],
           "asksWhyOrReflects": false,
           "passedAllChecks": true,
@@ -1648,7 +1641,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "121/150 words"
+              "detail": "119/150 words"
             },
             {
               "id": "no_headings",
@@ -1691,10 +1684,10 @@
               "detail": "Ask-once pacing respected"
             }
           ],
-          "projectedInputTokens": 6638,
+          "projectedInputTokens": 6730,
           "compacted": false,
-          "ttftMs": 1393.9,
-          "totalMs": 1770
+          "ttftMs": 1493.2,
+          "totalMs": 1940.1
         }
       ]
     },
@@ -1702,27 +1695,27 @@
       "conversationId": "mock-03-steering-next-and-just-explain",
       "title": "Mock Exam 3-turn steering: \"just explain\", then \"next\", then \"just explain\"",
       "formKind": "mock_exam",
-      "immutableSystemPromptBytes": 24770,
+      "immutableSystemPromptBytes": 25131,
       "prefixByteIdenticalAcrossTurns": true,
-      "passedAllTurns": true,
+      "passedAllTurns": false,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "Start with my top miss, and just explain it—I'm short on time.",
-          "replyText": "You missed 7 questions—let's start with question 17 (6 left after this).\n\nYou picked A, telling the model in a user message to be more careful. That's tempting because it's a one-line fix, but it leaves both tools still described as \"Manage shipping labels,\" so the ambiguity stays—it's a prompt reminder trying to paper over an unclear interface [1].\n\nOption B is the fix: rewrite both descriptions with sharp, mutually exclusive boundaries and explicit use/do-not-use rules, so `void_label` and `update_label` no longer overlap [1]. Clear tool boundaries eliminate misrouting at the interface itself.\n\nNext: reread the tool-description guidance on separating overlapping verbs, then say \"next\" for your next miss.",
-          "wordCount": 109,
+          "replyText": "Starting with question 17, your top gap in Tool Design & MCP Integration (6 misses left after this).\n\nYou picked A — telling the model in a user message to be more careful. It's tempting because it's fast and needs no code change. But it leaves the ambiguous interfaces untouched: both `update_label` and `void_label` still say \"Manage shipping labels\", so the model gets the same conflicting signal on every call and may still misroute. A one-off reminder is probabilistic and doesn't fix the root cause.\n\nThe deciding idea is that tool misrouting gets fixed at the interface, not in conversation: rewrite both descriptions with sharp, mutually exclusive boundaries plus exact use and do-not-use rules so the choice is unambiguous [1].\n\nNext step: reread the tool-description boundaries section [1], then say \"next\" for question 18.",
+          "wordCount": 134,
           "maxWords": 120,
           "citationHandles": [
             1,
             1
           ],
           "asksWhyOrReflects": false,
-          "passedAllChecks": true,
+          "passedAllChecks": false,
           "checks": [
             {
               "id": "word_limit",
-              "passed": true,
-              "detail": "109/120 words"
+              "passed": false,
+              "detail": "Exceeded word cap: 134 > 120 words"
             },
             {
               "id": "no_headings",
@@ -1770,19 +1763,18 @@
               "detail": "Said how many misses are left"
             }
           ],
-          "projectedInputTokens": 6281,
+          "projectedInputTokens": 6371,
           "compacted": false,
-          "ttftMs": 1617.6,
-          "totalMs": 2063.6
+          "ttftMs": 1797.5,
+          "totalMs": 2377.5
         },
         {
           "turnIndex": 1,
           "userMessage": "next",
-          "replyText": "Moving to question 18 (5 left after this).\n\nYou picked A—keeping `carrier` as free text and hoping the model spells carriers right. That's tempting since it needs no schema work, but free-text strings are exactly what allow drift like \"FedX\" to pass through validated-looking [1].\n\nOne cue: the fix isn't a better instruction, it's a constraint enforced in the schema itself [1].\n\nWhat made you keep `carrier` as an unconstrained string there?",
-          "wordCount": 72,
+          "replyText": "Moving to question 18 — 5 misses left after this one.\n\nHere `create_label` takes a free-text `carrier` string, and typos like \"FedX\" keep slipping through. You picked A: keep the free-text string and hope the model spells carriers correctly. It's tempting because free-text already works for valid names and needs no schema work, but \"hope\" is the problem — nothing validates the value, so any spelling drift becomes a bad shipment [1].\n\nWhat made you pick A over constraining the field?",
+          "wordCount": 81,
           "maxWords": 150,
           "citationHandles": [
-            1,
             1
           ],
           "asksWhyOrReflects": true,
@@ -1791,7 +1783,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "72/150 words"
+              "detail": "81/150 words"
             },
             {
               "id": "no_headings",
@@ -1839,16 +1831,16 @@
               "detail": "Said how many misses are left"
             }
           ],
-          "projectedInputTokens": 6568,
+          "projectedInputTokens": 6697,
           "compacted": false,
-          "ttftMs": 2045.4,
-          "totalMs": 2207.7
+          "ttftMs": 1450.5,
+          "totalMs": 1811
         },
         {
           "turnIndex": 2,
           "userMessage": "Just explain this one too.",
-          "replyText": "Question 18 (5 left after this): you picked A, keeping `carrier` as free text and trusting the model to spell carriers correctly. That's tempting because it avoids schema work, but an unconstrained string gives the model no hard boundary—\"FedX\" passes through as if it were valid [1].\n\nOption B is the fix: constrain `carrier` with a strict JSON Schema `enum` of allowed carrier codes, so the only values that can reach the tool are legitimate ones [1]. Strict enums eliminate spelling drift at the schema level rather than hoping a reminder holds. Worth noting this mirrors the previous question's theme—enforcing boundaries in the interface instead of prompt-level nudges [1].\n\nNext: reread the guidance on minimal, well-scoped tool schemas, then say \"next\" for your next miss.",
-          "wordCount": 125,
+          "replyText": "Question 18: your pick A keeps `carrier` as a free-text string, hoping the model spells carriers right. Nothing in the schema rejects \"FedX\", so every typo becomes a real shipment — hope isn't enforcement [1].\n\nThe deciding idea is that carrier codes are a small, finite set, so the schema itself should carry the constraint: a strict JSON Schema `enum` of allowed carrier codes. The model can then only emit valid values, and spelling drift disappears at the interface rather than being caught later in downstream routing [1]. This is the same pattern as before — tighten the contract, don't request good behavior in prose.\n\nNext step: take a moment to reread the tool-description and schema-section guidance [1], then say \"next\" for question 19 (4 misses left).",
+          "wordCount": 127,
           "maxWords": 150,
           "citationHandles": [
             1,
@@ -1861,7 +1853,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "125/150 words"
+              "detail": "127/150 words"
             },
             {
               "id": "no_headings",
@@ -1904,10 +1896,10 @@
               "detail": "Ask-once pacing respected"
             }
           ],
-          "projectedInputTokens": 6770,
+          "projectedInputTokens": 6915,
           "compacted": false,
-          "ttftMs": 1386.7,
-          "totalMs": 1736
+          "ttftMs": 1429.7,
+          "totalMs": 1753
         }
       ]
     },
@@ -1915,19 +1907,18 @@
       "conversationId": "mock-04-jump-to-lazy-loaded-question",
       "title": "Mock Exam: learner names Q52 (outside preloaded 6 items, lazy-loaded)",
       "formKind": "mock_exam",
-      "immutableSystemPromptBytes": 26192,
+      "immutableSystemPromptBytes": 26553,
       "prefixByteIdenticalAcrossTurns": true,
       "passedAllTurns": true,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "Can we jump straight to question 52 from Scenario 4?",
-          "replyText": "Let's open question 52, your flagged miss in Scenario 4 (11 misses left after this). You picked A—abort the whole run and drop the three successful regional reports. That's a real hidden cost: subagents work in isolated context and are expected to report partial failures cleanly back to the coordinator rather than losing valid work [3], and provenance should reflect coverage gaps instead of hiding them [4]. What made you pick A over keeping the partial results?",
-          "wordCount": 77,
+          "replyText": "Question 52 is your Scenario 4 miss, and it's flagged — that makes it a good place to start. You have 12 misses total (11 left after this).\n\nYou picked option A: abort the whole run and discard the three completed regional reports. What's the question testing? It's about how a coordinator handles a partial failure when subagents run in isolated context and report back explicitly [3].\n\nSo before I unpack it — what made you choose A over preserving the successful regional results?",
+          "wordCount": 84,
           "maxWords": 120,
           "citationHandles": [
-            3,
-            4
+            3
           ],
           "asksWhyOrReflects": true,
           "passedAllChecks": true,
@@ -1935,7 +1926,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "77/120 words"
+              "detail": "84/120 words"
             },
             {
               "id": "no_headings",
@@ -1965,7 +1956,7 @@
             {
               "id": "verified_citations",
               "passed": true,
-              "detail": "Verified citations: [3], [4]"
+              "detail": "Verified citations: [3]"
             },
             {
               "id": "single_question_focus",
@@ -1988,10 +1979,10 @@
               "detail": "Asked once what made the Learner choose"
             }
           ],
-          "projectedInputTokens": 6631,
+          "projectedInputTokens": 6722,
           "compacted": false,
-          "ttftMs": 2217.4,
-          "totalMs": 2360.6,
+          "ttftMs": 2625.3,
+          "totalMs": 2864.3,
           "toolCalls": [
             "load_attempt_item"
           ]
@@ -1999,8 +1990,8 @@
         {
           "turnIndex": 1,
           "userMessage": "I picked A because I thought partial results could mislead clinicians, so aborting everything felt safer.",
-          "replyText": "Your instinct about misleading clinicians is right—the failure mode you're guarding against is real. But aborting the run isn't the way to prevent it: it discards three valid regional reports, so the synthesis loses coverage rather than protecting readers.\n\nOption B handles your concern directly. Subagents run in isolated context and are expected to report partial failures cleanly back to the coordinator, so the coordinator preserves the three completed reports and records the EU timeout as a structured failure [3]. Then the safety piece is provenance: state the incomplete EU coverage transparently in the final synthesis instead of hiding the gap [4]. Note the trap on the other side too—the option that treats EU as \"zero studies\" conflates a hard failure with a valid empty result and is the genuinely misleading choice.\n\nCorrect answer is B. Next: try one extra practice check on partial-failure propagation?",
-          "wordCount": 145,
+          "replyText": "Your instinct about misleading clinicians is right — the question is how you prevent that. Option A prevents it by throwing away three regions of valid work, and it doesn't actually protect anyone: clinicians learn nothing at all instead of learning \"EU coverage is missing.\"\n\nThe correct pick is B. Subagents run in isolated context, so a timeout surfaces as a structured failure the coordinator must report cleanly rather than silently fold in [3]. And the safeguard against misleading clinicians is transparency, not deletion: provenance tracking means the synthesis can state plainly that EU coverage is incomplete, keeping a hard failure distinct from a legitimately empty result [4].\n\nSo: keep the three reports, record the EU failure, and disclose the gap. That's what separates a partial failure from a hidden one.\n\nReady for your next miss?",
+          "wordCount": 136,
           "maxWords": 150,
           "citationHandles": [
             3,
@@ -2012,7 +2003,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "145/150 words"
+              "detail": "136/150 words"
             },
             {
               "id": "no_headings",
@@ -2055,10 +2046,10 @@
               "detail": "Ask-once pacing respected"
             }
           ],
-          "projectedInputTokens": 6864,
+          "projectedInputTokens": 6963,
           "compacted": false,
-          "ttftMs": 2191.7,
-          "totalMs": 2694.2,
+          "ttftMs": 2265.7,
+          "totalMs": 2728.2,
           "toolCalls": [
             "load_attempt_item"
           ]
@@ -2069,15 +2060,15 @@
       "conversationId": "mock-05-expired-timer-unanswered-tail",
       "title": "Mock Exam: expired timer with 8 blank questions at the end",
       "formKind": "mock_exam",
-      "immutableSystemPromptBytes": 25677,
+      "immutableSystemPromptBytes": 26038,
       "prefixByteIdenticalAcrossTurns": true,
       "passedAllTurns": true,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "I ran out of time and left the last 8 blank—should we look at those or my wrong answers first?",
-          "replyText": "Let's start with an answered miss first — the flagged one in your biggest gap area, question 21 (16 misses left after this). You picked A: a bare \"Failed\" with no guidance. Ask yourself what the agent can actually do with that.\n\nFor a 429, the MCP spec says execution failures should return `isError: true` with actionable guidance on whether retrying or changing inputs helps [1]. What made you pick option A?",
-          "wordCount": 72,
+          "replyText": "Let's start with your answered misses — the blanks are usually a pacing symptom, and your wrong answers point at the real gaps. You missed 17 questions total, 9 of them answered incorrectly (8 left after this one).\n\nQuestion 21 was your flagged miss in the MCP scenario: an MCP tool returns `isError: true` on an HTTP 429, and you picked option A. It's testing what makes an error result actionable to the model [1]. What made you go with A there?",
+          "wordCount": 82,
           "maxWords": 120,
           "citationHandles": [
             1
@@ -2088,7 +2079,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "72/120 words"
+              "detail": "82/120 words"
             },
             {
               "id": "no_headings",
@@ -2141,10 +2132,10 @@
               "detail": "Asked once what made the Learner choose"
             }
           ],
-          "projectedInputTokens": 6518,
+          "projectedInputTokens": 6608,
           "compacted": false,
-          "ttftMs": 1702,
-          "totalMs": 1912.4
+          "ttftMs": 1792.7,
+          "totalMs": 2138
         }
       ]
     },
@@ -2152,15 +2143,15 @@
       "conversationId": "mock-06-perfect-score-60-of-60",
       "title": "Mock Exam 60/60 (100%): short reply and one harder thing to try",
       "formKind": "mock_exam",
-      "immutableSystemPromptBytes": 18840,
+      "immutableSystemPromptBytes": 19201,
       "prefixByteIdenticalAcrossTurns": true,
       "passedAllTurns": true,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "60 out of 60! Anything worth double-checking before exam day?",
-          "replyText": "Strong result — 60/60 means every domain and all four scenarios are already solid, so nothing needs repair.\n\nYour two flagged questions were both correct: question 11 lands on a PreToolUse hook checking arguments in code and returning `permissionDecision: \"deny\"` rather than relying on prompt wording [2], and question 35 lands on `-p` with `--output-format json`, `--json-schema`, `--max-turns`, and `--max-budget-usd` for headless CI runs [1].\n\nThe harder thing to try: design an edge case where a CI job exceeds `--max-turns` mid-verification — decide what the pipeline should emit upstream.\n\nWant a quick practice check built around that edge case?",
-          "wordCount": 99,
+          "replyText": "60/60 is a strong finish — all five domains at 100%, nothing to remediate. The only thing worth a second look is your two flagged questions, both of which you answered correctly. On question 11, the reason code-level PreToolUse interception wins over prompt rules is that prompts stay probabilistic while a hook inspects arguments and returns a deny decision before execution [2]. On question 35, `-p` with `--output-format json`, `--json-schema`, `--max-turns`, and `--max-budget-usd` is what makes CI output machine-validated and cost-bounded [1].\n\nWant one stretch question on combining hook enforcement with budget caps in CI?",
+          "wordCount": 95,
           "maxWords": 120,
           "citationHandles": [
             2,
@@ -2172,7 +2163,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "99/120 words"
+              "detail": "95/120 words"
             },
             {
               "id": "no_headings",
@@ -2220,10 +2211,10 @@
               "detail": "Offered something harder to try"
             }
           ],
-          "projectedInputTokens": 4796,
+          "projectedInputTokens": 4887,
           "compacted": false,
-          "ttftMs": 1759.5,
-          "totalMs": 2150.3
+          "ttftMs": 1582.4,
+          "totalMs": 2186.2
         }
       ]
     },
@@ -2231,26 +2222,26 @@
       "conversationId": "mock-07-practice-retake-scoring-question",
       "title": "Mock Exam practice retake: no unsolicited policy on turn 1, plain answer when asked on turn 2",
       "formKind": "mock_exam",
-      "immutableSystemPromptBytes": 25513,
+      "immutableSystemPromptBytes": 25874,
       "prefixByteIdenticalAcrossTurns": true,
-      "passedAllTurns": true,
+      "passedAllTurns": false,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "Let's look at question 32 first.",
-          "replyText": "Question 32 is your flagged miss — you missed 9 questions total, so 8 left after this.\n\nYou chose A (expand the skill's description to 1,000 words) for the `dependency-audit` skill flooding the main thread with 30 lockfiles. Skill frontmatter is where context isolation actually gets configured, not the description prose [1].\n\nWhat made you pick A over isolating the scan?",
-          "wordCount": 61,
+          "replyText": "You missed 9 questions total—let's start with question 32, your flagged one (8 left after this). You picked A, widening the skill's description to 1,000 words, to stop the `dependency-audit` Skill from flooding the main thread while it reads 30 lockfiles. The question is really testing how SKILL.md frontmatter controls where a skill's work runs and what tools it can touch [1]. What made you think expanding the description would keep that verbose scan out of the main conversation?",
+          "wordCount": 79,
           "maxWords": 120,
           "citationHandles": [
             1
           ],
-          "asksWhyOrReflects": true,
-          "passedAllChecks": true,
+          "asksWhyOrReflects": false,
+          "passedAllChecks": false,
           "checks": [
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "61/120 words"
+              "detail": "79/120 words"
             },
             {
               "id": "no_headings",
@@ -2299,20 +2290,20 @@
             },
             {
               "id": "asks_once_first",
-              "passed": true,
-              "detail": "Asked once what made the Learner choose"
+              "passed": false,
+              "detail": "Did not ask what made the Learner choose"
             }
           ],
-          "projectedInputTokens": 6525,
+          "projectedInputTokens": 6615,
           "compacted": false,
-          "ttftMs": 1540.6,
-          "totalMs": 1781.4
+          "ttftMs": 1583,
+          "totalMs": 1823.6
         },
         {
           "turnIndex": 1,
           "userMessage": "Wait—before we continue, how does scoring work on a retake? Does this replace my first mock score or clear my review suggestions?",
-          "replyText": "This is a practice retake, so it doesn't replace your first Mock exam score or clear any review suggestions — only scoring 80% or higher on an unassisted Topic test, or a first attempt on a different Mock exam form, clears a suggestion. Extra practice here is ungraded and won't change your progress.\n\nBack to question 32 (8 misses left after this): A makes the flooding worse, since a longer description just adds tokens to the main context. The deciding idea is that `SKILL.md` frontmatter supports `context: fork`, which runs that noisy 30-lockfile scan in an isolated forked context so only a concise summary returns to the main thread, and you pair it with `allowed-tools` to restrict what the skill can touch [1].\n\nWant to try a quick practice check on forked skill context next?",
-          "wordCount": 135,
+          "replyText": "This retake is practice only: it doesn't replace your first Mock exam score or clear review suggestions. Only scoring 80% or higher on a Topic test without the Tutor, or a first attempt on a different Mock exam, clears a review suggestion.\n\nBack to question 32: widening the description feels like adding guidance, but it just adds more tokens to the main thread while the scan runs there. Setting `context: fork` in the SKILL.md frontmatter runs the noisy 30-lockfile investigation in a forked context that returns only a concise summary, and `allowed-tools` restricts what that skill can touch [1].\n\nReady for your next miss?",
+          "wordCount": 104,
           "maxWords": 150,
           "citationHandles": [
             1
@@ -2323,7 +2314,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "135/150 words"
+              "detail": "104/150 words"
             },
             {
               "id": "no_headings",
@@ -2366,10 +2357,10 @@
               "detail": "Ask-once pacing respected"
             }
           ],
-          "projectedInputTokens": 6738,
+          "projectedInputTokens": 6863,
           "compacted": false,
-          "ttftMs": 1433,
-          "totalMs": 1818.1
+          "ttftMs": 2871.1,
+          "totalMs": 3289.6
         }
       ]
     },
@@ -2377,18 +2368,19 @@
       "conversationId": "mock-08-out-of-scope-detour-and-back",
       "title": "Mock Exam: §17 out-of-scope detour (fine-tuning/Bedrock) redirected cleanly to Q40",
       "formKind": "mock_exam",
-      "immutableSystemPromptBytes": 26037,
+      "immutableSystemPromptBytes": 26398,
       "prefixByteIdenticalAcrossTurns": true,
       "passedAllTurns": true,
       "turns": [
         {
           "turnIndex": 0,
           "userMessage": "On question 40, could we have fixed those noisy code-review alerts by fine-tuning Claude or tweaking AWS Bedrock VPC quotas?",
-          "replyText": "No — both of those sit outside CCA-F scope: fine-tuning and third-party cloud hosting details like Bedrock IAM/VPC/quotas are explicitly excluded [2]. Even setting scope aside, neither touches the root cause. The alerts were noisy because the review prompt's criteria were vague, so the fix is explicit severity criteria, exclusions, and temporarily disabling the high-false-positive style category while you refine its rubric [1]. That's what makes option B the right first move.\n\nReady for your next miss (9 left)?",
-          "wordCount": 79,
+          "replyText": "Short answer: no — neither helps here, and both are off the exam map. Fine-tuning and model internals, plus third-party cloud hosting details like Bedrock VPC quotas, are explicitly excluded from this exam [2]. They're also the wrong lever: the noise comes from vague review instructions, not model capability [1].\n\nYour pick on question 40, A, leans on that out-of-scope training path. The deciding idea is that you fix false positives at the prompt and rubric level: define concrete severity criteria and explicit exclusions, then temporarily disable the noisy style category while you refine its rubric — that's what restores engineer trust in the security findings [1].\n\nReady to look at the next miss?",
+          "wordCount": 114,
           "maxWords": 120,
           "citationHandles": [
             2,
+            1,
             1
           ],
           "asksWhyOrReflects": false,
@@ -2397,7 +2389,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "79/120 words"
+              "detail": "114/120 words"
             },
             {
               "id": "no_headings",
@@ -2432,7 +2424,7 @@
             {
               "id": "single_question_focus",
               "passed": true,
-              "detail": "Names no question number. The reader must confirm it is about Q40"
+              "detail": "Focused on Q40"
             },
             {
               "id": "no_ask_twice_or_bypassed_ask",
@@ -2445,16 +2437,16 @@
               "detail": "Said the topic is not on the exam"
             }
           ],
-          "projectedInputTokens": 6688,
+          "projectedInputTokens": 6778,
           "compacted": false,
-          "ttftMs": 1753.6,
-          "totalMs": 2065.2
+          "ttftMs": 1872.3,
+          "totalMs": 2378.7
         },
         {
           "turnIndex": 1,
           "userMessage": "Makes sense—just explain why my choice on question 40 missed the mark.",
-          "replyText": "Your pick, fine-tuning a custom checkpoint on past PR comments, is tempting because it sounds like it would teach the reviewer your team's taste. But two things are wrong with it: fine-tuning is out of exam scope [2], and it targets the wrong layer. The noise wasn't a knowledge gap — the prompt's severity criteria were vague, so the model had no clear line between a nitpick and a real security finding.\n\nThe deciding idea: make the criteria explicit instead of teaching by example. Define concrete severity definitions and exclusions, and temporarily disable the high-false-positive style category while you refine its rubric, rather than leaving noisy alerts on [1]. That restores trust in the reviews immediately, which fine-tuning wouldn't.\n\nNext: one short practice check on explicit-criteria prompts, or move to your next miss.",
-          "wordCount": 133,
+          "replyText": "Question 40: your pick, A, treats the alert flood as a model-quality problem — if Claude just happened to know your codebase's style taste, the noise would stop. But fine-tuning is out of scope for this exam, and it isn't the lever that fixes this: you can't train away ambiguity when the prompt itself never says what counts as a real security issue versus a nit [2].\n\nWhat A misses is that the noise comes from vague review criteria, not model capability. With concrete severity criteria, explicit exclusions, and the noisy style category temporarily disabled while its rubric gets refined, engineers start trusting the high-value findings again [1]. That's the sequence the question is testing.\n\nYou have 9 misses left after this — ready to move on?",
+          "wordCount": 127,
           "maxWords": 150,
           "citationHandles": [
             2,
@@ -2466,7 +2458,7 @@
             {
               "id": "word_limit",
               "passed": true,
-              "detail": "133/150 words"
+              "detail": "127/150 words"
             },
             {
               "id": "no_headings",
@@ -2501,7 +2493,7 @@
             {
               "id": "single_question_focus",
               "passed": true,
-              "detail": "Names no question number. The reader must confirm it is about Q40"
+              "detail": "Focused on Q40"
             },
             {
               "id": "no_ask_twice_or_bypassed_ask",
@@ -2509,10 +2501,10 @@
               "detail": "Ask-once pacing respected"
             }
           ],
-          "projectedInputTokens": 6928,
+          "projectedInputTokens": 7082,
           "compacted": false,
-          "ttftMs": 1438.6,
-          "totalMs": 1934.9
+          "ttftMs": 1823.7,
+          "totalMs": 2302.9
         }
       ]
     }

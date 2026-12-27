@@ -14,8 +14,10 @@ import {
   searchOfficialDocs,
 } from '@/lib/testing/adapters';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
+import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import { MOCK_EXAM_DEBRIEF_STRATEGY } from './mock-tools';
 import {
+  formatPerfectScoreTriageLine,
   toDebriefPreloadedItem,
   type DebriefPreloadedItemDTO,
   type DebriefStrategy,
@@ -43,18 +45,19 @@ const DEFAULT_TOPIC_TEST_STRATEGY: DebriefStrategy = {
 
     const triageSummaryLines: string[] = [];
     if (missed.length === 0) {
-      triageSummaryLines.push(
-        `Perfect score (${results.correctCount}/${results.totalItems}, 100%). Learner opened review for verification, flagged-question review, or one harder challenge.`
-      );
+      triageSummaryLines.push(formatPerfectScoreTriageLine(results));
     } else {
-      const weakObjectives = results.taskStatementBreakdown
+      const weakTaskStatements = results.taskStatementBreakdown
         .filter((ts) => ts.belowThreshold)
-        .map((ts) => `Exam objective ${ts.taskStatementId} (${ts.correct}/${ts.total}, ${ts.accuracyPct}%)`);
+        .map(
+          (ts) =>
+            `${formatExamObjectiveLabel(ts.taskStatementId)} (${ts.correct}/${ts.total}, ${ts.accuracyPct}%)`
+        );
       triageSummaryLines.push(
         `Missed ${missed.length} of ${results.totalItems} questions (${results.unansweredCount} unanswered, ${results.flaggedCount} flagged).`
       );
-      if (weakObjectives.length > 0) {
-        triageSummaryLines.push(`Below-80% exam objectives: ${weakObjectives.join('; ')}.`);
+      if (weakTaskStatements.length > 0) {
+        triageSummaryLines.push(`Below-80% exam objectives: ${weakTaskStatements.join('; ')}.`);
       }
     }
 

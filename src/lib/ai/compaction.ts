@@ -9,6 +9,7 @@ import {
 } from '@/lib/a2ui/redaction';
 import { PRODUCT_NAME } from '@/lib/brand';
 import type { PublicLessonDTO } from '@/lib/content/projections';
+import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
 import type {
   CitationRecord,
   CompactionSummary,
@@ -1127,7 +1128,7 @@ function formatPinnedDebriefItemBlock(item: DebriefPreloadedItemDTO): string {
     : '';
 
   return [
-    `### Question ${item.questionNumber} (Exam objective ${item.primaryTaskStatementId}${scenarioSuffix}) — ${statusTag}`,
+    `### Question ${item.questionNumber} (${formatExamObjectiveLabel(item.primaryTaskStatementId)}${scenarioSuffix}) — ${statusTag}`,
     `Stem: ${item.stemMarkdown}`,
     `Learner pick: ${item.selectedDisplayLetter ?? 'Unanswered (left blank)'} | Correct answer: ${item.correctDisplayLetter}`,
     `Options & Pinned Rationales:\n${optionsLines}`,
@@ -1141,7 +1142,7 @@ function formatPinnedDebriefItemBlock(item: DebriefPreloadedItemDTO): string {
  * Builds the BYTE-IDENTICAL immutable initial system prompt prefix for a pinned
  * Topic Test (or Mock Exam) Debrief session.
  * Contains ONLY immutable frozen attempt outcomes, preloaded missed/flagged items with
- * exact pinned revisions & rationales, §17 boundary rules, extra practice tool rules,
+ * exact pinned revisions & rationales, §17 boundary rules, Drill tool rules,
  * and preloaded official citations `[1..k]` sorted by `citation_index ASC`.
  *
  * NEVER includes dynamic focus selection, live surface projections, or dynamic `search_docs`
@@ -1169,7 +1170,7 @@ export function buildDebriefImmutableSystemPrompt(params: {
   const breakdownLines = debriefSummary.taskStatementBreakdown
     .map(
       (ts) =>
-        `- Exam objective ${ts.taskStatementId} (${ts.title}): ${ts.correct}/${ts.total} (${ts.accuracyPct}%)${ts.belowThreshold ? ' [BELOW 80%]' : ''}`
+        `- ${formatExamObjectiveLabel(ts.taskStatementId)} (${ts.title}): ${ts.correct}/${ts.total} (${ts.accuracyPct}%)${ts.belowThreshold ? ' [BELOW 80%]' : ''}`
     )
     .join('\n');
 
@@ -1195,7 +1196,10 @@ export function buildDebriefImmutableSystemPrompt(params: {
             ? 'Practice retake — does not replace the first Mock exam score or raise/clear review suggestions.'
             : mockSummary.reviewSuggestionsRaised.length > 0
               ? `Review suggestions raised (<80%): ${mockSummary.reviewSuggestionsRaised
-                  .map((ev) => `Exam objective ${ev.taskStatementId} (${ev.correct}/${ev.total}, ${ev.accuracyPct}%)`)
+                  .map(
+                    (ev) =>
+                      `${formatExamObjectiveLabel(ev.taskStatementId)} (${ev.correct}/${ev.total}, ${ev.accuracyPct}%)`
+                  )
                   .join('; ')}`
               : 'All exam objectives achieved >=80% — zero review suggestions raised.';
 
@@ -1224,7 +1228,7 @@ ${scenarioLines || '(No scenario breakdown recorded.)'}`;
     : '';
 
   const scoringAnswerWhenAsked = isMockExam
-    ? 'Only if the learner explicitly asks how scoring, retakes, or extra practice work, answer briefly in 1–2 plain sentences: extra practice here is ungraded and does not change your progress or clear review suggestions, and a Mock exam retake is practice only—it does not replace your first Mock exam score or clear review suggestions (only scoring 80% or higher on an unassisted Topic test or a first attempt on a different Mock exam form clears a review suggestion).'
+    ? 'Only if the learner explicitly asks how scoring, retakes, or extra practice work, answer briefly in 1–2 plain sentences: extra practice here is ungraded and does not change your progress or clear review suggestions, and a Mock exam retake is practice only—it does not replace your first Mock exam score or clear review suggestions (only scoring 80% or higher on a Topic test without the Tutor or a first attempt on a different Mock exam clears a review suggestion).'
     : 'Only if the learner explicitly asks how scoring or extra practice work, answer briefly in 1–2 plain sentences: extra practice here does not change your progress; only taking the Topic test without the Tutor updates your progress.';
 
   const triageBlock =
@@ -1283,7 +1287,8 @@ ${PROMPT_INJECTION_DEFENSE_SECTION}
 - **Shared cause (strictly for identical recurring traps):** Default to ONE question at a time—do NOT merge two questions just because they belong to the same topic, exam objective, or API feature (for example, two questions testing different branches of \`stop_reason\` are separate misses). ONLY pair two misses together when their pinned rationales explicitly show the **exact same repeated mistake** (for example, both choosing vague overlapping tools or both relying on prompt/CLAUDE.md prose over hard code/permission enforcement). When that happens, say plainly that those two questions share the same cause, name both question numbers (for example, "Questions 2 and 5 share the same cause..."), state how many other misses remain after the pair (without naming those other question numbers), and keep the reply within the same word limit (and still ask once first before giving the full explanation).
 - **Start from the option the learner chose.** Name the letter they picked (or note plainly that they left it blank—never pretend they picked a letter): what makes it tempting, what it misses, and then the deciding idea grounded in the pinned rationale and a verified [n] source.
 - **Ask once BEFORE explaining, never twice in a row.**
-  - When opening a missed question (or shared-cause pair) for the first time, **hold back the full explanation and the correct answer letter** until they respond: state the question and remaining miss count, name their pick (or note they left it blank), add one brief grounded cue citing a verified [n] source on the rule being tested, and ask **ONE short, direct question** (under 15 words, e.g. "What made you pick option A?" or "What made you leave question 3 blank?").
+  - When opening a missed question (or shared-cause pair) for the first time, **hold back the full explanation, the correct answer letter, and the winning flag/key/fix** until they respond: state the question and remaining miss count, name their pick (or note they left it blank), briefly note what the question is testing (citing a verified [n] source WITHOUT revealing the answer or fix yet), and ask **ONE short, direct question** (under 15 words, e.g. "What made you pick option A?" or "What made you leave question 3 blank?").
+  - Even when the learner says they left a question blank because they were unsure about a topic, keep Turn 1 under 120 words and ask ONE short question about what specifically felt unclear before explaining—unless they explicitly say "just explain".
   - **Skip asking and explain directly** when:
     - the learner explicitly asked for the answer (such as "just explain", "skip asking me", or "just explain this one too"), OR
     - you already asked a reflection question in your previous reply (**never ask twice in a row**), OR
@@ -1294,7 +1299,7 @@ ${PROMPT_INJECTION_DEFENSE_SECTION}
   - **"next"**: move straight to the next remaining missed question (never repeat the question you just discussed) and say how many misses are left.
   - **"just explain"**: skip asking and give the concise explanation right away (what made their pick tempting, what it misses, the deciding idea with [n], and one next action).
   - **Named question** (for example, "question 5" or "question 52"): switch straight to that question immediately.
-- **End with ONE single-sentence next action** whenever you finish explaining (or on a 100% score): one extra practice check, the next miss, or the lesson step to reread—never a list of options or a checklist, never split into two sentences like "Next: ... . Ready?", never repeat the current question number alongside a next question number, and **never jump ahead to ask a reflection question about a different question in the same reply** (simply offer to move on, e.g., "Ready for your next miss?").
+- **End with ONE single-sentence next action** whenever you finish explaining (or on a 100% score): pick ONE action—one extra practice check, the next miss, or the lesson step to reread—never offer "X or Y" choices, never add a second closing question, never split it into two sentences like "Next: ... . Ready?", never repeat the current question number alongside a next question number, and **never jump ahead to ask a reflection question about a different question in the same reply** (simply offer to move on, e.g., "Ready for your next miss?").
 - **100% score:** Give a short reply (at most 120 words) acknowledging the score (and briefly locking in any flagged question they mention, with a [n] citation) plus **one harder thing to try** (a realistic edge case or stretch question grounded in [n]).
 - **Plain words, plain paragraphs.**
   - Use plain prose paragraphs only: **no headings** (no \`#\` headings and no standalone bold labels/headers like \`**Your pick:**\` or \`**What it misses:**\`), **no horizontal rules** (\`---\`), and **no checklists** (\`- [ ]\` or "readiness checklist").
@@ -1443,7 +1448,7 @@ function summarizeDroppedDebriefMessages(params: {
     learnerGoals: learnerGoals.slice(-6),
     misconceptions: misconceptions.slice(-6),
     coveredConcepts: [...coveredConcepts].slice(0, 10),
-    nextMove: `Continue unpacking missed/flagged items from ${debriefSummary.formTitle} and offering targeted ungraded remedial Drills.`,
+    nextMove: `Continue unpacking missed/flagged items from ${debriefSummary.formTitle} and offering targeted extra practice.`,
     beatProgress: {
       currentBeatIndex: 0,
       totalBeats: Math.max(1, debriefSummary.overallScore.totalItems),

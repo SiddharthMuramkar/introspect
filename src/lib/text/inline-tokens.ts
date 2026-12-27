@@ -58,7 +58,7 @@ const RE_BOLD_ITALIC =
   /(?<![/*A-Za-z0-9])\*\*\*(?:`[^`]+`|[^\s*/`)\]}])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`]))?\*\*\*(?![/*A-Za-z0-9])/;
 // Bounded **bold** that may wrap inline code spans and nested *italic* while protecting globs/wildcards
 const RE_BOLD =
-  /(?<![/*A-Za-z0-9])\*\*(?:`[^`]+`|[^\s*/`)\]}])(?:(?:`[^`]+`|(?!\*\*)\*|[^*\n`])*?(?:`[^`]+`|[^\s*/`]|(?<=[^\s*/`])\*(?=\*\*(?![/*A-Za-z0-9]))))?\*\*(?![/*A-Za-z0-9])/;
+  /(?<![/*A-Za-z0-9])\*\*(?:`[^`]+`|[^\s*/`)\]}])(?:(?:`[^`]+`|(?!\*\*)\*|[^*\n`])*?(?:`[^`]+`|[^\s*/`]|(?<=[^\s*/])\*(?=\*\*(?![/*A-Za-z0-9]))))?\*\*(?![/*A-Za-z0-9])/;
 // Bounded *italic* that may wrap inline code spans or opening-quoted spans while protecting globs/math/wildcards
 const RE_ITALIC =
   /(?<![/*A-Za-z0-9.])\*(?:`[^`]+`|["'](?=[A-Za-z0-9`(\[{])|[^\s*/`)\]}.,;:"'!?])(?:(?:`[^`]+`|[^*\n`])*?(?:`[^`]+`|[^\s*/`(\[{]))?\*(?![/*A-Za-z0-9])/;

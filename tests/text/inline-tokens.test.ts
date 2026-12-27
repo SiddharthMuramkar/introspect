@@ -109,6 +109,17 @@ describe('tokenizeInline & getSafeHttpUrl', () => {
       },
       { kind: 'text', value: '.' },
     ]);
+
+    // Bold ending in nested *`inline code`*
+    expect(tokenizeInline('**never skip *`stop_reason`***')).toEqual([
+      {
+        kind: 'bold',
+        children: [
+          { kind: 'text', value: 'never skip ' },
+          { kind: 'italic', children: [{ kind: 'code', value: 'stop_reason' }] },
+        ],
+      },
+    ]);
   });
 
   it('handles inline quotes across quoteMode options and preserves nested inline code inside quotes', () => {
@@ -412,7 +423,9 @@ describe('PlainMarkdown link security and allowLinks guardrail', () => {
     expect(html).toContain('[1](see trace)');
     expect(html).toContain('<code');
     expect(html).toContain('PreToolUse</code>');
+  });
 
+  it('renders --- horizontal rules as <hr> rather than literal <p>---</p>', () => {
     const hrHtml = renderToStaticMarkup(
       React.createElement(PlainMarkdown, { text: 'First.\n\n---\n\nSecond.' })
     );
