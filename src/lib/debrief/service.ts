@@ -23,13 +23,14 @@ import {
 import type {
   CitationRecord,
   PersistedSurfaceDTO,
+  StoredMessageStatus,
   TurnSummaryDTO,
 } from '@/lib/contracts';
 import { getDbPool, withTransaction } from '@/lib/db/pool';
 import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import {
-  getLatestIncompleteTurnForSession,
   getRunningTurnForSession,
+  getSessionUnfinishedTurns,
   getTutorSessionForLearner,
   listTutorSessionCitations,
   listTutorSessionMessages,
@@ -651,6 +652,7 @@ interface PrefetchedDebriefSessionData {
   activeReleasePair: ActiveReleasePairDTO | null;
   runningTurn: TurnSummaryDTO | null;
   latestIncompleteTurn: TurnSummaryDTO | null;
+  unfinishedTurns: TurnSummaryDTO[];
   releaseLessons?: RawReleaseLessonRow[];
 }
 
@@ -695,7 +697,7 @@ export async function loadDebriefSessionById(params: {
       outOfScopeRules,
       activeReleasePair,
       runningTurn,
-      latestIncompleteTurn,
+      unfinishedState,
       releaseLessons,
     ] = await Promise.all([
       getAttemptResultsForLearner(params.learnerId, session.attemptId, pool),
@@ -707,9 +709,12 @@ export async function loadDebriefSessionById(params: {
         ? Promise.resolve(params.activeReleasePair)
         : getActiveReleasePair(pool),
       forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
-      forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
+      forTutorTurn
+        ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
+        : getSessionUnfinishedTurns(session.id),
       loadReleaseLessonsForDebrief(pool, session.pinnedContentReleaseId),
     ]);
+    const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
     if (!resultsOutcome.ok) {
       return {
@@ -735,6 +740,7 @@ export async function loadDebriefSessionById(params: {
         activeReleasePair,
         runningTurn,
         latestIncompleteTurn,
+        unfinishedTurns,
         releaseLessons,
       },
     });
@@ -937,6 +943,7 @@ async function hydrateDebriefContext(params: {
   let citations: CitationRecord[];
   let runningTurn: TurnSummaryDTO | null;
   let latestIncompleteTurn: TurnSummaryDTO | null;
+  let unfinishedTurns: TurnSummaryDTO[];
   let outOfScopeRules: OutOfScopeRuleSummary[];
 
   if (prefetched) {
@@ -946,18 +953,24 @@ async function hydrateDebriefContext(params: {
       : existingCitations;
     runningTurn = prefetched.runningTurn;
     latestIncompleteTurn = prefetched.latestIncompleteTurn;
+    unfinishedTurns = prefetched.unfinishedTurns;
     outOfScopeRules = prefetched.outOfScopeRules;
   } else {
-    [messages, citations, runningTurn, latestIncompleteTurn, outOfScopeRules] =
+    let unfinishedState: { latestIncompleteTurn: TurnSummaryDTO | null; unfinishedTurns: TurnSummaryDTO[] };
+    [messages, citations, runningTurn, unfinishedState, outOfScopeRules] =
       await Promise.all([
         listTutorSessionMessages(session.id),
         shouldRunPreload
           ? listTutorSessionCitations(session.id)
           : Promise.resolve(existingCitations),
         forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
-        forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
+        forTutorTurn
+          ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
+          : getSessionUnfinishedTurns(session.id),
         loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
       ]);
+    latestIncompleteTurn = unfinishedState.latestIncompleteTurn;
+    unfinishedTurns = unfinishedState.unfinishedTurns;
   }
 
   return {
@@ -980,6 +993,7 @@ async function hydrateDebriefContext(params: {
       outOfScopeRules,
       runningTurn,
       latestIncompleteTurn,
+      unfinishedTurns,
       preloadPineconeMs,
       ...(preloadPending ? { preloadPending: true } : {}),
     },
@@ -1004,6 +1018,7 @@ export function buildDebriefSessionApiResponse(
     activeReleasePair,
     runningTurn,
     latestIncompleteTurn,
+    unfinishedTurns,
   } = context;
 
   // Defense-in-depth redaction across messages and surfaces (never exposes unsubmitted ConceptCheck keys).
@@ -1011,6 +1026,16 @@ export function buildDebriefSessionApiResponse(
   const safeMessages = messages.map((m) =>
     redactSecretsDeep(m.message, { scrubStrings: true })
   );
+  const messageSeqs: Record<string, number> = {};
+  const messageStatuses: Record<string, StoredMessageStatus> = {};
+  for (const row of messages) {
+    if (row.message.id) {
+      messageSeqs[row.message.id] = row.seq;
+      if (row.messageStatus) {
+        messageStatuses[row.message.id] = row.messageStatus;
+      }
+    }
+  }
   const safeSurfaces = surfaces.map((s) =>
     redactSecretsDeep(s, {
       allowGradedFeedbackSlice: s.widgetKind === 'concept_check',
@@ -1034,6 +1059,7 @@ export function buildDebriefSessionApiResponse(
     isNew,
     runningTurn,
     latestIncompleteTurn,
+    ...(unfinishedTurns.length > 0 ? { unfinishedTurns } : {}),
     createdAt: session.createdAt,
     updatedAt: session.updatedAt,
   };
@@ -1043,6 +1069,8 @@ export function buildDebriefSessionApiResponse(
     debriefSummary,
     surfaces: safeSurfaces,
     messages: safeMessages,
+    ...(Object.keys(messageSeqs).length > 0 ? { messageSeqs } : {}),
+    ...(Object.keys(messageStatuses).length > 0 ? { messageStatuses } : {}),
     citations,
     focusItemPosition,
     focusedItem,

@@ -3,6 +3,8 @@ import * as catalogShared from '@/lib/a2ui/ccaf-catalog-shared';
 import * as surfaceIds from '@/lib/a2ui/surface-ids';
 import {
   TUTOR_REPLY_INTERRUPTED_MESSAGE,
+  TutorStreamSilenceError,
+  buildOrderedTutorTranscript,
   createSurfaceSaveSerializer,
   describeRequestError,
   extractAssessmentLockFrom403,
@@ -10,7 +12,7 @@ import {
   readTutorStream,
   shouldApplyRevision,
 } from '@/lib/a2ui/workspace-client';
-import type { DataTurnStatusPayload } from '@/lib/contracts';
+import type { DataTurnStatusPayload, TurnSummaryDTO } from '@/lib/contracts';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
 import { checkLearnerStringForBannedTerms } from '../helpers/learner-copy-scanner';
 
@@ -145,6 +147,154 @@ describe('readTutorStream (loading-F4)', () => {
       turnStatus: COMPLETED_STATUS,
       errorText: null,
     });
+  });
+
+  it('rejects with TutorStreamSilenceError when the stream goes silent for silenceTimeoutMs and resets timer on incoming chunks', async () => {
+    // 1. Silent stream times out
+    const silentStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(frame({ type: 'text-delta', delta: 'Half' })));
+        // Never sends another chunk or closes
+      },
+    });
+    const received: string[] = [];
+    await expect(
+      readTutorStream(
+        silentStream,
+        { onText: (t) => received.push(t) },
+        { silenceTimeoutMs: 40 }
+      )
+    ).rejects.toBeInstanceOf(TutorStreamSilenceError);
+    expect(received).toEqual(['Half']);
+
+    // 2. Active stream sending chunks every 20ms survives a 60ms silence timeout
+    const activeStream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        controller.enqueue(encoder.encode(frame({ type: 'text-delta', delta: 'One ' })));
+        await new Promise((r) => setTimeout(r, 20));
+        controller.enqueue(encoder.encode(frame({ type: 'text-delta', delta: 'two' })));
+        await new Promise((r) => setTimeout(r, 20));
+        controller.enqueue(encoder.encode(statusFrame));
+        controller.close();
+      },
+    });
+    const activeReplies: string[] = [];
+    const activeRes = await readTutorStream(
+      activeStream,
+      { onText: (t) => activeReplies.push(t) },
+      { silenceTimeoutMs: 60 }
+    );
+    expect(activeReplies).toEqual(['One ', 'One two']);
+    expect(activeRes.turnStatus).toEqual(COMPLETED_STATUS);
+  });
+});
+
+describe('Ticket #146 exact learner copy & ordered transcript builder', () => {
+  it('uses exact #146 learner copy for TURN_LOCK_CONFLICT and interrupted connection', () => {
+    expect(TUTOR_REPLY_INTERRUPTED_MESSAGE).toBe('The connection was interrupted.');
+    expect(
+      describeRequestError(
+        { error: 'A tutor turn is already in progress for this learner.', code: 'TURN_LOCK_CONFLICT' },
+        'fallback',
+        409
+      )
+    ).toBe('The Tutor is already working on a reply. Wait for it to finish, then try again.');
+  });
+
+  it('places an active streaming or running reply ABOVE a later Step opener using anchorSeq', () => {
+    const opener1 = {
+      id: 'step_opener_beat_1_1',
+      role: 'assistant' as const,
+      parts: [{ type: 'text' as const, text: 'Step 1 opener' }],
+    };
+    const opener2 = {
+      id: 'step_opener_beat_2_4',
+      role: 'assistant' as const,
+      parts: [{ type: 'text' as const, text: 'Step 2 opener' }],
+    };
+    const userQ = {
+      id: 'usr_live_1',
+      role: 'user' as const,
+      parts: [{ type: 'text' as const, text: 'Explain Step 1' }],
+    };
+
+    const items = buildOrderedTutorTranscript({
+      messages: [opener1, opener2],
+      messageSeqs: { [opener1.id]: 1, [opener2.id]: 4 },
+      liveTurn: {
+        logicalTurnId: 'lt_1',
+        userMessage: userQ,
+        assistantText: 'PreToolUse runs before tools.',
+        anchorSeq: 2,
+      },
+    });
+
+    expect(items.map((item) => item.kind)).toEqual(['message', 'live', 'message']);
+    expect(items[0].kind === 'message' && items[0].message.id).toBe(opener1.id);
+    expect(items[1].kind === 'live' && items[1].assistantText).toBe('PreToolUse runs before tools.');
+    expect(items[2].kind === 'message' && items[2].message.id).toBe(opener2.id);
+  });
+
+  it('deduplicates unfinished turns when retried live and marks canTryAgain only on the active latest retryable turn', () => {
+    const makeUnfinished = (
+      id: string,
+      logicalTurnId: string,
+      status: 'stopped' | 'failed',
+      anchorSeq: number,
+      text: string,
+      partial?: string
+    ): TurnSummaryDTO => ({
+      id,
+      sessionId: 'sess_1',
+      logicalTurnId,
+      generation: 1,
+      status,
+      leaseExpiresAt: '2026-12-27T00:00:00.000Z',
+      finishReason: status === 'stopped' ? 'stopped' : 'error',
+      inputTokens: null,
+      completionTokens: null,
+      cachedTokens: null,
+      resolvedNamespace: 'ns',
+      submissionId: null,
+      userMessage: {
+        id: `usr_${id}`,
+        role: 'user',
+        parts: [{ type: 'text', text }],
+      },
+      partialAssistantText: partial ?? null,
+      anchorSeq,
+      hasVisibleOutput: Boolean(partial),
+      createdAt: '2026-12-27T00:00:00.000Z',
+      updatedAt: '2026-12-27T00:00:00.000Z',
+    });
+
+    const stoppedEarly = makeUnfinished('t1', 'lt_early', 'stopped', 2, 'First question');
+    const interrupted = makeUnfinished('t2', 'lt_interrupted', 'failed', 4, 'Second question', 'Cut off...');
+
+    // 1. Both shown in seq order; only latestRetryableTurnId gets canTryAgain
+    const items = buildOrderedTutorTranscript({
+      messages: [],
+      unfinishedTurns: [stoppedEarly, interrupted],
+      latestRetryableTurnId: 't2',
+    });
+    expect(items.map((i) => i.kind)).toEqual(['unfinished', 'unfinished']);
+    expect(items[0].kind === 'unfinished' && items[0].canTryAgain).toBe(false);
+    expect(items[1].kind === 'unfinished' && items[1].canTryAgain).toBe(true);
+
+    // 2. While retrying lt_interrupted live, the old failed turn is hidden (no duplicate question!)
+    const retryingItems = buildOrderedTutorTranscript({
+      messages: [],
+      unfinishedTurns: [stoppedEarly, interrupted],
+      latestRetryableTurnId: 't2',
+      liveTurn: {
+        logicalTurnId: 'lt_interrupted',
+        userMessage: interrupted.userMessage!,
+        assistantText: 'Fresh complete reply',
+        anchorSeq: 4,
+      },
+    });
+    expect(retryingItems.map((i) => i.kind)).toEqual(['unfinished', 'live']);
+    expect(retryingItems[1].kind === 'live' && retryingItems[1].logicalTurnId).toBe('lt_interrupted');
   });
 });
 

@@ -198,7 +198,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 66 canonical screenshots and runtime design geometry', async ({
+  test('captures all 69 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -1148,6 +1148,120 @@ test.describe('Look-lock visual capture suite', () => {
     await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
 
     // =========================================================================
+    // 7c. Ticket #146 new states (3): `tutor-stopped`, `tutor-stopped-early`, `tutor-interrupted`
+    // =========================================================================
+    // `tutor-stopped`: stopped after partial text arrives
+    await signInVisualLearner(page, {
+      workosUserId: `visual_stopped_${viewportId}`,
+      email: 'visual-stopped@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+      replies: [
+        {
+          matchUserText: 'Why keep tool descriptions distinct?',
+          streamChunks: [
+            {
+              content:
+                'Clear tool descriptions stop Claude from guessing between overlapping tools [1].',
+              delayMs: 0,
+            },
+            { content: ' NEVER_SHOWN_TAIL', delayMs: 12_000 },
+          ],
+        },
+      ],
+    });
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await page.locator('#lesson-tutor-composer').fill('Why keep tool descriptions distinct?');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('message-assistant-streaming')).toContainText(
+      'Clear tool descriptions stop Claude from guessing between overlapping tools',
+      { timeout: 15_000 }
+    );
+    await page.getByTestId('tutor-stop-button').click();
+    await expect(page.getByTestId('tutor-status-notice')).toHaveText('Stopped', {
+      timeout: 10_000,
+    });
+    await expect(page.getByTestId('tutor-send-button')).toBeVisible();
+    await captureElement(
+      page,
+      page.getByTestId('workspace-tutor-pane'),
+      captureDir,
+      viewportId,
+      'tutor-stopped'
+    );
+
+    // `tutor-stopped-early`: stopped before first visible word
+    await signInVisualLearner(page, {
+      workosUserId: `visual_stopped_early_${viewportId}`,
+      email: 'visual-stopped-early@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+      replies: [
+        {
+          matchUserText: 'Why keep tool descriptions distinct?',
+          reasoning: 'Silent reasoning before visible output',
+          content: 'NEVER_SHOWN_EARLY',
+          delayMs: 12_000,
+        },
+      ],
+    });
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await page.locator('#lesson-tutor-composer').fill('Why keep tool descriptions distinct?');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('tutor-stop-button')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('tutor-stop-button').click();
+    await expect(page.getByTestId('tutor-status-notice')).toHaveText(
+      'Stopped before the reply began.',
+      { timeout: 10_000 }
+    );
+    await expect(page.getByTestId('tutor-try-again-button')).toBeVisible();
+    await captureElement(
+      page,
+      page.getByTestId('workspace-tutor-pane'),
+      captureDir,
+      viewportId,
+      'tutor-stopped-early'
+    );
+
+    // `tutor-interrupted`: connection drops mid-reply -> partial text + error box + Try again
+    await signInVisualLearner(page, {
+      workosUserId: `visual_interrupted_${viewportId}`,
+      email: 'visual-interrupted@example.com',
+    });
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await page.route(
+      '**/api/tutor',
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'text/event-stream',
+          body: 'data: {"type":"text-delta","id":"t","delta":"Clear tool descriptions stop Claude from guessing between"}\n\n',
+        }),
+      { times: 1 }
+    );
+    await page.locator('#lesson-tutor-composer').fill('Why keep tool descriptions distinct?');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('tutor-turn-error')).toContainText(
+      'The connection was interrupted.',
+      { timeout: 10_000 }
+    );
+    await expect(page.getByTestId('tutor-try-again-button')).toBeVisible();
+    await captureElement(
+      page,
+      page.getByTestId('workspace-tutor-pane'),
+      captureDir,
+      viewportId,
+      'tutor-interrupted'
+    );
+
+    // =========================================================================
     // 8. Frozen widget samples (isolated release, never on Course/Topic!)
     // =========================================================================
     await signInVisualLearner(page, {
@@ -1252,7 +1366,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 66 canonical screenshots exist for this viewport
+    // Verify all 69 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

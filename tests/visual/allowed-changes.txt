@@ -30,3 +30,6 @@ simulator-violation #145
 simulator-safety-stop #145
 simulator-rules-pass #145
 simulator-rules-changed #145
+tutor-stopped #146
+tutor-stopped-early #146
+tutor-interrupted #146

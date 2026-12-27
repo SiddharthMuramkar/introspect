@@ -43,12 +43,15 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'lesson-end',
   'lesson-end-missed',
 
-  // Tutor panel (5)
+  // Tutor panel (8)
   'tutor-start',
   'tutor-reply',
   'tutor-source-open',
   'tutor-guest-limit',
   'tutor-limit',
+  'tutor-stopped',
+  'tutor-stopped-early',
+  'tutor-interrupted',
 
   // Quick check (3)
   'quick-check',

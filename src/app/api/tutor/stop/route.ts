@@ -3,7 +3,11 @@ import { z } from 'zod';
 import { isGuestAllowedLessonId } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
-import { abortActiveTurnInProcess } from '@/lib/ai/tutor-turn-engine';
+import {
+  abortActiveTurnInProcess,
+  getActiveTurnVisibleSnapshot,
+  waitForActiveTurnSettlement,
+} from '@/lib/ai/tutor-turn-engine';
 import {
   getTutorSessionForLearner,
   stopRunningTutorTurn,
@@ -82,15 +86,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
 
+    const snapshot = getActiveTurnVisibleSnapshot(turnId ?? null, session.id);
+
     const stopped = await stopRunningTutorTurn({
       sessionId: session.id,
       learnerId: learner.learnerId,
       turnId,
       logicalTurnId,
+      visibleAssistantText: snapshot?.visibleAssistantText ?? null,
+      userMessageJson: snapshot?.userMessageJson ?? null,
     });
 
     if (stopped) {
       abortActiveTurnInProcess(stopped.id);
+      await waitForActiveTurnSettlement(stopped.id, 1_500);
       return NextResponse.json({
         ok: true,
         stopped: true,
@@ -98,6 +107,8 @@ export async function POST(request: Request) {
         logicalTurnId: stopped.logicalTurnId,
         generation: stopped.generation,
         status: stopped.status,
+        hasVisibleOutput: Boolean(stopped.hasVisibleOutput),
+        partialAssistantText: stopped.partialAssistantText ?? null,
       });
     }
 

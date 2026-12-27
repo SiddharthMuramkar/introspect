@@ -23,22 +23,30 @@ const ScriptedToolCallSchema = z.object({
   args: z.union([z.record(z.string(), z.unknown()), z.string()]),
 });
 
+const StreamChunkSchema = z.object({
+  content: z.string(),
+  delayMs: z.number().int().min(0).max(30_000).default(0),
+});
+
 const ScriptedStepSchema = z.object({
   content: z.string().default(''),
+  streamChunks: z.array(StreamChunkSchema).optional(),
   reasoning: z.string().optional(),
   toolCalls: z.array(ScriptedToolCallSchema).optional(),
   finishReason: z.enum(['stop', 'length', 'tool_calls']).optional(),
-  delayMs: z.number().int().min(0).max(15_000).default(0),
+  delayMs: z.number().int().min(0).max(30_000).default(0),
 });
 
 const ScriptedReplySchema = z.object({
   matchUserText: z.string().optional(),
+  matchPromptText: z.string().optional(),
   content: z.string().default(''),
+  streamChunks: z.array(StreamChunkSchema).optional(),
   reasoning: z.string().optional(),
   toolCalls: z.array(ScriptedToolCallSchema).optional(),
   steps: z.array(ScriptedStepSchema).optional(),
   finishReason: z.enum(['stop', 'length', 'tool_calls']).default('stop'),
-  delayMs: z.number().int().min(0).max(15_000).default(0),
+  delayMs: z.number().int().min(0).max(30_000).default(0),
 });
 
 const ChunkSchema = z.object({
@@ -240,10 +248,11 @@ export async function POST(request: Request) {
       fetch: async (_input, init) => {
         callCounter += 1;
 
+        const fullPromptText = String(init?.body ?? '');
         let lastUserText = '';
         let hasTrailingToolResult = false;
         try {
-          const parsedBody = JSON.parse(String(init?.body ?? '{}')) as {
+          const parsedBody = JSON.parse(fullPromptText) as {
             messages?: Array<{ role?: string; content?: unknown }>;
           };
           const msgs = parsedBody.messages ?? [];
@@ -276,10 +285,13 @@ export async function POST(request: Request) {
         } else {
           pendingSteps = [];
           let matchIdx = remaining.findIndex(
-            (r) => r.matchUserText && lastUserText.includes(r.matchUserText)
+            (r) =>
+              (r.matchUserText || r.matchPromptText) &&
+              (!r.matchUserText || lastUserText.includes(r.matchUserText)) &&
+              (!r.matchPromptText || fullPromptText.includes(r.matchPromptText))
           );
           if (matchIdx === -1) {
-            matchIdx = remaining.findIndex((r) => !r.matchUserText);
+            matchIdx = remaining.findIndex((r) => !r.matchUserText && !r.matchPromptText);
           }
           const reply =
             matchIdx >= 0
@@ -292,6 +304,7 @@ export async function POST(request: Request) {
           } else {
             stepToRun = {
               content: reply.content,
+              streamChunks: reply.streamChunks,
               reasoning: reply.reasoning,
               toolCalls: reply.toolCalls,
               finishReason: reply.finishReason,
@@ -300,9 +313,9 @@ export async function POST(request: Request) {
           }
         }
 
-        if (stepToRun.delayMs > 0) {
-          await new Promise<void>((resolve, reject) => {
-            const timer = setTimeout(resolve, stepToRun.delayMs);
+        const waitAbortable = (ms: number) =>
+          new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(resolve, ms);
             const sig = init?.signal;
             if (sig) {
               if (sig.aborted) {
@@ -319,6 +332,102 @@ export async function POST(request: Request) {
                 { once: true }
               );
             }
+          });
+
+        if (stepToRun.delayMs > 0) {
+          await waitAbortable(stepToRun.delayMs);
+        }
+
+        if (stepToRun.streamChunks && stepToRun.streamChunks.length > 0) {
+          const enc = new TextEncoder();
+          const chunks = stepToRun.streamChunks;
+          const finish = stepToRun.finishReason ?? 'stop';
+          const thisCall = callCounter;
+          const bodyStream = new ReadableStream<Uint8Array>({
+            async start(controller) {
+              const onAbort = () => {
+                try {
+                  controller.error(new DOMException('Aborted', 'AbortError'));
+                } catch {}
+              };
+              init?.signal?.addEventListener('abort', onAbort, { once: true });
+              try {
+                if (stepToRun.reasoning) {
+                  controller.enqueue(
+                    enc.encode(
+                      `data: ${JSON.stringify({
+                        id: `chatcmpl_e2e_${thisCall}`,
+                        object: 'chat.completion.chunk',
+                        created: 1766448000,
+                        model: LITHOSAI_MODEL_ID,
+                        choices: [
+                          {
+                            index: 0,
+                            delta: { role: 'assistant', reasoning_content: stepToRun.reasoning },
+                            finish_reason: null,
+                          },
+                        ],
+                      })}\n\n`
+                    )
+                  );
+                }
+                for (const sc of chunks) {
+                  if (sc.delayMs > 0) {
+                    await waitAbortable(sc.delayMs);
+                  }
+                  if (init?.signal?.aborted) return;
+                  if (sc.content.length > 0) {
+                    controller.enqueue(
+                      enc.encode(
+                        `data: ${JSON.stringify({
+                          id: `chatcmpl_e2e_${thisCall}`,
+                          object: 'chat.completion.chunk',
+                          created: 1766448000,
+                          model: LITHOSAI_MODEL_ID,
+                          choices: [
+                            {
+                              index: 0,
+                              delta: { role: 'assistant', content: sc.content },
+                              finish_reason: null,
+                            },
+                          ],
+                        })}\n\n`
+                      )
+                    );
+                  }
+                }
+                if (init?.signal?.aborted) return;
+                controller.enqueue(
+                  enc.encode(
+                    `data: ${JSON.stringify({
+                      id: `chatcmpl_e2e_${thisCall}`,
+                      object: 'chat.completion.chunk',
+                      created: 1766448000,
+                      model: LITHOSAI_MODEL_ID,
+                      choices: [{ index: 0, delta: {}, finish_reason: finish }],
+                      usage: {
+                        prompt_tokens: 220,
+                        completion_tokens: 48,
+                        total_tokens: 268,
+                        prompt_tokens_details: { cached_tokens: 128 },
+                      },
+                    })}\n\n` + 'data: [DONE]\n\n'
+                  )
+                );
+                controller.close();
+              } catch {
+                // Aborted
+              } finally {
+                init?.signal?.removeEventListener('abort', onAbort);
+              }
+            },
+          });
+          return new Response(bodyStream, {
+            status: 200,
+            headers: {
+              'content-type': 'text/event-stream',
+              traceresponse: '00-e2e00000000000000000000000000001-0000000000000001-01',
+            },
           });
         }
 
