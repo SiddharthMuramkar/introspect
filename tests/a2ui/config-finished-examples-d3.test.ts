@@ -79,11 +79,6 @@ const DOMAIN_3_EXAMPLES: readonly Domain3ExampleSpec[] = [
     expectedPath: 'REVIEW.md',
     stepsThatMustFailOnPaste: [
       {
-        beatId: 'beat_2_severity_and_scope_boundaries',
-        stepNumber: 2,
-        targetTabIds: ['repo_review_md'],
-      },
-      {
         beatId: 'beat_3_false_positive_guardrails',
         stepNumber: 3,
         targetTabIds: ['repo_review_md'],

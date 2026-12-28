@@ -14,15 +14,17 @@ source_refs:
     ref_value: "claude-code/skills"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "claude-code/memory"
+    ref_value: "claude-code/tools-reference"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "claude-code/settings"
+    ref_value: "claude-code/permissions"
     scope_constraint: standard
 tutor_notes: >
-  Puts a real SKILL.md in front of the learner. The tool limits and trigger settings are right;
-  the bug is that a `context: fork` body refers back to the parent chat, which the forked worker
-  never sees. Do not point at steps 1 and 2 before they answer.
+  Puts a real SKILL.md in front of the learner. On macOS and Linux, Claude Code searches with
+  Bash rather than Grep and Glob, so disallowed-tools blocks only Edit and Write (and shell
+  commands still follow the permission rules). The bug is that a `context: fork` body refers back
+  to the parent chat, which the skill's subagent never sees. Do not point at steps 1 and 2 before
+  they answer.
 prompt_markdown: >-
   At the end of a long planning chat about 35 regional rate tables, a Northstar Payroll engineer
   runs `/rate-table-audit`. The audit ends within seconds and reports that it can't tell which
@@ -36,7 +38,7 @@ code_snippet: |
   disable-model-invocation: true
   context: fork
   allowed-tools: Read, Grep, Glob
-  disallowed-tools: Edit, Write, Bash
+  disallowed-tools: Edit, Write
   ---
 
   # Payroll Rate Audit
@@ -45,9 +47,9 @@ code_snippet: |
   3. Return a findings table listing file path, bracket range, and defect.
 options:
   - option_id: opt_kzgw6h4n
-    label: "`disallowed-tools` takes away `Bash`, so the audit has no way to list or open the rate table files that it needs"
+    label: "`Bash` isn't listed in `allowed-tools`, so on macOS and Linux the skill's subagent is blocked from searching for the rate table files"
   - option_id: opt_7cy7jv4d
-    label: "Steps 1 and 2 rely on the planning chat, and `context: fork` starts a worker that never receives that conversation"
+    label: "Steps 1 and 2 rely on the planning chat, and `context: fork` starts the skill's subagent without that conversation"
   - option_id: opt_b5hrvwpp
     label: "`disable-model-invocation: true` keeps Claude from acting on the numbered steps until an engineer approves each one"
   - option_id: opt_xg5d84zr
@@ -56,19 +58,23 @@ server_only:
   correct_option_ids:
     - opt_7cy7jv4d
   per_option_rationales:
-    opt_kzgw6h4n: "`Read`, `Grep` and `Glob` are enough to find and open JSON files. `disallowed-tools` is what makes this audit read-only: `allowed-tools` only skips the prompt for the tools it lists and doesn't block the others."
-    opt_7cy7jv4d: "A forked worker gets the `SKILL.md` body as its whole task and none of the earlier chat. Name the folder in the body (for example `payroll/rates/$ARGUMENTS`) and write the rounding rule there too."
+    opt_kzgw6h4n: "On macOS and Linux, Claude Code searches with `Bash` instead of `Grep` and `Glob`, which is why `disallowed-tools` blocks only `Edit` and `Write`. Leaving `Bash` out of `allowed-tools` doesn't block it: `allowed-tools` only skips the prompt for the tools it lists, and shell commands still follow your permission rules."
+    opt_7cy7jv4d: "A forked session copies the chat, whereas a skill with `context: fork` starts the skill's subagent without your earlier conversation and gives it only the `SKILL.md` body. Name the folder in the body (for example `payroll/rates/$ARGUMENTS`) and write the rounding rule there too."
     opt_b5hrvwpp: "`disable-model-invocation: true` only stops Claude from starting the skill by itself. Once an engineer runs it, the steps are followed as normal."
     opt_xg5d84zr: "`allowed-tools` accepts a comma-separated string, a space-separated string, or a YAML list, so this header parses cleanly."
   explanation_summary: >
-    `context: fork` passes the full `SKILL.md` body, with `$ARGUMENTS` filled in, to a worker
-    that can't see your chat. Put everything the task needs in the body. For a read-only audit,
-    pair `allowed-tools`, which pre-approves, with `disallowed-tools: Edit, Write, Bash`, which
-    blocks (or use `agent: Explore`, which blocks file edits but keeps `Bash`).
+    A forked session copies the chat, whereas `context: fork` passes the full `SKILL.md` body
+    (with `$ARGUMENTS` filled in) to the skill's subagent without your conversation. Put
+    everything the task needs in the body. On macOS and Linux, Claude Code searches with `Bash`
+    rather than `Grep` and `Glob`, so blocking only `Edit` and `Write` with `disallowed-tools`
+    keeps search working while shell commands still follow your permission rules.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/skills"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "claude-code/settings"
+      ref_value: "claude-code/tools-reference"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/permissions"
       scope_constraint: standard

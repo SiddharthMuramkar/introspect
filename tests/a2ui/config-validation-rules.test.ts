@@ -1083,7 +1083,7 @@ const EXERCISE_CASES: ExerciseCase[] = [
     relPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
     wrongRepairs: [
       {
-        name: 'clears syntax errors by deleting path rules, deny/ask rules, and hooks',
+        name: 'clears syntax errors by deleting path rules',
         files: {
           meridian_claude_md: [
             '# Meridian Ledger',
@@ -1094,19 +1094,10 @@ const EXERCISE_CASES: ExerciseCase[] = [
             '# Ledger Migration Standards',
             '- Keep posted journal rows immutable.',
           ].join('\n'),
-          meridian_settings_json: JSON.stringify(
-            {
-              permissions: {
-                allow: ['Read'],
-              },
-            },
-            null,
-            2
-          ),
         },
       },
       {
-        name: 'adds migration rule and deny rule but uses wrong hook event or empty command',
+        name: 'adds migration rule but misses ledger TypeScript source glob',
         files: {
           meridian_claude_md: [
             '# Meridian Ledger',
@@ -1122,29 +1113,11 @@ const EXERCISE_CASES: ExerciseCase[] = [
             '# Ledger Migration Standards',
             '- Keep posted journal rows immutable.',
           ].join('\n'),
-          meridian_settings_json: JSON.stringify(
-            {
-              permissions: {
-                allow: ['Read'],
-                deny: ['Read(.env*)'],
-              },
-              hooks: {
-                PostToolUse: [
-                  {
-                    matcher: 'Edit|Write',
-                    hooks: [{ type: 'command', command: 'node scripts/check.mjs' }],
-                  },
-                ],
-              },
-            },
-            null,
-            2
-          ),
         },
       },
     ],
     alternateCorrect: {
-      name: 'valid workspace using all three permission lists, both target globs, and custom PreToolUse guard',
+      name: 'valid two-tab workspace using repo docs import, test command, and both target globs',
       files: {
         meridian_claude_md: [
           '# Meridian Ledger',
@@ -1163,31 +1136,9 @@ const EXERCISE_CASES: ExerciseCase[] = [
           '# Ledger Migration Standards',
           '- Issue reversing entries instead of mutating posted rows.',
         ].join('\n'),
-        meridian_settings_json: JSON.stringify(
-          {
-            permissions: {
-              allow: ['Read', 'Bash(pnpm test)', 'Bash(pnpm lint)', 'Bash(git diff *)'],
-              ask: ['Bash(git commit *)', 'Bash(pnpm db:migrate *)'],
-              deny: ['Read(.env*)', 'Edit(.env*)', 'Bash(rm -rf *)', 'Bash(git push --force*)'],
-            },
-            hooks: {
-              PreToolUse: [
-                {
-                  matcher: '^(Edit|Write)$',
-                  hooks: [{ type: 'command', command: 'bash scripts/guard-migrations.sh' }],
-                },
-              ],
-            },
-          },
-          null,
-          2
-        ),
       },
     },
-    forbiddenMessageLiterals: [
-      'node scripts/hooks/check-immutable-migrations.mjs',
-      'db/migrations/**/*.sql',
-    ],
+    forbiddenMessageLiterals: ['db/migrations/**/*.sql', 'services/ledger/src/**/*.ts'],
   },
   {
     label: 'REVIEW.md, 3.4.2 (asset_d3_t4_l2_review_md_inspector)',
@@ -1782,7 +1733,7 @@ describe('Issue #107 — Config validation_rules across all 12 exercises', () =>
       expect(rules.map((r) => r.id).filter((id) => !now.includes(id)).sort()).toEqual(laterRuleIds);
     });
 
-    it('Lab 3.2.2 Step 1 checks only CLAUDE.md rules, Step 2 only migration path rules, Step 3 all rules', () => {
+    it('Lab 3.2.2 Step 1 checks only CLAUDE.md rules and Step 2 (last) checks all rules across both tabs', () => {
       const lab = loadConfigAsset('domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml');
       const step1Rules = selectValidationRulesForBeat(
         lab.validation_rules,
@@ -1792,14 +1743,9 @@ describe('Issue #107 — Config validation_rules across all 12 exercises', () =>
         lab.validation_rules,
         'beat_2_extract_path_rules'
       );
-      const step3Rules = selectValidationRulesForBeat(
-        lab.validation_rules,
-        'beat_3_enforce_settings_and_hooks'
-      );
 
       expect(step1Rules.every((r) => r.file_id === 'meridian_claude_md')).toBe(true);
-      expect(step2Rules.every((r) => r.file_id === 'meridian_rules_md')).toBe(true);
-      expect(step3Rules).toHaveLength(lab.validation_rules.length);
+      expect(step2Rules).toHaveLength(lab.validation_rules.length);
 
       // Unknown/tampered beatId falls back to full rule set
       expect(selectValidationRulesForBeat(lab.validation_rules, 'nonexistent_beat')).toHaveLength(

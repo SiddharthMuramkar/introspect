@@ -16,7 +16,7 @@ tutor_notes: >
   Guide the learner through Decision 1 (keeping 18 pages of port rules as separate files inside
   the skill folder and using 0-based $ARGUMENTS[0]/$ARGUMENTS[1] to open one of them, instead of
   crowding root CLAUDE.md or copying the steps into static .claude/commands/ files) and Decision 2
-  (a skill that already has `context: fork` refers to the chat, which a forked subagent never
+  (a skill that already has `context: fork` refers to the chat, which the skill's subagent never
   sees, so its instructions must stand on their own).
 stages:
   - stage_id: stage_1_package_workflow
@@ -83,18 +83,19 @@ stages:
         label: "Move the skill to a file in `.claude/commands/`, so that it runs apart from the chat but can still read it"
         consequence_markdown: >
           A command file has no special link to the chat. Without `context: fork` it runs inline,
-          and all 60 files land in the chat. With it, the worker starts without the discussion,
-          just as before.
+          and all 60 files land in the chat. With it, the skill's subagent starts without the
+          discussion, just as before.
         tradeoff_note: "The folder that a workflow is saved in doesn't decide what it can see."
         risk_level: medium
         next_stage_id: null
       - choice_id: choice_add_context_fork
         label: "Keep `context: fork`, and rewrite the first line so that it says how to find the change with `git diff main`"
         consequence_markdown: >
-          A forked worker starts without the chat, so "the change that we just discussed" means
-          nothing to it. Now the skill itself says where to look. The worker finds the change,
-          reads the 60 files in its own context, and sends back a short report. The engineer's
-          chat stays clear for the rest of the work.
-        tradeoff_note: "A forked skill needs instructions that make sense to someone who wasn't in the chat."
+          Unlike a forked session, which copies the chat, a skill with `context: fork` starts the
+          skill's subagent without it—so "the change that we just discussed" means nothing to it.
+          Now the skill itself says where to look. The skill's subagent finds the change, reads the
+          60 files in its own context, and sends back a short report. The engineer's chat stays
+          clear for the rest of the work.
+        tradeoff_note: "A skill with `context: fork` needs instructions that make sense without the chat."
         risk_level: low
         next_stage_id: null

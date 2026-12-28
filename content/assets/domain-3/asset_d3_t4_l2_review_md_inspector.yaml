@@ -11,11 +11,12 @@ source_refs:
     ref_value: "claude-code/code-review-customize"
     scope_constraint: standard
 tutor_notes: >
-  Guide the learner across three steps without giving away exact text to type. In Step 1 they
-  find and delete the one everyday project rule that belongs in CLAUDE.md; do not name it. In
-  Step 2 guide them to add Important vs Nit severity rules and scope/skip boundaries. In Step 3
-  guide them to remove noisy formatting and catch-all rules and add concrete file:line evidence
-  guardrails and linter delegation until all errors and warnings clear.
+  Guide the learner across Step 1 and Step 3 without giving away exact text to type. In Step 1
+  they find and delete the one everyday project rule that belongs in CLAUDE.md, leaving the other
+  flagged lines for Step 3; do not name the line. In Step 3 guide them to define Important vs Nit
+  severity criteria, add scope/skip rules for `services/billing/` and `packages/generated/`,
+  remove noisy formatting and catch-all rules, and add concrete file:line evidence guardrails and
+  linter delegation until all errors and warnings clear.
 tabs:
   - id: repo_review_md
     label: "REVIEW.md"
@@ -48,14 +49,11 @@ tabs:
 steps:
   - beat_id: beat_1_review_md_purpose
     step_number: 1
-  - beat_id: beat_2_severity_and_scope_boundaries
-    step_number: 2
-    format_checks:
-      - code: REVIEW_MD_MISSING_SEVERITY_CRITERIA
-      - code: REVIEW_MD_MISSING_SCOPE_BOUNDARIES
   - beat_id: beat_3_false_positive_guardrails
     step_number: 3
     format_checks:
+      - code: REVIEW_MD_MISSING_SEVERITY_CRITERIA
+      - code: REVIEW_MD_MISSING_SCOPE_BOUNDARIES
       - code: REVIEW_MD_MISSING_FALSE_POSITIVE_GUARDRAILS
       - code: REVIEW_MD_NOISY_REVIEW_RULE
 validation_rules:
@@ -71,7 +69,6 @@ validation_rules:
     type: meaning_check
     file_id: repo_review_md
     beat_ids:
-      - beat_2_severity_and_scope_boundaries
       - beat_3_false_positive_guardrails
     section_heading_pattern: 'severity|priority|priorities|blocking|tier|level|criteria'
     min_section_chars: 30
@@ -90,7 +87,6 @@ validation_rules:
     type: meaning_check
     file_id: repo_review_md
     beat_ids:
-      - beat_2_severity_and_scope_boundaries
       - beat_3_false_positive_guardrails
     section_heading_pattern: 'scope|skip|ignore|exclu|out[- ]of[- ]scope|boundar|files'
     min_section_chars: 25

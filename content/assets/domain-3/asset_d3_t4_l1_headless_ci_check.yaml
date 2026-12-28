@@ -18,34 +18,37 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Tests whether the learner matches each requirement of a read-only CI check to a flag: approve
-  only the inspection tools including git show, keep both caps on the command line, and rely on
-  -p denying everything else.
+  only the inspection tools (reading with git needs no allow rule, and `Bash(git show *)` is left
+  out because `--output` writes a file), keep both caps on the command line, and rely on -p
+  denying everything else.
 prompt_markdown: >-
   Pinecrest Transit wants a GitHub Actions check that inspects GraphQL schemas in pull requests
-  with `git show`, caps both rounds and API spend, and can't change any files. The command
-  starts with `claude -p --output-format json --json-schema "$SCHEMA"`, so a later `jq` step can
-  read the result. Which flags complete it?
+  with read-only git commands, caps both rounds and API spend, and can't change any files. The
+  command starts with `claude -p --output-format json --json-schema "$SCHEMA"`, so a later `jq`
+  step can read the result. Which flags complete it?
 options:
   - option_id: opt_d4t29pzb
-    label: "`--max-turns 6 --max-budget-usd 2 --allowedTools \"Read,Grep,Glob,Edit,Bash(git show *)\"`, plus a prompt line that forbids edits"
+    label: "`--max-turns 6 --max-budget-usd 2 --allowedTools \"Read,Grep,Glob,Edit\"`, plus a prompt line that forbids edits"
   - option_id: opt_8sqjpyd7
     label: "`--max-turns 6 --max-budget-usd 2 --allowedTools \"Read,Grep,Glob\" --disallowedTools \"Edit,Write,Bash\"`, so changes are blocked"
   - option_id: opt_4m6mghkv
-    label: "`--max-turns 6 --max-budget-usd 2 --allowedTools \"Read,Grep,Glob,Bash(git show *)\"`, with no edit tool named anywhere in the list"
+    label: "`--max-turns 6 --max-budget-usd 2 --allowedTools \"Read,Grep,Glob\"`, with no edit tool named anywhere in the list"
   - option_id: opt_txcszgkn
-    label: "`--allowedTools \"Read,Grep,Glob,Bash(git show *)\"`, plus the round and spend limits written into the team's `CLAUDE.local.md` file"
+    label: "`--allowedTools \"Read,Grep,Glob\"`, plus the round and spend limits written into the team's `CLAUDE.local.md` file"
 server_only:
   correct_option_ids:
     - opt_4m6mghkv
   per_option_rationales:
-    opt_d4t29pzb: "`--allowedTools` approves `Edit` in advance, so only a prompt line stands between Claude and your files. A prompt guides Claude; it doesn't block a tool. Grants such as `Edit`, `Write` or `Bash(*)` don't belong in a read-only job."
-    opt_8sqjpyd7: "`--disallowedTools \"Bash\"` blocks every shell command, including `git show`, whatever the allow rules say. The check can't do its job."
-    opt_4m6mghkv: "The job can read files and run `git show`, both caps are set, and any other tool call that needs approval is denied because the run uses `-p`. Edits stay out without a separate block."
+    opt_d4t29pzb: "`--allowedTools` approves `Edit` in advance, so only a prompt line stands between Claude and your files. A prompt guides Claude; it doesn't block a tool. Grants such as `Edit`, `Write`, `Bash(*)`, or `Bash(git show *)` (which also allows `--output` to write a file) don't belong in a read-only job."
+    opt_8sqjpyd7: "`--disallowedTools \"Bash\"` blocks every shell command, including built-in read-only git commands, whatever the allow rules say. The check can't inspect the pull request with git."
+    opt_4m6mghkv: "The job can read files, reading with git needs no allow rule (leaving out `Bash(git show *)`, which would also allow `--output` to write a file), both caps are set, and any other call that needs approval is denied under `-p`."
     opt_txcszgkn: "`CLAUDE.local.md` is one developer's private notes file. It is kept out of git, so the CI runner never gets it, and it can't trigger a run or set limits. Caps belong on the command line."
   explanation_summary: >
     For a read-only CI job, run `claude -p`, approve only the inspection tools it needs with
-    `--allowedTools`, and set `--max-turns` and `--max-budget-usd` on the command. Use
-    `--disallowedTools` for tools that must stay blocked even if a settings file allows them.
+    `--allowedTools`, and set `--max-turns` and `--max-budget-usd` on the command. Reading with
+    git needs no allow rule—leave out `Bash(git show *)` because it also allows `--output`, which
+    writes a file. Use `--disallowedTools` for tools that must stay blocked even if a settings
+    file allows them.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/headless"

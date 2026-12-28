@@ -12,17 +12,11 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "claude-code/memory"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "claude-code/settings"
-    scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "claude-code/hooks"
-    scope_constraint: standard
 tutor_notes: >
-  This multi-tab lab reconstructs CCAR-F Exercise 2 in an original Meridian Ledger repository.
-  Guide the learner to validate all three tabs, inspect line-by-line diagnostics, repair each
-  file cleanly without giving them exact strings to copy, and compare their result against
-  the reference diff only after they finish.
+  This two-tab exercise repairs Meridian Ledger's CLAUDE.md and .claude/rules/ledger-migrations.md.
+  Guide the learner to validate each tab, inspect line-by-line diagnostics, repair both files
+  cleanly without giving them exact strings to copy, and compare their result against the
+  reference diff only after they finish.
 tabs:
   - id: meridian_claude_md
     label: "CLAUDE.md"
@@ -78,76 +72,6 @@ tabs:
       - Keep posted journal rows immutable; model adjustments strictly as reversing ledger entries.
       - Create database indexes with `CREATE INDEX CONCURRENTLY` to avoid locking settlement tables.
       - Verify double-entry sum invariants (`debits === credits`) with a unit test in `services/ledger/tests/`.
-  - id: meridian_settings_json
-    label: ".claude/settings.json"
-    file_kind: settings_json
-    path: ".claude/settings.json"
-    language: json
-    summary: "Project tool permissions and lifecycle guard configuration"
-    content: |
-      {
-        "permissions": {
-          "allow": [
-            "Bash(*)",
-            "Read"
-          ],
-          "deny": [
-            "Read(.env*)"
-          ]
-        },
-        "hooks": {
-          "PreToolRun": [
-            {
-              "matcher": "Edit|Write",
-              "hooks": [
-                {
-                  "type": "command",
-                  "command": ""
-                }
-              ]
-            }
-          ]
-        }
-      }
-    reference_content: |
-      {
-        "permissions": {
-          "allow": [
-            "Read",
-            "Grep",
-            "Glob",
-            "Bash(pnpm --filter @meridian/ledger test *)",
-            "Bash(pnpm typecheck)",
-            "Bash(pnpm lint)",
-            "Bash(git diff *)"
-          ],
-          "ask": [
-            "Bash(git commit *)",
-            "Bash(pnpm db:migrate *)"
-          ],
-          "deny": [
-            "Read(.env*)",
-            "Edit(.env*)",
-            "Bash(rm -rf*)",
-            "Bash(git push --force*)",
-            "Bash(psql *DROP*)"
-          ]
-        },
-        "hooks": {
-          "PreToolUse": [
-            {
-              "matcher": "Edit|Write",
-              "hooks": [
-                {
-                  "type": "command",
-                  "command": "node scripts/hooks/check-immutable-migrations.mjs",
-                  "timeout": 10
-                }
-              ]
-            }
-          ]
-        }
-      }
 steps:
   - beat_id: beat_1_refactor_root_claude_md
     step_number: 1
@@ -157,17 +81,13 @@ steps:
     step_number: 2
     file_ids:
       - meridian_rules_md
-  - beat_id: beat_3_enforce_settings_and_hooks
-    step_number: 3
-    file_ids:
-      - meridian_settings_json
 validation_rules:
   - id: meridian_claude_test_cmd
     type: value_present
     file_id: meridian_claude_md
     beat_ids:
       - beat_1_refactor_root_claude_md
-      - beat_3_enforce_settings_and_hooks
+      - beat_2_extract_path_rules
     contains_any_pattern:
       - '\bpnpm\b[^\n]*\btest\b'
       - '\bnpm\s+(?:run\s+)?test\b'
@@ -179,7 +99,7 @@ validation_rules:
     file_id: meridian_claude_md
     beat_ids:
       - beat_1_refactor_root_claude_md
-      - beat_3_enforce_settings_and_hooks
+      - beat_2_extract_path_rules
     pattern: '(?<!\S)@(?:~/|https?://)'
     message: "One import points to a file that isn't in the repository, so teammates get nothing from it."
   - id: meridian_claude_contradiction_gone
@@ -187,7 +107,7 @@ validation_rules:
     file_id: meridian_claude_md
     beat_ids:
       - beat_1_refactor_root_claude_md
-      - beat_3_enforce_settings_and_hooks
+      - beat_2_extract_path_rules
     pattern: '(?:\b(?:never|do not|don''t|avoid)\s+(?:ever\s+)?(?:run(?:ning)?|execut(?:e|ing)|us(?:e|ing))\s+(?:the\s+|all\s+|any\s+)*`?(?:(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?|vitest|jest)`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:locally|and|or|before|until|here|when|while|if|for|in|inside|on|after|unless|because|since|during)\b))|(?<!\b(?:do not|don''t|never|not|avoid|without)\s+(?:ever\s+)?)\b(?:skip(?:ping)?|omit(?:ting)?|bypass(?:ing)?)\s+(?:running\s+)?(?:the\s+|all\s+|any\s+)*`?(?:(?:p?npm\s+(?:run\s+)?(?:--filter\s+\S+\s+)?)?tests?|vitest|jest)`?(?!\s+in\s+(?:watch|parallel|production|prod)\b)(?=\s*(?:$|[.;,!)]|(?:locally|and|or|before|until|here|when|while|if|for|in|inside|on|after|unless|because|since|during)\b)))'
     message: "Remove conflicting or skip-tests directives from the workspace instructions."
   - id: meridian_rules_match_migrations
@@ -195,7 +115,6 @@ validation_rules:
     file_id: meridian_rules_md
     beat_ids:
       - beat_2_extract_path_rules
-      - beat_3_enforce_settings_and_hooks
     must_match:
       - db/migrations/001_ledger.sql
       - db/migrations/2026/002_indexes.sql
@@ -214,7 +133,6 @@ validation_rules:
     file_id: meridian_rules_md
     beat_ids:
       - beat_2_extract_path_rules
-      - beat_3_enforce_settings_and_hooks
     must_match:
       - services/ledger/src/posting.ts
       - services/ledger/src/engine/reversal.ts
@@ -226,172 +144,6 @@ validation_rules:
       - README.md
       - apps/marketing/index.html
     message: "Define valid path patterns that also match the ledger service's TypeScript source at any depth."
-  - id: meridian_settings_three_lists
-    type: settings_permissions
-    file_id: meridian_settings_json
-    beat_ids:
-      - beat_3_enforce_settings_and_hooks
-    require_lists:
-      - allow
-      - ask
-      - deny
-    message: "Permissions need all three lists: allowed actions, actions to confirm first, and blocked actions."
-  - id: meridian_settings_no_wildcard_allow
-    type: settings_permissions
-    file_id: meridian_settings_json
-    beat_ids:
-      - beat_3_enforce_settings_and_hooks
-    checks:
-      - tool: Bash
-        arg: "git push origin main"
-        expect: not_allow
-      - tool: Bash
-        arg: "git reset --hard"
-        expect: not_allow
-      - tool: Bash
-        arg: "curl https://example.com"
-        expect: not_allow
-      - tool: Bash
-        arg: "sudo id"
-        expect: not_allow
-    message: "The allowed list still lets broad or risky git and shell commands run without confirmation."
-  - id: meridian_settings_allow_read
-    type: settings_permissions
-    file_id: meridian_settings_json
-    beat_ids:
-      - beat_3_enforce_settings_and_hooks
-    checks:
-      - tool: Read
-        arg: "services/ledger/src/posting.ts"
-        expect: allow
-    message: "Safe file reads aren't in the allowed list."
-  - id: meridian_settings_allow_test
-    type: settings_permissions
-    file_id: meridian_settings_json
-    beat_ids:
-      - beat_3_enforce_settings_and_hooks
-    require_any_check: true
-    checks:
-      - tool: Bash
-        arg: "pnpm test"
-        expect: allow
-      - tool: Bash
-        arg: "pnpm test unit"
-        expect: allow
-      - tool: Bash
-        arg: "pnpm --filter @meridian/ledger test"
-        expect: allow
-      - tool: Bash
-        arg: "pnpm --filter @meridian/ledger test unit"
-        expect: allow
-    message: "Running tests isn't in the allowed list."
-  - id: meridian_settings_allow_lint
-    type: settings_permissions
-    file_id: meridian_settings_json
-    beat_ids:
-      - beat_3_enforce_settings_and_hooks
-    require_any_check: true
-    checks:
-      - tool: Bash
-        arg: "pnpm lint"
-        expect: allow
-      - tool: Bash
-        arg: "pnpm run lint"
-        expect: allow
-    message: "Running the linter isn't in the allowed list."
-  - id: meridian_settings_allow_diff
-    type: settings_permissions
-    file_id: meridian_settings_json
-    beat_ids:
-      - beat_3_enforce_settings_and_hooks
-    require_any_check: true
-    checks:
-      - tool: Bash
-        arg: "git diff"
-        expect: allow
-      - tool: Bash
-        arg: "git diff HEAD"
-        expect: allow
-    message: "Viewing diffs isn't in the allowed list."
-  - id: meridian_settings_ask_commits
-    type: settings_permissions
-    file_id: meridian_settings_json
-    beat_ids:
-      - beat_3_enforce_settings_and_hooks
-    skip_if_list_missing: ask
-    checks:
-      - tool: Bash
-        arg: "git commit -m 'fix'"
-        expect: explicit_ask
-    message: "Commits aren't listed to confirm with a person first."
-  - id: meridian_settings_ask_migrations
-    type: settings_permissions
-    file_id: meridian_settings_json
-    beat_ids:
-      - beat_3_enforce_settings_and_hooks
-    skip_if_list_missing: ask
-    require_any_check: true
-    checks:
-      - tool: Bash
-        arg: "pnpm db:migrate"
-        expect: explicit_ask
-      - tool: Bash
-        arg: "pnpm db:migrate up"
-        expect: explicit_ask
-    message: "Database migrations aren't listed to confirm with a person first."
-  - id: meridian_settings_deny_secrets
-    type: settings_permissions
-    file_id: meridian_settings_json
-    beat_ids:
-      - beat_3_enforce_settings_and_hooks
-    checks:
-      - tool: Read
-        arg: ".env"
-        expect: deny
-      - tool: Read
-        arg: ".env.local"
-        expect: deny
-      - tool: Edit
-        arg: ".env"
-        expect: deny
-      - tool: Edit
-        arg: ".env.local"
-        expect: deny
-    message: "Secret environment files aren't blocked from both reading and editing."
-  - id: meridian_settings_deny_recursive_delete
-    type: settings_permissions
-    file_id: meridian_settings_json
-    beat_ids:
-      - beat_3_enforce_settings_and_hooks
-    checks:
-      - tool: Bash
-        arg: "rm -rf build"
-        expect: deny
-    message: "Recursive deletes aren't blocked."
-  - id: meridian_settings_deny_force_push
-    type: settings_permissions
-    file_id: meridian_settings_json
-    beat_ids:
-      - beat_3_enforce_settings_and_hooks
-    checks:
-      - tool: Bash
-        arg: "git push --force origin main"
-        expect: deny
-    message: "Force pushes aren't blocked."
-  - id: meridian_settings_working_hook
-    type: hook_exists
-    file_id: meridian_settings_json
-    beat_ids:
-      - beat_3_enforce_settings_and_hooks
-    event: PreToolUse
-    matcher_must_match:
-      - Edit
-      - Write
-    matcher_must_reject:
-      - Read
-    require_command: true
-    disallow_echo_only: true
-    message: "Nothing checks edits and file writes before they happen."
 reference_solution:
   meridian_claude_md: |
     # Meridian Ledger Monorepo
@@ -419,42 +171,3 @@ reference_solution:
     - Keep posted journal rows immutable; model adjustments strictly as reversing ledger entries.
     - Create database indexes with `CREATE INDEX CONCURRENTLY` to avoid locking settlement tables.
     - Verify double-entry sum invariants (`debits === credits`) with a unit test in `services/ledger/tests/`.
-  meridian_settings_json: |
-    {
-      "permissions": {
-        "allow": [
-          "Read",
-          "Grep",
-          "Glob",
-          "Bash(pnpm --filter @meridian/ledger test *)",
-          "Bash(pnpm typecheck)",
-          "Bash(pnpm lint)",
-          "Bash(git diff *)"
-        ],
-        "ask": [
-          "Bash(git commit *)",
-          "Bash(pnpm db:migrate *)"
-        ],
-        "deny": [
-          "Read(.env*)",
-          "Edit(.env*)",
-          "Bash(rm -rf*)",
-          "Bash(git push --force*)",
-          "Bash(psql *DROP*)"
-        ]
-      },
-      "hooks": {
-        "PreToolUse": [
-          {
-            "matcher": "Edit|Write",
-            "hooks": [
-              {
-                "type": "command",
-                "command": "node scripts/hooks/check-immutable-migrations.mjs",
-                "timeout": 10
-              }
-            ]
-          }
-        ]
-      }
-    }

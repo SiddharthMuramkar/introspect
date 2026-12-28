@@ -42,6 +42,7 @@ out_of_scope_guardrails:
 
 widget_asset_ids:
   - asset_d3_t4_l2_review_md_inspector
+  - asset_d3_t4_l2_review_rules_lab
   - asset_d3_t4_l2_review_check
 
 quiz_asset_ids:
@@ -74,11 +75,9 @@ teaching_beats:
     learner:
       title: "Keep review rules in REVIEW.md"
       explain: |
-        **Code Review** is a service Anthropic runs for GitHub. It reviews pull requests, checks each finding against your code, and posts inline comments plus a check run (a status entry on the pull request). It is separate from a `claude -p` review job you script yourself.
+        **Code Review** is Anthropic's managed GitHub service: it reviews pull requests and posts inline comments plus a check run, reading **`REVIEW.md`** from the default or base branch (never the PR's unmerged edits). Protect your default branch so it honors lowering a finding's severity, excluding paths or issue types, and capping nits.
 
-        `CLAUDE.md` holds everyday project rules, such as test commands. **`REVIEW.md`**, a plain Markdown file at the repository root, holds only review rules: what to flag, how serious it is, what to skip.
-
-        Code Review reads `REVIEW.md` from your default or base branch, never from the pull request's own unmerged edits. Protect your default branch: only then does it honor lowering a finding's severity, excluding paths or issue types, and capping nits (minor comments).
+        `CLAUDE.md` holds everyday project rules; `REVIEW.md` holds review-only rules. The exam guide puts review rules for a CI job in `CLAUDE.md`. Today `claude -p` loads that file, except with `--bare`, and reads `REVIEW.md` only if the prompt names it or runs `/code-review`.
       try_it: "One line in the starter REVIEW.md below is an everyday project rule that belongs in CLAUDE.md. Delete it, then click Check my work."
       opener: "Read each line of this starter `REVIEW.md` and ask who needs it: someone reviewing a pull request, or anyone working in the repo?"
       starters:
@@ -90,38 +89,36 @@ teaching_beats:
     title: "Explicit Important vs. Nit Severity, Scope Boundaries & Merge Gates"
     target_concept: >
       Define unambiguous Important criteria (correctness bugs, security flaws, data loss, broken
-      migrations) versus advisory Nit notes, and declare explicit skip lists (lockfiles,
-      generated OpenAPI/GraphQL code, vendored assets) so review capacity targets authored code.
-      Managed Code Review posts a neutral check run and does not block merges on its own; to gate
-      merges, a CI check fails only when the Important count is above zero (reading Code Review's
-      `normal` check-run summary count or a headless `claude -p --output-format json --json-schema`
-      blocking count) while still allowing advisory Nit comments to post.
+      releases) versus advisory Nit notes, declare explicit skip lists (generated files without
+      skipping high-risk folders like payments), require concrete proof (file, line, and calling
+      code), and return a structured list (file, line, severity, message) from `claude -p` so CI
+      posts inline comments and gates merges instead of dumping text into one summary comment.
+      Managed Code Review posts a neutral check run whose last Details line holds counts; if that
+      line of counts is missing, there is no verdict, not zero.
     exam_traps:
       - "Leaving severity undefined so minor refactor suggestions get marked Important"
-      - "Reviewing auto-generated lockfiles and compiled bundles alongside hand-written business logic"
-      - "Expecting managed Code Review or a prose line in REVIEW.md to fail GitHub merge checks automatically without reading the Important count in CI"
-    check_goal: "Learner repairs a noisy REVIEW.md with severity tiers and scope skip rules, and connects Important counts to merge-blocking CI gates."
+      - "Skipping a high-risk folder alongside generated files, hiding a real bug"
+      - "Treating a missing Code Review count line as zero findings, or expecting plain text from `claude -p` to post inline comments and stop a merge"
+    check_goal: "Learner tests severity criteria, skip boundaries, proof rules, and text vs structured list output until one Important comment lands on the right line and stops the merge."
     asset_ids:
-      - asset_d3_t4_l2_review_md_inspector
+      - asset_d3_t4_l2_review_rules_lab
+    pinned_source_refs:
+      - "claude-code/headless#get-structured-output"
+      - "claude-code/code-review-customize#use-reviewmd-for-review-only-rules"
     learner:
       title: "Set severity tiers, scope, and merge gates"
       explain: |
-        Two kinds of rules in `REVIEW.md` focus a review:
+        `REVIEW.md` separates must-fix **Important** findings from **advisory (Nit)** comments, sets which paths to check or skip, and states what evidence a finding needs.
 
-        - **Severity**: define **Important** (security flaws, data loss, broken migrations, unhandled errors) versus **advisory (Nit)** (readability suggestions), and cap nits if needed.
-        - **Scope**: name high-risk folders to always check, such as `services/orders/`, and paths to skip, such as generated clients, lockfiles, and vendored code (third-party code copied into your repo).
+        Anthropic's managed Code Review finishes as *neutral*, so it never blocks a merge alone. The last line of its Details text holds counts like `{"nit":1,"normal":2,"pre_existing":0}` (`normal` means Important), so CI fails when `normal` is above zero. If that line of counts is missing, there is no verdict, not zero.
 
-        Code Review's check run ends as *neutral*, so it never blocks a merge by itself. The last line of its Details text holds the counts:
-
-        `{"nit":1,"normal":2,"pre_existing":0}`
-
-        Here `normal` means Important. To block merges, add a CI step that fails when `normal` is above zero. A `claude -p` job can return its own count with `--json-schema`.
-      try_it: "Solstice Analytics charges customers from services/billing/ and generates API clients into packages/generated/. Add rules to REVIEW.md below that define Important and Nit and say what to always check and what to skip, then click Check my work."
-      opener: "Picture a pull request that updates dependencies and also fixes a billing bug. Which of its files should a reviewer spend time on, and which findings should stop the merge?"
+        A `claude -p` review job needs its own rules and output format to gate a merge.
+      try_it: "Try different rules and outputs for the shop's pull-request job below, pick a guess, and click Run until one comment lands on the right line."
+      opener: "Run the opening settings once. Why didn't any comment land on a line, and why didn't the merge stop?"
       starters:
-        - "What does the Pre-existing severity tag mean?"
-        - "How would a CI step read that last line?"
-        - "How can Claude Approvals gate a pull request?"
+        - "Why does a missing count line mean no verdict instead of zero?"
+        - "How does a claude -p job post comments on specific lines?"
+        - "What happens if a skip rule covers too many folders?"
 
   - beat_id: beat_3_false_positive_guardrails
     title: "False-Positive Guardrails & Delegating Style to Linters"
@@ -146,8 +143,8 @@ teaching_beats:
         - **Require concrete evidence**: ask for the exact `file:line` in the diff and the code that calls it, and have Claude check whether an earlier step already validates the input. Don't accept a guess from a variable name or a self-rated confidence score.
 
         On a warehouse export handler, for example, a useful finding names the exact line where one customer could read another customer's rows.
-      try_it: "Find the starter lines that would fill pull requests with noise and remove them. Then add guardrails for style and for evidence, and click Check my work until every error and warning clears."
-      opener: "Run Check my work on `REVIEW.md` to see the flagged lines. What comments would each make on a pull request?"
+      try_it: "Solstice Analytics bills from services/billing/ and generates clients in packages/generated/. Remove the noisy lines, add severity, scope, skip, style, and evidence rules, then click Check my work."
+      opener: "Run Check my work on `REVIEW.md` to see the remaining flagged lines. Which rules belong for `services/billing/` and `packages/generated/`, and which starter lines would fill pull requests with noise?"
       starters:
         - "How do I test REVIEW.md changes on past bugs?"
         - "Can I set a stricter bar just for scripts/?"
@@ -197,23 +194,24 @@ teaching_beats:
 
 checked_facts:
   - id: where_ci_review_rules_go
-    wrong_belief: "Rules for an automatic review can only go in CLAUDE.md."
-    fact: "The exam guide names CLAUDE.md for giving CI-invoked Claude Code project context (testing standards, fixture conventions, and review criteria), and REVIEW.md as repository instructions for code review only. In today's docs, CLAUDE.md holds project-wide instructions that Claude Code reads for every task including reviews, and REVIEW.md holds review-only rules; the Code Review service reads both, along with AGENTS.md (another project-wide rules file)."
+    wrong_belief: "claude -p automatically loads REVIEW.md on its own, or never loads CLAUDE.md."
+    fact: "The exam guide puts review rules for a CI job in CLAUDE.md. Today claude -p loads CLAUDE.md unless --bare is set, and reads REVIEW.md only if the prompt names it or runs /code-review; Anthropic's managed Code Review reads REVIEW.md from the default or base branch, never from the PR's unmerged edits."
     sources:
       - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
       - "claude-code/code-review-customize#customize-code-review"
       - "claude-code/code-review-customize#use-claudemd-or-agentsmd-for-project-wide-rules"
-    official_url: "https://code.claude.com/docs/en/code-review-customize"
-    steps:
-      - beat_1_review_md_purpose
-  - id: review_md_is_not_read_from_the_pr
-    wrong_belief: "If Code Review ignores a REVIEW.md change in the same pull request, the file has a mistake, or pushing again will help."
-    fact: "Code Review reads REVIEW.md from the pull request's base branch or the default branch, never from the pull request's own changes, so merge the change to REVIEW.md first."
-    sources:
       - "claude-code/code-review-customize#which-branch-reviewmd-is-read-from"
     official_url: "https://code.claude.com/docs/en/code-review-customize#which-branch-review-md-is-read-from"
     steps:
       - beat_1_review_md_purpose
+  - id: missing_count_line_and_list_output
+    wrong_belief: "If Code Review's line of counts is missing, there were zero findings, and plain text from claude -p can post inline comments and stop a merge."
+    fact: "If Code Review's line of counts is missing, there is no verdict, not zero. In a claude -p review job, plain text puts findings into one comment and gives CI no count to stop the merge; returning a structured list with file, line, severity, and message lets CI comment on each line and gate the merge."
+    sources:
+      - "claude-code/headless#get-structured-output"
+    official_url: "https://code.claude.com/docs/en/code-review-pull-requests"
+    steps:
+      - beat_2_severity_and_scope_boundaries
   - id: separate_reviewer_finds_more
     wrong_belief: "The session that wrote the code reviews it best, because it knows the most about it, or because you can tell it to be strict."
     fact: "The session that wrote the code still holds its earlier reasoning and is less likely to question its own choices, so a separate Claude without that reasoning finds problems better."
