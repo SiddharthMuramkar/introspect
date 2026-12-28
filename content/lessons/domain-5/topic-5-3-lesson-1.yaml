@@ -62,6 +62,10 @@ teaching_beats:
     check_goal: "Learner distinguishes raw uncalibrated confidence gates from field-level confidence scores calibrated against measured accuracy on a labeled validation set."
     asset_ids:
       - asset_d5_t3_l1_calibration_walkthrough
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+      - "exam-guide/ccar-f-v1.2#page-3-exam-scenarios"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
     learner:
       title: "Test confidence scores against real answers"
       explain: |
@@ -116,6 +120,8 @@ teaching_beats:
     check_goal: "Learner constructs a stratified audit allocation covering both high-risk and routine high-confidence strata."
     asset_ids:
       - asset_d5_t3_l1_calibration_walkthrough
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
     learner:
       title: "Choosing which documents people check"
       explain: |
@@ -144,6 +150,8 @@ teaching_beats:
     check_goal: "Learner combines calibrated confidence routing, ambiguity triggers, and continuous empirical recalibration."
     asset_ids:
       - asset_d5_t3_l1_calibration_concept_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
     learner:
       title: "Keep review working as documents change"
       explain: |
@@ -156,3 +164,31 @@ teaching_beats:
         - "How should reviewers handle two documents that contradict each other?"
         - "How quickly can a layout change show up in audit metrics?"
         - "Should we recalibrate after every small prompt tweak?"
+
+checked_facts:
+  - id: confidence_score_is_not_accuracy
+    wrong_belief: "A confidence score of 95 means that 95% of such answers are right."
+    fact: "A confidence score of 95 is only a number that the model writes about its own answer, so compare such scores with answers checked by people before you use them to skip a review."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=23"
+    steps:
+      - beat_1_uncalibrated_confidence_trap
+  - id: high_scores_need_a_random_sample
+    wrong_belief: "People only need to check the items with a low score."
+    fact: "The model can give a high score to a wrong answer, so people also check a random sample of the high-score items, to measure how many are wrong and to find new kinds of mistakes."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=23"
+    steps:
+      - beat_3_stratified_human_sampling
+      - beat_4_targeted_audit_queues
+  - id: extractor_is_an_app_you_build
+    wrong_belief: "An extractor is a feature of Claude or a package that you install."
+    fact: "An extractor is an app that you build with Claude: it takes information out of documents and returns it in the fields that you define."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-3-exam-scenarios"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=4"
+    steps:
+      - beat_1_uncalibrated_confidence_trap

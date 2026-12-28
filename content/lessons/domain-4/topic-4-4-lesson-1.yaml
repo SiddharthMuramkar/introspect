@@ -57,6 +57,12 @@ teaching_beats:
     check_goal: "Learner explains why fresh-context isolation beats same-session self-critique, role-play, or extended thinking."
     asset_ids:
       - asset_d4_t4_l1_multipass_walkthrough
+    pinned_source_refs:
+      - "claude-code/best-practices#what-you-can-stop-doing"
+      - "platform/prompt-engineering-be-clear#move-from-extended-thinking-to-adaptive-thinking"
+      - "platform/prompt-engineering-be-clear#guide-claudes-thinking"
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-"
+      - "claude-code/best-practices#know-what-subagents-cost"
     learner:
       title: "Why self-review misses your own bugs"
       explain: |
@@ -86,6 +92,9 @@ teaching_beats:
     check_goal: "Learner specifies the unbiased input package for both code and extracted-data independent reviewers."
     asset_ids:
       - asset_d4_t4_l1_fresh_context_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-"
+      - "claude-code/best-practices#know-what-subagents-cost"
     learner:
       title: "Start the reviewer with a clean slate"
       explain: |
@@ -145,6 +154,9 @@ teaching_beats:
     check_goal: "Learner adds a synthesis and verification pass with deduplication, diff evidence checks, REVIEW.md thresholds, detected_pattern logging, and calibrated routing."
     asset_ids:
       - asset_d4_t4_l1_multipass_walkthrough
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-"
+      - "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
     learner:
       title: "Turn raw findings into a useful report"
       explain: |
@@ -159,3 +171,35 @@ teaching_beats:
         - "Can plain code merge duplicate findings before Claude runs?"
         - "How many real reviews does confidence calibration take?"
         - "What counts as concrete diff proof for a finding?"
+
+checked_facts:
+  - id: thinking_is_not_a_reviewer
+    wrong_belief: "More thinking in the same conversation is as good as a separate reviewer."
+    fact: "The exam guide says that a separate reviewer finds hidden problems better than extended thinking (extra reasoning before the answer); today's docs still say that a fresh reviewer helps, because it has not seen the reasoning behind the work, but they call extended thinking outdated and recommend adaptive thinking, where Claude decides how much to think."
+    sources:
+      - "claude-code/best-practices#what-you-can-stop-doing"
+      - "platform/prompt-engineering-be-clear#move-from-extended-thinking-to-adaptive-thinking"
+      - "platform/prompt-engineering-be-clear#guide-claudes-thinking"
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/extended-thinking"
+    steps:
+      - beat_1_self_review_bias
+  - id: confidence_score_use
+    wrong_belief: "A confidence score is always wrong, or it can replace the written rules."
+    fact: "A confidence score (how sure Claude says it is) can help decide how each finding is reviewed, but it does not replace written rules about what to report and what to skip."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-"
+      - "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=20"
+    steps:
+      - beat_4_finding_verification_synthesis
+  - id: independent_reviewer_is_a_new_call
+    wrong_belief: "An independent reviewer needs a second server, another account or a different model."
+    fact: "An independent reviewer is another Claude call that has not seen the reasoning behind the work, and it can even be the same model."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-"
+      - "claude-code/best-practices#know-what-subagents-cost"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=20"
+    steps:
+      - beat_1_self_review_bias
+      - beat_2_fresh_context_reviewer

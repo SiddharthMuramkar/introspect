@@ -64,6 +64,12 @@ teaching_beats:
     check_goal: "Learner reads a short real request and finds why a strict tool alone does not guarantee structured output on every reply."
     asset_ids:
       - asset_d4_t2_l1_request_check
+    pinned_source_refs:
+      - "platform/define-tools#forcing-tool-use"
+      - "platform/define-tools#alternatives-to-forced-tool-use"
+      - "exam-guide/ccar-f-v1.2#page-17-task-statement-43-enforce-structured-out"
+      - "platform/structured-outputs#how-structured-outputs-work"
+      - "platform/structured-outputs#when-to-use-structured-outputs"
     learner:
       title: "Enforce the JSON shape, don't just ask"
       explain: |
@@ -115,6 +121,8 @@ teaching_beats:
     check_goal: "Learner selects nullable JSON Schema fields kept inside required so absent facts return null cleanly without dropping keys or triggering fabricated values."
     asset_ids:
       - asset_d4_t2_l1_schema_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-17-task-statement-43-enforce-structured-out"
     learner:
       title: "Leave room for missing or unusual facts"
       explain: |
@@ -190,3 +198,33 @@ teaching_beats:
         - "What stop_reason values mean the JSON may be incomplete?"
         - "Which JSON Schema keywords aren't enforced by structured outputs?"
         - "What should code do when a post-parse check fails?"
+
+checked_facts:
+  - id: forced_tool_call_support
+    wrong_belief: "Setting tool_choice to force a tool call works on every Claude model."
+    fact: "The exam guide says that `tool_choice` set to `any`, or to one named tool, makes Claude call a tool; today's docs say that some newer models, such as Opus 5.6 and Sonnet 5.6, answer both settings with an error, and that structured outputs give you JSON instead."
+    sources:
+      - "platform/define-tools#forcing-tool-use"
+      - "platform/define-tools#alternatives-to-forced-tool-use"
+      - "exam-guide/ccar-f-v1.2#page-17-task-statement-43-enforce-structured-out"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use"
+    steps:
+      - beat_1_schema_vs_prose_json
+  - id: json_without_a_tool
+    wrong_belief: "You need a tool to get JSON that fits a schema."
+    fact: "The exam guide calls a tool with a JSON schema (a description of the allowed fields) the most reliable way to get JSON in a fixed shape; today's docs offer structured outputs, which put that JSON straight into Claude's reply without a tool."
+    sources:
+      - "platform/structured-outputs#how-structured-outputs-work"
+      - "platform/structured-outputs#when-to-use-structured-outputs"
+      - "exam-guide/ccar-f-v1.2#page-17-task-statement-43-enforce-structured-out"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/structured-outputs#how-structured-outputs-work"
+    steps:
+      - beat_1_schema_vs_prose_json
+  - id: required_and_nullable
+    wrong_belief: "A field that may be missing must be left out of `required`, because required means that it needs a real value."
+    fact: "The exam guide says to make a field optional (nullable) when the document may not have the value; today's docs say to keep the field required and allow `null`, because Claude might skip an optional field even when the value is there."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-17-task-statement-43-enforce-structured-out"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting#a-value-is-made-up-or-missing"
+    steps:
+      - beat_2_nullable_and_unknown_fields

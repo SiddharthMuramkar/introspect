@@ -74,6 +74,9 @@ teaching_beats:
     check_goal: "Learner works out what a four-turn window still holds on turn 8 of the kitchen chat, and says when compacting would have kept the budget and the wheelchair space."
     asset_ids:
       - asset_d5_t1_l2_window_check
+    pinned_source_refs:
+      - "platform/chain-prompts#migration-considerations"
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
     learner:
       title: "Shrink the chat before quality drops"
       explain: |
@@ -105,6 +108,8 @@ teaching_beats:
     check_goal: "Learner compares four summaries of the repair chat with the original turns, spots the rounded limit, the merged decision and the question turned into a fact, and explains how a case facts block prevents this."
     asset_ids:
       - asset_d5_t1_l2_summary_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
     learner:
       title: "What a summary needs to hold"
       explain: |
@@ -132,6 +137,9 @@ teaching_beats:
     check_goal: "Learner overwrites saved history in the lab to see Saved history intact break, tests live-timestamp prefix mutation, and verifies the clean prompt-only path."
     asset_ids:
       - asset_d5_t1_l2_compaction_sim
+    pinned_source_refs:
+      - "platform/chain-prompts#migration-considerations"
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
     learner:
       title: "What compaction should leave alone"
       explain: |
@@ -163,6 +171,9 @@ teaching_beats:
     check_goal: "Learner matches /compact to continuing the same work and /clear to an unrelated next job, and says when notes must be saved first."
     asset_ids:
       - asset_d5_t1_l2_compaction_concept_check
+    pinned_source_refs:
+      - "agent-sdk/subagents#what-subagents-inherit"
+      - "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
     learner:
       title: "Keep a large codebase investigation clean"
       explain: |
@@ -179,3 +190,32 @@ teaching_beats:
         - "Should scratchpad files be committed to Git?"
         - "Can I give /compact custom focus instructions?"
         - "Which search tasks aren't worth a subagent?"
+
+checked_facts:
+  - id: changing_earlier_turns_can_end_in_400
+    wrong_belief: "Shortening old turns or changing the start of a request can only cost details or time; the request itself always works."
+    fact: "The exam guide warns that vague summaries of old turns can lose exact amounts and dates; today, on some current Claude models, a request can also end in a 400 error if your own code changes the system prompt, the tools or old turns and still sends back the thinking that Claude wrote before the change."
+    sources:
+      - "platform/chain-prompts#migration-considerations"
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#migration-considerations"
+    steps:
+      - beat_1_compaction_triggers
+      - beat_3_prompt_only_and_prefix_safety
+  - id: case_facts_block_is_in_every_prompt
+    wrong_belief: "It is enough to keep the case facts in a database table."
+    fact: "A case facts block holds facts such as amounts, dates, order numbers and statuses; it stays outside the summarized history, and your app includes it in every prompt."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=21"
+    steps:
+      - beat_2_fact_preserving_summaries
+  - id: new_subagent_does_not_know_the_chat
+    wrong_belief: "All agents in one session share the same conversation."
+    fact: "A new subagent starts without the main conversation, unless it is a fork, which gets a copy of it, so the prompt that starts it must include the file paths, error messages, decisions and findings of other agents that it needs."
+    sources:
+      - "agent-sdk/subagents#what-subagents-inherit"
+      - "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/subagents#what-subagents-inherit"
+    steps:
+      - beat_4_exploration_scratchpads

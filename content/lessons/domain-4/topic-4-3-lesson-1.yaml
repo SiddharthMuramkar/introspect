@@ -61,6 +61,10 @@ teaching_beats:
     check_goal: "Learner classifies candidate workloads by SLA fit and chains lookups between two batches via custom_id."
     asset_ids:
       - asset_d4_t3_l1_sla_check
+    pinned_source_refs:
+      - "platform/batch-processing#batch-limitations"
+      - "platform/batch-processing#faq"
+      - "exam-guide/ccar-f-v1.2#page-19-task-statement-45-design-efficient-batch"
     learner:
       title: "Match the API to your deadline"
       explain: |
@@ -90,6 +94,9 @@ teaching_beats:
     check_goal: "Learner picks a custom_id that is valid, unique and repeatable, rather than a row position or a title, in Decision 1 of the walkthrough."
     asset_ids:
       - asset_d4_t3_l1_batches_diagram
+    pinned_source_refs:
+      - "platform/batch-processing#retrieving-batch-results"
+      - "platform/batch-processing#best-practices-for-effective-batching"
     learner:
       title: "Tag every row with a custom_id"
       explain: |
@@ -121,6 +128,8 @@ teaching_beats:
     check_goal: "Learner keeps good results, repairs the root cause, and resends only the affected rows in the map archive's quick check."
     asset_ids:
       - asset_d4_t3_l1_batches_check
+    pinned_source_refs:
+      - "platform/batch-processing#retrieving-batch-results"
     learner:
       title: "Keep what worked, retry only failures"
       explain: |
@@ -152,6 +161,10 @@ teaching_beats:
     check_goal: "Learner chooses both synchronous trial size and deadline-safe submission cadence in Decision 2 of the walkthrough."
     asset_ids:
       - asset_d4_t3_l1_batches_diagram
+    pinned_source_refs:
+      - "platform/batch-processing#batch-limitations"
+      - "platform/batch-processing#faq"
+      - "exam-guide/ccar-f-v1.2#page-19-task-statement-45-design-efficient-batch"
     learner:
       title: "Size your trial and schedule to the deadline"
       explain: |
@@ -166,3 +179,34 @@ teaching_beats:
         - "What if my downstream deadline is shorter than 24 hours?"
         - "How do I pick which rows go into a pilot sample?"
         - "When should I split one large job into multiple smaller batches?"
+
+checked_facts:
+  - id: one_result_per_request
+    wrong_belief: "A batch gives back fewer results when some requests fail."
+    fact: "A batch gives back one result for every request you sent, also for requests that failed, were canceled or expired."
+    sources:
+      - "platform/batch-processing#retrieving-batch-results"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/batch-processing#retrieving-batch-results"
+    steps:
+      - beat_2_custom_id_correlation
+      - beat_3_partial_failure_resubmission
+  - id: batch_time_is_no_promise
+    wrong_belief: "A batch is always done within an hour, or at least within 24 hours."
+    fact: "A batch can take up to 24 hours and has no promised finish time, and a request that is not done by then expires, so you may get no answer for it."
+    sources:
+      - "platform/batch-processing#batch-limitations"
+      - "platform/batch-processing#faq"
+      - "exam-guide/ccar-f-v1.2#page-19-task-statement-45-design-efficient-batch"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/batch-processing#batch-limitations"
+    steps:
+      - beat_1_sla_workload_matching
+      - beat_4_pilot_before_scale
+  - id: match_results_by_custom_id
+    wrong_belief: "Results come back in the order you sent the requests, so the position is enough to match them."
+    fact: "Batch results can come back in any order, so use the `custom_id` that you gave each request to find out which result belongs to it."
+    sources:
+      - "platform/batch-processing#retrieving-batch-results"
+      - "platform/batch-processing#best-practices-for-effective-batching"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/batch-processing#retrieving-batch-results"
+    steps:
+      - beat_2_custom_id_correlation

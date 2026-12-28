@@ -60,6 +60,14 @@ teaching_beats:
     check_goal: "Learner offers trail-guide pages as Resources and a keyword search as a Tool, although both only read, in Decision 1 of the walkthrough."
     asset_ids:
       - asset_d2_t3_l2_mcp_primitives_diagram
+    pinned_source_refs:
+      - "mcp/spec-server-resources#user-interaction-model"
+      - "mcp/spec-server-tools#user-interaction-model"
+      - "mcp/spec-server-resources#reading-resources"
+      - "mcp/spec-server-resources#resource"
+      - "mcp/spec-server-resources#https"
+      - "claude-code/mcp#mark-tools-that-are-safe-to-call-twice"
+      - "mcp/architecture-overview#primitives"
     learner:
       title: "Resources share read-only context; tools take actions"
       explain: |
@@ -114,6 +122,10 @@ teaching_beats:
     check_goal: "Learner selects an index Resource paired with an RFC 6570 URI template in `resources/templates/list` with two slots for 7,200 trail reports in Decision 3 of the walkthrough."
     asset_ids:
       - asset_d2_t3_l2_mcp_primitives_diagram
+    pinned_source_refs:
+      - "mcp/spec-server-resources#reading-resources"
+      - "mcp/spec-server-resources#resource"
+      - "mcp/spec-server-resources#https"
     learner:
       title: "Use URI templates when a catalog is huge"
       explain: |
@@ -140,6 +152,9 @@ teaching_beats:
     check_goal: "Learner keeps care guides as Resources for staff and adds one focused Tool for a chat where Claude has to fetch a guide itself, in the step Concept Check."
     asset_ids:
       - asset_d2_t3_l2_concept_check
+    pinned_source_refs:
+      - "mcp/spec-server-resources#user-interaction-model"
+      - "mcp/spec-server-tools#user-interaction-model"
     learner:
       title: "Pair Resources for lookup with Tools for execution"
       explain: |
@@ -154,3 +169,35 @@ teaching_beats:
         - "Can a Tool result link back to a Resource URI?"
         - "What happens if a Resource changes mid-session?"
         - "How do I keep a server's tool list small?"
+
+checked_facts:
+  - id: who_decides_resource_or_tool
+    wrong_belief: "Everything that only reads must be a resource, and tools are only for changes."
+    fact: "With a resource, the app decides how it reaches Claude, for example when a person attaches it, while with a tool, Claude decides when to call it."
+    sources:
+      - "mcp/spec-server-resources#user-interaction-model"
+      - "mcp/spec-server-tools#user-interaction-model"
+    official_url: "https://modelcontextprotocol.io/specification/2026-07-28/server/resources#user-interaction-model"
+    steps:
+      - beat_1_resources_vs_tools
+      - beat_4_combining_resources_and_tools
+  - id: resource_uri_is_not_a_web_page
+    wrong_belief: "The address of a resource is always a normal web address that opens in a browser."
+    fact: "An address such as `tickets://records/42/summary` identifies data on the MCP server, and the app gets that data by sending the address to the MCP server in a `resources/read` request; an `https://` address is meant for data that the app can load from the web by itself."
+    sources:
+      - "mcp/spec-server-resources#reading-resources"
+      - "mcp/spec-server-resources#resource"
+      - "mcp/spec-server-resources#https"
+    official_url: "https://modelcontextprotocol.io/specification/2026-07-28/server/resources#reading-resources"
+    steps:
+      - beat_1_resources_vs_tools
+      - beat_3_resource_templates
+  - id: a_tool_can_only_read
+    wrong_belief: "A tool always changes something, so a job that only reads can never be a tool."
+    fact: "Not every tool changes something: some tools just read, for example a tool that queries a database."
+    sources:
+      - "claude-code/mcp#mark-tools-that-are-safe-to-call-twice"
+      - "mcp/architecture-overview#primitives"
+    official_url: "https://code.claude.com/docs/en/mcp#mark-tools-that-are-safe-to-call-twice"
+    steps:
+      - beat_1_resources_vs_tools

@@ -63,6 +63,8 @@ teaching_beats:
     check_goal: "Learner combines concrete edge-case I/O examples with the interview pattern to clarify transformations and surface hidden design considerations before coding."
     asset_ids:
       - asset_d3_t3_l2_refinement_walkthrough
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
     learner:
       title: "Settle the details before coding"
       explain: |
@@ -92,6 +94,8 @@ teaching_beats:
     check_goal: "Learner reads real test output, decides whether the tests fail for the right reason, and picks the next move in a test-first loop."
     asset_ids:
       - asset_d3_t3_l2_tdd_loop_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
     learner:
       title: "Work from tests"
       explain: |
@@ -122,6 +126,8 @@ teaching_beats:
     check_goal: "Learner batches linked bugs into one detailed message while building multi-part features in checked slices and isolating independent fixes sequentially."
     asset_ids:
       - asset_d3_t3_l2_refinement_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
     learner:
       title: "Group work by how it connects"
       explain: |
@@ -165,3 +171,29 @@ teaching_beats:
         - "What should I include in the fresh prompt after /clear?"
         - "If a Bash script changed files during a bad run, how do I undo them?"
         - "When is rolling back only the conversation better than rolling back files too?"
+
+checked_facts:
+  - id: examples_work_better_than_longer_text
+    wrong_belief: "If the format comes out differently each time, write a longer and stricter description or run it again."
+    fact: "If Claude understands your description differently each time, two or three examples of an input and the exact output you want work better than a longer description."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf"
+    steps:
+      - beat_1_concrete_io_examples
+  - id: tests_come_before_the_code
+    wrong_belief: "Tests written before the code are useless because they can only fail."
+    fact: "Write the tests before the code, and then share the test failures with Claude, because they guide it as it improves the code step by step."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf"
+    steps:
+      - beat_2_test_driven_loops
+  - id: connected_bugs_in_one_message
+    wrong_belief: "Always send one bug per message, like one commit per fix, or always send all of them together."
+    fact: "Put bugs whose fixes affect each other into one detailed message, and fix bugs that have nothing to do with each other one after another."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf"
+    steps:
+      - beat_3_incremental_checkpoints

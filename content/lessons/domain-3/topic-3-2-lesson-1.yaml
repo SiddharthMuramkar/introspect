@@ -95,6 +95,9 @@ teaching_beats:
     check_goal: "Learner diagnoses why one engineer gets a different result from a shared skill, using where skills live and which copy wins."
     asset_ids:
       - asset_d3_t2_l1_scope_check
+    pinned_source_refs:
+      - "claude-code/skills#resolve-skills-that-share-a-name"
+      - "claude-code/settings#settings-precedence"
     learner:
       title: "Where team and personal skills live"
       explain: |
@@ -124,6 +127,9 @@ teaching_beats:
     check_goal: "Learner keeps `context: fork` for a skill that reads many files, and gives it instructions that work without the chat history."
     asset_ids:
       - asset_d3_t2_l1_skill_fork_diagram
+    pinned_source_refs:
+      - "claude-code/skills#run-skills-in-a-subagent"
+      - "claude-code/sub-agents#write-subagent-files"
     learner:
       title: "Run a skill in its own context"
       explain: |
@@ -176,3 +182,31 @@ teaching_beats:
         - "Can settings.json block a skill team-wide?"
         - "How long does an allowed-tools grant last?"
         - "What happens if frontmatter YAML breaks?"
+
+checked_facts:
+  - id: forked_skill_starts_without_chat
+    wrong_belief: "A skill with context: fork gets a copy of the conversation, because the setting is called fork."
+    fact: "A skill with context: fork starts without your conversation, although the setting is called fork, so its SKILL.md must contain everything the task needs."
+    sources:
+      - "claude-code/skills#run-skills-in-a-subagent"
+    official_url: "https://code.claude.com/docs/en/skills#run-skills-in-a-subagent"
+    steps:
+      - beat_3_context_fork_isolation
+  - id: context_fork_copies_no_repo
+    wrong_belief: "context: fork makes a git branch or a copy of the repository, which must be merged back."
+    fact: "context: fork runs the skill in a subagent, a separate helper with its own conversation, and that helper works in the same project folder unless you ask for a separate copy."
+    sources:
+      - "claude-code/skills#run-skills-in-a-subagent"
+      - "claude-code/sub-agents#write-subagent-files"
+    official_url: "https://code.claude.com/docs/en/skills#run-skills-in-a-subagent"
+    steps:
+      - beat_3_context_fork_isolation
+  - id: same_name_skill_vs_setting
+    wrong_belief: "The project version always wins over the personal one, for skills as well as for settings."
+    fact: "If a personal skill and a project skill have the same name, the personal one runs, but if your ~/.claude/settings.json and the project's .claude/settings.json give different values to a setting that holds one value, not a list, the project's value normally wins."
+    sources:
+      - "claude-code/skills#resolve-skills-that-share-a-name"
+      - "claude-code/settings#settings-precedence"
+    official_url: "https://code.claude.com/docs/en/skills#resolve-skills-that-share-a-name"
+    steps:
+      - beat_2_project_vs_personal_scope
