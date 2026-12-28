@@ -1,8 +1,7 @@
-import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { createMilestone1WithSimulators } from './helpers/milestone1-simulators';
 
-const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
 const TEST_DB_URL =
   process.env.TEST_DATABASE_URL ||
   process.env.DATABASE_URL ||
@@ -14,9 +13,16 @@ const E2E_NAMESPACE = 'ns-e2e-a2ui-v1';
 const SECRET_RATIONALE_E2E = 'SECRET_E2E_CONCEPT_RATIONALE_DO_NOT_LEAK_4411';
 
 test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Isolation (Desktop + 390px Mobile)', () => {
+  let fixtureCleanup: (() => Promise<void>) | null = null;
+
   test.beforeAll(async () => {
+    const fixture = await createMilestone1WithSimulators({
+      beatSimulators: { beat_1_identity_gate: ['agentic_loop'] },
+      includeAgenticLoopAsset: true,
+    });
+    fixtureCleanup = fixture.cleanup;
     await publishRelease({
-      dir: MILESTONE_1_DIR,
+      dir: fixture.dir,
       releaseId: E2E_RELEASE_ID,
       namespace: E2E_NAMESPACE,
       actor: 'e2e-a2ui',
@@ -28,6 +34,10 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
       actor: 'e2e-a2ui',
       databaseUrl: TEST_DB_URL,
     });
+  });
+
+  test.afterAll(async () => {
+    if (fixtureCleanup) await fixtureCleanup();
   });
 
   test('opens the current step authored widget immediately with zero model calls, opens SimulationLab + ArchitectureDiagram + inline ConceptCheck, preserves drafts & scroll across tabs and mobile Tutor|Stage toggles, handles $0 RPCs, Ask Tutor, 409 conflict UI, ErrorBoundary isolation & sign-out draft purge', async ({
@@ -184,6 +194,10 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
                           ],
                           answerKey: 'A',
                           rationale: secretRationale,
+                          perOptionRationales: {
+                            A: secretRationale,
+                            B: 'PostToolUse runs only after process_refund has already executed.',
+                          },
                           citationIndices: [1],
                         },
                       },

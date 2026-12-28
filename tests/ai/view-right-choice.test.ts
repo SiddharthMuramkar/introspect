@@ -70,7 +70,26 @@ describe('The marked right choice never reaches the browser (#167)', () => {
   it('drops a call that arrives as one broken string with the mark in it', () => {
     expect(withoutRightChoices('{"stages":[{"rightChoiceId":"a"')).toBe('');
     expect(withoutRightChoices({ stages: '[{"right_choice_id":"a"}' })).toEqual({ stages: '' });
+    expect(withoutRightChoices('is_right: true')).toBe('');
     expect(withoutRightChoices('Which choice do you take?')).toBe('Which choice do you take?');
+  });
+
+  it('preserves ordinary English walkthrough prose mentioning "is correct", "is right", or code identifiers', () => {
+    const input = walkthrough();
+    input.title = 'Verify the extracted total is correct before refunding';
+    input.stages[0].promptMarkdown =
+      'How do you check if the policy is right and verify whether isCorrect was computed in code?';
+    input.stages[0].choices[0].label = 'Validate the schema is right before calling refund';
+    input.stages[0].choices[0].consequenceMarkdown =
+      'Choosing the right choice depends on checking that the amount is correct in PreToolUse.';
+    const cleaned = withoutRightChoices(input);
+    expect(cleaned.title).toBe(input.title);
+    expect(cleaned.stages[0].promptMarkdown).toBe(input.stages[0].promptMarkdown);
+    expect(cleaned.stages[0].choices[0].label).toBe(input.stages[0].choices[0].label);
+    expect(cleaned.stages[0].choices[0].consequenceMarkdown).toBe(
+      input.stages[0].choices[0].consequenceMarkdown
+    );
+    expect(cleaned.stages[0]).not.toHaveProperty('rightChoiceId');
   });
 
   it('leaves no trace in the streamed tool call, the page state or the saved surface', () => {

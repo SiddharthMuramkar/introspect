@@ -535,7 +535,8 @@ function repairOpenSimulationLab(
 
 function repairOpenScenarioWalkthrough(
   input: Record<string, unknown>,
-  knownSecrets: readonly string[]
+  knownSecrets: readonly string[],
+  strictNewViewTags = false
 ): Record<string, unknown> | null {
   applyIdentifierBound(input, 'surfaceId', 60);
   applyIdentifierBound(input, 'scenarioId', 60);
@@ -565,6 +566,7 @@ function repairOpenScenarioWalkthrough(
     if (!Array.isArray(rawStage.choices)) continue;
 
     const stage: Record<string, unknown> = { ...rawStage, stageId };
+    applyIdentifierBound(stage, 'rightChoiceId', 48, { deleteIfEmpty: true });
     applyProseBound(stage, 'title', 120, knownSecrets, { trimFirst: true });
     if (typeof stage.title === 'string' && stage.title.length === 0) delete stage.title;
     applyProseBound(stage, 'prompt', 1200, knownSecrets, { trimFirst: true });
@@ -611,7 +613,11 @@ function repairOpenScenarioWalkthrough(
           choice.consequenceMarkdown.trim().length >= 5);
       if (!hasValidConsequence) continue;
 
-      if (choice.riskLevel !== undefined && !VALID_RISK_LEVELS.has(String(choice.riskLevel))) {
+      if (
+        !strictNewViewTags &&
+        choice.riskLevel !== undefined &&
+        !VALID_RISK_LEVELS.has(String(choice.riskLevel))
+      ) {
         const normRisk = String(choice.riskLevel).trim().toLowerCase();
         if (normRisk === 'critical' || normRisk === 'severe') {
           choice.riskLevel = 'high';
@@ -673,7 +679,8 @@ function repairOpenScenarioWalkthrough(
 
 function repairOpenArchitectureDiagram(
   input: Record<string, unknown>,
-  knownSecrets: readonly string[]
+  knownSecrets: readonly string[],
+  strictNewViewTags = false
 ): Record<string, unknown> | null {
   applyIdentifierBound(input, 'surfaceId', 60);
   applyProseBound(input, 'title', 120, knownSecrets, { trimFirst: true });
@@ -699,7 +706,7 @@ function repairOpenArchitectureDiagram(
       applyIdentifierBound(next, 'id', 48);
       applyProseBound(next, 'label', 120, knownSecrets, { trimFirst: true });
       applyProseBound(next, 'detail', 300, knownSecrets);
-      if (typeof next.role === 'string' && !VALID_ARCH_ROLES.has(next.role)) {
+      if (!strictNewViewTags && typeof next.role === 'string' && !VALID_ARCH_ROLES.has(next.role)) {
         const norm = next.role.trim().toLowerCase().replace(/[\s_-]+/g, '');
         if (norm in ARCH_ROLE_ALIASES) {
           next.role = ARCH_ROLE_ALIASES[norm];
@@ -719,7 +726,7 @@ function repairOpenArchitectureDiagram(
       applyIdentifierBound(next, 'to', 48);
       applyProseBound(next, 'label', maxLabelLen, knownSecrets, { trimFirst: true });
       applyProseBound(next, 'detail', 300, knownSecrets);
-      if (typeof next.kind === 'string' && !VALID_ARCH_KINDS.has(next.kind)) {
+      if (!strictNewViewTags && typeof next.kind === 'string' && !VALID_ARCH_KINDS.has(next.kind)) {
         const norm = next.kind.trim().toLowerCase().replace(/[\s_-]+/g, '');
         if (norm in ARCH_KIND_ALIASES) {
           next.kind = ARCH_KIND_ALIASES[norm];
@@ -912,6 +919,8 @@ export interface RepairTutorToolCallParams<
   error: unknown;
   tools: Record<string, Tool>;
   redactionState: SseRedactionState;
+  /** When true (Lesson "Show me another way"), never guess or alias invented tags (#167). */
+  strictNewViewTags?: boolean;
 }
 
 /**
@@ -925,7 +934,7 @@ export interface RepairTutorToolCallParams<
 export function repairTutorToolCall<
   TToolCall extends { toolName: string; input: string },
 >(params: RepairTutorToolCallParams<TToolCall>): TToolCall | null {
-  const { toolCall, error, tools, redactionState } = params;
+  const { toolCall, error, tools, redactionState, strictNewViewTags = false } = params;
   if (!InvalidToolInputError.isInstance(error)) {
     return null;
   }
@@ -961,10 +970,10 @@ export function repairTutorToolCall<
       repaired = repairOpenSimulationLab(working, knownSecrets);
       break;
     case 'open_scenario_walkthrough':
-      repaired = repairOpenScenarioWalkthrough(working, knownSecrets);
+      repaired = repairOpenScenarioWalkthrough(working, knownSecrets, strictNewViewTags);
       break;
     case 'open_architecture_diagram':
-      repaired = repairOpenArchitectureDiagram(working, knownSecrets);
+      repaired = repairOpenArchitectureDiagram(working, knownSecrets, strictNewViewTags);
       break;
     case 'open_concept_check':
       repaired = repairOpenConceptCheck(working, redactionState);

@@ -1,5 +1,10 @@
+import type { Pool, PoolClient } from 'pg';
 import type { SimulationArchetype } from '@/lib/contracts';
-import type { WidgetAssetDocument } from '@/lib/content/schemas';
+import {
+  SimulationArchetypeSchema,
+  WidgetAssetSchema,
+  type WidgetAssetDocument,
+} from '@/lib/content/schemas';
 
 /**
  * Which simulator "Show me another way" may open on a Step (#167). A simulator has fixed content, so
@@ -79,4 +84,59 @@ export function findSimulatorListProblems(
       return message ? [{ beatId: step.beat_id, message }] : [];
     })
   );
+}
+
+/** Reads `another_way_simulators` for one Step from a Lesson blueprint JSON object. */
+export function readAllowedSimulatorsForBeat(
+  blueprint: Record<string, unknown> | null | undefined,
+  beatId: string | undefined,
+  beatIndex: number
+): SimulationArchetype[] {
+  const beats = Array.isArray(blueprint?.teaching_beats)
+    ? (blueprint.teaching_beats as Array<Record<string, unknown>>)
+    : [];
+  const beat =
+    (beatId ? beats.find((b) => b && typeof b === 'object' && b.beat_id === beatId) : undefined) ??
+    beats[beatIndex];
+  const rawList = beat?.another_way_simulators;
+  if (!Array.isArray(rawList)) return [];
+  const out: SimulationArchetype[] = [];
+  for (const item of rawList) {
+    const parsed = SimulationArchetypeSchema.safeParse(item);
+    if (parsed.success && !out.includes(parsed.data)) {
+      out.push(parsed.data);
+    }
+  }
+  return out;
+}
+
+/** Loads all authored simulator assets in a release so any allowed Step can borrow one. */
+export async function loadReleaseSimulatorAssets(
+  db: Pick<Pool | PoolClient, 'query'>,
+  contentReleaseId: string
+): Promise<SimulatorAsset[]> {
+  if (!contentReleaseId) return [];
+  const res = await db.query<{ asset_json: unknown }>(
+    `SELECT asset_json
+     FROM lesson_assets
+     WHERE content_release_id = $1 AND widget_kind = 'simulation_lab'
+     ORDER BY lesson_id ASC, display_order ASC, asset_id ASC`,
+    [contentReleaseId]
+  );
+  const assets: SimulatorAsset[] = [];
+  for (const row of res.rows) {
+    let raw = row.asset_json;
+    if (typeof raw === 'string') {
+      try {
+        raw = JSON.parse(raw);
+      } catch {
+        continue;
+      }
+    }
+    const parsed = WidgetAssetSchema.safeParse(raw);
+    if (parsed.success && parsed.data.widget_kind === 'simulation_lab') {
+      assets.push(parsed.data);
+    }
+  }
+  return assets;
 }

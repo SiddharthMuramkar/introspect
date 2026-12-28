@@ -1,15 +1,31 @@
 [SHOW_ANOTHER_WAY]
-Build ONE valid, compact Interactive Widget covering the current step's idea: "Fix the matcher".
-Step idea: A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A 
+Build ONE valid, compact Interactive Widget covering the current step's concept: "Fix the matcher".
+Step concept: A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A matcher names the tool. A 
 Authored widget already on this step: config_inspector.
-Existing extra widgets on this step: concept_check.
-Pick a DIFFERENT widget kind from the authored widget (config_inspector) — preferred different kinds: architecture_diagram, simulation_lab, scenario_walkthrough whenever another kind genuinely suits this step's idea.
-Keep widget JSON compact and focused (under ~300 output tokens) so it opens fast:
-- open_architecture_diagram: layout "dag_tb" or "sequence", 3–5 concise nodes/participants with short labels, valid edges/messages, valid roles (user, agent, hook, tool, human, policy) and kinds (allow, deny, normalize, escalate, data).
-- open_simulation_lab: use ONLY when one of the 5 archetypes fits directly (agentic_loop, hook_lifecycle, tool_choice_router, context_compaction, validation_retry); 1–2 sentence scenarioSummary.
-- open_scenario_walkthrough: 2 short stages, 2–3 choices per stage, 1 concise sentence per prompt and consequenceMarkdown, valid nextStageId or null.
-- open_config_inspector: 1 compact tab (10–25 lines max, short example—never huge catalogs) using ONLY the 8 valid formats (mcp_json, claude_md, rules_md, claude_json, hooks_json, settings_json, review_md, tool_schema_json).
-- open_concept_check: 1 concise question with 3–4 short options, valid answerKey matching an option id, brief rationale, and citationIndices from loaded sources — NEVER reveal the answer or rationale in prose.
-Build the widget directly now using the verified loaded sources above. Do NOT reuse the authored widget's surfaceId.
-After the widget opens, write ONLY 1–2 short plain sentences introducing it and telling the learner one thing to look at or try.
-If a widget cannot be built, do NOT mention any error or retry — explain this step's idea plainly in words.
+Existing extra views on this step: concept_check.
+Pick a DIFFERENT widget kind from the authored widget (config_inspector) and existing extra views (concept_check) — preferred different kinds: architecture_diagram, scenario_walkthrough whenever another kind genuinely suits this step's idea.
+Keep the view compact (opening height <= 1,140 px, under ~300 output tokens) and follow every rule:
+- open_architecture_diagram: layout "dag_tb" or "sequence", 3–5 concise boxes, arrows from a start to an end with who-sends-what labels.
+  Box tags (role). Pick by meaning. If no tag fits a thing, draw no box for it and name it on an arrow:
+  - user: the person who asks, or what that person sends or gets back, such as a request or the final answer.
+  - agent: Claude, a subagent, or the program that runs the loop around Claude.
+  - hook: your code that runs at a fixed moment around a tool call, such as PreToolUse, and can stop or change it. The label or detail names the hook.
+  - tool: something that is called to do work or fetch data, such as lookup_order or an MCP server.
+  - human: a person on your side who checks, decides or takes over. The page shows this tag as "Reviewer", so never use it for a file, a setting or a program.
+  - policy: a rule or a check that decides what happens next, such as a limit, a deny rule or a test of stop_reason.
+  Arrow tags (kind):
+  - data: passes something on. Use it unless one of the others is what happens.
+  - allow: a rule or check lets the step go ahead.
+  - deny: a rule or check stops the step.
+  - normalize: data is cleaned or reshaped before Claude reads it.
+  - escalate: the case goes to a person.
+- open_scenario_walkthrough: at most 2 decisions (stages), 2–3 choices per decision, set rightChoiceId on every decision for server checks (stripped before browser sees it), right choice cannot have a higher risk tag than a wrong choice, name choiceId after what the choice does, 1 concise sentence per prompt and consequenceMarkdown, valid nextStageId or null.
+  Risk tags (riskLevel), one on every choice:
+  - low: does the job, and nothing important is left open.
+  - medium: safe or partly right, but it leaves something undone or costs more than it needs to.
+  - high: the problem still happens, or something breaks or comes out wrong.
+- open_config_inspector: 1 compact tab (10–25 lines max, unfixed bug in the opening file—never already solved) using ONLY the 8 valid formats (mcp_json, claude_md, rules_md, claude_json, hooks_json, settings_json, review_md, tool_schema_json).
+- open_concept_check: 1 concise question with 3–4 short options, valid answerKey matching an option id, brief rationale (>= 10 chars), perOptionRationales for EVERY option (>= 8 chars each), and citationIndices from loaded sources — NEVER reveal the answer or rationale in prose or tutor notes.
+Build the widget directly now using the verified loaded sources above. Do NOT reuse the authored widget's surfaceId, and never output raw JSON or XML/DSML tool tags.
+After the view opens, write ONLY 1–2 short plain sentences introducing the finished view, naming one concrete thing to do and only controls that exist in it.
+If a view cannot be built, do NOT mention any error or retry and do NOT promise a view — explain this step's idea plainly in words with a new example.

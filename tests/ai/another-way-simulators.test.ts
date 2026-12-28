@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   findSimulatorListProblems,
+  loadReleaseSimulatorAssets,
   openableSimulators,
+  readAllowedSimulatorsForBeat,
   simulatorForStep,
   type SimulatorStep,
 } from '@/lib/ai/another-way-simulators';
@@ -107,5 +109,57 @@ describe('Which simulator may open on a Step (#167)', () => {
     expect(findSimulatorListProblems(beats, without)).toEqual([
       { beatId: other.beat_id, message: expect.stringContaining('No Lesson has') },
     ]);
+  });
+
+  it('reads per-Step another_way_simulators from a lesson blueprint with beatId/beatIndex fallback, filtering, and deduplication', () => {
+    const blueprint = {
+      teaching_beats: [
+        {
+          beat_id: 'beat_1',
+          another_way_simulators: [
+            'agentic_loop',
+            'hook_lifecycle',
+            'agentic_loop',
+            'bogus_simulator',
+            123,
+          ],
+        },
+        {
+          beat_id: 'beat_2',
+          another_way_simulators: ['validation_retry'],
+        },
+      ],
+    };
+
+    expect(readAllowedSimulatorsForBeat(blueprint, 'beat_1', 1)).toEqual([
+      'agentic_loop',
+      'hook_lifecycle',
+    ]);
+    expect(readAllowedSimulatorsForBeat(blueprint, undefined, 1)).toEqual(['validation_retry']);
+    expect(readAllowedSimulatorsForBeat(blueprint, 'unknown_beat', 0)).toEqual([
+      'agentic_loop',
+      'hook_lifecycle',
+    ]);
+    expect(readAllowedSimulatorsForBeat({}, 'beat_1', 0)).toEqual([]);
+  });
+
+  it('loads release simulator assets from DB rows (both parsed JSONB objects and JSON strings) while ignoring invalid rows', async () => {
+    const loopSim = assets.find((a) => a.asset_id === 'asset_d1_t1_l2_loop_sim')!;
+    const hookSim = assets.find((a) => a.asset_id === 'asset_d1_t3_l3_ex1_hook_lab')!;
+    const fakePool = {
+      query: async () => ({
+        rows: [
+          { asset_json: loopSim },
+          { asset_json: JSON.stringify(hookSim) },
+          { asset_json: '{bad json' },
+          { asset_json: { widget_kind: 'architecture_diagram', title: 'Not a sim' } },
+        ],
+      }),
+    };
+    const loaded = await loadReleaseSimulatorAssets(
+      fakePool as unknown as Parameters<typeof loadReleaseSimulatorAssets>[0],
+      'rel_test'
+    );
+    expect(loaded.map((a) => a.archetype)).toEqual(['agentic_loop', 'hook_lifecycle']);
   });
 });

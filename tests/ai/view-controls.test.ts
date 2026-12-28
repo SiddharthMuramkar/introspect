@@ -5,6 +5,7 @@ import {
   controlLines,
   describeFinishedView,
   introductionToShow,
+  introductionToShowForViews,
   type FinishedView,
 } from '@/lib/ai/view-controls';
 import type { LessonDocument, WidgetAssetDocument } from '@/lib/content/schemas';
@@ -81,13 +82,19 @@ describe('An introduction names only what the view has (#167)', () => {
     expect(refused / shown).toBeGreaterThan(0.95);
   });
 
-  it('refuses the low cap for the simulator whose cap is fixed, and allows the limit that can change', () => {
+  it('refuses the low cap for the simulator whose cap is fixed, and allows the real Hook Lab label', () => {
     const lowCap = 'Run it twice, once with a low cap, and compare what the loop does.';
     expect(codes(lowCap, view(LOOP_SIM))).toEqual(['names_missing_control']);
     expect(codes('Set the cap to 2, then click Run event.', view(LOOP_SIM))).toEqual([
       'names_missing_control',
     ]);
     expect(codes('Lower the refund limit, then click Check rules.', view(HOOK_LAB))).toEqual([]);
+    expect(codes('Click "Refund limit", then press Check rules.', view(HOOK_LAB))).toEqual([
+      'names_missing_control',
+    ]);
+    expect(
+      codes('Set "When a refund is over $" to 500, then click Check rules.', view(HOOK_LAB))
+    ).toEqual([]);
   });
 
   it('refuses a button, a slider or a decision that is not there', () => {
@@ -244,9 +251,86 @@ describe('The box "From your tutor" passes the same check before a view is shown
     expect(boxCodes(note)).toEqual([]);
     expect(boxCodes(note, open)).toEqual(['gives_answer_away']);
   });
+
+  it('rejects view body content that gives away an open Step check or the view’s own question', () => {
+    const open = view('asset_d1_t3_l2_hook_choice_check').questions;
+    const leakSentence = `The right answer is: ${open[0].right[0]}.`;
+
+    // 1. Diagram body leaks open Step check
+    const diagramAsset = assets.find((a) => a.asset_id === DIAGRAM)!;
+    if (diagramAsset.widget_kind !== 'architecture_diagram') throw new Error('Expected diagram');
+    const diagramInput = diagramAsTutorInput(diagramAsset);
+    diagramInput.nodes[0].detail = leakSentence;
+    expect(
+      checkNewView({ kind: 'architecture_diagram', input: diagramInput }, { openQuestions: open }).map(
+        (p) => p.code
+      )
+    ).toContain('gives_answer_away');
+
+    // 2. Walkthrough prompt leaks its own right choice AND leaks open Step check
+    const wtOwnLeak = walkthrough();
+    const ownRight = wtOwnLeak.stages[0].choices.find(
+      (c) => c.choiceId === wtOwnLeak.stages[0].rightChoiceId
+    )!.label;
+    wtOwnLeak.stages[0].contextNote = `Always choose this: ${ownRight}.`;
+    expect(
+      checkNewView({ kind: 'scenario_walkthrough', input: wtOwnLeak }).map((p) => p.code)
+    ).toContain('gives_answer_away');
+
+    const wtPageLeak = walkthrough();
+    wtPageLeak.subtitle = leakSentence;
+    expect(
+      checkNewView(
+        { kind: 'scenario_walkthrough', input: wtPageLeak },
+        { openQuestions: open }
+      ).map((p) => p.code)
+    ).toContain('gives_answer_away');
+
+    // 3. Config inspector summary leaks open Step check
+    const cfgAsset = assets.find((a) => a.asset_id === CONFIG)!;
+    if (cfgAsset.widget_kind !== 'config_inspector') throw new Error('Expected config');
+    const cfgInput = configAsTutorInput(cfgAsset);
+    cfgInput.tabs[0].summary = leakSentence;
+    expect(
+      checkNewView({ kind: 'config_inspector', input: cfgInput }, { openQuestions: open }).map(
+        (p) => p.code
+      )
+    ).toContain('gives_answer_away');
+
+    // 4. Concept check prompt leaks open Step check
+    const ccAsset = assets.find((a) => a.asset_id === 'asset_d1_t3_l2_hook_choice_check')!;
+    if (ccAsset.widget_kind !== 'concept_check') throw new Error('Expected concept_check');
+    const ccInput = conceptCheckAsTutorInput(ccAsset);
+    ccInput.prompt = `Remember: ${open[0].right[0]}. Which choice matches?`;
+    expect(
+      checkNewView({ kind: 'concept_check', input: ccInput }, { openQuestions: open }).map(
+        (p) => p.code
+      )
+    ).toContain('gives_answer_away');
+  });
 });
 
 describe('The introduction that the Learner reads (#167)', () => {
+  it('supports multi-view turns via introductionToShowForViews while still enforcing controls and open answers', () => {
+    const diagramView = view(DIAGRAM);
+    const checkView = view('asset_d1_t3_l2_hook_choice_check');
+    const bothIntro = 'Opened the diagram and quick check below [1].';
+    expect(introductionToShowForViews(bothIntro, [diagramView, checkView])).toBe(bothIntro);
+
+    // Rejects a control that neither view has
+    const badControl = introductionToShowForViews(
+      'Click Run event on the diagram and quick check.',
+      [diagramView, checkView]
+    );
+    expect(badControl).not.toContain('Run event');
+
+    // Rejects leaking the open check's right answer
+    const leaky = introductionToShowForViews(
+      `Opened the diagram and quick check — the right answer is ${checkView.questions[0].right[0]}.`,
+      [diagramView, checkView]
+    );
+    expect(leaky).not.toContain(checkView.questions[0].right[0]);
+  });
   it('keeps a good one, and replaces a bad one by a plain one about the finished view', () => {
     const shown = view(LOOP_SIM);
     const good = 'Click Run event after each choice and watch what the loop does next.';

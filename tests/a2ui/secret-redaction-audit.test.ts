@@ -654,6 +654,10 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
               answerKey: 'opt_alpha_1',
               rationale:
                 'AA_[redacted]_ZZ. BB_[redacted]_YY. SECRET_SPLIT_TOKEN_554433 explains PreToolUse.',
+              perOptionRationales: {
+                opt_alpha_1: 'PreToolUse runs before tool execution and can deny the refund.',
+                opt_beta_2: 'PostToolUse runs only after the refund has already executed.',
+              },
               flawTypes: {
                 opt_beta_2: 'FLAW_POST_EXECUTION_LEAK_8877',
               },

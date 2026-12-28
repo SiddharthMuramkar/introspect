@@ -163,7 +163,7 @@ export function describeFinishedView(view: ShownView): FinishedView {
 const HOOK_LAB_LABELS = [
   'Verify the customer first',
   'Clean up order data',
-  'Refund limit',
+  'When a refund is over $',
   'Deny and escalate',
   'Allow with warning',
   'Prompt only',
@@ -172,6 +172,7 @@ const HOOK_LAB_LABELS = [
   'Root cause',
   'Refund amount',
   'Recommended action',
+  'Refund request',
   'Customer check',
   'Order data',
   'Refund over the limit',
@@ -377,6 +378,22 @@ function hasVerdictOn(text: string, option: string): boolean {
   return [...text.matchAll(VERDICT_RE)].some(([word]) => !own.includes(word.toLowerCase()));
 }
 
+/** True when `text` gives away the answer to any open question in `questions`. */
+export function givesAnswerAwayToQuestions(
+  text: string | undefined,
+  questions: readonly OpenQuestion[],
+  options?: { checkRiskAndNamedPhrases?: boolean }
+): boolean {
+  if (!text?.trim() || questions.length === 0) return false;
+  if (
+    options?.checkRiskAndNamedPhrases !== false &&
+    (NAMED_ANSWER_RE.test(text) || RISK_RE.test(text))
+  ) {
+    return true;
+  }
+  return questions.some((question) => answersQuestion(text, question));
+}
+
 function givesAnswerAway(
   text: string,
   view: FinishedView,
@@ -474,4 +491,80 @@ export function introductionToShow(
     written.trim() !== '' &&
     checkViewText(written, view, 'The introduction', openQuestions).length === 0;
   return isFit ? written : plainIntroduction(view);
+}
+
+/**
+ * Checks an introduction when one turn opened one or more views.
+ * For a single view this is identical to `introductionToShow`. When a multi-widget turn opens
+ * multiple views together, a mentioned button/part/kind is valid if ANY opened view has it,
+ * while open-question answer leaks and choice-position rules remain enforced across ALL views.
+ */
+export function introductionToShowForViews(
+  written: string,
+  views: readonly FinishedView[],
+  openQuestions: readonly OpenQuestion[] = []
+): string {
+  const primary = views[views.length - 1];
+  if (!primary) return written;
+  if (views.length === 1) {
+    return introductionToShow(written, primary, openQuestions);
+  }
+  if (!written.trim()) return plainIntroduction(primary);
+  if (PLACE_RE.test(written)) return plainIntroduction(primary);
+
+  const allQuestions: OpenQuestion[] = [
+    ...views.flatMap((v) => v.questions),
+    ...openQuestions,
+  ];
+  const allSolutions = views.flatMap((v) => v.solution);
+  const said = plain(written);
+  if (
+    givesAnswerAwayToQuestions(written, allQuestions) ||
+    allSolutions.some((line) => said.includes(plain(line)))
+  ) {
+    return plainIntroduction(primary);
+  }
+
+  // Merge available buttons, labels, parts, kinds, and max decisions across all opened views.
+  const allButtons = new Set(views.flatMap((v) => v.buttons));
+  const allLabels = views.flatMap((v) => [...v.labels, v.title]);
+  const allParts = new Set(views.flatMap((v) => [...v.parts]));
+  const allKinds = new Set(views.map((v) => v.kind));
+  const maxDecisions = Math.max(0, ...views.map((v) => v.decisions));
+
+  const known = [...allButtons, ...allLabels].map(plain);
+  for (const match of written.matchAll(PRESSED_NAME_RE)) {
+    const name = match[1] ?? match[2] ?? match[3];
+    if (!known.some((label) => label.includes(plain(name).replace(/[.,!?]$/, '')))) {
+      return plainIntroduction(primary);
+    }
+  }
+  const own = [...allLabels, ...allButtons]
+    .filter((label) => label.length >= 4)
+    .sort((a, b) => b.length - a.length);
+  let rest = written.replace(/[`*]/g, '');
+  for (const label of own) rest = rest.replaceAll(label.replace(/[`*]/g, ''), ' … ');
+
+  for (const button of ALL_BUTTONS) {
+    if (allButtons.has(button)) continue;
+    const pattern = button.includes(' ')
+      ? String.raw`\b${escaped(button)}\b`
+      : String.raw`\b(?:[Cc]lick|[Pp]ress|[Tt]ap|[Hh]it)\s+(?:on\s+)?(?:the\s+)?${button}\b`;
+    if (new RegExp(pattern).test(rest)) return plainIntroduction(primary);
+  }
+  for (const { word, needs } of PART_WORDS) {
+    const found = rest.match(word);
+    if (found && !needs.some((part) => allParts.has(part))) return plainIntroduction(primary);
+  }
+  for (const { word, kind } of KIND_WORDS) {
+    const found = rest.match(word);
+    if (found && !allKinds.has(kind)) return plainIntroduction(primary);
+  }
+  for (const [, number] of rest.matchAll(/\bDecision\s+(\d+)\b/g)) {
+    if (maxDecisions > 0 && Number(number) > maxDecisions) return plainIntroduction(primary);
+  }
+  const second = rest.match(/\b(?:second|both|two)\s+decisions?\b/i);
+  if (second && maxDecisions === 1) return plainIntroduction(primary);
+
+  return written;
 }

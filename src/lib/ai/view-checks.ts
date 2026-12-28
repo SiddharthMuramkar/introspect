@@ -14,9 +14,14 @@ import {
   type NewConceptCheck,
   type NewConfigExercise,
 } from './view-authored-checks';
-import { checkViewText, describeFinishedView, type OpenQuestion } from './view-controls';
-import { checkDiagram, type NewDiagram } from './view-diagram-checks';
-import { estimateOpeningHeight } from './view-height';
+import {
+  checkViewText,
+  describeFinishedView,
+  givesAnswerAwayToQuestions,
+  type OpenQuestion,
+} from './view-controls';
+import { checkDiagram, drawnParts, type NewDiagram } from './view-diagram-checks';
+import { estimateOpeningHeight, HEIGHT_MARGIN_PX } from './view-height';
 
 export interface ViewProblem {
   code: string;
@@ -145,9 +150,6 @@ function checkOwnRules(view: NewView): ViewProblem[] {
   }
 }
 
-/** The estimate can come out this much lower than the page. */
-const HEIGHT_MARGIN_PX = 30;
-
 const HOW_TO_SHORTEN: Readonly<Record<NewView['kind'], string>> = {
   scenario_walkthrough: 'Shorten the first prompt, the labels of its choices or the note.',
   architecture_diagram: 'Draw fewer boxes or arrows, or shorten the note.',
@@ -166,7 +168,103 @@ function checkHeight(view: NewView): ViewProblem[] {
   ];
 }
 
-/** Everything that is wrong with a new view. An empty list means it may be shown. */
+/**
+ * Checks the view's own visible opening fields so a new view never gives away the answer to an
+ * open check on the page OR to its own open question(s) (#167 AC 5).
+ */
+function checkViewBodyAnswers(
+  view: NewView,
+  openQuestions?: readonly OpenQuestion[]
+): ViewProblem[] {
+  const pageOpen = openQuestions ?? [];
+  const finished = describeFinishedView(view);
+  const problems: ViewProblem[] = [];
+
+  const flagIfLeaks = (
+    text: string | undefined,
+    questions: readonly OpenQuestion[],
+    where: string
+  ) => {
+    if (!text?.trim() || questions.length === 0) return;
+    if (givesAnswerAwayToQuestions(text, questions)) {
+      problems.push({
+        code: 'gives_answer_away',
+        message: `${where} gives away the answer to a question that is still open. Use a different case or let the Learner decide without stating the answer.`,
+      });
+    }
+  };
+
+  switch (view.kind) {
+    case 'architecture_diagram': {
+      if (pageOpen.length === 0) break;
+      const { boxes, arrows } = drawnParts(view.input);
+      const visibleTexts = [
+        view.input.title,
+        view.input.subtitle,
+        ...boxes.map((b) => b.label),
+        ...boxes.map((b) => b.detail),
+        ...arrows.map((a) => a.label),
+      ].filter((t): t is string => Boolean(t?.trim()));
+      const combined = visibleTexts.join('. ');
+      const leakedField = visibleTexts.find((t) => givesAnswerAwayToQuestions(t, pageOpen));
+      if (leakedField || givesAnswerAwayToQuestions(combined, pageOpen)) {
+        problems.push({
+          code: 'gives_answer_away',
+          message:
+            'The diagram itself gives away the answer to a check that is still open on this Step. Show the structure with a different case without stating the open check answer.',
+        });
+      }
+      break;
+    }
+    case 'scenario_walkthrough': {
+      if (pageOpen.length > 0) {
+        flagIfLeaks(view.input.title, pageOpen, 'The walkthrough title');
+        flagIfLeaks(view.input.subtitle, pageOpen, 'The walkthrough subtitle');
+      }
+      view.input.stages.forEach((stage, idx) => {
+        const ownQuestion = finished.questions[idx] ? [finished.questions[idx]] : [];
+        const stageQuestions = [...ownQuestion, ...pageOpen];
+        const stageName = `Decision ${idx + 1}`;
+        flagIfLeaks(stage.title, stageQuestions, `${stageName} title`);
+        flagIfLeaks(stage.contextNote, stageQuestions, `${stageName} contextNote`);
+        flagIfLeaks(stage.promptMarkdown ?? stage.prompt, stageQuestions, `${stageName} prompt`);
+      });
+      break;
+    }
+    case 'config_inspector': {
+      if (pageOpen.length === 0) break;
+      const visibleTexts = [
+        view.input.title,
+        view.input.subtitle,
+        ...view.input.tabs.flatMap((t) => [t.summary, t.content]),
+      ].filter((t): t is string => Boolean(t?.trim()));
+      const combined = visibleTexts.join('\n');
+      if (
+        visibleTexts.some((t) => givesAnswerAwayToQuestions(t, pageOpen)) ||
+        givesAnswerAwayToQuestions(combined, pageOpen)
+      ) {
+        problems.push({
+          code: 'gives_answer_away',
+          message:
+            'The config exercise gives away the answer to a check that is still open on this Step. Use a different case without stating the open check answer.',
+        });
+      }
+      break;
+    }
+    case 'concept_check': {
+      const ownQuestions = finished.questions;
+      const allOpen = [...ownQuestions, ...pageOpen];
+      flagIfLeaks(
+        `${view.input.prompt} ${view.input.codeSnippet ?? ''}`.trim(),
+        allOpen,
+        'The check question'
+      );
+      break;
+    }
+  }
+  return problems;
+}
+
 /** The box "From your tutor" stands above the view, so it is read before anything is answered. */
 function checkTutorNote(view: NewView, openQuestions?: readonly OpenQuestion[]): ViewProblem[] {
   const { tutorAnnotation, explanationNote, hint } = view.input as TutorNoteTexts;
@@ -181,6 +279,7 @@ function checkTutorNote(view: NewView, openQuestions?: readonly OpenQuestion[]):
 export function checkNewView(view: NewView, context: NewViewContext = {}): ViewProblem[] {
   return [
     ...checkOwnRules(view),
+    ...checkViewBodyAnswers(view, context.openQuestions),
     ...checkTutorNote(view, context.openQuestions),
     ...checkLikeAuthoredWidget(view),
     ...checkScope(view, context.syllabusRules),

@@ -554,6 +554,10 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
               ],
               answerKey: 'a',
               rationale: 'PreToolUse returns deny before execution.',
+              perOptionRationales: {
+                a: 'PreToolUse intercepts the tool call before execution and returns deny.',
+                b: 'PostToolUse runs only after the tool has already executed.',
+              },
               citationIndices: [1],
             },
           });
@@ -1903,6 +1907,10 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
               ],
               answerKey: 'a',
               rationale: 'PreToolUse runs before execution.',
+              perOptionRationales: {
+                a: 'PreToolUse runs before the refund tool executes and can deny it.',
+                b: 'PostToolUse runs after the refund tool has already executed.',
+              },
               citationIndices: [1],
             },
           });
@@ -1951,8 +1959,8 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       'open_concept_check',
       'open_config_inspector',
       'open_scenario_walkthrough',
-      'open_simulation_lab',
     ]);
+    expect(offeredTools[0]).not.toContain('open_simulation_lab');
     expect(offeredTools[0]).not.toContain('open_lesson_widget');
     expect(offeredTools[0]).not.toContain('advance_beat');
     expect(sse).toContain('"widgetKind":"concept_check"');
@@ -2004,6 +2012,10 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
               ],
               answerKey: 'a',
               rationale: 'PreToolUse enforces rules before execution.',
+              perOptionRationales: {
+                a: 'PreToolUse runs before tool execution and can block disallowed calls.',
+                b: 'PostToolUse runs only after the tool call has finished executing.',
+              },
               citationIndices: [1],
             },
           });
@@ -2350,6 +2362,10 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
               ],
               answerKey: 'a',
               rationale: 'PreToolUse enforces rules before execution.',
+              perOptionRationales: {
+                a: 'PreToolUse runs before tool execution and can block disallowed calls.',
+                b: 'PostToolUse runs only after the tool call has finished executing.',
+              },
               citationIndices: [1],
             },
             promptTokens: 9_000,

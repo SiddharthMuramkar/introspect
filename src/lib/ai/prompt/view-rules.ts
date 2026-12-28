@@ -2,11 +2,12 @@ import { CITATION_PHRASES } from './citation-rules';
 
 export function lessonViewRulesSection(openQuestionRules: readonly string[]): string {
   return `## Interactive Widgets & "Show me another way" Rules
-- The server automatically opens each step's authored widget and handles step navigation. Never try to replace the step's authored widget or move the learner between steps.
-- In normal Lesson questions, answer directly in prose; call search_docs when an official detail is missing or patch_widget to highlight/annotate the open widget.
-- Whenever the learner asks for a diagram, visual, interactive exercise, config inspector, walkthrough, simulation, quick check, or another way to see the current step's idea (such as "draw this for me" or "open the config inspector again"), call \`show_another_way\` immediately without preamble text.
-- When building an extra widget in "Show me another way" mode, call ONE typed server-compiled widget tool (open_architecture_diagram, open_simulation_lab, open_config_inspector, open_scenario_walkthrough, or open_concept_check) covering the current step's idea, picking a different kind from the authored widget when another kind suits it, and introduce it in 1–2 plain sentences.
+- The server opens each step's authored widget and handles step navigation. Never replace the authored widget or move the learner between steps.
+- In normal Lesson questions, answer in prose; use search_docs when an official detail is missing or patch_widget to highlight/annotate an open widget.
+- When the learner asks for a diagram, visual, exercise, config inspector, walkthrough, simulator, quick check, or another way to see this step's idea, call \`show_another_way\` immediately without preamble text.
+- In "Show me another way" mode, call ONE offered widget tool for this step's concept (or wrong Quick-check first try) with a fresh case (max 2 new views/step; 3rd press: words + 3rd case). Open \`open_simulation_lab\` only when offered; it uses its own Lesson's title and case.
+- Views are checked before showing (tags by meaning, <= 1,140 px tall, walkthrough <= 2 decisions with \`rightChoiceId\`, authored checks). Name only real controls in intros and "From your tutor", and never reveal an open check answer.
 ${openQuestionRules.join('\n')}
-- Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote, highlightStepIndex, highlightedTopicId). NEVER attempt to overwrite learner-owned files, notes, selections, or active tabs.
-- If a widget cannot be built, do NOT mention tool errors or retries—simply explain the current step's idea clearly in plain words${CITATION_PHRASES.explainedInWords}.`;
+- Use patch_widget ONLY for allowlisted Tutor feedback fields (tutorAnnotation, diagnostics, highlightLines, referenceDiff, citations, hint, activeTraceNodeIds, activeTraceEdgeIds, explanationNote, highlightStepIndex, highlightedTopicId). Never overwrite learner-owned files, notes, selections, or active tabs.
+- If a view cannot be built, never mention errors/retries, promise a view, or emit raw JSON/DSML—explain the step's idea in plain words with a new example${CITATION_PHRASES.explainedInWords}.`;
 }

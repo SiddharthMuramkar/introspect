@@ -665,7 +665,8 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
 
     const press1Sse = await runDiagramPress('lt_saw_press_1');
     expect(press1Sse).toContain('"status":"completed"');
-    expect(press1Sse).toContain('Another way to see it');
+    expect(press1Sse).toContain('Here is the same idea as a picture.');
+    expect(press1Sse).not.toContain('DSML');
 
     const press2Sse = await runDiagramPress('lt_saw_press_2');
     expect(press2Sse).toContain('"status":"completed"');

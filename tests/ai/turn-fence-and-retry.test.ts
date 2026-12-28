@@ -213,9 +213,9 @@ describe('Tutor turns against concurrent stops, edits and retries (real Postgres
         layout: 'dag_lr',
         nodes: [
           { id: 'a', label: 'Agent', role: 'agent' },
-          { id: 'b', label: 'Hook', role: 'hook' },
+          { id: 'b', label: 'PreToolUse hook', role: 'hook' },
         ],
-        edges: [{ from: 'a', to: 'b', label: 'calls', kind: 'data' }],
+        edges: [{ from: 'a', to: 'b', label: 'Agent sends refund request', kind: 'data' }],
       },
       { showAnotherWay: true },
     ],

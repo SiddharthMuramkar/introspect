@@ -50,10 +50,35 @@ async function createCombinedLessonFixture(): Promise<{
   });
   await fs.writeFile(syllabusPath, stringifyYaml(syllabus), 'utf8');
 
-  await fs.copyFile(
-    path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-1.yaml'),
-    path.join(dir, 'lessons/topic-1-1-lesson-1.yaml')
+  const lesson111Path = path.join(dir, 'lessons/topic-1-1-lesson-1.yaml');
+  const lesson111Doc = parseYaml(
+    await fs.readFile(path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-1.yaml'), 'utf8')
+  ) as {
+    lesson_id: string;
+    widget_asset_ids: string[];
+    teaching_beats: Array<Record<string, unknown>>;
+  };
+  if (!lesson111Doc.widget_asset_ids.includes('asset_d1_t1_l2_loop_sim')) {
+    lesson111Doc.widget_asset_ids.push('asset_d1_t1_l2_loop_sim');
+  }
+  if (lesson111Doc.teaching_beats[0]) {
+    lesson111Doc.teaching_beats[0].another_way_simulators = ['agentic_loop'];
+  }
+  await fs.writeFile(lesson111Path, stringifyYaml(lesson111Doc), 'utf8');
+
+  const loopSimDoc = parseYaml(
+    await fs.readFile(
+      path.join(PUBLIC_CONTENT_DIR, 'assets/domain-1/asset_d1_t1_l2_loop_sim.yaml'),
+      'utf8'
+    )
+  ) as Record<string, unknown>;
+  loopSimDoc.lesson_id = 'topic-1-1-lesson-1';
+  await fs.writeFile(
+    path.join(dir, 'assets/asset_d1_t1_l2_loop_sim.yaml'),
+    stringifyYaml(loopSimDoc),
+    'utf8'
   );
+
   for (const assetFile of [
     'asset_d1_t1_l1_loop_arch.yaml',
     'asset_d1_t1_l1_stop_reason_check.yaml',
@@ -76,6 +101,7 @@ async function createCombinedLessonFixture(): Promise<{
   manifest.lessons.unshift('lessons/topic-1-1-lesson-1.yaml');
   manifest.widget_assets.unshift(
     'assets/asset_d1_t1_l1_loop_arch.yaml',
+    'assets/asset_d1_t1_l2_loop_sim.yaml',
     'assets/asset_d1_t1_l1_stop_reason_check.yaml',
     'assets/asset_d1_t1_l1_limit_check.yaml',
     'assets/asset_d1_t1_l1_quiz_1.yaml',
@@ -1300,7 +1326,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
                 },
                 {
                   content:
-                    'Here is an interactive loop simulator for the same idea [1]. Press Next to watch how tool_use sends you back round the loop.',
+                    'Here is an interactive loop simulator for the same idea [1]. Press Run event to watch how tool_use sends you back round the loop.',
                   finishReason: 'stop',
                 },
               ],
@@ -1331,17 +1357,20 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
                           {
                             stageId: 's1',
                             promptMarkdown: 'Claude replies with stop_reason="tool_use". What should your harness do next?',
+                            rightChoiceId: 'run_tool',
                             choices: [
                               {
                                 choiceId: 'run_tool',
                                 label: 'Run the requested tool and send the result back',
                                 consequenceMarkdown: 'Claude now has the real tool output to finish the task.',
+                                riskLevel: 'low',
                                 nextStageId: null,
                               },
                               {
                                 choiceId: 'stop_now',
                                 label: 'Stop the loop immediately',
                                 consequenceMarkdown: 'The task stops half-finished before the tool ever runs.',
+                                riskLevel: 'high',
                                 nextStageId: null,
                               },
                             ],
@@ -1455,7 +1484,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
     const extraSimSurface = page.getByTestId('lesson-surface-stage_alt_loop_sim_1');
     await expect(extraSimSurface).toBeVisible();
-    await expect(extraSimSurface.locator('h3')).toContainText('Try stepping through the loop');
+    await expect(extraSimSurface.locator('h3')).toContainText('Agentic Loop Debugger');
 
     // Verify DOM order: authored widget appears BEFORE "Another way to see it" extra widget
     const extraAfterAuthored = await page.evaluate(() => {

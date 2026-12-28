@@ -16,8 +16,13 @@ const RIGHT_CHOICE_KEYS: ReadonlySet<string> = new Set([
   'iscorrect',
 ]);
 
-/** In a call that did not parse, the mark sits inside a string, where no key can be removed. */
-const RIGHT_CHOICE_IN_TEXT_RE = /(?:right|correct)[_-]?choices?|is[_-]?(?:right|correct)\b/i;
+/**
+ * In a call that did not parse, the mark sits inside a serialized string as a key-value pair
+ * (e.g. `"rightChoiceId":"a"` or `is_right: true`), where no object key can be removed.
+ * Ordinary prose such as "verify the total is correct" must never be wiped.
+ */
+const RIGHT_CHOICE_IN_TEXT_RE =
+  /["']?(?:(?:right|correct)[_-]?choices?(?:[_-]?ids?)?|is[_-]?(?:right|correct))["']?\s*[:=]/i;
 
 const isRightChoiceKey = (key: string) =>
   RIGHT_CHOICE_KEYS.has(key.toLowerCase().replace(/[^a-z0-9]/g, ''));

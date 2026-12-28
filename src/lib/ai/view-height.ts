@@ -1,5 +1,10 @@
+import type { SimulationArchetype } from '@/lib/contracts';
+import type { SimulatorAsset } from './another-way-simulators';
 import type { NewView, TutorNoteTexts } from './view-checks';
 import { drawnParts, type NewDiagramArrow, type NewDiagramBox } from './view-diagram-checks';
+
+/** The estimate can come out this much lower than the page. */
+export const HEIGHT_MARGIN_PX = 30;
 
 /**
  * How tall a new view is when it opens (#167). The server can't measure a page, so this adds up the
@@ -281,6 +286,37 @@ export interface OpeningHeight {
   bodyPx: number;
   /** The widget as a new view: with both. */
   totalPx: number;
+}
+
+/**
+ * Authored opening body heights (with `hideHeader: true` and no `TutorNote`) measured in
+ * `tests/visual/widget-heights.baseline.json` at both laptop sizes (1512x850 and 1728x990).
+ */
+const SIMULATOR_BASE_OPENING_PX: Readonly<Record<SimulationArchetype, number>> = {
+  hook_lifecycle: 858,
+  validation_retry: 999,
+  agentic_loop: 1014,
+  context_compaction: 1044,
+  tool_choice_router: 1070,
+};
+
+/**
+ * Opening height of a borrowed SimulationLab rendered under "Another way to see it",
+ * which renders its `<h3>` title (`hideHeader: false`) plus optional `<TutorNote>` (`gap-6`).
+ */
+export function estimateSimulationOpeningHeight(
+  asset: SimulatorAsset,
+  notes: TutorNoteTexts = {}
+): OpeningHeight {
+  const bodyPx = SIMULATOR_BASE_OPENING_PX[asset.archetype];
+  const titleLines = linesOf(asset.title, COLUMN_PX, 19);
+  const extraTitlePx = titleLines * 26.2 + (asset.scenario_summary?.trim() ? 8 : 0);
+  const notePx = tutorNoteHeight(notes);
+  const extraNotePx = notePx > 0 ? 24 + notePx : 0;
+  return {
+    bodyPx,
+    totalPx: bodyPx + extraTitlePx + extraNotePx,
+  };
 }
 
 export function estimateOpeningHeight(view: NewView): OpeningHeight {
