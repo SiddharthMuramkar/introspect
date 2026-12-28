@@ -98,7 +98,46 @@ export function createTutorLearner(name: string) {
   };
   let seq = 0;
 
+  /** Sends one message with whatever model is set up. */
+  async function send(sessionId: string, text: string, extra: Record<string, unknown> = {}) {
+    seq += 1;
+    const startedAt = performance.now();
+    const res = await tutorPost(
+      request('/api/tutor', 'POST', {
+        sessionId,
+        logicalTurnId: `lt_${name}_${seq}`,
+        messages: [{ id: `usr_${name}_${seq}`, role: 'user', parts: [{ type: 'text', text }] }],
+        ...extra,
+      })
+    );
+    const chunks: Array<Record<string, unknown>> = [];
+    let firstWordMs: number | null = null;
+    let rest = '';
+    const decoder = new TextDecoder();
+    const reader = res.body?.getReader();
+    for (;;) {
+      const next = await reader?.read();
+      if (!next || next.done) break;
+      const lines = (rest + decoder.decode(next.value, { stream: true })).split('\n');
+      rest = lines.pop() ?? '';
+      for (const line of lines) {
+        if (!line.startsWith('data: {')) continue;
+        const chunk = JSON.parse(line.slice(6)) as Record<string, unknown>;
+        chunks.push(chunk);
+        if (firstWordMs === null && chunk.type === 'text-delta' && /\S/.test(String(chunk.delta))) {
+          firstWordMs = Math.round(performance.now() - startedAt);
+        }
+      }
+    }
+    const read = chunks
+      .filter((c) => c.type === 'text-delta')
+      .map((c) => String(c.delta))
+      .join('');
+    return { status: res.status, chunks, text: read, firstWordMs };
+  }
+
   return {
+    send,
     async openLesson(lessonId: string): Promise<SessionStateResponse> {
       return json(
         await lessonSessionGet(request(`/api/lesson/session?lessonId=${lessonId}`, 'GET'))
@@ -176,31 +215,16 @@ export function createTutorLearner(name: string) {
           return stepResponse(steps[Math.min(sent.length, steps.length) - 1], sent.length);
         },
       });
-      seq += 1;
-      const res = await tutorPost(
-        request('/api/tutor', 'POST', {
-          sessionId,
-          logicalTurnId: `lt_${name}_${seq}`,
-          messages: [{ id: `usr_${name}_${seq}`, role: 'user', parts: [{ type: 'text', text }] }],
-          ...extra,
-        })
-      );
-      const chunks = (await res.text())
-        .split('\n')
-        .filter((line) => line.startsWith('data: {'))
-        .map((line) => JSON.parse(line.slice(6)) as Record<string, unknown>);
+      const { status, chunks, text: read } = await send(sessionId, text, extra);
       const messages = sent[0]?.messages ?? [];
       const asText = (content: unknown) =>
         typeof content === 'string'
           ? content
           : ((content ?? []) as Array<{ text?: string }>).map((p) => p.text ?? '').join('\n');
       return {
-        status: res.status,
+        status,
         chunks,
-        text: chunks
-          .filter((c) => c.type === 'text-delta')
-          .map((c) => String(c.delta))
-          .join(''),
+        text: read,
         context: asText(messages.findLast((m) => m.role === 'user')?.content),
         system: asText(messages.find((m) => m.role === 'system')?.content),
         sentToModel: JSON.stringify(sent),
