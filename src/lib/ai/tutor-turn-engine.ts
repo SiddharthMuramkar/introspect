@@ -92,6 +92,7 @@ import {
   resolveActiveSimulationMachine,
   usesPerStepSimulationRuns,
 } from '@/lib/a2ui/simulations';
+import { extractLessonQuizAssetIds } from '@/lib/lesson/quiz';
 import {
   startOrResumeLessonSession,
 } from '@/lib/lesson/session-service';
@@ -1231,6 +1232,52 @@ async function runProductionTutorTurnRegistered(
       ...lessonLoadedContext.progress,
       currentBeatIndex,
     };
+    const rawWidgetEvent = requestBody.widgetEvent;
+    const rawWidgetEventSurfaceId =
+      typeof rawWidgetEvent?.surfaceId === 'string' ? rawWidgetEvent.surfaceId.trim() : '';
+    const triggeredWidgetEvent =
+      rawWidgetEvent &&
+      typeof rawWidgetEvent.name === 'string' &&
+      rawWidgetEvent.name.trim().length > 0 &&
+      rawWidgetEventSurfaceId.length > 0 &&
+      orderedSurfaceIdSet.has(rawWidgetEventSurfaceId)
+        ? {
+            name: rawWidgetEvent.name,
+            surfaceId: rawWidgetEventSurfaceId,
+          }
+        : null;
+
+    let resolvedQuizQuestionIndex = effectiveQuizQuestionIndex;
+    let activeQuizSurfaceId: string | null = null;
+    if (!isDebrief && effectiveLessonView === 'quiz') {
+      const quizAssetIds = extractLessonQuizAssetIds(lessonLoadedContext.lesson.blueprint);
+      if (
+        triggeredWidgetEvent?.name.trim() === 'discuss_concept_check' &&
+        orderedSurfaceIdSet.has(triggeredWidgetEvent.surfaceId)
+      ) {
+        activeQuizSurfaceId = triggeredWidgetEvent.surfaceId;
+        const matchedIdx = quizAssetIds.findIndex(
+          (aid) =>
+            triggeredWidgetEvent.surfaceId === makeStageSurfaceId(aid) ||
+            triggeredWidgetEvent.surfaceId === makeInlineSurfaceId(aid)
+        );
+        if (matchedIdx >= 0) {
+          resolvedQuizQuestionIndex = matchedIdx;
+        }
+      } else {
+        const aid = quizAssetIds[effectiveQuizQuestionIndex];
+        if (aid) {
+          const stageId = makeStageSurfaceId(aid);
+          const inlineId = makeInlineSurfaceId(aid);
+          if (orderedSurfaceIdSet.has(stageId)) {
+            activeQuizSurfaceId = stageId;
+          } else if (orderedSurfaceIdSet.has(inlineId)) {
+            activeQuizSurfaceId = inlineId;
+          }
+        }
+      }
+    }
+
     compacted = buildCompactedPromptContext({
       immutableSystemPrompt,
       committedMessages,
@@ -1239,7 +1286,9 @@ async function runProductionTutorTurnRegistered(
       beats: lessonLoadedContext.beats,
       progress: effectiveProgress,
       lessonView: effectiveLessonView,
-      quizQuestionIndex: effectiveQuizQuestionIndex,
+      quizQuestionIndex: resolvedQuizQuestionIndex,
+      activeQuizSurfaceId,
+      triggeredWidgetEvent,
       dynamicCitations,
       surfaceProjections: effectiveProjections,
       previousReplyStopped,
