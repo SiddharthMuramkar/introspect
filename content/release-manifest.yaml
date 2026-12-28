@@ -217,13 +217,14 @@ widget_assets:
 - assets/domain-4/asset_d4_t2_l3_quiz_1.yaml
 - assets/domain-4/asset_d4_t2_l3_quiz_2.yaml
 - assets/domain-4/asset_d4_t2_l3_quiz_3.yaml
-- assets/domain-4/asset_d4_t3_l1_sla_check.yaml
-- assets/domain-4/asset_d4_t3_l1_batches_check.yaml
+- assets/domain-4/asset_d4_t3_l1_garden_club_lab.yaml
 - assets/domain-4/asset_d4_t3_l1_batches_diagram.yaml
+- assets/domain-4/asset_d4_t3_l1_photo_captions_lab.yaml
+- assets/domain-4/asset_d4_t3_l1_job_board_lab.yaml
 - assets/domain-4/asset_d4_t3_l1_quiz_1.yaml
 - assets/domain-4/asset_d4_t3_l1_quiz_2.yaml
 - assets/domain-4/asset_d4_t3_l1_quiz_3.yaml
-- assets/domain-4/asset_d4_t4_l1_fresh_context_check.yaml
+- assets/domain-4/asset_d4_t4_l1_shop_move_request.yaml
 - assets/domain-4/asset_d4_t4_l1_multipass_check.yaml
 - assets/domain-4/asset_d4_t4_l1_multipass_walkthrough.yaml
 - assets/domain-4/asset_d4_t4_l1_quiz_1.yaml
