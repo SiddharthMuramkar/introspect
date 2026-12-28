@@ -14,6 +14,27 @@ import { LabTag } from './boxes';
 const CARD_RAIL =
   "relative overflow-hidden before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-line before:content-['']";
 
+/**
+ * Returns the first enabled input in `root`, targeting the `:checked` radio when the first
+ * enabled input belongs to a radio group with a checked option (#14, #27, #28).
+ */
+export function firstFocusableInput(root: HTMLElement | null): HTMLElement | null {
+  if (!root) return null;
+  const first = root.querySelector<HTMLInputElement>('input:not(:disabled)');
+  if (!first) return null;
+  if (first.type === 'radio' && first.name) {
+    const escaped =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(first.name)
+        : first.name.replace(/["\\]/g, '\\$&');
+    const checked = root.querySelector<HTMLInputElement>(
+      `input[type="radio"][name="${escaped}"]:checked:not(:disabled)`
+    );
+    if (checked) return checked;
+  }
+  return first;
+}
+
 /** The one box around all controls, with lines between the groups. */
 export function ControlsPanel({ children }: { children: ReactNode }) {
   return <div className="panel divide-y divide-line text-ui">{children}</div>;
@@ -67,23 +88,26 @@ export function OptionCards({
   const name = useId();
   return (
     <div className={`mt-3 grid gap-2 ${cardColumns(options.length, oneRow)}`}>
-      {options.map((option) => (
-        <label
-          key={option.id}
-          data-testid={`lab-option-${option.id}`}
-          className={`choice min-w-0 ${CARD_RAIL}`}
-        >
-          <input
-            type="radio"
-            name={name}
-            value={option.id}
-            checked={option.id === value}
-            disabled={disabled}
-            onChange={() => onChange(option.id)}
-          />
-          <CardLabel text={option.label} />
-        </label>
-      ))}
+      {options.map((option) => {
+        const checked = option.id === value;
+        return (
+          <label
+            key={option.id}
+            data-testid={`lab-option-${option.id}`}
+            className={`choice min-w-0 ${CARD_RAIL}${disabled && checked ? ' opacity-80' : ''}`}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={option.id}
+              checked={checked}
+              disabled={disabled}
+              onChange={() => onChange(option.id)}
+            />
+            <CardLabel text={option.label} />
+          </label>
+        );
+      })}
     </div>
   );
 }
@@ -102,21 +126,24 @@ export function TickCards({
 }) {
   return (
     <div className={`mt-3 grid gap-2 ${cardColumns(options.length, false)}`}>
-      {options.map((option) => (
-        <label
-          key={option.id}
-          data-testid={`lab-option-${option.id}`}
-          className={`choice min-w-0 ${CARD_RAIL}`}
-        >
-          <input
-            type="checkbox"
-            checked={values.includes(option.id)}
-            disabled={disabled}
-            onChange={(e) => onToggle(option.id, e.target.checked)}
-          />
-          <CardLabel text={option.label} />
-        </label>
-      ))}
+      {options.map((option) => {
+        const checked = values.includes(option.id);
+        return (
+          <label
+            key={option.id}
+            data-testid={`lab-option-${option.id}`}
+            className={`choice min-w-0 ${CARD_RAIL}${disabled && checked ? ' opacity-80' : ''}`}
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              disabled={disabled}
+              onChange={(e) => onToggle(option.id, e.target.checked)}
+            />
+            <CardLabel text={option.label} />
+          </label>
+        );
+      })}
     </div>
   );
 }

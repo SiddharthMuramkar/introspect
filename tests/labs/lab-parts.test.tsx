@@ -16,6 +16,7 @@ import {
   ActionCards,
   ControlGroup,
   ControlsPanel,
+  OptionCards,
   SettingsControls,
   TickCards,
 } from '@/components/a2ui/widgets/labs/controls';
@@ -272,5 +273,141 @@ describe('Shared parts of the lab forms (#138)', () => {
     expect(disabledRule).toContain('[data-result="wrong"]');
     expect(disabledRule).toContain('[data-result="tried"]');
     expect(disabledRule).toContain('[data-result="missed"]');
+  });
+
+  it('softens disabled checked OptionCards and TickCards with opacity-80 (#33)', () => {
+    const disabledTicks = html(
+      <TickCards
+        options={[
+          { id: 'a', label: 'Selected piece' },
+          { id: 'b', label: 'Unselected piece' },
+        ]}
+        values={['a']}
+        disabled
+        onToggle={() => {}}
+      />
+    );
+    const tickA = disabledTicks.match(/<label[^>]*data-testid="lab-option-a"[^>]*>/)?.[0] ?? '';
+    const tickB = disabledTicks.match(/<label[^>]*data-testid="lab-option-b"[^>]*>/)?.[0] ?? '';
+    expect(tickA).toContain('opacity-80');
+    expect(tickB).not.toContain('opacity-80');
+
+    const enabledTicks = html(
+      <TickCards
+        options={[{ id: 'a', label: 'Selected piece' }]}
+        values={['a']}
+        onToggle={() => {}}
+      />
+    );
+    expect(enabledTicks).not.toContain('opacity-80');
+
+    const disabledOptions = html(
+      <OptionCards
+        options={[
+          { id: 'x', label: 'Picked' },
+          { id: 'y', label: 'Other' },
+        ]}
+        value="x"
+        disabled
+        onChange={() => {}}
+      />
+    );
+    const optX = disabledOptions.match(/<label[^>]*data-testid="lab-option-x"[^>]*>/)?.[0] ?? '';
+    const optY = disabledOptions.match(/<label[^>]*data-testid="lab-option-y"[^>]*>/)?.[0] ?? '';
+    expect(optX).toContain('opacity-80');
+    expect(optY).not.toContain('opacity-80');
+  });
+
+  it('renders ResultBox heading as text-body font-semibold for non-neutral banners with why, keeping neutral Run again text-ui font-medium (#42)', () => {
+    const rightOut = html(
+      <ResultBox tone="right" line="Both went right." why="Every case finished safely." />
+    );
+    const rightHeading = rightOut.match(/<p class="[^"]*">Both went right\.<\/p>/)?.[0] ?? '';
+    expect(rightHeading).toContain('text-body font-semibold');
+
+    const wrongOut = html(
+      <ResultBox
+        tone="wrong"
+        line="Only one went right."
+        why="One case stopped early."
+      />
+    );
+    const wrongHeading = wrongOut.match(/<p class="[^"]*">Only one went right\.<\/p>/)?.[0] ?? '';
+    expect(wrongHeading).toContain('text-body font-semibold');
+
+    const neutralOut = html(<ResultBox tone="neutral" line="Run again" />);
+    const neutralHeading = neutralOut.match(/<p class="[^"]*">Run again<\/p>/)?.[0] ?? '';
+    expect(neutralHeading).toContain('font-medium');
+    expect(neutralHeading).not.toContain('text-body');
+    expect(neutralHeading).not.toContain('font-semibold');
+  });
+
+  it('aligns pre-run ResultRows flush without icon slot or left accent border, restoring both after run (#47)', () => {
+    const preRun = html(
+      <ResultRows rows={[{ id: 'r1', title: 'Water six greenhouses', detail: null, outcome: null }]} />
+    );
+    const preLi = preRun.match(/<li[^>]*data-testid="lab-row-r1"[^>]*>[\s\S]*?<\/li>/)?.[0] ?? '';
+    expect(preLi).not.toContain('border-l-[3px]');
+    expect(preLi).not.toContain('size-5');
+    expect(preLi).toContain('px-4');
+    expect(preLi).toContain('sm:px-5');
+
+    const postRun = html(
+      <ResultRows
+        rows={[
+          {
+            id: 'r1',
+            title: 'Water six greenhouses',
+            detail: null,
+            outcome: { right: true, text: 'Finished.', changed: false },
+          },
+        ]}
+      />
+    );
+    const postLi = postRun.match(/<li[^>]*data-testid="lab-row-r1"[^>]*>[\s\S]*?<\/li>/)?.[0] ?? '';
+    expect(postLi).toContain('border-l-[3px]');
+    expect(postLi).toContain('size-5');
+  });
+
+  it('places CodeBox vertical padding outside scroll container, groups non-scrolling named parts with mt-2, and adds hanging indent on indented code lines (#43, #44, #46, #62)', () => {
+    const out = html(
+      <ProgramSendsBox
+        parts={[
+          { id: 'first', name: 'Rules', code: '{\n    "text": "Indented line"\n}' },
+          { id: 'second', name: 'Guest', code: '  "role": "user"' },
+        ]}
+      />
+    );
+    // py-2.5 wraps the scrollable [data-code-block="true"] div, which uses max-h-[336px] without py-2.5
+    expect(out).toMatch(/<div class="py-2\.5"><div role="region" data-code-block="true"/);
+    const scrollTag = out.match(/<div role="region" data-code-block="true"[^>]*>/)?.[0] ?? '';
+    expect(scrollTag).toContain('max-h-[336px]');
+    expect(scrollTag).not.toContain('py-2.5');
+    expect(out).toContain('data-code-row="true"');
+
+    // Non-scrolling CodeBox separates subsequent named parts with mt-2
+    const firstPartTag = out.match(/<div[^>]*data-testid="lab-part-first"[^>]*>/)?.[0] ?? '';
+    const secondPartTag = out.match(/<div[^>]*data-testid="lab-part-second"[^>]*>/)?.[0] ?? '';
+    expect(firstPartTag).not.toContain('mt-2');
+    expect(secondPartTag).toContain('mt-2');
+
+    // followNewest CodeBox does not add mt-2 between parts
+    const followOut = html(
+      <ProgramSendsBox
+        followNewest
+        parts={[
+          { id: 'm1', name: 'Turn 1', code: '{}' },
+          { id: 'm2', name: 'Turn 2', code: '{}' },
+        ]}
+      />
+    );
+    const followPart2 = followOut.match(/<div[^>]*data-testid="lab-part-m2"[^>]*>/)?.[0] ?? '';
+    expect(followPart2).not.toContain('mt-2');
+
+    // Hanging indent on indented lines without modifying the raw spaces in line text
+    expect(out).toContain('style="padding-left:4ch;text-indent:-4ch"');
+    expect(out).toContain('style="padding-left:2ch;text-indent:-2ch"');
+    expect(out).toMatch(/<code class="[^"]*"><span[^>]*>\{<\/span><\/code>/);
+    expect(out).toMatch(/style="padding-left:4ch;text-indent:-4ch"[^>]*>    /);
   });
 });

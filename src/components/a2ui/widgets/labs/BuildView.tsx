@@ -194,12 +194,14 @@ export function BuildView({ context }: { context: ComponentContext }) {
       id: 'next-message',
       name: screen.nextMessageName,
       code: composeNextMessage(screen.pieces, []),
+      followTarget: true,
     });
   } else {
     parts.push({
       id: 'next-message-open',
       name: screen.nextMessageName,
       code: '{\n  "role": "user",\n  "content": [',
+      followTarget: true,
     });
     selectedPieces.forEach((piece, idx) => {
       parts.push({
