@@ -288,6 +288,7 @@ export function RecallQuestionsWorkspace({
   const handleSelectQuestion = useCallback(
     async (targetIdx: number) => {
       if (targetIdx < 0 || targetIdx >= questions.length || navBusy) return;
+      const prevIdx = stateRef.current.questionIndex;
       setQuestionIndex(targetIdx);
       setNavError(null);
       setNavSignedOut(false);
@@ -304,14 +305,17 @@ export function RecallQuestionsWorkspace({
           }),
         });
         if (res.status === 401) {
+          setQuestionIndex(prevIdx);
           setNavSignedOut(true);
           return;
         }
         if (!res.ok) {
+          setQuestionIndex(prevIdx);
           const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
           setNavError(describeRequestError(body, "Couldn't switch questions. Try again.", res.status));
         }
       } catch {
+        setQuestionIndex(prevIdx);
         setNavError("Couldn't switch questions. Try again.");
       }
     },

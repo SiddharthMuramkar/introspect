@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parse as parseYaml } from 'yaml';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { loadContentRelease } from '@/lib/content/loader';
 import { getPublicLesson } from '@/lib/content/projections';
 import { ConceptCheckAssetSchema } from '@/lib/content/schemas';
@@ -95,14 +95,21 @@ describe('quiz twin ConceptCheck schema and release rules (#184)', () => {
         fs.readFileSync(path.join(tmpDir, 'assets/asset_ll_d1_quiz_1.yaml'), 'utf8')
       ) as Record<string, unknown>;
       const manifestPath = path.join(tmpDir, 'release-manifest.yaml');
-      const manifest = fs.readFileSync(manifestPath, 'utf8');
-      fs.writeFileSync(
-        manifestPath,
-        manifest.replace(
-          '  - assets/asset_ll_d1_quiz_1.yaml',
-          '  - assets/asset_ll_d1_quiz_1.yaml\n  - assets/asset_ll_d1_quiz_1_twin.yaml'
-        )
-      );
+      const manifestObj = parseYaml(fs.readFileSync(manifestPath, 'utf8')) as {
+        widget_assets: string[];
+      };
+      manifestObj.widget_assets = manifestObj.widget_assets.filter((relPath) => {
+        const abs = path.join(tmpDir, relPath);
+        if (!fs.existsSync(abs)) return false;
+        const raw = parseYaml(fs.readFileSync(abs, 'utf8')) as { twin_of_asset_id?: string };
+        if (raw?.twin_of_asset_id) {
+          fs.unlinkSync(abs);
+          return false;
+        }
+        return true;
+      });
+      manifestObj.widget_assets.push('assets/asset_ll_d1_quiz_1_twin.yaml');
+      fs.writeFileSync(manifestPath, stringifyYaml(manifestObj), 'utf8');
 
       // 1) Prompt over 82 words -> QUIZ_TWIN_LENGTH_EXCEEDED
       const longTwin = {

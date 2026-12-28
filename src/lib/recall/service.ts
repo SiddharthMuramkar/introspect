@@ -172,7 +172,8 @@ export async function loadRecallReleaseCatalog(
     }>(
       `SELECT COALESCE(to_jsonb(i)->'teaching_steps_json', '[]'::jsonb) AS teaching_steps_json
          FROM items i
-        WHERE i.content_release_id = $1`,
+        WHERE i.content_release_id = $1
+          AND i.status = 'active'`,
       [contentReleaseId]
     );
 
@@ -747,7 +748,9 @@ export async function materializeDueFinishedLessons(params: {
 }
 
 /**
- * Read-only Course Home summary (never creates `tutor_sessions` or `recall_daily_sessions`).
+ * Course Home summary (never creates `tutor_sessions` or `recall_daily_sessions`;
+ * idempotently materializes due finished-lesson review rows with `ON CONFLICT DO NOTHING`
+ * before summarizing).
  */
 export async function getCourseHomeRecallSummary(params: {
   learnerId: string;
@@ -1499,8 +1502,13 @@ export async function getRecallQuestionContextForTutor(params: {
   const stepCheckedFacts = rawCheckedFacts.filter((entry) => {
     if (!entry || typeof entry !== 'object') return false;
     const obj = entry as Record<string, unknown>;
-    if (!Array.isArray(obj.beat_ids) || obj.beat_ids.length === 0) return true;
-    return obj.beat_ids.includes(item.beatId);
+    const rawSteps = Array.isArray(obj.steps)
+      ? obj.steps
+      : Array.isArray(obj.beat_ids)
+        ? obj.beat_ids
+        : null;
+    if (!rawSteps || rawSteps.length === 0) return true;
+    return rawSteps.includes(item.beatId);
   });
 
   const stepSourceRefsRaw = Array.isArray(beatObj?.source_refs)

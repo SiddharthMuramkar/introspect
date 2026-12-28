@@ -620,9 +620,19 @@ describe('Course Home recall DB integration (#184)', () => {
         grading_source_refs: [{ ref_type: 'doc_slug', ref_value: 'agent-sdk/agent-loop', scope_constraint: 'standard' }],
       },
     };
-    fs.writeFileSync(path.join(tempDir, 'assets/asset_ch_d1_q1_twin.yaml'), YAML.stringify(twin), 'utf8');
     const manifestPath = path.join(tempDir, 'release-manifest.yaml');
     const manifest = YAML.parse(fs.readFileSync(manifestPath, 'utf8')) as { widget_assets: string[]; version_label: string };
+    manifest.widget_assets = manifest.widget_assets.filter((relPath) => {
+      const abs = path.join(tempDir, relPath);
+      if (!fs.existsSync(abs)) return false;
+      const raw = YAML.parse(fs.readFileSync(abs, 'utf8')) as { twin_of_asset_id?: string };
+      if (raw?.twin_of_asset_id) {
+        fs.unlinkSync(abs);
+        return false;
+      }
+      return true;
+    });
+    fs.writeFileSync(path.join(tempDir, 'assets/asset_ch_d1_q1_twin.yaml'), YAML.stringify(twin), 'utf8');
     manifest.version_label = 'course-recall-test';
     manifest.widget_assets.push('assets/asset_ch_d1_q1_twin.yaml');
     fs.writeFileSync(manifestPath, YAML.stringify(manifest), 'utf8');

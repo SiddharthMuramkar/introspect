@@ -113,6 +113,7 @@ export async function POST(request: Request) {
         args,
         startedAtMs: t0,
         ...(isDryRunValidation ? { dryRun: true } : {}),
+        touchLessonLastWorkedAt: !learner.isGuest && !isDryRunValidation,
         ...(learner.isGuest ? { allowedLessonId: GUEST_LESSON_ID } : {}),
         ...(expectedAuthoredContentSha256 !== undefined
           ? { expectedAuthoredContentSha256 }
@@ -196,8 +197,7 @@ export async function POST(request: Request) {
         { status: 409 }
       );
     }
-    if (outcome.kind === 'executed' && !outcome.response.idempotentReplay) {
-      const calendarCtx = readCalendarContextFromRequest(request);
+    if (outcome.kind === 'executed' || outcome.kind === 'replay') {
       const resultObj =
         outcome.response.result &&
         typeof outcome.response.result === 'object' &&
@@ -229,56 +229,46 @@ export async function POST(request: Request) {
         outcome.sessionKind === 'lesson' &&
         !learner.isGuest &&
         !isDryRunValidation &&
-        outcome.lessonId
+        outcome.lessonId &&
+        fn === 'checkConceptAnswer' &&
+        resultObj?.isCorrect === false &&
+        outcome.assetId &&
+        outcome.contentReleaseId
       ) {
+        const calendarCtx = readCalendarContextFromRequest(request);
         const now = getServerClock().now();
-        await dbQuery(
-          `UPDATE lesson_progress
-              SET last_worked_at = $3
-            WHERE learner_id = $1
-              AND lesson_id = $2`,
-          [learner.learnerId, outcome.lessonId, now]
+        const quizMetaRes = await dbQuery<{
+          is_quiz_asset: boolean;
+          covers_beat_id: string | null;
+        }>(
+          `SELECT
+             EXISTS (
+               SELECT 1
+                 FROM lessons l,
+                      jsonb_array_elements_text(COALESCE(l.blueprint_json->'quiz_asset_ids', '[]'::jsonb)) AS qid
+                WHERE l.content_release_id = $1
+                  AND l.lesson_id = $2
+                  AND qid = $3
+             ) AS is_quiz_asset,
+             (
+               SELECT NULLIF(BTRIM(la.asset_json->>'covers_beat_id'), '')
+                 FROM lesson_assets la
+                WHERE la.content_release_id = $1
+                  AND la.asset_id = $3
+                LIMIT 1
+             ) AS covers_beat_id`,
+          [outcome.contentReleaseId, outcome.lessonId, outcome.assetId]
         );
-
-        if (
-          fn === 'checkConceptAnswer' &&
-          resultObj?.isCorrect === false &&
-          outcome.assetId &&
-          outcome.contentReleaseId
-        ) {
-          const quizMetaRes = await dbQuery<{
-            is_quiz_asset: boolean;
-            covers_beat_id: string | null;
-          }>(
-            `SELECT
-               EXISTS (
-                 SELECT 1
-                   FROM lessons l,
-                        jsonb_array_elements_text(COALESCE(l.blueprint_json->'quiz_asset_ids', '[]'::jsonb)) AS qid
-                  WHERE l.content_release_id = $1
-                    AND l.lesson_id = $2
-                    AND qid = $3
-               ) AS is_quiz_asset,
-               (
-                 SELECT NULLIF(BTRIM(la.asset_json->>'covers_beat_id'), '')
-                   FROM lesson_assets la
-                  WHERE la.content_release_id = $1
-                    AND la.asset_id = $3
-                  LIMIT 1
-               ) AS covers_beat_id`,
-            [outcome.contentReleaseId, outcome.lessonId, outcome.assetId]
-          );
-          const metaRow = quizMetaRes.rows[0];
-          if (metaRow?.is_quiz_asset) {
-            await recordLessonQuizMiss({
-              learnerId: learner.learnerId,
-              lessonId: outcome.lessonId,
-              beatId: metaRow.covers_beat_id ?? outcome.beatId ?? 'beat_1',
-              quizAssetId: outcome.assetId,
-              calendarCtx,
-              now,
-            });
-          }
+        const metaRow = quizMetaRes.rows[0];
+        if (metaRow?.is_quiz_asset) {
+          await recordLessonQuizMiss({
+            learnerId: learner.learnerId,
+            lessonId: outcome.lessonId,
+            beatId: metaRow.covers_beat_id ?? outcome.beatId ?? 'beat_1',
+            quizAssetId: outcome.assetId,
+            calendarCtx,
+            now,
+          });
         }
       }
     }

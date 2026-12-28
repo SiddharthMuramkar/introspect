@@ -199,7 +199,9 @@ import {
   searchedSource,
   stepSourcesLines,
 } from './prompt/sources-block';
+import { lessonCitationRulesSection } from './prompt/citation-rules';
 import { questionOnScreenLines } from './prompt/question-on-screen-block';
+import { trustBoundarySection } from './prompt/trust-boundary';
 import {
   onlyChecksOnScreen,
   questionOfSurface,
@@ -1589,15 +1591,26 @@ async function runProductionTutorTurnRegistered(
   }
 
   if (isRecall && recallContext) {
-    const factLines = recallContext.checkedFacts.map((f) => {
-      if (!recallContext.answered && f && typeof f === 'object' && !Array.isArray(f)) {
-        const scrubbed: Record<string, unknown> = { ...(f as Record<string, unknown>) };
-        delete scrubbed.beat_ids;
-        delete scrubbed.lesson_id;
-        delete scrubbed.step_id;
-        return `- ${JSON.stringify(scrubbed)}`;
-      }
-      return `- ${JSON.stringify(f)}`;
+    const factLines = recallContext.checkedFacts.flatMap((f) => {
+      if (!f || typeof f !== 'object' || Array.isArray(f)) return [];
+      const obj = f as Record<string, unknown>;
+      const rawWrong =
+        typeof obj.wrong_belief === 'string'
+          ? obj.wrong_belief
+          : typeof obj.wrongBelief === 'string'
+            ? obj.wrongBelief
+            : '';
+      const rawFact = typeof obj.fact === 'string' ? obj.fact : '';
+      const wrongBelief = rawWrong.replace(/\s+/g, ' ').trim();
+      const factText = rawFact.replace(/\s+/g, ' ').trim();
+      if (!factText) return [];
+      const sources = Array.isArray(obj.sources) ? obj.sources : [];
+      const suffix = sources.length === 0 ? ' (no passage)' : '';
+      return [
+        wrongBelief
+          ? `- Some believe: ${wrongBelief} In fact: ${factText}${suffix}`
+          : `- In fact: ${factText}${suffix}`,
+      ];
     });
     const refLines = recallContext.sourceRefs.map(
       (r) => `- ${r.refType}: ${r.refValue} (${r.scopeConstraint})`
@@ -1613,10 +1626,20 @@ async function runProductionTutorTurnRegistered(
       'You are Introclaude, a concise, encouraging tutor helping the Learner review a question from an earlier lesson.',
       'Only the `search_docs` tool is available in this review view. Do not promise interactive widgets.',
       originPolicy,
+      '',
+      trustBoundarySection(),
+      '',
+      lessonCitationRulesSection(),
       ...(recallContext.answered && recallContext.twinTutorNotes
         ? ['', 'Author tutor notes (explain in your own words):', recallContext.twinTutorNotes]
         : []),
-      ...(factLines.length > 0 ? ['', 'Checked facts for this concept:', ...factLines] : []),
+      ...(factLines.length > 0
+        ? [
+            '',
+            'Checked facts for this concept (private notes; never mention this list or use it to give away an unanswered question):',
+            ...factLines,
+          ]
+        : []),
       ...(refLines.length > 0 ? ['', 'Grounded source references:', ...refLines] : []),
       ...(recallStepSourceLines.length > 0 ? ['', ...recallStepSourceLines] : []),
       '',

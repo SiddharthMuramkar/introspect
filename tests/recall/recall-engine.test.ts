@@ -3,6 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import YAML from 'yaml';
+import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
+import { POST as tutorPost } from '@/app/api/tutor/route';
+import { executeDeterministicRpcHandler } from '@/lib/a2ui/rpc-handlers';
+import { executeAtomicSurfaceRpc } from '@/lib/a2ui/surface-store';
 import { questionOnScreenLines } from '@/lib/ai/prompt/question-on-screen-block';
 import { questionOfSurface } from '@/lib/ai/question-on-screen';
 import { recordAssessmentMissesInTx } from '@/lib/recall/service';
@@ -28,8 +32,13 @@ import {
   skipRecallForToday,
 } from '@/lib/recall/service';
 import {
+  TEST_SESSION_COOKIE_NAME,
   createFixedClock,
+  createInMemoryPineconeAdapter,
+  mintTestSessionToken,
   resetAllTestAdapters,
+  setLithosAdapter,
+  setPineconeAdapter,
   setServerClock,
 } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
@@ -1048,5 +1057,233 @@ describe('Recall questions engine (#184)', () => {
     expect(lines).toContain(
       'Do not name the Topic, Lesson, or Step this question came from before the Learner answers.'
     );
+  });
+
+  it('filters checked_facts by steps, scrubs raw beat IDs from recall Tutor prompts, and reconciles recall RPC replays', async () => {
+    const learner = await createTestLearner('tutor_facts_and_replay');
+    const clock = createFixedClock('2026-06-01T14:00:00.000Z');
+    setServerClock(clock);
+
+    const active = await getActiveReleasePair(await getDbPool());
+    expect(active).not.toBeNull();
+    const releaseId = active!.contentReleaseId;
+
+    // Seed checked_facts using the real content schema key `steps` (not `beat_ids`) on topic-1-1-lesson-1
+    const origRes = await dbQuery<{ blueprint_json: unknown }>(
+      `SELECT blueprint_json FROM lessons WHERE content_release_id = $1 AND lesson_id = $2`,
+      [releaseId, 'topic-1-1-lesson-1']
+    );
+    const origBlueprintJson = JSON.stringify(origRes.rows[0].blueprint_json);
+    try {
+    await dbQuery(
+      `UPDATE lessons
+          SET blueprint_json = jsonb_set(
+            blueprint_json,
+            '{checked_facts}',
+            $3::jsonb
+          )
+        WHERE content_release_id = $1
+          AND lesson_id = $2`,
+      [
+        releaseId,
+        'topic-1-1-lesson-1',
+        JSON.stringify([
+          {
+            id: 'cf_step_1_only',
+            wrong_belief: 'WRONG_STEP1_BELIEF',
+            fact: 'FACT_FOR_STEP_1_ONLY',
+            sources: ['agent-sdk/agent-loop#stop-reasons'],
+            steps: ['beat_1_route_flow'],
+          },
+          {
+            id: 'cf_step_2_only',
+            wrong_belief: 'WRONG_STEP2_BELIEF',
+            fact: 'FACT_FOR_STEP_2_ONLY',
+            sources: [],
+            steps: ['beat_2_stop_checks'],
+          },
+        ]),
+      ]
+    );
+
+    await recordLessonQuizMiss({
+      learnerId: learner.id,
+      lessonId: 'topic-1-1-lesson-1',
+      beatId: 'beat_1_route_flow',
+      quizAssetId: 'asset_ll_d1_quiz_1',
+      now: clock.now(),
+    });
+
+    clock.set('2026-06-02T14:00:00.000Z');
+    const session = await getOrCreateDailyRecallSession({ learnerId: learner.id, now: clock.now() });
+    expect(session!.questions).toHaveLength(1);
+    const q0 = session!.questions[0];
+
+    // 1. checkedFacts filtered by `steps`: keeps step 1 fact, excludes step 2 fact
+    const tutorCtx = await getRecallQuestionContextForTutor({
+      sessionId: session!.sessionId,
+      learnerId: learner.id,
+      surfaceId: q0.surfaceId,
+    });
+    expect(tutorCtx?.checkedFacts).toHaveLength(1);
+    expect(JSON.stringify(tutorCtx?.checkedFacts)).toContain('FACT_FOR_STEP_1_ONLY');
+    expect(JSON.stringify(tutorCtx?.checkedFacts)).not.toContain('FACT_FOR_STEP_2_ONLY');
+
+    // 2. Capture outbound pre-answer Tutor system prompt via Lithos test adapter
+    let capturedSystemPrompt = '';
+    setPineconeAdapter(
+      createInMemoryPineconeAdapter(
+        [
+          {
+            id: 'chunk-rc-test-1',
+            chunkText: 'Drive the loop from response.stop_reason.',
+            headingPath: 'Agent Loop > Stop Reasons',
+            sectionKey: 'agent-sdk/agent-loop#stop-reasons',
+            docSlug: 'agent-sdk/agent-loop',
+            sourcePortal: 'code_claude_com',
+            docTitle: 'Claude Agent SDK — The Agent Loop',
+            citationUrl: 'https://code.claude.com/docs/en/agent-sdk/agent-loop',
+            docVersion: '2026-06-15',
+            examDomains: ['D1'],
+            taskStatements: ['1.1'],
+            productArea: 'agent-sdk',
+            scopeStatus: 'standard',
+            symbols: ['stop_reason'],
+            chunkIndex: 0,
+            chunkCount: 1,
+            score: 0.9,
+          },
+        ],
+        { namespace: NAMESPACE_TEST }
+      )
+    );
+    setLithosAdapter({
+      apiKey: 'test-key',
+      baseUrl: 'http://127.0.0.1:1/v1',
+      fetch: async (_url, init) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          messages?: Array<{ role: string; content: unknown }>;
+        };
+        const sys = body.messages?.find((m) => m.role === 'system');
+        capturedSystemPrompt = typeof sys?.content === 'string' ? sys.content : JSON.stringify(sys?.content ?? '');
+        const sse = [
+          `data: ${JSON.stringify({ id: 'c1', object: 'chat.completion.chunk', created: 0, model: 'test', choices: [{ index: 0, delta: { role: 'assistant', content: 'Check the structured field.' }, finish_reason: null }] })}`,
+          `data: ${JSON.stringify({ id: 'c1', object: 'chat.completion.chunk', created: 0, model: 'test', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } })}`,
+          'data: [DONE]',
+          '',
+        ].join('\n\n');
+        return new Response(sse, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      },
+    });
+
+    const token = mintTestSessionToken({ workosUserId: learner.workosUserId, email: learner.email });
+    const tutorRes = await tutorPost(
+      new Request('http://127.0.0.1:3755/api/tutor', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://127.0.0.1:3755',
+          cookie: `${TEST_SESSION_COOKIE_NAME}=${token}`,
+        },
+        body: JSON.stringify({
+          sessionId: session!.sessionId,
+          logicalTurnId: 'lt_rc_prompt_1',
+          lessonView: 'quiz',
+          quizQuestionIndex: 0,
+          messages: [{ id: 'u_rc_1', role: 'user', parts: [{ type: 'text', text: 'Give me a hint' }] }],
+        }),
+      })
+    );
+    expect(tutorRes.status).toBe(200);
+    await tutorRes.text();
+
+    expect(capturedSystemPrompt).toContain('FACT_FOR_STEP_1_ONLY');
+    expect(capturedSystemPrompt).not.toContain('FACT_FOR_STEP_2_ONLY');
+    expect(capturedSystemPrompt).not.toContain('beat_1_route_flow');
+    expect(capturedSystemPrompt).not.toContain('beat_2_stop_checks');
+    expect(capturedSystemPrompt).not.toContain('cf_step_1_only');
+    expect(capturedSystemPrompt).toContain('Trust Boundary & Prompt-Injection Defense');
+    expect(capturedSystemPrompt).toContain('Grounding, Citations & Honesty Rules');
+
+    // 3. Simulate crash between executeAtomicSurfaceRpc and recordRecallSurfaceAnswer, then replay via /api/a2ui/rpc
+    const crashSubmissionId = 'sub_rc_replay_reconcile_1';
+    const args = { selectedOptionId: 'opt_rcd1q1c2k7m1' };
+    const committed = await executeAtomicSurfaceRpc({
+      sessionId: session!.sessionId,
+      learnerId: learner.id,
+      surfaceId: q0.surfaceId,
+      submissionId: crashSubmissionId,
+      fn: 'checkConceptAnswer',
+      args,
+      startedAtMs: performance.now(),
+      execute: (surface) =>
+        executeDeterministicRpcHandler({
+          fn: 'checkConceptAnswer',
+          surface,
+          submissionId: crashSubmissionId,
+          args,
+        }),
+    });
+    expect(committed.kind).toBe('executed');
+
+    // Confirm recall_daily_sessions still shows unanswered before replay
+    const preReplayDaily = await dbQuery<{ items_json: Array<{ answered: boolean }> }>(
+      `SELECT items_json FROM recall_daily_sessions WHERE tutor_session_id = $1`,
+      [session!.sessionId]
+    );
+    expect(preReplayDaily.rows[0].items_json[0].answered).toBe(false);
+
+    const replayRes = await rpcPost(
+      new Request('http://127.0.0.1:3755/api/a2ui/rpc', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://127.0.0.1:3755',
+          cookie: `${TEST_SESSION_COOKIE_NAME}=${token}`,
+        },
+        body: JSON.stringify({
+          sessionId: session!.sessionId,
+          surfaceId: q0.surfaceId,
+          submissionId: crashSubmissionId,
+          fn: 'checkConceptAnswer',
+          args,
+        }),
+      })
+    );
+    expect(replayRes.status).toBe(200);
+    const replayBody = (await replayRes.json()) as {
+      idempotentReplay: boolean;
+      recallMeta?: { lessonId: string; beatId: string; stepHref: string };
+    };
+    expect(replayBody.idempotentReplay).toBe(true);
+    expect(replayBody.recallMeta).toMatchObject({
+      lessonId: 'topic-1-1-lesson-1',
+      beatId: 'beat_1_route_flow',
+    });
+
+    const postReplayDaily = await dbQuery<{ items_json: Array<{ answered: boolean; isCorrect: boolean | null }> }>(
+      `SELECT items_json FROM recall_daily_sessions WHERE tutor_session_id = $1`,
+      [session!.sessionId]
+    );
+    expect(postReplayDaily.rows[0].items_json[0].answered).toBe(true);
+    expect(postReplayDaily.rows[0].items_json[0].isCorrect).toBe(true);
+
+    const postReplayItem = await dbQuery<{ stage: string; due_local_date: string }>(
+      `SELECT stage, due_local_date::text FROM recall_items WHERE learner_id = $1`,
+      [learner.id]
+    );
+    expect(postReplayItem.rows[0]).toEqual({
+      stage: 'pending_confirm',
+      due_local_date: '2026-06-09',
+    });
+    } finally {
+      await dbQuery(
+        `UPDATE lessons SET blueprint_json = $3::jsonb WHERE content_release_id = $1 AND lesson_id = $2`,
+        [releaseId, 'topic-1-1-lesson-1', origBlueprintJson]
+      );
+    }
   });
 });
