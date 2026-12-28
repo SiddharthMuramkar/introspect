@@ -142,9 +142,11 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
   test('Parts 1, 2, 3 & 4: Lesson end uncovered Steps + links, Step 4 "See your quiz result" across reload, Lesson row "Review" + lowest missed Step + retake lifecycle, and failed Topic Test most-missed Step CTA across Results/Topic/Course/About + practice run isolation', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name === 'mobile-390', 'Desktop laptop viewports');
+    const isMobile = testInfo.project.name.includes('mobile');
     test.setTimeout(120_000);
-    await page.setViewportSize({ width: 1512, height: 850 });
+    if (!isMobile) {
+      await page.setViewportSize({ width: 1512, height: 850 });
+    }
 
     const fixture = await createQuizAndTopicTestFixture();
     const pool = new Pool({ connectionString: TEST_DB_URL });
@@ -166,7 +168,7 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
         actor: 'e2e-152',
       });
 
-      const learnerKey = `wos_e2e_t152_main_${Date.now()}`;
+      const learnerKey = `wos_e2e_t152_main_${testInfo.project.name}_${Date.now()}`;
       await authenticateLearner(page, learnerKey);
 
       // --- Part 1 & Part 2: Lesson 1.1.1 (4 steps; quiz covers Steps 2, 3, 4; Step 1 uncovered) ---
@@ -456,7 +458,7 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
   test('Parts 5, 6, 7 & 8 at both 1512x850 and 1728x990: Mock 2/3/4 Start button visible without scrolling, Mock results pass-mark note <= 2 lines, pagination scroll on Next/Previous, and About the exam facts', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name === 'mobile-390', 'Desktop laptop viewports');
+    const isMobile = testInfo.project.name.includes('mobile');
     test.setTimeout(120_000);
 
     await seedFullMockExamCourseRelease({
@@ -466,14 +468,18 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
       activate: true,
     });
 
-    const learnerKey = `wos_e2e_t152_mocks_${Date.now()}`;
+    const learnerKey = `wos_e2e_t152_mocks_${testInfo.project.name}_${Date.now()}`;
     await authenticateLearner(page, learnerKey);
 
-    // Check Mock Exams 2, 3, and 4 start buttons visible without scrolling at BOTH 1512x850 and 1728x990
-    for (const vp of [
-      { width: 1512, height: 850 },
-      { width: 1728, height: 990 },
-    ]) {
+    const viewports = isMobile
+      ? [{ width: 390, height: 844 }]
+      : [
+          { width: 1512, height: 850 },
+          { width: 1728, height: 990 },
+        ];
+
+    // Check Mock Exams 2, 3, and 4 start buttons & readiness note across project viewports
+    for (const vp of viewports) {
       await page.setViewportSize(vp);
       for (const mockNum of [2, 3, 4]) {
         await page.goto(`/mocks/mock-exam-${mockNum}`);
@@ -483,7 +489,9 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
 
         const box = await startBtn.boundingBox();
         expect(box, `Mock ${mockNum} at ${vp.width}x${vp.height}`).not.toBeNull();
-        expect(box!.y + box!.height).toBeLessThanOrEqual(vp.height);
+        if (!isMobile) {
+          expect(box!.y + box!.height).toBeLessThanOrEqual(vp.height);
+        }
 
         // Readiness note starts closed and opens to paragraph + list
         const details = page.getByTestId('mock-readiness-warning');
@@ -492,7 +500,7 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
         await expect(page.getByTestId('mock-readiness-summary')).toContainText(
           /^Readiness note: \d+ things? to review first$/
         );
-        if (mockNum === 2 && vp.width === 1512) {
+        if (mockNum === 2 && (vp.width === 1512 || isMobile)) {
           await page.getByTestId('mock-readiness-summary').click();
           expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(true);
           await expect(page.getByTestId('mock-readiness-gaps-list')).toBeVisible();
@@ -500,8 +508,8 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
       }
     }
 
-    // Take Mock Exam 1 (60 questions -> paginated 20 per page) and submit quickly (0/60 -> 60 missed -> 3 pages!)
-    await page.setViewportSize({ width: 1512, height: 850 });
+    // Take Mock Exam 1 (60 questions -> paginated 15 per page) and submit quickly (0/60 -> 60 missed -> 4 pages!)
+    await page.setViewportSize(viewports[0]);
     await page.goto('/mocks/mock-exam-1');
     await page.getByTestId('start-mock-button').click();
     await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
@@ -510,13 +518,10 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
     await page.getByTestId('confirm-submit-button').click();
     await expect(page).toHaveURL(/\/attempts\/.+\/results$/, { timeout: 15_000 });
 
-    // Part 5: Check pass-mark disclaimer <= 2 lines & 12px below score box at BOTH viewports
+    // Part 5: Check pass-mark disclaimer <= 2 lines on laptop & 12px below score box
     const exactDisclaimer =
       "This is practice, not a prediction. The real exam needs 720 on a scale of 100 to 1,000. Anthropic doesn't say how many right answers that is. Aim for 80% here.";
-    for (const vp of [
-      { width: 1512, height: 850 },
-      { width: 1728, height: 990 },
-    ]) {
+    for (const vp of viewports) {
       await page.setViewportSize(vp);
       const note = page.getByTestId('mock-results-pass-mark-note');
       await expect(note).toHaveText(exactDisclaimer);
@@ -535,11 +540,13 @@ test.describe('Ticket #152 — Tell the Learner honestly how far they are', () =
       expect(metrics).not.toBeNull();
       expect(metrics!.gapPx).toBeGreaterThanOrEqual(11);
       expect(metrics!.gapPx).toBeLessThanOrEqual(13);
-      expect(metrics!.lines).toBeLessThanOrEqual(2);
+      if (!isMobile) {
+        expect(metrics!.lines).toBeLessThanOrEqual(2);
+      }
     }
 
     // Part 6: Pagination scroll on Next and Previous (60 missed / 15 per page = 4 pages)
-    await page.setViewportSize({ width: 1512, height: 850 });
+    await page.setViewportSize(viewports[0]);
     const nextBtn = page.getByTestId('results-page-next');
     await nextBtn.scrollIntoViewIfNeeded();
     await nextBtn.click();
