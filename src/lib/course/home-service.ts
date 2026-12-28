@@ -1,7 +1,12 @@
+import {
+  formatFixProgressLabel,
+  getActiveFixRoundForLearner,
+} from '@/lib/assessments/fix-rounds';
 import { loadTeachingStepResolver } from '@/lib/assessments/grading';
 import { selectMostMissedTeachingStep } from '@/lib/assessments/teaching-steps';
 import type {
   ActiveAssessmentAttemptSummary,
+  ActiveFixRoundDTO,
   ResultsTeachingStepDTO,
 } from '@/lib/assessments/types';
 import {
@@ -83,6 +88,7 @@ export interface CourseHomeSecondaryActionDTO {
 export interface CourseHomePrimaryActionDTO {
   kind:
     | 'resume_attempt'
+    | 'fix_round'
     | 'continue_lesson'
     | 'review_topic'
     | 'review_suggestion'
@@ -101,6 +107,7 @@ export interface CourseHomePrimaryActionDTO {
   lessonId: string | null;
   topicId: string | null;
   attemptId: string | null;
+  fixRoundId?: string | null;
   formId?: string | null;
   taskStatementId?: string | null;
   mockFormId?: string | null;
@@ -342,6 +349,7 @@ export interface ResolvePrimaryActionInput {
   mockExams: readonly CourseHomeMockExamDTO[];
   inProgressLessonsByRecency: readonly InProgressLessonRecencyEntry[];
   activeAttempt?: ActiveAttemptInput | null;
+  activeFixRound?: ActiveFixRoundDTO | null;
   completedTopicTestFormIds?: ReadonlySet<string>;
   openReviewFlags?: readonly OpenReviewFlagDTO[];
   hasAnyMockResults?: boolean;
@@ -731,16 +739,78 @@ function buildPostMocksPolishAction(
   };
 }
 
+function deriveListNextStep(
+  fallback: CourseHomePrimaryActionDTO
+): { kind: 'lesson' | 'topic_test'; id: string } | null {
+  if (fallback.listNextStep !== undefined) {
+    return fallback.listNextStep;
+  }
+  if (
+    (fallback.kind === 'start_lesson' ||
+      fallback.kind === 'continue_lesson' ||
+      fallback.kind === 'next_lesson' ||
+      fallback.kind === 'all_lessons_completed') &&
+    fallback.lessonId
+  ) {
+    return { kind: 'lesson', id: fallback.lessonId };
+  }
+  if (
+    (fallback.kind === 'take_topic_test' ||
+      (fallback.kind === 'all_lessons_completed' && !fallback.lessonId)) &&
+    fallback.formId
+  ) {
+    return { kind: 'topic_test', id: fallback.formId };
+  }
+  return null;
+}
+
+function applyActiveFixRound(
+  fallback: CourseHomePrimaryActionDTO,
+  activeFixRound: ActiveFixRoundDTO | null | undefined
+): CourseHomePrimaryActionDTO {
+  if (!activeFixRound || fallback.kind === 'resume_attempt') {
+    return fallback;
+  }
+  const preservedListNextStep = deriveListNextStep(fallback);
+  return {
+    kind: 'fix_round',
+    isBrandNewLearner: false,
+    label: formatFixProgressLabel(activeFixRound.currentIndex, activeFixRound.totalSteps),
+    headline: activeFixRound.currentStep.stepTitle,
+    description: activeFixRound.currentStep.lessonTitle,
+    ctaLabel: 'Go on',
+    ctaHref: activeFixRound.currentStep.href,
+    lessonId: fallback.lessonId,
+    topicId: fallback.topicId,
+    attemptId: null,
+    fixRoundId: activeFixRound.roundId,
+    ...(fallback.formId !== undefined ? { formId: fallback.formId } : {}),
+    ...(fallback.taskStatementId !== undefined
+      ? { taskStatementId: fallback.taskStatementId }
+      : {}),
+    ...(fallback.mockFormId !== undefined ? { mockFormId: fallback.mockFormId } : {}),
+    listNextStep: preservedListNextStep,
+    secondaryActions: [],
+  };
+}
+
 /**
- * Pure 7-level priority resolver for the single Course Home primary action.
+ * Pure priority resolver for the single Course Home primary action.
  *
- * Order (ADR-0003, Issue #112). Each step applies only when the ones above don't:
- * active assessment attempt; Lesson in progress; Topics and review suggestions that need
- * review; a due Topic Test; Mock Exams when all five Exam Domains are Mastered; the next
- * Lesson; the next Mock Exam once every Topic Test is taken; the weakest Topic after all
+ * Order (ADR-0003, Issue #112, Issue #165). Each step applies only when the ones above don't:
+ * active assessment attempt; open Fix Round; Lesson in progress; Topics and review suggestions
+ * that need review; a due Topic Test; Mock Exams when all five Exam Domains are Mastered; the
+ * next Lesson; the next Mock Exam once every Topic Test is taken; the weakest Topic after all
  * four Mock Exams.
  */
 export function resolveCourseHomePrimaryAction(
+  input: ResolvePrimaryActionInput
+): CourseHomePrimaryActionDTO {
+  const fallbackPrimaryAction = resolveFallbackCourseHomePrimaryAction(input);
+  return applyActiveFixRound(fallbackPrimaryAction, input.activeFixRound);
+}
+
+function resolveFallbackCourseHomePrimaryAction(
   input: ResolvePrimaryActionInput
 ): CourseHomePrimaryActionDTO {
   const {
@@ -1818,6 +1888,7 @@ export async function getCourseHomeForLearner(
     masterySnapshot,
     openReviewFlags,
     mockResultsSummary,
+    activeFixRound,
   ] = canParallelize
     ? await Promise.all([
         getCourseOutline(db, releaseId),
@@ -1826,6 +1897,7 @@ export async function getCourseHomeForLearner(
         queryMastery(),
         getOpenReviewFlagsForLearner(db, learnerId, releaseId),
         getLearnerMockResultsByForm(db, learnerId),
+        getActiveFixRoundForLearner(db, learnerId),
       ])
     : [
         await getCourseOutline(db, releaseId),
@@ -1834,6 +1906,7 @@ export async function getCourseHomeForLearner(
         await queryMastery(),
         await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
         await getLearnerMockResultsByForm(db, learnerId),
+        await getActiveFixRoundForLearner(db, learnerId),
       ];
 
   // Run AFTER computeLearnerMastery completes so any legacy pre-0007 submitted Topic Tests
@@ -1907,6 +1980,7 @@ export async function getCourseHomeForLearner(
     mockExams,
     inProgressLessonsByRecency,
     activeAttempt: liveActiveAttempt ?? null,
+    activeFixRound,
     completedTopicTestFormIds,
     openReviewFlags,
     hasAnyMockResults: mockResultsSummary.hasAnyMockResult,
