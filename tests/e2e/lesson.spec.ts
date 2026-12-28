@@ -1949,6 +1949,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('tutor-send-button')).toBeVisible();
     await closeTutorIfMobile(page, isMobile);
 
+    await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
     await page.waitForTimeout(550);
