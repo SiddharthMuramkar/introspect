@@ -1,0 +1,93 @@
+asset_id: asset_d1_t1_l2_broken_tool_lab
+lesson_id: topic-1-1-lesson-2
+widget_kind: what_if_lab
+title: "A tool that stays broken"
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they test how a hardware-shop agent handles a broken shelf scanner while the
+  price list still works and a customer asked about both 10 mm bolt stock and price. Do not reveal
+  the winning settings before the learner runs them. Point out that without a per-tool failure
+  count Claude keeps retrying until the safety limit stops on stop_reason: "tool_use"; removing all
+  tools after two failures ends on stop_reason: "end_turn" (which fits when nothing else was asked)
+  but prevents checking the price list; handing over stops on stop_reason: "tool_use" (which fits
+  when somebody must act) so no price comes now; and closing only the broken scanner lets Claude
+  call the working price list and finish on stop_reason: "end_turn". A successful call resets that
+  tool's failure count back to zero.
+lab:
+  form: guess_and_run
+  goal: "Tell the customer the price now, with two scanner calls at most."
+  controls:
+    - type: options
+      id: count_failures
+      label: "Count failures in a row"
+      start: no
+      options:
+        - { id: no, label: "No" }
+        - { id: per_tool, label: "Yes, for each tool" }
+    - type: options
+      id: after_two
+      label: "After two failures"
+      start: explain
+      options:
+        - { id: explain, label: "Let Claude explain, without tools" }
+        - { id: person, label: "Hand over to a person" }
+        - { id: close_scanner, label: "Close the scanner, let Claude finish the rest" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: price_now, label: "The price comes now" }
+      - { id: person_later, label: "A person gives it later" }
+      - { id: no_price, label: "No price comes" }
+  rows:
+    - id: scanner_calls
+      title: "Scanner calls"
+      outcomes:
+        - when: { count_failures: no }
+          right: false
+          text: "6, until the safety limit. Claude keeps trying the broken scanner this time."
+        - when: { count_failures: per_tool }
+          right: true
+          text: "2. Your code stops retrying the scanner after two failures in a row."
+    - id: customer_hears
+      title: "What the customer hears (Example reply)"
+      outcomes:
+        - when: { count_failures: no }
+          right: false
+          text: "Nothing—the run hits the safety limit before Claude ever checks the price list."
+        - when: { count_failures: per_tool, after_two: explain }
+          right: false
+          text: '"The scanner isn''t working." With all tools removed, Claude cannot check the price list.'
+        - when: { count_failures: per_tool, after_two: person }
+          right: false
+          text: '"A colleague will call you about both." The program hands over instead of looking up the price.'
+        - when: { count_failures: per_tool, after_two: close_scanner }
+          right: true
+          text: '"$4.20 a box. I can''t check the shelf now." Claude calls the working price list and answers.'
+  results:
+    - when: { count_failures: no }
+      line: "No price comes."
+      why: 'Without a failure count, Claude keeps trying the broken scanner this time until the safety limit stops the loop; last `stop_reason`: `tool_use`.'
+      note: 'Nothing counts to two, so "After two failures" has no effect here.'
+    - when: { count_failures: per_tool, after_two: explain }
+      line: "No price comes."
+      why: 'After two scanner failures, removing every tool lets Claude write the reply (last `stop_reason`: `end_turn`), but blocks the working price list too.'
+      note: "Explaining without tools fits when nothing else was asked."
+    - when: { count_failures: per_tool, after_two: person }
+      line: "A person gives it later."
+      why: 'After two scanner failures, your code stops the loop (last `stop_reason`: `tool_use`) and hands the whole request to a person before checking the price list.'
+      note: "Handing over to a person fits when somebody on your side must act."
+    - when: { count_failures: per_tool, after_two: close_scanner }
+      line: "The price comes now."
+      why: 'After two scanner failures, closing only the scanner leaves the price list open so Claude gives the price and finishes cleanly; last `stop_reason`: `end_turn`.'
+      note: "Explain without tools fits when nothing else was asked, and hand over fits when somebody must act."
