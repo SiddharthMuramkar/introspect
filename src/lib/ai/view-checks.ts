@@ -141,3 +141,36 @@ export function checkNewView(view: NewView, context: NewViewContext = {}): ViewP
     ...checkScope(view, context.syllabusRules),
   ];
 }
+
+const MAX_REASON_CHARS = 1500;
+
+/** What the Tutor has to change, all of it at once, because it gets only one more try. */
+export function describeViewProblems(problems: readonly ViewProblem[]): string {
+  let reason = 'The Learner has not seen this view. Fix all of this and send the whole view again:';
+  let left = problems.length;
+  for (const problem of problems) {
+    const line = `\n- ${problem.message}`;
+    const more = `\n(${left} more)`;
+    if (reason.length + line.length + more.length > MAX_REASON_CHARS) return reason + more;
+    reason += line;
+    left -= 1;
+  }
+  return reason;
+}
+
+/** Its message is the reason for the retry, so it works as the error of a failed tool call. */
+export class NewViewRefusedError extends Error {
+  readonly problems: readonly ViewProblem[];
+
+  constructor(problems: readonly ViewProblem[]) {
+    super(describeViewProblems(problems));
+    this.name = 'NewViewRefusedError';
+    this.problems = problems;
+  }
+}
+
+/** Throws when a new view may not be shown. Call it before the view is compiled or saved. */
+export function assertNewViewMayBeShown(view: NewView, context?: NewViewContext): void {
+  const problems = checkNewView(view, context);
+  if (problems.length > 0) throw new NewViewRefusedError(problems);
+}

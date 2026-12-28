@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { checkNewView } from '@/lib/ai/view-checks';
+import { assertNewViewMayBeShown, checkNewView, NewViewRefusedError } from '@/lib/ai/view-checks';
 import type { WidgetAssetDocument } from '@/lib/content/schemas';
 import {
   assetsOfKind,
@@ -353,5 +353,58 @@ describe('A new view passes the checks that authored widgets pass (#167)', () =>
     const input = walkthrough();
     input.stages[1].choices[0].consequenceMarkdown = 'The team moves the agent to Amazon Bedrock.';
     expect(codes({ kind: 'scenario_walkthrough', input })).toEqual(['out_of_scope']);
+  });
+});
+
+describe('The reason for the one retry (#167)', () => {
+  const walkthrough = () =>
+    walkthroughAsTutorInput(assetById('scenario_walkthrough', 'asset_d1_t3_l1_handoff_walkthrough'));
+  const refusal = (input: ReturnType<typeof walkthrough>): NewViewRefusedError => {
+    try {
+      assertNewViewMayBeShown({ kind: 'scenario_walkthrough', input });
+    } catch (error) {
+      if (error instanceof NewViewRefusedError) return error;
+      throw error;
+    }
+    throw new Error('The view was not refused');
+  };
+
+  it('lets a good view through', () => {
+    expect(() =>
+      assertNewViewMayBeShown({ kind: 'scenario_walkthrough', input: walkthrough() })
+    ).not.toThrow();
+  });
+
+  it('names every problem at once, because there is no second retry', () => {
+    const input = walkthrough();
+    delete (input.stages[0].choices[0] as { riskLevel?: string }).riskLevel;
+    input.stages[1].choices.find((c) => c.choiceId === input.stages[1].rightChoiceId)!.riskLevel =
+      'high';
+    const { message, problems } = refusal(input);
+    expect(problems.map((p) => p.code).sort()).toEqual(['right_choice_riskier', 'risk_tag_missing']);
+    expect(message.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(2);
+    expect(message).toContain(input.stages[0].choices[0].label);
+  });
+
+  it('never says which choice is right, because the reason is streamed with the tool result', () => {
+    const input = walkthrough();
+    const [stage] = input.stages;
+    const right = stage.choices.find((c) => c.choiceId === stage.rightChoiceId)!;
+    right.riskLevel = 'high';
+    const { message } = refusal(input);
+    expect(message).not.toContain(right.choiceId);
+    expect(message).not.toContain(right.label);
+  });
+
+  it('stays short when a view is wrong in many places', () => {
+    const input = walkthrough();
+    for (const stage of input.stages) {
+      for (const choice of stage.choices) {
+        choice.riskLevel = undefined;
+        choice.consequenceMarkdown = 'x'.repeat(900);
+        choice.nextStageId = 'nowhere';
+      }
+    }
+    expect(refusal(input).message.length).toBeLessThanOrEqual(1500);
   });
 });
