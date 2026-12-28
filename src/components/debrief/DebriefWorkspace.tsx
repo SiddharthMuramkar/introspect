@@ -14,6 +14,7 @@ import { ExternalLink, X } from 'lucide-react';
 import type {
   CitationRecord,
   DataA2uiPayload,
+  DataQuestionFocusPayload,
   DataWidgetFallbackPayload,
   PersistedSurfaceDTO,
   RpcRequest,
@@ -37,8 +38,10 @@ import {
   type DebriefSummaryDTO,
 } from '@/lib/debrief/types';
 import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import { citedSources } from '@/lib/lesson/cited-sources';
 import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import { sourceName } from '@/lib/lesson/source-names';
 import {
   applyDataA2uiToSurfaces,
   extractClientSurfaceState,
@@ -96,10 +99,10 @@ import {
   makeDebriefFocusStorageKey,
   readActiveBrowserLearnerId,
   readComposerDraft,
-  readDebriefFocusedItem,
+  readDebriefFocus,
   urlWithDebriefFocusItem,
   writeComposerDraft,
-  writeDebriefFocusedItem,
+  writeDebriefFocus,
 } from '@/lib/tutor/composer-storage';
 import {
   TUTOR_MESSAGE_TOO_LONG_MESSAGE,
@@ -115,11 +118,14 @@ import {
   buildSurfacePatchBody,
   buildSurfaceRpcBody,
   draftBaseFromSurface,
+  lastReplyId,
+  missedCardMove,
   planDraftRestore,
   shouldClearDraftAfterRpc,
   wasMessageSaved,
   type DraftBase,
 } from './debrief-client';
+import { FocusedItemPicks } from './FocusedItemPicks';
 import { FocusedItemStepLinks } from './FocusedItemStepLinks';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -272,6 +278,7 @@ export function DebriefWorkspace({
 
   // Citation popover
   const [activeCitationIndex, setActiveCitationIndex] = useState<number | null>(null);
+  const [activeCitationExcerpt, setActiveCitationExcerpt] = useState<string | undefined>();
 
   // Refs for scroll preservation, timers, and latest state
   const activeAbortRef = useRef<AbortController | null>(null);
@@ -407,8 +414,57 @@ export function DebriefWorkspace({
     }
   }, []);
 
+  /** Points the card at a question, or closes it, and remembers that for the next visit. */
+  const setCardFocus = useCallback(
+    (
+      itemPosition: number | null,
+      lid = stateRef.current.learnerId,
+      onPage = stateRef.current.messages,
+      syncUrl = true
+    ) => {
+      stateRef.current = { ...stateRef.current, focusItemPosition: itemPosition };
+      setFocusItemPosition(itemPosition);
+      if (itemPosition === null) {
+        setFocusedItem(null);
+        setFocusedScenario(null);
+      }
+      if (lid) {
+        writeDebriefFocus(makeDebriefFocusStorageKey(lid, attemptId), {
+          itemPosition,
+          afterMessageId: lastReplyId(onPage),
+        });
+      }
+      if (syncUrl) {
+        syncDebriefFocusUrl(itemPosition);
+      }
+    },
+    [attemptId, syncDebriefFocusUrl]
+  );
+
+  /** Follows the Tutor to another question. Leaves the message box and the conversation alone. */
+  const followTutorToQuestion = useCallback(
+    async (sid: string, move: DataQuestionFocusPayload) => {
+      if (stateRef.current.focusItemPosition !== move.from) return;
+      setCardFocus(move.to);
+      try {
+        const res = await fetch(`/api/debrief/${encodeURIComponent(sid)}?focusItem=${move.to}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (!res.ok || stateRef.current.focusItemPosition !== move.to) return;
+        const data = (await res.json()) as DebriefSessionApiResponse;
+        if (stateRef.current.focusItemPosition !== move.to) return;
+        setFocusedItem(data.focusedItem);
+        setFocusedScenario(data.focusedScenario ?? null);
+      } catch {
+        // The reload after the reply brings the question.
+      }
+    },
+    [setCardFocus]
+  );
+
   const hydrateFromDebriefResponse = useCallback(
-    (data: DebriefSessionApiResponse, allowPrefillFocus: boolean) => {
+    (data: DebriefSessionApiResponse, allowPrefillFocus: boolean, keepCard = false) => {
       let restoredTypedDraft: string | null = null;
       if (data.session.learnerId) {
         ensureBrowserDraftScopeForLearner(data.session.learnerId);
@@ -436,29 +492,29 @@ export function DebriefWorkspace({
       setAssessmentLock(data.activeAssessmentLock ?? null);
       wasLockedRef.current = Boolean(data.activeAssessmentLock);
 
-      if (data.focusedItem) {
-        setFocusItemPosition(data.focusedItem.itemPosition);
+      if (keepCard) {
+        // The card changed while this response was on its way.
+      } else if (data.focusedItem) {
+        const position = data.focusedItem.itemPosition;
+        const missedMove =
+          activeTurnRef.current && Boolean(data.session.runningTurn)
+            ? null
+            : missedCardMove({
+                saved: readDebriefFocus(
+                  makeDebriefFocusStorageKey(data.session.learnerId, attemptId)
+                ),
+                cardPosition: position,
+                messages: data.messages ?? [],
+              });
         setFocusedItem(data.focusedItem);
         setFocusedScenario(data.focusedScenario ?? null);
-        if (data.session.learnerId) {
-          writeDebriefFocusedItem(
-            makeDebriefFocusStorageKey(data.session.learnerId, attemptId),
-            data.focusedItem.itemPosition
-          );
-        }
-        syncDebriefFocusUrl(data.focusedItem.itemPosition);
-        if (allowPrefillFocus && !prefilledInitialFocusRef.current) {
+        setCardFocus(position, data.session.learnerId, data.messages ?? [], false);
+        if (missedMove !== null) {
+          void followTutorToQuestion(data.session.id, { from: position, to: missedMove });
+        } else if (allowPrefillFocus && !prefilledInitialFocusRef.current) {
           prefilledInitialFocusRef.current = true;
           if (!restoredTypedDraft) {
-            const decision = decidePreparedPromptUpdate({
-              currentText: stateRef.current.composerInput,
-              isPrepared: composerIsPreparedRef.current,
-              nextPreparedPrompt: buildFocusedPrompt(data.focusedItem),
-            });
-            if (decision.replaced) {
-              composerIsPreparedRef.current = true;
-              setComposerInput(decision.text);
-            }
+            applyPreparedPrompt(buildFocusedPrompt(data.focusedItem));
           }
         }
       } else {
@@ -582,7 +638,7 @@ export function DebriefWorkspace({
         }
       }
     },
-    [attemptId, syncDebriefFocusUrl]
+    [attemptId, applyPreparedPrompt, followTutorToQuestion, setCardFocus]
   );
 
   /** Resolves to `null` when the review could not be reloaded. Never rejects. */
@@ -593,6 +649,7 @@ export function DebriefWorkspace({
       options?: { timeoutMs?: number }
     ): Promise<DebriefSessionApiResponse | null> => {
       try {
+        const cardAtStart = stateRef.current.focusItemPosition;
         const qs = focusPos !== null ? `?focusItem=${encodeURIComponent(String(focusPos))}` : '';
         const signal =
           typeof options?.timeoutMs === 'number' &&
@@ -612,7 +669,8 @@ export function DebriefWorkspace({
         }
         if (!res.ok) return null;
         const data = (await res.json()) as DebriefSessionApiResponse;
-        hydrateFromDebriefResponse(data, false);
+        const cardNow = stateRef.current.focusItemPosition;
+        hydrateFromDebriefResponse(data, false, cardNow !== cardAtStart && cardNow !== focusPos);
         return data;
       } catch {
         return null;
@@ -631,9 +689,9 @@ export function DebriefWorkspace({
       if (requestedFocusPos === null) {
         const activeLid = readActiveBrowserLearnerId();
         if (activeLid) {
-          const savedFocus = readDebriefFocusedItem(
+          const savedFocus = readDebriefFocus(
             makeDebriefFocusStorageKey(activeLid, attemptId)
-          );
+          )?.itemPosition;
           if (typeof savedFocus === 'number') {
             requestedFocusPos = savedFocus;
           }
@@ -700,9 +758,9 @@ export function DebriefWorkspace({
           !data.focusedItem &&
           data.session.learnerId
         ) {
-          const savedFocus = readDebriefFocusedItem(
+          const savedFocus = readDebriefFocus(
             makeDebriefFocusStorageKey(data.session.learnerId, attemptId)
-          );
+          )?.itemPosition;
           if (typeof savedFocus === 'number') {
             await refreshExistingDebrief(data.session.id, savedFocus);
           }
@@ -1656,13 +1714,14 @@ export function DebriefWorkspace({
     [runWidgetAction]
   );
 
-  const handleOpenCitation = useCallback((index: number, pill: HTMLElement) => {
+  const handleOpenCitation = useCallback((index: number, pill: HTMLElement, excerpt?: string) => {
     const card = document.getElementById(SOURCE_CARD_ID);
     if (citationPillRef.current !== pill && card?.matches(':popover-open')) {
       card.hidePopover();
     }
     citationPillRef.current = pill;
     setActiveCitationIndex(index);
+    setActiveCitationExcerpt(excerpt);
   }, []);
 
   const executeTutorTurn = useCallback(
@@ -1789,7 +1848,6 @@ export function DebriefWorkspace({
               surfaces: stateRef.current.surfaces,
               dirtyDraftOverlay: stateRef.current.dirtyDraftOverlay,
               focusItemPosition: stateRef.current.focusItemPosition,
-              focusSubmissionId: makeClientId('focus'),
             })
           ),
         });
@@ -1964,6 +2022,7 @@ export function DebriefWorkspace({
               if (payload.placement === 'stage') setActiveStageSurfaceId(payload.surfaceId);
             },
             onWidgetFallback: (fb) => setLiveFallbacks((prev) => [...prev, fb]),
+            onQuestionFocus: (move) => void followTutorToQuestion(sid, move),
           },
           { silenceTimeoutMs: DEFAULT_TUTOR_SILENCE_TIMEOUT_MS }
         );
@@ -2174,7 +2233,13 @@ export function DebriefWorkspace({
         setIsStreaming(false);
       }
     },
-    [attemptId, stillWorkingDelayMs, clearStillWorkingTimer, refreshExistingDebrief]
+    [
+      attemptId,
+      stillWorkingDelayMs,
+      clearStillWorkingTimer,
+      refreshExistingDebrief,
+      followTutorToQuestion,
+    ]
   );
 
   const handleComposerChange = useCallback(
@@ -2226,14 +2291,7 @@ export function DebriefWorkspace({
 
   const handleFocusItemFromChip = useCallback(
     async (itemPosition: number, prompt: string) => {
-      setFocusItemPosition(itemPosition);
-      if (stateRef.current.learnerId) {
-        writeDebriefFocusedItem(
-          makeDebriefFocusStorageKey(stateRef.current.learnerId, attemptId),
-          itemPosition
-        );
-      }
-      syncDebriefFocusUrl(itemPosition);
+      setCardFocus(itemPosition);
       applyPreparedPrompt(prompt);
       setMobilePane('tutor');
       if (stateRef.current.sessionId) {
@@ -2241,7 +2299,7 @@ export function DebriefWorkspace({
       }
       composerRef.current?.focus();
     },
-    [attemptId, applyPreparedPrompt, refreshExistingDebrief, syncDebriefFocusUrl]
+    [applyPreparedPrompt, refreshExistingDebrief, setCardFocus]
   );
 
   const handleAskTutorAboutElement = useCallback(
@@ -2442,6 +2500,22 @@ export function DebriefWorkspace({
   const unreferencedInlineSurfaces = useMemo(
     () => inlineSurfaces.filter((s) => !referencedInlineIds.has(s.surfaceId)),
     [inlineSurfaces, referencedInlineIds]
+  );
+
+  // Every reply on the page counts, also one that is still running or was stopped.
+  const sourcesInUse = useMemo(
+    () =>
+      citedSources(
+        [
+          ...messages.filter((m) => m.role === 'assistant').map(getMessagePlainText),
+          ...unfinishedTurns.map((t) => t.partialAssistantText ?? ''),
+          runningTurn?.partialAssistantText ?? '',
+          localInterruptedTurn?.partialAssistantText ?? '',
+          liveTurn?.assistantText ?? '',
+        ],
+        citations
+      ),
+    [messages, unfinishedTurns, runningTurn, localInterruptedTurn, liveTurn, citations]
   );
 
   const activeCitation = useMemo(
@@ -2664,23 +2738,23 @@ export function DebriefWorkspace({
           </header>
 
           {/* Verified Official Sources Bar */}
-          {citations.length > 0 && (
+          {sourcesInUse.length > 0 && (
             <section
               aria-label="Verified official sources"
               data-testid="debrief-citations-bar"
               className="flex flex-wrap items-center gap-2"
             >
               <span className="text-note text-ink-faint">Verified sources:</span>
-              {citations.map((c) => (
+              {sourcesInUse.map((c) => (
                 <button
                   key={c.index}
                   type="button"
                   popoverTarget={SOURCE_CARD_ID}
                   data-citation-index={c.index}
                   onClick={(e) => handleOpenCitation(c.index, e.currentTarget)}
-                  title={c.docTitle}
+                  title={sourceName(c).label}
                   className="rounded-md border border-line bg-raised px-2.5 py-1 text-note tabular-nums text-ink-muted transition-colors hover:border-accent/50 hover:text-ink"
-                  aria-label={`Source ${c.index}: ${c.docTitle}`}
+                  aria-label={`Source ${c.index}: ${sourceName(c).label}`}
                 >
                   {c.index}
                 </button>
@@ -3113,14 +3187,7 @@ export function DebriefWorkspace({
                     text={focusedItem.stemMarkdown}
                     className="space-y-1.5 text-ui text-ink"
                   />
-                  <p className="text-ink-muted">
-                    Your pick:{' '}
-                    <span className={focusedItem.isCorrect ? 'font-medium text-ok' : 'font-medium text-bad'}>
-                      {focusedItem.selectedDisplayLetter ?? 'Blank'}
-                    </span>{' '}
-                    · Correct:{' '}
-                    <span className="font-medium text-ok">{focusedItem.correctDisplayLetter}</span>
-                  </p>
+                  <FocusedItemPicks item={focusedItem} />
 
                   {focusedItem.explanationSummary && (
                     <div
@@ -3190,18 +3257,7 @@ export function DebriefWorkspace({
                   type="button"
                   aria-label="Clear focused question"
                   data-testid="clear-focused-item"
-                  onClick={() => {
-                    setFocusItemPosition(null);
-                    setFocusedItem(null);
-                    setFocusedScenario(null);
-                    if (stateRef.current.learnerId) {
-                      writeDebriefFocusedItem(
-                        makeDebriefFocusStorageKey(stateRef.current.learnerId, attemptId),
-                        null
-                      );
-                    }
-                    syncDebriefFocusUrl(null);
-                  }}
+                  onClick={() => setCardFocus(null)}
                   className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-ink-faint transition-colors hover:bg-raised hover:text-ink"
                 >
                   <X aria-hidden="true" className="size-4" />
@@ -3386,6 +3442,7 @@ export function DebriefWorkspace({
             mode={degradationNotice.mode}
             message={degradationNotice.message}
             retryAfterSeconds={degradationNotice.retryAfterSeconds}
+            limit={degradationNotice.limit}
             onRetry={
               degradationNotice.mode === 'lithosai_unavailable' &&
               composerInput.trim() &&
@@ -3517,7 +3574,7 @@ export function DebriefWorkspace({
           )}
         </main>
 
-        <SourceCard citation={activeCitation} />
+        <SourceCard citation={activeCitation} excerpt={activeCitationExcerpt} />
       </div>
     </WidgetCallbacksContext.Provider>
   );

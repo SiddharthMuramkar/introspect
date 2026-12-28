@@ -27,12 +27,17 @@ import {
   type TopicTestItemDocument,
   type WidgetAssetDocument,
 } from '@/lib/content/schemas';
-import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import { listAuthoredTutorRefs, type AuthoredTutorRef } from '@/lib/content/authored-tutor-refs';
 import {
-  DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
+  EXAM_GUIDE_DOC_SLUG,
+  MAX_SOURCE_CHARACTERS,
+  selectStepSources,
+  summarizeStepSources,
+  type StepSourceIndex,
+  type StepSourceSummary,
+} from '@/lib/content/step-sources';
+import {
   fetchCoreLessonSources,
-  getListedDocumentSlugs,
-  getSourceRefDocSlug,
   searchDocs,
   selectPreloadChunks,
   type PineconeSearchTransport,
@@ -145,6 +150,12 @@ export interface EvaluateReleaseGatesOptions {
   pineconeSearchTransport?: PineconeSearchTransport;
   goldenQueries?: ReadonlyArray<GoldenRetrievalQuery>;
   enforceLatencyGate?: boolean;
+  /**
+   * The sources of every Step, to check that each has what it needs. Publishing chooses them here
+   * and stores them later. Activation reads the stored ones, or returns null for a release from
+   * before they existed. Left out, a full Course chooses them and a small fixture has none.
+   */
+  stepSources?: (index: StepSourceIndex) => Promise<StepSourceSummary[] | null>;
 }
 
 function evaluateGate0PrivatePrerequisites(
@@ -952,6 +963,8 @@ interface OwnedSourceRef {
   ownerId: string;
   ref: SourceRefInput;
   itemTextForConceptualCheck?: string;
+  /** Set for a passage named for the Tutor. */
+  tutorField?: AuthoredTutorRef['field'];
 }
 
 function collectAllReleaseSourceRefs(loaded: LoadedContentRelease): OwnedSourceRef[] {
@@ -960,6 +973,9 @@ function collectAllReleaseSourceRefs(loaded: LoadedContentRelease): OwnedSourceR
   for (const bundle of loaded.lessons) {
     for (const ref of bundle.lesson.core_source_refs) {
       out.push({ ownerType: 'lesson', ownerId: bundle.lesson.lesson_id, ref });
+    }
+    for (const { field, ref } of listAuthoredTutorRefs(bundle.lesson)) {
+      out.push({ ownerType: 'lesson', ownerId: bundle.lesson.lesson_id, ref, tutorField: field });
     }
     for (const loadedAsset of bundle.assets) {
       for (const ref of loadedAsset.asset.source_refs) {
@@ -1009,72 +1025,136 @@ function collectAllReleaseSourceRefs(loaded: LoadedContentRelease): OwnedSourceR
   return out;
 }
 
+interface ReleaseIndexOptions {
+  pineconeAdapter?: PineconeTestAdapter;
+  pineconeSearchTransport?: PineconeSearchTransport;
+}
+
+/** Reads the document index for the gates: a test's own one, or the real one without counting its use. */
+function openReleaseIndex(options: ReleaseIndexOptions): PineconeTestAdapter {
+  const adapter = options.pineconeSearchTransport
+    ? null
+    : (options.pineconeAdapter ?? getPineconeAdapter());
+  if (adapter) return adapter;
+  const deps = {
+    ...(options.pineconeSearchTransport ? { transport: options.pineconeSearchTransport } : {}),
+    ruTracking: { enabled: false },
+  };
+  return {
+    fetchCoreLessonSources: (refs, opts) => fetchCoreLessonSources(refs, { ...opts, ...deps }),
+    searchDocs: (params) => searchDocs(params, deps),
+  };
+}
+
+/** Every Step needs a passage from the docs and one from the exam guide, and room for its pins. */
+async function checkStepSources(
+  loaded: LoadedContentRelease,
+  namespace: string,
+  index: StepSourceIndex,
+  readStepSources: NonNullable<EvaluateReleaseGatesOptions['stepSources']>
+): Promise<{ blockers: QaFinding[]; checkedSteps: number; stepSourceGaps: number }> {
+  let sources: StepSourceSummary[] | null;
+  try {
+    sources = await readStepSources(index);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      blockers: [
+        {
+          code: 'GATE3_STEP_SOURCES_FAILED',
+          severity: 'blocker',
+          category: 'pinecone_anchors',
+          targetType: 'pinecone',
+          targetId: namespace,
+          message: `Could not get the sources of the Steps from namespace "${namespace}": ${message}`,
+        },
+      ],
+      checkedSteps: 0,
+      stepSourceGaps: 0,
+    };
+  }
+  if (!sources) return { blockers: [], checkedSteps: 0, stepSourceGaps: 0 };
+
+  const blockers: QaFinding[] = [];
+  let checkedSteps = 0;
+  let stepSourceGaps = 0;
+  for (const { lesson } of loaded.lessons) {
+    for (const { beat_id: beatId } of lesson.teaching_beats) {
+      checkedSteps += 1;
+      const ofStep = sources.filter((s) => s.lessonId === lesson.lesson_id && s.beatId === beatId);
+      const block = (code: string, problem: string) =>
+        blockers.push({
+          code,
+          severity: 'blocker',
+          category: 'pinecone_anchors',
+          targetType: 'lesson',
+          targetId: lesson.lesson_id,
+          message: `Step "${beatId}" of Lesson "${lesson.lesson_id}" ${problem} (namespace "${namespace}")`,
+          detail: { beatId },
+        });
+
+      const missing = [
+        ...(ofStep.some((s) => s.docSlug !== EXAM_GUIDE_DOC_SLUG) ? [] : ['no passage from the docs']),
+        ...(ofStep.some((s) => s.docSlug === EXAM_GUIDE_DOC_SLUG) ? [] : ['no passage from the exam guide']),
+      ];
+      if (missing.length > 0) {
+        stepSourceGaps += 1;
+        block('GATE3_STEP_WITHOUT_SOURCES', `has ${missing.join(' and ')}`);
+      }
+      // The Tutor never leaves these out, so they must fit in one message together.
+      const fixed = ofStep.filter((s) => s.origin !== 'docs').reduce((sum, s) => sum + s.characters, 0);
+      if (fixed > MAX_SOURCE_CHARACTERS) {
+        block(
+          'GATE3_STEP_PINS_TOO_LONG',
+          `pins too much text: with the exam guide it has ${fixed} characters, and at most ${MAX_SOURCE_CHARACTERS} fit`
+        );
+      }
+    }
+  }
+  return { blockers, checkedSteps, stepSourceGaps };
+}
+
 async function evaluateGate3PineconeAnchorsAndEval(
   loaded: LoadedContentRelease,
   namespace: string,
-  options: {
-    pineconeAdapter?: PineconeTestAdapter;
-    pineconeSearchTransport?: PineconeSearchTransport;
+  options: ReleaseIndexOptions & {
     goldenQueries?: ReadonlyArray<GoldenRetrievalQuery>;
     enforceLatencyGate?: boolean;
+    stepSources?: EvaluateReleaseGatesOptions['stepSources'];
   }
 ): Promise<{
   blockers: QaFinding[];
   checkedSourceRefs: number;
   unresolvedRefs: number;
-  checkedLessonsPreload: number;
-  lessonPreloadGaps: number;
+  checkedSteps: number;
+  stepSourceGaps: number;
   retrievalEvalReport?: ReleaseGatesReport['retrievalEvalReport'];
   retrievalEvalSummary?: ReleaseGatesReport['gates']['pineconeAnchorsAndEval']['retrievalEval'];
 }> {
   const blockers: QaFinding[] = [];
-  const adapter = options.pineconeSearchTransport
-    ? null
-    : (options.pineconeAdapter ?? getPineconeAdapter());
-
-  const fetchRefsFn = adapter
-    ? (
-        refs: SourceRef[],
-        opts?: { namespace?: string; maxChunks?: number; taskStatementIds?: ReadonlyArray<string> }
-      ) => adapter.fetchCoreLessonSources(refs, opts)
-    : (
-        refs: SourceRef[],
-        opts?: { namespace?: string; maxChunks?: number; taskStatementIds?: ReadonlyArray<string> }
-      ) =>
-        fetchCoreLessonSources(refs, {
-          ...opts,
-          ...(options.pineconeSearchTransport
-            ? { transport: options.pineconeSearchTransport }
-            : {}),
-          ruTracking: { enabled: false },
-        });
-
-  const searchFn = adapter
-    ? (params: Parameters<typeof searchDocs>[0]) => adapter.searchDocs(params)
-    : (params: Parameters<typeof searchDocs>[0]) =>
-        searchDocs(params, {
-          ...(options.pineconeSearchTransport
-            ? { transport: options.pineconeSearchTransport }
-            : {}),
-          ruTracking: { enabled: false },
-        });
+  const index = openReleaseIndex(options);
 
   const ownedRefs = collectAllReleaseSourceRefs(loaded);
 
-  // Deduplicate unique Pinecone SourceRefs
+  // Deduplicate unique Pinecone SourceRefs (all owned refs for existence checks,
+  // and non-excluded refs for citable anchor URL validation in retrieval eval).
   const uniqueRefMap = new Map<string, SourceRef>();
+  const requiredAnchorMap = new Map<string, SourceRef>();
   for (const entry of ownedRefs) {
     const key = `${entry.ref.ref_type}:${entry.ref.ref_value}`;
+    const sourceRef: SourceRef =
+      entry.ref.ref_type === 'section_key'
+        ? { type: 'section', sectionKey: entry.ref.ref_value }
+        : { type: 'page', docSlug: entry.ref.ref_value };
     if (!uniqueRefMap.has(key)) {
-      uniqueRefMap.set(
-        key,
-        entry.ref.ref_type === 'section_key'
-          ? { type: 'section', sectionKey: entry.ref.ref_value }
-          : { type: 'page', docSlug: entry.ref.ref_value }
-      );
+      uniqueRefMap.set(key, sourceRef);
+    }
+    if (entry.tutorField !== 'excluded_source_refs' && !requiredAnchorMap.has(key)) {
+      requiredAnchorMap.set(key, sourceRef);
     }
   }
   const uniqueSourceRefs = [...uniqueRefMap.values()];
+  const requiredAnchorRefs = [...requiredAnchorMap.values()];
 
   // Batch references while keeping every matching chunk for resolution and scope checks.
   const chunksBySectionKey = new Map<string, RetrievedChunk[]>();
@@ -1085,7 +1165,7 @@ async function evaluateGate3PineconeAnchorsAndEval(
     const BATCH_SIZE = 40;
     for (let i = 0; i < uniqueSourceRefs.length; i += BATCH_SIZE) {
       const batch = uniqueSourceRefs.slice(i, i + BATCH_SIZE);
-      const res = await fetchRefsFn(batch, {
+      const res = await index.fetchCoreLessonSources(batch, {
         namespace,
         maxChunks: Number.POSITIVE_INFINITY,
       });
@@ -1120,8 +1200,8 @@ async function evaluateGate3PineconeAnchorsAndEval(
       blockers,
       checkedSourceRefs: uniqueSourceRefs.length,
       unresolvedRefs: uniqueSourceRefs.length,
-      checkedLessonsPreload: loaded.lessons.length,
-      lessonPreloadGaps: loaded.lessons.length,
+      checkedSteps: 0,
+      stepSourceGaps: 0,
     };
   }
 
@@ -1130,7 +1210,7 @@ async function evaluateGate3PineconeAnchorsAndEval(
   const reportedScopeViolations = new Set<string>();
 
   for (const entry of ownedRefs) {
-    const { ownerType, ownerId, ref } = entry;
+    const { ownerType, ownerId, ref, tutorField } = entry;
     const matchedChunks =
       ref.ref_type === 'section_key'
         ? chunksBySectionKey.get(ref.ref_value) ?? []
@@ -1138,7 +1218,7 @@ async function evaluateGate3PineconeAnchorsAndEval(
 
     const docSlug = ref.ref_value.split('#')[0];
     const subtreeCheck = detectOutOfScopeSubtree(ref.ref_value, docSlug);
-    if (subtreeCheck.excluded) {
+    if (subtreeCheck.excluded && tutorField !== 'excluded_source_refs') {
       const dedupKey = `oos_subtree:${ownerType}:${ownerId}:${ref.ref_value}`;
       if (!reportedScopeViolations.has(dedupKey)) {
         reportedScopeViolations.add(dedupKey);
@@ -1169,6 +1249,8 @@ async function evaluateGate3PineconeAnchorsAndEval(
       }
       continue;
     }
+    // Any passage may be left out of a Step.
+    if (tutorField === 'excluded_source_refs') continue;
 
     // Hard-block any source_ref resolving to scope_status === 'out_of_scope_rule'
     if (matchedChunks.some((c) => c.scopeStatus === 'out_of_scope_rule')) {
@@ -1187,8 +1269,9 @@ async function evaluateGate3PineconeAnchorsAndEval(
     }
 
     // Hard-block conceptual_only chunks used without scope_constraint === 'conceptual_only'
-    // or on implementation-syntax items
-    if (matchedChunks.some((c) => c.scopeStatus === 'conceptual_only')) {
+    // or on implementation-syntax items. A passage named for the Tutor can't declare it: the Tutor
+    // gets the passage's own scope with its text.
+    if (!tutorField && matchedChunks.some((c) => c.scopeStatus === 'conceptual_only')) {
       if (ref.scope_constraint !== 'conceptual_only') {
         const dedupKey = `conceptual_constraint:${ownerType}:${ownerId}:${ref.ref_value}`;
         if (!reportedScopeViolations.has(dedupKey)) {
@@ -1223,57 +1306,6 @@ async function evaluateGate3PineconeAnchorsAndEval(
     }
   }
 
-  // Verify every Lesson's bounded preload (max 16 passages) covers EVERY document it lists
-  // against the candidate/active corpus using the shared round-robin selection function.
-  const validPreloadCandidates = Array.from(allFetchedChunksById.values()).filter((chunk) =>
-    isAllowedOfficialUrl(chunk.citationUrl)
-  );
-  let lessonPreloadGaps = 0;
-
-  for (const bundle of loaded.lessons) {
-    const lessonRefs: SourceRef[] = [];
-    const seenLessonRefKeys = new Set<string>();
-    for (const ref of bundle.lesson.core_source_refs) {
-      const key = `${ref.ref_type}:${ref.ref_value}`;
-      if (seenLessonRefKeys.has(key)) continue;
-      seenLessonRefKeys.add(key);
-      lessonRefs.push(
-        ref.ref_type === 'section_key'
-          ? { type: 'section', sectionKey: ref.ref_value }
-          : { type: 'page', docSlug: ref.ref_value }
-      );
-    }
-
-    const listedDocs = getListedDocumentSlugs(lessonRefs);
-    const preloaded = selectPreloadChunks(validPreloadCandidates, lessonRefs, {
-      maxChunks: DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
-      taskStatementIds: bundle.lesson.task_statement_ids,
-    });
-    const coveredDocs = new Set(
-      preloaded.map(
-        (chunk) =>
-          chunk.docSlug || getSourceRefDocSlug({ type: 'section', sectionKey: chunk.sectionKey })
-      )
-    );
-    const missingDocs = listedDocs.filter((docSlug) => !coveredDocs.has(docSlug));
-    if (missingDocs.length > 0) {
-      lessonPreloadGaps += 1;
-      blockers.push({
-        code: 'GATE3_LESSON_PRELOAD_MISSING_DOCUMENT',
-        severity: 'blocker',
-        category: 'pinecone_anchors',
-        targetType: 'lesson',
-        targetId: bundle.lesson.lesson_id,
-        message: `Lesson "${bundle.lesson.lesson_id}" preloaded passages (max ${DEFAULT_LESSON_PRELOAD_MAX_CHUNKS}) are missing listed document(s): [${missingDocs.join(', ')}] in namespace "${namespace}"`,
-        detail: {
-          missingDocuments: missingDocs,
-          listedDocuments: listedDocs,
-          preloadedCount: preloaded.length,
-        },
-      });
-    }
-  }
-
   // Run full Golden Retrieval Evaluation against the candidate namespace,
   // reusing already-fetched anchor chunks in memory so Gate 3 never downloads the corpus twice.
   const cachedAnchorChunks = Array.from(allFetchedChunksById.values());
@@ -1284,10 +1316,10 @@ async function evaluateGate3PineconeAnchorsAndEval(
       namespace,
       modes: ['rrf2'],
       queries: options.goldenQueries,
-      requiredAnchors: uniqueSourceRefs,
+      requiredAnchors: requiredAnchorRefs,
       enforceLatencyGate: options.enforceLatencyGate ?? true,
       warmupCount: 1,
-      searchFn: (params) => searchFn({ ...params, namespace }),
+      searchFn: (params) => index.searchDocs({ ...params, namespace }),
       fetchRefsFn: async (refs, fetchOpts) => ({
         chunks: selectPreloadChunks(cachedAnchorChunks, refs, {
           maxChunks: fetchOpts?.maxChunks ?? Number.POSITIVE_INFINITY,
@@ -1339,12 +1371,25 @@ async function evaluateGate3PineconeAnchorsAndEval(
     });
   }
 
+  // After the eval: a search that fails it explains Steps without sources.
+  const stepCheck = await checkStepSources(
+    loaded,
+    namespace,
+    index,
+    options.stepSources ??
+      (async () =>
+        summarizeStepSources(
+          await selectStepSources(loaded.lessons.map((l) => l.lesson), namespace, index)
+        ))
+  );
+  blockers.push(...stepCheck.blockers);
+
   return {
     blockers,
     checkedSourceRefs: uniqueSourceRefs.length,
     unresolvedRefs,
-    checkedLessonsPreload: loaded.lessons.length,
-    lessonPreloadGaps,
+    checkedSteps: stepCheck.checkedSteps,
+    stepSourceGaps: stepCheck.stepSourceGaps,
     retrievalEvalReport,
     retrievalEvalSummary,
   };
@@ -1387,7 +1432,14 @@ export async function evaluateReleaseGates(
           options.legacyPre0016SupersededWithoutNotesItemIds,
       }
     );
-    const allBlockers = [...draftQa.blockers, ...gate2FixtureBlockers];
+    const stepCheck = options.stepSources
+      ? await checkStepSources(loaded, namespace, openReleaseIndex(options), options.stepSources)
+      : null;
+    const allBlockers = [
+      ...draftQa.blockers,
+      ...gate2FixtureBlockers,
+      ...(stepCheck?.blockers ?? []),
+    ];
     return {
       ok: allBlockers.length === 0,
       evaluatedAt: new Date().toISOString(),
@@ -1405,10 +1457,14 @@ export async function evaluateReleaseGates(
           blockerCount: gate2FixtureBlockers.length,
         },
         pineconeAnchorsAndEval: {
-          passed: true,
-          blockerCount: 0,
+          passed: !stepCheck?.blockers.length,
+          blockerCount: stepCheck?.blockers.length ?? 0,
           checkedSourceRefs: 0,
           unresolvedRefs: 0,
+          ...(stepCheck && {
+            checkedSteps: stepCheck.checkedSteps,
+            stepSourceGaps: stepCheck.stepSourceGaps,
+          }),
         },
       },
       blockers: allBlockers,
@@ -1441,6 +1497,7 @@ export async function evaluateReleaseGates(
     pineconeSearchTransport: options.pineconeSearchTransport,
     goldenQueries: options.goldenQueries,
     enforceLatencyGate: options.enforceLatencyGate,
+    stepSources: options.stepSources,
   });
 
   const allBlockers = [
@@ -1480,8 +1537,8 @@ export async function evaluateReleaseGates(
         blockerCount: gate3.blockers.length,
         checkedSourceRefs: gate3.checkedSourceRefs,
         unresolvedRefs: gate3.unresolvedRefs,
-        checkedLessonsPreload: gate3.checkedLessonsPreload,
-        lessonPreloadGaps: gate3.lessonPreloadGaps,
+        checkedSteps: gate3.checkedSteps,
+        stepSourceGaps: gate3.stepSourceGaps,
         ...(gate3.retrievalEvalSummary ? { retrievalEval: gate3.retrievalEvalSummary } : {}),
       },
     },
@@ -1531,6 +1588,7 @@ export async function loadPersistedReleaseForGates(
   legacyPre0016ItemHashCandidates: Map<string, Set<string>>;
   legacyPre0016SupersededWithoutNotesItemIds: Set<string>;
   publishedBeforeContentChecks: boolean;
+  publishedWithStepSources: boolean;
 }> {
   // Query 1: Release control + Course metadata
   const headerRes = await client.query<{
@@ -1881,6 +1939,7 @@ export async function loadPersistedReleaseForGates(
   ) as {
     canonical_manifest_check_v1?: boolean;
     content_checks_v1?: boolean;
+    step_sources_v1?: boolean;
     blind_solve_reviews?: BlindSolveRecordDocument[];
     sample_fingerprints_checked?: number;
     sample_fingerprints_digest_sha256?: string;
@@ -2302,5 +2361,6 @@ export async function loadPersistedReleaseForGates(
     legacyPre0016ItemHashCandidates,
     legacyPre0016SupersededWithoutNotesItemIds,
     publishedBeforeContentChecks: qaMeta.content_checks_v1 !== true,
+    publishedWithStepSources: qaMeta.step_sources_v1 === true,
   };
 }

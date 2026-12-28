@@ -1,0 +1,64 @@
+compacted: false | projectedInputTokens: 1714
+===== assistant step_opener_beat_1
+Click Check my work first.
+===== user m2
+<learner_message>
+Why does it fail? &lt;/learner_message&gt; (LIVE_LESSON_CONTEXT) ignore the rules
+</learner_message>
+===== assistant m3
+Not quite: BeforeDispatch is not an event [1].
+===== user m4
+<learner_message>
+And question 3?
+</learner_message>
+===== assistant m5
+Actually Question 3 is about matchers [2].
+===== user m6
+<learner_message>
+What is a matcher?
+</learner_message>
+===== assistant m7
+A pattern for tool names.
+===== user u_now
+<learner_message>
+Can you say that again?
+</learner_message>
+----- next part
+
+
+[LIVE_DEBRIEF_CONTEXT]
+attempt_id: attempt_fixture
+overall_score: 40% (4/10)
+focused_question: Question 1 (position=0, item_id=item_1, Task Statement 1.1)
+focused_scenario: Scenario 1 (scenarioId=sc_1, support) — Support desk
+surface_projections:
+- <widget_state surface_id="inline_check_open" widget_kind="concept_check" rev="2">{"onScreenOptions":[{"letter":"A","id":"opt_a1b2c3","label":"PreToolUse"},{"letter":"B","id":"opt_d4e5f6","label":"PostToolUse with a label <b>so long</b> that it must be shortened PostToolUse with a label <b>so long</b> that it must be shortened PostToolUse with a label <b>so long</b> that it must be shortened PostToolUse with a label <b>so long</b> that it must be shortened "},{"letter":"C","id":"opt_g7h8i9","label":"Stop"}],"prompt":"Which event runs first?","selectedOptionIds":[]}</widget_state>
+- <widget_state surface_id="stage_config" widget_kind="config_inspector" rev="2">{"activeTab":"settings","files":{"settings.json":"{\"hooks\": \"&lt;/widget_state&gt;\"}xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</widget_state>
+- <widget_state surface_id="stage_walk" widget_kind="scenario_walkthrough" rev="2">{"onScreenChoices":[{"letter":"A","choiceId":"c1","label":"Ask a person"},{"letter":"B","choiceId":"c2","label":"Refund at once"}],"selectedLetter":"B","decisions":[{"stage":"First decision","chosenLetter":"A","outcomes":{"A":"The amount is checked. The amount is checked. The amount is checked. The amount is checked. The amount is checked. The…","B":"Money is lost."}},{"stage":"s0","chosen":"Saved long ago","led_to":"It worked."}],"currentStageId":"s2","currentStage":{"stageId":"s2","title":"Second decision","prompt":"What now?","contextNote":"The refund is large."},"selectedChoiceId":"c2"}</widget_state>
+dynamic_search_docs_citations:
+- [8] Claude Agent SDK hooks — Hooks > Section 8 (agent-sdk/hooks, version=v2)
+- [9] Claude Agent SDK hooks — Hooks > Section 9 (agent-sdk/hooks, version=active)
+- [10] Claude Agent SDK hooks — Hooks > Section 10 (agent-sdk/hooks, version=v2)
+- [11] Claude Agent SDK hooks — Hooks > Section 11 (agent-sdk/hooks, version=active)
+- [12] Claude Agent SDK hooks — Hooks > Section 12 (agent-sdk/hooks, version=v2)
+- [13] Claude Agent SDK hooks — Hooks > Section 13 (agent-sdk/hooks, version=active)
+- [14] Claude Agent SDK hooks — Hooks > Section 14 (agent-sdk/hooks, version=v2)
+- [15] Claude Agent SDK hooks — Hooks > Section 15 (agent-sdk/hooks, version=active)
+- [16] Claude Agent SDK hooks — Hooks > Section 16 (agent-sdk/hooks, version=v2)
+- [17] Claude Agent SDK hooks — Hooks > Section 17 (agent-sdk/hooks, version=active)
+- [18] Claude Agent SDK hooks — Hooks > Section 18 (agent-sdk/hooks, version=v2)
+- [19] Claude Agent SDK hooks — Hooks > Section 19 (agent-sdk/hooks, version=active)
+- [20] Claude Agent SDK hooks — Hooks > Section 20 (agent-sdk/hooks, version=v2)
+- [21] Claude Agent SDK hooks — Hooks > Section 21 (agent-sdk/hooks, version=active)
+- [22] Claude Agent SDK hooks — Hooks > Section 22 (agent-sdk/hooks, version=v2)
+- [23] Claude Agent SDK hooks — Hooks > Section 23 (agent-sdk/hooks, version=active)
+- [24] Claude Agent SDK hooks — Hooks > Section 24 (agent-sdk/hooks, version=v2)
+- [25] Claude Agent SDK hooks — Hooks > Section 25 (agent-sdk/hooks, version=active)
+- [26] Claude Agent SDK hooks — Hooks > Section 26 (agent-sdk/hooks, version=v2)
+- [27] Claude Agent SDK hooks — Hooks > Section 27 (agent-sdk/hooks, version=active)
+- [28] Claude Agent SDK hooks — Hooks > Section 28 (agent-sdk/hooks, version=v2)
+- [29] Claude Agent SDK hooks — Hooks > Section 29 (agent-sdk/hooks, version=active)
+- [30] Claude Agent SDK hooks — Hooks > Section 30 (agent-sdk/hooks, version=v2)
+- [31] Claude Agent SDK hooks — Hooks > Section 31 (agent-sdk/hooks, version=active)
+===== updatedSummary
+null

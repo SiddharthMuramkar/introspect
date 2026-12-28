@@ -102,11 +102,18 @@ export async function seedLookLockCourse(dbUrl: string = resolveVisualDbUrl()): 
   const pool = new Pool({ connectionString: dbUrl });
   try {
     // Clean prior visual learners and guest records so every run starts from the exact same DB state.
-    await pool.query(`DELETE FROM spend_reservations WHERE learner_id IS NULL OR is_guest = TRUE`);
+    // Delete learners first because spend_reservations.learner_id is ON DELETE SET NULL; then sweep
+    // orphaned, guest, and look-lock reservation rows so single-viewport reruns never collide on IDs.
     await pool.query(
       `DELETE FROM learners
         WHERE is_guest = TRUE
            OR workos_user_id LIKE 'visual_%'`
+    );
+    await pool.query(
+      `DELETE FROM spend_reservations
+        WHERE learner_id IS NULL
+           OR is_guest = TRUE
+           OR id LIKE 'resv_ll_%'`
     );
     await pool.query(`DELETE FROM guest_ip_creations`);
   } finally {

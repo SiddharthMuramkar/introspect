@@ -435,6 +435,10 @@ test.describe('Ticket #151 — Step resilience: lost requests, double clicks, co
                         ],
                         correctOptionIds: ['opt_a'],
                         rationale: 'Option A confirms the 500 ms swap guard.',
+                        perOptionRationales: {
+                          opt_a: 'Option A confirms the 500 ms swap guard prevents accidental double jumps.',
+                          opt_b: 'Option B skips the swap guard and allows duplicate step jumps.',
+                        },
                         citationIndices: [],
                       },
                     },

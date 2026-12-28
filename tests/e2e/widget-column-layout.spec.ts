@@ -1,8 +1,7 @@
-import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { createMilestone1WithSimulators } from './helpers/milestone1-simulators';
 
-const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
 const TEST_DB_URL =
   process.env.TEST_DATABASE_URL ||
   process.env.DATABASE_URL ||
@@ -89,9 +88,16 @@ async function constrainStageColumnForDesktop700px(page: Page, isMobile: boolean
 }
 
 test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-Bottom 6-Box Flow & Single Main Button', () => {
+  let fixtureCleanup: (() => Promise<void>) | null = null;
+
   test.beforeAll(async () => {
+    const fixture = await createMilestone1WithSimulators({
+      beatSimulators: { beat_3_pre_tool_denial: ['hook_lifecycle'] },
+      cleanHookLabSummary: true,
+    });
+    fixtureCleanup = fixture.cleanup;
     await publishRelease({
-      dir: MILESTONE_1_DIR,
+      dir: fixture.dir,
       releaseId: E2E_RELEASE_ID,
       namespace: E2E_NAMESPACE,
       actor: 'e2e-t64',
@@ -103,6 +109,10 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
       actor: 'e2e-t64',
       databaseUrl: TEST_DB_URL,
     });
+  });
+
+  test.afterAll(async () => {
+    if (fixtureCleanup) await fixtureCleanup();
   });
 
   test('every Lesson widget fits 700px column & 390px viewport with no sideways scroll (except code blocks), 6-box diagram flows top-to-bottom with distinct back-edges and 1 "Ask about this" button, and every widget has 1 main button', async ({
@@ -183,7 +193,7 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
                             { id: 'stop_router', label: 'stop_reason Evaluator', role: 'policy', detail: 'Branches on tool_use, end_turn, or max_tokens.' },
                             { id: 'tool_runner', label: 'Tool Executor', role: 'tool', detail: 'Runs all tool_use blocks and returns matched tool_result blocks.' },
                             { id: 'final_output', label: 'Final Response', role: 'human', detail: 'Delivered only when stop_reason is end_turn.' },
-                            { id: 'truncation_guard', label: 'Truncation Handler', role: 'hook', detail: 'Handles max_tokens cleanly.' },
+                            { id: 'truncation_guard', label: 'Truncation Handler', role: 'policy', detail: 'Handles max_tokens cleanly.' },
                           ],
                           edges: [
                             { id: 'e_user_loop', from: 'user_goal', to: 'loop_harness', label: 'Append user prompt', kind: 'data' },
@@ -212,6 +222,10 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
                           ],
                           answerKey: 'A',
                           rationale: 'Checking stop_reason tells your code reliably when tools are needed [1].',
+                          perOptionRationales: {
+                            A: 'Checking result.stop_reason tells your harness reliably whether Claude wants a tool call.',
+                            B: 'Scanning reply text for DONE is brittle and misses tool_use blocks.',
+                          },
                           citationIndices: [1],
                         },
                       },
@@ -307,6 +321,7 @@ test.describe('Ticket #64 — Widget 700px Column & 390px Mobile Layout, Top-to-
                               stageId: 'd1',
                               title: 'Over-limit refund request',
                               prompt: 'Customer asks for a $640 refund above the $500 autonomous cap.',
+                              rightChoiceId: 'use_hook',
                               choices: [
                                 {
                                   choiceId: 'use_hook',

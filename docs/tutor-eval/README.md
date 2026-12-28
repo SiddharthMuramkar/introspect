@@ -36,3 +36,24 @@ The same 44 messages, model, docs and pace for both prompts. The first 40 cover 
 The reader also gave partial marks (1 of 2) to three replies for hinting too strongly at an open Concept Check, five for leaning towards an exercise's solution, and two for not opening with what goes wrong.
 
 Full replies: [before](./2026-12-27-before.md), [after](./2026-12-27-after.md). Scores: [blind scores](./2026-12-27-blind-scores.json).
+
+## Beginner questions, graded (#153)
+
+Claude grades the saved replies of a run, through Claude Code on the machine that starts it. Each reply gets its own call, without tools, project instructions or a hint of which Tutor wrote it. CI uses a stand-in and never calls a model.
+
+```sh
+G="pnpm exec tsx scripts/eval-beginner.ts"
+$G --grade <run>                                   # continues after a stop
+$G --answer-marks <run>                            # is there a mark on the sentence that answers? own call, own file
+$G --save-baseline <run> <run> <run>               # writes beginner-baseline.json here
+$G --report <run>                                  # compares with the baseline, writes report.md in the run folder
+$G --control false-sentence --from <run>           # a broken copy: this has to fail
+$G --control wrong-marks --from <run>              # the same, with passages about something else
+$G --regrade 20 --model claude-opus-5-6 --from <run>
+```
+
+A score fails when it is worse than the average of the three baseline runs by more than the gap between the best and the worst of them. Exit codes add up: 1 no result, 2 questions, 4 conversations, 8 new views, 16 sources, 32 a limit, 64 a control that did not do its work.
+
+A change to the grader's instructions or answer format makes older grades unusable. Grade the three baseline runs again and save the baseline anew.
+
+Baseline and control reports (28 December 2026): [today's Tutor](./2026-12-28-beginner-baseline.md), [false sentence](./2026-12-28-beginner-false-sentence.md), [wrong source marks](./2026-12-28-beginner-wrong-marks.md), [baseline data](./beginner-baseline.json).

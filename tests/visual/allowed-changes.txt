@@ -65,3 +65,12 @@ lesson-not-found #151
 config-conflict #151
 simulator-no-answer #151
 quick-check-no-answer #151
+tutor-limit #158
+tutor-few-left #158
+tutor-wait-a-minute #158
+tutor-long-replies #158
+tutor-shared-limit #158
+diagram-guest-limit #158
+debrief #159
+debrief-question #159
+debrief-cited #159

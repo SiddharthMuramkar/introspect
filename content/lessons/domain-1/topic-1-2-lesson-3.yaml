@@ -108,6 +108,9 @@ teaching_beats:
       findings.
     asset_ids:
       - asset_d1_t2_l3_ex4_loop_sim
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen"
     learner:
       title: "Read a worker's error report"
       explain: |
@@ -139,6 +142,9 @@ teaching_beats:
       is too vague for the next worker to check.
     asset_ids:
       - asset_d1_t2_l3_ex4_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
+      - "agent-sdk/subagents#what-subagents-inherit"
     learner:
       title: "Follow a fact from agent to agent"
       explain: |
@@ -170,6 +176,10 @@ teaching_beats:
       sources ($72/kWh and $96/kWh, same day) as an open question.
     asset_ids:
       - asset_d1_t2_l3_ex4_loop_sim
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen"
+      - "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
     learner:
       title: "Finish a report that isn't tidy"
       explain: |
@@ -184,3 +194,33 @@ teaching_beats:
         - "How do I decide which of two sources carries more weight?"
         - "What if three sources give three numbers?"
         - "What if coverage_verifier finds a new gap at the very end?"
+
+checked_facts:
+  - id: one_failure_keeps_other_results
+    wrong_belief: "If one worker fails, the whole job has to stop or start again."
+    fact: "One failed lookup is no reason to stop the whole job: the coordinator can go on with the results it has, and the report says what is still missing."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=22"
+    steps:
+      - beat_2_parallel_dispatch_loop
+      - beat_4_synthesis_verification
+  - id: later_worker_cannot_see_pages
+    wrong_belief: "A worker that starts later can see the pages and links that an earlier worker opened."
+    fact: "A new worker doesn't automatically see what an earlier worker found, so the coordinator has to put the findings that the new worker needs, with their links, into its prompt; only a fork starts with a copy of the coordinator's conversation."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
+      - "agent-sdk/subagents#what-subagents-inherit"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/subagents#what-subagents-inherit"
+    steps:
+      - beat_3_explicit_payload_and_gaps
+  - id: show_both_figures
+    wrong_belief: "When two sources give different numbers, the report should use the average or pick one of them."
+    fact: "When two trusted sources give different figures, the report keeps both, each with its source and date, instead of just picking one."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=24"
+    steps:
+      - beat_4_synthesis_verification

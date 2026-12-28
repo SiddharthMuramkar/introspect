@@ -19,6 +19,7 @@ import {
   buildNeonOutagePayload,
   isNeonOutageError,
 } from '@/lib/limits/degradation';
+import { getLearnerTutorUsage } from '@/lib/limits/spend';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
@@ -117,13 +118,16 @@ async function handleLessonSession(
       return res;
     };
 
-    const loadGuestUsage = async () =>
-      learner?.isGuest
-        ? getGuestTutorUsage(learner.learnerId, {
-            pool,
-            limit: resolveTutorQuotaConfig().guestMaxMessages,
-          })
-        : undefined;
+    const { learnerId, isGuest } = learner;
+    const loadUsage = async () =>
+      isGuest
+        ? {
+            guest: await getGuestTutorUsage(learnerId, {
+              pool,
+              limit: resolveTutorQuotaConfig().guestMaxMessages,
+            }),
+          }
+        : { tutor: await getLearnerTutorUsage(learnerId, { pool }) };
 
     // 1. Direct lookup by sessionId
     if (requestedSessionId) {
@@ -140,20 +144,20 @@ async function handleLessonSession(
       ) {
         return NextResponse.json({ error: 'Session not found' }, { status: 404 });
       }
-      const [res, guestUsage] = await Promise.all([
+      const [res, usage] = await Promise.all([
         startOrResumeLessonSession({
           learnerId: learner.learnerId,
           sessionId: requestedSessionId,
           ensureBeatId: requestedBeatId,
           ensureBeatIndex: requestedBeatIndex,
         }),
-        loadGuestUsage(),
+        loadUsage(),
       ]);
       if (!res.ok) {
         return NextResponse.json({ error: res.error, code: res.code }, { status: 404 });
       }
       return withGuestCookie(
-        NextResponse.json(buildProductionSessionStateResponse(res.context, learner, guestUsage))
+        NextResponse.json(buildProductionSessionStateResponse(res.context, learner, usage))
       );
     }
 
@@ -180,7 +184,7 @@ async function handleLessonSession(
     if (learner.isGuest && !isGuestAllowedLessonId(targetLessonId)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    const [res, guestUsage] = await Promise.all([
+    const [res, usage] = await Promise.all([
       startOrResumeLessonSession({
         learnerId: learner.learnerId,
         lessonId: targetLessonId,
@@ -188,7 +192,7 @@ async function handleLessonSession(
         ensureBeatId: requestedBeatId,
         ensureBeatIndex: requestedBeatIndex,
       }),
-      loadGuestUsage(),
+      loadUsage(),
     ]);
     if (!res.ok) {
       const status = res.code === 'NO_ACTIVE_RELEASE' ? 503 : 404;
@@ -197,7 +201,7 @@ async function handleLessonSession(
       );
     }
     return withGuestCookie(
-      NextResponse.json(buildProductionSessionStateResponse(res.context, learner, guestUsage))
+      NextResponse.json(buildProductionSessionStateResponse(res.context, learner, usage))
     );
   } catch (err) {
     if (isNeonOutageError(err)) {

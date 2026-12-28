@@ -48,7 +48,7 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'lesson-signed-out',
   'lesson-not-found',
 
-  // Tutor panel (10)
+  // Tutor panel (14)
   'tutor-start',
   'tutor-reply',
   'tutor-source-open',
@@ -56,6 +56,10 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'tutor-new-view-link',
   'tutor-guest-limit',
   'tutor-limit',
+  'tutor-few-left',
+  'tutor-wait-a-minute',
+  'tutor-long-replies',
+  'tutor-shared-limit',
   'tutor-stopped',
   'tutor-stopped-early',
   'tutor-interrupted',
@@ -94,9 +98,10 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'config-compare-line',
   'config-conflict',
 
-  // Diagram (2)
+  // Diagram (3)
   'diagram',
   'diagram-part-open',
+  'diagram-guest-limit',
 
   // New view (1)
   'another-way',
@@ -133,9 +138,10 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'mock-results',
   'mock-results-blank',
 
-  // Going over mistakes (2)
+  // Going over mistakes (3)
   'debrief',
   'debrief-question',
+  'debrief-cited',
 ] as const;
 
 export type LookLockScreenshotName = (typeof LOOK_LOCK_SCREENSHOT_NAMES)[number];

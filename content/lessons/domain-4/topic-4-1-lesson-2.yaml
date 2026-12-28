@@ -62,6 +62,9 @@ teaching_beats:
     check_goal: "Learner chooses high-leverage borderline examples matched to observed production errors, each with a one-line reason for its answer."
     asset_ids:
       - asset_d4_t1_l2_fewshot_walkthrough
+    pinned_source_refs:
+      - "platform/prompt-engineering-be-clear#use-examples-effectively"
+      - "exam-guide/ccar-f-v1.2#page-17-task-statement-42-apply-few-shot-prompti"
     learner:
       title: "Show Claude the gray areas"
       explain: |
@@ -90,6 +93,9 @@ teaching_beats:
     check_goal: "Learner adds balanced abstention examples to suppress fabricated classifications, and examples that find a value Claude missed."
     asset_ids:
       - asset_d4_t1_l2_fewshot_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-17-task-statement-42-apply-few-shot-prompti"
+      - "platform/prompt-engineering-be-clear#use-examples-effectively"
     learner:
       title: "Show Claude when to say nothing, and where to look"
       explain: |
@@ -158,3 +164,30 @@ teaching_beats:
         - "Can I use few-shot examples and structured outputs together?"
         - "Does a strict schema stop Claude from picking the wrong label?"
         - "Which policy rules belong in program code instead of prompts?"
+
+checked_facts:
+  - id: number_of_examples
+    wrong_belief: "The more examples a prompt has, the better."
+    fact: "The exam guide says to write two to four examples for unclear cases, and today's docs say that three to five examples give the best results."
+    sources:
+      - "platform/prompt-engineering-be-clear#use-examples-effectively"
+      - "exam-guide/ccar-f-v1.2#page-17-task-statement-42-apply-few-shot-prompti"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#use-examples-effectively"
+    steps:
+      - beat_1_boundary_examples
+  - id: examples_are_not_training
+    wrong_belief: "You send the examples once, and Claude remembers them for all later requests."
+    fact: "Examples are part of the prompt, and by default the Messages API does not carry anything over from one request to the next, so your code must send the examples again with every request that needs them."
+    sources: []
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/working-with-messages#multiple-conversational-turns"
+    steps:
+      - beat_1_boundary_examples
+  - id: empty_answer_example
+    wrong_belief: "Only examples that contain a real problem are useful."
+    fact: "Show Claude acceptable code next to real problems: the exam guide says that such examples reduce false alarms, and the docs say that examples should vary enough that Claude does not pick up a pattern you did not intend."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-17-task-statement-42-apply-few-shot-prompti"
+      - "platform/prompt-engineering-be-clear#use-examples-effectively"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=17"
+    steps:
+      - beat_2_abstention_examples

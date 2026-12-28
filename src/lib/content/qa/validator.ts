@@ -14,6 +14,8 @@ import {
   type SourceRefInput,
   type TopicTestItemDocument,
 } from '@/lib/content/schemas';
+import { findSimulatorListProblems } from '@/lib/ai/another-way-simulators';
+import { listAuthoredTutorRefs } from '@/lib/content/authored-tutor-refs';
 import { detectOutOfScopeSubtree } from '@/lib/pinecone/corpus-manifest';
 import {
   detectDuplicateAndSampleMatches,
@@ -24,6 +26,7 @@ import {
 } from './fingerprints';
 import { evaluateLessonExamWords, type ExamWordTextSlice } from './exam-words';
 import { runConfigRulesQaCheck } from './config-rules-check';
+import { runLessonFactsCheck } from './lesson-facts-check';
 import { TEACHING_STEP_CHECK_MODE, resolveReleaseGateMode, type QaGateMode } from './gate-config';
 import { evaluateReleaseGuessingChecks } from './guessing-check';
 import { runWidgetAssetQaDryRun } from './rpc-dry-run';
@@ -285,11 +288,26 @@ export function runDraftPrQaOnLoadedRelease(
   // ============================================================================
   // 1b. Lesson v2 Teaching Step & Quiz structural integrity (defense-in-depth for both YAML & DB loads)
   // ============================================================================
+  const allReleaseAssets = loaded.lessons.flatMap((bundle) =>
+    bundle.assets.map((loadedAsset) => loadedAsset.asset)
+  );
   for (const bundle of loaded.lessons) {
     const lesson = bundle.lesson;
     const beatIds = new Set(lesson.teaching_beats.map((b) => b.beat_id));
     const stepAssetIds = new Set(lesson.teaching_beats.flatMap((b) => b.asset_ids));
     const assetById = new Map(bundle.assets.map((a) => [a.asset.asset_id, a.asset]));
+
+    for (const problem of findSimulatorListProblems(lesson.teaching_beats, allReleaseAssets)) {
+      blockers.push({
+        code: 'INVALID_ANOTHER_WAY_SIMULATOR',
+        severity: 'blocker',
+        category: 'structural_integrity',
+        targetType: 'lesson',
+        targetId: lesson.lesson_id,
+        message: `Lesson "${lesson.lesson_id}": ${problem.message}`,
+        detail: { beatId: problem.beatId },
+      });
+    }
 
     const seenStepConceptCheckIds = new Set<string>();
     for (const beat of lesson.teaching_beats) {
@@ -614,6 +632,11 @@ export function runDraftPrQaOnLoadedRelease(
       boundaryNoteTargets.add(`lesson:${lesson.lesson_id}`);
     }
     checkOutOfScopeSourceRefs('lesson', lesson.lesson_id, 'core_source_refs', lesson.core_source_refs);
+    for (const { field, ref } of listAuthoredTutorRefs(lesson)) {
+      if (field !== 'excluded_source_refs') {
+        checkOutOfScopeSourceRefs('lesson', lesson.lesson_id, field, [ref]);
+      }
+    }
     sec17Inputs.push(
       { targetType: 'lesson', targetId: lesson.lesson_id, field: 'title', text: lesson.title },
       ...(lesson.learner_title
@@ -1178,7 +1201,7 @@ export function runDraftPrQaOnLoadedRelease(
   warnings.push(...guessingResult.warnings);
 
   // ============================================================================
-  // 7. Teaching-Step Links on Graded Items & Config Exercise Rules
+  // 7. Teaching-Step Links on Graded Items, Config Exercise Rules & Checked Facts
   // ============================================================================
   const linkAndRuleFindings = [
     ...runTeachingStepCheck(loaded, {
@@ -1195,6 +1218,10 @@ export function runDraftPrQaOnLoadedRelease(
       ),
     }),
     ...runConfigRulesQaCheck(loaded, { publishedBeforeChecks: options?.publishedBeforeChecks }),
+    ...runLessonFactsCheck(loaded, {
+      releaseMode: strictGateModes,
+      isActivation: options?.publishedBeforeChecks !== undefined,
+    }),
   ];
   for (const finding of linkAndRuleFindings) {
     (finding.severity === 'blocker' ? blockers : warnings).push(finding);

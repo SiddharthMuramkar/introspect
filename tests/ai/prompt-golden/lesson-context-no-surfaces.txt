@@ -1,0 +1,41 @@
+compacted: false | projectedInputTokens: 1009
+===== user u_now
+<learner_message>
+Can you say that again?
+</learner_message>
+----- next part
+
+
+[LIVE_LESSON_CONTEXT]
+lesson_status: in_progress
+lesson_view: step
+current_beat: 1/1 (b1: Bare)
+completed_beats: []
+dynamic_search_docs_citations:
+- [8] Claude Agent SDK hooks — Hooks > Section 8 (agent-sdk/hooks, version=v2)
+- [9] Claude Agent SDK hooks — Hooks > Section 9 (agent-sdk/hooks, version=active)
+- [10] Claude Agent SDK hooks — Hooks > Section 10 (agent-sdk/hooks, version=v2)
+- [11] Claude Agent SDK hooks — Hooks > Section 11 (agent-sdk/hooks, version=active)
+- [12] Claude Agent SDK hooks — Hooks > Section 12 (agent-sdk/hooks, version=v2)
+- [13] Claude Agent SDK hooks — Hooks > Section 13 (agent-sdk/hooks, version=active)
+- [14] Claude Agent SDK hooks — Hooks > Section 14 (agent-sdk/hooks, version=v2)
+- [15] Claude Agent SDK hooks — Hooks > Section 15 (agent-sdk/hooks, version=active)
+- [16] Claude Agent SDK hooks — Hooks > Section 16 (agent-sdk/hooks, version=v2)
+- [17] Claude Agent SDK hooks — Hooks > Section 17 (agent-sdk/hooks, version=active)
+- [18] Claude Agent SDK hooks — Hooks > Section 18 (agent-sdk/hooks, version=v2)
+- [19] Claude Agent SDK hooks — Hooks > Section 19 (agent-sdk/hooks, version=active)
+- [20] Claude Agent SDK hooks — Hooks > Section 20 (agent-sdk/hooks, version=v2)
+- [21] Claude Agent SDK hooks — Hooks > Section 21 (agent-sdk/hooks, version=active)
+- [22] Claude Agent SDK hooks — Hooks > Section 22 (agent-sdk/hooks, version=v2)
+- [23] Claude Agent SDK hooks — Hooks > Section 23 (agent-sdk/hooks, version=active)
+- [24] Claude Agent SDK hooks — Hooks > Section 24 (agent-sdk/hooks, version=v2)
+- [25] Claude Agent SDK hooks — Hooks > Section 25 (agent-sdk/hooks, version=active)
+- [26] Claude Agent SDK hooks — Hooks > Section 26 (agent-sdk/hooks, version=v2)
+- [27] Claude Agent SDK hooks — Hooks > Section 27 (agent-sdk/hooks, version=active)
+- [28] Claude Agent SDK hooks — Hooks > Section 28 (agent-sdk/hooks, version=v2)
+- [29] Claude Agent SDK hooks — Hooks > Section 29 (agent-sdk/hooks, version=active)
+- [30] Claude Agent SDK hooks — Hooks > Section 30 (agent-sdk/hooks, version=v2)
+- [31] Claude Agent SDK hooks — Hooks > Section 31 (agent-sdk/hooks, version=active)
+reply_rules: Answer what the learner means, with the names and numbers on screen, in the first two sentences, then stop: 40-70 words unless they ask for more detail. If they believe something wrong, correct it in the first sentence. If they ask two questions, answer both. Use everyday words and add no extra fact. If the answer needs an exact name, flag or limit that no source states, call search_docs before writing any text; if nothing states it, say in one sentence that you can't confirm it. Put [n] only on a sentence whose source states that same fact, above all on the one that answers. Never mention sources, what is or is not loaded, lookups or this session.
+===== updatedSummary
+null

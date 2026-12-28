@@ -1,8 +1,7 @@
-import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { createMilestone1WithSimulators } from './helpers/milestone1-simulators';
 
-const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
 const TEST_DB_URL =
   process.env.TEST_DATABASE_URL ||
   process.env.DATABASE_URL ||
@@ -12,9 +11,16 @@ const E2E_RELEASE_ID = 'rel-e2e-stage-t31-v1';
 const E2E_NAMESPACE = 'ns-e2e-stage-t31-v1';
 
 test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (Desktop 1280px + Mobile 390px)', () => {
+  let fixtureCleanup: (() => Promise<void>) | null = null;
+
   test.beforeAll(async () => {
+    const fixture = await createMilestone1WithSimulators({
+      beatSimulators: { beat_1_identity_gate: ['agentic_loop'] },
+      includeAgenticLoopAsset: true,
+    });
+    fixtureCleanup = fixture.cleanup;
     await publishRelease({
-      dir: MILESTONE_1_DIR,
+      dir: fixture.dir,
       releaseId: E2E_RELEASE_ID,
       namespace: E2E_NAMESPACE,
       actor: 'e2e-t31',
@@ -26,6 +32,10 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
       actor: 'e2e-t31',
       databaseUrl: TEST_DB_URL,
     });
+  });
+
+  test.afterAll(async () => {
+    if (fixtureCleanup) await fixtureCleanup();
   });
 
   test('opens ConfigInspector (multi-file tabs) & ScenarioWalkthrough, preserves edits/active file/scroll across tab switches, mobile toggles & reloads, validates at $0 with line diagnostics & reference diff, preserves drafts under patch_widget, and commits branching ScenarioWalkthrough decisions with Tutor trade-off discussion', async ({
@@ -193,6 +203,7 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
                               prompt:
                                 'A customer requests a $640 refund, above the $500 limit. Choose your guardrail.',
                               contextNote: 'Compliance requires zero unauthorized payouts.',
+                              rightChoiceId: 'pre_tool_deny',
                               choices: [
                                 {
                                   choiceId: 'pre_tool_deny',
@@ -222,6 +233,7 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
                               stageId: 'stage_handoff',
                               title: 'Stage 2: Human Escalation Handoff',
                               prompt: 'How should the blocked refund escalate to support?',
+                              rightChoiceId: 'structured_brief',
                               choices: [
                                 {
                                   choiceId: 'structured_brief',

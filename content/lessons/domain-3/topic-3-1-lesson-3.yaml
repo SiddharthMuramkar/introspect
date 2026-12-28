@@ -60,6 +60,11 @@ teaching_beats:
     check_goal: "Learner separates advisory workflow norms from policies that must be enforced deterministically."
     asset_ids:
       - asset_d3_t1_l3_settings_hooks_inspector
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+      - "claude-code/hooks#block-the-action-when-a-hook-fails"
+      - "claude-code/hooks#other-exit-codes"
+      - "claude-code/hooks#exit-code-2"
     learner:
       title: "Move hard rules out of CLAUDE.md"
       explain: |
@@ -85,6 +90,9 @@ teaching_beats:
     check_goal: "Learner traces which tier wins when user, project, local, and managed settings configure overlapping rules."
     asset_ids:
       - asset_d3_t1_l3_tiers_check
+    pinned_source_refs:
+      - "claude-code/permissions#manage-permissions"
+      - "claude-code/permissions#settings-precedence"
     learner:
       title: "Which settings file wins?"
       explain: |
@@ -118,6 +126,10 @@ teaching_beats:
     check_goal: "Learner repairs wildcard Bash permissions and verifies deny > ask > allow behavior."
     asset_ids:
       - asset_d3_t1_l3_settings_hooks_inspector
+    pinned_source_refs:
+      - "claude-code/permissions#wildcard-patterns"
+      - "claude-code/permissions#manage-permissions"
+      - "claude-code/permissions#settings-precedence"
     learner:
       title: "How deny, ask, and allow combine"
       explain: |
@@ -146,6 +158,11 @@ teaching_beats:
     check_goal: "Learner reads a five-line PreToolUse command hook script, traces how settings.json deny precedence combines with PreToolUse hooks, and distinguishes exit code 2 vs 0 vs 1."
     asset_ids:
       - asset_d3_t1_l3_enforced_config_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+      - "claude-code/hooks#block-the-action-when-a-hook-fails"
+      - "claude-code/hooks#other-exit-codes"
+      - "claude-code/hooks#exit-code-2"
     learner:
       title: "Block a call with a hook script"
       explain: |
@@ -169,3 +186,36 @@ teaching_beats:
         - "When should I use JSON output instead of exit 2?"
         - "What does a hook matcher like Edit|Write do?"
         - "Where do I register a PreToolUse hook?"
+
+checked_facts:
+  - id: deny_wildcard_covers_arguments
+    wrong_belief: "A deny rule such as Bash(git push *) blocks only the plain command, so git push --force still runs."
+    fact: "A deny rule that ends with a space and *, such as Bash(git push *), blocks git push with any words after it, and also git push on its own."
+    sources:
+      - "claude-code/permissions#wildcard-patterns"
+      - "claude-code/permissions#manage-permissions"
+    official_url: "https://code.claude.com/docs/en/permissions#wildcard-patterns"
+    steps:
+      - beat_3_deny_ask_allow_precedence
+  - id: failed_hook_lets_the_call_go_on
+    wrong_belief: "Any error in a hook script stops the tool call, so exit code 1 blocks it just like exit code 2."
+    fact: "The exam guide calls hooks a guarantee, but today a PreToolUse hook script that fails, for example with exit code 1, lets the call go on by default, while exit code 2 blocks it."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+      - "claude-code/hooks#block-the-action-when-a-hook-fails"
+      - "claude-code/hooks#other-exit-codes"
+      - "claude-code/hooks#exit-code-2"
+    official_url: "https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails"
+    steps:
+      - beat_1_advisory_vs_enforced
+      - beat_4_command_hooks_exit_2
+  - id: allow_makes_no_exception_to_deny
+    wrong_belief: "A more exact allow rule, or one in a settings file with a higher rank, makes an exception to a deny rule."
+    fact: "An allow rule cannot make an exception to a deny rule, even if it is more exact or is in another settings file, because Claude Code checks all deny rules first."
+    sources:
+      - "claude-code/permissions#manage-permissions"
+      - "claude-code/permissions#settings-precedence"
+    official_url: "https://code.claude.com/docs/en/permissions#manage-permissions"
+    steps:
+      - beat_2_settings_tiers
+      - beat_3_deny_ask_allow_precedence

@@ -55,12 +55,34 @@ const EXTRA_VIEW_TOOL_CALL_1 = {
 
 const EXTRA_VIEW_TOOL_CALL_2 = {
   id: 'call_t147_view_2',
-  name: 'open_simulation_lab',
+  name: 'open_scenario_walkthrough',
   args: {
     surfaceId: 'stage_t147_view_2',
-    archetype: 'agentic_loop',
-    title: 'Interactive Loop Check',
-    scenarioSummary: 'Step through stop_reason transitions one event at a time.',
+    title: 'Second Alternate Decision',
+    stages: [
+      {
+        stageId: 'd1',
+        title: 'Choose the next harness step',
+        prompt: 'Claude returns stop_reason="tool_use". What should your loop do?',
+        rightChoiceId: 'run_requested_tool',
+        choices: [
+          {
+            choiceId: 'run_requested_tool',
+            label: 'Execute the tool and return tool_result',
+            consequence: 'The loop continues with real tool output.',
+            riskLevel: 'low',
+            nextStageId: null,
+          },
+          {
+            choiceId: 'exit_immediately',
+            label: 'Exit the loop before running the tool',
+            consequence: 'The user never gets the requested tool result.',
+            riskLevel: 'high',
+            nextStageId: null,
+          },
+        ],
+      },
+    ],
   },
 };
 

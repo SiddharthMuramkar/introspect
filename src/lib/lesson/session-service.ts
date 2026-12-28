@@ -59,6 +59,7 @@ import {
   type TutorSessionRow,
 } from '@/lib/db/tutor-sessions';
 import { isNeonOutageError } from '@/lib/limits/degradation';
+import type { TutorUsage } from '@/lib/limits/tutor-usage';
 import {
   DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
   type RetrievedChunk,
@@ -1540,7 +1541,7 @@ export async function doesLessonExistForLearner(
 export function buildProductionSessionStateResponse(
   context: LoadedTutorSessionContext,
   learner: AuthenticatedLearner,
-  guestUsage?: { used: number; limit: number }
+  usage: { guest?: { used: number; limit: number }; tutor?: TutorUsage } = {}
 ): SessionStateResponse {
   const { session, lesson, beats, progress, messages, surfaces, citations, activeReleasePair } =
     context;
@@ -1583,12 +1584,13 @@ export function buildProductionSessionStateResponse(
     workosUserId: learner.workosUserId,
     userEmail: learner.email,
     ...(learner.isGuest ? { isGuest: true } : {}),
-    ...(learner.isGuest && guestUsage
+    ...(learner.isGuest && usage.guest
       ? {
-          guestTutorMessagesUsed: guestUsage.used,
-          guestTutorMessageLimit: guestUsage.limit,
+          guestTutorMessagesUsed: usage.guest.used,
+          guestTutorMessageLimit: usage.guest.limit,
         }
       : {}),
+    ...(usage.tutor ? { tutorUsage: usage.tutor } : {}),
     phase: derivePhaseFromProgress(progress),
     activeTurnId: context.runningTurn?.id ?? null,
     messages: safeMessages,

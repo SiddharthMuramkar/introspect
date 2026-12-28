@@ -40,6 +40,14 @@ import type {
   SourceRefInput,
   TopicTestItemDocument,
 } from './schemas';
+import {
+  readStoredStepSourceSummaries,
+  selectStepSources,
+  storeStepSources,
+  summarizeStepSources,
+  type SelectedStepSources,
+  type StepSourceSummary,
+} from './step-sources';
 
 export { ReleaseGateError } from './qa/release-gates';
 
@@ -85,6 +93,11 @@ export interface PublishReleaseOptions {
   pineconeAdapter?: PineconeTestAdapter;
   goldenQueries?: ReadonlyArray<GoldenRetrievalQuery>;
   enforceLatencyGate?: boolean;
+  /**
+   * Choose and store the sources of every Step, which takes one search per Step. A full Course
+   * always does. A `fixture_slice` release does only when this is set.
+   */
+  withStepSources?: boolean;
 }
 
 export interface PublishReleaseResult {
@@ -1030,6 +1043,7 @@ export async function publishRelease(
           sample_fingerprints_binding_sha256: null,
         };
 
+  let stepSources: SelectedStepSources[] | null = null;
   const gateReport = await evaluateReleaseGates({
     loaded,
     namespace,
@@ -1040,6 +1054,12 @@ export async function publishRelease(
     pineconeAdapter: options.pineconeAdapter,
     goldenQueries: options.goldenQueries,
     enforceLatencyGate: options.enforceLatencyGate,
+    ...((effectiveProfile === 'full_course' || options.withStepSources) && {
+      stepSources: async (index) => {
+        stepSources = await selectStepSources(loaded.lessons.map((l) => l.lesson), namespace, index);
+        return summarizeStepSources(stepSources);
+      },
+    }),
   });
 
   if (!gateReport.ok) {
@@ -1113,6 +1133,7 @@ export async function publishRelease(
     }
   }
 
+  const pairKey = { contentReleaseId: releaseId, pineconeNamespace: namespace };
   return withUnpooledTransaction(options.databaseUrl, async (client) => {
     await client.query(`SELECT pg_advisory_xact_lock($1, hashtext($2))`, [
       RELEASE_PUBLISH_LOCK_NAMESPACE,
@@ -1185,6 +1206,7 @@ export async function publishRelease(
          ON CONFLICT (content_release_id, pinecone_namespace) DO NOTHING`,
         [releaseId, namespace, loaded.manifest.corpus_version ?? null]
       );
+      if (stepSources) await storeStepSources(client, pairKey, stepSources);
 
       return {
         ok: true,
@@ -1217,6 +1239,8 @@ export async function publishRelease(
             // Published under the #104, #107 and #110 blockers, so activation
             // applies them too. Older releases lack this and only get warnings.
             content_checks_v1: true,
+            // Activation then insists on a source for every Step (#154).
+            ...(stepSources && { step_sources_v1: true }),
             ...sampleFingerprintsBinding,
             blind_solve_reviews: loaded.blindSolveReviews,
             approval_approved_at_raw: approvalApprovedAtRaw,
@@ -1442,6 +1466,7 @@ export async function publishRelease(
 
     // Execute batched inserts in strict FK topological order
     await batchInsertLessons(client, releaseId, lessonRows);
+    if (stepSources) await storeStepSources(client, pairKey, stepSources);
     await batchInsertLessonAssets(client, releaseId, lessonAssetRows);
     await batchInsertAssessmentForms(client, releaseId, formRows);
     await batchInsertScenarios(client, releaseId, scenarioRows);
@@ -1495,6 +1520,7 @@ export async function activateRelease(
     let legacyPre0016ItemHashCandidates: Map<string, Set<string>>;
     let legacyPre0016SupersededWithoutNotesItemIds: Set<string>;
     let publishedBeforeContentChecks: boolean;
+    let storedStepSources: StepSourceSummary[] | null;
 
     const readClient = await pool.connect();
     try {
@@ -1522,6 +1548,14 @@ export async function activateRelease(
       legacyPre0016SupersededWithoutNotesItemIds =
         persisted.legacyPre0016SupersededWithoutNotesItemIds;
       publishedBeforeContentChecks = persisted.publishedBeforeContentChecks;
+      storedStepSources = await readStoredStepSourceSummaries(readClient, {
+        contentReleaseId: releaseId,
+        pineconeNamespace: namespace,
+      });
+      // Published before Step sources existed: the Tutor works with it as it did then.
+      if (storedStepSources.length === 0 && !persisted.publishedWithStepSources) {
+        storedStepSources = null;
+      }
     } finally {
       readClient.release();
     }
@@ -1568,6 +1602,7 @@ export async function activateRelease(
       pineconeAdapter: options.pineconeAdapter,
       goldenQueries: options.goldenQueries,
       enforceLatencyGate: options.enforceLatencyGate,
+      stepSources: async () => storedStepSources,
     });
 
     if (!gateReport.ok) {

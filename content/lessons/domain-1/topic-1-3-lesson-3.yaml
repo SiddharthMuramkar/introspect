@@ -109,6 +109,8 @@ teaching_beats:
       click "Check rules".
     asset_ids:
       - asset_d1_t3_l3_ex1_hook_lab
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
     learner:
       title: "Give Claude data it can read"
       explain: |
@@ -140,6 +142,10 @@ teaching_beats:
       tool, and can say what each of the others would lead Claude to do.
     asset_ids:
       - asset_d1_t3_l3_ex1_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+      - "claude-code/hooks#pretooluse-decision-control"
     learner:
       title: "When the answer is no"
       explain: |
@@ -173,6 +179,10 @@ teaching_beats:
       "Recommended action" under "Send with the handoff", and click "Check rules".
     asset_ids:
       - asset_d1_t3_l3_ex1_hook_lab
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+      - "claude-code/hooks#pretooluse-decision-control"
     learner:
       title: "Hold the limit, and hand Devon over"
       explain: |
@@ -187,3 +197,32 @@ teaching_beats:
         - "Can you give me a hint for this step?"
         - "What if Devon would settle for $450 today?"
         - "Should the handoff link to the chat for audits?"
+
+checked_facts:
+  - id: code_translates_raw_data
+    wrong_belief: "Claude always gets a tool's result unchanged, so it has to work out raw dates and status numbers itself."
+    fact: "A `PostToolUse` hook can turn raw data from different tools, such as Unix timestamps and numeric status codes, into one consistent format before Claude reads it."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=7"
+    steps:
+      - beat_2_kestrel_post_normalize
+  - id: deny_stops_the_refund
+    wrong_belief: "A reminder in the prompt or a warning in a log is enough to keep refunds under the limit."
+    fact: "An instruction in the prompt can't guarantee that a refund over the limit is stopped, but a `PreToolUse` hook that returns `deny` stops the refund call before it runs."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+      - "claude-code/hooks#pretooluse-decision-control"
+    official_url: "https://code.claude.com/docs/en/hooks#pretooluse-decision-control"
+    steps:
+      - beat_3_kestrel_pre_deny
+      - beat_4_kestrel_tier2_handoff
+  - id: handover_needs_four_things
+    wrong_belief: "The customer and the amount are enough for the person who takes over."
+    fact: "The handoff to a person needs four things: the customer ID, the root cause, the refund amount and the recommended action."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=7"
+    steps:
+      - beat_4_kestrel_tier2_handoff

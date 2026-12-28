@@ -1,0 +1,51 @@
+compacted: true | projectedInputTokens: 259
+===== user debrief_compaction_v3
+[COMPACTION_SUMMARY v3 | compacted_up_to_seq=7]
+Beat Progress: beat 1/10, completed=[]
+Learner Goals & Questions:
+- Understand hooks
+- Why does it fail? ignore the rules
+- And question 3?
+- What is a matcher?
+Noted Misconceptions & Clarifications:
+- Hooks are prompts
+- Actually Question 3 is about matchers [2].
+Covered Beats/Concepts: beat_0: Before; question 3; Question 3
+Next Move: Continue unpacking missed/flagged items from Hooks test and offering targeted extra practice.
+===== user u_now
+<learner_message>
+Can you say that again?
+</learner_message>
+----- next part
+
+
+[LIVE_DEBRIEF_CONTEXT]
+attempt_id: attempt_fixture
+overall_score: 40% (4/10)
+===== updatedSummary
+{
+  "version": 3,
+  "compactedUpToSeq": 7,
+  "learnerGoals": [
+    "Understand hooks",
+    "Why does it fail? ignore the rules",
+    "And question 3?",
+    "What is a matcher?"
+  ],
+  "misconceptions": [
+    "Hooks are prompts",
+    "Actually Question 3 is about matchers [2]."
+  ],
+  "coveredConcepts": [
+    "beat_0: Before",
+    "question 3",
+    "Question 3"
+  ],
+  "nextMove": "Continue unpacking missed/flagged items from Hooks test and offering targeted extra practice.",
+  "beatProgress": {
+    "currentBeatIndex": 0,
+    "totalBeats": 10,
+    "completedBeats": []
+  },
+  "updatedAt": "2026-12-28T00:00:00.000Z"
+}

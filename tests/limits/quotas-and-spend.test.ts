@@ -3,10 +3,9 @@ import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import { runMigrations } from '@/lib/db/migrate';
 import {
-  LITHOSAI_BASE_PRICING,
   MICROUSD_PER_USD,
   computeLithosAttemptCostMicrousd,
-  computeWorstCaseAttemptReservation,
+  computeTutorTurnCostMicrousd,
 } from '@/lib/limits/pricing';
 import {
   DEFAULT_TUTOR_QUOTA_CONFIG,
@@ -77,43 +76,30 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
     await db.drop();
   });
 
-  it('uses exact integer micro-USD LithosAI Base regular pricing ($0.15 / $0.003 / $1.20 per 1M) with zero float drift', () => {
-    expect(LITHOSAI_BASE_PRICING.modelId).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
-    expect(LITHOSAI_BASE_PRICING.allowedReasoningLevels).toEqual(['none', 'low']);
-    expect(LITHOSAI_BASE_PRICING.allowedReasoningLevels).not.toContain('max');
-    expect(LITHOSAI_BASE_PRICING.lockedToolChoice).toBe('auto');
-    expect(LITHOSAI_BASE_PRICING.inputMicrousdPer1M).toBe(150_000);
-    expect(LITHOSAI_BASE_PRICING.cachedInputMicrousdPer1M).toBe(3_000);
-    expect(LITHOSAI_BASE_PRICING.completionMicrousdPer1M).toBe(1_200_000);
+  it('books each response at the regular price of the tier that answered it, in exact integer micro-USD', () => {
+    const usage = { inputTokens: 10_000, completionTokens: 1_000, cachedTokens: 8_000 };
+    // Base: 2k * $0.30/1M = 600; 8k * $0.006/1M = 48; 1k * $1.20/1M = 1,200
+    expect(computeLithosAttemptCostMicrousd(usage)).toBe(1_848);
+    // Ultra: 2k * $0.70/1M = 1,400; 8k * $0.014/1M = 112; 1k * $2.80/1M = 2,800
+    expect(computeLithosAttemptCostMicrousd(usage, 'ultra')).toBe(4_312);
+    // Without cached input, Base: 10k * $0.30/1M = 3,000 + 1,200
+    expect(computeLithosAttemptCostMicrousd({ ...usage, cachedTokens: 0 })).toBe(4_200);
 
-    const worstCase = computeWorstCaseAttemptReservation();
-    expect(worstCase.reservedInputTokens).toBe(32_768);
-    expect(worstCase.reservedCompletionTokens).toBe(32_768);
-    // ceil((32,768 * 150,000 + 32,768 * 1,200,000) / 1,000,000) = ceil(44,236.8) = 44,237 microusd ($0.044237)
-    expect(worstCase.reservedCostMicrousd).toBe(44_237);
-    expect(Number.isInteger(worstCase.reservedCostMicrousd)).toBe(true);
-
-    // Cached input discount verified with exact BigInt ceiling math
-    const uncachedCost = computeLithosAttemptCostMicrousd({
-      inputTokens: 10_000,
-      completionTokens: 1_000,
-      cachedTokens: 0,
-    });
-    const cachedCost = computeLithosAttemptCostMicrousd({
-      inputTokens: 10_000,
-      completionTokens: 1_000,
-      cachedTokens: 8_000,
-    });
-    // 10k * $0.15/1M = 1,500; 1k * $1.20/1M = 1,200 => 2,700 microusd
-    expect(uncachedCost).toBe(1_500 + 1_200);
-    // 2k * $0.15/1M = 300; 8k * $0.003/1M = 24; 1k * $1.20/1M = 1,200 => 1,524 microusd
-    expect(cachedCost).toBe(300 + 24 + 1_200);
-    expect(cachedCost).toBeLessThan(uncachedCost);
+    // A turn on two tiers is the sum of both, rounded up once: 0.3 + 0.7 + 0.7 = 1.7 microusd
+    const oneToken = { inputTokens: 1, completionTokens: 0 };
+    expect(
+      computeTutorTurnCostMicrousd([
+        { ...oneToken, tier: 'base' },
+        { ...oneToken, tier: 'ultra' },
+        { ...oneToken, tier: 'ultra' },
+      ])
+    ).toBe(2);
+    expect(computeTutorTurnCostMicrousd([])).toBe(0);
 
     // Default spec quotas match exactly
     expect(DEFAULT_TUTOR_QUOTA_CONFIG.maxInFlightPerLearner).toBe(1);
     expect(DEFAULT_TUTOR_QUOTA_CONFIG.maxStartsPerMinute).toBe(5);
-    expect(DEFAULT_TUTOR_QUOTA_CONFIG.maxLogicalTurnsPer24h).toBe(30);
+    expect(DEFAULT_TUTOR_QUOTA_CONFIG.maxLogicalTurnsPer24h).toBe(100);
     expect(DEFAULT_TUTOR_QUOTA_CONFIG.maxCompletionTokensPer24h).toBe(250_000);
     expect(DEFAULT_TUTOR_QUOTA_CONFIG.aggregateDailyCapMicrousd).toBe(10 * MICROUSD_PER_USD);
     expect(DEFAULT_TUTOR_QUOTA_CONFIG.aggregateMonthlyCapMicrousd).toBe(200 * MICROUSD_PER_USD);
@@ -285,7 +271,7 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
     expect(janSummary.dailyMicrousd).toBe(0);
   });
 
-  it('enforces 5 starts/min, 30 logical turns/24h (without double-counting retries), 250k completion tokens/24h, settlement release, ceiling retention, and rolling clock expiry', async () => {
+  it('enforces 5 starts/min, 100 logical turns/24h (without double-counting retries), 250k completion tokens/24h, settlement release, ceiling retention, and rolling clock expiry', async () => {
     const clock = createFixedClock('2026-12-23T08:00:00.000Z');
     setServerClock(clock);
 
@@ -349,9 +335,9 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
     // Advance ServerClock +61s -> rolling 60s window expires, starts succeed again!
     clock.advanceMs(61_000);
 
-    // 2. Reach exactly 30 distinct logical turns in rolling 24h (already have 5, add 25 more across 5 minutes)
+    // 2. Reach exactly 100 distinct logical turns in rolling 24h (already have 5, add 95 more, 5 a minute)
     let lastLogicalTurnId = '';
-    for (let i = 5; i < 30; i += 1) {
+    for (let i = 5; i < 100; i += 1) {
       if (i % 5 === 0) clock.advanceMs(61_000);
       lastLogicalTurnId = `lt_24h_${i}`;
       const res = await reserveTutorAttemptBudget({
@@ -372,21 +358,21 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
 
     clock.advanceMs(61_000);
 
-    // 31st distinct logical turn MUST be rejected with DAILY_LOGICAL_TURNS_EXCEEDED!
-    const turn31 = await reserveTutorAttemptBudget({
+    // 101st distinct logical turn MUST be rejected with DAILY_LOGICAL_TURNS_EXCEEDED!
+    const turn101 = await reserveTutorAttemptBudget({
       learnerId: learner.id,
       mode: 'lesson',
-      logicalTurnId: 'lt_24h_31_blocked',
+      logicalTurnId: 'lt_24h_101_blocked',
       reservedCompletionTokens: 500,
       reservedCostMicrousd: 5_000,
     });
-    expect(turn31.allowed).toBe(false);
-    if (!turn31.allowed) {
-      expect(turn31.reason).toBe('DAILY_LOGICAL_TURNS_EXCEEDED');
+    expect(turn101.allowed).toBe(false);
+    if (!turn101.allowed) {
+      expect(turn101.reason).toBe('DAILY_LOGICAL_TURNS_EXCEEDED');
     }
 
-    // Pre-output retry on the 30th logical turn (`attemptNumber: 2`, same `logicalTurnId`) MUST STILL SUCCEED!
-    const retryTurn30 = await reserveTutorAttemptBudget({
+    // Pre-output retry on the 100th logical turn (`attemptNumber: 2`, same `logicalTurnId`) MUST STILL SUCCEED!
+    const retryTurn100 = await reserveTutorAttemptBudget({
       learnerId: learner.id,
       mode: 'drill',
       logicalTurnId: lastLogicalTurnId,
@@ -395,11 +381,11 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
       reservedCompletionTokens: 500,
       reservedCostMicrousd: 5_000,
     });
-    expect(retryTurn30.allowed).toBe(true);
-    if (retryTurn30.allowed) {
+    expect(retryTurn100.allowed).toBe(true);
+    if (retryTurn100.allowed) {
       // Aborted before send -> 'released' frees tokens & cost completely!
       await settleSpendReservation({
-        reservationId: retryTurn30.reservation.id,
+        reservationId: retryTurn100.reservation.id,
         outcome: { status: 'released' },
       });
     }
@@ -416,7 +402,7 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
         learnerId: learner.id,
         mode: 'lesson',
         logicalTurnId: `lt_tok_${i}`,
-        // Default 32,768 completion tokens
+        reservedCompletionTokens: 32_768,
       });
       expect(res.allowed).toBe(true);
       if (res.allowed) {
@@ -435,6 +421,7 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
       learnerId: learner.id,
       mode: 'lesson',
       logicalTurnId: 'lt_tok_8_blocked',
+      reservedCompletionTokens: 32_768,
     });
     expect(tokenBlocked.allowed).toBe(false);
     if (!tokenBlocked.allowed) {
@@ -455,6 +442,7 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
       learnerId: learner.id,
       mode: 'lesson',
       logicalTurnId: 'lt_tok_8_after_reconcile',
+      reservedCompletionTokens: 32_768,
     });
     expect(tokenAfterReconcile.allowed).toBe(true);
   });
@@ -573,7 +561,7 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
     expect(persistedKinds.has('pinecone_ru_95_cap')).toBe(true);
   });
 
-  it('rejects logicalTurnId reuse from bypassing 5/min and 30/24h quotas when isRetryAttempt is not explicitly true', async () => {
+  it('rejects logicalTurnId reuse from bypassing 5/min and 100/24h quotas when isRetryAttempt is not explicitly true', async () => {
     const clock = createFixedClock('2026-12-23T14:00:00.000Z');
     setServerClock(clock);
 
@@ -610,8 +598,8 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
       expect(sixthInMinute.reason).toBe('STARTS_PER_MINUTE_EXCEEDED');
     }
 
-    // Fill the remaining 25 turns across minutes reusing the same logicalTurnId -> hits 30/24h cap!
-    for (let i = 5; i < 30; i += 1) {
+    // Fill the remaining 95 turns across minutes reusing the same logicalTurnId -> hits 100/24h cap!
+    for (let i = 5; i < 100; i += 1) {
       if (i % 5 === 0) clock.advanceMs(61_000);
       const res = await reserveTutorAttemptBudget({
         learnerId: learner.id,
@@ -630,16 +618,16 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
     }
 
     clock.advanceMs(61_000);
-    const thirtyFirst = await reserveTutorAttemptBudget({
+    const hundredFirst = await reserveTutorAttemptBudget({
       learnerId: learner.id,
       mode: 'lesson',
       logicalTurnId: 'lt_reused_bypass',
       reservedCompletionTokens: 500,
       reservedCostMicrousd: 5_000,
     });
-    expect(thirtyFirst.allowed).toBe(false);
-    if (!thirtyFirst.allowed) {
-      expect(thirtyFirst.reason).toBe('DAILY_LOGICAL_TURNS_EXCEEDED');
+    expect(hundredFirst.allowed).toBe(false);
+    if (!hundredFirst.allowed) {
+      expect(hundredFirst.reason).toBe('DAILY_LOGICAL_TURNS_EXCEEDED');
     }
   });
 

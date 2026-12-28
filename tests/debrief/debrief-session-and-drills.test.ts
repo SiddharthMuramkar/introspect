@@ -1452,7 +1452,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
             },
           }], 8_610);
         }
-        return makeTextSse('The PreToolUse hook gates the tool before execution [1].', undefined, 8_420);
+        return makeTextSse('Think about the order in which hooks run [1].', undefined, 8_420);
       },
     });
 
@@ -1496,10 +1496,11 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
     expect(finalPrompt).toContain('[1]');
     if (searchFirst) {
       expect(JSON.stringify(payloads.at(-1)?.messages.slice(1))).toContain('hookSpecificOutput');
-      expect(finalPrompt).not.toContain('SEARCH_EXCERPT_END');
+      // Search results reach the Tutor uncut.
+      expect(finalPrompt).toContain('SEARCH_EXCERPT_END');
     }
     expect(stream).toContain(searchFirst ? '"widgetKind":"concept_check"' : '"widgetKind":"config_inspector"');
-    expect(stream).toContain('The PreToolUse hook gates the tool before execution [1].');
+    expect(stream).toContain('Think about the order in which hooks run [1].');
     const persistedCitations = await dbQuery<{ index: number }>(
       'SELECT citation_index AS index FROM citations WHERE session_id = $1 AND citation_index = 1',
       [sessionId]
@@ -1666,7 +1667,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
         return makeTextSse([
           'PreToolUse hooks return permissionDecision deny in official docs [1].',
           ' Unverified [spec](ht', 'TPS:/', '/unverified.example/spec).',
-          ' Another URL: h', 'ttp://other.example', '[2]', '. Keep this path  ',
+          ' Another PreToolUse URL: h', 'ttp://other.example', '[2]', '. Keep this path  ',
         ]);
       },
     });
@@ -1732,11 +1733,11 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
               created: 1766448000,
               model: LITHOSAI_MODEL_ID,
               choices: [{ index: 0, delta: {}, finish_reason: 'length' }],
-              usage: { prompt_tokens: 300, completion_tokens: 32_768, total_tokens: 33_068 },
+              usage: { prompt_tokens: 300, completion_tokens: 16_384, total_tokens: 16_684 },
             },
           ]);
         }
-        return makeTextSse('Complete retry answer grounded in [1].');
+        return makeTextSse('Complete retry answer on PreToolUse hooks [1].');
       },
     });
 
@@ -1782,7 +1783,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
     );
     expect(retryTurn.status).toBe(200);
     const retrySse = await retryTurn.text();
-    expect(retrySse).toContain('Complete retry answer grounded in [1].');
+    expect(retrySse).toContain('Complete retry answer on PreToolUse hooks [1].');
 
     // Verify user message for lt_edge_retry_1 was stored EXACTLY ONCE!
     const retryUserMsgs = await dbQuery<{ count: string }>(

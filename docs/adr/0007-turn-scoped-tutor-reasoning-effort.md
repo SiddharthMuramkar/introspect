@@ -1,5 +1,7 @@
 # Turn-Scoped Tutor Reasoning Effort and Time-to-First-Word Gate
 
+> **The tier part is replaced by [ADR-0009](./0009-tutor-tier-and-effort-by-turn-kind.md) ([#157](https://github.com/SiddharthMuramkar/introspect/issues/157)):** "Show me another way", **Debrief** and **Drill** turns can use **LithosAI Ultra**. The efforts are the same, and still no turn uses `"max"`. The 1.5 s limit for first words stays and counts for Lesson chat only.
+
 Replaces the locked `reasoning_effort: "max"` policy in [ADR-0006](./0006-typescript-nextjs-ai-sdk-v7-and-locked-base-max-inference.md) (see [Introspect v2, #56](https://github.com/SiddharthMuramkar/introspect/issues/56)). **Tutor** inference stays on `deepseek-ai/DeepSeek-V4.1-Flash` (**LithosAI Base** tier) with `tool_choice: "auto"` and no learner-facing model or effort switch, but `reasoning_effort` is now selected from a single server-side policy table keyed by turn kind:
 
 - **Lesson chat turns:** `reasoning_effort: "none"`.
