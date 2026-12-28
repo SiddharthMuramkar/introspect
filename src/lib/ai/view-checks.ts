@@ -1,0 +1,112 @@
+/**
+ * What a view that the Tutor wrote must pass before a Learner sees it (#167).
+ *
+ * The checks read the Tutor's own words, before anything is repaired or compiled, so a missing or
+ * invented tag is a problem to report and not something to guess. Problem messages go back to the
+ * Tutor for its one retry. They never say which choice is right.
+ */
+
+export interface ViewProblem {
+  code: string;
+  message: string;
+}
+
+export interface NewWalkthroughChoice {
+  choiceId: string;
+  label: string;
+  summary?: string;
+  consequence?: string;
+  consequenceMarkdown?: string;
+  tradeoffNote?: string;
+  riskLevel?: string;
+  nextStageId?: string | null;
+}
+
+export interface NewWalkthroughStage {
+  stageId: string;
+  title?: string;
+  prompt?: string;
+  promptMarkdown?: string;
+  contextNote?: string;
+  /** Which choice does the job. Only the server may know: see `view-right-choice.ts`. */
+  rightChoiceId?: string;
+  choices: NewWalkthroughChoice[];
+}
+
+export interface NewWalkthrough {
+  title: string;
+  subtitle?: string;
+  stages: NewWalkthroughStage[];
+}
+
+export type NewView = { kind: 'scenario_walkthrough'; input: NewWalkthrough };
+
+export const MAX_NEW_WALKTHROUGH_DECISIONS = 2;
+
+const RISK_RANK: Readonly<Record<string, number>> = { low: 0, medium: 1, high: 2 };
+
+/** Ids reach the browser, so an id like `choice_correct` gives the answer away. */
+const TELLING_ID_RE =
+  /(?:^|[_-])(?:correct|right|best|answer|good|safe|wrong|incorrect|bad|trap|distractor)(?:$|[_-]|\d)/i;
+
+export function isTellingId(id: string): boolean {
+  return TELLING_ID_RE.test(id);
+}
+
+function nameOf(stage: NewWalkthroughStage, index: number): string {
+  return `decision ${index + 1} ("${stage.title?.trim() || stage.stageId}")`;
+}
+
+function checkWalkthrough(input: NewWalkthrough): ViewProblem[] {
+  const problems: ViewProblem[] = [];
+  if (input.stages.length > MAX_NEW_WALKTHROUGH_DECISIONS) {
+    problems.push({
+      code: 'too_many_decisions',
+      message: `The walkthrough has ${input.stages.length} decisions. Keep at most ${MAX_NEW_WALKTHROUGH_DECISIONS}.`,
+    });
+  }
+
+  input.stages.forEach((stage, index) => {
+    const name = nameOf(stage, index);
+    const rank = (choice: NewWalkthroughChoice) => RISK_RANK[choice.riskLevel ?? ''];
+
+    const untagged = stage.choices.filter((choice) => rank(choice) === undefined);
+    if (untagged.length > 0) {
+      problems.push({
+        code: 'risk_tag_missing',
+        message: `In ${name}, ${untagged.map((c) => `"${c.label}"`).join(' and ')} has no risk tag. Give every choice riskLevel low, medium or high.`,
+      });
+    }
+
+    if (stage.choices.some((choice) => isTellingId(choice.choiceId))) {
+      problems.push({
+        code: 'telling_id',
+        message: `In ${name}, a choiceId says whether its choice is right or wrong. Name each choiceId after what the choice does.`,
+      });
+    }
+
+    const right = stage.choices.find((choice) => choice.choiceId === stage.rightChoiceId);
+    if (!right) {
+      problems.push({
+        code: 'right_choice_unknown',
+        message: `In ${name}, rightChoiceId must be the choiceId of the one choice that does the job.`,
+      });
+    } else if (
+      stage.choices.some((choice) => choice !== right && rank(choice) < rank(right))
+    ) {
+      problems.push({
+        code: 'right_choice_riskier',
+        message: `In ${name}, the right choice has a higher risk tag than a wrong one. Pick each tag by its meaning.`,
+      });
+    }
+  });
+  return problems;
+}
+
+/** Everything that is wrong with a new view. An empty list means it may be shown. */
+export function checkNewView(view: NewView): ViewProblem[] {
+  switch (view.kind) {
+    case 'scenario_walkthrough':
+      return checkWalkthrough(view.input);
+  }
+}
