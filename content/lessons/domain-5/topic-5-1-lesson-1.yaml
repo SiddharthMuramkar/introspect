@@ -185,7 +185,7 @@ teaching_beats:
 checked_facts:
   - id: mcp_tool_definitions_load_when_needed
     wrong_belief: "Every connected MCP tool puts its full definition into the context window from the start."
-    fact: "The exam guide says that the tools of all connected MCP servers are found at the start and are available at the same time, but today Claude Code and the Agent SDK normally add a tool's full definition only when Claude needs it."
+    fact: "The exam guide says tools from all configured MCP servers are discovered at connection time and available simultaneously, while today Claude Code and the Agent SDK normally defer MCP tool definitions and load a tool's full definition into the context window only when Claude needs it."
     sources:
       - "claude-code/mcp#scale-with-mcp-tool-search"
       - "agent-sdk/mcp#mcp-tool-search"
@@ -195,14 +195,14 @@ checked_facts:
       - beat_1_tool_definition_overhead
   - id: prompt_caching_does_not_store_answers
     wrong_belief: "Prompt caching saves an answer and returns it when the same question comes again."
-    fact: "Prompt caching saves Claude from reading the same beginning of a prompt again, but it does not store answers: Claude still writes a new reply each time."
+    fact: "Prompt caching reuses Claude's reading work on an exact matching prompt prefix, not a saved answer, so Claude still writes a new reply each time."
     sources: []
     official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-storage-and-sharing"
     steps:
       - beat_4_conceptual_prefix_stability
   - id: bigger_window_still_needs_trimming
     wrong_belief: "A bigger context window makes it unnecessary to trim tool results."
-    fact: "The more text there is in the context window, the less reliably Claude finds a detail in it, above all in the middle, so keep only the fields of a tool result that the task needs, even when everything would fit."
+    fact: "As tokens accumulate in the context window, recall decreases (context rot) and models may omit details from middle sections of long inputs, so keep only the task-relevant fields of a tool result even when everything fits."
     sources:
       - "anthropic-articles/effective-context-engineering#why-context-engineering-is-important-to-building-capable-agents"
       - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"

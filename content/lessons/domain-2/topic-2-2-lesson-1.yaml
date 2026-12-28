@@ -189,7 +189,7 @@ teaching_beats:
 checked_facts:
   - id: is_retryable_only_informs
     wrong_belief: "MCP reads `isRetryable` and repeats the call by itself."
-    fact: "`isRetryable` is a field that your own tool adds to its error, so that Claude does not waste retries on an error that a retry cannot fix; a new try is a new tool call from Claude, so limit how many retries your loop allows."
+    fact: "Structured error fields such as `errorCategory` and `isRetryable` are metadata that your own tool adds to its error so Claude avoids wasted retry attempts; a retry is a new tool call from Claude, so limit how many retries your loop allows."
     sources:
       - "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e"
       - "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
@@ -200,7 +200,7 @@ checked_facts:
       - beat_4_actionable_recovery_and_escalation
   - id: is_error_is_not_an_http_status
     wrong_belief: "A server error code such as 500 reaches Claude in the same way as `isError: true`, so it is enough."
-    fact: "When a tool runs but fails, it returns a tool result with `isError: true` and a message that says what went wrong; this is a field in the result, not an HTTP status such as 500."
+    fact: "When a tool runs and fails, it returns a tool result with `isError: true` in MCP (or `is_error: true` in a Messages API `tool_result` block) and a message explaining what went wrong—a field in the result rather than an HTTP status such as 500—and MCP clients should pass tool execution errors to the model, whereas they only may pass JSON-RPC protocol errors."
     sources:
       - "mcp/spec-server-tools#error-handling"
       - "platform/handle-tool-calls#handling-errors-with-iserror"
@@ -209,7 +209,7 @@ checked_facts:
       - beat_1_protocol_vs_tool_errors
   - id: nothing_found_is_a_success
     wrong_belief: "A search that finds nothing is an error, like a 404, so it needs `isError: true`."
-    fact: "A search that ran without a problem and found nothing is a success with no matches, not a failure, and `isError: true` is for failures."
+    fact: "A search that ran without a problem and found nothing is a valid empty result (a successful query with no matches), whereas `isError: true` is for tool failures such as access failures or timeouts."
     sources:
       - "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e"
       - "mcp/spec-server-tools#error-handling"
