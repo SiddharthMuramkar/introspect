@@ -1026,6 +1026,7 @@ async function hydrateDebriefContext(params: {
       preloadedItems,
       triageSummaryLines,
       focusItemPosition: focusedItem ? focusedItem.itemPosition : null,
+      cardPosition,
       focusedItem,
       focusedScenario,
       messages,

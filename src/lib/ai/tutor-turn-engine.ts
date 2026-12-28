@@ -80,6 +80,7 @@ import {
   loadDebriefSessionById,
   type LoadedDebriefSessionContext,
 } from '@/lib/debrief';
+import { cardAfterReply, cardBeforeReply, questionFocusPart } from '@/lib/debrief/card-focus';
 import {
   auditTutorProseCitations,
   isAllowedOfficialUrl,
@@ -3358,6 +3359,11 @@ async function runProductionTutorTurnRegistered(
         });
 
         const reader = uiStream.getReader();
+        let cardAt = debriefContext?.cardPosition ?? null;
+        const moveCard = (to: number | null) => {
+          for (const part of questionFocusPart({ from: cardAt, to })) writer.write(part);
+          cardAt = to;
+        };
         const proseFilters = new Map<string, TutorProseFilter>();
         const silentToolCallIds = new Set<string>();
         let firstVisibleWordPerfMs: number | null = null;
@@ -3382,6 +3388,7 @@ async function runProductionTutorTurnRegistered(
           }
           if (becameVisible) {
             hasVisibleWord = true;
+            moveCard(cardBeforeReply(debriefContext));
             if (activeTurnCtx) {
               activeTurnCtx.hasVisibleWord = true;
             }
@@ -3578,6 +3585,11 @@ async function runProductionTutorTurnRegistered(
           } as unknown as UIMessage['parts'][number]);
         }
 
+        const cardAtEnd = cardAfterReply(debriefContext, finalAssistantText);
+        assistantParts.push(
+          ...questionFocusPart({ from: debriefContext?.cardPosition, to: cardAtEnd })
+        );
+
         const assistantMessage: UIMessage | null =
           outcomeStatus === 'completed' && assistantParts.length > 0
             ? {
@@ -3602,6 +3614,7 @@ async function runProductionTutorTurnRegistered(
           return;
         }
 
+        moveCard(cardAtEnd);
         const appendedSyntheticText = hasAssistantText
           ? sourceLine
           : fallbackPlainExplanation || synthesizedWidgetIntro;

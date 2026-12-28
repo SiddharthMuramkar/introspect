@@ -329,7 +329,10 @@ export interface LoadedDebriefSessionContext {
   debriefSummary: DebriefSummaryDTO;
   preloadedItems: DebriefPreloadedItemDTO[];
   triageSummaryLines: string[];
+  /** In a Tutor turn: the question the message means. Otherwise the one on the card. */
   focusItemPosition: number | null;
+  /** The question on the focused card, or null when no card is on screen. */
+  cardPosition: number | null;
   focusedItem: DebriefPreloadedItemDTO | null;
   focusedScenario: DebriefFocusedScenarioDTO | null;
   messages: StoredMessageRow[];

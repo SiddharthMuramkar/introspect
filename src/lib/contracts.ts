@@ -643,6 +643,12 @@ export interface DataNewViewPayload {
   beatId: string | null;
 }
 
+/** The focused card moves from one question of the test to another. Positions count from 0. */
+export interface DataQuestionFocusPayload {
+  from: number;
+  to: number;
+}
+
 export interface DataTelemetryPayload extends TelemetryEntry {
   phase: LessonPhase;
   turnId: string;
@@ -654,6 +660,7 @@ export type TutorDataParts = {
   telemetry: DataTelemetryPayload;
   'widget-fallback': DataWidgetFallbackPayload;
   'new-view': DataNewViewPayload;
+  'question-focus': DataQuestionFocusPayload;
   'turn-status': DataTurnStatusPayload;
 };
 

@@ -131,4 +131,58 @@ describe('The Tutor and the focused card in "Go over your mistakes" (#159)', () 
     expect(context).toContain('question_on_screen: question 8 of the submitted test');
     expect(context).toContain('also_on_screen: question 30 of the submitted test');
   });
+
+  const cardMoves = (turn: { chunks: Array<Record<string, unknown>> }) =>
+    turn.chunks.filter((c) => c.type === 'data-question-focus').map((c) => c.data);
+
+  it('moves the card to a question the Learner names, before the first word', async () => {
+    const { learner, debrief, sessionId } = await mockExamDebrief('t159_move_named');
+    const turn = await learner.ask(sessionId, 'Q44', [{ text: 'You got this one right.' }], {
+      focusItemPosition: 7,
+    });
+    expect(cardMoves(turn)).toEqual([{ from: 7, to: 43 }]);
+    const types = turn.chunks.map((c) => c.type);
+    expect(types.indexOf('data-question-focus')).toBeLessThan(types.indexOf('text-delta'));
+
+    // Saved with the reply, for a page that was reloaded meanwhile.
+    const reloaded = await learner.reloadDebrief(sessionId, 43);
+    expect(reloaded.focusedItem?.questionNumber).toBe(44);
+    expect(reloaded.messages.at(-1)?.parts).toContainEqual({
+      type: 'data-question-focus',
+      data: { from: 7, to: 43 },
+    });
+    expect(debrief.focusedItem).toBeNull();
+  });
+
+  it('moves the card when the Tutor moves to another mistake', async () => {
+    const { learner, sessionId } = await mockExamDebrief('t159_move_tutor');
+    const turn = await learner.ask(
+      sessionId,
+      'I understand now',
+      [{ text: ['Good. Moving to ques', 'tion 9 (18 left after this). Why did you pick B?'] }],
+      { focusItemPosition: 7 }
+    );
+    expect(cardMoves(turn)).toEqual([{ from: 7, to: 8 }]);
+  });
+
+  it('leaves the card for a reply that is not about one question', async () => {
+    const { learner, sessionId } = await mockExamDebrief('t159_stay');
+    for (const reply of [
+      'You scored 58%.',
+      'Questions 3 and 9 share the same cause.',
+      'It runs too late. Ready for question 9?',
+    ]) {
+      const turn = await learner.ask(sessionId, 'What was my score?', [{ text: reply }], {
+        focusItemPosition: 7,
+      });
+      expect(cardMoves(turn)).toEqual([]);
+    }
+  });
+
+  it('opens no card when none is on screen', async () => {
+    const { learner, sessionId } = await mockExamDebrief('t159_no_card');
+    const turn = await learner.ask(sessionId, 'Q44', [{ text: "Let's look at question 44." }]);
+    expect(cardMoves(turn)).toEqual([]);
+    expect(questionBlock(turn.context)).toContain('question 44 of the submitted test');
+  });
 });
