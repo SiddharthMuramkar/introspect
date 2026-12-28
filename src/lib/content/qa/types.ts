@@ -99,8 +99,9 @@ export interface ReleaseGatesReport {
       blockerCount: number;
       checkedSourceRefs: number;
       unresolvedRefs: number;
-      checkedLessonsPreload?: number;
-      lessonPreloadGaps?: number;
+      /** Steps checked for a docs passage and an exam guide passage, and how many lack one. */
+      checkedSteps?: number;
+      stepSourceGaps?: number;
       retrievalEval?: {
         gatePassed: boolean;
         recallAt5: number;

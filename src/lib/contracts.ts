@@ -159,7 +159,8 @@ export interface CitationRecord {
   scopeStatus: string;
   excerpt: string;
   corpusVersion?: string;
-  sourceStage: 'preload' | 'search_docs';
+  /** `step_source`: the Tutor's source for a Step. The page lists only the other two. */
+  sourceStage: 'preload' | 'search_docs' | 'step_source';
 }
 
 export type TurnStatus =

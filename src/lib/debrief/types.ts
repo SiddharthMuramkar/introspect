@@ -1,4 +1,6 @@
 import type { Tool, UIMessage } from 'ai';
+import type { SourceBudget } from '@/lib/ai/source-budget';
+import type { CitationPassages } from '@/lib/ai/turn-sources';
 import type {
   ActiveAssessmentAttemptSummary,
   AssessmentFormKind,
@@ -352,7 +354,9 @@ export interface DebriefExtraToolHooks {
   fencedTurn?: TurnFenceSpec;
   /** Called when a write was refused, so the engine can abort the turn. */
   onTurnFenced?: () => void;
-  onCitationsUpdated?: (citations: CitationRecord[]) => void;
+  onCitationsUpdated?: (citations: CitationRecord[], passages: CitationPassages) => void;
+  /** Makes room for official text in the message. Without it, a loader gives no official text. */
+  admitSources?: SourceBudget['admit'];
 }
 
 /**

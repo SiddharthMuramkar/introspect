@@ -13,14 +13,17 @@ import type {
   TurnStatus,
   TurnSummaryDTO,
 } from '@/lib/contracts';
+import type { SourcePassagePart, StepSource } from '@/lib/content/step-sources';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
-import {
-  computeChunkSha256,
-  isAllowedOfficialUrl,
-  makeSafeExcerpt,
-} from '@/lib/lesson/citations';
+import { isAllowedOfficialUrl } from '@/lib/lesson/citations';
 import type { ActiveAssessmentAttemptSummary } from '@/lib/assessments/types';
 import { getServerClock } from '@/lib/testing/adapters';
+import {
+  groupChunksBySection,
+  numberSections,
+  sectionOfStepSource,
+  type CitationRow,
+} from './citation-sections';
 import {
   getActiveAssessmentAttemptInTx,
   hasCustomLazyAttemptExpiryHandler,
@@ -202,7 +205,12 @@ interface RawCitationRow {
   citation_url: string;
   excerpt: string;
   corpus_version: string;
-  source_stage: 'preload' | 'search_docs';
+  source_stage: CitationRecord['sourceStage'];
+}
+
+interface RawCitationSectionRow extends RawCitationRow {
+  passage_parts: SourcePassagePart[] | null;
+  section_identity: string | null;
 }
 
 interface RawLessonProgressRow {
@@ -341,6 +349,14 @@ function mapCitationRow(row: RawCitationRow): CitationRecord {
     excerpt: row.excerpt,
     corpusVersion: row.corpus_version,
     sourceStage: row.source_stage,
+  };
+}
+
+function mapCitationSectionRow(row: RawCitationSectionRow): CitationRow {
+  return {
+    record: mapCitationRow(row),
+    parts: row.passage_parts,
+    sectionIdentity: row.section_identity,
   };
 }
 
@@ -603,18 +619,126 @@ export async function listTutorSessionCitationsInTx(
   return res.rows.map(mapCitationRow);
 }
 
+/** Full text by number, for the numbers that have it. Server only. */
+export type StoredPassages = Map<number, SourcePassagePart[]>;
+
+export function passagesOf(rows: readonly CitationRow[]): StoredPassages {
+  return new Map(
+    rows.flatMap((row) => (row.parts ? [[row.record.index, row.parts] as const] : []))
+  );
+}
+
+const CITATION_SECTIONS_SQL = `
+  SELECT citation_index, chunk_id, content_sha256, doc_slug, section_key,
+         doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage,
+         passage_parts, section_identity
+    FROM citations
+   WHERE session_id = $1
+   ORDER BY citation_index ASC`;
+
+export async function listCitationRows(sessionId: string): Promise<CitationRow[]> {
+  const res = await dbQuery<RawCitationSectionRow>(CITATION_SECTIONS_SQL, [sessionId]);
+  return res.rows.map(mapCitationSectionRow);
+}
+
+async function listCitationRowsInTx(client: PoolClient, sessionId: string): Promise<CitationRow[]> {
+  const res = await client.query<RawCitationSectionRow>(CITATION_SECTIONS_SQL, [sessionId]);
+  return res.rows.map(mapCitationSectionRow);
+}
+
+/** Inserts or updates citations in one statement, in the order given. */
+async function writeCitationRowsInTx(
+  client: PoolClient,
+  sessionId: string,
+  rows: readonly CitationRow[],
+  now: Date
+): Promise<void> {
+  if (rows.length === 0) return;
+  await client.query(
+    `INSERT INTO citations (
+       session_id, citation_index, chunk_id, content_sha256, doc_slug, section_key,
+       doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage,
+       passage_parts, section_identity, created_at
+     )
+     SELECT $1, r.*, $3::timestamptz
+       FROM jsonb_to_recordset($2::jsonb) AS r(
+         citation_index INTEGER, chunk_id TEXT, content_sha256 TEXT, doc_slug TEXT,
+         section_key TEXT, doc_title TEXT, heading_path TEXT, citation_url TEXT, excerpt TEXT,
+         corpus_version TEXT, source_stage TEXT, passage_parts JSONB, section_identity TEXT
+       )
+     ON CONFLICT (session_id, citation_index) DO UPDATE
+       SET chunk_id = EXCLUDED.chunk_id,
+           content_sha256 = EXCLUDED.content_sha256,
+           citation_url = EXCLUDED.citation_url,
+           excerpt = EXCLUDED.excerpt,
+           source_stage = EXCLUDED.source_stage,
+           passage_parts = EXCLUDED.passage_parts,
+           section_identity = EXCLUDED.section_identity`,
+    [
+      sessionId,
+      JSON.stringify(
+        rows.map(({ record, parts, sectionIdentity }) => ({
+          citation_index: record.index,
+          chunk_id: record.chunkId,
+          content_sha256: record.contentSha256,
+          doc_slug: record.docSlug,
+          section_key: record.sectionKey,
+          doc_title: record.docTitle,
+          heading_path: record.headingPath,
+          citation_url: record.citationUrl,
+          excerpt: record.excerpt,
+          corpus_version: record.corpusVersion,
+          source_stage: record.sourceStage,
+          passage_parts: parts,
+          section_identity: sectionIdentity,
+        }))
+      ),
+      now,
+    ]
+  );
+}
+
+/** Runs `change` on the citations of a session while no one else can number a source in it. */
+async function withLockedCitations<T>(
+  sessionId: string,
+  fence: TurnFenceSpec | undefined,
+  change: (client: PoolClient, rows: CitationRow[], now: Date) => Promise<T>
+): Promise<T> {
+  return withTransaction(async (client) => {
+    const sessRes = await client.query<{ id: string; learner_id: string }>(
+      `SELECT id, learner_id FROM tutor_sessions WHERE id = $1 FOR NO KEY UPDATE`,
+      [sessionId]
+    );
+    const now = await resolveAuthoritativeTxNow(client);
+    if (fence) {
+      const sessRow = sessRes.rows[0];
+      if (!sessRow) {
+        throw new TurnFencedError('Tutor session no longer exists.');
+      }
+      await assertTurnFenceInTx(client, {
+        sessionId,
+        sessionLearnerId: sessRow.learner_id,
+        fence,
+        now,
+      });
+    }
+    return change(client, await listCitationRowsInTx(client, sessionId), now);
+  });
+}
+
 export interface UpsertTutorCitationsResult {
   allCitations: CitationRecord[];
   addedCitations: CitationRecord[];
   rejectedCount: number;
   resolvedByChunk: Array<{ chunk: RetrievedChunk; citation: CitationRecord }>;
+  passages: StoredPassages;
 }
 
 /**
  * Persists server-verified official citations for a tutor_sessions row:
  * - Strictly enforces isAllowedOfficialUrl on every chunk.
- * - Reuses existing [n] handle when (chunk_id, content_sha256, citation_url) matches.
- * - Allocates a NEW monotonic [n+1] handle when chunk content or URL changes in a newer
+ * - Gives each section one [n]: parts of a section that is already cited join its number.
+ * - Allocates a NEW monotonic [n+1] handle when the text or URL of a part changes in a newer
  *   corpus while preserving historical [m] citations untouched.
  */
 export async function upsertTutorSessionCitations(
@@ -626,107 +750,89 @@ export async function upsertTutorSessionCitations(
     fencedTurn?: TurnFenceSpec;
   }
 ): Promise<UpsertTutorCitationsResult> {
-  const activeFence = options?.fencedTurn;
+  const allowed = chunks.filter((chunk) => isAllowedOfficialUrl(chunk.citationUrl));
+  const sections = groupChunksBySection(allowed, defaultCorpusVersion);
 
-  return withTransaction(async (client) => {
-    const sessRes = await client.query<{ id: string; learner_id: string }>(
-      `SELECT id, learner_id FROM tutor_sessions WHERE id = $1 FOR NO KEY UPDATE`,
-      [sessionId]
+  return withLockedCitations(sessionId, options?.fencedTurn, async (client, existing, now) => {
+    const { rows, changed, indices } = numberSections(existing, sections, {
+      stage: sourceStage,
+      restage: ['step_source'],
+    });
+    await writeCitationRowsInTx(client, sessionId, changed, now);
+
+    const known = new Set(existing.map((row) => row.record.index));
+    const citationByIndex = new Map(rows.map((row) => [row.record.index, row.record]));
+    const citationBySection = new Map(
+      sections.map((section, i) => [section.sectionKey, citationByIndex.get(indices[i])!])
     );
-    const now = await resolveAuthoritativeTxNow(client);
-    if (activeFence) {
-      const sessRow = sessRes.rows[0];
-      if (!sessRow) {
-        throw new TurnFencedError('Tutor session no longer exists.');
-      }
-      await assertTurnFenceInTx(client, {
-        sessionId,
-        sessionLearnerId: sessRow.learner_id,
-        fence: activeFence,
-        now,
-      });
-    }
-
-    const existingRes = await client.query<RawCitationRow>(
-      `SELECT citation_index, chunk_id, content_sha256, doc_slug, section_key,
-              doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage
-         FROM citations
-        WHERE session_id = $1
-        ORDER BY citation_index ASC`,
-      [sessionId]
-    );
-
-    const allCitations = existingRes.rows.map(mapCitationRow);
-    const identityMap = new Map<string, CitationRecord>();
-    for (const row of allCitations) {
-      identityMap.set(`${row.chunkId}\0${row.contentSha256 ?? ''}\0${row.citationUrl}`, row);
-    }
-
-    let nextIndex =
-      allCitations.length > 0 ? allCitations[allCitations.length - 1].index + 1 : 1;
-
-    const addedCitations: CitationRecord[] = [];
-    const resolvedByChunk: Array<{ chunk: RetrievedChunk; citation: CitationRecord }> = [];
-    let rejectedCount = 0;
-
-    for (const chunk of chunks) {
-      if (!isAllowedOfficialUrl(chunk.citationUrl)) {
-        rejectedCount += 1;
-        continue;
-      }
-
-      const contentSha256 = computeChunkSha256(chunk.chunkText);
-      const identityKey = `${chunk.id}\0${contentSha256}\0${chunk.citationUrl}`;
-      const existing = identityMap.get(identityKey);
-      if (existing) {
-        resolvedByChunk.push({ chunk, citation: existing });
-        continue;
-      }
-
-      const excerpt = makeSafeExcerpt(chunk.chunkText);
-      const corpusVersion = chunk.docVersion?.trim() || defaultCorpusVersion || 'unknown';
-      const assignedIndex = nextIndex;
-
-      const insertRes = await client.query<RawCitationRow>(
-        `INSERT INTO citations (
-           session_id, citation_index, chunk_id, content_sha256, doc_slug, section_key,
-           doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage, created_at
-         )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-         RETURNING citation_index, chunk_id, content_sha256, doc_slug, section_key,
-                   doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage`,
-        [
-          sessionId,
-          assignedIndex,
-          chunk.id,
-          contentSha256,
-          chunk.docSlug,
-          chunk.sectionKey,
-          chunk.docTitle,
-          chunk.headingPath,
-          chunk.citationUrl,
-          excerpt,
-          corpusVersion,
-          sourceStage,
-          now,
-        ]
-      );
-
-      const created = mapCitationRow(insertRes.rows[0]);
-      allCitations.push(created);
-      addedCitations.push(created);
-      identityMap.set(identityKey, created);
-      resolvedByChunk.push({ chunk, citation: created });
-      nextIndex += 1;
-    }
-
     return {
-      allCitations,
-      addedCitations,
-      rejectedCount,
-      resolvedByChunk,
+      allCitations: rows.map((row) => row.record),
+      addedCitations: changed.map((row) => row.record).filter((c) => !known.has(c.index)),
+      rejectedCount: chunks.length - allowed.length,
+      resolvedByChunk: allowed.map((chunk) => ({
+        chunk,
+        citation: citationBySection.get(chunk.sectionKey)!,
+      })),
+      passages: passagesOf(rows),
     };
   });
+}
+
+export interface NumberedStepSources {
+  allCitations: CitationRecord[];
+  /** Citations the browser doesn't have yet, or has with another passage. */
+  changedCitations: CitationRecord[];
+  /** The number of each source, in the order given. */
+  indices: number[];
+  passages: StoredPassages;
+}
+
+/**
+ * Gives every source of a Step its number in the conversation. A number without a mark yet
+ * shows the part closest to the Step. Writes only when a number is new or changes, so asking
+ * again on the same Step costs no transaction.
+ */
+export async function numberStepSources(params: {
+  sessionId: string;
+  /** The session's citations as just read. */
+  rows: readonly CitationRow[];
+  sources: readonly StepSource[];
+  /** Everything the Learner can already open a mark in: messages and widgets. */
+  shownContent: readonly unknown[];
+  fencedTurn: TurnFenceSpec;
+}): Promise<NumberedStepSources> {
+  const sections = params.sources.map(sectionOfStepSource);
+  // A mark is `[3]` inside a text. A list of numbers in a widget's data follows `":`.
+  const used = new Set(
+    params.shownContent.flatMap((content) =>
+      [...(JSON.stringify(content) ?? '').matchAll(/(?<!":)\[(\d{1,3})\]/g)].map(([, n]) => Number(n))
+    )
+  );
+  const number = (rows: readonly CitationRow[]) =>
+    numberSections(rows, sections, {
+      stage: 'step_source',
+      restage: [],
+      movable: (index) => !used.has(index),
+    });
+
+  let numbered = number(params.rows);
+  if (numbered.changed.length > 0) {
+    numbered = await withLockedCitations(
+      params.sessionId,
+      params.fencedTurn,
+      async (client, rows, now) => {
+        const current = number(rows);
+        await writeCitationRowsInTx(client, params.sessionId, current.changed, now);
+        return current;
+      }
+    );
+  }
+  return {
+    allCitations: numbered.rows.map((row) => row.record),
+    changedCitations: numbered.changed.map((row) => row.record),
+    indices: numbered.indices,
+    passages: passagesOf(numbered.rows),
+  };
 }
 
 function collectBracketCitationHandles(text: string, out: Set<number>): void {
@@ -804,11 +910,11 @@ export interface RefreshTutorPreloadCitationsResult {
  *   stale preload rows cleanly at [1..N].
  * - On a session with existing messages, surfaces, or search_docs citations:
  *   - NEVER renumbers or mutates any citation referenced by old messages/surfaces or search_docs.
- *   - Keeps overlapping chunks at their existing index and ensures `source_stage = 'preload'`.
+ *   - Keeps overlapping sections at their existing index and ensures `source_stage = 'preload'`.
  *   - Preserves referenced non-overlapping old preload citations at their exact original index
  *     (demoted to `source_stage = 'search_docs'` so old message [n] pills still open while
  *      excluding them from the Tutor's active preload block).
- *   - Prunes unreferenced stale preload rows and inserts new preload chunks at strictly
+ *   - Prunes unreferenced stale preload rows and inserts new preload sections at strictly
  *     monotonic indices > maxExistingIndex with `source_stage = 'preload'`.
  */
 /**
@@ -845,15 +951,8 @@ export async function refreshTutorSessionPreloadCitationsInTx(
   }
   const sessRow = sessRes.rows[0];
 
-  const existingRes = await client.query<RawCitationRow>(
-    `SELECT citation_index, chunk_id, content_sha256, doc_slug, section_key,
-            doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage
-       FROM citations
-      WHERE session_id = $1
-      ORDER BY citation_index ASC`,
-    [params.sessionId]
-  );
-  const existingCitations = existingRes.rows.map(mapCitationRow);
+  const existingRows = await listCitationRowsInTx(client, params.sessionId);
+  const existingCitations = existingRows.map((row) => row.record);
 
   if (
     !params.forceRefresh &&
@@ -863,33 +962,9 @@ export async function refreshTutorSessionPreloadCitationsInTx(
     return { refreshed: false, allCitations: existingCitations, rejectedCount: 0 };
   }
 
-  let rejectedCount = 0;
-  const incoming: Array<{
-    chunk: RetrievedChunk;
-    contentSha256: string;
-    identityKey: string;
-    excerpt: string;
-    corpusVersion: string;
-  }> = [];
-  const seenIncomingKeys = new Set<string>();
-
-  for (const chunk of params.chunks) {
-    if (!isAllowedOfficialUrl(chunk.citationUrl)) {
-      rejectedCount += 1;
-      continue;
-    }
-    const contentSha256 = computeChunkSha256(chunk.chunkText);
-    const identityKey = `${chunk.id}\0${contentSha256}\0${chunk.citationUrl}`;
-    if (seenIncomingKeys.has(identityKey)) continue;
-    seenIncomingKeys.add(identityKey);
-    incoming.push({
-      chunk,
-      contentSha256,
-      identityKey,
-      excerpt: makeSafeExcerpt(chunk.chunkText),
-      corpusVersion: chunk.docVersion?.trim() || params.defaultCorpusVersion || 'unknown',
-    });
-  }
+  const allowed = params.chunks.filter((chunk) => isAllowedOfficialUrl(chunk.citationUrl));
+  const rejectedCount = params.chunks.length - allowed.length;
+  const incoming = groupChunksBySection(allowed, params.defaultCorpusVersion);
 
   // If the corpus returned 0 valid chunks, preserve any existing citations untouched.
   if (incoming.length === 0) {
@@ -924,7 +999,7 @@ export async function refreshTutorSessionPreloadCitationsInTx(
     r.state_json,
   ]);
   const referencedIndices = extractReferencedCitationIndices(messageTexts, surfaceJsonTexts);
-  const hasSearchDocs = existingCitations.some((c) => c.sourceStage === 'search_docs');
+  const hasSearchDocs = existingCitations.some((c) => c.sourceStage !== 'preload');
   const hasTurns = Boolean(turnsExistRes.rows[0]?.has_turns);
   const hasConversationMessages = msgRes.rows.some((r) => {
     if (r.turn_id !== null) return true;
@@ -941,121 +1016,57 @@ export async function refreshTutorSessionPreloadCitationsInTx(
   const hasHistoricalState =
     hasConversationMessages || hasSearchDocs || hasTurns || referencedIndices.size > 0;
 
-  const identityOfCitation = (c: CitationRecord) =>
-    `${c.chunkId}\0${c.contentSha256 ?? ''}\0${c.citationUrl}`;
+  const number = (rows: readonly CitationRow[]) =>
+    numberSections(rows, incoming, { stage: 'preload', restage: ['search_docs', 'step_source'] });
+  const kept = number(existingRows);
+  let refreshedRows: CitationRow[];
 
   if (!hasHistoricalState) {
-    const alreadyMatchesExactOrder =
-      existingCitations.length === incoming.length &&
-      existingCitations.every(
-        (row, idx) =>
-          row.sourceStage === 'preload' &&
-          row.index === idx + 1 &&
-          identityOfCitation(row) === incoming[idx].identityKey
-      );
-
-    if (!alreadyMatchesExactOrder) {
-      if (existingCitations.length > 0) {
-        await client.query(
-          `DELETE FROM citations WHERE session_id = $1 AND source_stage = 'preload'`,
-          [params.sessionId]
-        );
-      }
-      for (let i = 0; i < incoming.length; i++) {
-        const item = incoming[i];
-        await client.query(
-          `INSERT INTO citations (
-             session_id, citation_index, chunk_id, content_sha256, doc_slug, section_key,
-             doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage, created_at
-           )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'preload', $12)`,
-          [
-            params.sessionId,
-            i + 1,
-            item.chunk.id,
-            item.contentSha256,
-            item.chunk.docSlug,
-            item.chunk.sectionKey,
-            item.chunk.docTitle,
-            item.chunk.headingPath,
-            item.chunk.citationUrl,
-            item.excerpt,
-            item.corpusVersion,
-            now,
-          ]
-        );
-      }
-    }
-  } else {
-    const existingByIdentity = new Map<string, CitationRecord>();
-    for (const row of existingCitations) {
-      const key = identityOfCitation(row);
-      if (!existingByIdentity.has(key)) {
-        existingByIdentity.set(key, row);
-      }
-    }
-
-    const maxExistingIndex =
-      existingCitations.length > 0 ? existingCitations[existingCitations.length - 1].index : 0;
-
-    for (const row of existingCitations) {
-      const key = identityOfCitation(row);
-      const isPrimaryMatch =
-        seenIncomingKeys.has(key) && existingByIdentity.get(key)?.index === row.index;
-
-      if (isPrimaryMatch) {
-        if (row.sourceStage !== 'preload') {
-          await client.query(
-            `UPDATE citations
-                SET source_stage = 'preload'
-              WHERE session_id = $1 AND citation_index = $2`,
-            [params.sessionId, row.index]
-          );
-        }
-      } else if (row.sourceStage === 'preload') {
-        if (referencedIndices.has(row.index)) {
-          await client.query(
-            `UPDATE citations
-                SET source_stage = 'search_docs'
-              WHERE session_id = $1 AND citation_index = $2`,
-            [params.sessionId, row.index]
-          );
-        } else {
-          await client.query(
-            `DELETE FROM citations
-              WHERE session_id = $1 AND citation_index = $2`,
-            [params.sessionId, row.index]
-          );
-        }
-      }
-    }
-
-    let nextIndex = maxExistingIndex + 1;
-    for (const item of incoming) {
-      if (existingByIdentity.has(item.identityKey)) continue;
+    const alreadyInOrder =
+      existingRows.length === incoming.length &&
+      kept.indices.every((index, i) => index === i + 1);
+    const inOrder = alreadyInOrder ? kept : number([]);
+    if (!alreadyInOrder && existingRows.length > 0) {
       await client.query(
-        `INSERT INTO citations (
-           session_id, citation_index, chunk_id, content_sha256, doc_slug, section_key,
-           doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage, created_at
-         )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'preload', $12)`,
-        [
-          params.sessionId,
-          nextIndex,
-          item.chunk.id,
-          item.contentSha256,
-          item.chunk.docSlug,
-          item.chunk.sectionKey,
-          item.chunk.docTitle,
-          item.chunk.headingPath,
-          item.chunk.citationUrl,
-          item.excerpt,
-          item.corpusVersion,
-          now,
-        ]
+        `DELETE FROM citations WHERE session_id = $1 AND source_stage = 'preload'`,
+        [params.sessionId]
       );
-      nextIndex += 1;
     }
+    await writeCitationRowsInTx(client, params.sessionId, inOrder.changed, now);
+    refreshedRows = inOrder.rows;
+  } else {
+    const wanted = new Set(kept.indices);
+    const outdated = kept.rows.filter(
+      (row) => row.record.sourceStage === 'preload' && !wanted.has(row.record.index)
+    );
+    const demoted = outdated
+      .filter((row) => referencedIndices.has(row.record.index))
+      .map((row) => ({ ...row, record: { ...row.record, sourceStage: 'search_docs' as const } }));
+    const pruned = outdated
+      .map((row) => row.record.index)
+      .filter((index) => !referencedIndices.has(index));
+
+    if (pruned.length > 0) {
+      await client.query(
+        `DELETE FROM citations WHERE session_id = $1 AND citation_index = ANY($2::int[])`,
+        [params.sessionId, pruned]
+      );
+    }
+    const demotedByIndex = new Map(demoted.map((row) => [row.record.index, row]));
+    await writeCitationRowsInTx(
+      client,
+      params.sessionId,
+      [
+        ...demoted,
+        ...kept.changed.filter(
+          ({ record }) => !demotedByIndex.has(record.index) && !pruned.includes(record.index)
+        ),
+      ],
+      now
+    );
+    refreshedRows = kept.rows
+      .filter((row) => !pruned.includes(row.record.index))
+      .map((row) => demotedByIndex.get(row.record.index) ?? row);
   }
 
   await client.query(
@@ -1067,18 +1078,9 @@ export async function refreshTutorSessionPreloadCitationsInTx(
     [params.sessionId, now, targetVersion]
   );
 
-  const updatedRes = await client.query<RawCitationRow>(
-    `SELECT citation_index, chunk_id, content_sha256, doc_slug, section_key,
-            doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage
-       FROM citations
-      WHERE session_id = $1
-      ORDER BY citation_index ASC`,
-    [params.sessionId]
-  );
-
   return {
     refreshed: true,
-    allCitations: updatedRes.rows.map(mapCitationRow),
+    allCitations: refreshedRows.map((row) => row.record),
     rejectedCount,
   };
 }

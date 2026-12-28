@@ -106,7 +106,9 @@ export function partitionStepSources(
   citations: ReadonlyArray<CitationRecord>,
   stepSurfaces: ReadonlyArray<PersistedSurfaceDTO>
 ): StepSourcesPartition {
-  const verified = citations.filter((c) => isAllowedOfficialUrl(c.citationUrl));
+  const verified = citations.filter(
+    (c) => c.sourceStage !== 'step_source' && isAllowedOfficialUrl(c.citationUrl)
+  );
 
   const byIndex = new Map<number, CitationRecord>();
   const byDocSlug = new Map<string, CitationRecord>();

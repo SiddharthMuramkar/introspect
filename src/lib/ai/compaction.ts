@@ -64,6 +64,7 @@ import {
 } from './prompt/reply-rules';
 import { debriefLookupAndScopeSection, lessonLookupAndScopeSection } from './prompt/scope-rules';
 import {
+  QUESTION_SOURCES_LABEL,
   officialSourcesSection,
   searchCitationLines,
   stepSourcesLines,
@@ -325,6 +326,7 @@ export function buildLessonImmutableSystemPrompt(params: {
   preloadedCitations: CitationRecord[];
   outOfScopeRules: OutOfScopeRuleSummary[];
   facts?: readonly LessonFact[];
+  sources?: Parameters<typeof officialSourcesSection>[1];
 }): string {
   return `${lessonIdentitySection(params.lesson)}
 
@@ -344,7 +346,7 @@ ${lessonLookupAndScopeSection(params.outOfScopeRules)}
 
 ${misconceptionRulesSection()}${lessonFactsBlock(params.facts ?? [])}
 
-${officialSourcesSection(params.preloadedCitations)}`;
+${officialSourcesSection(params.preloadedCitations, params.sources)}`;
 }
 
 
@@ -557,6 +559,15 @@ function formatCompactionSummaryBlock(summary: CompactionSummary): string {
   return parts.join('\n');
 }
 
+/**
+ * The prompt with the short source excerpts from before #154. How many old messages are kept is
+ * decided by this size, so that longer sources never push a message out.
+ */
+export interface ShortSources {
+  immutableSystemPrompt: string;
+  dynamicCitations: CitationRecord[];
+}
+
 export interface CompactedPromptResult {
   /** Byte-identical immutable initial system prompt (NEVER modified by compaction). */
   immutableSystemPrompt: string;
@@ -573,6 +584,7 @@ export interface CompactedPromptResult {
  */
 export function buildCompactedPromptContext(params: {
   immutableSystemPrompt: string;
+  shortSources?: ShortSources;
   committedMessages: StoredMessageRow[];
   pendingUserMessage: UIMessage | null;
   existingSummary: CompactionSummary | null;
@@ -588,19 +600,30 @@ export function buildCompactedPromptContext(params: {
   maxInputTokens?: number;
 }): CompactedPromptResult {
   const maxInputTokens = params.maxInputTokens ?? TUTOR_MAX_INPUT_TOKENS;
-  const systemTokens = estimateTokens(params.immutableSystemPrompt);
-  const dynamicTail = buildDynamicContextTail({
+  const systemTokens = estimateTokens(
+    params.shortSources?.immutableSystemPrompt ?? params.immutableSystemPrompt
+  );
+  const tailParams = {
     beats: params.beats,
     progress: params.progress,
     lessonView: params.lessonView,
     quizQuestionIndex: params.quizQuestionIndex,
-    dynamicCitations: params.dynamicCitations,
-    stepSources: params.stepSources,
     questionOnScreen: params.questionOnScreen,
     surfaceProjections: params.surfaceProjections,
     previousReplyStopped: params.previousReplyStopped,
+  };
+  const dynamicTail = buildDynamicContextTail({
+    ...tailParams,
+    dynamicCitations: params.dynamicCitations,
+    stepSources: params.stepSources,
   });
-  const tailTokens = estimateModelInputTokens(dynamicTail) + 16;
+  const countedTail = params.shortSources
+    ? buildDynamicContextTail({
+        ...tailParams,
+        dynamicCitations: params.shortSources.dynamicCitations,
+      })
+    : dynamicTail;
+  const tailTokens = estimateModelInputTokens(countedTail) + 16;
 
   // Exclude synthetic authored step openers (assistant-only!) from model turn history so
   // leading or consecutive assistant openers never break provider role alternation or prefix caching;
@@ -746,6 +769,7 @@ export function buildDebriefImmutableSystemPrompt(params: {
   preloadedItems: DebriefPreloadedItemDTO[];
   triageSummaryLines: string[];
   preloadedCitations: CitationRecord[];
+  sources?: Parameters<typeof officialSourcesSection>[1];
   outOfScopeRules: OutOfScopeRuleSummary[];
 }): string {
   const { debriefSummary, preloadedItems } = params;
@@ -770,7 +794,7 @@ ${debriefLookupAndScopeSection(params.outOfScopeRules)}
 
 ${pinnedQuestionsSection(preloadedItems)}
 
-${officialSourcesSection(params.preloadedCitations)}`;
+${officialSourcesSection(params.preloadedCitations, params.sources)}`;
 }
 
 function buildDebriefDynamicContextTail(params: {
@@ -779,6 +803,7 @@ function buildDebriefDynamicContextTail(params: {
   focusedItem: DebriefPreloadedItemDTO | null;
   focusedScenario?: DebriefFocusedScenarioDTO | null;
   dynamicCitations: CitationRecord[];
+  questionSources?: NumberedStepSource[];
   questionOnScreen?: QuestionOnScreen | null;
   surfaceProjections?: SurfaceProjection[];
   previousReplyStopped?: boolean;
@@ -800,6 +825,7 @@ function buildDebriefDynamicContextTail(params: {
   }
 
   lines.push(...searchCitationLines(params.dynamicCitations));
+  lines.push(...stepSourcesLines(params.questionSources ?? [], QUESTION_SOURCES_LABEL));
 
   if (params.previousReplyStopped) {
     lines.push(
@@ -882,24 +908,28 @@ export function buildDebriefCompactedPromptContext(params: {
   focusedItem: DebriefPreloadedItemDTO | null;
   focusedScenario?: DebriefFocusedScenarioDTO | null;
   dynamicCitations: CitationRecord[];
+  /** Of the focused question, when the Debrief didn't start with them. */
+  questionSources?: NumberedStepSource[];
+  shortSources?: ShortSources;
   questionOnScreen?: QuestionOnScreen | null;
   surfaceProjections?: SurfaceProjection[];
   previousReplyStopped?: boolean;
   maxInputTokens?: number;
 }): CompactedPromptResult {
   const maxInputTokens = params.maxInputTokens ?? TUTOR_MAX_INPUT_TOKENS;
-  const systemTokens = estimateTokens(params.immutableSystemPrompt);
-  const dynamicTail = buildDebriefDynamicContextTail({
-    debriefSummary: params.debriefSummary,
-    preloadedItems: params.preloadedItems,
-    focusedItem: params.focusedItem,
-    focusedScenario: params.focusedScenario,
-    dynamicCitations: params.dynamicCitations,
-    questionOnScreen: params.questionOnScreen,
-    surfaceProjections: params.surfaceProjections,
-    previousReplyStopped: params.previousReplyStopped,
-  });
-  const tailTokens = estimateModelInputTokens(dynamicTail) + 16;
+  const short = params.shortSources;
+  const systemTokens = estimateTokens(short?.immutableSystemPrompt ?? params.immutableSystemPrompt);
+  const dynamicTail = buildDebriefDynamicContextTail(params);
+  const tailTokens =
+    estimateModelInputTokens(
+      short
+        ? buildDebriefDynamicContextTail({
+            ...params,
+            dynamicCitations: short.dynamicCitations,
+            questionSources: [],
+          })
+        : dynamicTail
+    ) + 16;
 
   const fullMessages: UIMessage[] = params.committedMessages.map((r) => r.message);
   if (params.pendingUserMessage) {

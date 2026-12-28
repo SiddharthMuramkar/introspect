@@ -143,8 +143,15 @@ import {
 } from './lithosai';
 import { createTutorProseFilter, type TutorProseFilter } from './prose-filters';
 import { resolveQuestionOnScreen } from './question-on-screen';
+import {
+  QUESTION_SOURCES_LABEL,
+  joinPassage,
+  searchedSource,
+  stepSourcesLines,
+} from './prompt/sources-block';
+import { createSourceBudget, foundPassages } from './source-budget';
 import { repairTutorToolCall } from './tool-call-repair';
-import { resolveTurnSources } from './turn-sources';
+import { resolveTurnSources, type CitationPassages } from './turn-sources';
 
 const RESERVED_FINAL_RESPONSE_TOKENS = 2_048;
 const MIN_TOOL_STEP_COMPLETION_TOKENS = 256;
@@ -154,8 +161,10 @@ const RESERVED_WIDGET_RESULT_INPUT_TOKENS = 384;
 const MAX_SEARCH_SYMBOL_LENGTH = 80;
 const MAX_CONFIG_ANNOTATION_LENGTH = 600;
 const MAX_MODEL_SEARCH_HITS = 4;
-const MAX_MERGED_SEARCH_HITS = 6;
 const MAX_MODEL_SEARCH_SNIPPET = 420;
+/** Room of one source before #154: its heading and the first 380 characters. */
+const SHORT_SOURCE_CHARS = 640;
+const OFFICIAL_SOURCE_BLOCK = /<official_source index="\d+">[^]*?<\/official_source>/g;
 const MODEL_INPUT_FRAMING_TOKENS = 384;
 const MAX_DEBRIEF_WIDGETS_PER_TURN = 3;
 const STATIC_WIDGET_FALLBACK_REASON =
@@ -284,7 +293,17 @@ const STATIC_TOOL_NAMES = new Set([
 ]);
 const DSML_ARTIFACT_RE = /<[｜|]\s*DSML\s*[｜|][^]*$/i;
 
-function modelSearchEvidence(hits: Array<{
+/** What the Tutor gets for one number that a search found in this turn. */
+interface SearchEvidence {
+  handle: string;
+  heading: string;
+  scopeStatus: string;
+  /** The full text that the message doesn't have yet. */
+  passage: string;
+}
+
+/** Results of a search in an earlier turn, or without their full text. */
+function shortSearchEvidence(hits: Array<{
   handle: string;
   headingPath: string;
   scopeStatus: string;
@@ -296,6 +315,27 @@ function modelSearchEvidence(hits: Array<{
     scopeStatus: hit.scopeStatus,
     excerpt: hit.snippet.slice(0, MAX_MODEL_SEARCH_SNIPPET),
   }));
+}
+
+function toModelEvidence({ passage, ...evidence }: SearchEvidence) {
+  return passage
+    ? { ...evidence, passage }
+    : { ...evidence, note: 'Its full text is already among the sources in this message.' };
+}
+
+/**
+ * The input as it would be with sources as short as before #154. The limits of a turn count this,
+ * so that full passages, which have their own limit, never cost a tool call or the end of a reply.
+ */
+function withShortSources(value: unknown): unknown {
+  return JSON.parse(
+    JSON.stringify(value, (key, item: unknown) => {
+      if (key === 'loadedText') return undefined;
+      if (typeof item !== 'string') return item;
+      if (key === 'passage') return item.slice(0, MAX_MODEL_SEARCH_SNIPPET);
+      return item.replace(OFFICIAL_SOURCE_BLOCK, (block) => block.slice(0, SHORT_SOURCE_CHARS));
+    })
+  );
 }
 
 /** Keep the current request and complete tool exchanges when dropping older prompt history. */
@@ -1159,6 +1199,8 @@ async function runProductionTutorTurnRegistered(
       surfaceProjections: effectiveProjections,
     }),
   ]);
+  const sourceBudget = createSourceBudget(turnSources);
+  const messageSources = sourceBudget.current();
   let compacted: CompactedPromptResult;
 
   const lastNonOpenerAssistant = [...committedMessages]
@@ -1166,16 +1208,33 @@ async function runProductionTutorTurnRegistered(
     .find((m) => m.role === 'assistant' && !m.message.id.startsWith('step_opener_'));
   const previousReplyStopped = lastNonOpenerAssistant?.messageStatus === 'stopped';
 
-  if (isDebrief && debriefContext) {
-    const immutableSystemPrompt = buildDebriefImmutableSystemPrompt({
-      debriefSummary: debriefContext.debriefSummary,
-      preloadedItems: debriefContext.preloadedItems,
-      triageSummaryLines: debriefContext.triageSummaryLines,
-      preloadedCitations: turnSources.prefixCitations,
-      outOfScopeRules: debriefContext.outOfScopeRules,
+  /** The prompt of a Debrief has the official text of its questions at the end. */
+  const debriefSystemPrompt = (
+    context: LoadedDebriefSessionContext,
+    preloadedCitations: CitationRecord[],
+    sources: { passages: CitationPassages; inFull?: boolean }
+  ) =>
+    buildDebriefImmutableSystemPrompt({
+      debriefSummary: context.debriefSummary,
+      preloadedItems: context.preloadedItems,
+      triageSummaryLines: context.triageSummaryLines,
+      preloadedCitations,
+      sources,
+      outOfScopeRules: context.outOfScopeRules,
     });
+
+  if (isDebrief && debriefContext) {
     compacted = buildDebriefCompactedPromptContext({
-      immutableSystemPrompt,
+      immutableSystemPrompt: debriefSystemPrompt(debriefContext, messageSources.prefixCitations, {
+        passages: messageSources.prefixPassages,
+        inFull: true,
+      }),
+      shortSources: {
+        immutableSystemPrompt: debriefSystemPrompt(debriefContext, turnSources.prefixCitations, {
+          passages: turnSources.passages,
+        }),
+        dynamicCitations: turnSources.citations.filter((c) => c.sourceStage === 'search_docs'),
+      },
       committedMessages,
       pendingUserMessage: incomingUserMessage,
       existingSummary: loadedSession.compactionSummary,
@@ -1184,18 +1243,26 @@ async function runProductionTutorTurnRegistered(
       focusedItem: debriefContext.focusedItem,
       focusedScenario: debriefContext.focusedScenario,
       dynamicCitations: turnSources.searchCitations,
+      questionSources: messageSources.stepSources,
       questionOnScreen,
       surfaceProjections: effectiveProjections,
       previousReplyStopped,
       maxInputTokens: historyInputBudget,
     });
   } else if (lessonLoadedContext) {
-    const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
+    const systemPromptParams = {
       lesson: lessonLoadedContext.lesson,
       beats: lessonLoadedContext.beats,
-      preloadedCitations: turnSources.prefixCitations,
       outOfScopeRules: lessonLoadedContext.outOfScopeRules,
       facts: lessonFacts,
+    };
+    const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
+      ...systemPromptParams,
+      preloadedCitations: messageSources.prefixCitations,
+      sources: {
+        passages: turnSources.passages,
+        inEachMessage: turnSources.stepSources.length > 0,
+      },
     });
     const effectiveProgress = {
       ...lessonLoadedContext.progress,
@@ -1203,6 +1270,14 @@ async function runProductionTutorTurnRegistered(
     };
     compacted = buildCompactedPromptContext({
       immutableSystemPrompt,
+      shortSources: {
+        immutableSystemPrompt: buildLessonImmutableSystemPrompt({
+          ...systemPromptParams,
+          preloadedCitations: turnSources.citations,
+          sources: { passages: turnSources.passages },
+        }),
+        dynamicCitations: turnSources.citations.filter((c) => c.sourceStage === 'search_docs'),
+      },
       committedMessages,
       pendingUserMessage: incomingUserMessage,
       existingSummary: loadedSession.compactionSummary,
@@ -1211,7 +1286,7 @@ async function runProductionTutorTurnRegistered(
       lessonView: effectiveLessonView,
       quizQuestionIndex: effectiveQuizQuestionIndex,
       dynamicCitations: turnSources.searchCitations,
-      stepSources: turnSources.stepSources,
+      stepSources: messageSources.stepSources,
       questionOnScreen,
       surfaceProjections: effectiveProjections,
       previousReplyStopped,
@@ -1257,6 +1332,7 @@ async function runProductionTutorTurnRegistered(
   let spentCompletionTokens = 0;
   const stepCompletionCaps: number[] = [];
   let currentCitations: CitationRecord[] = [...turnSources.citations];
+  let currentPassages = turnSources.passages;
   let accumulatedAssistantText = '';
   let hasVisibleWord = false;
   let finalized = false;
@@ -1346,7 +1422,8 @@ async function runProductionTutorTurnRegistered(
   let searchAttempts = 0;
   let searchDegraded = false;
   const seenSearchQueries = new Set<string>();
-  let verifiedSearchEvidence: ReturnType<typeof modelSearchEvidence> = [];
+  const verifiedSearchEvidence: SearchEvidence[] = [];
+  const searchEvidenceByCall = new Map<string, SearchEvidence[]>();
   let inlineConceptChecksThisTurn = 0;
   const emittedA2uiForMessage: DataA2uiPayload[] = [];
   const emittedFallbacksForMessage: DataWidgetFallbackPayload[] = [];
@@ -1515,6 +1592,13 @@ async function runProductionTutorTurnRegistered(
   const stream = createUIMessageStream<TutorUIMessage>({
     originalMessages: originalUiMessages,
     execute: async ({ writer }) => {
+      if (turnSources.changedCitations.length > 0) {
+        writer.write({
+          type: 'data-citation',
+          data: { citations: turnSources.changedCitations },
+          transient: true,
+        });
+      }
       const openedWidgetKinds = new Set<WidgetKind>();
       const configSources = new Set<number>();
       const emitValidatedA2ui = (payload: DataA2uiPayload) => {
@@ -1889,7 +1973,7 @@ async function runProductionTutorTurnRegistered(
               .optional(),
             topK: z.number().int().min(1).max(8).default(5),
           }),
-          execute: async (input) => {
+          execute: async (input, { toolCallId }) => {
             const buildSearchFollowUpInstruction = (handles: string[]) => {
               const handleList = handles.length > 0 ? handles.join(', ') : '[n]';
               if (showAnotherWayMode && extraWidgetsCreatedThisTurn === 0 && remainingExtraSlotsForStep() > 0) {
@@ -1914,7 +1998,7 @@ async function runProductionTutorTurnRegistered(
                     resultCount: verifiedSearchEvidence.length,
                     citationHandles: handles,
                     instruction: buildSearchFollowUpInstruction(handles),
-                    results: verifiedSearchEvidence,
+                    results: verifiedSearchEvidence.map(({ passage: _passage, ...hit }) => hit),
                   };
                 }
                 return {
@@ -2009,6 +2093,7 @@ async function runProductionTutorTurnRegistered(
                   { fencedTurn }
                 );
                 currentCitations = upserted.allCitations;
+                currentPassages = upserted.passages;
 
                 if (!turnAbort.signal.aborted) {
                   writer.write({
@@ -2029,16 +2114,32 @@ async function runProductionTutorTurnRegistered(
                   snippet: chunk.chunkText.slice(0, 750),
                 }));
 
-                const compactHits = modelSearchEvidence(results);
-                const seenHandles = new Set(verifiedSearchEvidence.map((item) => item.handle));
-                for (const hit of compactHits) {
-                  if (!seenHandles.has(hit.handle) && verifiedSearchEvidence.length < MAX_MERGED_SEARCH_HITS) {
-                    verifiedSearchEvidence.push(hit);
-                    seenHandles.add(hit.handle);
+                const admitted = sourceBudget.admit(
+                  foundPassages(
+                    upserted.resolvedByChunk.slice(0, MAX_MODEL_SEARCH_HITS),
+                    upserted.passages
+                  )
+                );
+                const evidence = [...admitted].map(([index, parts]): SearchEvidence => {
+                  const result = results.find((r) => r.citationIndex === index)!;
+                  return {
+                    handle: result.handle,
+                    heading: result.headingPath.slice(0, 140),
+                    scopeStatus: result.scopeStatus,
+                    passage: joinPassage(parts),
+                  };
+                });
+                searchEvidenceByCall.set(toolCallId, evidence);
+                for (const hit of evidence) {
+                  const known = verifiedSearchEvidence.find((item) => item.handle === hit.handle);
+                  if (!known) {
+                    verifiedSearchEvidence.push({ ...hit });
+                  } else if (hit.passage) {
+                    known.passage = [known.passage, hit.passage].filter(Boolean).join('\n\n');
                   }
                 }
 
-                const citationHandles = compactHits.map((hit) => hit.handle);
+                const citationHandles = evidence.map((hit) => hit.handle);
                 return {
                   ok: true as const,
                   alreadyLoaded: false as const,
@@ -2101,7 +2202,7 @@ async function runProductionTutorTurnRegistered(
             );
             return nextRun;
           },
-          toModelOutput: ({ output }) =>
+          toModelOutput: ({ toolCallId, output }) =>
             output.ok
               ? {
                   type: 'json',
@@ -2113,7 +2214,8 @@ async function runProductionTutorTurnRegistered(
                     instruction: output.instruction,
                     results: output.alreadyLoaded
                       ? output.results
-                      : modelSearchEvidence(output.results),
+                      : (searchEvidenceByCall.get(toolCallId)?.map(toModelEvidence) ??
+                        shortSearchEvidence(output.results)),
                   },
                 }
               : { type: 'json', value: output },
@@ -2989,8 +3091,10 @@ async function runProductionTutorTurnRegistered(
                 abortSignal: turnAbort.signal,
                 fencedTurn,
                 onTurnFenced: abortFencedTurn,
-                onCitationsUpdated: (updatedCitations) => {
+                admitSources: sourceBudget.admit,
+                onCitationsUpdated: (updatedCitations, updatedPassages) => {
                   currentCitations = updatedCitations;
+                  currentPassages = updatedPassages;
                   if (!turnAbort.signal.aborted) {
                     writer.write({
                       type: 'data-citation',
@@ -3118,12 +3222,14 @@ async function runProductionTutorTurnRegistered(
         if (activeShowAnotherWayDirective) {
           compactParts.push({ type: 'text', text: activeShowAnotherWayDirective });
         }
+        const stepSources = renderStepSources();
+        if (stepSources) compactParts.push({ type: 'text', text: stepSources });
         compactParts.push({
           type: 'text',
           text:
             '[VERIFIED_CURRENT_TURN_TOOL_CONTEXT] ' +
             JSON.stringify({
-              officialEvidence: verifiedSearchEvidence,
+              officialEvidence: verifiedSearchEvidence.map(({ passage: _passage, ...hit }) => hit),
               openedWidgets: [...openedWidgetKinds],
               configInspectorSources: [...configSources],
               ...(lastWidgetRepairNote
@@ -3138,6 +3244,13 @@ async function runProductionTutorTurnRegistered(
                 : {}),
             }),
         });
+        for (const hit of verifiedSearchEvidence) {
+          if (!hit.passage) continue;
+          compactParts.push({
+            type: 'text',
+            text: searchedSource(hit.handle, hit.heading, hit.passage),
+          });
+        }
         return [
           {
             role: 'user',
@@ -3146,11 +3259,48 @@ async function runProductionTutorTurnRegistered(
         ];
       }
 
+      const renderStepSources = () =>
+        stepSourcesLines(
+          sourceBudget.current().stepSources,
+          isDebrief ? QUESTION_SOURCES_LABEL : undefined
+        ).join('\n');
+      const stepSourcesAtStart = renderStepSources();
+
+      /** What a search found takes the place of the Step's least close passages. */
+      function withCurrentStepSources(messages: readonly ModelMessage[]): ModelMessage[] {
+        const stepSources = renderStepSources();
+        if (stepSources === stepSourcesAtStart) return [...messages];
+        return messages.map((message) =>
+          message === latestModelRequest &&
+          message.role === 'user' &&
+          typeof message.content !== 'string'
+            ? {
+                ...message,
+                content: message.content.map((part) =>
+                  part.type === 'text'
+                    ? { ...part, text: part.text.replace(stepSourcesAtStart, () => stepSources) }
+                    : part
+                ),
+              }
+            : message
+        );
+      }
+
+      /** The same for the passages that a Debrief starts with. */
+      function currentSystemPrompt(): string {
+        if (!debriefContext) return compacted.immutableSystemPrompt;
+        const { prefixCitations, prefixPassages } = sourceBudget.current();
+        return debriefSystemPrompt(debriefContext, prefixCitations, {
+          passages: prefixPassages,
+          inFull: true,
+        });
+      }
+
       function promptCandidates(
         steps: readonly StepResult<typeof tools>[],
         responses: readonly ModelMessage[]
       ): ModelMessage[][] {
-        const paired = recentTurnMessages(modelMessages, responses);
+        const paired = recentTurnMessages(modelMessages, responses).map(withCurrentStepSources);
         const compact = compactToolContext(steps);
         // Prefer paired exchanges. If those do not fit, retain current verified evidence
         // and widget outcomes together instead of keeping only the most recent tool.
@@ -3180,13 +3330,25 @@ async function runProductionTutorTurnRegistered(
         })
       ));
       const systemInputTokens =
-        estimateModelInputTokens(compacted.immutableSystemPrompt) + MODEL_INPUT_FRAMING_TOKENS;
+        estimateModelInputTokens(withShortSources(compacted.immutableSystemPrompt)) +
+        MODEL_INPUT_FRAMING_TOKENS;
       const stepInputEstimates: number[] = [];
+      /** The same with the full passages, to compare with what the provider reports. */
+      const stepFullInputEstimates: number[] = [];
       let inputBudgetExhausted = false;
 
+      const estimatedTools = (activeTools: string[]) =>
+        activeTools.reduce((sum, name) => sum + (toolInputTokens.get(name) ?? 0), 0);
+
       function estimatedInput(messages: ModelMessage[], activeTools: string[]): number {
-        return systemInputTokens + estimateModelInputTokens(messages) +
-          activeTools.reduce((sum, name) => sum + (toolInputTokens.get(name) ?? 0), 0);
+        return systemInputTokens + estimateModelInputTokens(withShortSources(messages)) +
+          estimatedTools(activeTools);
+      }
+
+      function estimatedFullInput(messages: ModelMessage[], activeTools: string[]): number {
+        return estimateModelInputTokens(currentSystemPrompt()) +
+          MODEL_INPUT_FRAMING_TOKENS + estimateModelInputTokens(messages) +
+          estimatedTools(activeTools);
       }
 
       function budgetAfter(steps: readonly StepResult<typeof tools>[]) {
@@ -3195,11 +3357,15 @@ async function runProductionTutorTurnRegistered(
         let completionUsed = 0;
         for (const [index, step] of steps.entries()) {
           const estimate = stepInputEstimates[index];
+          const fullEstimate = stepFullInputEstimates[index];
           const observed = step.usage.inputTokens;
-          remaining -= observed ?? estimate;
           completionUsed += step.usage.outputTokens ?? stepCompletionCaps[index];
-          if (observed !== undefined && estimate > 0) {
-            maxObservedRatio = Math.max(maxObservedRatio, observed / estimate);
+          if (observed !== undefined && fullEstimate > 0) {
+            const ratio = observed / fullEstimate;
+            remaining -= ratio * estimate;
+            maxObservedRatio = Math.max(maxObservedRatio, ratio);
+          } else {
+            remaining -= observed ?? estimate;
           }
         }
         const scale =
@@ -3235,7 +3401,7 @@ async function runProductionTutorTurnRegistered(
       }
 
       // Reserve anchor_seq + persist sanitized question & initial input token estimate (#146)
-      latestInitialInputEst = estimatedInput(modelMessages, availableToolNames());
+      latestInitialInputEst = estimatedFullInput(modelMessages, availableToolNames());
       const tracking = await startRunningTurnTracking({
         turnId: turn.id,
         sessionId,
@@ -3339,7 +3505,8 @@ async function runProductionTutorTurnRegistered(
           }
           finalResponseOnly = activeTools.length === 0;
           stepInputEstimates[stepNumber] = estimatedInput(messages, activeTools);
-          return { messages, activeTools };
+          stepFullInputEstimates[stepNumber] = estimatedFullInput(messages, activeTools);
+          return { instructions: currentSystemPrompt(), messages, activeTools };
         },
         stopWhen: ({ steps }) => {
           if (steps.length >= TUTOR_MAX_STEPS) return true;
@@ -3436,7 +3603,7 @@ async function runProductionTutorTurnRegistered(
                   redactionState,
                   questionOnScreen,
                   getCitations: () => currentCitations,
-                  getPassages: () => turnSources.passages,
+                  getPassages: () => currentPassages,
                 })
               );
             } else if (safeChunk.type === 'text-delta') {

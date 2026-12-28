@@ -25,7 +25,7 @@ All **Course** content (**Exam Domains**, **Task Statements**, **Topics**, **Les
 
 In v2, every **Lesson** YAML requires:
 - `teaching_beats`: each **Teaching beat** requires `asset_ids` of exact length `1` (one **Interactive Widget** asset per beat) and a `learner` block (`title`, `explain`, `try_it`, `opener`, and `starters` of exact length `3`).
-- Optional, for the **Tutor** only: `pinned_source_refs`, `excluded_source_refs` (section keys, `slug#section`) and `another_way_simulators` on a beat, and up to three `checked_facts` (`id`, `wrong_belief`, `fact`, `sources`, `official_url`, `steps`) at the end of the Lesson. Leave an unused field out; an empty list is refused.
+- Optional, for the **Tutor** only: `pinned_source_refs`, `excluded_source_refs` (section keys, `slug#section`) and `another_way_simulators` on a beat, and up to three `checked_facts` (`id`, `wrong_belief`, `fact`, `sources`, `official_url`, `steps`) at the end of the Lesson. Leave an unused field out; an empty list is refused. A pinned section always comes with the Step and an excluded one never; publishing chooses the rest (see [ADR-0002](../docs/adr/0002-official-only-pinecone-document-index.md#sources-per-step)).
 - `quiz_asset_ids`: exact length `3` (the three ungraded **Concept Check** assets forming the **Lesson Quiz**).
 
 ## Key Invariants

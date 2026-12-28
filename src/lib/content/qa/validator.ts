@@ -14,6 +14,7 @@ import {
   type SourceRefInput,
   type TopicTestItemDocument,
 } from '@/lib/content/schemas';
+import { listAuthoredTutorRefs } from '@/lib/content/authored-tutor-refs';
 import { detectOutOfScopeSubtree } from '@/lib/pinecone/corpus-manifest';
 import {
   detectDuplicateAndSampleMatches,
@@ -614,6 +615,11 @@ export function runDraftPrQaOnLoadedRelease(
       boundaryNoteTargets.add(`lesson:${lesson.lesson_id}`);
     }
     checkOutOfScopeSourceRefs('lesson', lesson.lesson_id, 'core_source_refs', lesson.core_source_refs);
+    for (const { field, ref } of listAuthoredTutorRefs(lesson)) {
+      if (field !== 'excluded_source_refs') {
+        checkOutOfScopeSourceRefs('lesson', lesson.lesson_id, field, [ref]);
+      }
+    }
     sec17Inputs.push(
       { targetType: 'lesson', targetId: lesson.lesson_id, field: 'title', text: lesson.title },
       ...(lesson.learner_title

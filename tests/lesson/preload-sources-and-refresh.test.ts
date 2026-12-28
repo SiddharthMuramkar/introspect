@@ -302,6 +302,17 @@ describe('Lesson multi-document preload & stale session citation refresh (real P
     await db.drop();
   });
 
+  async function preloadedPassagesPerDoc(sessionId: string): Promise<Record<string, number>> {
+    const res = await pool.query<{ doc_slug: string; passages: number }>(
+      `SELECT doc_slug, SUM(jsonb_array_length(passage_parts))::int AS passages
+         FROM citations
+        WHERE session_id = $1 AND source_stage = 'preload'
+        GROUP BY doc_slug`,
+      [sessionId]
+    );
+    return Object.fromEntries(res.rows.map((row) => [row.doc_slug, row.passages]));
+  }
+
   it('preloads topic-2-1-lesson-1 with passages from define-tools, how-tool-use-works, and MCP server tools in listed round-robin order with Task Statement 2.1 priority', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter(corpusChunks, { namespace: 'ns-t59-v1' }));
 
@@ -316,9 +327,15 @@ describe('Lesson multi-document preload & stale session citation refresh (real P
       })
     );
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { citations: CitationRecord[] };
+    const body = (await res.json()) as { sessionId: string; citations: CitationRecord[] };
 
-    expect(body.citations).toHaveLength(16);
+    // 16 passages of 4 sections: every section has one number.
+    expect(body.citations.map((c) => c.sectionKey)).toEqual([
+      'platform/define-tools#z-input-schema',
+      'platform/how-tool-use-works#b-tool-use-lifecycle',
+      'mcp/spec-server-tools#z-tool-definitions',
+      'mcp/spec-server-tools#a-protocol-messages',
+    ]);
     expect(body.citations.every((c) => c.sourceStage === 'preload')).toBe(true);
 
     // First round follows Lesson's listed order and prioritizes Task Statement 2.1 chunks
@@ -328,13 +345,11 @@ describe('Lesson multi-document preload & stale session citation refresh (real P
       'mcp/spec-server-tools#z-tool-definitions#000',
     ]);
 
-    const counts = new Map<string, number>();
-    for (const c of body.citations) {
-      counts.set(c.docSlug, (counts.get(c.docSlug) ?? 0) + 1);
-    }
-    expect(counts.get('platform/define-tools')).toBe(6);
-    expect(counts.get('platform/how-tool-use-works')).toBe(5);
-    expect(counts.get('mcp/spec-server-tools')).toBe(5);
+    expect(await preloadedPassagesPerDoc(body.sessionId)).toEqual({
+      'platform/define-tools': 6,
+      'platform/how-tool-use-works': 5,
+      'mcp/spec-server-tools': 5,
+    });
   });
 
   it('refreshes a legacy session that saved all 16 passages from one document while preserving old message and widget citations so they still open', async () => {
@@ -501,14 +516,11 @@ describe('Lesson multi-document preload & stale session citation refresh (real P
 
     // Active preload passages MUST now have all 3 listed documents (exact 16 passages: 6/5/5)
     const preloadCitations = reopened.citations.filter((c) => c.sourceStage === 'preload');
-    expect(preloadCitations).toHaveLength(16);
-    const preloadDocCounts = new Map<string, number>();
-    for (const c of preloadCitations) {
-      preloadDocCounts.set(c.docSlug, (preloadDocCounts.get(c.docSlug) ?? 0) + 1);
-    }
-    expect(preloadDocCounts.get('platform/define-tools')).toBe(6);
-    expect(preloadDocCounts.get('platform/how-tool-use-works')).toBe(5);
-    expect(preloadDocCounts.get('mcp/spec-server-tools')).toBe(5);
+    expect(await preloadedPassagesPerDoc(sessionId)).toEqual({
+      'platform/define-tools': 6,
+      'platform/how-tool-use-works': 5,
+      'mcp/spec-server-tools': 5,
+    });
 
     // Tutor's system prompt receives passages from ALL 3 documents and excludes dropped uncited MCP chunks
     const publicLesson = (await getPublicLesson(pool, 'topic-2-1-lesson-1', 'rel-t59-v1'))!;
@@ -582,7 +594,7 @@ describe('Lesson multi-document preload & stale session citation refresh (real P
     expect(reopenedAgain.citations).toEqual(reopened.citations);
   });
 
-  it('replaces wrong saved preload citations cleanly at [1..16] when a legacy session has no messages or surfaces yet, and retries honestly after a temporary Pinecone failure', async () => {
+  it('replaces wrong saved preload citations cleanly from [1] when a legacy session has no messages or surfaces yet, and retries honestly after a temporary Pinecone failure', async () => {
     const learner = await upsertLearnerByWorkOsUserId(
       'wos_t59_legacy_empty',
       'legacy-empty@example.com'
@@ -648,7 +660,7 @@ describe('Lesson multi-document preload & stale session citation refresh (real P
     expect(degradedBody.citations).toHaveLength(16);
     expect(degradedBody.citations.every((c) => c.docSlug === 'mcp/spec-server-tools')).toBe(true);
 
-    // 2. Once Pinecone recovers, next reopen refreshes cleanly to [1..16] covering all 3 documents!
+    // 2. Once Pinecone recovers, next reopen refreshes cleanly from [1] covering all 3 documents!
     setPineconeAdapter(createInMemoryPineconeAdapter(corpusChunks, { namespace: 'ns-t59-v1' }));
     const recoveredRes = await sessionGet(
       new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=topic-2-1-lesson-1`, {
@@ -657,10 +669,7 @@ describe('Lesson multi-document preload & stale session citation refresh (real P
     );
     expect(recoveredRes.status).toBe(200);
     const recoveredBody = (await recoveredRes.json()) as { citations: CitationRecord[] };
-    expect(recoveredBody.citations).toHaveLength(16);
-    expect(recoveredBody.citations.map((c) => c.index)).toEqual(
-      Array.from({ length: 16 }, (_, i) => i + 1)
-    );
+    expect(recoveredBody.citations.map((c) => c.index)).toEqual([1, 2, 3, 4]);
     expect(recoveredBody.citations.slice(0, 3).map((c) => c.docSlug)).toEqual([
       'platform/define-tools',
       'platform/how-tool-use-works',
