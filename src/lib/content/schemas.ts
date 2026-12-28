@@ -781,6 +781,8 @@ export const ConceptCheckAssetSchema = z
     }
   });
 
+export type ConceptCheckAssetDocument = z.infer<typeof ConceptCheckAssetSchema>;
+
 /** Request Lab (#138): the Learner sends a request and sees Claude's reply. */
 export const RequestLabAssetSchema = z
   .object({

@@ -122,6 +122,12 @@ function debriefSources(
 export async function resolveTurnSources(input: {
   lessonContext: LoadedTutorSessionContext | null;
   debriefContext: LoadedDebriefSessionContext | null;
+  recallContext?: {
+    sessionId: string;
+    lessonId: string;
+    beatId: string;
+    shownContent: readonly unknown[];
+  } | null;
   citations: CitationRecord[];
   activeRelease: ActiveReleasePairDTO | null;
   beatIndex: number;
@@ -129,31 +135,37 @@ export async function resolveTurnSources(input: {
   quizQuestionIndex: number;
   fencedTurn: TurnFenceSpec;
 }): Promise<TurnSources> {
-  const { lessonContext, debriefContext, activeRelease } = input;
-  const beatId = lessonContext ? sourceBeatId(lessonContext, input) : undefined;
-  const sessionId = (lessonContext ?? debriefContext)?.session.id;
+  const { lessonContext, debriefContext, recallContext = null, activeRelease } = input;
+  const beatId = lessonContext
+    ? sourceBeatId(lessonContext, input)
+    : recallContext?.beatId;
+  const lessonIdForSources = lessonContext?.lesson.lessonId ?? recallContext?.lessonId;
+  const sessionId =
+    (lessonContext ?? debriefContext)?.session.id ?? recallContext?.sessionId;
   const [stored, rows] = await Promise.all([
-    lessonContext && activeRelease && beatId
+    lessonIdForSources && activeRelease && beatId
       ? getStepSources(await getDbPool(), {
           contentReleaseId: activeRelease.contentReleaseId,
           pineconeNamespace: activeRelease.pineconeNamespace,
-          lessonId: lessonContext.lesson.lessonId,
+          lessonId: lessonIdForSources,
           beatId,
         })
       : [],
     sessionId ? listCitationRows(sessionId) : [],
   ]);
 
-  if (lessonContext && stored.length > 0) {
+  if ((lessonContext || recallContext) && sessionId && stored.length > 0) {
     try {
       const numbered = await numberStepSources({
-        sessionId: lessonContext.session.id,
+        sessionId,
         rows,
         sources: stored,
-        shownContent: [
-          ...lessonContext.messages.map((row) => row.message),
-          ...lessonContext.surfaces,
-        ],
+        shownContent: lessonContext
+          ? [
+              ...lessonContext.messages.map((row) => row.message),
+              ...lessonContext.surfaces,
+            ]
+          : [...(recallContext?.shownContent ?? [])],
         fencedTurn: input.fencedTurn,
       });
       const ofStep = new Set(numbered.indices);

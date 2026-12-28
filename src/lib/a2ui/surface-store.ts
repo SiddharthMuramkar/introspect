@@ -1057,11 +1057,21 @@ export type AtomicSurfaceRpcResult =
   | { kind: 'stale_surface_conflict'; currentSurface: PersistedSurfaceDTO }
   | { kind: 'payload_mismatch'; submissionId: string; surfaceId: string }
   | { kind: 'replay'; response: RpcResponse; logicalTurnId: string | null }
-  | { kind: 'executed'; response: RpcResponse };
+  | {
+      kind: 'executed';
+      response: RpcResponse;
+      sessionKind: 'lesson' | 'debrief' | 'recall';
+      lessonId: string | null;
+      assetId: string | null;
+      beatId: string | null;
+      contentReleaseId: string | null;
+    };
 
 interface RawOptimisticSurfaceRpcRow {
   has_active_attempt: boolean;
   owned_session_id: string | null;
+  owned_session_kind: 'lesson' | 'debrief' | 'recall' | null;
+  owned_session_lesson_id: string | null;
   owned_session_release_id: string | null;
   session_id: string | null;
   surface_id: string | null;
@@ -1088,6 +1098,8 @@ interface RawOptimisticSurfaceRpcRow {
 interface RawLockedSurfaceRpcRow {
   has_active_attempt: boolean;
   owned_session_id: string | null;
+  owned_session_kind: 'lesson' | 'debrief' | 'recall' | null;
+  owned_session_lesson_id: string | null;
   owned_session_release_id: string | null;
   session_id: string | null;
   surface_id: string | null;
@@ -1244,6 +1256,8 @@ async function executeSerializedSurfaceRpcFallback(params: {
          SELECT
            active_lock.has_active_attempt,
            owned_session.id AS owned_session_id,
+           owned_session.session_kind AS owned_session_kind,
+           owned_session.lesson_id AS owned_session_lesson_id,
            owned_session.pinned_content_release_id AS owned_session_release_id,
            locked_surface.session_id,
            locked_surface.surface_id,
@@ -1398,6 +1412,11 @@ async function executeSerializedSurfaceRpcFallback(params: {
           ...prepared.responsePayload,
           rpcMs: Math.max(0, Math.round(performance.now() - params.startedAtMs)),
         },
+        sessionKind: surfaceRow.owned_session_kind ?? 'lesson',
+        lessonId: surfaceRow.owned_session_lesson_id ?? null,
+        assetId: surfaceInternal.assetId ?? null,
+        beatId: surfaceInternal.beatId ?? null,
+        contentReleaseId: surfaceRow.owned_session_release_id ?? null,
       };
     });
   } catch (err) {
@@ -1474,6 +1493,8 @@ export async function executeAtomicSurfaceRpc(params: {
        SELECT
          active_lock.has_active_attempt,
          owned_session.id AS owned_session_id,
+         owned_session.session_kind AS owned_session_kind,
+         owned_session.lesson_id AS owned_session_lesson_id,
          owned_session.pinned_content_release_id AS owned_session_release_id,
          s.session_id,
          s.surface_id,
@@ -1574,6 +1595,11 @@ export async function executeAtomicSurfaceRpc(params: {
           idempotentReplay: false,
           rpcMs: Math.max(0, Math.round(performance.now() - params.startedAtMs)),
         },
+        sessionKind: probeRow.owned_session_kind ?? 'lesson',
+        lessonId: probeRow.owned_session_lesson_id ?? null,
+        assetId: surfaceInternal.assetId ?? null,
+        beatId: surfaceInternal.beatId ?? null,
+        contentReleaseId: probeRow.owned_session_release_id ?? null,
       };
     }
 
@@ -1664,6 +1690,11 @@ export async function executeAtomicSurfaceRpc(params: {
             ...prepared.responsePayload,
             rpcMs: Math.max(0, Math.round(performance.now() - params.startedAtMs)),
           },
+          sessionKind: probeRow.owned_session_kind ?? 'lesson',
+          lessonId: probeRow.owned_session_lesson_id ?? null,
+          assetId: surfaceInternal.assetId ?? null,
+          beatId: surfaceInternal.beatId ?? null,
+          contentReleaseId: probeRow.owned_session_release_id ?? null,
         };
       }
     } catch (err) {

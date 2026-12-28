@@ -69,7 +69,7 @@ import {
 } from '@/lib/pinecone/client';
 import { recordOperationalTelemetry } from '@/lib/telemetry/logger';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
-import { fetchLessonSources } from '@/lib/testing/adapters';
+import { fetchLessonSources, getServerClock } from '@/lib/testing/adapters';
 import {
   appendStepOpenerMessageInTx,
   ensureInitialStepOpenerMessage,
@@ -816,6 +816,8 @@ interface StartOrResumeLessonSessionParams {
   /** Optional on-screen beat to ensure authored widgets are opened for (e.g. post-test tab focus). */
   ensureBeatId?: string | null;
   ensureBeatIndex?: number | null;
+  /** When true (opened from `/questions` refresher link), do not mark Lesson worked on today. */
+  fromQuestions?: boolean;
 }
 
 async function maybeEnsureRequestedBeatWidgets(params: {
@@ -1189,6 +1191,20 @@ async function loadLessonSession(
           totalBeats: beats.length,
           existingProgress,
         });
+        if (!forTutorTurn && !params.fromQuestions && progress.status === 'not_started') {
+          const startedAt = getServerClock().now();
+          await pool.query(
+            `UPDATE lesson_progress
+                SET status = 'in_progress',
+                    last_worked_at = $3,
+                    updated_at = $3
+              WHERE learner_id = $1
+                AND lesson_id = $2
+                AND status = 'not_started'`,
+            [params.learnerId, fetchedLesson.lessonId, startedAt]
+          );
+          progress.status = 'in_progress';
+        }
 
         const currentBeat = beats[progress.currentBeatIndex] ?? beats[0];
         const quizQuestions = buildLessonQuizQuestionsMeta(fetchedLesson, beats);
@@ -1350,6 +1366,7 @@ async function loadLessonSession(
         pinnedContentReleaseId: activePair.contentReleaseId,
         pinnedCorpusNamespace: activePair.pineconeNamespace,
         totalBeats: beats.length,
+        fromQuestions: params.fromQuestions,
       });
       session = created.session;
 
@@ -1653,6 +1670,9 @@ export async function applyLessonProgressActionForLearner(params: {
   learnerId: string;
   mutation: LessonProgressAction;
   fencedTurn?: { turnId: string; expectedGeneration: number };
+  calendarCtx?: import('@/lib/recall/calendar').ClientCalendarContext | null;
+  isGuest?: boolean;
+  fromQuestions?: boolean;
 }) {
   const pool = await getDbPool();
 
@@ -1749,6 +1769,9 @@ export async function applyLessonProgressActionForLearner(params: {
       quizQuestions,
       expectedPinnedContentReleaseId: session.pinnedContentReleaseId,
       fencedTurn: params.fencedTurn,
+      calendarCtx: params.calendarCtx ?? null,
+      skipRecall: Boolean(params.isGuest),
+      fromQuestions: Boolean(params.fromQuestions),
       onLockedBeforeCommit:
         params.mutation.action === 'retake_quiz' && compiledRetake
           ? async (client, txState) => {

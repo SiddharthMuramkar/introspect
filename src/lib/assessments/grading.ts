@@ -26,6 +26,8 @@ import {
   isApprovedCitationUrl,
   type CuratedDocEntry,
 } from '@/lib/pinecone/corpus-manifest';
+import type { ClientCalendarContext } from '@/lib/recall/calendar';
+import { recordAssessmentMissesInTx } from '@/lib/recall/service';
 import {
   buildLessonTeachingCatalogEntry,
   extractRawTeachingStepRefs,
@@ -352,6 +354,7 @@ export interface GradeAttemptTxContext {
   finalizedAt: Date;
   finalStatus?: 'submitted' | 'expired';
   isPractice?: boolean;
+  calendarCtx?: ClientCalendarContext | null;
 }
 
 export interface GradeAttemptTxResult {
@@ -1017,6 +1020,19 @@ export async function gradeAttemptInTx(
         WHERE attempt_id = $1`,
       [ctx.attemptId, JSON.stringify(masteryDelta)]
     );
+  }
+
+  // Record wrong and blank items for daily recall (#184) across scored & practice,
+  // submitted & expired attempts inside the same grading transaction.
+  const missedItemIds = gradedRows.filter((r) => !r.isCorrect).map((r) => r.itemId);
+  if (missedItemIds.length > 0) {
+    await recordAssessmentMissesInTx(client, {
+      learnerId: ctx.learnerId,
+      contentReleaseId: ctx.pinnedContentReleaseId,
+      missedItemIds,
+      calendarCtx: ctx.calendarCtx ?? null,
+      now: ctx.finalizedAt,
+    });
   }
 
   return {
