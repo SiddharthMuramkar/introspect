@@ -467,5 +467,15 @@ describe('#157 tier, effort, output limit and booked cost of each kind of turn',
     });
     expect(body).not.toMatch(/ultra|base|tier|effort/i);
     expect(seen.map((request) => request.model)).toEqual(models);
+    // The chat request that answered before the outage is still booked, and nothing else is.
+    const res = await dbQuery(
+      `SELECT DISTINCT status, actual_completion_tokens AS tokens, actual_cost_microusd::int AS microusd
+         FROM spend_reservations`
+    );
+    expect(res.rows).toMatchObject([
+      kind === 'a new view asked for in chat'
+        ? { status: 'settled', tokens: 50, microusd: 302 }
+        : { status: 'released' },
+    ]);
   });
 });

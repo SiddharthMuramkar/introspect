@@ -654,6 +654,11 @@ export function createLithosChatModel(options?: {
       if (ctx) {
         ctx.lastHttpStatus = response.status;
         ctx.usage.receivedSuccessfulResponse ||= response.ok;
+        // A request that the provider refused used no tokens. Earlier ones in the turn stay booked.
+        if (!response.ok) {
+          ctx.usage.responses = ctx.usage.responses.filter((r) => r !== activeResponseTracker);
+          ctx.usage.responsesWithoutFinalUsage -= 1;
+        }
         if (traceHeader) ctx.lastTraceresponse = traceHeader;
       }
       return response;
