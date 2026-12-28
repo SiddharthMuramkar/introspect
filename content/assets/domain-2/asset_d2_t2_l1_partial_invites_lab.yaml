@@ -1,0 +1,154 @@
+asset_id: asset_d2_t2_l1_partial_invites_lab
+lesson_id: topic-2-2-lesson-1
+widget_kind: what_if_lab
+title: "Concert invitations stopped halfway"
+task_statement_ids:
+  - "2.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they test combinations of what a partially finished concert-invitation tool
+  reports and what Claude should repeat after stopping at four of seven families. Help them see
+  why reporting "Done" (isError: false) silently drops three families, why repeating the whole call
+  duplicates the first four invitations, and why Claude cannot repeat only the failed part unless
+  the reply names which four went out and which three did not. Do not reveal the winning pair
+  before the learner tries it.
+lab:
+  form: guess_and_run
+  goal: "All seven families get one invitation."
+  controls:
+    - type: options
+      id: reply_says
+      label: "What the reply says"
+      start: done
+      options:
+        - { id: done, label: "Done" }
+        - { id: error_only, label: "Only the error" }
+        - { id: itemized, label: "Which four were sent and which three weren't" }
+    - type: options
+      id: repeat_scope
+      label: "What Claude should repeat"
+      start: nothing
+      options:
+        - { id: nothing, label: "Nothing" }
+        - { id: whole_call, label: "The whole call" }
+        - { id: failed_only, label: "Only what failed" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: guess_all_one, label: "All seven get one" }
+      - { id: guess_four_two, label: "Four get two" }
+      - { id: guess_three_none, label: "Three get none" }
+  rows:
+    - id: fam_1
+      title: "Alvarez family"
+      outcomes:
+        - when: { reply_says: [error_only, itemized], repeat_scope: whole_call }
+          right: false
+          text: "Got 2 invitations."
+        - when: [{ reply_says: done }, { repeat_scope: [nothing, failed_only] }]
+          right: true
+          text: "Got 1 invitation."
+    - id: fam_2
+      title: "Chen family"
+      outcomes:
+        - when: { reply_says: [error_only, itemized], repeat_scope: whole_call }
+          right: false
+          text: "Got 2 invitations."
+        - when: [{ reply_says: done }, { repeat_scope: [nothing, failed_only] }]
+          right: true
+          text: "Got 1 invitation."
+    - id: fam_3
+      title: "Okafor family"
+      outcomes:
+        - when: { reply_says: [error_only, itemized], repeat_scope: whole_call }
+          right: false
+          text: "Got 2 invitations."
+        - when: [{ reply_says: done }, { repeat_scope: [nothing, failed_only] }]
+          right: true
+          text: "Got 1 invitation."
+    - id: fam_4
+      title: "Patel family"
+      outcomes:
+        - when: { reply_says: [error_only, itemized], repeat_scope: whole_call }
+          right: false
+          text: "Got 2 invitations."
+        - when: [{ reply_says: done }, { repeat_scope: [nothing, failed_only] }]
+          right: true
+          text: "Got 1 invitation."
+    - id: fam_5
+      title: "Kowalski family"
+      outcomes:
+        - when:
+            - { reply_says: [error_only, itemized], repeat_scope: whole_call }
+            - { reply_says: itemized, repeat_scope: failed_only }
+          right: true
+          text: "Got 1 invitation on the second call."
+        - when:
+            - { reply_says: done }
+            - { repeat_scope: nothing }
+            - { reply_says: error_only, repeat_scope: failed_only }
+          right: false
+          text: "Got no invitation."
+    - id: fam_6
+      title: "Nguyen family"
+      outcomes:
+        - when:
+            - { reply_says: [error_only, itemized], repeat_scope: whole_call }
+            - { reply_says: itemized, repeat_scope: failed_only }
+          right: true
+          text: "Got 1 invitation on the second call."
+        - when:
+            - { reply_says: done }
+            - { repeat_scope: nothing }
+            - { reply_says: error_only, repeat_scope: failed_only }
+          right: false
+          text: "Got no invitation."
+    - id: fam_7
+      title: "Sato family"
+      outcomes:
+        - when:
+            - { reply_says: [error_only, itemized], repeat_scope: whole_call }
+            - { reply_says: itemized, repeat_scope: failed_only }
+          right: true
+          text: "Got 1 invitation on the second call."
+        - when:
+            - { reply_says: done }
+            - { repeat_scope: nothing }
+            - { reply_says: error_only, repeat_scope: failed_only }
+          right: false
+          text: "Got no invitation."
+  results:
+    - when: { reply_says: done, repeat_scope: nothing }
+      line: "Three families got no invitation."
+      why: "The reply said \"Done\" and Claude repeated nothing, so the last three families were silently left out."
+    - when: { reply_says: done, repeat_scope: whole_call }
+      line: "Three families got no invitation."
+      why: "Because the reply said \"Done\" (`isError: false`), Claude treated the job as finished and never repeated the call."
+    - when: { reply_says: done, repeat_scope: failed_only }
+      line: "Three families got no invitation."
+      why: "The reply said \"Done\" (`isError: false`) and didn't name the three missed families, so Claude treated the job as finished and can't repeat only those."
+    - when: { reply_says: error_only, repeat_scope: nothing }
+      line: "Three families got no invitation."
+      why: "Claude saw the error, yet repeated nothing, so the last three families still got no invitation."
+    - when: { reply_says: error_only, repeat_scope: whole_call }
+      line: "Four families got two invitations."
+      why: "Repeating the whole call sent invitations to the last three families and sent a second invitation to the first four."
+    - when: { reply_says: error_only, repeat_scope: failed_only }
+      line: "Three families got no invitation."
+      why: "The reply didn't name the three missed families, so Claude can't repeat only those and the last three get no invitation."
+    - when: { reply_says: itemized, repeat_scope: nothing }
+      line: "Three families got no invitation."
+      why: "The reply named the three missed families, yet Claude repeated nothing, so those families still got no invitation."
+    - when: { reply_says: itemized, repeat_scope: whole_call }
+      line: "Four families got two invitations."
+      why: "Repeating the whole call sent to all seven families again, giving the first four a duplicate invitation even though they were already sent."
+    - when: { reply_says: itemized, repeat_scope: failed_only }
+      line: "All seven families got one invitation."
+      why: "Naming which four went out and which three failed lets Claude repeat only the failed part, so every family gets one invitation and nobody gets two."
+      note: "If a tool instead undoes all its work before failing, say nothing was saved—otherwise Claude has to guess whether things are saved or whether a full retry is safe."

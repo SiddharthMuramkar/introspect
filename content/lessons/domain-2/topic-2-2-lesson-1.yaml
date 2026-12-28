@@ -34,8 +34,10 @@ out_of_scope_guardrails:
       than external identity-provider error codes or cloud rate-limit billing calculations.
 
 widget_asset_ids:
-  - asset_d2_t2_l1_error_walkthrough
+  - asset_d2_t2_l1_visible_failure_lab
+  - asset_d2_t2_l1_error_fields_lab
   - asset_d2_t2_l1_owl_search_lab
+  - asset_d2_t2_l1_partial_invites_lab
 
 quiz_asset_ids:
   - asset_d2_t2_l1_quiz_1
@@ -56,23 +58,23 @@ teaching_beats:
     exam_traps:
       - "Returning a JSON-RPC protocol error (such as `-32602` or `-32603`) for expected business rejections or upstream API timeouts"
       - "Returning a plain English error sentence or empty array with `isError: false` so clients treat the failure as a successful result"
-    check_goal: "Learner distinguishes JSON-RPC protocol errors from recoverable tool execution errors flagged with isError: true and avoids masking failures with isError: false."
+    check_goal: "Learner compares four ways a timed-out timetable lookup can reply and sees why only a tool execution error with `isError: true` lets Claude tell the parent the truth."
     asset_ids:
-      - asset_d2_t2_l1_error_walkthrough
+      - asset_d2_t2_l1_visible_failure_lab
     learner:
       title: "Separate tool failures from protocol errors"
       explain: |
-        An **MCP server** exposes tools to an **MCP client** (such as Claude Code) over **JSON-RPC** (a structured JSON message format for requests and replies).
+        An **MCP server** works like a small backend API that exposes tools to an **MCP client** (such as Claude Code) over **JSON-RPC** (a structured JSON message format).
 
-        **Protocol errors** are JSON-RPC error objects for calls that can't run: an unknown tool, a malformed request, or a server fault. Codes include `-32602` (invalid params, such as an unknown tool name) and `-32603` (internal error). Clients *may* pass them to Claude, so recovery is unreliable.
+        **Tool execution errors** are tool results marked `isError: true` (`is_error: true` in Messages API `tool_result` blocks). They report problems from inside a tool that ran—such as rejecting a four-digit ZIP code. Clients *should* pass them to Claude so it can recover.
 
-        **Tool execution errors** are normal results with `isError: true` (`is_error: true` in Messages API `tool_result` blocks). Use them when a tool runs but fails, or when your code checks a value and rejects it, like a four-digit ZIP code. Clients *should* pass these to Claude, so it can self-correct.
-      try_it: "In Decision 1 below, compare how each option reports that the directory is offline, click Choose to inspect the outcomes, then stop and advance to Step 2."
-      opener: "In Decision 1, `reserve_loaner_laptop` cannot reach the asset directory. What would Claude know after each of the three responses?"
+        **Protocol errors** are JSON-RPC error objects for calls that can't run: an unknown tool, a malformed request, or a server fault. Codes include `-32602` (invalid params, such as an unknown tool) and `-32603` (internal error). Clients *may* pass them to Claude, so recovery is unreliable.
+      try_it: "A parent asks about the next music lesson, and the timetable lookup times out. Pick what you think will happen, click Run, then try other replies."
+      opener: "The timetable lookup timed out while checking a parent's next lesson. Before you run the first option, what would Claude assume from an empty list?"
       starters:
         - "How does MCP's isError flag map into Messages API tool_result blocks?"
-        - "How long should an isError message be?"
-        - "How can I check what my MCP client passes to Claude?"
+        - "Why do clients treat protocol errors differently from tool errors?"
+        - "What should an error message include during a planned outage?"
 
   - beat_id: beat_2_structured_error_taxonomy
     title: "Error Categories and `isRetryable` Metadata"
@@ -87,27 +89,35 @@ teaching_beats:
       - "Returning generic HTTP 500 or raw stack traces without signaling whether retrying with identical inputs can succeed"
       - "Marking validation, business, or permission blocks as `isRetryable: true`, or confusing `business` policy limits with `permission` access denials"
       - "Assigning `errorCategory: \"transient\"` with `isError: true` to a successful query that returned zero rows"
-    check_goal: "Learner gives two failures with the same \"Access denied\" text a fitting category and `isRetryable` flag, and a next step that names who can fix each one."
+    check_goal: "Learner assigns a category and retry flag to two instrument-lending failures with the same \"Not possible\" text so Claude retries only the temporary lock and sends the teacher to the head of the school for access."
     asset_ids:
-      - asset_d2_t2_l1_error_walkthrough
+      - asset_d2_t2_l1_error_fields_lab
     learner:
       title: "Tell Claude why it failed and whether to retry"
       explain: |
-        Only `isError` (`is_error` in the Messages API) is standardized by the protocol; field names inside a tool result's `content` are defined by your application.
+        Only `isError` (`is_error` in the Messages API) is part of the protocol. The fields inside `content` are your application's convention, used by the exam guide.
 
-        Instead of opaque `"Operation failed"`, generic server-error HTTP 500 text, or raw stack traces, include structured fields such as:
+        Replace opaque `"Operation failed"`, HTTP 500, or stack traces with structured fields:
+        - `errorCategory`: `transient` (brief outages or rate limits), `validation` (bad input), `business` (policy rules), or `permission` (denied access).
+        - `isRetryable`: whether repeating the exact call can succeed, plus optional `retryAfterMs` and a next step.
 
-        - `errorCategory`: `transient` (brief outages or rate limits), `validation` (missing or bad inputs), `business` (policy rules), or `permission` (denied access).
-        - `isRetryable`: `true` when repeating the exact call can succeed, or `false` when it cannot.
-        - Optional wait hints like `retryAfterMs` plus next-step guidance.
+        For a wrong instrument number, `isError` sits outside `content` and your fields sit inside it:
 
-        For example, a gateway hitting a temporary rate limit returns `errorCategory: "transient"`, `isRetryable: true`, and `retryAfterMs: 5000`.
-      try_it: "In Decision 2 below (if Decision 1 is still open, complete it first; if already done, review your timeline or click Start over), pick the error details that fit the two failures, click Choose, then advance to Step 3."
-      opener: "In Decision 2, two asset-desk calls failed with the same words, \"Access denied\". What would have to change before each one could succeed?"
+        ```json
+        {
+          "isError": true,
+          "content": [{
+            "type": "text",
+            "text": "Bad instrument ID; errorCategory: validation, isRetryable: false"
+          }]
+        }
+        ```
+      try_it: "The instrument-lending tool fails twice with \"Not possible\". Pick a category and retry setting for each cause, choose what you think will happen, and click Run."
+      opener: "Both calls returned \"Not possible\", yet they failed for very different reasons. With both set to `business` and no retries, what will Claude tell the teacher?"
       starters:
         - "How should an agent loop cap retries when isRetryable is true?"
-        - "When should a server omit retryAfterMs on a transient error?"
-        - "How do I decide between business and permission for a blocked call?"
+        - "When should an error omit retryAfterMs?"
+        - "What if two permission failures need different people to clear them?"
 
   - beat_id: beat_3_empty_results_vs_failures
     title: "Distinguishing Valid Empty Results from Tool Failures"
@@ -153,18 +163,18 @@ teaching_beats:
     exam_traps:
       - "Retrying non-retryable validation, business, or permission errors in a loop before surfacing the block"
       - "Returning an opaque error or `isError: false` on a partial multi-step write, causing either duplicate writes on retry or silently dropped work"
-    check_goal: "Learner chooses structured non-retryable feedback over blind retries or protocol errors, and makes a failed multi-step call say what was saved and what can safely be repeated."
+    check_goal: "Learner pairs what a partially finished concert-invitation tool reports with what Claude repeats so all seven families get one invitation without duplicates or missed sends."
     asset_ids:
-      - asset_d2_t2_l1_error_walkthrough
+      - asset_d2_t2_l1_partial_invites_lab
     learner:
       title: "Give clear feedback on blocks and partial runs"
       explain: |
-        When a call fails from bad input (`validation`), a policy cap (`business`), or denied access (`permission`), repeating it unchanged cannot pass. Return `isError: true`, `isRetryable: false`, and the exact field rule, policy limit, or approved alternative. For a $150 meal cap, state the cap and the permitted options so Claude can adjust or escalate.
+        When a call hits bad input (`validation`), a policy limit (`business`), or denied access (`permission`), repeating it unchanged wastes turns. Return `isError: true`, `isRetryable: false`, and the exact field rule, the policy limit and way around it, or who can clear access—never a protocol error or a silent default—so Claude can adjust or escalate.
 
-        Multi-step tools can also hit **partial success**: a tool that moves an appointment cancels the old one, then finds the booking service down. Return `isError: true`, list what was saved (the old slot is gone), and mark the booking `errorCategory: "transient"` and `isRetryable: true`. `isRetryable` covers only that part, so say how to retry it alone (`step: "book"`): repeating the whole call would cancel again.
-      try_it: "Complete Decisions 3 and 4 below, then review your decision timeline (or click Start over to replay)."
-      opener: "In Decisions 3 and 4, one call hits a policy cap and another fails at its last step. What does Claude need to read in each result to choose its next call?"
+        Multi-step tools can also fail partway through, such as during a brief outage; report that as `isError: true`, not a protocol error. Here `isRetryable` applies to the failed part, not the whole call as in Step 2, along with that part's category. If the tool undid all its work instead, say nothing was saved so a full retry is safe.
+      try_it: "The concert-invitation tool stops after sending to four of the seven families, and a second call will work. Pick what you think will happen, click Run, then try other replies and retry choices."
+      opener: "Four families already got their concert invitations before the tool stopped. If the reply says \"Done\" and Claude repeats nothing, what happens to the other three families?"
       starters:
-        - "How do idempotency keys guard against accidental duplicate retries?"
-        - "When should a permission block trigger escalation over another tool?"
-        - "How much detail is safe to include in a permission error?"
+        - "How do idempotency keys guard against duplicate retries?"
+        - "What should a tool return if it undoes all its work before failing?"
+        - "Why should a policy cap name both the limit and an alternative?"

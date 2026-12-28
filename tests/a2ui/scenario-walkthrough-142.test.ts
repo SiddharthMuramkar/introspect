@@ -455,7 +455,7 @@ describe('Ticket #142 Slice 1: Step-to-decision mapping, presentation order & sc
     }
   });
 
-  it('links every stage of all 22 published walkthrough Lessons to its Step (including 3.3.1), updates the 4 specified Try it lines, and keeps look-lock fixture valid', async () => {
+  it('links every stage of all 21 published walkthrough Lessons to its Step (including 3.3.1), updates the 4 specified Try it lines, and keeps look-lock fixture valid', async () => {
     const loaded = await loadContentRelease({
       dir: PUBLIC_CONTENT_DIR,
       publicOnly: true,
@@ -464,7 +464,7 @@ describe('Ticket #142 Slice 1: Step-to-decision mapping, presentation order & sc
     const walkthroughLessons = loaded.lessons.filter((b) =>
       b.assets.some((a) => a.asset.widget_kind === 'scenario_walkthrough')
     );
-    expect(walkthroughLessons).toHaveLength(22);
+    expect(walkthroughLessons).toHaveLength(21);
 
     let continuedSteps = 0;
     for (const bundle of walkthroughLessons) {
@@ -491,7 +491,7 @@ describe('Ticket #142 Slice 1: Step-to-decision mapping, presentation order & sc
         ).toBe(true);
       }
     }
-    expect(continuedSteps).toBe(31);
+    expect(continuedSteps).toBe(29);
 
     // 3.3.1 specific requirement: everything after Decision 1 belongs to Step 4
     const l331 = loaded.lessons.find((b) => b.lesson.lesson_id === 'topic-3-3-lesson-1')!;

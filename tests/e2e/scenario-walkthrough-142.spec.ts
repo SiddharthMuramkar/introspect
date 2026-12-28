@@ -18,7 +18,7 @@ const TEST_DB_URL =
 const E2E_142_RELEASE_PREFIX = 'rel-e2e-142-walkthrough-v1';
 const E2E_142_NAMESPACE = 'ns-e2e-142-walkthrough-v1';
 
-async function createWalkthrough22Fixture(): Promise<{
+async function createWalkthrough21Fixture(): Promise<{
   dir: string;
   walkthroughLessons: LoadedLessonBundle[];
   manifestHash: string;
@@ -177,10 +177,10 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
   let walkthroughLessons: LoadedLessonBundle[] = [];
 
   test.beforeAll(async () => {
-    const fixture = await createWalkthrough22Fixture();
+    const fixture = await createWalkthrough21Fixture();
     fixtureCleanup = fixture.cleanup;
     walkthroughLessons = fixture.walkthroughLessons;
-    expect(walkthroughLessons).toHaveLength(22);
+    expect(walkthroughLessons).toHaveLength(21);
 
     const releaseId = `${E2E_142_RELEASE_PREFIX}-${fixture.manifestHash.slice(0, 10)}`;
     await publishRelease({
@@ -206,12 +206,12 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
     }
   });
 
-  test('verifies all 22 Lessons and 31 continued Steps at 1512x850 and 1728x990 for scroll-into-view (right & wrong), direct open decision, closed heights <= 1,140px and outcome+open <= 1,400px', async ({
+  test('verifies all 21 Lessons and 29 continued Steps at 1512x850 and 1728x990 for scroll-into-view (right & wrong), direct open decision, closed heights <= 1,140px and outcome+open <= 1,400px', async ({
     page,
   }, testInfo) => {
     test.setTimeout(240_000);
     const isMobile = testInfo.project.name.includes('mobile');
-    // Desktop checks ALL 22 Lessons at both 1512x850 and 1728x990 (right choices at 1512x850, wrong choices at 1728x990, plus both right & wrong in-lesson verification).
+    // Desktop checks ALL 21 Lessons at both 1512x850 and 1728x990 (right choices at 1512x850, wrong choices at 1728x990, plus both right & wrong in-lesson verification).
     // Mobile checks a representative 3-step Lesson (2.3.2) so mobile CI stays fast while verifying responsive scroll-into-view.
     const viewportsToRun = isMobile
       ? [{ id: 'mobile-390', width: 390, height: 844, pickKind: 'low' as const }]
@@ -308,7 +308,7 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
           const widget = page.getByTestId('scenario-walkthrough-widget');
           await expect(widget).toBeVisible({ timeout: 15_000 });
 
-          // AC 2: On all 31 continued Steps, the open decision comes directly under the progress dots!
+          // AC 2: On all 29 continued Steps, the open decision comes directly under the progress dots!
           if (sawFirstWalkthroughStep) {
             continuedStepsVerified += 1;
             await expect(
@@ -390,7 +390,7 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
       }
 
       if (!isMobile) {
-        expect(continuedStepsVerified).toBe(31);
+        expect(continuedStepsVerified).toBe(29);
       }
     }
   });

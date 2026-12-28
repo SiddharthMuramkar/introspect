@@ -112,8 +112,10 @@ widget_assets:
 - assets/domain-2/asset_d2_t1_l2_quiz_1.yaml
 - assets/domain-2/asset_d2_t1_l2_quiz_2.yaml
 - assets/domain-2/asset_d2_t1_l2_quiz_3.yaml
+- assets/domain-2/asset_d2_t2_l1_visible_failure_lab.yaml
+- assets/domain-2/asset_d2_t2_l1_error_fields_lab.yaml
 - assets/domain-2/asset_d2_t2_l1_owl_search_lab.yaml
-- assets/domain-2/asset_d2_t2_l1_error_walkthrough.yaml
+- assets/domain-2/asset_d2_t2_l1_partial_invites_lab.yaml
 - assets/domain-2/asset_d2_t2_l1_quiz_1.yaml
 - assets/domain-2/asset_d2_t2_l1_quiz_2.yaml
 - assets/domain-2/asset_d2_t2_l1_quiz_3.yaml
