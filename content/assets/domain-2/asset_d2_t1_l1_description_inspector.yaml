@@ -207,9 +207,9 @@ finished_example:
     - line: 5
       note: "Without this boundary, Claude may call `book_room` for date changes and create a second reservation."
     - line: 6
-      note: "Without an example request, Claude has to guess which guest phrasing should route to this booking tool."
+      note: "Without an example request, Claude may be less sure which guest phrasing should route to this booking tool."
     - line: 7
-      note: "Without this edge case, Claude tries to book large group blocks through the single-room tool."
+      note: "Without this edge case, Claude may try to book large group blocks through the single-room tool."
     - line: 8
       note: "Without stating the return shape and units, Claude may misread 35000 cents as $35,000 when replying."
     - line: 13

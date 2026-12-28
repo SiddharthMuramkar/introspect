@@ -447,7 +447,7 @@ finished_example:
     - line: 9
       note: "Without `pattern`, Claude may send dates like \"June 12\" instead of `YYYY-MM-DD`."
     - line: 13
-      note: "Without `items` and its `enum`, Claude can send any text in the list instead of only `crib` or `cot`."
+      note: "Without `items` and its `enum`, Claude can send any value in the list instead of only `crib` or `cot`."
     - line: 14
       note: "Without this description, Claude may guess whether to send an empty list or invent add-ons when none were asked for."
     - line: 17

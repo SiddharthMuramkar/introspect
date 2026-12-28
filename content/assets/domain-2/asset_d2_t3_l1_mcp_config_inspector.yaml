@@ -249,7 +249,7 @@ finished_example:
           "command": "npx",
           "args": ["-y", "@oakwood/mcp-inventory"],
           "env": {
-            "INVENTORY_API_KEY": "${INVENTORY_API_KEY}"
+            "API_KEY": "${OAKWOOD_INVENTORY_KEY}"
           }
         },
         "orders": {
@@ -267,7 +267,7 @@ finished_example:
     - line: 5
       note: "Without `args` as a list of strings, `npx` has no package name to run and the server fails to start."
     - line: 7
-      note: "Without `${INVENTORY_API_KEY}`, the inventory server starts without its key, or a hardcoded key gets committed to git."
+      note: "Without mapping `API_KEY` to `${OAKWOOD_INVENTORY_KEY}`, the server starts without its key, and hardcoding it leaks to git."
     - line: 11
       note: "Without `\"type\": \"http\"`, Claude Code reads the entry as `stdio` and skips this remote `url` server."
     - line: 12

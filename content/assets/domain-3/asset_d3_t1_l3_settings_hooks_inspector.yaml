@@ -262,4 +262,4 @@ finished_example:
     - line: 14
       note: "Without this `deny` rule, a personal allow rule or approval click could delete S3 objects."
     - line: 18
-      note: "Without this non-secret setting, teammates' sessions inherit different local time zones; real keys stay out of git."
+      note: "Without this non-secret setting, the shop's tools lack a shared UTC timezone; real keys stay out of git."

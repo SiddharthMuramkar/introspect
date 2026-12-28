@@ -240,11 +240,11 @@ finished_example:
     - line: 7
       note: "Without explicit limits, the subagent may take unwanted actions if its tools allow them."
     - line: 8
-      note: "Without this boundary, the subagent wastes turns collecting retail bags that don't fit the task."
+      note: "Without this boundary, the subagent may waste turns collecting retail bags that don't fit the task."
     - line: 11
-      note: "Without named output fields, the subagent returns unstructured prose the coordinator may have to request again."
+      note: "Without named output fields, the subagent may return unstructured prose the coordinator has to request again."
     - line: 14
-      note: "Without room to follow leads, a rigid brief makes the subagent skip a newer seasonal price sheet it uncovers."
+      note: "Without room to follow leads, the subagent may skip a newer seasonal price sheet it uncovers."
     - line: 15
       note: "Without a stopping point, the subagent can keep searching instead of returning its results to the coordinator."
     - line: 16

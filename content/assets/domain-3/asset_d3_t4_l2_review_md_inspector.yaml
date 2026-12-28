@@ -189,8 +189,8 @@ finished_example:
     - line: 8
       note: "Without a `Nit` cap, Code Review can post long lists of minor comments that bury real bugs."
     - line: 11
-      note: "Without skipping checks CI already runs, Code Review duplicates build errors and adds noise to the pull request."
+      note: "Without skipping checks CI already runs, Code Review can duplicate build errors and add noise to the pull request."
     - line: 12
-      note: "Without excluding low-value folders, Code Review wastes time commenting on label assets and test seeds."
+      note: "Without excluding low-value folders, Code Review can waste time commenting on label assets and test seeds."
     - line: 15
       note: "Without adding a repo-specific check, Code Review cannot know business rules unique to your subscription code."

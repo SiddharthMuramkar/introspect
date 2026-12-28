@@ -171,7 +171,7 @@ finished_example:
     - line: 3
       note: "Without `**` and `{html,njk}`, nested menu pages or Nunjucks templates would miss these rules."
     - line: 4
-      note: "Without this line, top-level specials pages would not load these rules, while subfolders stay skipped."
+      note: "Without this line, top-level specials pages would miss these rules; its single `*` still skips subfolders."
     - line: 8
       note: "Without a concrete rule here, Claude Code could add a new pastry page without allergen labels."
     - line: 9
