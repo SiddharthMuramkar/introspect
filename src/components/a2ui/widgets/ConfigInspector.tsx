@@ -26,6 +26,13 @@ import type {
   ConfigValidationResult,
   RpcResponse,
 } from '@/lib/contracts';
+import {
+  FINISHED_EXAMPLE_ASK_TUTOR_PROMPT,
+  FINISHED_EXAMPLE_DEFAULT_MESSAGE,
+  FINISHED_EXAMPLE_TAB_ID,
+  splitFinishedExampleLines,
+  type ConfigInspectorFinishedExampleAnnotation,
+} from '@/lib/a2ui/finished-example';
 import { sanitizeForA2uiDataModel } from '@/lib/a2ui/client-surface-utils';
 import { canonicalDeepEqual } from '@/lib/a2ui/draft-sync';
 import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
@@ -72,10 +79,15 @@ const SEVERITY_PRIORITY: Record<'info' | 'warning' | 'error', number> = {
   error: 3,
 };
 
-const LANGUAGE_LABELS: Record<'json' | 'markdown' | 'typescript', string> = {
+const LANGUAGE_LABELS: Record<
+  'json' | 'markdown' | 'typescript' | 'yaml' | 'text',
+  string
+> = {
   json: 'JSON',
   markdown: 'Markdown',
   typescript: 'TypeScript',
+  yaml: 'YAML',
+  text: 'Text',
 };
 
 function getFileKindIcon(
@@ -119,6 +131,368 @@ interface NormalizedInspectorTab {
   language: string;
   originalContent: string;
   summary: string | null;
+}
+
+export interface NormalizedFinishedExample {
+  companyLine: string;
+  filePath: string;
+  fileKind: string;
+  language: 'json' | 'markdown' | 'typescript' | 'yaml' | 'text';
+  content: string;
+  lines: string[];
+  annotations: ConfigInspectorFinishedExampleAnnotation[];
+}
+
+export function parseFinishedExample(raw: unknown): NormalizedFinishedExample | null {
+  if (!isRecord(raw)) return null;
+  const companyLine = typeof raw.companyLine === 'string' ? raw.companyLine.trim() : '';
+  const filePath =
+    typeof raw.filePath === 'string' && raw.filePath.trim()
+      ? raw.filePath.trim()
+      : typeof raw.path === 'string' && raw.path.trim()
+        ? raw.path.trim()
+        : '';
+  const content = typeof raw.content === 'string' ? raw.content : '';
+  if (!companyLine || !filePath || !content) return null;
+  const lines = splitFinishedExampleLines(content);
+  if (lines.length === 0 || !lines.some((line) => line.trim().length > 0)) return null;
+
+  const fileKind =
+    typeof raw.fileKind === 'string' && raw.fileKind.trim() ? raw.fileKind.trim() : 'json';
+  const rawLang = typeof raw.language === 'string' ? raw.language.trim().toLowerCase() : '';
+  const language: NormalizedFinishedExample['language'] =
+    rawLang === 'json' ||
+    rawLang === 'markdown' ||
+    rawLang === 'yaml' ||
+    rawLang === 'text' ||
+    rawLang === 'typescript'
+      ? rawLang
+      : getFileKindMeta(fileKind, filePath).language;
+
+  const annotations: ConfigInspectorFinishedExampleAnnotation[] = [];
+  const seenLines = new Set<number>();
+  if (Array.isArray(raw.annotations)) {
+    for (const item of raw.annotations) {
+      if (!isRecord(item)) continue;
+      const line = typeof item.line === 'number' && Number.isInteger(item.line) ? item.line : 0;
+      const note = typeof item.note === 'string' ? item.note.trim() : '';
+      if (line < 1 || line > lines.length || !note || seenLines.has(line)) continue;
+      seenLines.add(line);
+      annotations.push({ line, note });
+    }
+  }
+  if (annotations.length === 0) return null;
+
+  return {
+    companyLine,
+    filePath,
+    fileKind,
+    language,
+    content: lines.join('\n'),
+    lines,
+    annotations,
+  };
+}
+
+export function resolveNextAnnotatedLine(
+  annotatedLines: readonly number[],
+  currentLine: number,
+  key: string
+): number | null {
+  if (annotatedLines.length === 0) return null;
+  const sorted = [...annotatedLines].sort((a, b) => a - b);
+  const idx = sorted.indexOf(currentLine);
+  if (key === 'Home') return sorted[0] ?? null;
+  if (key === 'End') return sorted[sorted.length - 1] ?? null;
+  if (key === 'ArrowDown') {
+    if (idx === -1) return sorted[0] ?? null;
+    return sorted[(idx + 1) % sorted.length] ?? null;
+  }
+  if (key === 'ArrowUp') {
+    if (idx === -1) return sorted[sorted.length - 1] ?? null;
+    return sorted[(idx - 1 + sorted.length) % sorted.length] ?? null;
+  }
+  return null;
+}
+
+function computeFrontmatterFlags(lines: readonly string[], language: string): boolean[] {
+  const flags = new Array<boolean>(lines.length).fill(false);
+  if (language !== 'markdown' || lines.length === 0) {
+    return flags;
+  }
+  if (!/^\s*---\s*$/.test(lines[0])) {
+    return flags;
+  }
+  const closingIdx = lines.findIndex((line, idx) => idx > 0 && /^\s*---\s*$/.test(line));
+  const endIdx = closingIdx === -1 ? lines.length : closingIdx;
+  for (let i = 1; i < endIdx; i += 1) {
+    flags[i] = true;
+  }
+  return flags;
+}
+
+export interface FinishedExamplePanelProps {
+  surfaceId: string;
+  finishedExample: NormalizedFinishedExample;
+  selectedLine?: number | null;
+  initialSelectedLine?: number | null;
+  onSelectLine?: (line: number) => void;
+  isTutorStreaming?: boolean;
+  onAskTutor?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+}
+
+export function FinishedExamplePanel({
+  surfaceId,
+  finishedExample,
+  selectedLine: controlledSelectedLine,
+  initialSelectedLine = null,
+  onSelectLine,
+  isTutorStreaming = false,
+  onAskTutor,
+}: FinishedExamplePanelProps) {
+  const isControlled = controlledSelectedLine !== undefined;
+  const [internalSelectedLine, setInternalSelectedLine] = useState<number | null>(
+    initialSelectedLine
+  );
+  const activeSelectedLine = isControlled ? controlledSelectedLine : internalSelectedLine;
+
+  const annotationByLine = useMemo(() => {
+    const map = new Map<number, ConfigInspectorFinishedExampleAnnotation>();
+    for (const ann of finishedExample.annotations) {
+      map.set(ann.line, ann);
+    }
+    return map;
+  }, [finishedExample.annotations]);
+
+  const sortedAnnotatedLines = useMemo(
+    () => finishedExample.annotations.map((ann) => ann.line).sort((a, b) => a - b),
+    [finishedExample.annotations]
+  );
+
+  const selectedAnnotation =
+    activeSelectedLine !== null ? (annotationByLine.get(activeSelectedLine) ?? null) : null;
+
+  const [announcement, setAnnouncement] = useState<string>(() => {
+    if (activeSelectedLine !== null) {
+      const initialAnn = finishedExample.annotations.find((a) => a.line === activeSelectedLine);
+      if (initialAnn) return `Line ${initialAnn.line}: ${initialAnn.note}`;
+    }
+    return '';
+  });
+
+  useEffect(() => {
+    if (selectedAnnotation) {
+      const nextText = `Line ${selectedAnnotation.line}: ${selectedAnnotation.note}`;
+      setAnnouncement((prev) => (prev === nextText ? prev : nextText));
+    } else {
+      setAnnouncement('');
+    }
+  }, [selectedAnnotation]);
+
+  const lineButtonRefs = useRef<Record<number, HTMLButtonElement | null>>({});
+  const fileIcon = useMemo(
+    () => getFileKindIcon(finishedExample.fileKind, finishedExample.filePath),
+    [finishedExample.fileKind, finishedExample.filePath]
+  );
+  const inFrontmatter = useMemo(
+    () => computeFrontmatterFlags(finishedExample.lines, finishedExample.language),
+    [finishedExample.lines, finishedExample.language]
+  );
+  const highlightLang =
+    finishedExample.language === 'text' ? 'plain' : finishedExample.language;
+
+  const handleActivateLine = (lineNum: number) => {
+    const ann = annotationByLine.get(lineNum);
+    if (!ann) return;
+    if (!isControlled) {
+      setInternalSelectedLine(lineNum);
+    }
+    onSelectLine?.(lineNum);
+    const nextText = `Line ${ann.line}: ${ann.note}`;
+    setAnnouncement((prev) => (prev === nextText ? `${nextText}\u200B` : nextText));
+  };
+
+  const handleLineKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, lineNum: number) => {
+    const nextLine = resolveNextAnnotatedLine(sortedAnnotatedLines, lineNum, e.key);
+    if (nextLine !== null) {
+      e.preventDefault();
+      lineButtonRefs.current[nextLine]?.focus();
+    }
+  };
+
+  return (
+    <div
+      role="tabpanel"
+      id={`${surfaceId}-panel-${FINISHED_EXAMPLE_TAB_ID}`}
+      aria-labelledby={`${surfaceId}-tab-${FINISHED_EXAMPLE_TAB_ID}`}
+      data-testid="config-finished-example-panel"
+      className="min-w-0 space-y-3"
+    >
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="config-example-live"
+        className="sr-only"
+      >
+        {announcement}
+      </div>
+
+      <p
+        data-testid="config-finished-example-company"
+        className="max-w-[68ch] text-ui break-words text-ink-muted"
+      >
+        <InlineText text={finishedExample.companyLine} />
+      </p>
+
+      <div className="panel overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-3.5 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <fileIcon.Icon
+              className={`size-3.5 shrink-0 ${fileIcon.colorClass}`}
+              aria-hidden="true"
+            />
+            <span
+              data-testid="config-active-file-path"
+              className="truncate font-mono text-note text-ink"
+            >
+              {finishedExample.filePath}
+            </span>
+            <span
+              data-testid="config-active-file-language"
+              className="inline-flex shrink-0 items-center rounded border border-line bg-surface px-1.5 py-0.5 text-note leading-none font-medium text-ink-muted"
+            >
+              {LANGUAGE_LABELS[finishedExample.language]}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div
+              role="group"
+              data-testid="config-editor-legend"
+              aria-label="Editor gutter legend"
+              className="flex flex-wrap items-center gap-2.5 text-note text-ink-faint"
+            >
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden="true" className="size-2 rounded-full bg-accent" />
+                Focus
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div
+          data-testid="config-finished-example-code"
+          data-code-block="true"
+          className="relative h-72 overflow-auto rounded-b-[inherit] bg-canvas font-mono text-note leading-6 tabular-nums"
+        >
+          <div
+            className="relative flex min-h-full min-w-full w-max flex-col py-3"
+            style={{ tabSize: 2 }}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-8 border-r border-line bg-surface sm:w-11"
+            />
+            {finishedExample.lines.map((line, idx) => {
+              const lineNum = idx + 1;
+              const ann = annotationByLine.get(lineNum);
+              const highlighted = highlightCodeLine(line, highlightLang, inFrontmatter[idx]);
+              if (ann) {
+                const isSelected = activeSelectedLine === lineNum;
+                return (
+                  <button
+                    key={lineNum}
+                    ref={(el) => {
+                      lineButtonRefs.current[lineNum] = el;
+                    }}
+                    type="button"
+                    aria-pressed={isSelected}
+                    aria-label={`Line ${lineNum}, click to see what happens without it`}
+                    data-testid={`config-finished-example-line-${lineNum}`}
+                    data-line={lineNum}
+                    data-annotated="true"
+                    data-selected={isSelected ? 'true' : undefined}
+                    onClick={() => handleActivateLine(lineNum)}
+                    onKeyDown={(e) => handleLineKeyDown(e, lineNum)}
+                    className="flex w-full cursor-pointer items-stretch border-0 bg-transparent p-0 text-left font-mono text-note leading-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                  >
+                    <span
+                      aria-hidden="true"
+                      data-line-number={lineNum}
+                      className="sticky left-0 z-10 inline-flex h-6 w-8 shrink-0 select-none items-center justify-end border-r border-line bg-surface sm:w-11"
+                    >
+                      <span
+                        className={`inline-flex h-full w-full items-center justify-end pr-1.5 font-semibold text-accent sm:pr-2 ${
+                          isSelected ? 'bg-accent/15 ring-1 ring-inset ring-accent' : ''
+                        }`}
+                      >
+                        {lineNum}
+                      </span>
+                    </span>
+                    <span
+                      className={`inline-block h-6 flex-1 px-2 whitespace-pre text-ink sm:px-3 ${
+                        isSelected ? 'bg-accent/[0.09]' : 'hover:bg-accent/[0.04]'
+                      }`}
+                    >
+                      {highlighted}
+                    </span>
+                  </button>
+                );
+              }
+
+              return (
+                <div
+                  key={lineNum}
+                  data-testid={`config-finished-example-line-${lineNum}`}
+                  data-line={lineNum}
+                  className="flex w-full items-stretch"
+                >
+                  <span
+                    aria-hidden="true"
+                    data-line-number={lineNum}
+                    className="sticky left-0 z-10 inline-flex h-6 w-8 shrink-0 select-none items-center justify-end border-r border-line bg-surface pr-1.5 text-ink-faint sm:w-11 sm:pr-2"
+                  >
+                    {lineNum}
+                  </span>
+                  <span className="inline-block h-6 flex-1 px-2 whitespace-pre text-ink sm:px-3">
+                    {highlighted}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div
+        data-testid="config-finished-example-message"
+        className="panel px-4 py-3 text-ui text-ink"
+      >
+        <p className="min-h-[3em] leading-normal break-words">
+          {selectedAnnotation ? (
+            <InlineText text={selectedAnnotation.note} />
+          ) : (
+            <span className="text-ink-muted">{FINISHED_EXAMPLE_DEFAULT_MESSAGE}</span>
+          )}
+        </p>
+      </div>
+
+      {onAskTutor && (
+        <div className="action-row">
+          <button
+            type="button"
+            aria-disabled={isTutorStreaming || undefined}
+            onClick={(e) => onAskTutor(e)}
+            data-testid="config-inspector-ask-tutor"
+            className={`btn-quiet inline-flex items-center gap-2 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+          >
+            <MessageSquare className="size-4" aria-hidden="true" />
+            Ask Tutor about this file
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 interface NormalizedDiagnostic {
@@ -354,6 +728,7 @@ export function buildConfigAskTutorPrompt(params: {
   targetFile: string;
   formatLabel: string;
   diagnosticCount: number;
+  isFinishedExample?: boolean;
   diag?: {
     severity: string;
     code: string;
@@ -362,6 +737,9 @@ export function buildConfigAskTutorPrompt(params: {
     message: string;
   };
 }): string {
+  if (params.isFinishedExample && !params.diag) {
+    return FINISHED_EXAMPLE_ASK_TUTOR_PROMPT;
+  }
   if (params.diag) {
     const body = `me fix ${params.diag.severity} ${params.diag.code} at ${params.diag.filePath}:${params.diag.line} ("${params.diag.message}"). Explain the CCA-F rule without overwriting my file edits.`;
     return params.hideHeader ? `Help ${body}` : `In "${params.title}", help ${body}`;
@@ -395,6 +773,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   } | null>(null);
   const [showDiff, setShowDiff] = useState(false);
   const [focusedLine, setFocusedLine] = useState<number | null>(null);
+  const [selectedExampleLine, setSelectedExampleLine] = useState<number | null>(null);
   const [jumpRequest, setJumpRequest] = useState<{
     fileId: string;
     line: number;
@@ -406,6 +785,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
 
   const cachedSessionIdRef = useRef<string>('');
   const prevActiveBeatIdRef = useRef<string | null | undefined>(callbacks.activeBeatId);
+  const lastLearnerTabIdRef = useRef<string | null>(null);
   const lastAnnouncedCheckKeyRef = useRef<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
@@ -472,6 +852,19 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     : {};
   const stateFiles = isRecord(cfgState?.files) ? (cfgState.files as Record<string, unknown>) : {};
 
+  const finishedExample = useMemo(
+    () => parseFinishedExample(cfgState?.finishedExample),
+    [cfgState?.finishedExample]
+  );
+
+  const exampleTabIcon = useMemo(
+    () =>
+      finishedExample
+        ? getFileKindIcon(finishedExample.fileKind, finishedExample.filePath)
+        : null,
+    [finishedExample]
+  );
+
   // Effective per-file contents (learner overlay -> server draftFiles -> server files -> authored content)
   const fileContents = useMemo<Record<string, string>>(() => {
     const out: Record<string, string> = {};
@@ -489,6 +882,14 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     return out;
   }, [tabs, overlayDraftFiles, stateDraftFiles, stateFiles]);
 
+  const hasAnyEditedFile = useMemo(
+    () =>
+      tabs.some(
+        (tab) => (fileContents[tab.id] ?? tab.originalContent) !== tab.originalContent
+      ),
+    [tabs, fileContents]
+  );
+
   // Effective active file tab ID (strictly derived so reload & patch_widget never clobber it)
   const activeTabId = useMemo(() => {
     const overlayActive =
@@ -505,15 +906,54 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
           : typeof cfgState?.activeFile === 'string'
             ? cfgState.activeFile
             : null;
-    if (overlayActive && tabs.some((t) => t.id === overlayActive)) return overlayActive;
-    if (stateActive && tabs.some((t) => t.id === stateActive)) return stateActive;
+    const isValid = (id: string | null): id is string =>
+      Boolean(
+        id &&
+          (tabs.some((t) => t.id === id) ||
+            (finishedExample && id === FINISHED_EXAMPLE_TAB_ID))
+      );
+    if (isValid(overlayActive)) return overlayActive;
+    if (isValid(stateActive)) return stateActive;
+    if (finishedExample) return FINISHED_EXAMPLE_TAB_ID;
     return tabs[0]?.id ?? '';
-  }, [overlay?.activeFileId, overlay?.activeTab, cfgState?.activeFileId, cfgState?.activeTab, cfgState?.activeFile, tabs]);
+  }, [
+    overlay?.activeFileId,
+    overlay?.activeTab,
+    cfgState?.activeFileId,
+    cfgState?.activeTab,
+    cfgState?.activeFile,
+    tabs,
+    finishedExample,
+  ]);
+
+  const isFinishedExampleActive = Boolean(
+    finishedExample && activeTabId === FINISHED_EXAMPLE_TAB_ID
+  );
+
+  const allTabIds = useMemo(
+    () =>
+      finishedExample
+        ? [FINISHED_EXAMPLE_TAB_ID, ...tabs.map((t) => t.id)]
+        : tabs.map((t) => t.id),
+    [finishedExample, tabs]
+  );
 
   const activeTab = useMemo(
     () => tabs.find((t) => t.id === activeTabId) ?? tabs[0] ?? null,
     [tabs, activeTabId]
   );
+
+  useEffect(() => {
+    if (!isFinishedExampleActive && activeTabId && tabs.some((t) => t.id === activeTabId)) {
+      lastLearnerTabIdRef.current = activeTabId;
+    } else if (
+      !lastLearnerTabIdRef.current &&
+      typeof cfgState?.lastLearnerTabId === 'string' &&
+      tabs.some((t) => t.id === cfgState.lastLearnerTabId)
+    ) {
+      lastLearnerTabIdRef.current = cfgState.lastLearnerTabId;
+    }
+  }, [isFinishedExampleActive, activeTabId, tabs, cfgState?.lastLearnerTabId]);
 
   const activeCode = activeTab ? (fileContents[activeTab.id] ?? activeTab.originalContent) : '';
   const activeLines = useMemo(() => activeCode.split('\n'), [activeCode]);
@@ -632,23 +1072,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     [activeTab]
   );
 
-  const inFrontmatter = useMemo<boolean[]>(() => {
-    const flags = new Array<boolean>(activeLines.length).fill(false);
-    if (activeFileMeta?.language !== 'markdown' || activeLines.length === 0) {
-      return flags;
-    }
-    if (!/^\s*---\s*$/.test(activeLines[0])) {
-      return flags;
-    }
-    const closingIdx = activeLines.findIndex(
-      (line, idx) => idx > 0 && /^\s*---\s*$/.test(line)
-    );
-    const endIdx = closingIdx === -1 ? activeLines.length : closingIdx;
-    for (let i = 1; i < endIdx; i += 1) {
-      flags[i] = true;
-    }
-    return flags;
-  }, [activeLines, activeFileMeta?.language]);
+  const inFrontmatter = useMemo<boolean[]>(
+    () => computeFrontmatterFlags(activeLines, activeFileMeta?.language ?? 'json'),
+    [activeLines, activeFileMeta?.language]
+  );
 
   const activeFileIcon = useMemo(
     () => (activeTab ? getFileKindIcon(activeTab.format, activeTab.filePath) : null),
@@ -688,7 +1115,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   // Restore editor scroll position across file tab switches, surface updates, and page reloads
   useLayoutEffect(() => {
     const el = textareaRef.current;
-    if (!activeTab || !el) return;
+    if (isFinishedExampleActive || !activeTab || !el) return;
     const saved = editorScrollMapRef.current.get(activeTab.id);
     const targetScroll =
       saved?.scrollTop ?? readEditorScrollStorage(surfaceId, activeTab.id) ?? 0;
@@ -706,7 +1133,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       }
     }
     updateEditorOverflow();
-  }, [surfaceId, activeTab?.id, activeCode, cfgState, updateEditorOverflow]);
+  }, [surfaceId, isFinishedExampleActive, activeTab?.id, activeCode, cfgState, updateEditorOverflow]);
 
   // Move caret synchronously to the start of the clicked diagnostic's exact line (same-tab or cross-tab)
   useLayoutEffect(() => {
@@ -745,7 +1172,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
 
   useEffect(() => {
     const el = textareaRef.current;
-    if (!el) return;
+    if (isFinishedExampleActive || !el) return;
     updateEditorOverflow();
     if (typeof ResizeObserver !== 'undefined') {
       const ro = new ResizeObserver(() => updateEditorOverflow());
@@ -754,7 +1181,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     }
     window.addEventListener('resize', updateEditorOverflow);
     return () => window.removeEventListener('resize', updateEditorOverflow);
-  }, [activeTab?.id, updateEditorOverflow]);
+  }, [isFinishedExampleActive, activeTab?.id, updateEditorOverflow]);
 
   useEffect(() => {
     if (showDiff && diffJustOpenedRef.current) {
@@ -804,7 +1231,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   }, [cfgState?.sessionId]);
 
   const handleSelectTab = (nextTabId: string) => {
-    if (activeTab && textareaRef.current) {
+    if (!isFinishedExampleActive && activeTab && textareaRef.current) {
       const snapshot = {
         scrollTop: textareaRef.current.scrollTop,
         selectionStart: textareaRef.current.selectionStart ?? 0,
@@ -814,6 +1241,12 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       writeEditorScrollStorage(surfaceId, activeTab.id, snapshot.scrollTop);
     }
     setFocusedLine(null);
+    if (nextTabId !== FINISHED_EXAMPLE_TAB_ID && tabs.some((t) => t.id === nextTabId)) {
+      lastLearnerTabIdRef.current = nextTabId;
+      if (finishedExample) {
+        context.dataContext.dataModel.set(`${statePath}/lastLearnerTabId`, nextTabId);
+      }
+    }
     context.dataContext.dataModel.set(`${statePath}/activeTab`, nextTabId);
     context.dataContext.dataModel.set(`${statePath}/activeFile`, nextTabId);
     context.dataContext.dataModel.set(`${statePath}/activeFileId`, nextTabId);
@@ -823,8 +1256,34 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     });
   };
 
+  const handleTabListKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number
+  ) => {
+    if (allTabIds.length < 2) return;
+    let targetIdx: number | null = null;
+    if (e.key === 'ArrowRight') {
+      targetIdx = (currentIndex + 1) % allTabIds.length;
+    } else if (e.key === 'ArrowLeft') {
+      targetIdx = (currentIndex - 1 + allTabIds.length) % allTabIds.length;
+    } else if (e.key === 'Home') {
+      targetIdx = 0;
+    } else if (e.key === 'End') {
+      targetIdx = allTabIds.length - 1;
+    }
+    if (targetIdx !== null) {
+      e.preventDefault();
+      const nextId = allTabIds[targetIdx];
+      if (nextId) {
+        handleSelectTab(nextId);
+        tabButtonRefs.current[nextId]?.focus();
+      }
+    }
+  };
+
   const handleEditorChange = (nextContent: string) => {
     if (!activeTab) return;
+    lastLearnerTabIdRef.current = activeTab.id;
     const updatedMap = {
       ...fileContents,
       [activeTab.id]: nextContent,
@@ -1073,24 +1532,30 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     if (callbacks.isTutorStreaming) return;
     const buttonEl = e?.currentTarget ?? null;
     const fromPointer = Boolean(e && e.detail > 0);
-    const targetFile =
-      diag?.filePath ?? activeTab?.filePath ?? (hideHeader ? 'this configuration file' : title);
-    const targetFormat = diag?.format ?? activeTab?.format ?? configFormat;
+    const askingAboutExample = Boolean(!diag && isFinishedExampleActive && finishedExample);
+    const targetFile = askingAboutExample
+      ? finishedExample!.filePath
+      : (diag?.filePath ?? activeTab?.filePath ?? (hideHeader ? 'this configuration file' : title));
+    const targetFormat = askingAboutExample
+      ? finishedExample!.fileKind
+      : (diag?.format ?? activeTab?.format ?? configFormat);
     const prompt = buildConfigAskTutorPrompt({
       title,
       hideHeader,
       targetFile,
       formatLabel: FORMAT_BADGES[targetFormat] ?? targetFormat,
       diagnosticCount: diagnostics.length,
+      isFinishedExample: askingAboutExample,
       diag,
     });
 
     const ctxPayload: Record<string, unknown> = {
       surfaceId,
       title,
-      activeFileId: activeTab?.id ?? null,
+      activeFileId: askingAboutExample ? FINISHED_EXAMPLE_TAB_ID : (activeTab?.id ?? null),
       filePath: targetFile,
       format: targetFormat,
+      ...(askingAboutExample ? { isFinishedExample: true } : {}),
       ...(diag
         ? {
             diagnosticCode: diag.code,
@@ -1189,16 +1654,64 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     isCheckAgain ? '' : (effectiveValidationSummary ?? '')
   );
 
-  // Reset transient local UI state when switching Steps
+  const stepSwitchStateRef = useRef({
+    finishedExample,
+    activeTabId,
+    hasAnyEditedFile,
+    tabs,
+    persistedLastLearnerTabId:
+      typeof cfgState?.lastLearnerTabId === 'string' ? cfgState.lastLearnerTabId : null,
+    firstBeatId: callbacks.firstBeatIdBySurfaceId?.[surfaceId],
+    beatOrder: callbacks.beatOrder,
+    selectTab: handleSelectTab,
+  });
+  stepSwitchStateRef.current = {
+    finishedExample,
+    activeTabId,
+    hasAnyEditedFile,
+    tabs,
+    persistedLastLearnerTabId:
+      typeof cfgState?.lastLearnerTabId === 'string' ? cfgState.lastLearnerTabId : null,
+    firstBeatId: callbacks.firstBeatIdBySurfaceId?.[surfaceId],
+    beatOrder: callbacks.beatOrder,
+    selectTab: handleSelectTab,
+  };
+
+  // Reset transient local UI state when switching Steps (and switch off Finished example on later Steps / after edits)
   useEffect(() => {
     if (prevActiveBeatIdRef.current === callbacks.activeBeatId) return;
     prevActiveBeatIdRef.current = callbacks.activeBeatId;
     setShowDiff(false);
     setFocusedLine(null);
+    setSelectedExampleLine(null);
     setJumpRequest(null);
     setRpcError(null);
     setValidationAnnouncement('');
     lastAnnouncedCheckKeyRef.current = null;
+
+    const latest = stepSwitchStateRef.current;
+    if (latest.finishedExample && latest.activeTabId === FINISHED_EXAMPLE_TAB_ID) {
+      const nextIdx =
+        callbacks.activeBeatId && latest.beatOrder
+          ? latest.beatOrder.indexOf(callbacks.activeBeatId)
+          : -1;
+      const firstIdx =
+        latest.firstBeatId && latest.beatOrder
+          ? latest.beatOrder.indexOf(latest.firstBeatId)
+          : -1;
+      const isLaterStep = nextIdx >= 0 && firstIdx >= 0 && nextIdx > firstIdx;
+      if (isLaterStep || latest.hasAnyEditedFile) {
+        const candidateLast =
+          lastLearnerTabIdRef.current ?? latest.persistedLastLearnerTabId;
+        const targetId =
+          candidateLast && latest.tabs.some((t) => t.id === candidateLast)
+            ? candidateLast
+            : latest.tabs[0]?.id ?? '';
+        if (targetId) {
+          latest.selectTab(targetId);
+        }
+      }
+    }
   }, [callbacks.activeBeatId]);
 
   useEffect(() => {
@@ -1304,8 +1817,33 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
             data-testid="config-inspector-file-tabs"
             className="flex flex-wrap gap-x-4 gap-y-1 border-b border-line pb-0.5"
           >
+            {finishedExample && exampleTabIcon && (
+              <button
+                key={FINISHED_EXAMPLE_TAB_ID}
+                ref={(el) => {
+                  tabButtonRefs.current[FINISHED_EXAMPLE_TAB_ID] = el;
+                }}
+                id={`${surfaceId}-tab-${FINISHED_EXAMPLE_TAB_ID}`}
+                type="button"
+                role="tab"
+                aria-selected={isFinishedExampleActive}
+                aria-controls={`${surfaceId}-panel-${FINISHED_EXAMPLE_TAB_ID}`}
+                tabIndex={isFinishedExampleActive ? 0 : -1}
+                data-testid={`config-file-tab-${FINISHED_EXAMPLE_TAB_ID}`}
+                data-format={finishedExample.fileKind}
+                onClick={() => handleSelectTab(FINISHED_EXAMPLE_TAB_ID)}
+                onKeyDown={(e) => handleTabListKeyDown(e, 0)}
+                className="tab inline-flex max-w-full min-w-0 items-center gap-2 -outline-offset-2"
+              >
+                <exampleTabIcon.Icon
+                  className={`size-3.5 shrink-0 ${exampleTabIcon.colorClass}`}
+                  aria-hidden="true"
+                />
+                <span className="truncate text-ui leading-[1.4]">Finished example</span>
+              </button>
+            )}
             {tabs.map((tab, tabIdx) => {
-              const isSelected = activeTab?.id === tab.id;
+              const isSelected = !isFinishedExampleActive && activeTab?.id === tab.id;
               const tabDiags = diagnostics.filter((d) => d.fileId === tab.id);
               const tabErrors = tabDiags.filter((d) => d.severity === 'error').length;
               const tabWarnings = tabDiags.filter((d) => d.severity === 'warning').length;
@@ -1319,28 +1857,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                 showDiff && activeStructuredDiff?.fileId === tab.id;
               const tabDomId = `${surfaceId}-tab-${tab.id}`;
               const panelDomId = `${surfaceId}-panel-${tab.id}`;
-
-              const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-                if (tabs.length < 2) return;
-                let targetIdx: number | null = null;
-                if (e.key === 'ArrowRight') {
-                  targetIdx = (tabIdx + 1) % tabs.length;
-                } else if (e.key === 'ArrowLeft') {
-                  targetIdx = (tabIdx - 1 + tabs.length) % tabs.length;
-                } else if (e.key === 'Home') {
-                  targetIdx = 0;
-                } else if (e.key === 'End') {
-                  targetIdx = tabs.length - 1;
-                }
-                if (targetIdx !== null) {
-                  e.preventDefault();
-                  const nextTab = tabs[targetIdx];
-                  if (nextTab) {
-                    handleSelectTab(nextTab.id);
-                    tabButtonRefs.current[nextTab.id]?.focus();
-                  }
-                }
-              };
+              const listIndex = finishedExample ? tabIdx + 1 : tabIdx;
 
               return (
                 <button
@@ -1357,7 +1874,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                   data-testid={`config-file-tab-${tab.id}`}
                   data-format={tab.format}
                   onClick={() => handleSelectTab(tab.id)}
-                  onKeyDown={handleTabKeyDown}
+                  onKeyDown={(e) => handleTabListKeyDown(e, listIndex)}
                   className="tab inline-flex max-w-full min-w-0 items-center gap-2 -outline-offset-2"
                 >
                   <TabIcon className={`size-3.5 shrink-0 ${tabIconColor}`} aria-hidden="true" />
@@ -1412,14 +1929,25 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
             })}
           </div>
 
-          {activeTab?.summary && (
-            <p className="max-w-[68ch] text-ui break-words text-ink-muted">
-              <InlineText text={activeTab.summary} />
-            </p>
-          )}
+          {isFinishedExampleActive && finishedExample ? (
+            <FinishedExamplePanel
+              surfaceId={surfaceId}
+              finishedExample={finishedExample}
+              selectedLine={selectedExampleLine}
+              onSelectLine={setSelectedExampleLine}
+              isTutorStreaming={callbacks.isTutorStreaming}
+              onAskTutor={(e) => handleAskTutor(undefined, e)}
+            />
+          ) : (
+            <>
+              {activeTab?.summary && (
+                <p className="max-w-[68ch] text-ui break-words text-ink-muted">
+                  <InlineText text={activeTab.summary} />
+                </p>
+              )}
 
-          {/* Editor Toolbar */}
-          {activeTab && activeFileMeta && activeFileIcon && (
+              {/* Editor Toolbar */}
+              {activeTab && activeFileMeta && activeFileIcon && (
             <div
               role="tabpanel"
               id={`${surfaceId}-panel-${activeTab.id}`}
@@ -1663,6 +2191,8 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
               Ask Tutor about this file
             </button>
           </div>
+            </>
+          )}
         </div>
       ) : (
         <p className="text-ui text-ink-muted">
@@ -1670,14 +2200,14 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         </p>
       )}
 
-      {rpcError && (
+      {!isFinishedExampleActive && rpcError && (
         <WidgetError signedOut={rpcError.kind === 'signed_out'} testId="config-rpc-error">
           {rpcError.message}
         </WidgetError>
       )}
 
       {/* Validation Status Summary & Line-Indexed Diagnostics */}
-      {hasValidationResult && (
+      {!isFinishedExampleActive && hasValidationResult && (
         <section
           aria-label="Configuration validation results"
           data-testid="config-inspector-diagnostics"
@@ -1850,7 +2380,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       )}
 
       {/* Toggleable Reference Diff Panel */}
-      {showDiff && hasAnyDiff && (
+      {!isFinishedExampleActive && showDiff && hasAnyDiff && (
         <section
           ref={diffSectionRef}
           aria-label="Reference diff"

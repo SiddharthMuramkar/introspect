@@ -190,6 +190,7 @@ const STRUCTURAL_ID_KEYS = new Set([
   'fileId',
   'activeTab',
   'activeFileId',
+  'lastLearnerTabId',
 ]);
 
 const REDACTION_MARK = '[redacted]';

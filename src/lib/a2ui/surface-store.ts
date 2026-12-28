@@ -25,6 +25,7 @@ import {
 } from './redaction';
 import {
   clearConfigInspectorValidationState,
+  hasEditedConfigInspectorFiles,
   extractSurfaceState,
   validateA2uiMessages,
 } from './server-compiler';
@@ -1798,17 +1799,25 @@ export async function linkSubmissionToLogicalTurn(params: {
 /**
  * Clears validation results, line marks, and Reference diff on every `config_inspector`
  * surface belonging to `sessionId` inside an active transaction (e.g. when changing Steps),
- * preserving all learner drafts (`draftFiles`), `notes`, and active tabs.
+ * preserving all learner drafts (`draftFiles`) and `notes`. When arriving at a later Step
+ * of an exercise or after the Learner has already edited a file, also switches off the
+ * Finished example tab onto the Learner's last open file (or their first file).
  */
 export async function clearConfigInspectorValidationInTx(
   client: PoolClient,
-  params: { sessionId: string; now: Date }
+  params: {
+    sessionId: string;
+    now: Date;
+    nextBeatIndex?: number;
+    firstBeatIndexByAssetId?: Record<string, number>;
+  }
 ): Promise<number> {
   const res = await client.query<{
     surface_id: string;
+    asset_id: string | null;
     public_snapshot_json: string;
   }>(
-    `SELECT surface_id, public_snapshot_json
+    `SELECT surface_id, asset_id, public_snapshot_json
        FROM surfaces
       WHERE session_id = $1
         AND widget_kind = 'config_inspector'
@@ -1819,7 +1828,35 @@ export async function clearConfigInspectorValidationInTx(
   let updatedCount = 0;
   for (const row of res.rows) {
     const snapshot = safeParseObject(row.public_snapshot_json);
-    const cleared = clearConfigInspectorValidationState(snapshot);
+    const cs =
+      snapshot.createSurface &&
+      typeof snapshot.createSurface === 'object' &&
+      !Array.isArray(snapshot.createSurface)
+        ? (snapshot.createSurface as Record<string, unknown>)
+        : null;
+    const dm =
+      cs?.dataModel && typeof cs.dataModel === 'object' && !Array.isArray(cs.dataModel)
+        ? (cs.dataModel as Record<string, unknown>)
+        : null;
+    const cfgState =
+      dm?.configInspector &&
+      typeof dm.configInspector === 'object' &&
+      !Array.isArray(dm.configInspector)
+        ? (dm.configInspector as Record<string, unknown>)
+        : {};
+    const firstBeatIndex =
+      row.asset_id && params.firstBeatIndexByAssetId
+        ? params.firstBeatIndexByAssetId[row.asset_id]
+        : undefined;
+    const isLaterStep =
+      typeof params.nextBeatIndex === 'number' &&
+      typeof firstBeatIndex === 'number' &&
+      params.nextBeatIndex > firstBeatIndex;
+    const hasEdited = hasEditedConfigInspectorFiles(cfgState);
+
+    const cleared = clearConfigInspectorValidationState(snapshot, {
+      switchAwayFromFinishedExample: isLaterStep || hasEdited,
+    });
     if (!cleared.changed) continue;
     assertZeroSecretsSerialized(cleared.nextCreateSurfaceMessage, 'clearConfigInspectorValidationInTx');
     await client.query(
