@@ -6,6 +6,7 @@
  * Tutor for its one retry. They never say which choice is right.
  */
 
+import { WIDGET_MAX_DEFAULT_HEIGHT_PX } from '@/lib/widget-heights/check';
 import type { SyllabusOutOfScopeRuleLike } from '@/lib/content/qa/section17-scanner';
 import {
   checkLikeAuthoredWidget,
@@ -14,6 +15,7 @@ import {
   type NewConfigExercise,
 } from './view-authored-checks';
 import { checkDiagram, type NewDiagram } from './view-diagram-checks';
+import { estimateOpeningHeight } from './view-height';
 
 export interface ViewProblem {
   code: string;
@@ -42,7 +44,14 @@ export interface NewWalkthroughStage {
   choices: NewWalkthroughChoice[];
 }
 
-export interface NewWalkthrough {
+/** The texts of the box "From your tutor". */
+export interface TutorNoteTexts {
+  tutorAnnotation?: string;
+  explanationNote?: string;
+  hint?: string;
+}
+
+export interface NewWalkthrough extends TutorNoteTexts {
   title: string;
   subtitle?: string;
   stages: NewWalkthroughStage[];
@@ -133,12 +142,34 @@ function checkOwnRules(view: NewView): ViewProblem[] {
   }
 }
 
+/** The estimate can come out this much lower than the page. */
+const HEIGHT_MARGIN_PX = 30;
+
+const HOW_TO_SHORTEN: Readonly<Record<NewView['kind'], string>> = {
+  scenario_walkthrough: 'Shorten the first prompt, the labels of its choices or the note.',
+  architecture_diagram: 'Draw fewer boxes or arrows, or shorten the note.',
+  config_inspector: 'Show fewer files, or shorten the summary or the note.',
+  concept_check: 'Shorten the question, the code or the options.',
+};
+
+function checkHeight(view: NewView): ViewProblem[] {
+  const heightPx = Math.round(estimateOpeningHeight(view).totalPx);
+  if (heightPx + HEIGHT_MARGIN_PX <= WIDGET_MAX_DEFAULT_HEIGHT_PX) return [];
+  return [
+    {
+      code: 'too_tall',
+      message: `The view opens about ${heightPx} px tall, and at most ${WIDGET_MAX_DEFAULT_HEIGHT_PX - HEIGHT_MARGIN_PX} px fit. ${HOW_TO_SHORTEN[view.kind]}`,
+    },
+  ];
+}
+
 /** Everything that is wrong with a new view. An empty list means it may be shown. */
 export function checkNewView(view: NewView, context: NewViewContext = {}): ViewProblem[] {
   return [
     ...checkOwnRules(view),
     ...checkLikeAuthoredWidget(view),
     ...checkScope(view, context.syllabusRules),
+    ...checkHeight(view),
   ];
 }
 

@@ -6,7 +6,7 @@ import {
   type SyllabusOutOfScopeRuleLike,
 } from '@/lib/content/qa/section17-scanner';
 import { WidgetAssetSchema } from '@/lib/content/schemas';
-import type { NewView, ViewProblem } from './view-checks';
+import type { NewView, TutorNoteTexts, ViewProblem } from './view-checks';
 import { drawnParts } from './view-diagram-checks';
 
 export interface NewConfigTab {
@@ -21,7 +21,7 @@ export interface NewConfigTab {
   summary?: string;
 }
 
-export interface NewConfigExercise {
+export interface NewConfigExercise extends TutorNoteTexts {
   title: string;
   subtitle?: string;
   configFormat?: string;

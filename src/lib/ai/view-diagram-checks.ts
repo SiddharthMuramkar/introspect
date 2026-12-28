@@ -1,6 +1,6 @@
 import { VALID_HOOK_LIFECYCLE_EVENTS } from '@/lib/a2ui/config-inspector';
 import type { ArchitectureLayout } from '@/lib/contracts';
-import type { ViewProblem } from './view-checks';
+import type { TutorNoteTexts, ViewProblem } from './view-checks';
 import { ARROW_TAG_MEANINGS, BOX_TAG_MEANINGS, type BoxTag } from './view-tags';
 
 export interface NewDiagramBox {
@@ -18,7 +18,7 @@ export interface NewDiagramArrow {
   kind: string;
 }
 
-export interface NewDiagram {
+export interface NewDiagram extends TutorNoteTexts {
   title: string;
   subtitle?: string;
   layout?: ArchitectureLayout;

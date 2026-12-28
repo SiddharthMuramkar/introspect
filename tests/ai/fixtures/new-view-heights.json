@@ -1,0 +1,834 @@
+[
+ {
+  "name": "flow2",
+  "measuredPx": 608,
+  "view": {
+   "kind": "architecture_diagram",
+   "input": {
+    "title": "Returns amount claude agent message befo",
+    "subtitle": "Approves back claude person before tool result agent is approves when",
+    "layout": "dag_lr",
+    "nodes": [
+     {
+      "id": "n0",
+      "label": "Customer amount order refund before in agains",
+      "role": "tool",
+      "detail": "Message person claude order asks record back that the sends checks program asks"
+     },
+     {
+      "id": "n1",
+      "label": "Stops checks",
+      "role": "policy",
+      "detail": "Result that checks that record returns customer sends back harbor checks result"
+     },
+     {
+      "id": "n2",
+      "label": "Refund and checks a is tha",
+      "role": "policy",
+      "detail": "When again before the result claude back lead against returns back approves stop"
+     },
+     {
+      "id": "n3",
+      "label": "Sends sends sends limit pe",
+      "role": "agent",
+      "detail": "When amount result order approves sends checks program message lead harbor retur"
+     },
+     {
+      "id": "n4",
+      "label": "Checks amount a stops",
+      "role": "hook",
+      "detail": "In before program lead limit in customer back back warehouse order tool the back"
+     }
+    ],
+    "edges": [
+     {
+      "from": "n0",
+      "to": "n1",
+      "label": "A agent late harbor parcel li",
+      "kind": "data"
+     },
+     {
+      "from": "n1",
+      "to": "n2",
+      "label": "Is warehouse limit and the app",
+      "kind": "data"
+     },
+     {
+      "from": "n2",
+      "to": "n3",
+      "label": "Warehouse harb",
+      "kind": "data"
+     },
+     {
+      "from": "n3",
+      "to": "n4",
+      "label": "Lead claude lead against claude appro",
+      "kind": "data"
+     },
+     {
+      "from": "n2",
+      "to": "n0",
+      "label": "Lead reads program parcel and",
+      "kind": "data"
+     },
+     {
+      "from": "n3",
+      "to": "n1",
+      "label": "Order warehouse person person",
+      "kind": "data"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "flow9",
+  "measuredPx": 1135,
+  "view": {
+   "kind": "architecture_diagram",
+   "input": {
+    "title": "Program warehouse person again a and age",
+    "subtitle": "Back warehouse message is stops amount tool in parcel in checks when p",
+    "layout": "dag_lr",
+    "nodes": [
+     {
+      "id": "n0",
+      "label": "Record runs again in refu",
+      "role": "agent",
+      "detail": "In again the late stops message stops checks limit late record parcel harbor aga"
+     },
+     {
+      "id": "n1",
+      "label": "Approves ag",
+      "role": "policy",
+      "detail": "Back message program order stops asks before order record amount customer runs t"
+     },
+     {
+      "id": "n2",
+      "label": "When that pers",
+      "role": "user",
+      "detail": "Order against and that order again sends stops record message against late again"
+     },
+     {
+      "id": "n3",
+      "label": "Refund lead limit s",
+      "role": "tool",
+      "detail": "Program lead limit limit limit warehouse before asks customer customer a again s"
+     },
+     {
+      "id": "n4",
+      "label": "Tool order harbor agent stops ref",
+      "role": "tool",
+      "detail": "Claude in is warehouse record is reads again parcel warehouse person claude parc"
+     },
+     {
+      "id": "n5",
+      "label": "A late record reads the in against stops",
+      "role": "agent",
+      "detail": "Checks parcel reads and program order customer before agent warehouse sends refu"
+     },
+     {
+      "id": "n6",
+      "label": "Refund lea",
+      "role": "policy",
+      "detail": "Lead asks refund against that limit stops the reads record refund approves limit"
+     },
+     {
+      "id": "n7",
+      "label": "Late tool limit claude prog",
+      "role": "hook",
+      "detail": "Amount sends asks a message limit program before approves agent again approves l"
+     },
+     {
+      "id": "n8",
+      "label": "Amount asks approves se",
+      "role": "human",
+      "detail": "Again customer harbor and person in sends person when result result when order r"
+     },
+     {
+      "id": "n9",
+      "label": "Customer and program asks har",
+      "role": "human",
+      "detail": "Warehouse the late tool record parcel person parcel back lead approves returns a"
+     }
+    ],
+    "edges": [
+     {
+      "from": "n0",
+      "to": "n1",
+      "label": "Person checks late m",
+      "kind": "data"
+     },
+     {
+      "from": "n1",
+      "to": "n2",
+      "label": "Late against stops customer a agent is",
+      "kind": "data"
+     },
+     {
+      "from": "n2",
+      "to": "n3",
+      "label": "And lead stops against result lead before agent again",
+      "kind": "data"
+     },
+     {
+      "from": "n3",
+      "to": "n4",
+      "label": "Person limit back warehouse again a agent lead limit harbor",
+      "kind": "data"
+     },
+     {
+      "from": "n4",
+      "to": "n5",
+      "label": "Approves late approves late warehouse s",
+      "kind": "data"
+     },
+     {
+      "from": "n5",
+      "to": "n6",
+      "label": "The back harbor message when r",
+      "kind": "data"
+     },
+     {
+      "from": "n6",
+      "to": "n7",
+      "label": "Again harbor customer amount is parce",
+      "kind": "data"
+     },
+     {
+      "from": "n7",
+      "to": "n8",
+      "label": "Reads the order claude",
+      "kind": "data"
+     },
+     {
+      "from": "n8",
+      "to": "n9",
+      "label": "Asks when asks reads stops st",
+      "kind": "data"
+     },
+     {
+      "from": "n7",
+      "to": "n3",
+      "label": "Sends late refund late message",
+      "kind": "data"
+     },
+     {
+      "from": "n1",
+      "to": "n0",
+      "label": "Stops customer against agent i",
+      "kind": "data"
+     }
+    ],
+    "tutorAnnotation": "Limit approves is program agent tool stops approves program returns program and agent runs claude again against late again refund agent the the when person the when ware"
+   }
+  }
+ },
+ {
+  "name": "flow7",
+  "measuredPx": 1175,
+  "view": {
+   "kind": "architecture_diagram",
+   "input": {
+    "title": "Agent refund parcel order reads again cl",
+    "subtitle": "Back again stops refund limit agent again warehouse message checks the",
+    "layout": "dag_lr",
+    "nodes": [
+     {
+      "id": "n0",
+      "label": "When a a record parcel st",
+      "role": "hook",
+      "detail": "Tool record parcel and that against tool against and harbor a a when when reads"
+     },
+     {
+      "id": "n1",
+      "label": "And against against lead",
+      "role": "agent",
+      "detail": "Harbor sends refund the warehouse reads customer program approves sends order a"
+     },
+     {
+      "id": "n2",
+      "label": "Warehouse the record rea",
+      "role": "policy",
+      "detail": "Again agent customer customer runs limit sends reads parcel that against agent r"
+     },
+     {
+      "id": "n3",
+      "label": "Tool that reads result sends orde",
+      "role": "human",
+      "detail": "Agent stops runs parcel the harbor back against refund that asks returns tool an"
+     },
+     {
+      "id": "n4",
+      "label": "Late against again sends asks returns res",
+      "role": "human",
+      "detail": "Order in stops is agent sends returns runs warehouse program limit late claude t"
+     },
+     {
+      "id": "n5",
+      "label": "Harbor warehouse claude t",
+      "role": "user",
+      "detail": "Agent agent late that against customer when warehouse stops customer warehouse s"
+     },
+     {
+      "id": "n6",
+      "label": "Tool before checks an",
+      "role": "tool",
+      "detail": "Person customer a late agent sends approves person before result late customer l"
+     },
+     {
+      "id": "n7",
+      "label": "That reads runs result the lead",
+      "role": "hook",
+      "detail": "Record when parcel result back reads amount in a when harbor claude amount again"
+     },
+     {
+      "id": "n8",
+      "label": "Before stops late the the re",
+      "role": "user",
+      "detail": "Approves that against a customer runs message late a returns warehouse asks tool"
+     },
+     {
+      "id": "n9",
+      "label": "Person when a",
+      "role": "tool",
+      "detail": "Returns stops amount message limit person limit that agent customer before resul"
+     },
+     {
+      "id": "n10",
+      "label": "Person claude result sends a back recor",
+      "role": "tool",
+      "detail": "Tool asks the tool parcel sends again back approves sends in reads agent checks"
+     }
+    ],
+    "edges": [
+     {
+      "from": "n0",
+      "to": "n1",
+      "label": "Order order refund is against program result back",
+      "kind": "data"
+     },
+     {
+      "from": "n1",
+      "to": "n2",
+      "label": "Agent before is against",
+      "kind": "data"
+     },
+     {
+      "from": "n2",
+      "to": "n3",
+      "label": "Stops person returns approves reads is r",
+      "kind": "data"
+     },
+     {
+      "from": "n3",
+      "to": "n4",
+      "label": "Approves late back warehouse",
+      "kind": "data"
+     },
+     {
+      "from": "n4",
+      "to": "n5",
+      "label": "Late returns back limit is and parcel when",
+      "kind": "data"
+     },
+     {
+      "from": "n5",
+      "to": "n6",
+      "label": "Refund warehouse person warehouse asks again claude warehous",
+      "kind": "data"
+     },
+     {
+      "from": "n6",
+      "to": "n7",
+      "label": "Refund and",
+      "kind": "data"
+     },
+     {
+      "from": "n7",
+      "to": "n8",
+      "label": "Claude program asks harbor a amount returns refund sends ru",
+      "kind": "data"
+     },
+     {
+      "from": "n8",
+      "to": "n9",
+      "label": "Agent agains",
+      "kind": "data"
+     },
+     {
+      "from": "n9",
+      "to": "n10",
+      "label": "When person that w",
+      "kind": "data"
+     }
+    ],
+    "tutorAnnotation": "Harbor a result agent person against amount result returns a the reads the the limit amount returns limit before result order lead again record message runs claude in a amount approves person back sends that claude refund the claude the amount harbor when when tool back claude parcel in again message result tool a limit in tool agent result harbor message lead again is approves lead claude is the a when reads record harbor h"
+   }
+  }
+ },
+ {
+  "name": "flow20",
+  "measuredPx": 732,
+  "view": {
+   "kind": "architecture_diagram",
+   "input": {
+    "title": "Asks is claude late runs parcel before a",
+    "subtitle": "Claude person sends is result sends returns is in record checks agains",
+    "layout": "dag_tb",
+    "nodes": [
+     {
+      "id": "n0",
+      "label": "Agent result that is claud",
+      "role": "user",
+      "detail": "That tool that amount checks claude that before is is program back a and person"
+     },
+     {
+      "id": "n1",
+      "label": "A reads har",
+      "role": "hook",
+      "detail": "Order customer when checks result against checks a and message sends customer am"
+     },
+     {
+      "id": "n2",
+      "label": "Again reads before the and returns aga",
+      "role": "policy",
+      "detail": "Sends record that program reads stops asks is claude order customer order custom"
+     },
+     {
+      "id": "n3",
+      "label": "Approves returns sends and runs returns",
+      "role": "hook",
+      "detail": "That before tool claude customer sends is when warehouse parcel stops when claud"
+     },
+     {
+      "id": "n4",
+      "label": "Amount approves claude parce",
+      "role": "human",
+      "detail": "Record a runs record sends order and parcel limit program stops in result stops"
+     },
+     {
+      "id": "n5",
+      "label": "Checks against checks harbo",
+      "role": "tool",
+      "detail": "Result checks that program customer message parcel result agent in asks message"
+     },
+     {
+      "id": "n6",
+      "label": "Claude against sends amount",
+      "role": "policy",
+      "detail": "Lead before refund person before checks sends refund when checks is reads stops"
+     },
+     {
+      "id": "n7",
+      "label": "A warehouse a",
+      "role": "policy",
+      "detail": "Claude refund approves before stops against checks parcel tool asks agent tool r"
+     }
+    ],
+    "edges": [
+     {
+      "from": "n0",
+      "to": "n1",
+      "label": "Reads is in limit record sends person limit amount that ha",
+      "kind": "data"
+     },
+     {
+      "from": "n0",
+      "to": "n2",
+      "label": "Approves sends wareho",
+      "kind": "data"
+     },
+     {
+      "from": "n2",
+      "to": "n3",
+      "label": "And back against program is record order that program res",
+      "kind": "data"
+     },
+     {
+      "from": "n3",
+      "to": "n4",
+      "label": "Runs is and agent claude the c",
+      "kind": "data"
+     },
+     {
+      "from": "n4",
+      "to": "n5",
+      "label": "That refund refund parcel customer parcel lead in when in la",
+      "kind": "data"
+     },
+     {
+      "from": "n4",
+      "to": "n6",
+      "label": "Limit customer the agent aga",
+      "kind": "data"
+     },
+     {
+      "from": "n6",
+      "to": "n7",
+      "label": "Tool a when that program parcel harbor reads when before",
+      "kind": "data"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "seq3",
+  "measuredPx": 993,
+  "view": {
+   "kind": "architecture_diagram",
+   "input": {
+    "title": "Back warehouse asks amount result is ord",
+    "subtitle": "Tool person late before against a harbor late back amount again and wa",
+    "layout": "sequence",
+    "participants": [
+     {
+      "id": "p0",
+      "label": "Back harbor lead is stops as",
+      "role": "hook"
+     },
+     {
+      "id": "p1",
+      "label": "That against",
+      "role": "human"
+     }
+    ],
+    "messages": [
+     {
+      "id": "m0",
+      "from": "p0",
+      "to": "p1",
+      "label": "Limit tool before approves result asks reads amount program in agent before in checks tool sends a per",
+      "kind": "deny"
+     },
+     {
+      "id": "m1",
+      "from": "p0",
+      "to": "p1",
+      "label": "Refund returns reads against a stops and and stops person warehouse runs result warehouse record is harbor c",
+      "kind": "allow"
+     },
+     {
+      "id": "m2",
+      "from": "p1",
+      "to": "p0",
+      "label": "Against sends a",
+      "kind": "deny"
+     },
+     {
+      "id": "m3",
+      "from": "p1",
+      "to": "p0",
+      "label": "Reads amount warehous",
+      "kind": "deny"
+     },
+     {
+      "id": "m4",
+      "from": "p0",
+      "to": "p1",
+      "label": "Checks that parcel late stops sto",
+      "kind": "allow"
+     },
+     {
+      "id": "m5",
+      "from": "p0",
+      "to": "p1",
+      "label": "Again refund before back before warehouse claude claude lead agent runs person program when limit the is ch",
+      "kind": "deny"
+     },
+     {
+      "id": "m6",
+      "from": "p1",
+      "to": "p0",
+      "label": "Is against runs sends that runs a late order in sends limit stops against reads parcel agent sends agent a again to",
+      "kind": "allow"
+     },
+     {
+      "id": "m7",
+      "from": "p0",
+      "to": "p1",
+      "label": "A lead parcel amount in that sends is that agent before runs returns reads stops a tool runs approves the cl",
+      "kind": "allow"
+     }
+    ],
+    "tutorAnnotation": "The agent harbor warehouse message message against again amount order is when and a checks warehouse amount customer the customer reads returns claude a the again approves returns that sends warehouse runs agent runs approves late message program record reads that program runs claude runs late again"
+   }
+  }
+ },
+ {
+  "name": "seq14",
+  "measuredPx": 694,
+  "view": {
+   "kind": "architecture_diagram",
+   "input": {
+    "title": "That is returns message message when the",
+    "subtitle": "Customer warehouse claude against a limit limit checks approves asks t",
+    "layout": "sequence",
+    "participants": [
+     {
+      "id": "p0",
+      "label": "Record amount person limit",
+      "role": "human"
+     },
+     {
+      "id": "p1",
+      "label": "Again approves again reads when",
+      "role": "hook"
+     },
+     {
+      "id": "p2",
+      "label": "And the and sends check",
+      "role": "hook"
+     },
+     {
+      "id": "p3",
+      "label": "Returns the back ord",
+      "role": "human"
+     },
+     {
+      "id": "p4",
+      "label": "Checks claude order refund r",
+      "role": "hook"
+     }
+    ],
+    "messages": [
+     {
+      "id": "m0",
+      "from": "p0",
+      "to": "p4",
+      "label": "Runs checks agent claude record approves claude runs before",
+      "kind": "allow"
+     },
+     {
+      "id": "m1",
+      "from": "p4",
+      "to": "p2",
+      "label": "That lead late tool back in before",
+      "kind": "allow"
+     },
+     {
+      "id": "m2",
+      "from": "p4",
+      "to": "p1",
+      "label": "Amount customer that refund parcel person lead",
+      "kind": "allow"
+     },
+     {
+      "id": "m3",
+      "from": "p0",
+      "to": "p2",
+      "label": "Sends order agent warehouse reads returns back against",
+      "kind": "allow"
+     },
+     {
+      "id": "m4",
+      "from": "p0",
+      "to": "p4",
+      "label": "Person runs is refund order returns agent back the and checks before before asks message claude person t",
+      "kind": "data"
+     },
+     {
+      "id": "m5",
+      "from": "p2",
+      "to": "p3",
+      "label": "A is checks is runs that order before approves reads against before runs returns again amount customer back the late",
+      "kind": "allow"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "walk3",
+  "measuredPx": 1104,
+  "view": {
+   "kind": "scenario_walkthrough",
+   "input": {
+    "title": "Tool that record harbor parcel claude against mess",
+    "subtitle": "Parcel returns late record result result in result order amount record asks reco",
+    "stages": [
+     {
+      "stageId": "s1",
+      "title": "Customer when claude that and amount rea",
+      "promptMarkdown": "Harbor person the lead before message message order the customer that result warehouse claude a the that claude and person agent approves in is parcel tool warehouse agent asks limit and the message late again runs approves claude order reads is harbor reads message message result is and asks again sends claude again tool customer reads amount stops warehouse in approves checks person checks returns tool customer customer parcel again record customer tool harbor that record program warehouse refund parcel parcel lead the before that result when in and reads checks result claude warehouse record before claude limit sends before tool parcel claude approves harbor record program order the asks in order back a limit against runs again sends returns approves order parcel runs refund sends again when claude late customer warehouse again limit asks again checks tool result tool claude parcel when claude when reads program limit order claude war",
+      "choices": [
+       {
+        "choiceId": "c0",
+        "label": "Claude order agent is program harbor tool amount amount refund agent parcel person asks re",
+        "consequenceMarkdown": "And order limit back result runs when agent lead p",
+        "riskLevel": "low"
+       },
+       {
+        "choiceId": "c1",
+        "label": "Amount lead stops late and limit result warehouse stops runs in agent stops program tool and result refund before order sends",
+        "consequenceMarkdown": "Message asks parcel late stops amount warehouse th",
+        "riskLevel": "low"
+       },
+       {
+        "choiceId": "c2",
+        "label": "Sends customer runs and stops approves person back",
+        "consequenceMarkdown": "Against amount when is sends the reads lead harbor",
+        "riskLevel": "low"
+       },
+       {
+        "choiceId": "c3",
+        "label": "Approves returns back a lead parcel parcel against sends and stops parcel parcel the against asks claude and",
+        "consequenceMarkdown": "Agent approves customer claude approves message ba",
+        "riskLevel": "low"
+       }
+      ]
+     }
+    ],
+    "tutorAnnotation": "And parcel limit when customer and message program that when stops message back agent claude result before again when when a a customer tool order runs checks program stops is agent checks runs runs in harbor a lead record is parcel reads message a message a parcel refund in limit runs and lead person amount customer warehouse amount against runs again back before late in customer message order approves a back lead and program reads lead h",
+    "hint": "In before refund when in the refund is when result amount the a sends amount when person reads lead approves that amount that returns sends back harbor reads order message warehouse before when in a r"
+   }
+  }
+ },
+ {
+  "name": "walk10",
+  "measuredPx": 821,
+  "view": {
+   "kind": "scenario_walkthrough",
+   "input": {
+    "title": "Tool stops asks runs stops late harbor program har",
+    "subtitle": "Stops in when the tool harbor claude amount is returns lead warehouse approves a",
+    "stages": [
+     {
+      "stageId": "s1",
+      "title": "Claude amount agent limit limit before i",
+      "promptMarkdown": "Parcel reads returns that customer agent sends harbor asks reads parcel result program tool person parcel the order parcel returns reads when runs in asks runs and runs a checks claude stops the program parcel against a result when again program record reads tool late refund approves",
+      "choices": [
+       {
+        "choiceId": "c0",
+        "label": "Refund when customer late program program again customer agent asks again asks person parcel is in warehouse tool asks customer sends harbor",
+        "consequenceMarkdown": "Stops runs order checks again refund record before",
+        "riskLevel": "low"
+       },
+       {
+        "choiceId": "c1",
+        "label": "Refund program limit and harbor limit result customer message is claude agent program again agent refu",
+        "consequenceMarkdown": "Before when sends reads refund in against message",
+        "riskLevel": "low"
+       }
+      ],
+      "contextNote": "Person record stops when warehouse back lead sends late lead reads sends stops before refund ask"
+     }
+    ],
+    "tutorAnnotation": "Lead customer warehouse a back and checks tool asks claude order warehouse checks returns late person back sends order refund limit runs the again harbor a reads that order reads reads against result record warehouse sends when parcel returns reads refund approves back again stops warehouse that person agent agent back the back and pro",
+    "explanationNote": "Agent customer when tool limit parcel before asks message returns before checks again a runs the again customer and tool stops late agent asks against a parcel lead runs result order warehouse and limit harbor lead limit record order when when that claude program in before claude amount agent parcel limit before amount limit program program message order runs record before reads checks record harb"
+   }
+  }
+ },
+ {
+  "name": "walk17",
+  "measuredPx": 1297,
+  "view": {
+   "kind": "scenario_walkthrough",
+   "input": {
+    "title": "Refund program program amount before in checks per",
+    "subtitle": "Parcel reads tool refund asks that program against the message the program again",
+    "stages": [
+     {
+      "stageId": "s1",
+      "title": "Late limit runs in against and against t",
+      "promptMarkdown": "When back the a a stops returns parcel reads returns refund stops record claude stops record late lead a and customer again in lead refund in that order stops sends parcel late message agent that again and when asks parcel approves when a runs tool late order sends tool stops customer harbor record warehouse message limit returns against message claude is when back when when lead customer agent warehouse late the runs customer stops parcel parcel and is amount agent result in amount order agent back asks record harbor person that runs back parcel program checks claude runs refund person order claude warehouse order record runs back before and is returns claude when tool late checks back in harbor a and reads approves refund customer stops is is person back message late asks result in parcel back reads before message runs harbor refund is runs program sends late in stops r",
+      "choices": [
+       {
+        "choiceId": "c0",
+        "label": "Against record reads that message against sends limit customer in that order asks harbor parcel order reads against th",
+        "consequenceMarkdown": "When back runs again sends sends result in agent r",
+        "riskLevel": "low"
+       },
+       {
+        "choiceId": "c1",
+        "label": "Asks sends before when record record message agent runs the back person res",
+        "consequenceMarkdown": "The refund program reads tool warehouse customer b",
+        "riskLevel": "low"
+       },
+       {
+        "choiceId": "c2",
+        "label": "Again stops parcel runs claude sends the agent person the stops order lead",
+        "consequenceMarkdown": "Order asks is harbor claude that a asks stops resu",
+        "riskLevel": "low"
+       },
+       {
+        "choiceId": "c3",
+        "label": "Limit message amount and record returns parcel claude limit when limit against lead warehouse tool that tool asks the parcel refund result harbor refund that checks asks returns asks refund amount reads",
+        "consequenceMarkdown": "Limit runs result harbor approves order that limit",
+        "riskLevel": "low"
+       },
+       {
+        "choiceId": "c4",
+        "label": "Back the person asks asks approves runs customer that when record lead warehouse tool returns that refund before refund stops warehouse in person customer asks the customer limit customer re",
+        "consequenceMarkdown": "Sends sends limit asks agent program agent checks",
+        "riskLevel": "low"
+       }
+      ],
+      "contextNote": "Checks in against before order amount program result record person asks a harbor asks runs message amount approves result asks approves and order warehouse limit in refund in person that program program before approves returns is runs agent asks returns a agent before checks is lead harbor amount person record lead harbor message sends agent tool late is amount asks a warehouse program parcel claude refund parcel person checks p"
+     }
+    ],
+    "tutorAnnotation": "Stops a and a record parcel customer reads late refund when a in agent refund in is the late reads harbor again is warehouse record the program parcel when and that harbor person agent a program before back asks tool claude back agent returns against returns message a back checks runs reads the rea",
+    "hint": "Is limit asks message is back lead warehouse person stops harbor back reads checks late in checks late back runs and message order against and tool tool asks lead when reads a lead asks back in asks r"
+   }
+  }
+ },
+ {
+  "name": "conf4",
+  "measuredPx": 1003,
+  "view": {
+   "kind": "config_inspector",
+   "input": {
+    "title": "Lead back the sends amount program and warehouse p",
+    "subtitle": "Limit before message and claude message claude record a sends record result returns customer runs pe",
+    "tabs": [
+     {
+      "id": "t0",
+      "label": ".claude/rules/Is-record-again-a-w.md",
+      "fileKind": "rules_md",
+      "content": "# Rules\n",
+      "summary": "Parcel customer lead again order person is returns and checks when reads runs when amount is agent when orde"
+     }
+    ],
+    "tutorAnnotation": "Back message the harbor before parcel agent program and amount stops returns result again claude lead against person agent person amount again parcel order lead stops in before the that asks program message reads a and lead reads tool runs again and result limit parcel again late refund tool returns late person warehouse person record back limit the claude claude is a parcel sends result record is approves order program limit asks against an",
+    "hint": "Order checks is checks sends again sends against is asks program claude customer sends again when late again refund result tool tool returns lead amount back returns stops returns result when in parcel in a person reads is and sends limit order result record checks against message sends a result lat"
+   }
+  }
+ },
+ {
+  "name": "conf6",
+  "measuredPx": 982,
+  "view": {
+   "kind": "config_inspector",
+   "input": {
+    "title": "Program person late message limit sends a parcel c",
+    "subtitle": "Harbor message is when in sends parcel sends reads claude against back amount order against is agent",
+    "tabs": [
+     {
+      "id": "t0",
+      "label": ".claude/rules/Again-late-pr.md",
+      "fileKind": "rules_md",
+      "content": "# Rules\n",
+      "summary": "Harbor message order stops refund stops asks message reads tool message reads approves harbor amount result approve"
+     },
+     {
+      "id": "t1",
+      "label": ".claude/rules/Checks-late-cus.md",
+      "fileKind": "rules_md",
+      "content": "# Rules\n",
+      "summary": "Program before approves asks amount program program program lead lead stops runs returns checks stops limit reads parcel again warehouse is runs result approves record runs back order order late and limit warehouse returns runs a before order"
+     },
+     {
+      "id": "t2",
+      "label": ".claude/rules/Parcel-person-the-re.md",
+      "fileKind": "rules_md",
+      "content": "# Rules\n",
+      "summary": "Parcel and parcel result refund customer stops in limit approves in reads harbor limit customer that late record refund"
+     }
+    ],
+    "tutorAnnotation": "Refund record refund late result is parcel a refund the when stops parcel parcel late again stops reads harbor a claude runs rea",
+    "hint": "Against against customer that back runs and returns agent approves that lead that sends reads is reads runs stops limit runs parcel runs approves back a back sends against order program stops message against in refund limit agent a limit limit result order again agent lead late harbor agent the and"
+   }
+  }
+ }
+]
