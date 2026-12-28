@@ -1901,6 +1901,7 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
       }) => void;
     }) => Promise<PersistedSurfaceDTO | null>;
     onDraftChange?: (surfaceId: string, patch: Record<string, unknown>) => void;
+    onAskTutorAboutElement?: WidgetCallbacksValue['onAskTutorAboutElement'];
   }) {
     const stateKey = params.kind === 'request_lab' ? 'requestLab' : 'whatIfLab';
     const statePath = `/${stateKey}`;
@@ -1979,6 +1980,7 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
           });
         },
         onLabAction: (_sid, request) => params.onLabAction(ctrlRef.current!, request),
+        onAskTutorAboutElement: params.onAskTutorAboutElement,
         onRefreshSurfaceState: params.onRefreshSurfaceState
           ? () => params.onRefreshSurfaceState!(ctrlRef.current!)
           : undefined,
@@ -4866,6 +4868,161 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
       const run3Announcement = announcement.textContent ?? '';
       expect(run3Announcement.replace(/\u200B/g, '')).toBe(run2Announcement.replace(/\u200B/g, ''));
       expect(run3Announcement).not.toBe(run2Announcement);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('SizeView without limitTokens announces cleanly on change, normal send, API refusal send, and reset (#139)', async () => {
+    const askPrompts: string[] = [];
+    const baseScreen: SizeScreen = {
+      goal: 'Pick a setting and send.',
+      controls: [
+        {
+          type: 'options',
+          id: 'mode',
+          label: 'Mode',
+          start: 'ok',
+          options: [
+            { id: 'ok', label: 'Valid' },
+            { id: 'bad', label: 'Too big' },
+          ],
+        },
+      ],
+      parts: [
+        { id: 'req', name: 'Request', pieces: [{ text: '{ "mode": "ok" }', when: { mode: 'ok' } }, { text: '{ "mode": "bad" }', when: { mode: 'bad' } }] },
+      ],
+      sentSettings: null,
+      reply: null,
+    };
+
+    let revision = 1;
+    let actionCount = 0;
+    const { Host } = createGenericLabHarness<
+      SizeScreen,
+      { settings: Record<string, string>; changed: boolean }
+    >({
+      kind: 'request_lab',
+      form: 'size',
+      initial: {
+        revision,
+        state: {
+          lab: { form: 'size', actionCount, lastSubmissionId: null, screen: baseScreen },
+          labDraft: { settings: { mode: 'ok' }, changed: false },
+          completed: false,
+        },
+      },
+      renderView: (context) => <SizeView context={context} />,
+      onAskTutorAboutElement: (prompt) => {
+        askPrompts.push(prompt);
+      },
+      onLabAction: async (ctrl, req) => {
+        revision += 1;
+        actionCount += 1;
+        const actionType = (req.args.action as { type: string }).type;
+        if (actionType === 'reset') {
+          const resetSnap = {
+            revision,
+            state: {
+              lab: { form: 'size', actionCount, lastSubmissionId: req.submissionId, screen: baseScreen },
+              labDraft: { settings: { mode: 'ok' }, changed: false },
+              completed: false,
+            },
+          };
+          ctrl.setServerState(resetSnap);
+          return { ok: true, revision, surface: resetSnap } as unknown as RpcResponse;
+        }
+        const settings = (req.args.labDraft as { settings: Record<string, string> }).settings;
+        const isBad = settings.mode === 'bad';
+        const nextScreen: SizeScreen = {
+          ...baseScreen,
+          sentSettings: settings,
+          reply: isBad
+            ? {
+                code: '400 invalid_request_error: request exceeds limit',
+                why: 'The request is larger than the limit.',
+                error: true,
+                addedParts: [],
+              }
+            : {
+                code: '{"role":"assistant","content":[{"type":"text","text":"All good."}]}',
+                why: 'The request fits.',
+                addedParts: [],
+              },
+        };
+        const nextSnap = {
+          revision,
+          state: {
+            lab: { form: 'size', actionCount, lastSubmissionId: req.submissionId, screen: nextScreen },
+            labDraft: { settings, changed: false },
+            completed: false,
+          },
+        };
+        ctrl.setServerState(nextSnap);
+        return { ok: true, revision, surface: nextSnap } as unknown as RpcResponse;
+      },
+    });
+
+    await React.act(async () => {
+      root.render(<Host />);
+    });
+
+    const announcement = doc.querySelector('[data-testid="lab-announcement"]')!;
+    const sendBtn = doc.querySelector('[data-testid="lab-act-button"]')!;
+    const resetBtn = doc.querySelector('[data-testid="lab-reset-button"]')!;
+    expect(doc.querySelector('[data-testid="lab-size-line"]')).toBeNull();
+
+    const nowSpy = vi.spyOn(performance, 'now');
+    let fakeNow = 100_000;
+    nowSpy.mockImplementation(() => fakeNow);
+    try {
+      // 1. Send normal reply (no limitTokens -> no "undefined")
+      await React.act(async () => {
+        sendBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+        await nextTick();
+      });
+      expect(announcement.textContent).toBe('Claude replies. The request fits.');
+      expect(announcement.textContent).not.toContain('undefined');
+      expect(doc.querySelector('[data-testid="lab-claude-replies"]')).not.toBeNull();
+
+      // 2. Switch control to 'bad' -> clean change announcement (no "undefined")
+      const badInput = doc.querySelector('[data-testid="lab-option-bad"] input')!;
+      await React.act(async () => {
+        badInput.dispatchEvent(new MiniEvent('click', { bubbles: true, cancelable: true }));
+        await nextTick();
+      });
+      expect(announcement.textContent).toBe('Request updated.');
+      expect(announcement.textContent).not.toContain('undefined');
+
+      // 3. Send API refusal row -> renders ApiErrorBox & announces "The API refuses. ..."
+      fakeNow += 1_000;
+      await React.act(async () => {
+        sendBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+        await nextTick();
+      });
+      expect(announcement.textContent).toBe('The API refuses. The request is larger than the limit.');
+      expect(announcement.textContent).not.toContain('undefined');
+      expect(doc.querySelector('[data-testid="lab-claude-replies"]')).toBeNull();
+      const feedback = doc.querySelector('[data-testid="lab-feedback"]')!;
+      expect(feedback).not.toBeNull();
+      expect(feedback.getAttribute('data-tone')).toBe('wrong');
+
+      // Clicking "Ask about this" uses ASK_ABOUT_API_ERROR
+      const askBtn = doc.querySelector('[data-testid="lab-ask-button"]')!;
+      await React.act(async () => {
+        askBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+        await nextTick();
+      });
+      expect(askPrompts).toEqual(['Explain this error from the API.']);
+
+      // 4. Reset -> announces cleanly without "undefined"
+      fakeNow += 1_000;
+      await React.act(async () => {
+        resetBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+        await nextTick();
+      });
+      expect(announcement.textContent).toBe('Reset to the start.');
+      expect(announcement.textContent).not.toContain('undefined');
     } finally {
       nowSpy.mockRestore();
     }
