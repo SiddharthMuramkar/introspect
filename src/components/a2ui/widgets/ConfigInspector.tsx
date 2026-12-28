@@ -33,6 +33,7 @@ import {
   focusElementAfterAction,
   normalizeLessonActionError,
 } from '@/lib/a2ui/step-resilience';
+import { formatStepNumbersList } from '@/lib/assessments/teaching-steps';
 import {
   ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS,
   getFileKindMeta,
@@ -148,14 +149,6 @@ export function getLineStartOffset(content: string, line: number): number {
     }
   }
   return content.length;
-}
-
-function formatOtherStepsList(stepNumbers: readonly number[]): string {
-  const unique = [...new Set(stepNumbers)].sort((a, b) => a - b);
-  if (unique.length === 0) return '';
-  if (unique.length === 1) return `Step ${unique[0]}`;
-  if (unique.length === 2) return `Steps ${unique[0]} and ${unique[1]}`;
-  return `Steps ${unique.slice(0, -1).join(', ')} and ${unique[unique.length - 1]}`;
 }
 
 interface NormalizedFileDiff {
@@ -1253,7 +1246,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   const otherStepsDisclosureLabel = useMemo(() => {
     const count = otherStepDiagnostics.length;
     if (count === 0) return '';
-    const stepsPhrase = formatOtherStepsList(otherStepNumbers);
+    const stepsPhrase = formatStepNumbersList(otherStepNumbers);
     const word = count === 1 ? 'thing' : 'things';
     return stepsPhrase ? `${count} ${word} left for ${stepsPhrase}` : `${count} ${word} left for another Step`;
   }, [otherStepDiagnostics.length, otherStepNumbers]);

@@ -449,6 +449,7 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
       for (let stepIdx = 0; stepIdx < totalBeats; stepIdx++) {
         const beat = lesson.teaching_beats[stepIdx];
         if (stepIdx > 0) {
+          await page.waitForTimeout(550);
           await page.getByTestId('step-next-button').click();
           await expect(page.getByTestId('step-indicator')).toHaveText(
             `Step ${stepIdx + 1} of ${totalBeats}`,
@@ -588,6 +589,7 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
     }
 
     // 3. Step check, before and after the answer
+    await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     const card = page.getByTestId('concept-check-card');
     const options = card.locator('[data-testid^="concept-check-option-"]');
@@ -628,6 +630,7 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
 
     // The last step asks for the whole repair.
     for (const step of [2, 3, 4]) {
+      await page.waitForTimeout(550);
       await page.getByTestId('step-next-button').click();
       await expect(page.getByTestId('step-indicator')).toHaveText(`Step ${step} of 4`);
     }
@@ -799,10 +802,12 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
 
     // 2. Step through all 4 steps and complete the 3-question quiz
     for (let stepIdx = 0; stepIdx < 3; stepIdx++) {
+      await page.waitForTimeout(550);
       await page.getByTestId('step-next-button').click();
       await expect(page.getByTestId('step-indicator')).toHaveText(`Step ${stepIdx + 2} of 4`);
     }
 
+    await page.waitForTimeout(550);
     await page.getByTestId('take-quiz-button').click();
     await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible();
 
@@ -811,6 +816,7 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
       await page.getByTestId(`concept-check-option-${quizAnswers[q]}`).click();
       await page.getByTestId('concept-check-submit').click();
       await expect(page.getByTestId('concept-check-feedback')).toBeVisible();
+      await page.waitForTimeout(550);
       if (q < quizAnswers.length - 1) {
         await page.getByTestId('quiz-next-button').click();
       } else {

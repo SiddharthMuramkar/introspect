@@ -173,21 +173,8 @@ export function computeLessonPaneScrollTopForKey(
   }
 }
 
-export function findVerticalScrollContainer(el: HTMLElement): HTMLElement | null {
-  if (typeof window === 'undefined') return null;
-  let cur: HTMLElement | null = el.parentElement;
-  while (cur) {
-    const style = window.getComputedStyle(cur);
-    if (
-      (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
-      cur.scrollHeight > cur.clientHeight
-    ) {
-      return cur;
-    }
-    cur = cur.parentElement;
-  }
-  return null;
-}
+import { findVerticalScrollContainer } from '@/lib/tutor/scroll-helpers';
+export { findVerticalScrollContainer };
 
 export function isElementOutOfView(el: HTMLElement): boolean {
   if (typeof window === 'undefined') return false;
