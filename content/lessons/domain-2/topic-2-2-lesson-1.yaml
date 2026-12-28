@@ -48,17 +48,19 @@ teaching_beats:
   - beat_id: beat_1_protocol_vs_tool_errors
     title: "MCP Tool Execution Errors (`isError: true`) vs Protocol Errors"
     target_concept: >
-      An MCP server exposes tools over JSON-RPC. MCP separates JSON-RPC protocol errors
-      (unknown tool name, malformed request structure, server errors such as `-32602` or
-      `-32603`—which clients MAY pass to models, though recovery is less reliable) from tool
-      execution errors returned inside the tool result with `isError: true` (mapped to
-      `is_error: true` in Messages API `tool_result` blocks, which clients SHOULD pass to
-      models). Returning `isError: true` gives Claude structured visibility to self-correct
-      inside the agent loop, whereas masking failures with `isError: false` hides them.
+      An MCP server exposes tools over JSON-RPC (`tools/call` invokes a tool). MCP separates
+      JSON-RPC protocol errors (unknown tool, malformed request, server errors `-32602`/`-32603`—
+      clients MAY pass them, so recovery is unreliable) from tool execution errors returned with
+      `isError: true` (mapped to `is_error: true` in Messages API `tool_result` blocks, which
+      clients SHOULD pass to models). Masking failures with `isError: false` hides them. In
+      alternate views, explain `tools/call` as the JSON-RPC call method or use plain words.
     exam_traps:
       - "Returning a JSON-RPC protocol error (such as `-32602` or `-32603`) for expected business rejections or upstream API timeouts"
       - "Returning a plain English error sentence or empty array with `isError: false` so clients treat the failure as a successful result"
-    check_goal: "Learner compares four ways a timed-out timetable lookup can reply and sees why only a tool execution error with `isError: true` lets Claude tell the parent the truth."
+    check_goal: >
+      Learner compares four timetable-timeout replies to see why only `isError: true` lets
+      Claude tell the parent the truth. In alternate views, never use `tools/call` or other
+      protocol names without explaining them in plain words, and never spoil the answer.
     asset_ids:
       - asset_d2_t2_l1_visible_failure_lab
     pinned_source_refs:
@@ -67,9 +69,9 @@ teaching_beats:
     learner:
       title: "Separate tool failures from protocol errors"
       explain: |
-        An **MCP** (**Model Context Protocol**) server works like a backend API exposing tools to an **MCP client** (such as Claude Code, Anthropic's coding assistant) over **JSON-RPC** (JSON messages).
+        An **MCP** (**Model Context Protocol**) server works like a backend API exposing tools to an **MCP client** (like Claude Code, Anthropic's coding assistant) over **JSON-RPC** (JSON messages; `tools/call` runs a tool).
 
-        **Tool execution errors** return `isError: true` (`is_error: true` in `tool_result` blocks—the tool-reply blocks sent back to Claude via the Messages API, Claude's web API). They report faults after a tool runs, like rejecting a four-digit ZIP code. Clients *should* pass them to Claude. For a planned outage, include when service resumes so Claude tells the user instead of retrying.
+        **Tool execution errors** set `isError: true` (`is_error: true` in `tool_result` blocks—the tool-reply blocks sent back to Claude via the Messages API, Claude's web API). They report faults after a tool runs, like rejecting a four-digit ZIP code; clients *should* pass them to Claude. For a planned outage, include when service resumes so Claude tells users instead of retrying.
 
         **Protocol errors** are JSON-RPC errors when calls can't run: unknown tools (`-32602`, invalid params), malformed requests, or server faults (`-32603`, internal error). Clients *may* pass them, making recovery unreliable.
       try_it: "A parent asks about the next music lesson, and the timetable lookup times out. Pick what you think will happen, click Run, then try other replies."
@@ -92,7 +94,10 @@ teaching_beats:
       - "Returning generic HTTP 500 or raw stack traces without signaling whether retrying with identical inputs can succeed"
       - "Marking validation, business, or permission blocks as `isRetryable: true`, or confusing `business` policy limits with `permission` access denials"
       - "Assigning `errorCategory: \"transient\"` with `isError: true` to a successful query that returned zero rows"
-    check_goal: "Learner assigns a category and retry flag to two instrument-lending failures with the same \"Not possible\" text so Claude retries only the temporary lock and sends the teacher to the head of the school for access."
+    check_goal: >
+      Learner assigns category and retry flags to two "Not possible" lending failures so Claude
+      retries only the brief lock and escalates missing access to the school head. Never spoil
+      settings or rules inside "From your tutor" in alternate views.
     asset_ids:
       - asset_d2_t2_l1_error_fields_lab
     pinned_source_refs:
@@ -104,7 +109,7 @@ teaching_beats:
       explain: |
         Only `isError` (`is_error` in the Messages API) is standardized; app fields are a convention tested on this exam. They sit inside `content` (the tool's text reply body shown below), since MCP carries tool errors as text blocks.
 
-        Replace `"Operation failed"`, HTTP 500, or stack traces with `errorCategory`: `transient` (brief outages or rate limits), `validation` (bad input), `business` (policy), or `permission` (denied access); `isRetryable` (can a retry succeed?), optional `retryAfterMs` (wait in milliseconds), and a next step. Expired credentials need a human (`isRetryable: false`); permission errors name who can clear access. Bad instrument ID:
+        Replace `"Operation failed"`, HTTP 500, or stack traces with `errorCategory`: `transient` (temporary), `validation` (bad input), `business` (policy), or `permission` (denied access); `isRetryable` (can a retry succeed?), optional `retryAfterMs` (wait in milliseconds), and a next step. Expired credentials need a human (`isRetryable: false`); permission errors name who can clear access. Bad instrument ID:
 
         ```json
         { "isError": true, "content": [{
@@ -112,7 +117,7 @@ teaching_beats:
           "text": "Bad instrument ID; errorCategory: validation, isRetryable: false"
         }] }
         ```
-      try_it: "The instrument-lending tool fails twice with \"Not possible\". Each category adds its own fixed help line (`transient`: \"Wait five seconds\", `validation`: \"Check the instrument number\", `business`: \"A school rule forbids this\", `permission`: \"The head of the school can give access\"), and ticking \"Trying again can help\" makes Claude retry up to five times. Pick both settings for each cause, choose what you think will happen, and click Run."
+      try_it: "The instrument-lending tool fails twice with \"Not possible\". Each category attaches its own next-step line, and ticking \"Trying again can help\" makes Claude retry up to five times. Set both causes, pick your prediction, and click Run—then try mismatched pairs."
       opener: "Both calls returned \"Not possible\" for very different reasons, and both start on `business` with retry off. What happens here—or whenever a category's help line and the retry box pull in opposite directions?"
       starters:
         - "How should an agent loop cap retries when isRetryable is true?"
@@ -156,17 +161,21 @@ teaching_beats:
   - beat_id: beat_4_actionable_recovery_and_escalation
     title: "Actionable Non-Retryable Feedback and Partial-Success Reporting"
     target_concept: >
-      When a tool fails due to missing arguments, malformed identifiers, a hard policy rule,
-      or denied permissions, set `isError: true`, `isRetryable: false`, and provide the exact
-      field constraint, violated rule, or permitted alternative so Claude fixes inputs or
-      escalates immediately without burning turns on identical retries. When a multi-step tool
-      partially succeeds—saving some items before a later step fails—return `isError: true`
-      listing what was saved, what failed (with category and retryability), and a narrow retry
-      scope for only the failed part so retries do not duplicate completed writes.
+      For non-retryable failures (`validation`, `business`, `permission`), set `isError: true`,
+      `isRetryable: false`, and give the exact field rule, limit plus alternative, or approver
+      so Claude fixes inputs or escalates—never mark retrying an `isRetryable: false` block as
+      safe or low risk. On a partial multi-step failure, return `isError: true` listing what
+      succeeded and what failed: narrow retry applies ONLY when the failed part is `transient`
+      and `isRetryable: true`; if the failed part is non-retryable, fix or escalate only that
+      part without repeating saved items.
     exam_traps:
-      - "Retrying non-retryable validation, business, or permission errors in a loop before surfacing the block"
+      - "Retrying non-retryable validation, business, or permission errors (including failed items in a partial run where `isRetryable: false`) instead of fixing inputs or escalating"
       - "Returning an opaque error or `isError: false` on a partial multi-step write, causing either duplicate writes on retry or silently dropped work"
-    check_goal: "Learner pairs what a partially finished concert-invitation tool reports with what Claude repeats so all seven families get one invitation without duplicates or missed sends."
+      - "In alternate views, stating the rule or answer inside 'From your tutor' before the learner chooses, or writing absurd throwaway distractors instead of plausible engineering mistakes"
+    check_goal: >
+      Learner pairs partial-save replies with retry scope for seven families. In alternate
+      views: keep "From your tutor" brief without stating the rule/answer, use only realistic
+      engineering distractors, and never mark retrying `isRetryable: false` low risk.
     asset_ids:
       - asset_d2_t2_l1_partial_invites_lab
     pinned_source_refs:
@@ -178,9 +187,9 @@ teaching_beats:
       explain: |
         Repeating a call unchanged after bad input (`validation`), a policy limit (`business`), or denied access (`permission`) wastes turns. Return `isError: true`, `isRetryable: false`, and the exact field rule, the limit and alternative, or who can clear access—never a protocol error or silent default—so Claude adjusts or escalates.
 
-        If a multi-step tool hits a brief outage partway through, return `isError: true`, not a protocol error. Here `isRetryable` and the category apply only to the failed part, not the whole call as in Step 2. If it undid its work, say nothing was saved so a full retry is safe.
+        If a multi-step tool stops partway during a brief outage, return `isError: true` (not a protocol error). Unlike Step 2, each item's outcome can differ—`isRetryable` and `errorCategory` apply per failed item rather than to the entire batch. If it undid its work, state that nothing was saved.
       try_it: "The concert-invitation tool stops after sending to four of the seven families, and a second call will work. Pick what you think will happen, click Run, then try other replies and retry choices."
-      opener: "Four families already got their concert invitations before the tool stopped. If the reply says \"Done\" and Claude repeats nothing, what happens to the other three families?"
+      opener: "Four families already got their concert invitations before the tool stopped. Starting on Batch status: \"Done\" with no repeat, what happens to the other three families—and what breaks when you change only one setting?"
       starters:
         - "How can a tool ignore a duplicate retry if Claude sends one?"
         - "What should a tool return if it undoes all its work before failing?"

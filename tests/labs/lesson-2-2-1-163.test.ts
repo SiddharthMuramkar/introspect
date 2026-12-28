@@ -895,16 +895,17 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
         );
       }
 
-      // Step 1 glosses MCP, Claude Code, Messages API, tool_result blocks, and planned-outage rule inline
+      // Step 1 glosses MCP, Claude Code, tools/call, Messages API, tool_result blocks, and planned-outage rule inline
       const step1Explain = lesson.teaching_beats[0].learner.explain;
       expect(step1Explain).toContain('Model Context Protocol');
       expect(step1Explain).toMatch(/Claude Code,\s+Anthropic's coding assistant/i);
+      expect(step1Explain).toMatch(/`tools\/call`\s+runs a tool/i);
       expect(step1Explain).toMatch(/Claude's web API/i);
       expect(step1Explain).toMatch(/tool-reply blocks sent back to Claude/i);
       expect(step1Explain).toMatch(/planned outage/i);
       expect(step1Explain).toMatch(/when service resumes/i);
 
-      // Step 2 omits "exam guide", glosses `content` and `retryAfterMs`, narrows to tool errors as text blocks, keeps all 4 categories + metadata, covers expired credentials + approver, and discloses all 4 fixed help lines in try_it
+      // Step 2 omits "exam guide", glosses `content` and `retryAfterMs`, narrows to tool errors as text blocks, keeps all 4 categories + metadata, covers expired credentials + approver, and does not spoil the 4 fixed help lines in try_it
       const step2Explain = lesson.teaching_beats[1].learner.explain;
       expect(step2Explain).not.toMatch(/exam guide/i);
       expect(step2Explain).toMatch(/convention tested on this exam/i);
@@ -923,11 +924,11 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
       expect(step2Explain).toMatch(/who can clear access/i);
 
       const step2TryIt = lesson.teaching_beats[1].learner.try_it;
-      expect(step2TryIt).toMatch(/fixed help line/i);
-      expect(step2TryIt).toMatch(/`transient`:\s*"Wait five seconds"/i);
-      expect(step2TryIt).toMatch(/`validation`:\s*"Check the instrument number"/i);
-      expect(step2TryIt).toMatch(/`business`:\s*"A school rule forbids this"/i);
-      expect(step2TryIt).toMatch(/`permission`:\s*"The head of the school can give access"/i);
+      expect(step2TryIt).toMatch(/next-step line/i);
+      expect(step2TryIt).not.toMatch(/Wait five seconds/i);
+      expect(step2TryIt).not.toMatch(/Check the instrument number/i);
+      expect(step2TryIt).not.toMatch(/A school rule forbids this/i);
+      expect(step2TryIt).not.toMatch(/The head of the school can give access/i);
       expect(step2TryIt).toMatch(/Trying again can help/i);
       expect(step2TryIt).toMatch(/five times/i);
 

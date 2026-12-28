@@ -17,7 +17,8 @@ tutor_notes: >
   behind a normal result, why some clients keep JSON-RPC protocol errors from Claude, and why a
   tool execution error with isError: true (mapped to is_error: true in Messages API tool_result
   blocks) lets Claude tell the parent the truth. Do not reveal which option reaches the goal
-  before the learner tests it.
+  before the learner tests it. In replies or alternate views, explain `tools/call` as the MCP
+  JSON-RPC call method (or use plain words) rather than showing it unexplained.
 lab:
   form: guess_and_run
   goal: "The parent hears the truth about the next lesson."
@@ -27,10 +28,10 @@ lab:
       label: "What the tool returns"
       start: empty_list
       options:
-        - { id: empty_list, label: "An empty list" }
-        - { id: protocol_error, label: "A protocol error" }
-        - { id: text_no_flag, label: "A text without the error flag" }
-        - { id: is_error_true, label: "A result with `isError: true`" }
+        - { id: empty_list, label: "Empty list (`[]`)" }
+        - { id: protocol_error, label: "JSON-RPC `error` object" }
+        - { id: text_no_flag, label: "Plain text (`\"No data received\"`)" }
+        - { id: is_error_true, label: "Tool result (`isError: true`)" }
   guess:
     label: "What do you think will happen?"
     options:

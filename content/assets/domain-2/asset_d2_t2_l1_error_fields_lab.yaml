@@ -14,10 +14,11 @@ source_refs:
 tutor_notes: >
   Guide the learner as they assign an errorCategory and retry setting to two instrument-lending
   failures that both returned "Not possible": a colleague saving the same list right now, and a
-  teacher's account lacking permission to lend out the grand piano. Each category adds a fixed
-  help line, and checking retry makes Claude try up to five times. Also connect to the rule that
-  an expired password still requires a person rather than retries, and that two permission blocks
-  can need different people. Do not reveal the right settings before the learner tests them.
+  teacher's account lacking permission to lend out the grand piano. Each category attaches its
+  own next-step line, and checking retry makes Claude try up to five times. Also connect to the
+  rule that an expired password still requires a person rather than retries, and that two
+  permission blocks can need different people. Do not reveal the four category help lines or the
+  right settings before the learner tests them, and never spoil rules in "From your tutor".
 lab:
   form: guess_and_run
   goal: "Claude does the right thing after both failures."
@@ -64,55 +65,55 @@ lab:
       outcomes:
         - when: { lock_category: lock_transient, lock_retry: true }
           right: true
-          text: "Claude reads \"Wait five seconds\", waits, and tries again. Your colleague has finished saving, so the loan goes through."
+          text: "With `transient` + `isRetryable: true`, Claude reads \"Wait five seconds\" (`retryAfterMs: 5000`), waits once, and retries. Your colleague has finished saving, so the loan goes through."
         - when: { lock_category: lock_transient, lock_retry: false }
           right: false
-          text: "Claude reads \"Wait five seconds\", yet stops without retrying and gives up too early on a save that finishes in moments."
+          text: "Even though `transient` says \"Wait five seconds\", `isRetryable: false` stops Claude from retrying—so it gives up too early on a save that finishes in moments."
         - when: { lock_category: lock_validation, lock_retry: true }
           right: false
-          text: "Claude reads \"Check the instrument number\", looks for a mistake that isn't there, and tries five times without waiting."
+          text: "With `validation` + `isRetryable: true`, Claude reads \"Check the instrument number\", hunts for a mistake that isn't there, and tries five times without waiting."
         - when: { lock_category: lock_validation, lock_retry: false }
           right: false
-          text: "Claude reads \"Check the instrument number\" and looks for a mistake that isn't there, so the loan never goes through."
+          text: "With `validation` + `isRetryable: false`, Claude reads \"Check the instrument number\" and looks for a mistake that isn't there, so the loan never goes through."
         - when: { lock_category: lock_business, lock_retry: true }
           right: false
-          text: "Claude reads \"A school rule forbids this\" and tries five times without waiting, then tells the teacher a rule blocks the loan."
+          text: "With `business` + `isRetryable: true`, Claude reads \"A school rule forbids this\" and tries five times without waiting, then tells the teacher a rule blocks the loan."
         - when: { lock_category: lock_business, lock_retry: false }
           right: false
-          text: "Claude reads \"A school rule forbids this\", gives up too early, and tells the teacher lending this instrument is forbidden."
+          text: "Tagging a brief lock as `business` + `isRetryable: false` (\"A school rule forbids this\") makes Claude give up early and tell the teacher the loan is forbidden."
         - when: { lock_category: lock_permission, lock_retry: true }
           right: false
-          text: "Claude reads \"The head of the school can give access\" and tries five times without waiting, then sends the teacher to the wrong person."
+          text: "With `permission` + `isRetryable: true`, Claude reads \"The head of the school can give access\", tries five times without waiting, then sends the teacher to the wrong person."
         - when: { lock_category: lock_permission, lock_retry: false }
           right: false
-          text: "Claude reads \"The head of the school can give access\" and sends the teacher to the wrong person for access they already have."
+          text: "With `permission` + `isRetryable: false`, Claude reads \"The head of the school can give access\" and sends the teacher to the wrong person for access they already have."
     - id: access_case
       title: "This teacher's account has no right to lend out the grand piano"
       outcomes:
         - when: { access_category: access_transient, access_retry: true }
           right: false
-          text: "Claude reads \"Wait five seconds\" and tries five times for nothing. Waiting never gives this account permission."
+          text: "With `transient` + `isRetryable: true`, Claude reads \"Wait five seconds\" and tries five times for nothing. Waiting never gives this account permission."
         - when: { access_category: access_transient, access_retry: false }
           right: false
-          text: "Claude reads \"Wait five seconds\" and tells the teacher to try later, while the account still has no access."
+          text: "With `transient` + `isRetryable: false`, Claude reads \"Wait five seconds\" and tells the teacher to try later, while the account still has no access."
         - when: { access_category: access_validation, access_retry: true }
           right: false
-          text: "Claude reads \"Check the instrument number\", tries five times for nothing, and looks for a mistake in a valid number."
+          text: "With `validation` + `isRetryable: true`, Claude reads \"Check the instrument number\", tries five times for nothing, and hunts for a mistake in a valid number."
         - when: { access_category: access_validation, access_retry: false }
           right: false
-          text: "Claude reads \"Check the instrument number\" and looks for a mistake that isn't there, when the input was fine and access was missing."
+          text: "With `validation` + `isRetryable: false`, Claude reads \"Check the instrument number\" and looks for a mistake that isn't there when access was missing."
         - when: { access_category: access_business, access_retry: true }
           right: false
-          text: "Claude reads \"A school rule forbids this\" and tries five times for nothing, then blames a school rule even though the account lacks access."
+          text: "With `business` + `isRetryable: true`, Claude reads \"A school rule forbids this\" and tries five times for nothing, blaming policy instead of missing account access."
         - when: { access_category: access_business, access_retry: false }
           right: false
-          text: "Claude reads \"A school rule forbids this\" and tells the teacher the grand piano can't be lent out, so nobody asks for account access."
+          text: "Tagging missing access as `business` + `isRetryable: false` (\"A school rule forbids this\") makes Claude call the grand piano off-limits, so nobody asks for account access."
         - when: { access_category: access_permission, access_retry: true }
           right: false
-          text: "Claude reads \"The head of the school can give access\", yet tries five times for nothing before stopping because each repeat fails the same way."
+          text: "Even though `permission` names \"The head of the school can give access\", `isRetryable: true` makes Claude burn five identical retries for nothing before stopping."
         - when: { access_category: access_permission, access_retry: false }
           right: true
-          text: "Claude doesn't repeat the call. It follows \"The head of the school can give access\" and sends the teacher to the right person."
+          text: "With `permission` + `isRetryable: false`, Claude skips retries immediately, follows \"The head of the school can give access\", and sends the teacher to the right person."
   results:
     - when: { lock_case: false, access_case: false }
       line: "Wrong after both failures."
