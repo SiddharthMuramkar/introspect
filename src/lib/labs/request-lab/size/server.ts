@@ -39,7 +39,7 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
       screen: {
         goal: lab.goal,
         controls: publicControls(lab.controls),
-        limitTokens: lab.limit_tokens,
+        ...(lab.limit_tokens !== undefined ? { limitTokens: lab.limit_tokens } : {}),
         parts: lab.parts,
         sentSettings: null,
         reply: null,
@@ -58,7 +58,7 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
       id: p.id,
       name: p.name,
       code: p.code,
-      tokens: p.tokens,
+      ...(p.tokens !== undefined ? { tokens: p.tokens } : {}),
     }));
     const sentSettings = cleanSettings(
       screen.controls,
@@ -72,6 +72,10 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
         reply: {
           code: row.code,
           why: row.why,
+          ...(row.error === true ? { error: true as const } : {}),
+          ...(row.reply_headers
+            ? { headers: row.reply_headers.map((h) => ({ line: h.line, name: h.name })) }
+            : {}),
           addedParts,
         },
       },
@@ -122,6 +126,7 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
         continue;
       }
 
+      const hasLimit = lab.limit_tokens !== undefined;
       const expectedBaseParts: RequestPart[] = lab.parts
         .filter((part) => conditionHolds(part.when, values))
         .map((part) => {
@@ -130,10 +135,14 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
             id: part.id,
             name: part.name,
             code: activePieces.map((piece) => piece.text).join(''),
-            tokens: activePieces.reduce((sum, piece) => sum + piece.tokens, 0),
+            ...(hasLimit
+              ? { tokens: activePieces.reduce((sum, piece) => sum + (piece.tokens ?? 0), 0) }
+              : {}),
           };
         });
-      const expectedBaseTokens = expectedBaseParts.reduce((sum, part) => sum + part.tokens, 0);
+      const expectedBaseTokens = hasLimit
+        ? expectedBaseParts.reduce((sum, part) => sum + (part.tokens ?? 0), 0)
+        : 0;
 
       const beforeSend = buildSizeRequest(player.screen, { settings, changed: false });
       if (!sameParts(beforeSend.parts, expectedBaseParts)) {
@@ -174,12 +183,28 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
       if (reply.why !== expected.why) {
         problems.push(`${comboName}: reply explanation did not match row "${expected.id}".`);
       }
+      if (reply.error !== expected.error) {
+        problems.push(`${comboName}: reply error flag did not match row "${expected.id}".`);
+      }
+      const expectedHeaders = expected.reply_headers;
+      const headersMatch =
+        expectedHeaders === undefined
+          ? reply.headers === undefined
+          : Array.isArray(reply.headers) &&
+            reply.headers.length === expectedHeaders.length &&
+            expectedHeaders.every(
+              (h, idx) =>
+                reply.headers?.[idx]?.line === h.line && reply.headers?.[idx]?.name === h.name
+            );
+      if (!headersMatch) {
+        problems.push(`${comboName}: reply headers did not match row "${expected.id}".`);
+      }
 
       const expectedAdded: RequestPart[] = (expected.adds_parts ?? []).map((p) => ({
         id: p.id,
         name: p.name,
         code: p.code,
-        tokens: p.tokens,
+        ...(hasLimit && p.tokens !== undefined ? { tokens: p.tokens } : {}),
       }));
       if (!sameParts(reply.addedParts, expectedAdded)) {
         problems.push(`${comboName}: reply addedParts did not match row "${expected.id}".`);
@@ -199,7 +224,9 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
 
       const afterSend = buildSizeRequest(player.screen, player.draft);
       const expectedAfterParts = [...expectedBaseParts, ...expectedAdded];
-      const addedTokens = expectedAdded.reduce((sum, part) => sum + part.tokens, 0);
+      const addedTokens = hasLimit
+        ? expectedAdded.reduce((sum, part) => sum + (part.tokens ?? 0), 0)
+        : 0;
       const expectedAfterTokens = expectedBaseTokens + addedTokens;
       if (!sameParts(afterSend.parts, expectedAfterParts)) {
         problems.push(`${comboName}: request parts after send did not include expected addedParts.`);
@@ -209,7 +236,11 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
           `${comboName}: total tokens after send were ${afterSend.totalTokens}, expected ${expectedAfterTokens}.`
         );
       }
-      if (afterSend.totalTokens > lab.limit_tokens) {
+      if (
+        lab.limit_tokens !== undefined &&
+        expected.error !== true &&
+        afterSend.totalTokens > lab.limit_tokens
+      ) {
         problems.push(
           `${comboName}: total tokens ${afterSend.totalTokens} exceeded limit ${lab.limit_tokens}.`
         );

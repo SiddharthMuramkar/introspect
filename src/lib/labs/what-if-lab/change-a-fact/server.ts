@@ -662,13 +662,16 @@ export const changeAFactForm: LabForm<
           }
         }
 
-        if (solvingFids.length !== 1) {
+        if (isLastRound ? solvingFids.length < 1 : solvingFids.length !== 1) {
           problems.push(
-            `${prefix}: expected exactly 1 solving fact switch, found ${solvingFids.length}`
+            isLastRound
+              ? `${prefix}: expected at least 1 solving fact switch on final round, found ${solvingFids.length}`
+              : `${prefix}: expected exactly 1 solving fact switch, found ${solvingFids.length}`
           );
           break;
         }
 
+        const prefixActions = [...replayActions];
         const solvingFid = solvingFids[0];
         const solveTo = flipState(roundStart[solvingFid]);
         const solvedStates: Record<string, FactState> = { ...roundStart, [solvingFid]: solveTo };
@@ -728,6 +731,74 @@ export const changeAFactForm: LabForm<
             `${solveLabel}: expected roundStart null in phase "free"`
           );
           checkSummary(main.screen, solveLabel);
+
+          for (const altFid of solvingFids.slice(1)) {
+            const altTo = flipState(roundStart[altFid]);
+            const altStates: Record<string, FactState> = { ...roundStart, [altFid]: altTo };
+            const altLabel = `${prefix}:solve:${altFid}`;
+            let altPlayer: LabPlayer<ChangeAFactScreen, ChangeAFactDraft, ChangeAFactAction> | null =
+              null;
+            try {
+              altPlayer = play();
+            } catch (err) {
+              problems.push(`${altLabel}: ${err instanceof Error ? err.message : String(err)}`);
+              continue;
+            }
+            let replayedOk = true;
+            for (const prevAction of prefixActions) {
+              if (!safeAct(altPlayer, prevAction, `${altLabel}:replay`)) {
+                replayedOk = false;
+                break;
+              }
+            }
+            played.push(altLabel);
+            if (
+              replayedOk &&
+              safeAct(altPlayer, { type: 'switch_fact', factId: altFid, to: altTo }, altLabel)
+            ) {
+              check(
+                altPlayer.screen.phase === 'free',
+                `${altLabel}: expected phase "free" after last round`
+              );
+              check(
+                altPlayer.screen.solved === false,
+                `${altLabel}: expected solved false in phase "free"`
+              );
+              check(
+                altPlayer.completed === true,
+                `${altLabel}: expected completed true after last round`
+              );
+              check(
+                altPlayer.screen.bestAnswerId === round.target,
+                `${altLabel}: expected bestAnswerId "${round.target}", got "${String(altPlayer.screen.bestAnswerId)}"`
+              );
+              check(
+                altPlayer.screen.reply?.tone === 'neutral',
+                `${altLabel}: expected neutral reply tone in phase "free"`
+              );
+              check(
+                altPlayer.screen.reply?.text === round.replies[altFid],
+                `${altLabel}: reply text mismatch`
+              );
+              check(
+                altPlayer.screen.round === null,
+                `${altLabel}: expected round null in phase "free"`
+              );
+              check(
+                altPlayer.screen.roundStart === null,
+                `${altLabel}: expected roundStart null in phase "free"`
+              );
+              if (altPlayer.screen.facts !== null) {
+                check(
+                  sameFactStates(extractFactStates(altPlayer.screen.facts), altStates),
+                  `${altLabel}: unexpected fact states after solving`
+                );
+              } else {
+                problems.push(`${altLabel}: expected facts to be non-null`);
+              }
+              checkSummary(altPlayer.screen, altLabel);
+            }
+          }
         }
       } else {
         const prefix = `round_${i}`;

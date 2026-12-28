@@ -25,9 +25,10 @@ export const OptionsControlSchema = z
     options: z
       .array(z.object({ id: LabIdSchema, label: LabLineSchema }).strict())
       .min(2)
-      .max(4),
+      .max(5),
     start: LabIdSchema,
     one_row: z.boolean().optional(),
+    stacked: z.boolean().optional(),
   })
   .strict();
 
