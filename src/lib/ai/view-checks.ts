@@ -6,6 +6,13 @@
  * Tutor for its one retry. They never say which choice is right.
  */
 
+import type { SyllabusOutOfScopeRuleLike } from '@/lib/content/qa/section17-scanner';
+import {
+  checkLikeAuthoredWidget,
+  checkScope,
+  type NewConceptCheck,
+  type NewConfigExercise,
+} from './view-authored-checks';
 import { checkDiagram, type NewDiagram } from './view-diagram-checks';
 
 export interface ViewProblem {
@@ -43,7 +50,14 @@ export interface NewWalkthrough {
 
 export type NewView =
   | { kind: 'scenario_walkthrough'; input: NewWalkthrough }
-  | { kind: 'architecture_diagram'; input: NewDiagram };
+  | { kind: 'architecture_diagram'; input: NewDiagram }
+  | { kind: 'config_inspector'; input: NewConfigExercise }
+  | { kind: 'concept_check'; input: NewConceptCheck };
+
+export interface NewViewContext {
+  /** Topics that the published syllabus leaves out, next to the ones built into the scanner. */
+  syllabusRules?: readonly SyllabusOutOfScopeRuleLike[];
+}
 
 export const MAX_NEW_WALKTHROUGH_DECISIONS = 2;
 
@@ -107,12 +121,23 @@ function checkWalkthrough(input: NewWalkthrough): ViewProblem[] {
   return problems;
 }
 
-/** Everything that is wrong with a new view. An empty list means it may be shown. */
-export function checkNewView(view: NewView): ViewProblem[] {
+function checkOwnRules(view: NewView): ViewProblem[] {
   switch (view.kind) {
     case 'scenario_walkthrough':
       return checkWalkthrough(view.input);
     case 'architecture_diagram':
       return checkDiagram(view.input);
+    case 'config_inspector':
+    case 'concept_check':
+      return [];
   }
+}
+
+/** Everything that is wrong with a new view. An empty list means it may be shown. */
+export function checkNewView(view: NewView, context: NewViewContext = {}): ViewProblem[] {
+  return [
+    ...checkOwnRules(view),
+    ...checkLikeAuthoredWidget(view),
+    ...checkScope(view, context.syllabusRules),
+  ];
 }

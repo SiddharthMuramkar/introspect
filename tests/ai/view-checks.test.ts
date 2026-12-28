@@ -3,6 +3,8 @@ import { checkNewView } from '@/lib/ai/view-checks';
 import type { WidgetAssetDocument } from '@/lib/content/schemas';
 import {
   assetsOfKind,
+  conceptCheckAsTutorInput,
+  configAsTutorInput,
   diagramAsTutorInput,
   loadPublicCourse,
   walkthroughAsTutorInput,
@@ -252,5 +254,104 @@ describe('A new Architecture Diagram (#167)', () => {
     const silent = sequence();
     silent.participants!.push({ id: 'lead', label: 'Shift lead', role: 'human' });
     expect(codes(silent)).toEqual(['box_off_the_path']);
+  });
+});
+
+describe('A new view passes the checks that authored widgets pass (#167)', () => {
+  const config = () => configAsTutorInput(assetById('config_inspector', 'asset_d2_t3_l1_mcp_config_inspector'));
+  const check = () =>
+    conceptCheckAsTutorInput(
+      structuredClone(assetsOfKind(assets, 'concept_check').find((a) => a.check_kind === 'single_choice')!)
+    );
+  const walkthrough = () =>
+    walkthroughAsTutorInput(assetById('scenario_walkthrough', 'asset_d1_t3_l1_handoff_walkthrough'));
+  const problems = (view: Parameters<typeof checkNewView>[0]) => checkNewView(view);
+  const codes = (view: Parameters<typeof checkNewView>[0]) => problems(view).map((p) => p.code);
+
+  it('passes every authored exercise and check when the Tutor would send the same words', () => {
+    const failed = [
+      ...assetsOfKind(assets, 'config_inspector').map((asset) => ({
+        id: asset.asset_id,
+        found: problems({ kind: 'config_inspector', input: configAsTutorInput(asset) }),
+      })),
+      ...assetsOfKind(assets, 'concept_check').map((asset) => ({
+        id: asset.asset_id,
+        found: problems({ kind: 'concept_check', input: conceptCheckAsTutorInput(asset) }),
+      })),
+    ].filter(({ found }) => found.length > 0);
+    expect(failed).toEqual([]);
+  });
+
+  it('fails an exercise whose reference file does not pass its own check', () => {
+    const input = config();
+    const [tab] = input.tabs;
+    input.referenceFiles = { [tab.id]: '{ "mcpServers": ' };
+    tab.referenceContent = undefined;
+    expect(codes({ kind: 'config_inspector', input })).toEqual(['authored_check_failed']);
+  });
+
+  it('fails an exercise that is already solved when it opens', () => {
+    const input = config();
+    const solved = input.tabs.map((tab) => ({
+      ...tab,
+      content: input.referenceFiles?.[tab.id] ?? tab.referenceContent ?? tab.content,
+    }));
+    expect(codes({ kind: 'config_inspector', input: { ...input, tabs: solved } })).toEqual([
+      'nothing_to_fix',
+    ]);
+  });
+
+  it('fails a walkthrough that never ends, or with a decision nobody can reach', () => {
+    const circle = walkthrough();
+    for (const choice of circle.stages[1].choices) choice.nextStageId = circle.stages[0].stageId;
+    for (const choice of circle.stages[0].choices) choice.nextStageId = circle.stages[1].stageId;
+    expect(codes({ kind: 'scenario_walkthrough', input: circle })).toContain('authored_check_failed');
+
+    const orphan = walkthrough();
+    for (const choice of orphan.stages[0].choices) choice.nextStageId = null;
+    expect(codes({ kind: 'scenario_walkthrough', input: orphan })).toEqual(['authored_check_failed']);
+  });
+
+  it('fails a check whose answer is not one of its options, or has two answers', () => {
+    const unknown = check();
+    unknown.correctOptionIds = ['opt_nowhere1'];
+    expect(codes({ kind: 'concept_check', input: unknown })).toEqual(['authored_check_failed']);
+    const two = check();
+    two.correctOptionIds = two.options.slice(0, 2).map((option) => option.id);
+    expect(codes({ kind: 'concept_check', input: two })).toEqual(['authored_check_failed']);
+  });
+
+  it('fails a check that does not explain each option, and says which one', () => {
+    const input = check();
+    const [first] = input.options;
+    delete input.perOptionRationales[first.id];
+    const found = problems({ kind: 'concept_check', input });
+    expect(found.map((p) => p.code)).toEqual(['authored_check_failed']);
+    expect(found[0].message).toContain(first.label);
+  });
+
+  it('takes the short ids and the answerKey that the Tutor sends today', () => {
+    const input = check();
+    const letters = new Map(input.options.map((option, i) => [option.id, 'abcd'[i]]));
+    expect(
+      codes({
+        kind: 'concept_check',
+        input: {
+          ...input,
+          options: input.options.map((o) => ({ ...o, id: letters.get(o.id)! })),
+          correctOptionIds: undefined,
+          answerKey: letters.get(input.correctOptionIds[0]),
+          perOptionRationales: Object.fromEntries(
+            Object.entries(input.perOptionRationales).map(([id, why]) => [letters.get(id)!, why])
+          ),
+        },
+      })
+    ).toEqual([]);
+  });
+
+  it('fails a view about something the exam guide leaves out', () => {
+    const input = walkthrough();
+    input.stages[1].choices[0].consequenceMarkdown = 'The team moves the agent to Amazon Bedrock.';
+    expect(codes({ kind: 'scenario_walkthrough', input })).toEqual(['out_of_scope']);
   });
 });
