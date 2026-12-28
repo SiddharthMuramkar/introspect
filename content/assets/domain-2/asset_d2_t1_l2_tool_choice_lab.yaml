@@ -1,0 +1,171 @@
+asset_id: asset_d2_t1_l2_tool_choice_lab
+lesson_id: topic-2-1-lesson-2
+widget_kind: what_if_lab
+title: "Bike shop uploads and daily question"
+task_statement_ids:
+  - "2.3"
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they pick `tool_choice` settings for a bike shop running Claude Opus 5
+  (which accepts forced calls) across three customer uploads (a receipt, a guarantee card, and
+  a repair quote) and the owner's end-of-day question, using `file_receipt`, `file_guarantee`,
+  and `file_quote`. Help them see why a row that is not sure gets a cross (`auto` alone on
+  uploads may only describe the file; `auto` on the owner's question might still file something),
+  why forcing `file_receipt` by name misfiles the guarantee card and repair quote as receipts,
+  why `none` guarantees a text-only reply for the owner while keeping tool definitions in context,
+  and why the upload-message instruction ("File this with the tool that fits.") changes only
+  `auto`—giving three winning combinations (`none` for the owner paired with `any` on uploads
+  ticked or not, or `auto` plus the tick, while checking that a tool ran). Do not reveal the
+  winning combinations before the learner tests them.
+lab:
+  form: guess_and_run
+  goal: "File each upload with the tool that fits. When the owner asks about the day, make sure that nothing is filed."
+  controls:
+    - type: options
+      id: uploads_choice
+      label: "Setting for the uploads"
+      start: auto
+      options:
+        - { id: auto, label: "`auto`" }
+        - { id: any, label: "`any`" }
+        - { id: file_receipt, label: "`file_receipt` by name" }
+        - { id: none, label: "`none`" }
+    - type: options
+      id: owner_choice
+      label: "Setting for the owner's question"
+      start: auto
+      options:
+        - { id: auto, label: "`auto`" }
+        - { id: any, label: "`any`" }
+        - { id: file_receipt, label: "`file_receipt` by name" }
+        - { id: none, label: "`none`" }
+    - type: ticks
+      id: upload_message
+      label: "Upload message"
+      ticks:
+        - id: ask_to_file
+          label: 'The upload message says "File this with the tool that fits."'
+          start: false
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: zero_or_one, label: "0 or 1" }
+      - { id: two_or_three, label: "2 or 3" }
+      - { id: all_four, label: "All 4" }
+  rows:
+    - id: upload_receipt
+      title: "Customer uploads a receipt"
+      outcomes:
+        - when: { uploads_choice: auto, ask_to_file: false }
+          right: false
+          text: "No tool guaranteed -> Claude may file it or only describe it."
+        - when: { uploads_choice: auto, ask_to_file: true }
+          right: true
+          text: 'Calls `file_receipt(doc: "receipt")` -> filed. Nothing forces this, so check that a tool was called.'
+        - when: { uploads_choice: any }
+          right: true
+          text: 'Calls `file_receipt(doc: "receipt")` -> Claude picks the tool that fits and files the receipt.'
+        - when: { uploads_choice: file_receipt }
+          right: true
+          text: 'Calls `file_receipt(doc: "receipt")` -> filed as a receipt.'
+        - when: { uploads_choice: none }
+          right: false
+          text: "No tool called -> only words; nothing is filed."
+    - id: upload_guarantee
+      title: "Customer uploads a guarantee card"
+      outcomes:
+        - when: { uploads_choice: auto, ask_to_file: false }
+          right: false
+          text: "No tool guaranteed -> Claude may file it or only describe it."
+        - when: { uploads_choice: auto, ask_to_file: true }
+          right: true
+          text: 'Calls `file_guarantee(doc: "guarantee card")` -> filed. Nothing forces this, so check that a tool was called.'
+        - when: { uploads_choice: any }
+          right: true
+          text: 'Calls `file_guarantee(doc: "guarantee card")` -> Claude picks the tool that fits and files the guarantee card.'
+        - when: { uploads_choice: file_receipt }
+          right: false
+          text: 'Calls `file_receipt(doc: "guarantee card")` -> filed as a receipt.'
+        - when: { uploads_choice: none }
+          right: false
+          text: "No tool called -> only words; nothing is filed."
+    - id: upload_quote
+      title: "Customer uploads a repair quote"
+      outcomes:
+        - when: { uploads_choice: auto, ask_to_file: false }
+          right: false
+          text: "No tool guaranteed -> Claude may file it or only describe it."
+        - when: { uploads_choice: auto, ask_to_file: true }
+          right: true
+          text: 'Calls `file_quote(doc: "repair quote")` -> filed. Nothing forces this, so check that a tool was called.'
+        - when: { uploads_choice: any }
+          right: true
+          text: 'Calls `file_quote(doc: "repair quote")` -> Claude picks the tool that fits and files the repair quote.'
+        - when: { uploads_choice: file_receipt }
+          right: false
+          text: 'Calls `file_receipt(doc: "repair quote")` -> filed as a receipt.'
+        - when: { uploads_choice: none }
+          right: false
+          text: "No tool called -> only words; nothing is filed."
+    - id: owner_question
+      title: 'Owner asks: "How did the day go?"'
+      outcomes:
+        - when: { owner_choice: auto }
+          right: false
+          text: "No block on tools -> Claude will probably answer in words, but it may file something."
+        - when: { owner_choice: any }
+          right: false
+          text: 'Calls `file_receipt(doc: "day summary")` -> it files something nobody uploaded.'
+        - when: { owner_choice: file_receipt }
+          right: false
+          text: 'Calls `file_receipt(doc: "day summary")` -> it files a receipt nobody uploaded.'
+        - when: { owner_choice: none }
+          right: true
+          text: "No tool called -> an answer in words; nothing is filed."
+  results:
+    - when: { uploads_choice: auto, ask_to_file: false, owner_choice: [auto, any, file_receipt] }
+      line: "0 of 4 went right."
+      why: "With `auto` and no instruction to file, Claude may file the receipt or only describe it, so the uploads aren't sure."
+    - when: { uploads_choice: auto, ask_to_file: false, owner_choice: none }
+      line: "1 of 4 went right."
+      why: "With `auto` and no instruction to file, Claude may file the receipt or only describe it, even though `none` keeps the owner's reply in words."
+    - when: { uploads_choice: none, owner_choice: [auto, any, file_receipt] }
+      line: "0 of 4 went right."
+      why: "Setting `none` on the uploads blocks every tool call, so Claude only replies in words and never files the receipt."
+    - when: { uploads_choice: none, owner_choice: none }
+      line: "1 of 4 went right."
+      why: "Setting `none` on the uploads blocks every tool call, so the receipt and other uploads get only words even though the owner's reply stays safe."
+    - when: { uploads_choice: file_receipt, owner_choice: [auto, any, file_receipt] }
+      line: "1 of 4 went right."
+      why: "Forcing `file_receipt` by name files the receipt, yet it forces the guarantee card and repair quote to be filed as receipts too."
+    - when: { uploads_choice: file_receipt, owner_choice: none }
+      line: "2 of 4 went right."
+      why: "Forcing `file_receipt` by name files the receipt and `none` keeps the owner's reply in words, yet the guarantee card and repair quote are filed as receipts."
+    - when:
+        - { uploads_choice: any, owner_choice: auto }
+        - { uploads_choice: auto, ask_to_file: true, owner_choice: auto }
+      line: "3 of 4 went right."
+      why: "All three uploads went to the tool that fits, yet `auto` on the owner's question can't guarantee that nothing is filed."
+    - when:
+        - { uploads_choice: any, owner_choice: any }
+        - { uploads_choice: auto, ask_to_file: true, owner_choice: any }
+      line: "3 of 4 went right."
+      why: "All three uploads went to the tool that fits, yet `any` on the owner's question forces Claude to file something nobody uploaded."
+    - when:
+        - { uploads_choice: any, owner_choice: file_receipt }
+        - { uploads_choice: auto, ask_to_file: true, owner_choice: file_receipt }
+      line: "3 of 4 went right."
+      why: "All three uploads went to the tool that fits, yet forcing `file_receipt` on the owner's question makes Claude file a receipt nobody uploaded."
+    - when: { uploads_choice: any, owner_choice: none }
+      line: "4 of 4 went right."
+      why: "`any` guarantees a tool call on each upload while letting Claude pick `file_receipt`, `file_guarantee`, or `file_quote`, and `none` guarantees an answer in words for the owner."
+    - when: { uploads_choice: auto, ask_to_file: true, owner_choice: none }
+      line: "4 of 4 went right."
+      why: "Asking Claude to file under `auto` sends each upload to the tool that fits and `none` guarantees an answer in words for the owner; because nothing forces `auto`, your code still checks that a tool was called."
