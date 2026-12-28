@@ -1037,10 +1037,9 @@ test.describe('Ticket #170 — Request Lab, order the parts (Lesson 5.1.1 Step 4
     }
   });
 
-  test('desktop heights <= 1,140 px and visible-together check at 1512x850 and 1728x990', async ({
+  test('desktop heights <= 1,140 px and visible-together check at 1512x850 and 1728x990 @desktop-only', async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name.includes('mobile'), 'Desktop layout check only');
+  }) => {
     test.setTimeout(120_000);
 
     const viewports = [

@@ -769,13 +769,9 @@ test.describe('Ticket #164 — What-if Lab, change a fact (Lesson 2.2.1 Step 3)'
     }
   });
 
-  test('7. widget stays <= 1,140 px in every state and facts + Best answer now stay visible together at 1512x850 and 1728x990', async ({
+  test('7. widget stays <= 1,140 px in every state and facts + Best answer now stay visible together at 1512x850 and 1728x990 @desktop-only', async ({
     page,
-  }, testInfo) => {
-    test.skip(
-      testInfo.project.name !== 'desktop-chrome',
-      'Laptop viewport height and visible-together check runs on desktop-chrome'
-    );
+  }) => {
     test.setTimeout(120_000);
 
     const viewports = [

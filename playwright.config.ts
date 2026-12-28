@@ -36,6 +36,7 @@ export default defineConfig({
     {
       name: 'mobile-390',
       testIgnore: ['**/debrief-card-159.spec.ts', '**/source-marks-155.spec.ts'],
+      grepInvert: /@desktop-only/,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 390, height: 844 },

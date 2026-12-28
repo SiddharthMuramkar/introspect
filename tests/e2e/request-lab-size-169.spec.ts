@@ -837,13 +837,9 @@ test.describe('Ticket #169 — Request Lab size form (Lesson 5.1.1 Steps 1–3)'
     }
   });
 
-  test('7. desktop layout at 1512x850 and 1728x990 keeps heights <= 1,140 px, parts non-scrolling, and controls+size / button+reply visible together', async ({
+  test('7. desktop layout at 1512x850 and 1728x990 keeps heights <= 1,140 px, parts non-scrolling, and controls+size / button+reply visible together @desktop-only', async ({
     page,
-  }, testInfo) => {
-    test.skip(
-      testInfo.project.name.includes('mobile'),
-      'Desktop laptop viewport height and visible-together checks run on desktop-chrome'
-    );
+  }) => {
     test.setTimeout(120_000);
     await authenticateLearner(page, `wos_169_layout_${Date.now()}`);
 

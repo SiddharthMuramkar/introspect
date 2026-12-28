@@ -644,13 +644,9 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
     expect(overflow).toBeLessThanOrEqual(1);
   });
 
-  test('Desktop layout height (<= 1,140 px) and visible-together after Run on Steps 2 and 4 at 1512x850 and 1728x990', async ({
+  test('Desktop layout height (<= 1,140 px) and visible-together after Run on Steps 2 and 4 at 1512x850 and 1728x990 @desktop-only', async ({
     page,
-  }, testInfo) => {
-    test.skip(
-      testInfo.project.name.includes('mobile'),
-      'Desktop viewport height and visible-together assertions run on desktop-chrome'
-    );
+  }) => {
     test.setTimeout(90_000);
 
     const viewports = [

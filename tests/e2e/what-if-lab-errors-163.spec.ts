@@ -947,11 +947,9 @@ test.describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', (
     }
   });
 
-  test('desktop heights <= 1,140 px in all 5 states and visible-together after Run at 1512x850 and 1728x990 across Steps 1, 2, and 4', async ({
+  test('desktop heights <= 1,140 px in all 5 states and visible-together after Run at 1512x850 and 1728x990 across Steps 1, 2, and 4 @desktop-only', async ({
     page,
-  }, testInfo) => {
-    const isMobile = testInfo.project.name.includes('mobile');
-    test.skip(isMobile, 'Desktop-only viewport height and visible-together check');
+  }) => {
     test.setTimeout(180_000);
 
     for (const vp of LOOK_LOCK_VIEWPORTS) {
