@@ -4,7 +4,7 @@ import path from 'node:path';
 /** Raw runs hold full passages and stay outside the repository. */
 export const RUNS_DIR = path.join(homedir(), '.local/state/implement-spec-ultra/spec-137/beginner-runs');
 
-export type RunPart = 'question' | 'conversation' | 'new_view';
+export type RunPart = 'question' | 'conversation' | 'new_view' | 'widget_question';
 
 export interface SavedSource {
   sectionKey: string;
@@ -49,6 +49,8 @@ export interface RunInfo {
   finishedAt: string | null;
   git: { commit: string; dirty: boolean; trees: Record<'src' | 'content' | 'migrations', string> };
   questionsSha256: string;
+  /** Hash of the 6 widget questions (#171) when included in the run. */
+  widgetQuestionsSha256?: string;
   namespace: string;
   learnersAtOnce: number;
   machineLoad: { start: number[]; end: number[] | null };
@@ -59,6 +61,8 @@ export interface RunInfo {
   itemsSaved: number;
   /** True only when every item of the full run was attempted. */
   complete: boolean;
+  /** Set to `'widget_questions'` for a run containing only the 6 widget questions (#171). */
+  mode?: 'full' | 'widget_questions';
 }
 
 export interface SourcesFile {

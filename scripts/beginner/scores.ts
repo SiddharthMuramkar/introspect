@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { sha256, writeJsonAtomic } from '../lib/eval-run';
-import { cases } from './cases';
+import { cases, widgetQuestions as allWidgetQuestions, type WidgetKind } from './cases';
 import { GRADER_HASH } from './grader';
 import type { RunItem, SourcesFile } from './run-files';
 import {
@@ -13,6 +13,7 @@ import {
   readSourcesFile,
   RIGHT,
   SUPPORT,
+  WIDGET_ITEM_IDS,
   type Grade,
   type GradeLine,
   type SavedRunInfo,
@@ -30,7 +31,24 @@ export type Part = (typeof PARTS)[number];
 /** Exit codes add up, so one number says everything that failed. */
 export const EXIT = { noResult: 1, questions: 2, conversations: 4, views: 8, sources: 16, limits: 32, brokenControl: 64 };
 
-const ITEM_PART: Record<RunItem['part'], Part> = {
+/**
+ * Pre-#171 hash of the 100 core questions before wording-only on-screen alignment for Spec 3
+ * Lessons 1.1.1, 2.2.1, and 5.1.1 (d1-01, d2-12, d5-01, d5-02, d5-04, and the d5-02 follow-up).
+ * All 100 core question IDs, misconceptions, 10 follow-ups, 12 views, and 91 answerable passages
+ * stayed the same, so historical baselines recorded under this hash remain comparable to runs
+ * collected with the updated wording until a fresh baseline is saved.
+ */
+export const COMPATIBLE_BASELINE_QUESTIONS_SHA256: readonly string[] = [
+  'aa911bb003276130690d7660bb42f935e94dfa63dd7fa7748fa0070b928fd018',
+];
+
+/** Whether a saved baseline's question hash is valid for comparing against a run's question hash. */
+export function isCompatibleBaselineQuestionsHash(baselineHash: string, runHash: string): boolean {
+  if (baselineHash === runHash) return true;
+  return runHash === sha256(cases) && COMPATIBLE_BASELINE_QUESTIONS_SHA256.includes(baselineHash);
+}
+
+const CORE_ITEM_PART: Partial<Record<RunItem['part'], Part>> = {
   question: 'questions',
   conversation: 'conversations',
   new_view: 'views',
@@ -84,6 +102,33 @@ type ItemGrades = z.infer<typeof ItemGradesSchema>;
 const PartScoresSchema = z.record(z.enum(PARTS), z.record(z.string(), z.number()));
 type PartScores = z.infer<typeof PartScoresSchema>;
 
+export interface WidgetQuestionResult {
+  itemId: string;
+  widgetKind: WidgetKind;
+  assetId: string;
+  lessonId: string;
+  step: number;
+  answered: boolean;
+  grade: Grade | null;
+}
+
+export interface WidgetKindScores {
+  total: number;
+  graded: number;
+  right: number;
+  scores: Record<string, number>;
+}
+
+/** Scores for the 6 widget questions (#171), always counted apart from the 100 core questions. */
+export interface WidgetQuestionsSummary {
+  total: number;
+  graded: number;
+  right: number;
+  scores: Record<string, number>;
+  byKind: Record<WidgetKind, WidgetKindScores>;
+  items: WidgetQuestionResult[];
+}
+
 export interface ScoredRun {
   info: SavedRunInfo;
   items: RunItem[];
@@ -91,6 +136,8 @@ export interface ScoredRun {
   good: Map<string, Grade>;
   sources: SourcesFile | null;
   scores: PartScores;
+  /** Separate summary of the 6 widget questions when present in the run; null for core-only runs. */
+  widgetQuestions: WidgetQuestionsSummary | null;
   /** Lesson chat only: the questions and the conversations. */
   firstWordsP95Ms: number | null;
   graderModels: string[];
@@ -100,6 +147,43 @@ export interface ScoredRun {
 
 const shortList = (ids: string[]) => (ids.length > 12 ? `${ids.slice(0, 12).join(', ')} and ${ids.length - 12} more` : ids.join(', '));
 
+function scoreReplySet(grades: Grade[]): Record<string, number> {
+  return grades.length ? Object.fromEntries(REPLY_SCORES.map((score) => [score.key, score.of(grades)])) : {};
+}
+
+function summarizeWidgetQuestions(
+  itemById: ReadonlyMap<string, RunItem>,
+  good: ReadonlyMap<string, Grade>
+): WidgetQuestionsSummary {
+  const results: WidgetQuestionResult[] = allWidgetQuestions.map((q) => ({
+    itemId: q.id,
+    widgetKind: q.widgetKind,
+    assetId: q.assetId,
+    lessonId: q.lessonId,
+    step: q.step,
+    answered: itemById.get(q.id)?.answered ?? false,
+    grade: good.get(q.id) ?? null,
+  }));
+  const summarize = (subset: WidgetQuestionResult[]): WidgetKindScores => {
+    const graded = subset.flatMap((entry) => (entry.grade ? [entry.grade] : []));
+    return {
+      total: subset.length,
+      graded: graded.length,
+      right: graded.filter((g) => g.right === 'right').length,
+      scores: scoreReplySet(graded),
+    };
+  };
+  const all = summarize(results);
+  return {
+    ...all,
+    byKind: {
+      request_lab: summarize(results.filter((r) => r.widgetKind === 'request_lab')),
+      what_if_lab: summarize(results.filter((r) => r.widgetKind === 'what_if_lab')),
+    },
+    items: results,
+  };
+}
+
 export async function readScoredRun(dir: string): Promise<ScoredRun> {
   const [info, items, grades, sources] = [
     await readRunInfo(dir),
@@ -107,8 +191,15 @@ export async function readScoredRun(dir: string): Promise<ScoredRun> {
     await readGrades(dir),
     await readSourcesFile(dir),
   ];
+  const isWidgetOnly = info.mode === 'widget_questions';
   const good = new Map([...grades].flatMap(([id, grade]) => (grade.failed ? [] : [[id, grade] as const])));
-  const partOf = new Map(items.map((item) => [item.itemId, ITEM_PART[item.part]]));
+  const itemById = new Map(items.map((item) => [item.itemId, item]));
+  const partOf = new Map(
+    items.flatMap((item) => {
+      const part = CORE_ITEM_PART[item.part];
+      return part ? [[item.itemId, part] as const] : [];
+    })
+  );
 
   const scores: PartScores = { questions: {}, conversations: {}, views: {}, sources: { hits: sources?.hits ?? 0 } };
   for (const part of ['questions', 'conversations', 'views'] as const) {
@@ -116,24 +207,51 @@ export async function readScoredRun(dir: string): Promise<ScoredRun> {
     if (ofPart.length) scores[part] = Object.fromEntries(SCORES[part].map((score) => [score.key, score.of(ofPart)]));
   }
 
+  const widgetItems = items.filter((item) => item.part === 'widget_question');
+  const widgetQuestions = isWidgetOnly || widgetItems.length > 0 ? summarizeWidgetQuestions(itemById, good) : null;
+
   const times = items
-    .filter((item) => item.part !== 'new_view' && item.firstWordMs !== null)
+    .filter((item) =>
+      isWidgetOnly
+        ? item.part === 'widget_question' && item.firstWordMs !== null
+        : (item.part === 'question' || item.part === 'conversation') && item.firstWordMs !== null
+    )
     .map((item) => item.firstWordMs!)
     .sort((a, b) => a - b);
 
   const gaps: string[] = [];
-  const noReply = EXPECTED_ITEM_IDS.filter((id) => !partOf.has(id));
   const noGrade = items.map((item) => item.itemId).filter((id) => !good.has(id));
   const otherRules = [...good.values()].filter((grade) => grade.graderHash !== GRADER_HASH).map((grade) => grade.itemId);
   if (!info.complete) gaps.push('The run did not finish.');
-  if (noReply.length) gaps.push(`These were never asked: ${shortList(noReply)}.`);
+  if (isWidgetOnly) {
+    const noReply = WIDGET_ITEM_IDS.filter((id) => !itemById.has(id));
+    if (noReply.length) gaps.push(`These widget questions were never asked: ${shortList(noReply)}.`);
+  } else {
+    const noReply = EXPECTED_ITEM_IDS.filter((id) => !partOf.has(id));
+    if (noReply.length) gaps.push(`These were never asked: ${shortList(noReply)}.`);
+    if (widgetItems.length > 0) {
+      const missingWidget = WIDGET_ITEM_IDS.filter((id) => !itemById.has(id));
+      if (missingWidget.length) gaps.push(`These widget questions were never asked: ${shortList(missingWidget)}.`);
+    }
+    if (!sources || Object.keys(sources.questions).length !== cases.questions.length) {
+      gaps.push('The sources part did not finish.');
+    }
+  }
   if (noGrade.length) gaps.push(`These have no grade: ${shortList(noGrade)}.`);
   if (otherRules.length) gaps.push(`These were graded with other instructions, so grade the run again: ${shortList(otherRules)}.`);
-  if (!sources || Object.keys(sources.questions).length !== cases.questions.length) gaps.push('The sources part did not finish.');
-  if (info.questionsSha256 !== sha256(cases)) gaps.push('The questions changed after this run.');
+  if (isWidgetOnly) {
+    if (info.widgetQuestionsSha256 !== sha256(allWidgetQuestions)) {
+      gaps.push('The widget questions changed after this run.');
+    }
+  } else {
+    if (info.questionsSha256 !== sha256(cases)) gaps.push('The questions changed after this run.');
+    if (widgetItems.length > 0 && info.widgetQuestionsSha256 && info.widgetQuestionsSha256 !== sha256(allWidgetQuestions)) {
+      gaps.push('The widget questions changed after this run.');
+    }
+  }
 
   return {
-    info, items, grades, good, sources, scores, gaps,
+    info, items, grades, good, sources, scores, widgetQuestions, gaps,
     // The smallest time that at least 95% of the replies did not exceed.
     firstWordsP95Ms: times.length ? times[Math.ceil(0.95 * times.length) - 1] : null,
     graderModels: [...new Set([...good.values()].map((grade) => grade.graderModel).filter((model) => model !== 'none'))],
@@ -182,6 +300,9 @@ export async function saveBaseline(file: string, dirs: string[]): Promise<Baseli
   const runs = await Promise.all(dirs.map(readScoredRun));
   for (const run of runs) {
     if (run.info.control) throw new Error(`${run.info.runId} is a control, not a run of the Tutor.`);
+    if (run.info.mode === 'widget_questions') {
+      throw new Error(`${run.info.runId} has only widget questions, not a full core run.`);
+    }
     if (run.gaps.length) throw new Error(`${run.info.runId} can't be part of the baseline. ${run.gaps.join(' ')}`);
     if (run.firstWordsP95Ms === null) throw new Error(`${run.info.runId} has no reply times.`);
   }
@@ -220,7 +341,11 @@ export async function saveBaseline(file: string, dirs: string[]): Promise<Baseli
       firstWordsP95Ms: run.firstWordsP95Ms!,
       tutorCostMicrousd: run.info.tutorCostMicrousd,
       scores: run.scores,
-      items: Object.fromEntries([...run.good].map(([id, grade]) => [id, ItemGradesSchema.parse(grade)])),
+      items: Object.fromEntries(
+        [...run.good]
+          .filter(([id]) => EXPECTED_ITEM_IDS.includes(id))
+          .map(([id, grade]) => [id, ItemGradesSchema.parse(grade)])
+      ),
       sourceHits: Object.fromEntries(
         Object.entries(run.sources!.questions).flatMap(([id, { hit }]) => (hit === null ? [] : [[id, hit]]))
       ),
@@ -317,10 +442,26 @@ function findLower(run: ScoredRun, baseline: Baseline): Verdict['lower'] {
 
 export function compare(run: ScoredRun, baseline: Baseline | null): Verdict {
   const gaps = [...run.gaps];
+  if (run.info.mode === 'widget_questions') {
+    const limits = checkLimits(run, null);
+    let exitCode = gaps.length ? EXIT.noResult : 0;
+    if (limits.some((limit) => limit.failed)) exitCode |= EXIT.limits;
+    if (
+      run.widgetQuestions &&
+      run.widgetQuestions.graded === run.widgetQuestions.total &&
+      run.widgetQuestions.right < run.widgetQuestions.total
+    ) {
+      exitCode |= EXIT.questions;
+    }
+    return { rows: [], limits, gaps, lower: [], exitCode };
+  }
+
   if (!baseline) {
     gaps.push('There is no baseline to compare with. Save one with --save-baseline.');
   } else {
-    if (baseline.questionsSha256 !== run.info.questionsSha256) gaps.push('The baseline was made with other questions.');
+    if (!isCompatibleBaselineQuestionsHash(baseline.questionsSha256, run.info.questionsSha256)) {
+      gaps.push('The baseline was made with other questions.');
+    }
     if (baseline.graderHash !== GRADER_HASH) gaps.push('The baseline was graded with other instructions.');
     const other = run.graderModels.filter((model) => model !== baseline.graderModel);
     if (other.length) gaps.push(`${other.join(' and ')} graded this run, and ${baseline.graderModel} graded the baseline.`);
