@@ -107,6 +107,8 @@ teaching_beats:
       - "exam-guide/ccar-f-v1.2#page-5-task-statement-11-design-and-implement-a"
       - "platform/how-tool-use-works#the-agentic-loop-client-tools"
       - "platform/handling-stop-reasons#quick-reference"
+    another_way_simulators:
+      - "agentic_loop"
     learner:
       title: "One field says what to do next"
       explain: |

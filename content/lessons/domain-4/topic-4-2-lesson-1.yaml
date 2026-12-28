@@ -184,6 +184,8 @@ teaching_beats:
     check_goal: "Learner separates structural schema guarantees from post-parse semantic validation responsibilities."
     asset_ids:
       - asset_d4_t2_l1_semantics_check
+    another_way_simulators:
+      - "validation_retry"
     learner:
       title: "Valid JSON can still hold wrong facts"
       explain: |

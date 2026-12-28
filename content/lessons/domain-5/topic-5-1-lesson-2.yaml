@@ -110,6 +110,8 @@ teaching_beats:
       - asset_d5_t1_l2_summary_check
     pinned_source_refs:
       - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
+    another_way_simulators:
+      - "context_compaction"
     learner:
       title: "What a summary needs to hold"
       explain: |

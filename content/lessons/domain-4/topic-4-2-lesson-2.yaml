@@ -56,6 +56,8 @@ teaching_beats:
     check_goal: "Learner chooses a two-layer design with stated and counted values, a conflict flag, and post-schema code checks in Walkthrough Decision 1."
     asset_ids:
       - asset_d4_t2_l2_retry_diagram
+    another_way_simulators:
+      - "validation_retry"
     learner:
       title: "Run two checks before saving data"
       explain: |
@@ -144,6 +146,8 @@ teaching_beats:
       - asset_d4_t2_l2_nonretry_check
     pinned_source_refs:
       - "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
+    another_way_simulators:
+      - "validation_retry"
     learner:
       title: "Know when to stop retrying"
       explain: |
