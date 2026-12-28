@@ -227,6 +227,59 @@ async function performStepAction(params: {
   }
 
   if (asset.widget_kind === 'config_inspector') {
+    const examplePanel = region.getByTestId('config-finished-example-panel');
+    if ((await examplePanel.count()) > 0 && (await examplePanel.isVisible())) {
+      const surfaceEl = region.locator('[data-testid^="lesson-surface-"]').first();
+      const exampleInitPx = await surfaceEl.evaluate((el) =>
+        Math.ceil(el.getBoundingClientRect().height)
+      );
+      expect(
+        exampleInitPx,
+        `${bundle.lesson.lesson_id}/${beatId}/${assetId} Finished example opening height (${exampleInitPx}px) must be <= 800px`
+      ).toBeLessThanOrEqual(800);
+
+      // Click the annotated line with the longest note to check the tallest Finished example state
+      const longestAnn = [...(asset.finished_example?.annotations ?? [])].sort(
+        (a, b) => b.note.length - a.note.length
+      )[0];
+      let exampleClickedPx = exampleInitPx;
+      if (longestAnn) {
+        const lineBtn = region.getByTestId(`config-finished-example-line-${longestAnn.line}`);
+        await lineBtn.click();
+        await expect(lineBtn).toHaveAttribute('data-selected', 'true');
+        exampleClickedPx = await surfaceEl.evaluate((el) =>
+          Math.ceil(el.getBoundingClientRect().height)
+        );
+        expect(
+          exampleClickedPx,
+          `${bundle.lesson.lesson_id}/${beatId}/${assetId} Finished example clicked height (${exampleClickedPx}px) must be <= 800px`
+        ).toBeLessThanOrEqual(800);
+      }
+
+      // Switch to the first Learner file tab before pressing Check my work
+      const firstLearnerTabId = asset.tabs[0]?.id;
+      if (firstLearnerTabId) {
+        const patchDone = page.waitForResponse(
+          (res) =>
+            res.request().method() === 'PATCH' &&
+            res.url().includes('/api/a2ui/surfaces/') &&
+            res.status() === 200,
+          { timeout: 10_000 }
+        );
+        await region.getByTestId(`config-file-tab-${firstLearnerTabId}`).click();
+        await expect(region.getByTestId('config-inspector-editor')).toBeVisible({
+          timeout: 10_000,
+        });
+        await patchDone;
+        const learnerTabPx = await surfaceEl.evaluate((el) =>
+          Math.ceil(el.getBoundingClientRect().height)
+        );
+        console.log(
+          `[widget-heights][finished-example] ${bundle.lesson.lesson_id}/${beatId}/${assetId}: exampleInit=${exampleInitPx}px exampleClicked=${exampleClickedPx}px learnerTab=${learnerTabPx}px`
+        );
+      }
+    }
+
     const validateBtn = region.getByTestId('config-inspector-validate-btn');
     await expect(validateBtn).toBeVisible({ timeout: 10_000 });
     await expect(validateBtn).toBeEnabled({ timeout: 5_000 });

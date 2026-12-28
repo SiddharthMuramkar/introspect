@@ -660,10 +660,19 @@ function handleValidateConfig(params: {
     nowIso,
   });
 
+  const requestedActiveFileId =
+    typeof args.activeFileId === 'string' &&
+    args.activeFileId.trim() &&
+    args.activeFileId.trim() !== FINISHED_EXAMPLE_TAB_ID &&
+    (declaredTabIds.size === 0 || declaredTabIds.has(args.activeFileId.trim()))
+      ? args.activeFileId.trim()
+      : undefined;
+
   const nextCreateSurfaceMessage = applyRpcResultToSurface(
     surface.publicSnapshot,
     'config_inspector',
-    result
+    result,
+    requestedActiveFileId ? { activeFileId: requestedActiveFileId } : undefined
   );
   const nextState = extractSurfaceState(nextCreateSurfaceMessage);
   return { result, nextCreateSurfaceMessage, nextState };

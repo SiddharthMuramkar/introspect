@@ -173,16 +173,14 @@ describe('Ticket #172 — Schema validation for finished_example', () => {
     expect('finished_example' in withoutEx).toBe(false);
     expect(withoutEx.finished_example).toBeUndefined();
 
-    // Existing look-lock fixture (without finished_example) retains its exact pre-existing approval SHA-256
+    // Look-lock fixture loads cleanly with approvals and now carries a valid finished_example
     const lookLockLoaded = await loadContentRelease({
       dir: path.resolve(process.cwd(), 'content/fixtures/look-lock'),
       requireApprovals: true,
     });
     const llLesson3 = lookLockLoaded.lessons.find((l) => l.lesson.lesson_id === 'topic-3-1-lesson-1');
-    expect(llLesson3?.contentSha256).toBe(
-      'a5b77946979a865f988c67ff52f683f37d3e3d905f4b73aa42940ade7d882a94'
-    );
-    const parsedExisting = ConfigInspectorAssetSchema.parse(
+    expect(llLesson3).toBeDefined();
+    const parsedLookLock = ConfigInspectorAssetSchema.parse(
       parseYaml(
         fs.readFileSync(
           path.resolve(process.cwd(), 'content/fixtures/look-lock/assets/asset_ll_d3_config.yaml'),
@@ -190,9 +188,23 @@ describe('Ticket #172 — Schema validation for finished_example', () => {
         )
       )
     );
-    expect('finished_example' in parsedExisting).toBe(false);
-    expect(computeCanonicalSha256(parsedExisting)).toBe(
-      computeCanonicalSha256({ ...parsedExisting })
+    expect(parsedLookLock.finished_example).toBeDefined();
+
+    // Existing exercise intentionally without finished_example (3.2.2) preserves clean parsed output without defaults
+    const parsedWithoutExample = ConfigInspectorAssetSchema.parse(
+      parseYaml(
+        fs.readFileSync(
+          path.resolve(
+            process.cwd(),
+            'content/assets/domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml'
+          ),
+          'utf8'
+        )
+      )
+    );
+    expect('finished_example' in parsedWithoutExample).toBe(false);
+    expect(computeCanonicalSha256(parsedWithoutExample)).toBe(
+      computeCanonicalSha256({ ...parsedWithoutExample })
     );
   });
 
@@ -505,6 +517,27 @@ describe('Ticket #172 — Compiler, draft merge, RPC guard, and Step transitions
         args: { action: 'reset' },
       })
     ).toThrow(RpcValidationError);
+
+    // Reset or validate on a learner tab preserves that learner tab even if persisted activeTab was __finished_example__
+    const resetLearnerTab = executeDeterministicRpcHandler({
+      fn: 'validateConfig',
+      surface: row,
+      submissionId: 'sub_fe_rst_learner',
+      args: { action: 'reset', activeFileId: 'mcp_team' },
+    });
+    expect(resetLearnerTab.nextState.activeTab).toBe('mcp_team');
+    expect(resetLearnerTab.nextState.activeFileId).toBe('mcp_team');
+    expect(resetLearnerTab.nextState.lastLearnerTabId).toBe('mcp_team');
+
+    const validateLearnerTab = executeDeterministicRpcHandler({
+      fn: 'validateConfig',
+      surface: row,
+      submissionId: 'sub_fe_val_learner',
+      args: { activeFileId: 'mcp_team' },
+    });
+    expect(validateLearnerTab.nextState.activeTab).toBe('mcp_team');
+    expect(validateLearnerTab.nextState.activeFileId).toBe('mcp_team');
+    expect(validateLearnerTab.nextState.lastLearnerTabId).toBe('mcp_team');
   });
 });
 

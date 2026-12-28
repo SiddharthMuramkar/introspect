@@ -1768,6 +1768,7 @@ export function applyRpcResultToSurface(
     machine?: SimulationMachineState;
     machinesByBeat?: Record<string, SimulationMachineState>;
     lastRun?: SimulationRunResult | null;
+    activeFileId?: string;
   }
 ): Record<string, unknown> {
   const { rootKey } = getRootStateKey(existingCreateSurfaceMessage);
@@ -1825,6 +1826,28 @@ export function applyRpcResultToSurface(
     }
   } else if (kind === 'config_inspector') {
     const r = result as Record<string, unknown>;
+    const resolvedActiveFileId =
+      typeof options?.activeFileId === 'string' &&
+      options.activeFileId &&
+      options.activeFileId !== FINISHED_EXAMPLE_TAB_ID
+        ? options.activeFileId
+        : typeof r.activeFileId === 'string' &&
+            r.activeFileId &&
+            r.activeFileId !== FINISHED_EXAMPLE_TAB_ID
+          ? r.activeFileId
+          : null;
+    if (resolvedActiveFileId) {
+      stateObj.activeTab = resolvedActiveFileId;
+      stateObj.activeFile = resolvedActiveFileId;
+      stateObj.activeFileId = resolvedActiveFileId;
+      if (
+        stateObj.finishedExample &&
+        typeof stateObj.finishedExample === 'object' &&
+        !Array.isArray(stateObj.finishedExample)
+      ) {
+        stateObj.lastLearnerTabId = resolvedActiveFileId;
+      }
+    }
     if (r.reset === true) {
       if (r.draftFiles && typeof r.draftFiles === 'object' && !Array.isArray(r.draftFiles)) {
         stateObj.draftFiles = deepClone(r.draftFiles);
