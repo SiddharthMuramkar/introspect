@@ -212,3 +212,40 @@ reference_solution:
     - If a filing was amended this year, open the amendment too and return both records.
     - Stop when PJM's 2026 filings are covered.
     - If a call fails, report which call it was and whether trying again might help. Don't guess a missing number.
+finished_example:
+  company_line: "Finished example for Cedar Street Bakery, a bakery comparing flour mills."
+  path: "agents/supplier-checker-brief.md"
+  file_kind: claude_md
+  language: markdown
+  content: |
+    # Brief for supplier_checker
+
+    ## Goal
+    - Compare wholesale bread-flour prices across our six regional mills.
+
+    ## Limits
+    - Read price sheets only. Don't place orders or message mills.
+    - Leave out retail bags under 25 lb.
+
+    ## Output
+    - For each mill: mill name, bag weight, price per pound, and quote ID.
+
+    ## When to stop, and extra leads
+    - If a mill posts a winter price sheet, check it and return both prices.
+    - Stop once all six mills are checked.
+    - If a portal fails, report the error instead of filling in a price.
+  annotations:
+    - line: 4
+      note: "Without a clear goal, a fresh subagent lacks the caller's chat history and guesses what to search for."
+    - line: 7
+      note: "Without explicit limits, the subagent may take unwanted actions if its tools allow them."
+    - line: 8
+      note: "Without this boundary, the subagent wastes turns collecting retail bags that don't fit the task."
+    - line: 11
+      note: "Without named output fields, the subagent returns unstructured prose the coordinator may have to request again."
+    - line: 14
+      note: "Without room to follow leads, a rigid brief makes the subagent skip a newer seasonal price sheet it uncovers."
+    - line: 15
+      note: "Without a stopping point, the subagent can keep searching instead of returning its results to the coordinator."
+    - line: 16
+      note: "Without this rule, the subagent may hide a failed lookup or invent a price instead of reporting the gap."

@@ -171,3 +171,40 @@ reference_solution:
         ]
       }
     }
+finished_example:
+  company_line: "Finished example for Linden Goods, an online home-goods shop."
+  path: ".claude/settings.json"
+  file_kind: settings_json
+  language: json
+  content: |
+    {
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "^mcp__shop__apply_discount$",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node",
+                "args": ["${CLAUDE_PROJECT_DIR}/scripts/check-discount.mjs"],
+                "onFailure": "block",
+                "timeout": 5
+              }
+            ]
+          }
+        ]
+      }
+    }
+  annotations:
+    - line: 3
+      note: "Without the exact `PreToolUse` event name, this hook never runs before the tool call to block it."
+    - line: 5
+      note: "Without `matcher`, this hook runs on every tool call instead of only `mcp__shop__apply_discount`."
+    - line: 8
+      note: "Without `\"type\": \"command\"`, Claude Code rejects the handler because it does not know how to run it."
+    - line: 10
+      note: "Without `args` and `${CLAUDE_PROJECT_DIR}`, `node` runs with no script path anchored to the project folder."
+    - line: 11
+      note: "Without `\"onFailure\": \"block\"`, a missing or crashing script lets the discount tool run anyway."
+    - line: 12
+      note: "Without `timeout`, a hung command hook can wait up to the 600-second default before failing."

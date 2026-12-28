@@ -86,8 +86,8 @@ teaching_beats:
         - `coverage_verifier` checks sources, dates and gaps
 
         If the coordinator could read filings too, raw pages would soon crowd the window it needs for the report.
-      try_it: "Get `filing_extractor` ready to cover PJM. The first file holds the settings from its `AgentDefinition`. Its servers are already connected, so there's no `mcpServers` to add: keep only the tools its job needs. The second file is the brief that the coordinator sends with `Task`. Write one that works for someone who never saw the analyst's request. The analyst wants a source link and an effective date for each finding, and has heard that some filings were amended this year. Click Check my work to test both files."
-      opener: "You're setting up `filing_extractor` to cover PJM. Start with its tools: for each one in the file, what in this worker's job would need it?"
+      try_it: "Get `filing_extractor` ready to cover PJM. `filing-extractor.json` holds the settings from its `AgentDefinition`. Its servers are already connected, so there's no `mcpServers` to add: keep only the tools its job needs. `filing-extractor-brief.md` is the brief that the coordinator sends with `Task`. Write one that works for someone who never saw the analyst's request. The analyst wants a source link and an effective date for each finding, and has heard that some filings were amended this year. Click Check my work to test both files."
+      opener: "You're setting up `filing_extractor` to cover PJM. Start with its tools: for each one in `filing-extractor.json`, what in this worker's job would need it?"
       starters:
         - "Why keep docket tools off the coordinator?"
         - "What makes a brief complete?"

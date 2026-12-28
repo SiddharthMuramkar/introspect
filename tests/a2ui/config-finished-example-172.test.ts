@@ -185,7 +185,7 @@ describe('Ticket #172 — Schema validation for finished_example', () => {
     const parsedExisting = ConfigInspectorAssetSchema.parse(
       parseYaml(
         fs.readFileSync(
-          path.resolve(process.cwd(), 'content/assets/domain-1/asset_d1_t3_l2_hooks_config.yaml'),
+          path.resolve(process.cwd(), 'content/fixtures/look-lock/assets/asset_ll_d3_config.yaml'),
           'utf8'
         )
       )
