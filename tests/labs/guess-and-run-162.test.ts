@@ -11,7 +11,12 @@ import { WidgetAssetSchema } from '@/lib/content/schemas';
 import { summarizeLabForTutor } from '@/lib/labs/engine';
 import type { LabPlayer } from '@/lib/labs/shared/form';
 import { MAX_NUMBER_FIELD_CHARS } from '@/lib/labs/shared/limits';
-import { publicControls, startSettings, type LabSettings } from '@/lib/labs/shared/settings';
+import {
+  placeholderIds,
+  publicControls,
+  startSettings,
+  type LabSettings,
+} from '@/lib/labs/shared/settings';
 import {
   canRunGuessAndRun,
   cleanGuessAndRunDraft,
@@ -29,7 +34,7 @@ import type {
   GuessAndRunDraft,
   GuessAndRunScreen,
 } from '@/lib/labs/what-if-lab/guess-and-run/types';
-import { readLabSample, type LabAsset } from './lab-samples';
+import { readLabAsset, readLabSample, type LabAsset } from './lab-samples';
 
 const FROZEN_ASSET = readLabSample('guess_and_run');
 const FROZEN_LAB = FROZEN_ASSET.lab as GuessAndRunLab;
@@ -1897,5 +1902,956 @@ describe('guess_and_run (#162) — SSR rendering of GuessAndRunView', () => {
     expect(html).toContain('data-testid="lab-row-case_row_7"');
     expect(html).toContain('py-2');
     expect(html).not.toMatch(/What-if Lab|Request Lab/i);
+  });
+});
+
+// ============================================================================
+// 9. Real Step 2 asset — asset_d1_t1_l1_stop_rule_lab (all 12 combinations)
+//    Expectations hand-derived from ticket-162.md (never copied from YAML).
+// ============================================================================
+
+describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_lab)', () => {
+  function loadStopRuleAsset(): LabAsset {
+    return readLabAsset('asset_d1_t1_l1_stop_rule_lab');
+  }
+
+  const STEP2_ALL_INTERNAL_IDS = [
+    'rule',
+    'cut_off',
+    'done',
+    'has_text',
+    'no_tool',
+    'stop_reason',
+    'show_final',
+    'run_partial',
+    'retry_higher',
+    'all_4',
+    'two_or_three',
+    'zero_or_one',
+    'finished',
+    'tool_with_text',
+    'cutoff_text',
+    'cutoff_tool',
+    'asset_d1_t1_l1_stop_rule_lab',
+  ] as const;
+
+  const STEP2_NON_PROSE_INTERNAL_IDS = [
+    'cut_off',
+    'has_text',
+    'no_tool',
+    'show_final',
+    'run_partial',
+    'retry_higher',
+    'all_4',
+    'two_or_three',
+    'zero_or_one',
+    'tool_with_text',
+    'cutoff_text',
+    'cutoff_tool',
+    'asset_d1_t1_l1_stop_rule_lab',
+  ] as const;
+
+  function assertNoStep2InternalIds(summary: Record<string, unknown>, beforeFirstRun = false) {
+    const keysAndValues = collectKeysAndExactStrings(summary);
+    for (const id of STEP2_ALL_INTERNAL_IDS) {
+      expect(keysAndValues.has(id), `leaked Step 2 internal id "${id}" as key or value`).toBe(
+        false
+      );
+    }
+    const json = JSON.stringify(summary);
+    for (const id of STEP2_NON_PROSE_INTERNAL_IDS) {
+      expect(json, `leaked Step 2 internal id "${id}" in tutorSummary JSON`).not.toContain(id);
+    }
+    if (beforeFirstRun) {
+      expect(json).not.toContain('This rule never looks at why the reply stopped.');
+      expect(json).not.toContain('Run nothing from a cut-off reply');
+      expect(json).not.toContain('It handled 4 of 4.');
+    }
+  }
+
+  it('opens with expected controls, guesses, rows, starting state, guess gate, and zero leaked secrets', () => {
+    const asset = loadStopRuleAsset();
+    const lab = asset.lab as GuessAndRunLab;
+    const opened = guessAndRunForm.open(lab);
+    const player = openPlayer(asset);
+
+    expect(player.screen.goal).toBe('Handle all four example replies the right way.');
+    expect(player.screen.run).toBeNull();
+    expect(player.completed).toBe(false);
+    expect(player.draft).toEqual({
+      settings: { rule: 'done', cut_off: 'show_final' },
+      guess: null,
+    });
+
+    expect(player.screen.controls).toHaveLength(2);
+    expect(player.screen.controls[0]).toEqual({
+      type: 'options',
+      id: 'rule',
+      label: 'The rule that ends the loop',
+      start: 'done',
+      options: [
+        { id: 'done', label: 'Stop when the reply contains DONE' },
+        { id: 'has_text', label: 'Stop when the reply has text' },
+        { id: 'no_tool', label: 'Stop when no tool is asked for' },
+        { id: 'stop_reason', label: 'Look at `stop_reason`' },
+      ],
+    });
+    expect(player.screen.controls[1]).toEqual({
+      type: 'options',
+      id: 'cut_off',
+      label: 'When a reply is cut off',
+      start: 'show_final',
+      options: [
+        { id: 'show_final', label: 'Show it as final' },
+        { id: 'run_partial', label: "Run what's there" },
+        { id: 'retry_higher', label: 'Send the request again with a higher `max_tokens`' },
+      ],
+    });
+
+    expect(player.screen.guess).toEqual({
+      label: 'What do you think will happen?',
+      options: [
+        { id: 'all_4', label: 'All 4' },
+        { id: 'two_or_three', label: '2 or 3' },
+        { id: 'zero_or_one', label: '0 or 1' },
+      ],
+    });
+
+    expect(player.screen.rows).toHaveLength(4);
+    expect(player.screen.rows.map((r) => r.id)).toEqual([
+      'finished',
+      'tool_with_text',
+      'cutoff_text',
+      'cutoff_tool',
+    ]);
+    for (const row of player.screen.rows) {
+      expect(row.title).toMatch(/^Example reply \d+:/);
+      expect(row.title).not.toContain('DONE');
+      expect(row.detail ?? '').not.toContain('DONE');
+      expect('outcomes' in row).toBe(false);
+    }
+    // Non-streaming Messages API tool_use.input is always a valid JSON object, never raw unclosed JSON.
+    const cutoffToolRow = player.screen.rows.find((r) => r.id === 'cutoff_tool')!;
+    expect(cutoffToolRow.title).not.toContain('"re...');
+    expect(cutoffToolRow.detail ?? '').not.toContain('"re...');
+
+    // Public payload from both open() and createLabPlayer leaks zero internal results/outcomes/ranges.
+    for (const serialized of [JSON.stringify(opened.screen), JSON.stringify(player.screen)]) {
+      expect(serialized).not.toContain('"outcomes"');
+      expect(serialized).not.toContain('"results"');
+      expect(serialized).not.toContain('"ranges"');
+      expect(serialized).not.toContain('This rule never looks at why the reply stopped.');
+      expect(serialized).not.toContain('Run nothing from a cut-off reply');
+      expect(serialized).not.toContain('It handled 4 of 4.');
+      expect(serialized).not.toMatch(/What-if Lab|Request Lab/i);
+    }
+
+    // First run requires a guess.
+    const missingGuessErr = expectRpcError(() =>
+      player.act(
+        { type: 'run' },
+        { settings: { rule: 'done', cut_off: 'show_final' }, guess: null }
+      )
+    );
+    expect(missingGuessErr.statusCode).toBe(400);
+  });
+
+  // Hand-derived truth table for ALL 12 (rule × cut_off) combinations per ticket-162.md:
+  // No example reply contains DONE.
+  // - done:        [false, true,  false, false] -> 1 of 4, cut_off ignored
+  // - has_text:    [true,  false, false, false] -> 1 of 4, cut_off ignored
+  // - no_tool:     [true,  true,  false, false] -> 2 of 4, cut_off ignored
+  // - stop_reason: [true,  true,  false, false] -> 2 of 4 unless retry_higher -> [true, true, true, true] (4 of 4, solved)
+  const STEP2_TWELVE_COMBINATIONS: Array<{
+    rule: 'done' | 'has_text' | 'no_tool' | 'stop_reason';
+    cut_off: 'show_final' | 'run_partial' | 'retry_higher';
+    rows: {
+      finished: boolean;
+      tool_with_text: boolean;
+      cutoff_text: boolean;
+      cutoff_tool: boolean;
+    };
+    solved: boolean;
+    line: string;
+    ignoresCutOff: boolean;
+  }> = [
+    {
+      rule: 'done',
+      cut_off: 'show_final',
+      rows: { finished: false, tool_with_text: true, cutoff_text: false, cutoff_tool: false },
+      solved: false,
+      line: 'It handled 1 of 4.',
+      ignoresCutOff: true,
+    },
+    {
+      rule: 'done',
+      cut_off: 'run_partial',
+      rows: { finished: false, tool_with_text: true, cutoff_text: false, cutoff_tool: false },
+      solved: false,
+      line: 'It handled 1 of 4.',
+      ignoresCutOff: true,
+    },
+    {
+      rule: 'done',
+      cut_off: 'retry_higher',
+      rows: { finished: false, tool_with_text: true, cutoff_text: false, cutoff_tool: false },
+      solved: false,
+      line: 'It handled 1 of 4.',
+      ignoresCutOff: true,
+    },
+    {
+      rule: 'has_text',
+      cut_off: 'show_final',
+      rows: { finished: true, tool_with_text: false, cutoff_text: false, cutoff_tool: false },
+      solved: false,
+      line: 'It handled 1 of 4.',
+      ignoresCutOff: true,
+    },
+    {
+      rule: 'has_text',
+      cut_off: 'run_partial',
+      rows: { finished: true, tool_with_text: false, cutoff_text: false, cutoff_tool: false },
+      solved: false,
+      line: 'It handled 1 of 4.',
+      ignoresCutOff: true,
+    },
+    {
+      rule: 'has_text',
+      cut_off: 'retry_higher',
+      rows: { finished: true, tool_with_text: false, cutoff_text: false, cutoff_tool: false },
+      solved: false,
+      line: 'It handled 1 of 4.',
+      ignoresCutOff: true,
+    },
+    {
+      rule: 'no_tool',
+      cut_off: 'show_final',
+      rows: { finished: true, tool_with_text: true, cutoff_text: false, cutoff_tool: false },
+      solved: false,
+      line: 'It handled 2 of 4.',
+      ignoresCutOff: true,
+    },
+    {
+      rule: 'no_tool',
+      cut_off: 'run_partial',
+      rows: { finished: true, tool_with_text: true, cutoff_text: false, cutoff_tool: false },
+      solved: false,
+      line: 'It handled 2 of 4.',
+      ignoresCutOff: true,
+    },
+    {
+      rule: 'no_tool',
+      cut_off: 'retry_higher',
+      rows: { finished: true, tool_with_text: true, cutoff_text: false, cutoff_tool: false },
+      solved: false,
+      line: 'It handled 2 of 4.',
+      ignoresCutOff: true,
+    },
+    {
+      rule: 'stop_reason',
+      cut_off: 'show_final',
+      rows: { finished: true, tool_with_text: true, cutoff_text: false, cutoff_tool: false },
+      solved: false,
+      line: 'It handled 2 of 4.',
+      ignoresCutOff: false,
+    },
+    {
+      rule: 'stop_reason',
+      cut_off: 'run_partial',
+      rows: { finished: true, tool_with_text: true, cutoff_text: false, cutoff_tool: false },
+      solved: false,
+      line: 'It handled 2 of 4.',
+      ignoresCutOff: false,
+    },
+    {
+      rule: 'stop_reason',
+      cut_off: 'retry_higher',
+      rows: { finished: true, tool_with_text: true, cutoff_text: true, cutoff_tool: true },
+      solved: true,
+      line: 'It handled 4 of 4.',
+      ignoresCutOff: false,
+    },
+  ];
+
+  it.each(STEP2_TWELVE_COMBINATIONS)(
+    'evaluates rule=$rule × cut_off=$cut_off against the hand-derived Step 2 truth table',
+    (expected) => {
+      const player = openPlayer(loadStopRuleAsset());
+      player.act(
+        { type: 'run' },
+        { settings: { rule: expected.rule, cut_off: expected.cut_off }, guess: 'all_4' }
+      );
+
+      expect(player.completed).toBe(expected.solved);
+      expect(player.draft.guess).toBeNull();
+
+      const run = player.screen.run!;
+      expect(run.goalReached).toBe(expected.solved);
+      expect(run.line).toBe(expected.line);
+      expect(run.why.trim().length).toBeGreaterThan(0);
+
+      for (const rowId of ['finished', 'tool_with_text', 'cutoff_text', 'cutoff_tool'] as const) {
+        expect(run.rows[rowId].right, `${expected.rule}+${expected.cut_off} row ${rowId}`).toBe(
+          expected.rows[rowId]
+        );
+        expect(run.rows[rowId].text.trim().length).toBeGreaterThan(0);
+        expect(run.rows[rowId].changed).toBe(false);
+      }
+
+      if (expected.ignoresCutOff) {
+        expect(run.note).toBe('This rule never looks at why the reply stopped.');
+      } else if (expected.solved) {
+        expect(run.note).not.toBeNull();
+        expect(run.note!).toContain('Run nothing from a cut-off reply');
+        expect(run.note!).toMatch(/again|twice/i);
+        expect(run.note!).toMatch(/cut-off text can also be continued/i);
+        expect(run.note!).toMatch(/cut-off tool request can't/i);
+      } else {
+        expect(run.note).toBeNull();
+        expect(run.why).not.toContain('This rule never looks at why the reply stopped.');
+        if (expected.cut_off === 'run_partial') {
+          // Wrong-run explanation must describe what these settings did, never hint at resending.
+          expect(run.why.toLowerCase()).not.toContain('before a resend');
+          expect(run.why.toLowerCase()).not.toContain('resend');
+        }
+      }
+
+      if (!expected.solved) {
+        expect(run.why).not.toContain('Look at `stop_reason`');
+        expect(run.why).not.toContain('Send the request again');
+      }
+    }
+  );
+
+  it('keeps outcomes identical across all cut_off choices for rules that ignore stop_reason', () => {
+    const asset = loadStopRuleAsset();
+    for (const rule of ['done', 'has_text', 'no_tool'] as const) {
+      const player = openPlayer(asset);
+      player.act({ type: 'run' }, { settings: { rule, cut_off: 'show_final' }, guess: 'zero_or_one' });
+      const first = player.screen.run!;
+
+      for (const cutOff of ['run_partial', 'retry_higher'] as const) {
+        player.act({ type: 'run' }, { settings: { rule, cut_off: cutOff }, guess: null });
+        const next = player.screen.run!;
+        expect(next.line).toBe(first.line);
+        expect(next.why).toBe(first.why);
+        expect(next.note).toBe(first.note);
+        for (const rowId of ['finished', 'tool_with_text', 'cutoff_text', 'cutoff_tool'] as const) {
+          expect(next.rows[rowId].right).toBe(first.rows[rowId].right);
+          expect(next.rows[rowId].text).toBe(first.rows[rowId].text);
+          expect(next.rows[rowId].changed).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('compares matching and mismatching guesses while keeping goalReached independent of the guess', () => {
+    const asset = loadStopRuleAsset();
+
+    // Matching guess ('0 or 1') on 1-of-4 wrong settings: banner shows expected, still unsolved.
+    const p1 = openPlayer(asset);
+    p1.act({ type: 'run' }, { settings: { rule: 'done', cut_off: 'show_final' }, guess: 'zero_or_one' });
+    expect(p1.screen.run!.guessed).toBe('0 or 1');
+    expect(formatResultLine(p1.screen.run!)).toBe('You expected: 0 or 1. It handled 1 of 4.');
+    expect(p1.screen.run!.goalReached).toBe(false);
+    expect(p1.completed).toBe(false);
+
+    // Matching guess ('2 or 3') on 2-of-4 settings: still unsolved.
+    const p2 = openPlayer(asset);
+    p2.act({ type: 'run' }, { settings: { rule: 'no_tool', cut_off: 'show_final' }, guess: 'two_or_three' });
+    expect(p2.screen.run!.guessed).toBe('2 or 3');
+    expect(formatResultLine(p2.screen.run!)).toBe('You expected: 2 or 3. It handled 2 of 4.');
+    expect(p2.screen.run!.goalReached).toBe(false);
+
+    // Wrong guess ('0 or 1') on goal settings: still solved!
+    const p3 = openPlayer(asset);
+    p3.act(
+      { type: 'run' },
+      { settings: { rule: 'stop_reason', cut_off: 'retry_higher' }, guess: 'zero_or_one' }
+    );
+    expect(p3.screen.run!.guessed).toBe('0 or 1');
+    expect(formatResultLine(p3.screen.run!)).toBe('You expected: 0 or 1. It handled 4 of 4.');
+    expect(p3.screen.run!.goalReached).toBe(true);
+    expect(p3.completed).toBe(true);
+
+    // Matching guess ('All 4') on goal settings: solved!
+    const p4 = openPlayer(asset);
+    p4.act(
+      { type: 'run' },
+      { settings: { rule: 'stop_reason', cut_off: 'retry_higher' }, guess: 'all_4' }
+    );
+    expect(formatResultLine(p4.screen.run!)).toBe('You expected: All 4. It handled 4 of 4.');
+    expect(p4.screen.run!.goalReached).toBe(true);
+  });
+
+  it('tracks multi-run sequence, out-of-date flag, per-row changed diff, continuation, and Reset', () => {
+    const player = openPlayer(loadStopRuleAsset());
+
+    // Run 1: has_text + show_final -> [T, F, F, F], all changed=false.
+    player.act(
+      { type: 'run' },
+      { settings: { rule: 'has_text', cut_off: 'show_final' }, guess: 'two_or_three' }
+    );
+    const run1 = player.screen.run!;
+    expect(run1.number).toBe(1);
+    expect(run1.goalReached).toBe(false);
+    expect(formatResultLine(run1)).toBe('You expected: 2 or 3. It handled 1 of 4.');
+    expect(isRunOutOfDate(player.screen, player.draft)).toBe(false);
+    for (const rowId of ['finished', 'tool_with_text', 'cutoff_text', 'cutoff_tool'] as const) {
+      expect(run1.rows[rowId].changed).toBe(false);
+    }
+
+    // Changing rule marks the previous run out of date; reverting or changing only guess does not.
+    expect(
+      isRunOutOfDate(player.screen, {
+        settings: { rule: 'stop_reason', cut_off: 'show_final' },
+        guess: null,
+      })
+    ).toBe(true);
+    expect(
+      isRunOutOfDate(player.screen, {
+        settings: { rule: 'has_text', cut_off: 'show_final' },
+        guess: 'all_4',
+      })
+    ).toBe(false);
+
+    // Run 2 (no guess): stop_reason + show_final -> [T, T, F, F].
+    player.act(
+      { type: 'run' },
+      { settings: { rule: 'stop_reason', cut_off: 'show_final' }, guess: null }
+    );
+    const run2 = player.screen.run!;
+    expect(run2.number).toBe(2);
+    expect(run2.guessed).toBeNull();
+    expect(formatResultLine(run2)).toBe('It handled 2 of 4.');
+    expect(run2.rows.tool_with_text.right).toBe(true);
+    expect(run2.rows.tool_with_text.changed).toBe(true);
+    expect(run2.goalReached).toBe(false);
+    expect(player.completed).toBe(false);
+
+    // Changing cut_off marks Run 2 out of date.
+    expect(
+      isRunOutOfDate(player.screen, {
+        settings: { rule: 'stop_reason', cut_off: 'retry_higher' },
+        guess: null,
+      })
+    ).toBe(true);
+
+    // Run 3: stop_reason + retry_higher -> reaches goal; ONLY the two cut-off rows flipped!
+    player.act(
+      { type: 'run' },
+      { settings: { rule: 'stop_reason', cut_off: 'retry_higher' }, guess: null }
+    );
+    const run3 = player.screen.run!;
+    expect(run3.number).toBe(3);
+    expect(run3.goalReached).toBe(true);
+    expect(player.completed).toBe(true);
+    expect(run3.rows.finished.changed).toBe(false);
+    expect(run3.rows.tool_with_text.changed).toBe(false);
+    expect(run3.rows.cutoff_text).toMatchObject({ right: true, changed: true });
+    expect(run3.rows.cutoff_tool).toMatchObject({ right: true, changed: true });
+    expect(isRunOutOfDate(player.screen, player.draft)).toBe(false);
+
+    // Learner can keep trying after reaching the goal.
+    player.act(
+      { type: 'run' },
+      { settings: { rule: 'stop_reason', cut_off: 'run_partial' }, guess: null }
+    );
+    expect(player.screen.run!.goalReached).toBe(false);
+    expect(player.completed).toBe(false);
+    expect(player.screen.run!.rows.finished.changed).toBe(false);
+    expect(player.screen.run!.rows.tool_with_text.changed).toBe(false);
+    expect(player.screen.run!.rows.cutoff_text.changed).toBe(true);
+    expect(player.screen.run!.rows.cutoff_tool.changed).toBe(true);
+
+    // Reset clears runs, guess, solved state, and settings back to start.
+    player.act({ type: 'reset' });
+    expect(player.screen.run).toBeNull();
+    expect(player.completed).toBe(false);
+    expect(player.draft).toEqual({
+      settings: { rule: 'done', cut_off: 'show_final' },
+      guess: null,
+    });
+    expect(
+      expectRpcError(() =>
+        player.act(
+          { type: 'run' },
+          { settings: { rule: 'stop_reason', cut_off: 'retry_higher' }, guess: null }
+        )
+      ).statusCode
+    ).toBe(400);
+  });
+
+  it('produces plain-label tutorSummary under 3,200 chars with zero internal IDs on start, mid-run, and solved states', () => {
+    const player = openPlayer(loadStopRuleAsset());
+
+    // Start state
+    const startSummary = summarizeGuessAndRunForTutor({
+      screen: player.screen,
+      draft: player.draft,
+      completed: false,
+    });
+    assertNoStep2InternalIds(startSummary, true);
+    const startJson = JSON.stringify({ ...startSummary, completed: false });
+    expect(startJson.length).toBeLessThanOrEqual(3200);
+    expect(startJson).toContain('The rule that ends the loop');
+    expect(startJson).toContain('Stop when the reply contains DONE');
+    expect(startJson).toContain('When a reply is cut off');
+    expect(startJson).toContain('Show it as final');
+    expect(startJson).toContain('Example reply 1: finished');
+
+    // Mid-run state (wrong settings) + out-of-date draft
+    player.act(
+      { type: 'run' },
+      { settings: { rule: 'has_text', cut_off: 'show_final' }, guess: 'two_or_three' }
+    );
+    const midSummary = summarizeGuessAndRunForTutor({
+      screen: player.screen,
+      draft: { settings: { rule: 'stop_reason', cut_off: 'show_final' }, guess: 'all_4' },
+      completed: false,
+    });
+    assertNoStep2InternalIds(midSummary);
+    const midJson = JSON.stringify({ ...midSummary, completed: false });
+    expect(midJson.length).toBeLessThanOrEqual(3200);
+    expect(midJson).toContain('Stop when the reply has text');
+    expect(midJson).toContain('It handled 1 of 4.');
+    expect(midJson).toContain('2 or 3');
+    expect(midJson).toContain('All 4');
+
+    // Solved state via summarizeLabForTutor
+    player.act(
+      { type: 'run' },
+      { settings: { rule: 'stop_reason', cut_off: 'retry_higher' }, guess: null }
+    );
+    const solvedSummary = summarizeLabForTutor('what_if_lab', {
+      lab: {
+        form: 'guess_and_run',
+        actionCount: 2,
+        lastSubmissionId: 'sub_step2_solved',
+        screen: player.screen,
+      },
+      labDraft: player.draft,
+      completed: player.completed,
+    });
+    assertNoStep2InternalIds(solvedSummary);
+    const solvedJson = JSON.stringify(solvedSummary);
+    expect(solvedJson.length).toBeLessThanOrEqual(3200);
+    expect(solvedSummary.completed).toBe(true);
+    expect(solvedJson).toContain('It handled 4 of 4.');
+    expect(solvedJson).toContain('Run nothing from a cut-off reply');
+  });
+
+  it('passes runWidgetAssetQaDryRun and guessAndRunForm.dryRun with zero errors', () => {
+    const asset = loadStopRuleAsset();
+    const qa = runWidgetAssetQaDryRun(asset, 'd1');
+    expect(qa.ok, JSON.stringify(qa.errors)).toBe(true);
+    expect(qa.assetId).toBe('asset_d1_t1_l1_stop_rule_lab');
+    expect(qa.widgetKind).toBe('what_if_lab');
+    expect(qa.errors).toEqual([]);
+
+    const dry = guessAndRunForm.dryRun(asset.lab as GuessAndRunLab, () => openPlayer(asset));
+    expect(dry.problems).toEqual([]);
+    expect(dry.played).toHaveLength(13); // 12 combinations + reset
+  });
+});
+
+// ============================================================================
+// 10. Real Step 4 asset — asset_d1_t1_l1_round_limit_lab (all 100 runs + invalid)
+//     Expectations hand-derived from ticket-162.md (never copied from YAML).
+// ============================================================================
+
+describe('guess_and_run (#162) — Step 4 real asset (asset_d1_t1_l1_round_limit_lab)', () => {
+  function loadRoundLimitAsset(): LabAsset {
+    return readLabAsset('asset_d1_t1_l1_round_limit_lab');
+  }
+
+  const STEP4_ALL_INTERNAL_IDS = [
+    'limit',
+    'at_limit',
+    'report',
+    'return',
+    'both',
+    'one',
+    'none',
+    'stock_check',
+    'stuck_job',
+    'r1',
+    'r2_6',
+    'r7',
+    'r8',
+    'r9_14',
+    'r15_50',
+    'asset_d1_t1_l1_round_limit_lab',
+  ] as const;
+
+  const STEP4_NON_PROSE_INTERNAL_IDS = [
+    'at_limit',
+    'stock_check',
+    'stuck_job',
+    'r1',
+    'r2_6',
+    'r7',
+    'r8',
+    'r9_14',
+    'r15_50',
+    'asset_d1_t1_l1_round_limit_lab',
+  ] as const;
+
+  function assertNoStep4InternalIds(summary: Record<string, unknown>, beforeFirstRun = false) {
+    const keysAndValues = collectKeysAndExactStrings(summary);
+    for (const id of STEP4_ALL_INTERNAL_IDS) {
+      expect(keysAndValues.has(id), `leaked Step 4 internal id "${id}" as key or value`).toBe(
+        false
+      );
+    }
+    const json = JSON.stringify(summary);
+    for (const id of STEP4_NON_PROSE_INTERNAL_IDS) {
+      expect(json, `leaked Step 4 internal id "${id}" in tutorSummary JSON`).not.toContain(id);
+    }
+    if (beforeFirstRun) {
+      expect(json).not.toContain('A few repeated lookups would cut this job off.');
+      expect(json).not.toContain('Both went right.');
+      expect(json).not.toContain('9');
+    }
+  }
+
+  it('opens with expected controls, stripped ranges (never leaking 9), guesses, rows, and starting state', () => {
+    const asset = loadRoundLimitAsset();
+    const lab = asset.lab as GuessAndRunLab;
+    const opened = guessAndRunForm.open(lab);
+    const player = openPlayer(asset);
+
+    expect(player.screen.goal).toBe(
+      "Finish the stock check of eight warehouses. Stop the stuck job and say that it isn't finished."
+    );
+    expect(player.screen.run).toBeNull();
+    expect(player.completed).toBe(false);
+    expect(player.draft).toEqual({
+      settings: { limit: '3', at_limit: 'return' },
+      guess: null,
+    });
+
+    expect(player.screen.controls).toHaveLength(2);
+    expect(player.screen.controls[0]).toEqual({
+      type: 'number',
+      id: 'limit',
+      label: 'Limit on rounds',
+      min: 1,
+      max: 50,
+      start: 3,
+      error: 'Enter a whole number from 1 to 50.',
+      ranges: [],
+    });
+    expect(player.screen.controls[1]).toEqual({
+      type: 'options',
+      id: 'at_limit',
+      label: 'When the limit is reached',
+      start: 'return',
+      options: [
+        { id: 'report', label: "Report what's missing" },
+        { id: 'return', label: 'Return what it has' },
+      ],
+    });
+    expect(player.screen.guess).toEqual({
+      label: 'What do you think will happen?',
+      options: [
+        { id: 'both', label: 'Both go right' },
+        { id: 'one', label: 'Only one' },
+        { id: 'none', label: 'Neither' },
+      ],
+    });
+    expect(player.screen.rows).toHaveLength(2);
+    expect(player.screen.rows.map((r) => r.id)).toEqual(['stock_check', 'stuck_job']);
+    for (const row of player.screen.rows) {
+      expect('outcomes' in row).toBe(false);
+    }
+
+    // open() and initial screen must hide ranges and boundary 9 completely.
+    expect(opened.screen.controls[0].type === 'number' && opened.screen.controls[0].ranges).toEqual(
+      []
+    );
+    for (const serialized of [JSON.stringify(opened.screen), JSON.stringify(player.screen)]) {
+      expect(serialized).not.toContain('9');
+      expect(serialized).not.toContain('r9_14');
+      expect(serialized).not.toContain('r15_50');
+      expect(serialized).not.toContain('A few repeated lookups would cut this job off.');
+      expect(serialized).not.toContain('Both went right.');
+      expect(serialized).not.toContain('"outcomes"');
+      expect(serialized).not.toContain('"results"');
+      expect(serialized).not.toMatch(/What-if Lab|Request Lab/i);
+    }
+  });
+
+  it('matches the hand-derived truth table across ALL 100 (limit 1..50 × at_limit) combinations with clean substitution and grammar', () => {
+    const asset = loadRoundLimitAsset();
+
+    for (const atLimit of ['return', 'report'] as const) {
+      const player = openPlayer(asset);
+
+      for (let limit = 1; limit <= 50; limit += 1) {
+        player.act(
+          { type: 'run' },
+          {
+            settings: { limit: String(limit), at_limit: atLimit },
+            guess: limit === 1 ? 'both' : null,
+          }
+        );
+
+        const expectedStockRight = limit >= 9;
+        const expectedStuckRight = atLimit === 'report';
+        const expectedSolved = expectedStockRight && expectedStuckRight;
+        const expectedLine = expectedSolved
+          ? 'Both went right.'
+          : expectedStockRight || expectedStuckRight
+            ? 'Only one went right.'
+            : 'Neither went right.';
+
+        const run = player.screen.run!;
+        const label = `limit=${limit}, at_limit=${atLimit}`;
+
+        expect(run.rows.stock_check.right, `${label} stock_check.right`).toBe(expectedStockRight);
+        expect(run.rows.stuck_job.right, `${label} stuck_job.right`).toBe(expectedStuckRight);
+        expect(run.goalReached, `${label} goalReached`).toBe(expectedSolved);
+        expect(player.completed, `${label} completed`).toBe(expectedSolved);
+        expect(run.line, `${label} line`).toBe(expectedLine);
+
+        // No raw placeholder left unexpanded and no ungrammatical singular/plural anywhere.
+        const allTexts = [
+          run.line,
+          run.why,
+          run.note ?? '',
+          run.rows.stock_check.text,
+          run.rows.stuck_job.text,
+        ];
+        for (const text of allTexts) {
+          expect(placeholderIds(text), `${label} unresolved placeholder in "${text}"`).toEqual([]);
+          expect(text, `${label} raw braces in "${text}"`).not.toMatch(/\{[^}]+\}/);
+          expect(text, `${label} singular round error in "${text}"`).not.toMatch(/\b1 rounds\b/i);
+          expect(text, `${label} singular warehouse error in "${text}"`).not.toMatch(
+            /\b1 warehouses\b/i
+          );
+        }
+
+        // Exact note rule: 9..14 + report adds warning note; 15..50 + report and all unsolved runs have null note.
+        if (expectedSolved && limit <= 14) {
+          expect(run.note, `${label} note`).toBe('A few repeated lookups would cut this job off.');
+        } else {
+          expect(run.note, `${label} note`).toBeNull();
+        }
+
+        // Exact numeric wording checks per range.
+        if (limit === 1) {
+          expect(run.rows.stock_check.text, label).toContain('1 round');
+          expect(run.rows.stock_check.text, label).toContain('7');
+          expect(run.rows.stuck_job.text, label).toContain('1 round');
+        } else if (limit <= 7) {
+          expect(run.rows.stock_check.text, label).toContain(`${limit} rounds`);
+          expect(run.rows.stock_check.text, label).toContain(String(8 - limit));
+          expect(run.rows.stuck_job.text, label).toContain(`${limit} rounds`);
+        } else if (limit === 8) {
+          expect(run.rows.stock_check.text, label).toMatch(/8 lookups/i);
+          expect(run.rows.stock_check.text, label).toMatch(/no round left for the report/i);
+          expect(run.rows.stuck_job.text, label).toContain('8 rounds');
+        } else {
+          expect(run.rows.stock_check.text, label).toContain('9 rounds');
+          expect(run.rows.stuck_job.text, label).toContain(`${limit} rounds`);
+        }
+
+        // Fact-check P2: { stock_check: true, stuck_job: false } explicitly includes "ran for <limit> rounds".
+        if (expectedStockRight && !expectedStuckRight) {
+          expect(run.why, label).toContain(`ran for ${limit} rounds`);
+        }
+      }
+    }
+  });
+
+  const STEP4_BOUNDARIES: Array<{
+    limit: number;
+    at_limit: 'return' | 'report';
+    stockRight: boolean;
+    stuckRight: boolean;
+    solved: boolean;
+    line: string;
+    hasMarginNote: boolean;
+  }> = [
+    { limit: 1, at_limit: 'return', stockRight: false, stuckRight: false, solved: false, line: 'Neither went right.', hasMarginNote: false },
+    { limit: 1, at_limit: 'report', stockRight: false, stuckRight: true, solved: false, line: 'Only one went right.', hasMarginNote: false },
+    { limit: 8, at_limit: 'return', stockRight: false, stuckRight: false, solved: false, line: 'Neither went right.', hasMarginNote: false },
+    { limit: 8, at_limit: 'report', stockRight: false, stuckRight: true, solved: false, line: 'Only one went right.', hasMarginNote: false },
+    { limit: 9, at_limit: 'return', stockRight: true, stuckRight: false, solved: false, line: 'Only one went right.', hasMarginNote: false },
+    { limit: 9, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: true },
+    { limit: 10, at_limit: 'return', stockRight: true, stuckRight: false, solved: false, line: 'Only one went right.', hasMarginNote: false },
+    { limit: 10, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: true },
+    { limit: 14, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: true },
+    { limit: 15, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: false },
+    { limit: 50, at_limit: 'return', stockRight: true, stuckRight: false, solved: false, line: 'Only one went right.', hasMarginNote: false },
+    { limit: 50, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: false },
+  ];
+
+  it.each(STEP4_BOUNDARIES)(
+    'verifies boundary limit=$limit × at_limit=$at_limit with fresh player and full interpolation',
+    (boundary) => {
+      const player = openPlayer(loadRoundLimitAsset());
+      player.act(
+        { type: 'run' },
+        { settings: { limit: String(boundary.limit), at_limit: boundary.at_limit }, guess: 'one' }
+      );
+      const run = player.screen.run!;
+      expect(formatResultLine(run)).toBe(`You expected: Only one. ${boundary.line}`);
+      expect(run.rows.stock_check.right).toBe(boundary.stockRight);
+      expect(run.rows.stuck_job.right).toBe(boundary.stuckRight);
+      expect(run.goalReached).toBe(boundary.solved);
+      expect(player.completed).toBe(boundary.solved);
+      expect(run.note !== null).toBe(boundary.hasMarginNote);
+      if (boundary.stockRight && !boundary.stuckRight) {
+        expect(run.why).toContain(`ran for ${boundary.limit} rounds`);
+      }
+    }
+  );
+
+  it('rejects invalid limit entries and missing first-run guess cleanly while accepting padded valid numbers', () => {
+    const asset = loadRoundLimitAsset();
+    const lab = asset.lab as GuessAndRunLab;
+    const player = openPlayer(asset);
+
+    const missingGuessErr = expectRpcError(() =>
+      player.act({ type: 'run' }, { settings: { limit: '3', at_limit: 'return' }, guess: null })
+    );
+    expect(missingGuessErr.statusCode).toBe(400);
+
+    for (const bad of ['0', '51', '2.5', '-1', '', '   ', '9.0', 'ten', '1e1']) {
+      expect(
+        evaluateRun(lab, {
+          settings: { limit: bad, at_limit: 'return' },
+          guess: 'both',
+          previous: null,
+        }),
+        `evaluateRun(${JSON.stringify(bad)})`
+      ).toBeNull();
+      expect(hasValidSettings(player.screen.controls, { limit: bad, at_limit: 'return' })).toBe(
+        false
+      );
+      expect(
+        canRunGuessAndRun(player.screen, {
+          settings: { limit: bad, at_limit: 'return' },
+          guess: 'both',
+        })
+      ).toBe(false);
+
+      const err = expectRpcError(() =>
+        player.act({ type: 'run' }, { settings: { limit: bad, at_limit: 'return' }, guess: 'both' })
+      );
+      expect(err.statusCode).toBe(400);
+      expect(err.message).toBe('Enter a whole number from 1 to 50.');
+    }
+
+    // Whitespace-padded valid whole number is accepted and canonicalized.
+    player.act({ type: 'run' }, { settings: { limit: ' 9 ', at_limit: 'report' }, guess: 'both' });
+    expect(player.screen.run!.settings).toEqual({ limit: '9', at_limit: 'report' });
+    expect(player.completed).toBe(true);
+    expect(
+      isRunOutOfDate(player.screen, { settings: { limit: ' 9 ', at_limit: 'report' }, guess: null })
+    ).toBe(false);
+    expect(
+      isRunOutOfDate(player.screen, { settings: { limit: '51', at_limit: 'report' }, guess: null })
+    ).toBe(true);
+  });
+
+  it('tracks multi-run changed rows and Reset cleanly on Step 4', () => {
+    const player = openPlayer(loadRoundLimitAsset());
+
+    // Run 1: starting settings 3 + return
+    player.act({ type: 'run' }, { settings: { limit: '3', at_limit: 'return' }, guess: 'both' });
+    expect(formatResultLine(player.screen.run!)).toBe(
+      'You expected: Both go right. Neither went right.'
+    );
+    expect(player.screen.run!.rows.stock_check.changed).toBe(false);
+    expect(player.screen.run!.rows.stuck_job.changed).toBe(false);
+
+    // Run 2: 9 + return -> both rows changed (stock_check flipped, stuck_job count changed 3 -> 9)
+    player.act({ type: 'run' }, { settings: { limit: '9', at_limit: 'return' }, guess: null });
+    expect(formatResultLine(player.screen.run!)).toBe('Only one went right.');
+    expect(player.screen.run!.rows.stock_check).toMatchObject({ right: true, changed: true });
+    expect(player.screen.run!.rows.stuck_job).toMatchObject({ right: false, changed: true });
+
+    // Run 3: 9 + report -> stock_check unchanged, stuck_job flipped to right -> solved with margin note
+    player.act({ type: 'run' }, { settings: { limit: '9', at_limit: 'report' }, guess: null });
+    expect(formatResultLine(player.screen.run!)).toBe('Both went right.');
+    expect(player.screen.run!.rows.stock_check).toMatchObject({ right: true, changed: false });
+    expect(player.screen.run!.rows.stuck_job).toMatchObject({ right: true, changed: true });
+    expect(player.screen.run!.note).toBe('A few repeated lookups would cut this job off.');
+    expect(player.completed).toBe(true);
+
+    // Reset restores start settings (3 + return)
+    player.act({ type: 'reset' });
+    expect(player.screen.run).toBeNull();
+    expect(player.completed).toBe(false);
+    expect(player.draft).toEqual({
+      settings: { limit: '3', at_limit: 'return' },
+      guess: null,
+    });
+  });
+
+  it('produces plain-label tutorSummary under 3,200 chars with zero internal IDs on start, mid-run, out-of-date, and solved states', () => {
+    const player = openPlayer(loadRoundLimitAsset());
+
+    // Start state
+    const startSummary = summarizeGuessAndRunForTutor({
+      screen: player.screen,
+      draft: player.draft,
+      completed: false,
+    });
+    assertNoStep4InternalIds(startSummary, true);
+    const startJson = JSON.stringify({ ...startSummary, completed: false });
+    expect(startJson.length).toBeLessThanOrEqual(3200);
+    expect(startJson).toContain('Limit on rounds');
+    expect(startJson).toContain('When the limit is reached');
+    expect(startJson).toContain('Return what it has');
+    expect(startJson).toContain('Stock check of eight warehouses');
+
+    // Mid-run wrong + out-of-date invalid ('51')
+    player.act({ type: 'run' }, { settings: { limit: '3', at_limit: 'return' }, guess: 'both' });
+    const oodSummary = summarizeGuessAndRunForTutor({
+      screen: player.screen,
+      draft: { settings: { limit: '51', at_limit: 'return' }, guess: null },
+      completed: false,
+    });
+    assertNoStep4InternalIds(oodSummary);
+    const oodJson = JSON.stringify({ ...oodSummary, completed: false });
+    expect(oodJson.length).toBeLessThanOrEqual(3200);
+    expect(oodJson).toContain('51');
+    expect(oodJson).toContain('Neither went right.');
+
+    // Solved state via summarizeLabForTutor
+    player.act({ type: 'run' }, { settings: { limit: '12', at_limit: 'report' }, guess: null });
+    const solvedSummary = summarizeLabForTutor('what_if_lab', {
+      lab: {
+        form: 'guess_and_run',
+        actionCount: 2,
+        lastSubmissionId: 'sub_step4_solved',
+        screen: player.screen,
+      },
+      labDraft: player.draft,
+      completed: player.completed,
+    });
+    assertNoStep4InternalIds(solvedSummary);
+    const solvedJson = JSON.stringify(solvedSummary);
+    expect(solvedJson.length).toBeLessThanOrEqual(3200);
+    expect(solvedSummary.completed).toBe(true);
+    expect(solvedJson).toContain('Both went right.');
+    expect(solvedJson).toContain('A few repeated lookups would cut this job off.');
+  });
+
+  it('passes runWidgetAssetQaDryRun and guessAndRunForm.dryRun with zero errors', () => {
+    const asset = loadRoundLimitAsset();
+    const qa = runWidgetAssetQaDryRun(asset, 'd1');
+    expect(qa.ok, JSON.stringify(qa.errors)).toBe(true);
+    expect(qa.assetId).toBe('asset_d1_t1_l1_round_limit_lab');
+    expect(qa.widgetKind).toBe('what_if_lab');
+    expect(qa.errors).toEqual([]);
+
+    const dry = guessAndRunForm.dryRun(asset.lab as GuessAndRunLab, () => openPlayer(asset));
+    expect(dry.problems).toEqual([]);
+    expect(dry.played).toContain('reset');
   });
 });

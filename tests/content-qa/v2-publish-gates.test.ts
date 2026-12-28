@@ -17,7 +17,9 @@ import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helper
 const CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
 
-async function buildValidV2SubsetBundle(): Promise<{
+async function buildValidV2SubsetBundle(
+  lessonFile = 'lessons/domain-1/topic-1-1-lesson-1.yaml'
+): Promise<{
   dir: string;
   lessonRelPath: string;
   cleanup: () => Promise<void>;
@@ -28,7 +30,7 @@ async function buildValidV2SubsetBundle(): Promise<{
   await fs.mkdir(path.join(dir, 'topic-tests'), { recursive: true });
   await fs.mkdir(path.join(dir, 'mock-exams', 'mock-1-fixture', 'scenarios'), { recursive: true });
 
-  // Reuse full syllabus (subset scope) + real v2 Lesson 1.1.1 and its assets
+  // Reuse full syllabus (subset scope) + real v2 Lesson and its assets
   const fullSyllabus = parseYaml(
     await fs.readFile(path.join(CONTENT_DIR, 'syllabus.yaml'), 'utf8')
   ) as Record<string, unknown>;
@@ -36,12 +38,9 @@ async function buildValidV2SubsetBundle(): Promise<{
   await fs.writeFile(path.join(dir, 'syllabus.yaml'), stringifyYaml(fullSyllabus), 'utf8');
 
   const lessonRaw = parseYaml(
-    await fs.readFile(
-      path.join(CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-1.yaml'),
-      'utf8'
-    )
+    await fs.readFile(path.join(CONTENT_DIR, lessonFile), 'utf8')
   ) as Record<string, unknown>;
-  const lessonRelPath = 'lessons/topic-1-1-lesson-1.yaml';
+  const lessonRelPath = `lessons/${path.basename(lessonFile)}`;
   await fs.writeFile(path.join(dir, lessonRelPath), stringifyYaml(lessonRaw), 'utf8');
 
   const allAssetIds = [
@@ -51,9 +50,10 @@ async function buildValidV2SubsetBundle(): Promise<{
   const uniqueAssetIds = [...new Set(allAssetIds)];
   const assetDocs: Record<string, unknown>[] = [];
   const assetRelPaths: string[] = [];
+  const domainDir = path.basename(path.dirname(lessonFile));
 
   for (const aid of uniqueAssetIds) {
-    const src = path.join(CONTENT_DIR, 'assets/domain-1', `${aid}.yaml`);
+    const src = path.join(CONTENT_DIR, 'assets', domainDir, `${aid}.yaml`);
     const raw = await fs.readFile(src, 'utf8');
     const rel = `assets/${aid}.yaml`;
     await fs.writeFile(path.join(dir, rel), raw, 'utf8');
@@ -86,7 +86,7 @@ async function buildValidV2SubsetBundle(): Promise<{
     approvals: [
       {
         target_type: 'lesson',
-        target_id: 'topic-1-1-lesson-1',
+        target_id: String(lessonRaw.lesson_id),
         content_sha256: lessonHash,
         approved_by: 'reviewer@introspect.test',
         approved_at: '2026-12-25T00:00:00Z',
@@ -371,14 +371,17 @@ describe('Ticket #73 — Strict v2 publishing & schema gates', () => {
     }
 
     // Case C: Concept Check repeated across 2 steps of the same Lesson
-    const repeatedCheck = await buildValidV2SubsetBundle();
+    const repeatedCheck = await buildValidV2SubsetBundle(
+      'lessons/domain-1/topic-1-1-lesson-2.yaml'
+    );
     try {
       const lessonPath = path.join(repeatedCheck.dir, repeatedCheck.lessonRelPath);
       const lesson = parseYaml(await fs.readFile(lessonPath, 'utf8')) as {
         teaching_beats: Array<{ asset_ids: string[] }>;
       };
-      // Beat 2 (idx 1) uses asset_d1_t1_l1_stop_reason_check (a concept_check); repeat it on Beat 3 (idx 2)
+      // Beat 2 (idx 1) uses asset_d1_t1_l2_recovery_check (a concept_check); repeat it on Beat 3 (idx 2)
       const checkAssetId = lesson.teaching_beats[1].asset_ids[0];
+      expect(checkAssetId).toBe('asset_d1_t1_l2_recovery_check');
       lesson.teaching_beats[2].asset_ids = [checkAssetId];
       await fs.writeFile(lessonPath, stringifyYaml(lesson), 'utf8');
       await refreshLessonApproval(repeatedCheck.dir, repeatedCheck.lessonRelPath);

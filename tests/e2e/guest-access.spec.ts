@@ -280,7 +280,7 @@ test.describe('Ticket #67 — Guest access to Lesson 1.1.1, 5-message Tutor limi
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
     await expect(
-      page.getByTestId('lesson-surface-inline_asset_d1_t1_l1_stop_reason_check')
+      page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_stop_rule_lab')
     ).toBeVisible();
 
     // Jump to Step 4 and take the 3-question quiz

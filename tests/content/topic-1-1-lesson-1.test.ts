@@ -16,6 +16,7 @@ import { compileArchitectureDiagramSurface } from '@/lib/a2ui/server-compiler';
 import { loadContentRelease } from '@/lib/content/loader';
 import { EDITORIAL_OPTION_LENGTH_MAX_RATIO } from '@/lib/content/qa/validator';
 import type { ArchitectureDiagramAssetSchema } from '@/lib/content/schemas';
+import { collectLabTexts } from '@/lib/labs/lab-schemas';
 import type { z } from 'zod';
 import { checkLearnerStringForBannedTerms } from '../helpers/learner-copy-scanner';
 import { TOKENS_AS_COST_RE } from '../helpers/price-tokens';
@@ -202,51 +203,50 @@ describe('topic-1-1-lesson-1 audit hardening regressions', () => {
     }
   });
 
-  it('F4: stop_reason concept check removes evaluative option details, aligns snippet to while (true), and uses in-scope Beat 2 distractors', async () => {
+  it('F4: Steps 2 and 4 use guess_and_run What-if Labs with zero banned learner copy, no cost-meaning tokens, and no internal widget name', async () => {
     const bundle = await loadLesson111();
-    const check = bundle.assets.find(
-      (a) => a.asset.asset_id === 'asset_d1_t1_l1_stop_reason_check'
+
+    const stopRule = bundle.assets.find(
+      (a) => a.asset.asset_id === 'asset_d1_t1_l1_stop_rule_lab'
     )?.asset;
-    expect(check?.widget_kind).toBe('concept_check');
-    if (check?.widget_kind !== 'concept_check') return;
+    expect(stopRule?.widget_kind).toBe('what_if_lab');
+    if (stopRule?.widget_kind !== 'what_if_lab') return;
+    expect(stopRule.lab.form).toBe('guess_and_run');
+    if (stopRule.lab.form !== 'guess_and_run') return;
+    expect(stopRule.lab.goal).toBe('Handle all four example replies the right way.');
+    expect(stopRule.lab.controls).toHaveLength(2);
+    expect(stopRule.lab.rows).toHaveLength(4);
+    expect(stopRule.lab.guess.options).toHaveLength(3);
 
-    expect(check.check_id).toBe('chk_d1_t1_l1_stop_reason');
-    expect(check.code_snippet).toContain('while (true)');
-    expect(check.code_snippet).not.toContain('turn < 3');
-    expect(check.tutor_notes).toContain('while-loop');
+    const roundLimit = bundle.assets.find(
+      (a) => a.asset.asset_id === 'asset_d1_t1_l1_round_limit_lab'
+    )?.asset;
+    expect(roundLimit?.widget_kind).toBe('what_if_lab');
+    if (roundLimit?.widget_kind !== 'what_if_lab') return;
+    expect(roundLimit.lab.form).toBe('guess_and_run');
+    if (roundLimit.lab.form !== 'guess_and_run') return;
+    expect(roundLimit.lab.goal).toContain('eight warehouses');
+    expect(roundLimit.lab.controls).toHaveLength(2);
+    expect(roundLimit.lab.rows).toHaveLength(2);
+    expect(roundLimit.lab.guess.options).toHaveLength(3);
 
-    expect(check.options).toHaveLength(4);
-    expect(check.options.map((o) => o.option_id).sort()).toEqual([
-      'opt_d39gyzmf',
-      'opt_gb5qh55c',
-      'opt_pczpg7hb',
-      'opt_r9dwq6s4',
-    ]);
-    expect(check.server_only.correct_option_ids).toEqual(['opt_d39gyzmf']);
-
-    for (const opt of check.options) {
-      expect(opt.detail, `option ${opt.option_id} must not expose evaluative detail`).toBeUndefined();
-      expect(opt.label).not.toMatch(/3-turn|turn 2|turn 3|three tools|safety cap|tool_choice|strip assistant/i);
-    }
-
-    const lengths = check.options.map((o) => o.label.trim().length);
-    const median = computeMedian(lengths);
-    const maxLen = Math.max(...lengths);
-    expect(maxLen / median).toBeLessThanOrEqual(EDITORIAL_OPTION_LENGTH_MAX_RATIO);
-
-    const learnerTexts = [
-      check.title,
-      check.prompt_markdown,
-      ...check.options.map((o) => o.label),
-      ...Object.values(check.server_only.per_option_rationales),
-      check.server_only.explanation_summary,
-    ];
-    for (const text of learnerTexts) {
-      expect(
-        checkLearnerStringForBannedTerms({ text, followedByInterpolation: false }),
-        `Banned term in stop_reason check text: ${text}`
-      ).toEqual([]);
-      expect(text).not.toMatch(TOKENS_AS_COST_RE);
+    for (const labAsset of [stopRule, roundLimit]) {
+      const learnerTexts = [
+        labAsset.title,
+        ...collectLabTexts(labAsset.lab).map((slice) => slice.text),
+      ];
+      for (const text of learnerTexts) {
+        expect(
+          checkLearnerStringForBannedTerms({ text, followedByInterpolation: false }),
+          `Banned term in ${labAsset.asset_id} text: ${text}`
+        ).toEqual([]);
+        expect(text, `Cost-meaning token in ${labAsset.asset_id}: ${text}`).not.toMatch(
+          TOKENS_AS_COST_RE
+        );
+        expect(text, `Internal widget name in ${labAsset.asset_id}: ${text}`).not.toMatch(
+          /\bWhat-?if\s+Lab\b/i
+        );
+      }
     }
   });
 
@@ -263,6 +263,6 @@ describe('topic-1-1-lesson-1 audit hardening regressions', () => {
       (b) => b.beat_id === 'beat_2_stop_reason_branching'
     );
     expect(beat1?.learner.opener).toContain('in the diagram');
-    expect(beat2?.learner.opener).toContain('in this step');
+    expect(beat2?.learner.opener).toContain('four example replies in this step');
   });
 });
