@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import type { AuthenticatedLearner } from '@/lib/auth/session';
+import { getActiveFixRoundForLearner } from '@/lib/assessments/fix-rounds';
+import type { ActiveFixRoundDTO } from '@/lib/assessments/types';
 import { redactSecretsDeep } from '@/lib/a2ui/redaction';
 import {
   ReleaseChangedError,
@@ -113,6 +115,7 @@ export interface LoadedTutorSessionContext {
   widgetErrors: StepWidgetLoadErrorDTO[];
   quizQuestions: LessonQuizQuestionMetaDTO[];
   nextStep: LessonNextStepDTO | null;
+  activeFixRound?: ActiveFixRoundDTO | null;
   preloadPineconeMs?: number;
   preloadPending?: boolean;
 }
@@ -700,6 +703,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     runningTurn,
     unfinishedState,
     outOfScopeRules,
+    activeFixRound,
   ] = await Promise.all([
     listTutorSessionMessages(finalSession.id),
     listProductionSurfaces(finalSession.id),
@@ -710,6 +714,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     getRunningTurnForSession(finalSession.id),
     getSessionUnfinishedTurns(finalSession.id),
     loadOutOfScopeRulesForRelease(finalSession.pinnedContentReleaseId, pool),
+    getActiveFixRoundForLearner(pool, learnerId),
   ]);
   const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
@@ -793,6 +798,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     widgetErrors,
     quizQuestions,
     nextStep,
+    activeFixRound,
     preloadPineconeMs:
       migrated.outcome === 'migrated' ? fetchedPreload?.pineconeMs : undefined,
   };
@@ -928,6 +934,7 @@ async function loadLessonSession(
         unfinishedState,
         outOfScopeRules,
         resolvedActivePair,
+        activeFixRound,
       ] = await Promise.all([
         getPublicLesson(pool, session.lessonId, session.pinnedContentReleaseId),
         listTutorSessionMessages(session.id),
@@ -942,6 +949,9 @@ async function loadLessonSession(
         params.activeReleasePair !== undefined
           ? Promise.resolve(params.activeReleasePair)
           : getActiveReleasePair(pool),
+        forTutorTurn
+          ? Promise.resolve(null)
+          : getActiveFixRoundForLearner(pool, params.learnerId),
       ]);
       const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
@@ -1062,6 +1072,7 @@ async function loadLessonSession(
           widgetErrors,
           quizQuestions,
           nextStep,
+          activeFixRound,
           preloadPineconeMs: undefined,
         },
       };
@@ -1124,6 +1135,7 @@ async function loadLessonSession(
           unfinishedState,
           outOfScopeRules,
           resolvedActivePair,
+          activeFixRound,
         ] = await Promise.all([
           getPublicLesson(pool, targetLessonId, session.pinnedContentReleaseId),
           listTutorSessionMessages(session.id),
@@ -1138,6 +1150,9 @@ async function loadLessonSession(
           params.activeReleasePair !== undefined
             ? Promise.resolve(params.activeReleasePair)
             : getActiveReleasePair(pool),
+          forTutorTurn
+            ? Promise.resolve(null)
+            : getActiveFixRoundForLearner(pool, params.learnerId),
         ]);
         const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
@@ -1258,6 +1273,7 @@ async function loadLessonSession(
             widgetErrors,
             quizQuestions,
             nextStep,
+            activeFixRound,
             preloadPineconeMs: undefined,
           },
         };
@@ -1389,6 +1405,7 @@ async function loadLessonSession(
     unfinishedState,
     outOfScopeRules,
     resolvedActivePair,
+    activeFixRound,
   ] = await Promise.all([
     listTutorSessionMessages(session.id),
     listProductionSurfaces(session.id),
@@ -1402,6 +1419,9 @@ async function loadLessonSession(
     activePair !== null || params.activeReleasePair !== undefined
       ? Promise.resolve(activePair)
       : getActiveReleasePair(pool),
+    forTutorTurn
+      ? Promise.resolve(null)
+      : getActiveFixRoundForLearner(pool, params.learnerId),
   ]);
   const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
@@ -1498,6 +1518,7 @@ async function loadLessonSession(
       widgetErrors,
       quizQuestions,
       nextStep,
+      activeFixRound,
       preloadPineconeMs,
       ...(preloadPending ? { preloadPending: true } : {}),
     },
@@ -1621,6 +1642,7 @@ export function buildProductionSessionStateResponse(
     quizQuestionIndex: effectiveQuizQuestionIndex,
     quizQuestions: context.quizQuestions,
     nextStep: context.nextStep,
+    activeFixRound: learner.isGuest ? null : (context.activeFixRound ?? null),
   };
 }
 

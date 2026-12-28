@@ -9,6 +9,7 @@ import React, {
   useState,
 } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ChevronLeft,
   ChevronRight,
@@ -84,6 +85,7 @@ import { InlineText, SignedOutInlineMessage } from '@/components/a2ui/widgets/sh
 import { trapDialogTabKey } from '@/components/assessments/runner-sync';
 import type {
   ActiveAssessmentAttemptSummary,
+  ActiveFixRoundDTO,
   AssessmentGateStatusDTO,
 } from '@/lib/assessments/types';
 import {
@@ -174,6 +176,12 @@ const CONTENT_REPLACED_NOTICE =
 
 const GUEST_MESSAGE_LIMIT_COPY =
   "You've used all free guest Tutor messages for this lesson. Sign in or create a free account to keep asking the Tutor.";
+
+function formatNextFixButtonLabel(currentIndex: number, totalSteps: number): string {
+  return currentIndex >= totalSteps - 1
+    ? 'Back to your results'
+    : `Next fix: ${currentIndex + 2} of ${totalSteps}`;
+}
 
 const MACHINE_CODE_RE = /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+$/;
 
@@ -532,6 +540,13 @@ export function LessonWorkspaceHeader({
   );
 }
 
+export interface LessonFixStepAction {
+  label: string;
+  isLastFix: boolean;
+  busy: boolean;
+  onAdvance: () => void;
+}
+
 export interface LessonPersistentBottomBarProps {
   lessonView: LessonViewMode;
   quizQuestions: LessonQuizQuestionMetaDTO[];
@@ -547,6 +562,7 @@ export interface LessonPersistentBottomBarProps {
   lessonCompleted?: boolean;
   quizRetakeInProgress?: boolean;
   assessmentLocked?: boolean;
+  fixStepAction?: LessonFixStepAction | null;
   openTutorSheetBtnRef?: React.RefObject<HTMLButtonElement | null>;
   onOpenTutorSheet: () => void;
   onGoToStep: (beatIndex: number) => void;
@@ -571,6 +587,7 @@ export function LessonPersistentBottomBar({
   lessonCompleted = false,
   quizRetakeInProgress = false,
   assessmentLocked = false,
+  fixStepAction = null,
   openTutorSheetBtnRef,
   onOpenTutorSheet,
   onGoToStep,
@@ -666,6 +683,7 @@ export function LessonPersistentBottomBar({
   }
 
   const backDisabled = progressBusy || currentBeatIndex <= 0;
+  const activeFixStepAction = lessonView === 'step' ? fixStepAction : null;
 
   return (
     <div
@@ -697,7 +715,19 @@ export function LessonPersistentBottomBar({
           <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-3">
             {mobileAskTutorButton}
 
-            {currentBeatIndex < totalBeats - 1 ? (
+            {activeFixStepAction ? (
+              <button
+                type="button"
+                disabled={progressBusy || activeFixStepAction.busy || assessmentLocked}
+                onClick={activeFixStepAction.onAdvance}
+                data-testid="step-next-fix-button"
+                data-fix-last={activeFixStepAction.isLastFix ? 'true' : 'false'}
+                className="btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5"
+              >
+                <span>{activeFixStepAction.label}</span>
+                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+              </button>
+            ) : currentBeatIndex < totalBeats - 1 ? (
               <button
                 type="button"
                 disabled={progressBusy}
@@ -729,7 +759,7 @@ export function LessonPersistentBottomBar({
             )}
           </div>
         </div>
-        {assessmentLocked && currentBeatIndex >= totalBeats - 1 && (
+        {assessmentLocked && currentBeatIndex >= totalBeats - 1 && !activeFixStepAction && (
           <p
             id="take-quiz-lock-helper"
             data-testid="take-quiz-lock-helper"
@@ -947,6 +977,7 @@ export function ProductionLessonWorkspace({
   initialView = null,
   initialQuizQuestionNumber = null,
 }: ProductionLessonWorkspaceProps) {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
@@ -968,6 +999,8 @@ export function ProductionLessonWorkspace({
   const [quizQuestionIndex, setQuizQuestionIndex] = useState<number>(0);
   const [quizQuestions, setQuizQuestions] = useState<LessonQuizQuestionMetaDTO[]>([]);
   const [nextStep, setNextStep] = useState<LessonNextStepDTO | null>(null);
+  const [activeFixRound, setActiveFixRound] = useState<ActiveFixRoundDTO | null>(null);
+  const [fixAdvanceBusy, setFixAdvanceBusy] = useState(false);
   const [quizRetakeEpoch, setQuizRetakeEpoch] = useState<number>(0);
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [messageSeqs, setMessageSeqs] = useState<Record<string, number>>({});
@@ -1088,6 +1121,7 @@ export function ProductionLessonWorkspace({
   // Double-click guards (500ms) & delayed visual busy indicator (>300ms) (#151)
   const bottomBarGuardRef = useRef(createDoubleClickGuard());
   const navInFlightRef = useRef<boolean>(false);
+  const fixAdvanceInFlightRef = useRef(false);
   const busyGreyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopGuardRef = useRef(createDoubleClickGuard());
   const sendGuardRef = useRef(createDoubleClickGuard());
@@ -1448,6 +1482,9 @@ export function ProductionLessonWorkspace({
       }
       setQuizQuestions(data.quizQuestions ?? []);
       setNextStep(data.nextStep ?? null);
+      if ('activeFixRound' in data) {
+        setActiveFixRound(data.activeFixRound ?? null);
+      }
 
       const hydratedMessages = data.messages ?? [];
       if (!hasHydratedRef.current) {
@@ -3705,6 +3742,125 @@ export function ProductionLessonWorkspace({
     [beats.length, runStepNavigationAction]
   );
 
+  const handleAdvanceFixStep = useCallback(async () => {
+    if (
+      !activeFixRound ||
+      fixAdvanceInFlightRef.current ||
+      bottomBarGuardRef.current.isGuarded() ||
+      stateRef.current.assessmentLock
+    ) {
+      return;
+    }
+
+    bottomBarGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
+    fixAdvanceInFlightRef.current = true;
+    setFixAdvanceBusy(true);
+    setProgressError(null);
+    setProgressSignedOut(false);
+
+    try {
+      const res = await fetch(
+        `/api/fix-rounds/${encodeURIComponent(activeFixRound.roundId)}/advance`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ expectedStepIndex: activeFixRound.currentIndex }),
+        }
+      );
+
+      if (!isMountedRef.current) return;
+
+      if (res.status === 401) {
+        handlePrepareSignIn();
+        setProgressSignedOut(true);
+        setProgressError(null);
+        fixAdvanceInFlightRef.current = false;
+        setFixAdvanceBusy(false);
+        bottomBarGuardRef.current.clear();
+        return;
+      }
+
+      const body = (await res.json().catch(() => null)) as
+        | {
+            completed?: boolean;
+            nextHref?: string;
+            nextStep?: ActiveFixRoundDTO['currentStep'] | null;
+            fixRound?: ActiveFixRoundDTO | null;
+            error?: string;
+            message?: string;
+          }
+        | null;
+
+      if (!isMountedRef.current) return;
+
+      if (res.status === 409 && body?.error === 'ROUND_STOPPED') {
+        setActiveFixRound(null);
+        fixAdvanceInFlightRef.current = false;
+        setFixAdvanceBusy(false);
+        return;
+      }
+
+      if (!res.ok || !body) {
+        setProgressError(
+          describeRequestError(
+            body,
+            "We couldn't move to the next fix step. Try again.",
+            res.status
+          )
+        );
+        fixAdvanceInFlightRef.current = false;
+        setFixAdvanceBusy(false);
+        bottomBarGuardRef.current.clear();
+        return;
+      }
+
+      if (body.completed) {
+        setActiveFixRound(null);
+        if (typeof body.nextHref === 'string' && body.nextHref.length > 0) {
+          router.push(body.nextHref);
+        } else {
+          fixAdvanceInFlightRef.current = false;
+          setFixAdvanceBusy(false);
+        }
+        return;
+      }
+
+      if (body.nextStep && body.nextStep.lessonId === lessonId) {
+        const targetIdx = stateRef.current.beats.findIndex(
+          (b) => b.beatId === body.nextStep!.beatId
+        );
+        setActiveFixRound(body.fixRound ?? null);
+        if (targetIdx >= 0) {
+          fixAdvanceInFlightRef.current = false;
+          setFixAdvanceBusy(false);
+          void handleGoToStepOutsideBar(targetIdx);
+        } else if (typeof body.nextHref === 'string' && body.nextHref.length > 0) {
+          router.push(body.nextHref);
+        } else {
+          fixAdvanceInFlightRef.current = false;
+          setFixAdvanceBusy(false);
+        }
+        return;
+      }
+
+      if (typeof body.nextHref === 'string' && body.nextHref.length > 0) {
+        router.push(body.nextHref);
+      } else {
+        setActiveFixRound(body.fixRound ?? null);
+        fixAdvanceInFlightRef.current = false;
+        setFixAdvanceBusy(false);
+      }
+    } catch {
+      if (!isMountedRef.current) return;
+      setProgressSignedOut(false);
+      setProgressError(LESSON_NO_ANSWER_MESSAGE);
+      fixAdvanceInFlightRef.current = false;
+      setFixAdvanceBusy(false);
+      bottomBarGuardRef.current.clear();
+    }
+  }, [activeFixRound, lessonId, router, handlePrepareSignIn, handleGoToStepOutsideBar]);
+
   const runQuizProgressAction = useCallback(
     async (
       payload:
@@ -3857,6 +4013,25 @@ export function ProductionLessonWorkspace({
   const currentBeat = beats[currentBeatIndex] ?? beats[0];
   const currentBeatId = currentBeat?.beatId ?? null;
   currentBeatIdRef.current = currentBeatId;
+  const isCurrentFixStep = Boolean(
+    activeFixRound &&
+      lessonView === 'step' &&
+      currentBeat &&
+      activeFixRound.currentStep.lessonId === lessonId &&
+      activeFixRound.currentStep.beatId === currentBeat.beatId
+  );
+  const fixStepAction: LessonFixStepAction | null =
+    isCurrentFixStep && activeFixRound
+      ? {
+          label: formatNextFixButtonLabel(
+            activeFixRound.currentIndex,
+            activeFixRound.totalSteps
+          ),
+          isLastFix: activeFixRound.currentIndex >= activeFixRound.totalSteps - 1,
+          busy: fixAdvanceBusy,
+          onAdvance: () => void handleAdvanceFixStep(),
+        }
+      : null;
   const beatOrder = useMemo(() => beats.map((b) => b.beatId), [beats]);
 
   const firstBeatIdBySurfaceId = useMemo<Record<string, string>>(() => {
@@ -4491,6 +4666,7 @@ export function ProductionLessonWorkspace({
         lessonCompleted={progress?.status === 'completed'}
         quizRetakeInProgress={Boolean(progress?.quizRetakeInProgress)}
         assessmentLocked={Boolean(assessmentLock)}
+        fixStepAction={fixStepAction}
         openTutorSheetBtnRef={openTutorSheetBtnRef}
         onOpenTutorSheet={openTutorSheet}
         onGoToStep={(beatIndex) => void handleGoToStep(beatIndex)}

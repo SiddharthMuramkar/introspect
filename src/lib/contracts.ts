@@ -1,4 +1,5 @@
 import type { UIMessage } from 'ai';
+import type { ActiveFixRoundDTO } from '@/lib/assessments/types';
 
 export type LessonPhase =
   | 'intro'
@@ -533,6 +534,7 @@ export interface SessionStateResponse {
   quizQuestionIndex?: number;
   quizQuestions?: LessonQuizQuestionMetaDTO[];
   nextStep?: LessonNextStepDTO | null;
+  activeFixRound?: ActiveFixRoundDTO | null;
 }
 
 export interface LearnerDraftDTO {
