@@ -179,10 +179,15 @@ export async function runCases(
 
   try {
     await runMigrations({ connectionString: db.connectionString });
+    setPineconeAdapter({
+      fetchCoreLessonSources: index.fetchCoreLessonSources,
+      searchDocs: (params) => index.searchDocs({ ...params, mode: 'rrf2' }),
+    });
     await publishRelease({
       dir: 'content', privateDir: options.privateDir, releaseId: RELEASE,
       namespace: options.namespace, databaseUrl: db.connectionString,
       releaseProfile: 'fixture_slice', requireApprovals: false,
+      withStepSources: true,
     });
     // `activateRelease` insists on approvals, which edited Lessons do not have yet.
     await dbQuery(
@@ -190,10 +195,6 @@ export async function runCases(
       [RELEASE, options.namespace]
     );
     await dbQuery(`UPDATE content_releases SET status = 'published' WHERE id = $1`, [RELEASE]);
-    setPineconeAdapter({
-      fetchCoreLessonSources: index.fetchCoreLessonSources,
-      searchDocs: (params) => index.searchDocs({ ...params, mode: 'rrf2' }),
-    });
     setTutorQuotaConfigOverrideForTests({ maxStartsPerMinute: 60, maxLogicalTurnsPer24h: 200 });
 
     const keys = await loadReleaseAnswerKeys(db.connectionString, RELEASE);

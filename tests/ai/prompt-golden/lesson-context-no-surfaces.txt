@@ -1,4 +1,4 @@
-compacted: false | projectedInputTokens: 981
+compacted: false | projectedInputTokens: 1009
 ===== user u_now
 <learner_message>
 Can you say that again?
@@ -36,6 +36,6 @@ dynamic_search_docs_citations:
 - [29] Claude Agent SDK hooks — Hooks > Section 29 (agent-sdk/hooks, version=active)
 - [30] Claude Agent SDK hooks — Hooks > Section 30 (agent-sdk/hooks, version=v2)
 - [31] Claude Agent SDK hooks — Hooks > Section 31 (agent-sdk/hooks, version=active)
-reply_rules: Answer the question in the first two sentences, then stop: 40-70 words, never over 100 unless the learner asks for more detail. If the learner believes something wrong, open with what would go wrong if they acted on it. If the answer needs an exact name, flag or limit that no source states, call search_docs before writing any text; if nothing states it, say in one sentence that you can't confirm it. Put [n] only on a sentence whose source states that same fact, above all on the one that answers. Never mention sources, what is or is not loaded, lookups or this session.
+reply_rules: Answer what the learner means, with the names and numbers on screen, in the first two sentences, then stop: 40-70 words unless they ask for more detail. If they believe something wrong, correct it in the first sentence. If they ask two questions, answer both. Use everyday words and add no extra fact. If the answer needs an exact name, flag or limit that no source states, call search_docs before writing any text; if nothing states it, say in one sentence that you can't confirm it. Put [n] only on a sentence whose source states that same fact, above all on the one that answers. Never mention sources, what is or is not loaded, lookups or this session.
 ===== updatedSummary
 null

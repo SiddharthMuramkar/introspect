@@ -601,7 +601,7 @@ describe('openQuestionRules seam', () => {
     const text = lessonViewRulesSection([]);
     expect(text).not.toContain('\n\n');
     expect(text).toContain(
-      'introduce it in 1–2 plain sentences.\n- Use patch_widget ONLY'
+      'and never reveal an open check answer.\n- Use patch_widget ONLY'
     );
   });
 });

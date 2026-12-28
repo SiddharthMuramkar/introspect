@@ -174,7 +174,7 @@ import {
   type TutorTurnKind,
 } from './lithosai';
 import { createTutorProseFilter, type TutorProseFilter } from './prose-filters';
-import { notesGiveOpenAnswerAway } from './open-question-filter';
+import { OPEN_QUESTION_REFUSAL, notesGiveOpenAnswerAway } from './open-question-filter';
 import {
   PLAIN_PRACTICE_INTRO,
   SHOWN_TEXT_GIVES_ANSWER_AWAY_ERROR,
@@ -4291,8 +4291,9 @@ async function runProductionTutorTurnRegistered(
                 if (finishedNewViewsThisTurn.length > 0 && extraWidgetsCreatedThisTurn > 0) {
                   deferredAnotherWayParts.length = 0;
                   if (stripped.length > 0 && !wroteCheckedIntro) {
+                    const introCandidate = stripped.includes(OPEN_QUESTION_REFUSAL) ? '' : stripped;
                     const checkedIntro = introductionToShowForViews(
-                      stripped,
+                      introCandidate,
                       finishedNewViewsThisTurn,
                       openQuestionsOnPage
                     );

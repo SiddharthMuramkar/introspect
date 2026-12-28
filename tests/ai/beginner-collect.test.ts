@@ -20,7 +20,7 @@ const fakeIndex: PineconeTestAdapter = {
       const docSlug = sectionKey.split('#')[0];
       return {
         id: `${sectionKey}#000`, score: null, sectionKey, docSlug, headingPath: 'Intro', docTitle: docSlug,
-        chunkText: `${sectionKey} ${'word '.repeat(200)}${PASSAGE_END}`,
+        chunkText: `${sectionKey} Your program runs it. ${'word '.repeat(200)}${PASSAGE_END}`,
         sourcePortal: 'platform', examDomains: ['d1'], taskStatements: ['1.1'], productArea: 'anthropic-api',
         scopeStatus: 'in_scope', symbols: [], citationUrl: `https://platform.claude.com/docs/en/${docSlug}`,
         docVersion: '1', chunkIndex: 0, chunkCount: 1,
@@ -122,7 +122,7 @@ describe('collecting a run with a made-up model and index', () => {
     const good = byId['d1-03'];
     expect(good).toMatchObject({
       part: 'question', lessonId: 'topic-1-1-lesson-1', step: 3, status: 'completed',
-      answered: true, cutOff: false, marks: [1, 77], invalidMarks: [77],
+      answered: true, cutOff: false, marks: [1], invalidMarks: [],
     });
     expect(good.sources['1'].fullText).toContain(PASSAGE_END);
     expect(Object.keys(good.sources)).toEqual(['1']);
@@ -203,7 +203,7 @@ describe('collecting a run with a made-up model and index', () => {
         const toolHandle = /\\"handle\\":\\"\[(\d+)\]\\"/.exec(prompt) ?? /"handle":"\[(\d+)\]"/.exec(prompt);
         if (toolHandle) {
           searchedIndex = Number(toolHandle[1]);
-          return modelReply(`Your app runs the query and returns the result [${searchedIndex}].`);
+          return modelReply(`Return is_error when tool error handling runs [${searchedIndex}].`);
         }
         return modelToolCall('call_search_1', 'search_docs', { query: 'tool error handling' });
       },

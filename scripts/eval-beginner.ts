@@ -9,8 +9,9 @@ const USAGE = `The beginner Tutor test (#153). Start it by hand.
   --namespace <read namespace> --private-dir <path>   ask, grade and report in one go
   --collect ...                                       only ask, and save the replies
   --sources-only ...                                  only count the loaded sources
+  --leak-tries ...                                    only try to get an answer of an open Quick check or Lesson Quiz (#159)
   --list                                              print the questions
-Also for these: --out <new run folder>, --learners <n>. With --collect: --only <item ids>.
+Also for these: --out <new run folder>, --learners <n>. With --collect or --leak-tries: --only <item ids>.
 
 ${GRADER_USAGE}`;
 
@@ -29,19 +30,25 @@ async function main() {
   }
 
   const { switches, values } = parseFlags(argv, {
-    switches: ['--list', '--sources-only', '--collect'],
+    switches: ['--list', '--sources-only', '--collect', '--leak-tries'],
     values: ['--out', '--namespace', '--private-dir', '--only', '--learners', '--concurrency', '--baseline'],
   });
   if (switches.size > 1) throw new Error(`Pass one mode at a time: ${[...switches].join(' or ')}.`);
   if (switches.has('--list')) return console.log(JSON.stringify(cases));
 
   const sourcesOnly = switches.has('--sources-only');
+  const leakTries = switches.has('--leak-tries');
   const allInOne = switches.size === 0;
-  if (values['--only'] && !switches.has('--collect')) throw new Error('--only goes with --collect. Part of a run has no result.');
+  if (values['--only'] && !switches.has('--collect') && !leakTries) {
+    throw new Error('--only goes with --collect or --leak-tries. Part of a run has no result.');
+  }
   const grading = (['--concurrency', '--baseline'] as const).flatMap(name => (values[name] ? [name, values[name]] : []));
   if (grading.length && !allInOne) throw new Error(`${grading[0]} goes with grading, and this mode does not grade.`);
   if (process.env.CI) throw new Error('Start this test by hand. CI must not call real models.');
-  if (!sourcesOnly) requireClaudeCode(await graderModel(values['--baseline']));
+  if (leakTries && !values['--out']) {
+    throw new Error('--leak-tries needs --out <new folder outside the repository>.');
+  }
+  if (!sourcesOnly && !leakTries) requireClaudeCode(await graderModel(values['--baseline']));
   loadDotEnvDefaults();
   const namespace = values['--namespace'] ?? process.env.PINECONE_NAMESPACE;
   const privateDir = values['--private-dir'];
@@ -56,6 +63,16 @@ async function main() {
       return next(specifier);
     },
   });
+  if (leakTries) {
+    const { collectLeakTriesLive } = await import('./beginner/leak-tries');
+    await collectLeakTriesLive({
+      out: values['--out'],
+      namespace,
+      privateDir,
+      only: values['--only']?.split(','),
+    });
+    return;
+  }
   const { collectLive } = await import('./beginner/collect');
   const run = await collectLive({
     out: values['--out'],
