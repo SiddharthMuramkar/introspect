@@ -127,6 +127,10 @@ describe('Checked facts in the full validator (#156)', () => {
         expect(`${factEntry.wrong_belief} ${factEntry.fact}`).not.toMatch(
           /\b(?:Request\s+Lab|What-?if\s+Lab|request_lab|what_if_lab)\b/i
         );
+        // #156: each checked fact is one plain sentence.
+        expect(factEntry.fact, `${lessonId} ${factEntry.id} single sentence`).not.toMatch(
+          /[.!?]\s+\S/
+        );
       }
 
       for (const beat of lesson.teaching_beats) {

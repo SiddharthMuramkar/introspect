@@ -98,7 +98,6 @@ teaching_beats:
     pinned_source_refs:
       - "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e"
       - "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
-      - "mcp/spec-server-tools#error-handling"
       - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
       title: "Tell Claude why it failed and whether to retry"
@@ -173,7 +172,6 @@ teaching_beats:
     pinned_source_refs:
       - "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e"
       - "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
-      - "mcp/spec-server-tools#error-handling"
       - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
       title: "Give clear feedback on blocks and partial runs"
@@ -191,11 +189,10 @@ teaching_beats:
 checked_facts:
   - id: is_retryable_only_informs
     wrong_belief: "MCP reads `isRetryable` and repeats the call by itself."
-    fact: "Only `isError` is standardized by MCP; fields like `errorCategory` and `isRetryable` are application conventions placed inside `content` so Claude knows whether to retry, fix inputs, or escalate (and on a partial save, they apply only to the failed part). MCP never retries on its own—each retry is a new tool call from Claude, so cap retries in your loop."
+    fact: "Structured error fields such as `errorCategory` and `isRetryable` are metadata that your own tool adds to its error so Claude avoids wasted retry attempts; a retry is a new tool call from Claude, so limit how many retries your loop allows."
     sources:
       - "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e"
       - "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
-      - "mcp/spec-server-tools#error-handling"
       - "platform/handle-tool-calls#handling-errors-with-iserror"
     official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf"
     steps:
@@ -203,7 +200,7 @@ checked_facts:
       - beat_4_actionable_recovery_and_escalation
   - id: is_error_is_not_an_http_status
     wrong_belief: "A server error code such as 500 reaches Claude in the same way as `isError: true`, so it is enough."
-    fact: "When a tool runs and fails, return a tool result with MCP `isError: true` (mapped to `is_error: true` in Messages API `tool_result` blocks) and a message explaining what went wrong; clients should pass tool errors to Claude, whereas HTTP statuses like 500 or JSON-RPC protocol errors (which clients may hide) are not the same and do not reliably reach Claude."
+    fact: "When a tool runs and fails, it returns a tool result with `isError: true` in MCP (or `is_error: true` in a Messages API `tool_result` block) and a message explaining what went wrong—a field in the result rather than an HTTP status such as 500—and MCP clients should pass tool execution errors to the model, whereas they only may pass JSON-RPC protocol errors."
     sources:
       - "mcp/spec-server-tools#error-handling"
       - "platform/handle-tool-calls#handling-errors-with-iserror"
@@ -212,7 +209,7 @@ checked_facts:
       - beat_1_protocol_vs_tool_errors
   - id: nothing_found_is_a_success
     wrong_belief: "A search that finds nothing is an error, like a 404, so it needs `isError: true`."
-    fact: "A search that finished normally is a success (`isError: false`, the default if omitted, with no `errorCategory`) even when it finds zero matches (return an explicit empty list, not a `validation` error) or pages a long list; reserve `isError: true` for failures like a timeout where the tool does not know whether records exist."
+    fact: "A search that ran without a problem and found nothing is a valid empty result (a successful query with no matches), whereas `isError: true` is for tool failures such as access failures or timeouts."
     sources:
       - "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e"
       - "mcp/spec-server-tools#error-handling"
