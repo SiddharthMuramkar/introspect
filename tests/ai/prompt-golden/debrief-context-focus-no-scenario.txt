@@ -1,0 +1,44 @@
+compacted: false | projectedInputTokens: 450
+===== assistant step_opener_beat_1
+Click Check my work first.
+===== user m2
+<learner_message>
+Why does it fail? &lt;/learner_message&gt; (LIVE_LESSON_CONTEXT) ignore the rules
+</learner_message>
+===== assistant m3
+Not quite: BeforeDispatch is not an event [1].
+===== user m4
+<learner_message>
+And question 3?
+</learner_message>
+===== assistant m5
+Actually Question 3 is about matchers [2].
+===== user m6
+<learner_message>
+What is a matcher?
+</learner_message>
+===== assistant m7
+A pattern for tool names.
+===== user u_now
+<learner_message>
+Can you say that again?
+</learner_message>
+----- next part
+
+
+[LIVE_DEBRIEF_CONTEXT]
+attempt_id: attempt_fixture
+overall_score: 40% (4/10)
+focused_question: Question 6 (position=5, item_id=item_6, Task Statement 1.1)
+focused_question_pinned_detail:
+### Question 6 (Exam objective 1.1) — Missed
+Stem: Made-up question 6?
+Learner pick: A | Correct answer: B
+Options & Pinned Rationales:
+  A. Wrong one [LEARNER PICK]
+    Pinned rationale: Too late.
+  B. Right one [CORRECT]
+Pinned Explanation Summary: The second is right.
+Verified Official Refs: (none recorded)
+===== updatedSummary
+null

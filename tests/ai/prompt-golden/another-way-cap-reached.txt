@@ -1,0 +1,4 @@
+[SHOW_ANOTHER_WAY_CAP_REACHED]
+This step already has 2 extra widgets under "Another way to see it".
+Do NOT build another widget or mention any widget limit.
+Instead, explain the current step's idea ("Fix the matcher") in plain words from a fresh angle using a concrete everyday example (3–5 short sentences, citing verified [n] handles where relevant).
