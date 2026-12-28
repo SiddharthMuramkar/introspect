@@ -125,15 +125,15 @@ lab:
     - when: { rule: done }
       line: "It handled 1 of 4."
       why: 'Looking for "DONE" misses finished answers without it, breaks if Claude writes it early or gets cut off before it, and runs cut-off tool calls.'
-      note: "This rule never looks at why the reply stopped."
+      note: "This rule never checks why the reply stopped, so 'When a reply is cut off' has no effect here."
     - when: { rule: has_text }
       line: "It handled 1 of 4."
       why: "Stopping whenever a reply has text quits early on a friendly sentence beside a tool request, shows cut-off text as final, and runs a cut-off tool call."
-      note: "This rule never looks at why the reply stopped."
+      note: "This rule never checks why the reply stopped, so 'When a reply is cut off' has no effect here."
     - when: { rule: no_tool }
       line: "It handled 2 of 4."
       why: "Checking only for a tool block shows cut-off text as finished and runs a cut-off tool request with incomplete inputs."
-      note: "This rule never looks at why the reply stopped."
+      note: "This rule never checks why the reply stopped, so 'When a reply is cut off' has no effect here."
     - when: { rule: stop_reason, cut_off: show_final }
       line: "It handled 2 of 4."
       why: "This rule handled the finished answer and complete tool call, but treated `max_tokens` like `end_turn`, showing cut-off text as final and dropping the cut-off tool call."

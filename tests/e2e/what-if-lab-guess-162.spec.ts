@@ -21,6 +21,8 @@ const E2E_NAMESPACE = 'ns-e2e-t162-what-if-guess-v1';
 
 const STEP2_SURFACE_TESTID = 'lesson-surface-stage_asset_d1_t1_l1_stop_rule_lab';
 const STEP4_SURFACE_TESTID = 'lesson-surface-stage_asset_d1_t1_l1_round_limit_lab';
+const STEP2_IGNORES_CUTOFF_NOTE =
+  "This rule never checks why the reply stopped, so 'When a reply is cut off' has no effect here.";
 
 async function createLesson111Fixture(): Promise<{
   dir: string;
@@ -375,7 +377,7 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
     await expect(result).toBeVisible();
     await expect(result).toHaveAttribute('data-tone', 'wrong');
     await expect(result).toContainText('You expected: All 4. It handled 1 of 4.');
-    await expect(result).toContainText('This rule never looks at why the reply stopped.');
+    await expect(result).toContainText(STEP2_IGNORES_CUTOFF_NOTE);
     await expect(widget.getByTestId('lab-ask-button')).toBeVisible();
     await expect(widget.getByTestId('lab-ask-button')).toHaveText('Ask about this');
     await expect(
@@ -412,7 +414,7 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
 
     await expect(result).toHaveAttribute('data-tone', 'wrong');
     await expect(result).toContainText('You expected: 2 or 3. It handled 2 of 4.');
-    await expect(result).not.toContainText('This rule never looks at why the reply stopped.');
+    await expect(result).not.toContainText(STEP2_IGNORES_CUTOFF_NOTE);
     await expect(rowFinished).toHaveAttribute('data-right', 'true');
     await expect(rowToolWithText).toHaveAttribute('data-right', 'true');
     await expect(rowToolWithText).toContainText('Changed');
@@ -587,7 +589,7 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
     await expect(rowStuck).toHaveAttribute('data-right', 'true');
     await expect(rowStuck).toContainText('Changed');
 
-    // Run 4: 15 + Report what's missing -> goal reached WITHOUT the 9-14 warning note
+    // Run 4: 15 + Report what's missing -> goal reached WITHOUT the 9-14 warning note or 26-50 waste note
     await limitInput.fill('15');
     await clickRunAndWait(page, widget);
 
@@ -595,6 +597,18 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
     await expect(result).toHaveAttribute('data-tone', 'right');
     await expect(result).toContainText('Both went right.');
     await expect(result).not.toContainText('A few repeated lookups would cut this job off.');
+    await expect(result).not.toContainText('still burns');
+
+    // Run 5: 50 + Report what's missing -> goal reached WITH the 26-50 stuck-job waste note
+    await limitInput.fill('50');
+    await clickRunAndWait(page, widget);
+
+    await expect(goal).toHaveAttribute('data-reached', 'true');
+    await expect(result).toHaveAttribute('data-tone', 'right');
+    await expect(result).toContainText('Both went right.');
+    await expect(result).toContainText(
+      'A stuck job still burns 50 rounds before stopping—keep the limit close to what normal work needs.'
+    );
 
     // Invalid entry after a completed run: goal loses green, ResultBox says "Run again", error shows, old rows stay
     await limitInput.fill('51');
@@ -793,7 +807,7 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
     await expect(step2).not.toHaveAttribute('data-lab-busy', 'true');
 
     await expect(announcement).toContainText('You expected: All 4. It handled 1 of 4.');
-    await expect(announcement).toContainText('This rule never looks at why the reply stopped.');
+    await expect(announcement).toContainText(STEP2_IGNORES_CUTOFF_NOTE);
     await expect(step2.getByTestId('lab-act-button')).toBeFocused();
 
     // Identical re-run still re-announces (toggling \u200B in useLab)

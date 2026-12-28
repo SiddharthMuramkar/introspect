@@ -24,6 +24,10 @@ const VISIT_GOAL = "Move Ana's dental visit to Friday morning.";
 const RESEND_NOTE = 'The whole list goes again. Claude remembers nothing between two requests.';
 const CHECK_SLOTS_NOTE = "Claude can't look into the calendar. It asks you to.";
 const BOOK_SLOT_NOTE = "Claude can't book the visit. It asks you to.";
+const CONFIRM_VISIT_NOTE =
+  'No tool request this time—Claude answered Ana directly and the loop ended. Pick the other result below to see a different path.';
+const ASK_ANOTHER_DAY_NOTE =
+  'No tool request this time—Claude asked Ana for another day and the loop ended. Pick the other result below to see a different path.';
 const ALL_PATHS_NOTE =
   'Same program, same tools. Claude chose a different next step because the result was different.';
 const NO_ANSWER_MESSAGE = 'No answer from the server. Press the button again.';
@@ -482,6 +486,7 @@ test.describe('Ticket #160 — Request Lab (turns form, Lesson 1.1.1 Step 1)', (
     await expect(claudeReplies).not.toContainText('tool_use');
     assertNoForbiddenApiFields(await claudeReplies.innerText(), 'send 3 reply');
     await expect(widget).not.toContainText(BOOK_SLOT_NOTE);
+    await expect(widget).toContainText(CONFIRM_VISIT_NOTE);
     await expect(widget).not.toContainText('Same program, same tools.');
 
     await expect(slotFreeCard).toBeVisible();
@@ -509,6 +514,7 @@ test.describe('Ticket #160 — Request Lab (turns form, Lesson 1.1.1 Step 1)', (
     await expect(claudeReplies).not.toContainText('book_slot');
     assertNoForbiddenApiFields(await claudeReplies.innerText(), 'send 4 reply');
     await expect(widget).toContainText(ALL_PATHS_NOTE);
+    await expect(widget).not.toContainText(ASK_ANOTHER_DAY_NOTE);
 
     if (!isMobile) {
       await assertWidgetHeightAtMost(page, widget, 1140, 'send 4 1512x850');
