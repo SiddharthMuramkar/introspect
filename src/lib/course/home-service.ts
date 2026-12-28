@@ -115,7 +115,7 @@ export interface CourseHomeTopicLessonSummaryDTO {
   displayOrder: number;
   isLab: boolean;
   status: LessonCompletionStatus;
-  needsReview?: boolean;
+  quizNeedsReview?: boolean;
   href: string;
   unlocked: true;
 }
@@ -232,7 +232,7 @@ export interface TopicDetailLessonDTO {
   displayOrder: number;
   isLab: boolean;
   status: LessonCompletionStatus;
-  needsReview?: boolean;
+  quizNeedsReview?: boolean;
   currentBeatIndex: number;
   totalBeats: number | null;
   completedAt: string | null;
@@ -362,10 +362,10 @@ interface RawLearnerLessonProgressRow {
 function resolveLessonQuizReviewMeta(
   lessonId: string,
   row: RawLearnerLessonProgressRow | undefined
-): { needsReview: boolean; href: string } {
+): { quizNeedsReview: boolean; href: string } {
   const baseHref = `/lessons/${encodeURIComponent(lessonId)}`;
   if (!row || row.status !== 'completed') {
-    return { needsReview: false, href: baseHref };
+    return { quizNeedsReview: false, href: baseHref };
   }
   const rawCorrect = row.last_quiz_correct_count;
   const correctCount =
@@ -373,7 +373,7 @@ function resolveLessonQuizReviewMeta(
       ? Number(rawCorrect)
       : null;
   if (correctCount === null || correctCount > 1) {
-    return { needsReview: false, href: baseHref };
+    return { quizNeedsReview: false, href: baseHref };
   }
   let missedBeats: number[] = [];
   if (typeof row.last_quiz_missed_beats_json === 'string' && row.last_quiz_missed_beats_json) {
@@ -391,7 +391,85 @@ function resolveLessonQuizReviewMeta(
   }
   const href =
     missedBeats.length > 0 ? `${baseHref}?step=${missedBeats[0] + 1}` : baseHref;
-  return { needsReview: true, href };
+  return { quizNeedsReview: true, href };
+}
+
+async function summarizeSubmittedTopicTests(
+  db: DbQueryable,
+  rows: ReadonlyArray<{
+    attempt_id: string;
+    pinned_content_release_id: string;
+    form_id: string;
+    stable_form_id: string | null;
+    accuracy_pct: string | number | null;
+  }>,
+  activeReleaseId: string | null | undefined,
+  outline: CourseOutlineDTO | null
+): Promise<{
+  completedTopicTestFormIds: Set<string>;
+  latestTopicTestAccuracyByFormId: Map<string, number | null>;
+  mostMissedStepByFormId: Map<string, ResultsTeachingStepDTO | null>;
+}> {
+  const completedTopicTestFormIds = new Set<string>();
+  const latestTopicTestAccuracyByFormId = new Map<string, number | null>();
+  const mostMissedStepByFormId = new Map<string, ResultsTeachingStepDTO | null>();
+  const below80Attempts: Array<{
+    attemptId: string;
+    pinnedContentReleaseId: string;
+    formId: string;
+    stableFormId: string | null;
+  }> = [];
+
+  for (const row of rows) {
+    completedTopicTestFormIds.add(row.form_id);
+    if (row.stable_form_id) {
+      completedTopicTestFormIds.add(row.stable_form_id);
+    }
+    const parsedPct =
+      row.accuracy_pct !== null && Number.isFinite(Number(row.accuracy_pct))
+        ? Number(row.accuracy_pct)
+        : null;
+    if (!latestTopicTestAccuracyByFormId.has(row.form_id)) {
+      latestTopicTestAccuracyByFormId.set(row.form_id, parsedPct);
+    }
+    if (row.stable_form_id && !latestTopicTestAccuracyByFormId.has(row.stable_form_id)) {
+      latestTopicTestAccuracyByFormId.set(row.stable_form_id, parsedPct);
+    }
+    if (parsedPct !== null && parsedPct < 80 && row.attempt_id && row.pinned_content_release_id) {
+      below80Attempts.push({
+        attemptId: row.attempt_id,
+        pinnedContentReleaseId: row.pinned_content_release_id,
+        formId: row.form_id,
+        stableFormId: row.stable_form_id,
+      });
+    }
+  }
+
+  if (below80Attempts.length > 0) {
+    const stepByAttemptId = await loadMostMissedStepByAttemptId(
+      db,
+      below80Attempts,
+      activeReleaseId,
+      buildLessonOrderByIdFromOutline(outline)
+    );
+    for (const att of below80Attempts) {
+      const step = stepByAttemptId.get(att.attemptId) ?? null;
+      if (step) {
+        if (!mostMissedStepByFormId.has(att.formId)) {
+          mostMissedStepByFormId.set(att.formId, step);
+        }
+        if (att.stableFormId && !mostMissedStepByFormId.has(att.stableFormId)) {
+          mostMissedStepByFormId.set(att.stableFormId, step);
+        }
+      }
+    }
+  }
+
+  return {
+    completedTopicTestFormIds,
+    latestTopicTestAccuracyByFormId,
+    mostMissedStepByFormId,
+  };
 }
 
 function toIsoString(value: Date | string | null | undefined): string | null {
@@ -796,7 +874,10 @@ export function resolveCourseHomePrimaryAction(
         }
       }
     }
-    const nextIncomplete = orderedLessons.find((entry) => entry.lesson.status !== 'completed');
+    const nextIncomplete =
+      orderedLessons.find((entry) => entry.lesson.status !== 'completed' && !entry.topicMastered) ??
+      orderedLessons.find((entry) => entry.lesson.status !== 'completed') ??
+      null;
     if (nextIncomplete) {
       return { kind: 'lesson', id: nextIncomplete.lesson.lessonId };
     }
@@ -1434,7 +1515,7 @@ function buildMergedExamDomains(
           displayOrder: lesson.displayOrder,
           isLab: lesson.isLab,
           status,
-          ...(reviewMeta.needsReview ? { needsReview: true } : {}),
+          ...(reviewMeta.quizNeedsReview ? { quizNeedsReview: true } : {}),
           href: reviewMeta.href,
           unlocked: true,
         };
@@ -1761,63 +1842,20 @@ export async function getCourseHomeForLearner(
   const submittedFormsRes = await querySubmittedForms();
 
   let completedTopicTestFormIds: ReadonlySet<string>;
-  const latestTopicTestAccuracyByFormId = new Map<string, number | null>();
-  const mostMissedStepByFormId = new Map<string, ResultsTeachingStepDTO | null>();
+  let latestTopicTestAccuracyByFormId = new Map<string, number | null>();
+  let mostMissedStepByFormId = new Map<string, ResultsTeachingStepDTO | null>();
   if (options?.completedTopicTestFormIds) {
     completedTopicTestFormIds = options.completedTopicTestFormIds;
   } else {
-    const idSet = new Set<string>();
-    const below80Attempts: Array<{
-      attemptId: string;
-      pinnedContentReleaseId: string;
-      formId: string;
-      stableFormId: string | null;
-    }> = [];
-    for (const r of submittedFormsRes?.rows ?? []) {
-      idSet.add(r.form_id);
-      if (r.stable_form_id) {
-        idSet.add(r.stable_form_id);
-      }
-      const parsedPct =
-        r.accuracy_pct !== null && Number.isFinite(Number(r.accuracy_pct))
-          ? Number(r.accuracy_pct)
-          : null;
-      if (!latestTopicTestAccuracyByFormId.has(r.form_id)) {
-        latestTopicTestAccuracyByFormId.set(r.form_id, parsedPct);
-      }
-      if (r.stable_form_id && !latestTopicTestAccuracyByFormId.has(r.stable_form_id)) {
-        latestTopicTestAccuracyByFormId.set(r.stable_form_id, parsedPct);
-      }
-      if (parsedPct !== null && parsedPct < 80 && r.attempt_id && r.pinned_content_release_id) {
-        below80Attempts.push({
-          attemptId: r.attempt_id,
-          pinnedContentReleaseId: r.pinned_content_release_id,
-          formId: r.form_id,
-          stableFormId: r.stable_form_id,
-        });
-      }
-    }
-    completedTopicTestFormIds = idSet;
-
-    if (below80Attempts.length > 0) {
-      const stepByAttemptId = await loadMostMissedStepByAttemptId(
-        db,
-        below80Attempts,
-        releaseId ?? outline?.contentReleaseId,
-        buildLessonOrderByIdFromOutline(outline)
-      );
-      for (const att of below80Attempts) {
-        const step = stepByAttemptId.get(att.attemptId) ?? null;
-        if (step) {
-          if (!mostMissedStepByFormId.has(att.formId)) {
-            mostMissedStepByFormId.set(att.formId, step);
-          }
-          if (att.stableFormId && !mostMissedStepByFormId.has(att.stableFormId)) {
-            mostMissedStepByFormId.set(att.stableFormId, step);
-          }
-        }
-      }
-    }
+    const summary = await summarizeSubmittedTopicTests(
+      db,
+      submittedFormsRes?.rows ?? [],
+      releaseId ?? outline?.contentReleaseId,
+      outline
+    );
+    completedTopicTestFormIds = summary.completedTopicTestFormIds;
+    latestTopicTestAccuracyByFormId = summary.latestTopicTestAccuracyByFormId;
+    mostMissedStepByFormId = summary.mostMissedStepByFormId;
   }
 
   const progressByLessonId = new Map<string, RawLearnerLessonProgressRow>();
@@ -2360,59 +2398,16 @@ export async function getTopicDetailForLearner(
     ? await Promise.all([queryPastAttempts(), querySubmittedTopicTestForms()])
     : [await queryPastAttempts(), await querySubmittedTopicTestForms()];
 
-  const completedTopicTestFormIds = new Set<string>();
-  const latestTopicTestAccuracyByFormId = new Map<string, number | null>();
-  const below80TopicAttempts: Array<{
-    attemptId: string;
-    pinnedContentReleaseId: string;
-    formId: string;
-    stableFormId: string | null;
-  }> = [];
-  for (const row of submittedTopicTestFormsRes.rows) {
-    completedTopicTestFormIds.add(row.form_id);
-    if (row.stable_form_id) {
-      completedTopicTestFormIds.add(row.stable_form_id);
-    }
-    const parsedPct =
-      row.accuracy_pct !== null && Number.isFinite(Number(row.accuracy_pct))
-        ? Number(row.accuracy_pct)
-        : null;
-    if (!latestTopicTestAccuracyByFormId.has(row.form_id)) {
-      latestTopicTestAccuracyByFormId.set(row.form_id, parsedPct);
-    }
-    if (row.stable_form_id && !latestTopicTestAccuracyByFormId.has(row.stable_form_id)) {
-      latestTopicTestAccuracyByFormId.set(row.stable_form_id, parsedPct);
-    }
-    if (parsedPct !== null && parsedPct < 80 && row.attempt_id && row.pinned_content_release_id) {
-      below80TopicAttempts.push({
-        attemptId: row.attempt_id,
-        pinnedContentReleaseId: row.pinned_content_release_id,
-        formId: row.form_id,
-        stableFormId: row.stable_form_id,
-      });
-    }
-  }
-
-  const mostMissedStepByFormId = new Map<string, ResultsTeachingStepDTO | null>();
-  if (below80TopicAttempts.length > 0) {
-    const stepByAttemptId = await loadMostMissedStepByAttemptId(
-      db,
-      below80TopicAttempts,
-      outline.contentReleaseId,
-      buildLessonOrderByIdFromOutline(outline)
-    );
-    for (const att of below80TopicAttempts) {
-      const step = stepByAttemptId.get(att.attemptId) ?? null;
-      if (step) {
-        if (!mostMissedStepByFormId.has(att.formId)) {
-          mostMissedStepByFormId.set(att.formId, step);
-        }
-        if (att.stableFormId && !mostMissedStepByFormId.has(att.stableFormId)) {
-          mostMissedStepByFormId.set(att.stableFormId, step);
-        }
-      }
-    }
-  }
+  const {
+    completedTopicTestFormIds,
+    latestTopicTestAccuracyByFormId,
+    mostMissedStepByFormId,
+  } = await summarizeSubmittedTopicTests(
+    db,
+    submittedTopicTestFormsRes.rows,
+    outline.contentReleaseId,
+    outline
+  );
 
   const progressByLessonId = new Map<string, RawLearnerLessonProgressRow>();
   for (const row of progressRes.rows) {
@@ -2430,7 +2425,7 @@ export async function getTopicDetailForLearner(
       displayOrder: lesson.displayOrder,
       isLab: lesson.isLab,
       status,
-      ...(reviewMeta.needsReview ? { needsReview: true } : {}),
+      ...(reviewMeta.quizNeedsReview ? { quizNeedsReview: true } : {}),
       currentBeatIndex: prog ? Number(prog.current_beat_index) : 0,
       totalBeats: prog ? Number(prog.total_beats) : null,
       completedAt: toIsoString(prog?.completed_at),

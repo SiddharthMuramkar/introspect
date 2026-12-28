@@ -527,10 +527,8 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
     page,
     context,
   }, testInfo) => {
-    if (testInfo.project.name.includes('mobile')) {
-      test.skip();
-    }
-    await authenticateLearner(page, `wos_t146_test_debrief_${Date.now()}`);
+    const isMobile = testInfo.project.name.includes('mobile');
+    await authenticateLearner(page, `wos_t146_test_debrief_${testInfo.project.name}_${Date.now()}`);
     await configureAdapter(page, {
       replies: [
         {
@@ -562,6 +560,7 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
     });
 
     await page.goto('/lessons/topic-1-3-lesson-3');
+    await openTutorIfMobile(page, isMobile);
     const composer = page.locator('#lesson-tutor-composer');
 
     // Older committed Q&A stays readable during the test
@@ -598,6 +597,7 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
     await expect(tutorScroll.getByText('Partial reply stopped by test start.')).toHaveCount(0);
 
     // Move locally to Step 3 (which has a ConceptCheck widget not yet opened!) while test is open
+    await closeTutorIfMobile(page, isMobile);
     await page.getByTestId('step-next-button').click();
     await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
@@ -618,11 +618,12 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.getByTestId('assessment-lock-banner')).toHaveCount(0, { timeout: 10_000 });
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 10_000 });
+    await openTutorIfMobile(page, isMobile);
     await expect(tutorScroll.getByText('Partial reply stopped by test start.')).toBeVisible({
       timeout: 10_000,
     });
     await expect(page.getByTestId('tutor-status-notice').last()).toHaveText('Stopped');
-    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 10_000 });
 
     // Debrief: reload mid-reply -> shows running-reply-banner which disappears by itself when finished!
     await testTab.bringToFront();
@@ -630,6 +631,14 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
     await expect(testTab).toHaveURL(new RegExp(`/attempts/${attemptId}/debrief`), {
       timeout: 15_000,
     });
+    const openDebriefTutorIfMobile = async () => {
+      if (isMobile) {
+        const tutorTab = testTab.getByTestId('mobile-tab-tutor');
+        await expect(tutorTab).toBeVisible({ timeout: 15_000 });
+        await tutorTab.click();
+      }
+    };
+    await openDebriefTutorIfMobile();
     const debriefComposer = testTab.locator('#debrief-tutor-composer');
     await expect(debriefComposer).toBeVisible({ timeout: 15_000 });
     await debriefComposer.fill('Debrief reload reply');
@@ -639,6 +648,7 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
     );
 
     await testTab.reload();
+    await openDebriefTutorIfMobile();
     await expect(testTab.getByTestId('running-reply-banner')).toContainText(
       'The Tutor is still working on an earlier reply.',
       { timeout: 10_000 }
@@ -658,6 +668,7 @@ test.describe.serial('Ticket #146: Tutor persistence, detached completion, routi
     await testTab.getByTestId('tutor-stop-button').click();
     await expect(testTab.getByTestId('tutor-status-notice').last()).toHaveText('Stopped');
     await testTab.reload();
+    await openDebriefTutorIfMobile();
     await expect(testTab.getByTestId('message-assistant').last()).toContainText(
       'Debrief partial sentence kept on stop.'
     );

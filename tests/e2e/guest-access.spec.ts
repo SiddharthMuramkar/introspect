@@ -263,6 +263,9 @@ test.describe('Ticket #67 — Guest access to Lesson 1.1.1, 5-message Tutor limi
     await expect(page.getByTestId('guest-tutor-remaining')).toContainText('5 of 5 free left');
 
     for (let i = 1; i <= 5; i++) {
+      if (i > 1) {
+        await page.waitForTimeout(550);
+      }
       await page.locator('#lesson-tutor-composer').fill(`Guest question ${i}`);
       await page.getByTestId('tutor-send-button').click();
       await expect(page.getByTestId('message-user')).toHaveCount(i);
@@ -282,6 +285,7 @@ test.describe('Ticket #67 — Guest access to Lesson 1.1.1, 5-message Tutor limi
     await closeTutorIfMobile(page, isMobile);
 
     // 4. After 5 Tutor messages, text, widgets, step navigation & 3-question quiz STILL work!
+    await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
     await expect(
@@ -292,6 +296,7 @@ test.describe('Ticket #67 — Guest access to Lesson 1.1.1, 5-message Tutor limi
     await page.getByTestId('step-indicator').click();
     await page.getByTestId('step-menu-item-3').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
+    await page.waitForTimeout(550);
     await page.getByTestId('take-quiz-button').click();
     await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible();
 
@@ -304,6 +309,7 @@ test.describe('Ticket #67 — Guest access to Lesson 1.1.1, 5-message Tutor limi
       await page.getByTestId(`concept-check-option-${quizOptionIds[q]}`).click();
       await page.getByTestId('concept-check-submit').click();
       await expect(page.getByTestId('concept-check-feedback')).toBeVisible();
+      await page.waitForTimeout(550);
       if (q < quizOptionIds.length - 1) {
         await page.getByTestId('quiz-next-button').click();
       } else {
