@@ -431,7 +431,7 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
     await expect(result).toContainText('It handled 4 of 4.');
     await expect(result).not.toContainText('You expected:');
     await expect(result).toContainText(
-      "Run nothing from a cut-off reply, since resending may ask for an earlier tool again and run it twice. Cut-off text can also be continued, a cut-off tool request can't."
+      "Run nothing from a cut-off reply, since resending may ask for an earlier tool again and run it twice. Cut-off text can also be continued (asking Claude to finish where it left off), while a cut-off tool request can't."
     );
     await expect(rowFinished).toHaveAttribute('data-right', 'true');
     await expect(rowFinished).not.toContainText('Changed');
@@ -589,26 +589,29 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
     await expect(rowStuck).toHaveAttribute('data-right', 'true');
     await expect(rowStuck).toContainText('Changed');
 
-    // Run 4: 15 + Report what's missing -> goal reached WITHOUT the 9-14 warning note or 26-50 waste note
+    // Run 4: 15 + Report what's missing -> goal reached WITHOUT the 9-14 warning note or any contradicting advice
     await limitInput.fill('15');
     await clickRunAndWait(page, widget);
 
     await expect(goal).toHaveAttribute('data-reached', 'true');
     await expect(result).toHaveAttribute('data-tone', 'right');
     await expect(result).toContainText('Both went right.');
+    await expect(result).toContainText('8 lookups plus 1 round to write the report');
     await expect(result).not.toContainText('A few repeated lookups would cut this job off.');
     await expect(result).not.toContainText('still burns');
+    await expect(result).not.toContainText('keep the limit close');
 
-    // Run 5: 50 + Report what's missing -> goal reached WITH the 26-50 stuck-job waste note
+    // Run 5: 50 + Report what's missing -> goal reached cleanly with NO contradicting high-limit note
     await limitInput.fill('50');
     await clickRunAndWait(page, widget);
 
     await expect(goal).toHaveAttribute('data-reached', 'true');
     await expect(result).toHaveAttribute('data-tone', 'right');
     await expect(result).toContainText('Both went right.');
-    await expect(result).toContainText(
-      'A stuck job still burns 50 rounds before stopping—keep the limit close to what normal work needs.'
-    );
+    await expect(result).toContainText('8 lookups plus 1 round to write the report');
+    await expect(result).not.toContainText('A few repeated lookups would cut this job off.');
+    await expect(result).not.toContainText('still burns');
+    await expect(result).not.toContainText('keep the limit close');
 
     // Invalid entry after a completed run: goal loses green, ResultBox says "Run again", error shows, old rows stay
     await limitInput.fill('51');
