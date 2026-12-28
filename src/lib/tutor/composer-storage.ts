@@ -1,4 +1,5 @@
 import { ACTIVE_LEARNER_STORAGE_KEY } from '@/lib/a2ui/draft-sync';
+import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
 
 /**
  * All keys start with `introspect:` so `purgeBrowserDraftStorage()` and
@@ -54,6 +55,7 @@ export function writeComposerDraft(
   text: string,
   storageOverride?: Storage
 ): void {
+  if (isBrowserDraftStorageLocked()) return;
   const storage = resolveStorage(storageOverride);
   if (!storage || !key) return;
   try {
@@ -135,6 +137,7 @@ export function writeDebriefFocus(
   focus: SavedDebriefFocus,
   storageOverride?: Storage
 ): void {
+  if (isBrowserDraftStorageLocked()) return;
   const storage = resolveStorage(storageOverride);
   if (!storage || !key) return;
   try {
