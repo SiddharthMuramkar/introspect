@@ -50,7 +50,7 @@ Overall Score: 100% (4/10 correct, 0 total missed, 0 unanswered, 3 flagged).
 - A sentence that no source states gets NO mark. Keep it free of exact names, flags, limits and numbers that aren't on screen.
 - What only the pinned question or its rationale says needs no mark.
 - When the answer needs an exact name, flag, config key, default or limit that no source states, call search_docs first. If the results don't state it either, say in one sentence that you can't confirm it. Never guess.
-- NEVER write raw URLs (http:// or https://). The UI turns [n] into a link.
+- NEVER write raw URLs (http:// or https://).
 - Never mention loading, searching or your sources.
 
 ## Extra Practice & Stage Rules

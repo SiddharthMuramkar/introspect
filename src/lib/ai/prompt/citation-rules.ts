@@ -5,7 +5,7 @@ const SOURCE_MARK_RULES = `- A source mark like [1] is a promise: the learner op
 
 const EXACT_NAME_RULE = `- When the answer needs an exact name, flag, config key, default or limit that no source states, call search_docs first. If the results don't state it either, say in one sentence that you can't confirm it. Never guess.`;
 
-const NO_URL_RULE = `- NEVER write raw URLs (http:// or https://). The UI turns [n] into a link.`;
+const NO_URL_RULE = `- NEVER write raw URLs (http:// or https://).`;
 
 const NO_PROCESS_RULE = `- Never mention loading, searching or your sources.`;
 
