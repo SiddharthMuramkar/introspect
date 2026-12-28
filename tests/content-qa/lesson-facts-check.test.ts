@@ -59,6 +59,7 @@ describe('Checked facts in the full validator (#156)', () => {
   it.each([
     ['no facts', noFacts],
     ['two facts', (l: LessonDocument) => void l.checked_facts!.pop()],
+    ['four facts', (l: LessonDocument) => void l.checked_facts!.push(fact(l, 'four'))],
   ])('blocks publishing the full Course when a Lesson has %s', (_name, change) => {
     expect(check(change)).toEqual({ blockers: ['LESSON_FACTS_NOT_THREE'], warnings: [] });
   });

@@ -178,7 +178,7 @@ teaching_beats:
 checked_facts:
   - id: review_rules_files
     wrong_belief: "REVIEW.md is a kind of README, and it is the only file that can hold review rules."
-    fact: "The exam guide names CLAUDE.md for giving CI-invoked Claude Code project context (testing standards, fixture conventions, and review criteria), and REVIEW.md as repository instructions for code review only. In today's docs, CLAUDE.md holds project-wide instructions that Claude Code reads for every task including reviews, while REVIEW.md holds review-only instructions (not a general README); Code Review, the service that checks pull requests, reads both files along with AGENTS.md (another project-wide rules file). The main REVIEW.md goes in the top folder of the repository, and on a protected branch most subfolders can also have a REVIEW.md to add checks."
+    fact: "The exam guide names CLAUDE.md for CI-invoked Claude Code project context (including review criteria) and REVIEW.md for code review only. Today's docs say Code Review, the service that checks pull requests, reads project-wide rules from CLAUDE.md and AGENTS.md, and review-only rules from REVIEW.md at the repository root plus added checks from REVIEW.md in most subfolders on a protected branch."
     sources:
       - "claude-code/code-review-customize#use-reviewmd-for-review-only-rules"
       - "claude-code/code-review-customize#customize-code-review"
