@@ -359,6 +359,15 @@ class WorkOsTokenExchangeAuthProvider implements AuthProvider {
   }
 }
 
+/** Signs a Learner in with a password for direct API calls. The scrubber learns every secret first. */
+export function createPasswordAuthProvider(
+  label: string,
+  creds: WorkOsPasswordCredentials,
+  scrubber: SecretScrubber
+): AuthProvider {
+  return new WorkOsTokenExchangeAuthProvider(label, creds, scrubber);
+}
+
 export function resolveLearnerAuthProvider(
   role: 'primary' | 'secondary' | 'tertiary',
   explicitHeader: string | undefined,
@@ -768,6 +777,8 @@ export interface PreviewHttpClientOptions {
   bypassToken?: string;
   defaultTimeoutMs?: number;
   nowMs?: () => number;
+  /** Shared with a browser of the same Learner, so both together stay within the starts a minute. */
+  tutorStartPacer?: TutorStartPacer;
 }
 
 export class PreviewHttpClient {
@@ -783,8 +794,9 @@ export class PreviewHttpClient {
   constructor(options: PreviewHttpClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, '');
     this.origin = new URL(this.baseUrl).origin;
-    this.tutorStartPacer = isLoopbackPreviewUrl(this.baseUrl) ? null : new TutorStartPacer();
-    if (this.tutorStartPacer && !this.origin.startsWith('https://')) {
+    const isLoopback = isLoopbackPreviewUrl(this.baseUrl);
+    this.tutorStartPacer = options.tutorStartPacer ?? (isLoopback ? null : new TutorStartPacer());
+    if (!isLoopback && !this.origin.startsWith('https://')) {
       throw new Error('Live Preview harness targets require HTTPS.');
     }
     this.auth = options.auth;

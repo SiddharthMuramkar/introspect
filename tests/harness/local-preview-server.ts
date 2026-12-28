@@ -40,6 +40,8 @@ export const PRIMARY_COOKIE_HEADER = 'Cookie: wos-session=sealed_primary_cookie_
 export const SECONDARY_COOKIE_HEADER = 'Cookie: wos-session=sealed_secondary_cookie_secret_value_xyz789';
 
 export interface LocalPreviewFaults {
+  /** Bearer tokens of more Learners, beyond the three named ones. */
+  extraLearnerTokens?: string[];
   /** The deployment's TUTOR_ULTRA_ENABLED. */
   ultraEnabled?: boolean;
   /** Turns the setting on after this many turns, like a redeploy in the middle of a run. */
@@ -336,6 +338,8 @@ export interface LocalPreviewServerHandle {
   getStats(): {
     tutorTurnsReceived: number;
     tutorTurnsByIdentity: { primary: number; secondary: number; tertiary: number };
+    /** Turns of each Learner, in the order they first wrote. */
+    tutorTurnsPerLearner: number[];
     rpcCallsReceived: number;
     spoofedTutorBodiesSeen: Array<Record<string, unknown>>;
     stopCallsReceived: number;
@@ -363,6 +367,14 @@ export async function startLocalPreviewServer(
     email: 'tertiary@introspect.dev',
   };
 
+  const extraLearners = new Map(
+    (faults.extraLearnerTokens ?? []).map((token, i): [string, StoredLearner] => [
+      `Bearer ${token}`,
+      { learnerId: crypto.randomUUID(), workosUserId: `user_extra_${i}`, email: `extra-${i}@example.com` },
+    ])
+  );
+  const tutorTurnsByLearner = new Map<string, number>();
+
   const sessions = new Map<string, StoredSession>();
   const attempts = new Map<string, StoredAttempt>();
   const masteryByLearner = new Map<string, { d1Accuracy: number; d1Band: string }>();
@@ -383,6 +395,8 @@ export async function startLocalPreviewServer(
     if (auth === `Bearer ${PRIMARY_BEARER_TOKEN}`) return primaryLearner;
     if (auth === `Bearer ${SECONDARY_BEARER_TOKEN}`) return secondaryLearner;
     if (auth === `Bearer ${TERTIARY_BEARER_TOKEN}`) return tertiaryLearner;
+    const extra = extraLearners.get(auth);
+    if (extra) return extra;
     const cookie = req.headers.cookie?.trim() ?? '';
     if (cookie.includes('sealed_primary_cookie_secret_value_abc123')) return primaryLearner;
     if (cookie.includes('sealed_secondary_cookie_secret_value_xyz789')) return secondaryLearner;
@@ -1643,6 +1657,10 @@ export async function startLocalPreviewServer(
               ? 'secondary'
               : 'tertiary';
         tutorTurnsByIdentity[identityKey] += 1;
+        tutorTurnsByLearner.set(
+          learner.learnerId,
+          (tutorTurnsByLearner.get(learner.learnerId) ?? 0) + 1
+        );
         const turnId = `turn_${crypto.randomUUID().slice(0, 10)}`;
         session.runningTurnId = turnId;
         const turnStartedAtMs = Date.now();
@@ -2006,6 +2024,7 @@ export async function startLocalPreviewServer(
     getStats: () => ({
       tutorTurnsReceived,
       tutorTurnsByIdentity: { ...tutorTurnsByIdentity },
+      tutorTurnsPerLearner: [...tutorTurnsByLearner.values()],
       rpcCallsReceived,
       spoofedTutorBodiesSeen: [...spoofedTutorBodiesSeen],
       stopCallsReceived,
