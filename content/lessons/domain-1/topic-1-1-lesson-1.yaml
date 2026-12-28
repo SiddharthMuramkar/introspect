@@ -43,6 +43,7 @@ out_of_scope_guardrails:
       than low-level wire transport chunk protocols.
 
 widget_asset_ids:
+  - asset_d1_t1_l1_visit_request
   - asset_d1_t1_l1_loop_arch
   - asset_d1_t1_l1_stop_reason_check
   - asset_d1_t1_l1_limit_check
@@ -64,21 +65,22 @@ teaching_beats:
       - "Pre-fetching every possible API endpoint in application code before the model inspects the request"
       - "Assuming Claude executes backend tools directly rather than requesting them from the harness"
     check_goal: >
-      Learner traces a branching appointment-rescheduling case through the loop diagram,
-      predicting how Tool Executor trips differ when Friday is open versus full and why
-      Claude—not a fixed script—decides whether book_slot runs.
+      Learner plays the program in a turn-by-turn message exchange for rescheduling Ana's
+      dental visit, sending the growing message list across both branches (10:30 free vs
+      Friday full) and observing that the program runs each tool, every request resends the
+      full history, and Claude chooses whether book_slot runs based on the tool result.
     asset_ids:
-      - asset_d1_t1_l1_loop_arch
+      - asset_d1_t1_l1_visit_request
     learner:
       title: "An agent is a loop"
       explain: |
-        Claude can't run your code. It can only ask. When it needs data or an action, it replies with a **tool** request, such as "run `lookup_order` for order 812." Your program runs the tool and returns the result. Claude reads it, then either asks for another tool or gives a final answer.
+        Claude is a model behind a web API. Your program sends a request with messages and tools, and gets a reply, like any other service. By default, the API keeps nothing between requests.
 
-        That repeated round trip until the job finishes is an **agentic loop**. The program around Claude that runs the loop is the **harness**.
+        Claude can't run your code or reach your systems. For data or an action, it asks for a **tool**. Your program runs it and sends the result. Claude reads it, then asks for another tool or gives a final answer. That round trip is an **agentic loop**. The program around Claude is the **harness**.
 
-        You don't script the steps or look everything up in advance. Claude picks the next step from the last result—if order 812 is already refunded, it skips the refund. The diagram below previews the whole loop, including the stop signals you'll unpack next.
-      try_it: "Start at User Request and follow the arrows. A patient asks to move a dental visit to Friday morning, using `check_slots` and `book_slot`. Predict how many trips pass through Tool Executor if Friday is open, and how many if it is full, then check your answer with the Tutor."
-      opener: "Follow the arrows in the diagram and tell me which box sends you back round the loop. Then take the dental visit: how many trips pass through Tool Executor if Friday is open, and how many if it's full?"
+        You don't script the steps or look everything up in advance. Claude picks the next step from the last result. If an order is already refunded, it skips the refund.
+      try_it: "Play the part of the program below. Press Send to Claude, pick what the tool returns, and keep sending until Claude answers Ana. Then try the other result from the first choice. Watch what your program sends each time and what Claude asks for next."
+      opener: "Try sending Ana's message and walking through both results in this step. After you've tried both paths, tell me what you noticed about who runs the tools and what your program has to send each time—or ask me anything about a reply."
       starters:
         - "What does the harness do?"
         - "Show me a real example"

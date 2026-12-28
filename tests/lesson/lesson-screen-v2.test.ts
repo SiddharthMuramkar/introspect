@@ -288,7 +288,7 @@ describe('Ticket #61 Slice 1 — TeachingBeat learner schema & Lesson 1.1.1 auth
     expect(lesson111!.lesson.teaching_beats).toHaveLength(4);
 
     expect(lesson111!.lesson.teaching_beats.map((b) => b.asset_ids)).toEqual([
-      ['asset_d1_t1_l1_loop_arch'],
+      ['asset_d1_t1_l1_visit_request'],
       ['asset_d1_t1_l1_stop_reason_check'],
       ['asset_d1_t1_l1_loop_arch'],
       ['asset_d1_t1_l1_limit_check'],
@@ -427,12 +427,12 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     expect(opened.beats).toHaveLength(4);
     expect(opened.beats![0].learner?.title).toBe('An agent is a loop');
     expect(opened.surfaces.map((s) => s.surfaceId)).toContain(
-      'stage_asset_d1_t1_l1_loop_arch'
+      'stage_asset_d1_t1_l1_visit_request'
     );
     expect(opened.messages).toHaveLength(1);
     expect(opened.messages[0].role).toBe('assistant');
     expect(JSON.stringify(opened.messages[0].parts)).toContain(
-      'Follow the arrows in the diagram and tell me which box sends you back round the loop.'
+      "Try sending Ana's message and walking through both results in this step."
     );
 
     // Reloading on Step 1 does NOT duplicate the opener and makes 0 LithosAI calls

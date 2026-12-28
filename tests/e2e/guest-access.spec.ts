@@ -242,7 +242,7 @@ test.describe('Ticket #67 — Guest access to Lesson 1.1.1, 5-message Tutor limi
     );
     await expect(page.getByTestId('guest-lesson-header')).toBeVisible();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
 
     const guestOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth
