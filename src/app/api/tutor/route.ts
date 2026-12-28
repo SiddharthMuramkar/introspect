@@ -207,7 +207,7 @@ const SurfaceProjectionSchema = z.object({
 /**
  * Zod strips unknown properties (including any client reasoningEffort/reasoning_effort/
  * thinking/modelVariant keys) so Tutor inference remains governed strictly by the
- * server-side turn-kind reasoning policy table (ADR-0007).
+ * server-side turn-kind table (ADR-0009).
  */
 const TutorRequestSchema = z.object({
   sessionId: z.string().trim().regex(SAFE_CLIENT_ID_RE),
@@ -1240,7 +1240,8 @@ export async function POST(request: Request) {
             requestId,
             traceId: turnCtx.lastTraceresponse || traceId,
             learnerId: learner.learnerId,
-            mode,
+            // A Debrief turn counts as extra practice once it has opened an activity.
+            mode: turnCtx.effectiveTurnKind === 'drill' ? 'drill' : mode,
             provider: 'lithosai',
             providerStatus: finalState.providerStatus,
             httpStatus: finalState.httpStatus ?? turnCtx.lastHttpStatus,

@@ -65,6 +65,7 @@ Both local temporary private key files were shredded and deleted immediately aft
   - `GUEST_IP_HASH_SALT` (salted hash key for daily guest-IP buckets; falls back to `TELEMETRY_PSEUDONYM_SALT` / `WORKOS_COOKIE_PASSWORD` when omitted)
   - `TELEMETRY_PSEUDONYM_SALT`
   - `PINECONE_MONTHLY_RU_BUDGET`
+  - `TUTOR_ULTRA_ENABLED` (`1` runs "Show me another way", going over mistakes and extra practice on LithosAI Ultra; any other value or none keeps them on Base; see [ADR-0009](adr/0009-tutor-tier-and-effort-by-turn-kind.md))
   - _(`AUTH_SIGN_UP_ENABLED` is intentionally left unset in Staging so account creation stays closed.)_
 
 ### Vercel Development (`target: development`)

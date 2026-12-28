@@ -6,6 +6,7 @@ import { POST as debriefPost } from '@/app/api/debrief/route';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { setTutorRetryTestOverrides } from '@/lib/ai/lithosai';
 import { runMigrations } from '@/lib/db/migrate';
 import { closeDbPools, dbQuery } from '@/lib/db/pool';
 import { setTutorQuotaConfigOverrideForTests } from '@/lib/limits/quotas';
@@ -194,6 +195,7 @@ describe('#157 tier, effort, output limit and booked cost of each kind of turn',
   afterEach(async () => {
     resetAllTestAdapters();
     setTutorQuotaConfigOverrideForTests(null);
+    setTutorRetryTestOverrides(null);
     delete process.env.TUTOR_ULTRA_ENABLED;
     await dbQuery('TRUNCATE spend_reservations, operational_telemetry RESTART IDENTITY CASCADE');
   });
@@ -371,6 +373,27 @@ describe('#157 tier, effort, output limit and booked cost of each kind of turn',
     }
   });
 
+  it('ignores a request that asks for another tier, effort or output limit', async () => {
+    const wish = {
+      model: ULTRA,
+      tier: 'ultra',
+      turnKind: 'debrief',
+      reasoningEffort: 'max',
+      reasoning_effort: 'max',
+      thinking: { type: 'enabled', effort: 'max' },
+      max_tokens: 100_000,
+    };
+    for (const setting of [undefined, '1']) {
+      if (setting) process.env.TUTOR_ULTRA_ENABLED = setting;
+      const seen = scriptProvider([CHAT_REPLY]);
+      const { response } = await runTurn('Lesson chat', wish);
+      expect(response.status).toBe(200);
+      expect(seen).toMatchObject([base('none', CHAT_RESERVED)]);
+      expect(seen[0].maxTokens).toBeLessThanOrEqual(4_096);
+      await dbQuery('TRUNCATE spend_reservations');
+    }
+  });
+
   it('moves a new view asked for in chat to the larger amount before it changes tier, effort and output limit', async () => {
     for (const [setting, widgetRequest, microusd] of [
       [undefined, base('low', BASE_WIDGET_RESERVED), 1_084],
@@ -408,5 +431,41 @@ describe('#157 tier, effort, output limit and booked cost of each kind of turn',
     expect(body).not.toMatch(/show_another_way|budget|limit reached/i);
     expect(seen).toMatchObject([base('none', CHAT_RESERVED), base('none', CHAT_RESERVED)]);
     expect(await booked()).toEqual({ status: 'settled', tokens: 100, microusd: 603 });
+  });
+
+  it('records a Debrief turn that opened an activity as extra practice, and the others as Debrief turns', async () => {
+    const recordedMode = async () => {
+      const res = await dbQuery<{ mode: string }>(
+        `SELECT mode FROM operational_telemetry WHERE provider = 'lithosai' ORDER BY id DESC LIMIT 1`
+      );
+      return res.rows[0]?.mode;
+    };
+    scriptProvider([DIAGRAM, DIAGRAM_INTRO]);
+    await runTurn('extra practice');
+    expect(await recordedMode()).toBe('drill');
+
+    scriptProvider([CHAT_REPLY]);
+    await runTurn('going over mistakes');
+    expect(await recordedMode()).toBe('debrief');
+  });
+
+  it.each([
+    ['Show me another way' as const, [{ status: 503 }], [ULTRA, ULTRA]],
+    ['going over mistakes' as const, [{ status: 503 }], [ULTRA, ULTRA]],
+    ['a new view asked for in chat' as const, [HANDOFF, { status: 503 }], [BASE, ULTRA]],
+  ])('gives the usual outage notice when Ultra is down during %s, and never switches tier', async (kind, replies, models) => {
+    process.env.TUTOR_ULTRA_ENABLED = '1';
+    setTutorRetryTestOverrides({ sleep: async () => {} });
+    const seen = scriptProvider(replies);
+    const { response, body } = await runTurn(kind);
+
+    expect(response.status).toBe(503);
+    expect(JSON.parse(body)).toMatchObject({
+      code: 'LITHOSAI_UNAVAILABLE',
+      degradationMode: 'lithosai_unavailable',
+      inferenceDowngraded: false,
+    });
+    expect(body).not.toMatch(/ultra|base|tier|effort/i);
+    expect(seen.map((request) => request.model)).toEqual(models);
   });
 });
