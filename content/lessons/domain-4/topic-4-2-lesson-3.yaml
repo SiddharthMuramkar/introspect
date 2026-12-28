@@ -96,6 +96,9 @@ teaching_beats:
     check_goal: "Learner turns the packed text field into a typed array of closed objects with numeric charges, enables strict mode, adds source_section and source_quote, keeps the broker field nullable, and clears every error and warning, then compares the 'other' option in Reference diff."
     asset_ids:
       - asset_d4_t2_l3_ex3_schema_inspector
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+      - "exam-guide/ccar-f-v1.2#page-17-task-statement-43-enforce-structured-out"
     learner:
       title: "Repair the schema to fit real manifests"
       explain: |
@@ -129,6 +132,9 @@ teaching_beats:
     check_goal: "Learner runs the mismatched-total single-repair path, the contradictory-source handover, and the schema-error bounded retry + safe fallback path in the simulator using Run event, and explains when to retry once versus escalate right away."
     asset_ids:
       - asset_d4_t2_l3_ex3_validation_sim
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+      - "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
     learner:
       title: "Test schema errors, bad math, and conflicts"
       explain: |
@@ -172,3 +178,31 @@ teaching_beats:
         - "How should the retry message be formatted?"
         - "Why stage drafts before writing to live rows?"
         - "What details belong in a human review queue?"
+
+checked_facts:
+  - id: contradiction_goes_to_a_person
+    wrong_belief: "Another try, or your own sum, settles a document that contradicts itself."
+    fact: "When a document contradicts itself, the exam guide says to mark that in a field such as `conflict_detected` and to send the data taken from it to a person for review."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+      - "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=23"
+    steps:
+      - beat_3_semantic_vs_syntactic_faults
+  - id: keep_both_totals
+    wrong_belief: "Your own sum is always the right total, so save it over the printed one."
+    fact: "Keep both the total printed in the document (`stated_total`) and the total calculated from its lines (`calculated_total`), so that a difference between them shows."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=18"
+    steps:
+      - beat_3_semantic_vs_syntactic_faults
+  - id: null_for_a_missing_value
+    wrong_belief: "A text such as \"N/A\" is a good way to show that a value is missing."
+    fact: "If a document may not have a value, allow `null` (no value) in that field, so that Claude can return `null` instead of making something up."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+      - "exam-guide/ccar-f-v1.2#page-17-task-statement-43-enforce-structured-out"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=27"
+    steps:
+      - beat_2_schema_repair_verification

@@ -61,6 +61,9 @@ teaching_beats:
       calls.
     asset_ids:
       - asset_d1_t2_l1_topology_arch
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"
+      - "anthropic-research/building-effective-agents#workflow-orchestrator-workers"
     learner:
       title: "Who talks to whom in a team of agents"
       explain: |
@@ -92,6 +95,11 @@ teaching_beats:
       Walkthrough Decision 1.
     asset_ids:
       - asset_d1_t2_l1_delegation_walkthrough
+    pinned_source_refs:
+      - "agent-sdk/agent-loop#the-context-window"
+      - "claude-code/sub-agents#what-loads-at-startup"
+      - "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"
+      - "anthropic-research/multi-agent-research-system#prompt-engineering-and-evaluations-for-research-agents"
     learner:
       title: "Divide a broad question"
       explain: |
@@ -151,6 +159,9 @@ teaching_beats:
       bare score in Walkthrough Decision 3.
     asset_ids:
       - asset_d1_t2_l1_delegation_walkthrough
+    pinned_source_refs:
+      - "agent-sdk/agent-loop#the-context-window"
+      - "claude-code/sub-agents#what-loads-at-startup"
     learner:
       title: "What a subagent sends back"
       explain: |
@@ -165,3 +176,33 @@ teaching_beats:
         - "How much should one report hold?"
         - "Can the coordinator ask a worker a follow-up question?"
         - "How should gaps in coverage appear in the final report?"
+
+checked_facts:
+  - id: context_window_is_text
+    wrong_belief: "The context window is a memory setting on the server that you can raise, and all agents share it."
+    fact: "The context window is all the information Claude has available during a session, such as its instructions, the conversation and tool results; each subagent has its own, and the size of that one depends on the subagent's model."
+    sources:
+      - "agent-sdk/agent-loop#the-context-window"
+      - "claude-code/sub-agents#what-loads-at-startup"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/agent-loop#the-context-window"
+    steps:
+      - beat_2_role_boundaries
+      - beat_4_synthesis_governance
+  - id: full_team_can_miss_parts
+    wrong_belief: "If the coordinator starts every subagent, nothing can be missed."
+    fact: "Starting every subagent doesn't make sure that nothing is missed: if the coordinator divides the topic too narrowly, some parts are given to nobody."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"
+      - "anthropic-research/multi-agent-research-system#prompt-engineering-and-evaluations-for-research-agents"
+    official_url: "https://www.anthropic.com/research/multi-agent-research-system#prompt-engineering-and-evaluations-for-research-agents"
+    steps:
+      - beat_2_role_boundaries
+  - id: coordinator_is_an_agent
+    wrong_belief: "The coordinator is only a queue that passes jobs on and decides nothing."
+    fact: "The coordinator is itself an agent: Claude decides how to divide the work and which subagents to start, and then combines their results."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"
+      - "anthropic-research/building-effective-agents#workflow-orchestrator-workers"
+    official_url: "https://www.anthropic.com/research/building-effective-agents#workflow-orchestrator-workers"
+    steps:
+      - beat_1_hub_and_spoke

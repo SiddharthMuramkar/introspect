@@ -93,6 +93,9 @@ teaching_beats:
     check_goal: "Learner replaces every hardcoded secret in both `.mcp.json` and `~/.claude.json` with `${ENV_VAR}` expansion so Step 2 passes in validateConfig (Step 3 handles remaining transport errors)."
     asset_ids:
       - asset_d2_t3_l1_mcp_config_inspector
+    pinned_source_refs:
+      - "claude-code/mcp#environment-variable-expansion-in-mcpjson"
+      - "claude-code/mcp#unset-variables-without-a-default"
     learner:
       title: "Keep secrets out of .mcp.json with ${VAR}"
       explain: |
@@ -164,6 +167,10 @@ teaching_beats:
     check_goal: "Learner evaluates when to adopt a maintained existing server versus authoring a custom MCP server in the quick check (and fixes a vague tool description at its source in Quiz 3)."
     asset_ids:
       - asset_d2_t3_l1_server_choice_check
+    pinned_source_refs:
+      - "claude-code/mcp#scale-with-mcp-tool-search"
+      - "exam-guide/ccar-f-v1.2#page-11-task-statement-24-integrate-mcp-servers-"
+      - "claude-code/tools-reference#glob-tool-behavior"
     learner:
       title: "Use trusted servers and keep the list lean"
       explain: |
@@ -180,3 +187,32 @@ teaching_beats:
         - "How do I disable an unused MCP server?"
         - "How do I auto-approve one server's tools?"
         - "What if two servers expose the same tool name?"
+
+checked_facts:
+  - id: when_mcp_tools_load
+    wrong_belief: "Claude always gets the full description of every MCP tool as soon as the server connects."
+    fact: "The exam guide says that the tools of all MCP servers are found when the servers connect and are all there at the same time, while today Claude Code first loads only the tool names and the server instructions, and gets the full description of a tool when Claude needs it."
+    sources:
+      - "claude-code/mcp#scale-with-mcp-tool-search"
+      - "exam-guide/ccar-f-v1.2#page-11-task-statement-24-integrate-mcp-servers-"
+    official_url: "https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search"
+    steps:
+      - beat_4_existing_vs_custom_servers
+  - id: grep_and_glob_often_off
+    wrong_belief: "`Grep` and `Glob` are always on in Claude Code, on every computer."
+    fact: "The exam guide treats `Grep` as a built-in tool that Claude may choose over an MCP tool, but today `Grep` and `Glob` are on by default only on Windows, and on macOS, Linux and WSL Claude searches with the commands `grep` and `find` through `Bash`."
+    sources:
+      - "claude-code/tools-reference#glob-tool-behavior"
+      - "exam-guide/ccar-f-v1.2#page-11-task-statement-24-integrate-mcp-servers-"
+    official_url: "https://code.claude.com/docs/en/tools-reference#glob-tool-behavior"
+    steps:
+      - beat_4_existing_vs_custom_servers
+  - id: var_does_not_read_dotenv
+    wrong_belief: "Claude Code reads the `.env` file of the project by itself, so a key in `.env` is enough."
+    fact: "`${VAR}` in `.mcp.json` is filled from the environment variable `VAR`; if a variable such as `MAPS_API_KEY` is not set and has no default, Claude Code reports a warning and uses the text `${MAPS_API_KEY}` as it is."
+    sources:
+      - "claude-code/mcp#environment-variable-expansion-in-mcpjson"
+      - "claude-code/mcp#unset-variables-without-a-default"
+    official_url: "https://code.claude.com/docs/en/mcp#environment-variable-expansion-in-mcp-json"
+    steps:
+      - beat_2_env_var_expansion

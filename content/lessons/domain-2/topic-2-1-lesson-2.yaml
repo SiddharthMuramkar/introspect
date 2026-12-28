@@ -62,6 +62,8 @@ teaching_beats:
     check_goal: "Learner adds the one narrow cross-role lookup that an agent needs all the time and leaves rare work as a handoff, over full catalogs or prompt-only exclusions."
     asset_ids:
       - asset_d2_t1_l2_scoped_tools_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-10-task-statement-23-distribute-tools-appro"
     learner:
       title: "Give each agent a small, role-focused tool list"
       explain: |
@@ -93,6 +95,10 @@ teaching_beats:
     check_goal: "Learner picks the matching tool_choice modes for contrasting routing requirements in SimulationLab and verifies each trace."
     asset_ids:
       - asset_d2_t1_l2_tool_choice_sim
+    pinned_source_refs:
+      - "platform/define-tools#forcing-tool-use"
+      - "platform/define-tools#alternatives-to-forced-tool-use"
+      - "exam-guide/ccar-f-v1.2#page-10-task-statement-23-distribute-tools-appro"
     learner:
       title: "Control when Claude calls tools with tool_choice"
       explain: |
@@ -124,6 +130,10 @@ teaching_beats:
     check_goal: "Learner traces a loop that forces a named tool before its input is known and moves the forced turn to after the lookup."
     asset_ids:
       - asset_d2_t1_l2_concept_check
+    pinned_source_refs:
+      - "platform/define-tools#forcing-tool-use"
+      - "platform/define-tools#alternatives-to-forced-tool-use"
+      - "exam-guide/ccar-f-v1.2#page-10-task-statement-23-distribute-tools-appro"
     learner:
       title: "Force only the turn that needs a specific tool"
       explain: |
@@ -158,6 +168,10 @@ teaching_beats:
     check_goal: "Learner triggers the manual-thinking conflict in SimulationLab and recovers by running a compatible tool_choice mode."
     asset_ids:
       - asset_d2_t1_l2_tool_choice_sim
+    pinned_source_refs:
+      - "platform/define-tools#forcing-tool-use"
+      - "platform/define-tools#alternatives-to-forced-tool-use"
+      - "exam-guide/ccar-f-v1.2#page-10-task-statement-23-distribute-tools-appro"
     learner:
       title: "Manual and adaptive thinking with tool_choice"
       explain: |
@@ -172,3 +186,33 @@ teaching_beats:
         - "Since adaptive thinking skips thinking on a forced turn, when should I avoid forcing?"
         - "How do I reliably steer Claude toward a tool while using auto?"
         - "Can I turn manual thinking off for one forced turn and back on next turn?"
+
+checked_facts:
+  - id: newest_models_refuse_forced_tool
+    wrong_belief: "`tool_choice` with `any` or a named tool forces a call on every Claude model."
+    fact: "The exam guide says that `any` or a named tool in `tool_choice` makes sure that Claude calls a tool, but today Claude Opus 5.5 and 5.6, Sonnet 5.5 and 5.6, Fable 5.1 and 5.2, and Mythos 5.1 and 5.2 refuse both with a 400 error; with them, use `auto`, ask for the tool in your message, and check that Claude really called it."
+    sources:
+      - "platform/define-tools#forcing-tool-use"
+      - "platform/define-tools#alternatives-to-forced-tool-use"
+      - "exam-guide/ccar-f-v1.2#page-10-task-statement-23-distribute-tools-appro"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use"
+    steps:
+      - beat_2_tool_choice_modes
+      - beat_3_forced_first_step_sequencing
+      - beat_4_thinking_compatibility
+  - id: how_many_tools_are_too_many
+    wrong_belief: "There is one fixed limit for tools, and it is the same in the exam guide and in the docs."
+    fact: "The exam guide says to give each agent about 4 to 5 tools and that 18 are too many, while today's docs say that Claude picks the right tool less often above 30 to 50 tools, and that tool search helps because it loads tools only when they are needed."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-10-task-statement-23-distribute-tools-appro"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
+    steps:
+      - beat_1_scoped_tool_budgets
+  - id: thinking_with_a_forced_tool
+    wrong_belief: "Every kind of thinking fails with a forced tool, or changing `tool` to `any` removes the error."
+    fact: "If you force a tool, manual thinking (`thinking: {type: \"enabled\"}`) gives an error, while adaptive thinking works on models that allow forcing, but Claude then skips thinking on that turn."
+    sources:
+      - "platform/define-tools#forcing-tool-use"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use"
+    steps:
+      - beat_4_thinking_compatibility

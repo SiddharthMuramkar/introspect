@@ -53,6 +53,11 @@ teaching_beats:
     check_goal: "Learner finds and removes the one pattern that makes a specialized rule load on an unrelated edit."
     asset_ids:
       - asset_d3_t1_l2_rules_md_inspector
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-13-task-statement-33-apply-path-specific-ru"
+      - "claude-code/memory#path-specific-rules"
+      - "claude-code/memory#my-claudemd-is-too-large"
+      - "claude-code/context-window#explore-the-context-window"
     learner:
       title: "Load rules only when files match"
       explain: |
@@ -136,6 +141,9 @@ teaching_beats:
     check_goal: "Learner selects `.claude/rules/` for cross-cutting file patterns and nested CLAUDE.md for single-folder ownership."
     asset_ids:
       - asset_d3_t1_l2_scope_choice_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-13-task-statement-33-apply-path-specific-ru"
+      - "claude-code/memory#path-specific-rules"
     learner:
       title: "One rule file or a folder CLAUDE.md?"
       explain: |
@@ -150,3 +158,32 @@ teaching_beats:
         - "What if two rule files both match?"
         - "Can a subfolder have its own .claude/rules/?"
         - "Does a project rule override ~/.claude/rules/?"
+
+checked_facts:
+  - id: path_rule_loads_on_read
+    wrong_belief: "A rule with a paths pattern loads only when Claude edits a matching file, so reading the file does not load it."
+    fact: "The exam guide says that a rule with a paths pattern loads only when Claude edits a matching file, but today it also loads when Claude reads or writes one."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-13-task-statement-33-apply-path-specific-ru"
+      - "claude-code/memory#path-specific-rules"
+    official_url: "https://code.claude.com/docs/en/memory#path-specific-rules"
+    steps:
+      - beat_1_conditional_context
+  - id: one_rule_for_many_folders
+    wrong_belief: "Test files in many folders need a copy of CLAUDE.md in every one of those folders."
+    fact: "One rule file in .claude/rules/ with a paths pattern can cover the same kind of file in many folders, so you do not need a CLAUDE.md in each folder."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-13-task-statement-33-apply-path-specific-ru"
+      - "claude-code/memory#path-specific-rules"
+    official_url: "https://code.claude.com/docs/en/memory#path-specific-rules"
+    steps:
+      - beat_4_rules_vs_nested_claudemd
+  - id: loaded_rules_fill_the_context_window
+    wrong_belief: "Loading extra rules only costs a few kilobytes of disk space or a slower start, so it makes no difference."
+    fact: "Every rule that loads takes up room in Claude's context window, which holds everything Claude knows about your session, and long instruction files can make Claude follow them less well."
+    sources:
+      - "claude-code/memory#my-claudemd-is-too-large"
+      - "claude-code/context-window#explore-the-context-window"
+    official_url: "https://code.claude.com/docs/en/memory#my-claude-md-is-too-large"
+    steps:
+      - beat_1_conditional_context

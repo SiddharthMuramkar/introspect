@@ -69,6 +69,8 @@ teaching_beats:
       Claude—not a fixed script—decides whether book_slot runs.
     asset_ids:
       - asset_d1_t1_l1_loop_arch
+    pinned_source_refs:
+      - "platform/how-tool-use-works#user-defined-tools-client-executed"
     learner:
       title: "An agent is a loop"
       explain: |
@@ -101,6 +103,12 @@ teaching_beats:
       heuristics.
     asset_ids:
       - asset_d1_t1_l1_stop_reason_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-5-task-statement-11-design-and-implement-a"
+      - "platform/how-tool-use-works#the-agentic-loop-client-tools"
+      - "platform/handling-stop-reasons#quick-reference"
+    another_way_simulators:
+      - "agentic_loop"
     learner:
       title: "One field says what to do next"
       explain: |
@@ -175,3 +183,30 @@ teaching_beats:
         - "How should I choose a sensible round cap?"
         - "What should my app return when the cap trips?"
         - "How is a round cap different from max_tokens?"
+
+checked_facts:
+  - id: api_keeps_nothing
+    wrong_belief: "The API remembers the chat on its server, so each request only needs the newest message or tool result."
+    fact: "By default, the Messages API keeps nothing between requests, so your program sends the whole conversation again each time."
+    sources: []
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/working-with-messages#multiple-conversational-turns"
+    steps:
+      - beat_3_tool_result_feedback
+  - id: nine_stop_reasons
+    wrong_belief: "`stop_reason` can only be `tool_use` or `end_turn`, so a loop only needs to handle those two."
+    fact: "The exam guide says to go on at `tool_use` and stop at `end_turn`; today's docs list nine values for `stop_reason`, so your loop also needs a plan for the others, such as `max_tokens` and `refusal`."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-5-task-statement-11-design-and-implement-a"
+      - "platform/how-tool-use-works#the-agentic-loop-client-tools"
+      - "platform/handling-stop-reasons#quick-reference"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#quick-reference"
+    steps:
+      - beat_2_stop_reason_branching
+  - id: your_program_runs_the_tool
+    wrong_belief: "Claude runs the tool itself, so it needs the database password."
+    fact: "When you write a tool, Claude only asks for it by name with the inputs it wants; your own program runs it, so Claude never gets your code or a password written in it, only the tool's description and the result you send back."
+    sources:
+      - "platform/how-tool-use-works#user-defined-tools-client-executed"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#user-defined-tools-client-executed"
+    steps:
+      - beat_1_loop_structure
