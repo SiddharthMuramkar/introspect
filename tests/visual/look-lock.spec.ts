@@ -2121,6 +2121,7 @@ test.describe('Look-lock visual capture suite', () => {
       'Hide all objectives'
     );
     await expect(page.getByTestId('mock-results-all-objectives-list')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
     await captureFullPage(page, captureDir, viewportId, 'mock-results-all-objectives');
 
     // 2. lesson-next-fix
@@ -2130,6 +2131,7 @@ test.describe('Look-lock visual capture suite', () => {
       timeout: 20_000,
     });
     await expect(page.getByTestId('step-title')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('config-inspector-widget')).toBeVisible({ timeout: 20_000 });
     await captureViewportPage(page, captureDir, viewportId, 'lesson-next-fix');
 
     // 3. course-next-fix

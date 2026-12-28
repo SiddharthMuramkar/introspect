@@ -1076,19 +1076,22 @@ export function MockExamResultsView({
                       className="text-note font-medium text-ink-muted"
                     >
                       {formatMockFixSummaryHeader({
-                        stepCount: fixRoundSummary.steps.length,
+                        stepCount:
+                          fixRoundSummary.round?.status === 'completed'
+                            ? fixRoundSummary.round.totalSteps
+                            : fixRoundSummary.steps.length,
                         coveredMistakeCount: fixRoundSummary.coveredMistakeCount,
                         totalMistakeCount: fixRoundSummary.totalMistakeCount,
                         roundCompleted: fixRoundSummary.round?.status === 'completed',
                       })}
                     </p>
 
-                    <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-canvas">
+                    <ul className="mt-3 divide-y divide-line border-t border-line">
                       {fixRoundSummary.steps.map((step, idx) => (
                         <li
                           key={`${step.lessonId}::${step.beatId}`}
                           data-testid={`mock-results-fix-step-row-${idx}`}
-                          className="flex flex-col gap-1.5 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                          className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                         >
                           <div className="min-w-0">
                             <p className="text-ui font-medium text-ink break-words">

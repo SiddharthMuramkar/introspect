@@ -4,6 +4,8 @@ import path from 'node:path';
 import { Pool } from 'pg';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { expect, test, type Page } from '@playwright/test';
+import { computeLessonBundleSha256 } from '@/lib/content/hash';
+import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 
 const LOOK_LOCK_FIXTURE_DIR = path.resolve(process.cwd(), 'content/fixtures/look-lock');
@@ -78,6 +80,7 @@ function cloneItem(
   params: {
     itemId: string;
     taskStatementId: string;
+    stemMarkdown: string;
     teachingSteps: Array<{ lesson_id: string; beat_id: string }>;
   }
 ): RawScenarioItem {
@@ -97,7 +100,7 @@ function cloneItem(
     slot_id: null,
     primary_task_statement_id: params.taskStatementId,
     secondary_task_statement_ids: [],
-    stem_markdown: `Fix round E2E question ${params.itemId} for objective ${params.taskStatementId}: which design choice follows the documented contract?`,
+    stem_markdown: params.stemMarkdown,
     options,
     answer_key: {
       ...template.answer_key,
@@ -174,16 +177,22 @@ async function createFixRoundsFixture(): Promise<{
     cloneItem(tpl, {
       itemId: 'fr165_m1_01',
       taskStatementId: '1.1',
+      stemMarkdown:
+        'A harbor parcel router receives end_turn after inspecting two crates. What signals the loop to exit cleanly?',
       teachingSteps: [{ lesson_id: 'topic-1-1-lesson-1', beat_id: 'beat_1_route_flow' }],
     }),
     cloneItem(tpl, {
       itemId: 'fr165_m1_02',
       taskStatementId: '1.1',
+      stemMarkdown:
+        'When a shipping assistant sees tool_use instead of completion, which runtime branch executes next?',
       teachingSteps: [{ lesson_id: 'topic-1-1-lesson-1', beat_id: 'beat_1_route_flow' }],
     }),
     cloneItem(tpl, {
       itemId: 'fr165_m1_03',
       taskStatementId: '1.2',
+      stemMarkdown:
+        'During multi-step inventory verification, how should handoffs between planner routing and tool boundaries stay isolated?',
       teachingSteps: [
         { lesson_id: 'topic-1-1-lesson-1', beat_id: 'beat_1_route_flow' },
         { lesson_id: 'topic-2-1-lesson-1', beat_id: 'beat_1_tool_boundary' },
@@ -194,16 +203,22 @@ async function createFixRoundsFixture(): Promise<{
     cloneItem(s2.items[0], {
       itemId: 'fr165_m1_04',
       taskStatementId: '2.1',
+      stemMarkdown:
+        'Two bakery search utilities share overlapping descriptions and confuse selection. How do you separate their responsibilities?',
       teachingSteps: [{ lesson_id: 'topic-2-1-lesson-1', beat_id: 'beat_1_tool_boundary' }],
     }),
     cloneItem(s2.items[0], {
       itemId: 'fr165_m1_05',
       taskStatementId: '2.2',
+      stemMarkdown:
+        'An oven lookup returns an unknown sku error payload. What fields help the model recover without crashing?',
       teachingSteps: [{ lesson_id: 'topic-2-1-lesson-1', beat_id: 'beat_2_tool_errors' }],
     }),
     cloneItem(s2.items[0], {
       itemId: 'fr165_m1_06',
       taskStatementId: '3.1',
+      stemMarkdown:
+        'Orchard automation wants a guard script triggered strictly before dispatch_shipment runs. Which hook event fits?',
       teachingSteps: [{ lesson_id: 'topic-3-1-lesson-1', beat_id: 'beat_1_fix_hook_event' }],
     }),
   ];
@@ -211,11 +226,15 @@ async function createFixRoundsFixture(): Promise<{
     cloneItem(s3.items[0], {
       itemId: 'fr165_m1_07',
       taskStatementId: '3.2',
+      stemMarkdown:
+        'After writing a mill manifest file, a linter needs to run automatically. Which cleanup hook phase handles it?',
       teachingSteps: [{ lesson_id: 'topic-3-1-lesson-1', beat_id: 'beat_2_add_post_hook' }],
     }),
     cloneItem(s3.items[0], {
       itemId: 'fr165_m1_08',
       taskStatementId: '4.1',
+      stemMarkdown:
+        'Editors auditing weekly press invoices require repeatable pass/flag decisions. Which rubric structure improves consistency?',
       teachingSteps: [{ lesson_id: 'topic-4-1-lesson-1', beat_id: 'beat_1_review_choices' }],
     }),
   ];
@@ -223,16 +242,22 @@ async function createFixRoundsFixture(): Promise<{
     cloneItem(s4.items[0], {
       itemId: 'fr165_m1_09',
       taskStatementId: '4.2',
+      stemMarkdown:
+        'Pasteurizer compliance exports must never invent missing batch temperatures. Which schema constraint enforces nullable readings?',
       teachingSteps: [{ lesson_id: 'topic-1-1-lesson-1', beat_id: 'beat_2_stop_checks' }],
     }),
     cloneItem(s4.items[0], {
       itemId: 'fr165_m1_10',
       taskStatementId: '5.1',
+      stemMarkdown:
+        'A warehouse simulator flags a policy violation mid-cycle. What transition terminates the stock run safely?',
       teachingSteps: [{ lesson_id: 'topic-5-1-lesson-1', beat_id: 'beat_1_run_loop_sim' }],
     }),
     cloneItem(s4.items[0], {
       itemId: 'fr165_m1_11',
       taskStatementId: '2.1',
+      stemMarkdown:
+        'Cold-storage agents repeatedly invoke an overly broad catalog action instead of a targeted quote lookup. What narrows selection?',
       teachingSteps: [{ lesson_id: 'topic-2-1-lesson-1', beat_id: 'beat_1_tool_boundary' }],
     }),
   ];
@@ -241,6 +266,22 @@ async function createFixRoundsFixture(): Promise<{
   await fs.writeFile(s2Path, stringifyYaml(s2), 'utf8');
   await fs.writeFile(s3Path, stringifyYaml(s3), 'utf8');
   await fs.writeFile(s4Path, stringifyYaml(s4), 'utf8');
+
+  // Ensure temp lesson task_statement_ids cover the synthetic items referenced above
+  const extraLessonCoverage: Record<string, string[]> = {
+    'topic-1-1-lesson-1.yaml': ['1.2', '4.2'],
+    'topic-2-1-lesson-1.yaml': ['1.1', '1.2', '2.2'],
+    'topic-3-1-lesson-1.yaml': ['3.2'],
+  };
+  for (const [filename, additions] of Object.entries(extraLessonCoverage)) {
+    const lessonPath = path.join(dir, 'lessons', filename);
+    const lessonYaml = parseYaml(await fs.readFile(lessonPath, 'utf8')) as {
+      task_statement_ids: string[];
+    };
+    const merged = new Set([...(lessonYaml.task_statement_ids ?? []), ...additions]);
+    lessonYaml.task_statement_ids = [...merged];
+    await fs.writeFile(lessonPath, stringifyYaml(lessonYaml), 'utf8');
+  }
 
   // Patch Topic Test `tt-1-1-end.yaml` in temp fixture so 4 misses map to 3 distinct Steps
   const ttPath = path.join(dir, 'topic-tests/tt-1-1-end.yaml');
@@ -263,6 +304,44 @@ async function createFixRoundsFixture(): Promise<{
     { lesson_id: 'topic-1-1-lesson-1', beat_id: 'beat_1_route_flow' },
   ];
   await fs.writeFile(ttPath, stringifyYaml(tt), 'utf8');
+
+  // Re-sign synthetic approvals inside the temp fixture so Gate 2 passes on activateRelease
+  const approvalsPath = path.join(dir, 'approvals.yaml');
+  await fs.writeFile(approvalsPath, stringifyYaml({ schema_version: 1, approvals: [] }), 'utf8');
+  const loaded = await loadContentRelease({ dir, requireApprovals: false });
+  const approvals = {
+    schema_version: 1,
+    approvals: [
+      ...loaded.lessons.map((bundle) => ({
+        target_type: 'lesson',
+        target_id: bundle.lesson.lesson_id,
+        content_sha256: computeLessonBundleSha256(
+          bundle.lesson as unknown as Record<string, unknown>,
+          bundle.assets.map((a) => a.asset)
+        ),
+        approved_by: 'e2e-fix-rounds-165@introspect.test',
+        approved_at: '2026-06-15T12:00:00Z',
+        adjudications: [],
+      })),
+      ...[...loaded.scenarioHashes.entries()].map(([targetId, contentSha256]) => ({
+        target_type: 'scenario',
+        target_id: targetId,
+        content_sha256: contentSha256,
+        approved_by: 'e2e-fix-rounds-165@introspect.test',
+        approved_at: '2026-06-15T12:00:00Z',
+        adjudications: [],
+      })),
+      ...[...loaded.itemHashes.entries()].map(([targetId, contentSha256]) => ({
+        target_type: 'item',
+        target_id: targetId,
+        content_sha256: contentSha256,
+        approved_by: 'e2e-fix-rounds-165@introspect.test',
+        approved_at: '2026-06-15T12:00:00Z',
+        adjudications: [],
+      })),
+    ],
+  };
+  await fs.writeFile(approvalsPath, stringifyYaml(approvals), 'utf8');
 
   return {
     dir,
@@ -356,7 +435,11 @@ test.describe('Ticket #165 — Fix Rounds across Mock Exam Results, Lessons, Cou
       'Hide all objectives'
     );
     await expect(page.getByTestId('mock-results-all-objectives-list')).toBeVisible();
-    await expect(page.locator('[data-testid^="mock-results-raised-"]')).toHaveCount(9);
+    await expect(
+      page
+        .getByTestId('mock-results-all-objectives-list')
+        .locator('[data-testid^="mock-results-raised-"]')
+    ).toHaveCount(9);
     await page.getByTestId('mock-results-toggle-all-objectives').click();
     await expect(page.getByTestId('mock-results-toggle-all-objectives')).toHaveText(
       'Show all objectives'
@@ -437,7 +520,9 @@ test.describe('Ticket #165 — Fix Rounds across Mock Exam Results, Lessons, Cou
             AND lp.lesson_id = 'topic-1-1-lesson-1'`,
         [uid]
       );
-      expect(res.rows[0]?.completed_beats_json ?? []).toContain(0);
+      const raw = res.rows[0]?.completed_beats_json;
+      const completed = Array.isArray(raw) ? raw : JSON.parse(String(raw ?? '[]'));
+      expect(completed).toContain(0);
     } finally {
       await pool.end();
     }
@@ -475,8 +560,8 @@ test.describe('Ticket #165 — Fix Rounds across Mock Exam Results, Lessons, Cou
     // Next day, fresh browser context
     const ctx2 = await browser.newContext({ viewport: { width: 1512, height: 850 } });
     const page2 = await ctx2.newPage();
-    await signInLearner(page2, uid);
     await configureAdapter(page2, DAY_2_ISO);
+    await signInLearner(page2, uid);
 
     await page2.goto('/course');
     const primaryBox = page2.getByTestId('course-home-primary-action');
