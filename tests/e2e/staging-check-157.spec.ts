@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { SecretScrubber, type AuthProvider } from '../../scripts/lib/preview-harness';
-import { openViewBrowser } from '../../scripts/lib/staging-check/browser';
+import { openViewBrowser, signInFields } from '../../scripts/lib/staging-check/browser';
 import type { PlannedTurn } from '../../scripts/lib/staging-check/plan';
 import { formatReport } from '../../scripts/lib/staging-check/report';
 import { runStagingCheck } from '../../scripts/lib/staging-check/runner';
@@ -89,8 +89,7 @@ const REPLIES = [
   },
 ];
 
-test('the Staging check measures a real run in a real browser (#157)', async ({ browser, baseURL }, info) => {
-  test.skip(info.project.name !== 'desktop-chrome', 'The check uses a laptop window.');
+test('the Staging check measures a real run in a real browser (#157)', async ({ browser, baseURL }) => {
   test.setTimeout(180_000);
   const scope = { ...RELEASE, actor: 'e2e-t157', databaseUrl: TEST_DB_URL };
   await publishRelease({ dir: MILESTONE_1_DIR, ...scope });
@@ -167,4 +166,12 @@ test('the Staging check measures a real run in a real browser (#157)', async ({ 
     await session.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('the Staging check still knows the fields of the sign-in page (#157)', async ({ page }) => {
+  await page.goto('/sign-in');
+  const fields = signInFields(page);
+  await expect(fields.email).toBeEditable();
+  await expect(fields.password).toHaveAttribute('type', 'password');
+  await expect(fields.submit).toHaveText('Sign in');
 });

@@ -15,12 +15,21 @@ const TURN_TIMEOUT_MS = 150_000;
 /** A view that isn't in sight this long after the reply ended was never brought into view. */
 const VIEW_GRACE_MS = 10_000;
 
+export function signInFields(page: Page) {
+  return {
+    email: page.locator('#email'),
+    password: page.locator('#current-password'),
+    submit: page.locator('form:has(#current-password) button[type=submit]'),
+  };
+}
+
 /** Signs in through the page a Learner uses, so the browser holds a normal session cookie. */
 export async function signInWithPassword(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/sign-in');
-  await page.locator('#email').fill(email);
-  await page.locator('#current-password').fill(password);
-  await page.locator('form:has(#current-password) button[type=submit]').click();
+  const fields = signInFields(page);
+  await fields.email.fill(email);
+  await fields.password.fill(password);
+  await fields.submit.click();
   await page.waitForURL((url) => !url.pathname.startsWith('/sign-in'), { timeout: 30_000 });
 }
 
@@ -55,6 +64,8 @@ declare global {
  * or in a hidden tab does not count.
  */
 async function watchForNewView(page: Page): Promise<void> {
+  // tsx wraps named functions in a helper that exists only in Node, so the page needs a stand-in.
+  await page.evaluate('globalThis.__name ??= (fn) => fn');
   await page.evaluate(() => {
     const selector = '.a2ui-surface[data-surface-id]';
     const idOf = (el: Element) => el.getAttribute('data-surface-id');
