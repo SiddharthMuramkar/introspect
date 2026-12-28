@@ -71,7 +71,7 @@ teaching_beats:
       explain: |
         Save a repeatable workflow as a **skill** in `.claude/skills/<name>/SKILL.md` (run via `/<name>`), where you can bundle helper scripts and reference files. Older `.claude/commands/*.md` files still work (accepting frontmatter except `name` and `paths`, and auto-runnable by Claude), though skill folders fit new workflows better.
 
-        Unlike root `CLAUDE.md`, Claude reads only a skill's name and description at startup, loading the body on demand (**progressive disclosure**). Use `$ARGUMENTS` or 0-based `$ARGUMENTS[0]` and `$ARGUMENTS[1]` for inputs:
+        Unlike root `CLAUDE.md`, Claude reads only a skill's name and description at startup, loading the body on demand (**progressive disclosure**). Set `argument-hint` to show expected inputs in the menu, and use `$ARGUMENTS` or 0-based `$ARGUMENTS[0]` and `$ARGUMENTS[1]` in the body:
 
         ```markdown
         ---

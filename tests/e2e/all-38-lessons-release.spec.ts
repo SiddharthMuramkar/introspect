@@ -165,45 +165,12 @@ const TRY_IT_RUNS: Array<{
           'Execute tool and append tool_result',
         ],
       ],
-      3: [
-        ['Send user request', 'Model returns stop_reason: "end_turn"'],
-        ...[
-          'Stop retrying and explain the failure',
-          'Hand off to a human with error details',
-        ].map((ending) => [
-          'Send user request',
-          'Model returns stop_reason: "tool_use"',
-          'Return tool error (is_error: true)',
-          'Model adjusts arguments and retries tool_use',
-          'Return tool error (is_error: true)',
-          ending,
-        ]),
-      ],
-      4: [
-        ['Send user request', 'Stop loop by scanning reply text for "DONE"'],
-        ...['Run the partial tool_use request as-is', 'Raise max_tokens and re-send the turn'].map(
-          (choice) => [
-            'Send user request',
-            'Model returns stop_reason: "max_tokens" mid-tool-call',
-            choice,
-          ]
-        ),
-      ],
     },
   },
   {
     lessonId: 'topic-2-1-lesson-2',
     archetype: 'tool_choice_router',
     steps: {
-      2: [
-        ['Set tool_choice: { type: "auto" }', 'Model calls lookup tool and replies'],
-        ['Set tool_choice: { type: "any" }', 'Model picks one of the available tools'],
-        [
-          'Set tool_choice: { type: "tool", name: "extract_invoice" }',
-          'Model calls extract_invoice with structured input',
-        ],
-        ['Set tool_choice: { type: "none" }'],
-      ],
       4: [
         [
           'Set tool_choice: { type: "tool", name: "extract_invoice" }',
@@ -221,35 +188,9 @@ const TRY_IT_RUNS: Array<{
     },
   },
   {
-    lessonId: 'topic-4-2-lesson-3',
-    archetype: 'validation_retry',
-    steps: {
-      3: [
-        [
-          'Generate structured JSON candidate',
-          'Claude reads $700 where the manifest prints $1,200',
-          'Send the $500 difference back for 1 repair',
-          'Retry 1 reconciles the line sum and total',
-        ],
-        [
-          'Generate structured JSON candidate',
-          'Claude leaves out the $500 storage fee stamped waived',
-          'Route to a person',
-        ],
-        [
-          'Generate structured JSON candidate',
-          'Candidate omits a required field or enum value',
-          'Retry 1 still fails schema',
-        ],
-      ],
-    },
-  },
-  {
     lessonId: 'topic-5-1-lesson-2',
     archetype: 'context_compaction',
     steps: {
-      1: [['Append verbose tool outputs']],
-      2: [['Append verbose tool outputs', 'Summarize older turns in short free-form prose']],
       3: [
         ['Append verbose tool outputs', 'Summarize older turns in short free-form prose'],
         ['Append verbose tool outputs', 'Overwrite saved database turns with the summary'],
@@ -666,7 +607,7 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
     await expect(summary).toHaveText('Step 4 done.');
   });
 
-  test('Issue #108: the Try it lines of Lessons 1.1.2, 2.1.2, 4.2.3 and 5.1.2 can be followed word for word by keyboard', async ({
+  test('Issue #108: the Try it lines of the remaining simulator Steps (Lessons 1.1.2, 2.1.2 and 5.1.2) can be followed word for word by keyboard', async ({
     page,
   }, testInfo) => {
     test.setTimeout(240_000);

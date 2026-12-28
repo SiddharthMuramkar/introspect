@@ -263,13 +263,13 @@ finished_example:
     }
   annotations:
     - line: 4
-      note: "Without `command`, Claude Code has no program to launch for this local `stdio` server."
+      note: "Without `command`, Claude Code has no program to launch for this local `stdio` (standard input/output) server."
     - line: 5
       note: "Without `args` as a list of strings, `npx` has no package name to run and the server fails to start."
     - line: 7
       note: "Without mapping `API_KEY` to `${OAKWOOD_INVENTORY_KEY}`, the server starts without its key, and hardcoding it leaks to git."
     - line: 11
-      note: "Without `\"type\": \"http\"`, Claude Code reads the entry as `stdio` and skips this remote `url` server."
+      note: "Without `\"type\": \"http\"`, Claude Code treats the entry as local `stdio` (standard input/output) and skips this `url` server."
     - line: 12
       note: "Without `url`, Claude Code has no remote endpoint; `:-default` supplies a safe fallback when `ORDERS_URL` is unset."
     - line: 14

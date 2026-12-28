@@ -177,9 +177,9 @@ teaching_beats:
     learner:
       title: "Use trusted servers and keep the list lean"
       explain: |
-        Tools from enabled project and user MCP servers share one list (`mcp__<server>__<tool>`, like `mcp__slack__post_message`). The exam guide says: all servers' tools are discovered on connection and available together. Today full definitions load only when needed, after names and instructions. Unused servers still add names; `/mcp` switches servers off, or list them in `disabledMcpjsonServers` in `.claude/settings.json`.
+        Tools from enabled project and user MCP servers share one list (`mcp__<server>__<tool>`, like `mcp__slack__post_message`). The exam guide says: all servers' tools are discovered on connection and available together. Today full definitions load only when needed, after tool names and usage instructions. Unused servers still add names; `/mcp` switches servers off, or list them in `disabledMcpjsonServers` in `.claude/settings.json`.
 
-        Claude may skip a vague tool for built-in `Grep` (code search). Describe what it does that `Grep` can't and returns; if unowned, **wrap it** (a thin server) or switch.
+        Claude may skip a vague tool for built-in `Grep` (code search). Describe what it returns that `Grep` can't; if you don't own it, put your own thin MCP server in front or switch.
 
         Use a trusted server for Slack. Build a **custom MCP server** for internal rules—like `get_open_orders` instead of a tool for any query.
       try_it: "Weigh the club's two needs in the quick check below, pick the server plan that fits both, and click Check answer."

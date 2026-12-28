@@ -117,7 +117,7 @@ teaching_beats:
       explain: |
         The **Claude Agent SDK**, Anthropic's library for running agents in code, runs the agentic loop for you. Each subagent is an `AgentDefinition` under `agents`: `description` tells the coordinator when to pick it (overlapping ones mislead), `prompt` holds standing instructions, and `tools` limits access.
 
-        On the exam, `Task` starts subagents and must be in `allowedTools`. Today it's `Agent` (works unlisted); `allowedTools` only auto-approves, while `tools` or `disallowedTools` removes tools. Pass them to the SDK's `query()` call (`Read` and `Grep` are built-in file tools):
+        On the exam, `Task` starts subagents and must be in `allowedTools`. Today it's `Agent` (no listing needed); `allowedTools` only skips approval prompts, while `tools` or `disallowedTools` limits tools. Pass them to `query()` (`Read`, `Grep` are file tools):
 
         ```ts
         query({

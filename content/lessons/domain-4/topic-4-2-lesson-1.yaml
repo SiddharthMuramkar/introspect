@@ -82,7 +82,7 @@ teaching_beats:
       opener: "The web agency gets both bug reports and quote requests. Send the first message as-is and look at what comes back—what would your parser have to deal with?"
       starters:
         - "What does tool_choice control compared to strict?"
-        - "Why does a tool schema use additionalProperties: false?"
+        - "When should I use output_config.format instead of a tool?"
         - "Can structured outputs work alongside extended thinking?"
 
   - beat_id: beat_2_nullable_and_unknown_fields

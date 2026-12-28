@@ -68,7 +68,7 @@ teaching_beats:
     learner:
       title: "Follow one round through the loop"
       explain: |
-        When a reader asks whether a paperback is on the shelf, your program sends the question and the tool list to Claude. Claude never touches your database. It replies with `stop_reason: "tool_use"` and a `tool_use` block naming the tool and the inputs it wants.
+        When a reader asks whether a paperback is on the shelf, your program sends that **prompt** (the user's request) and the tool list to Claude's Messages API. Claude never touches your database. It replies with `stop_reason: "tool_use"` and a `tool_use` block naming the tool and the inputs it wants.
 
         A block is one piece of a message: some text, a tool request or a tool result. Your program runs the tool, puts the output in a `tool_result` block with the matching ID, and sends it back in the next message.
 

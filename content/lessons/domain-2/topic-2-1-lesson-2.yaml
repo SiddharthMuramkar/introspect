@@ -112,9 +112,9 @@ teaching_beats:
         - `{"type": "tool", "name": "..."}`: Claude must call that tool.
         - `{"type": "none"}`: Words only, keeping tool definitions in context.
 
-        The exam guide says: `any` makes sure that a tool is called, and a named tool runs first. Today the newest Opus and Sonnet models refuse both. There, use `auto` and ask for the tool. In the exam, answer as the guide does.
+        The exam guide says: `any` makes sure that a tool is called, and a named tool runs first. Today the newest Opus and Sonnet models (Anthropic's flagship and balanced lines) refuse both. There, use `auto` and ask for the tool. In the exam, answer as the guide does.
 
-        Below, a bike shop uses Claude Opus 5 (Opus and Sonnet are Anthropic's flagship and balanced model lines), which accepts forced calls, for customer uploads and an owner's question.
+        Below, a bike shop uses an earlier model, Claude Opus 5, which accepts forced calls, for customer uploads and an owner's question.
       try_it: "Pick how many of the four bike-shop requests will go right, then click Run. Adjust the settings and test again until all four go right."
       opener: "Look at the three customer uploads and the owner's question before you click Run. Where must Claude definitely call a tool, and where must it definitely not?"
       starters:

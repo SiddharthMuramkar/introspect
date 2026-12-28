@@ -155,7 +155,7 @@ teaching_beats:
     learner:
       title: "Save Bash for running tests, builds, and git"
       explain: |
-        Dedicated file tools (`Glob`, `Grep`, `Read`, `Edit`, `Write`) return structured results. `Read(...)` and `Edit(...)` are permission rules: `Read` covers `Read`, `Grep`, `Glob`, `LSP` (code intelligence); `Edit` covers `Edit`, `Write`, `NotebookEdit` (Jupyter notebooks). Reading in the project needs no permission, so allowing it limits nothing; a deny rule like `Read(secrets/**)` does. Keep results small—they fill working memory.
+        Dedicated file tools (`Glob`, `Grep`, `Read`, `Edit`, `Write`) return structured results. In Claude Code's settings file, `Read(...)` rules cover `Read`, `Grep`, `Glob`, and `LSP` (code intelligence); `Edit(...)` covers `Edit`, `Write`, and `NotebookEdit` (Jupyter notebooks). Project reads need no allow rule, so only a deny rule like `Read(secrets/**)` restricts them. Keep results small—they fill working memory.
 
         Keep **`Bash`** for targeted tests, typechecks, linters, builds, and `git`. Shell commands (`find`, `grep`, `cat`, `sed -i`) also handle files; searching via `Bash` is normal where `Glob` and `Grep` are off, and removing `Bash` turns them on.
 

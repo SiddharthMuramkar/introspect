@@ -97,7 +97,7 @@ teaching_beats:
 
         In Claude Code, `/rename <name>` names a session. Later, `claude --resume <session-name>` reopens it from the terminal, or `/resume` lets you pick one.
 
-        In the Agent SDK, a session has a `session_id`. Read it from the `init` message (not always the first message—startup hooks can run before it) or the final result, and pass it to `resume`. `rename_session()` in Python or `renameSession()` in TypeScript adds a readable name. `continue` opens the latest session in the folder.
+        In the Agent SDK, a session has a `session_id`. Read it from the `init` (session-start) message—not always first, as startup hooks (hooks run at launch) can fire before it—or the final result, and pass it to `resume`. `rename_session()` in Python or `renameSession()` in TypeScript adds a readable name. `continue` opens the latest session in your project folder.
       try_it: "Choose below how the app should bring back the case that Nadia picks, then click Choose."
       opener: "For each option below, follow what happens from the moment Nadia clicks on the will. Which conversation does she see, and how did the app find it?"
       starters:

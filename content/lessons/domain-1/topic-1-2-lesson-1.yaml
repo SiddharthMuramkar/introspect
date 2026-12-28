@@ -138,7 +138,7 @@ teaching_beats:
       explain: |
         Give a subagent only the tools its job needs (the exam says *least privilege*). A billing-rules reviewer needs lookup tools, not `close_account` or `transfer_funds`, so those actions can't happen by accident.
 
-        The exam guide says 18 tools instead of 4 or 5 make Claude choose worse. Today **tool search** loads tool definitions on demand instead of all up front. For a rare need, leave the tool out and let the worker ask through the coordinator.
+        The exam guide says 18 tools instead of 4 or 5 make Claude choose worse. Today **tool search** (a lookup step) loads each tool's description and inputs on demand instead of all up front. For a rare need, leave the tool out and let the worker ask the coordinator.
 
         A subagent can hold several tools if its lane needs them. Keep tools that start new subagents on the coordinator, so a worker at the end of the line (a *leaf* subagent) can't set off a chain of more workers.
       try_it: "Work on Decision 2 below: pick the tools for Bramble Cloud's security specialist, click Choose, then stop before Decision 3. If you've already made this choice, tell the Tutor which tools the API specialist should get and why."

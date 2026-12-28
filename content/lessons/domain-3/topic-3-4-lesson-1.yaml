@@ -140,9 +140,9 @@ teaching_beats:
         In an interactive session you can press `Esc` when Claude gets stuck. In a CI job at 2 a.m. nobody is watching, so set limits up front. Both of these work only with `-p`:
 
         - `--max-turns <N>` caps how many rounds Claude takes. A run that hits the cap stops as unfinished, so the pipeline can alert someone.
-        - `--max-budget-usd <amount>` caps the run's estimated API spend, including spend by subagents. Rounds don't cost the same: one that reads a huge diff costs far more than one that reads a short file. Spend is checked after each model response, so set the cap a little below your real limit.
+        - `--max-budget-usd <amount>` caps estimated API spend, including subagents. Rounds don't cost the same: reading a huge diff costs far more than a short file. Spend is checked after each response, so set the cap below your real limit.
 
-        In GitHub Actions, flags like these go in `claude_args`.
+        In Claude Code's GitHub Action, pass these flags via its `claude_args` input.
       try_it: "Finish Decision 3 in the Harborline Docs walkthrough below: choose what to change after the half-finished report, then click Choose."
       opener: "In Decision 3, what did the author of the pull request believe, and what had really happened?"
       starters:
