@@ -58,6 +58,9 @@ teaching_beats:
     check_goal: "Learner maps team conventions, personal cross-repo defaults, and personal per-repo preferences to the correct CLAUDE.md scope."
     asset_ids:
       - asset_d3_t1_l1_claude_md_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-12-task-statement-31-configure-claudemd-fil"
+      - "claude-code/memory#choose-where-to-put-claudemd-files"
     learner:
       title: "Put each note in the right file"
       explain: |
@@ -126,6 +129,11 @@ teaching_beats:
     check_goal: "Learner finds and repairs the lines of a broken CLAUDE.md that break this step's guidance on imports and consistent instructions, without being told which lines they are."
     asset_ids:
       - asset_d3_t1_l1_claude_md_inspector
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-13-task-statement-33-apply-path-specific-ru"
+      - "claude-code/memory#path-specific-rules"
+      - "claude-code/memory#my-claudemd-is-too-large"
+      - "claude-code/memory#import-additional-files"
     learner:
       title: "Split big guides with local @imports"
       explain: |
@@ -166,3 +174,32 @@ teaching_beats:
         - "Why skip facts Claude can already read in code?"
         - "When should I pick a PreToolUse hook over a deny rule?"
         - "Are HTML comments (<!-- ... -->) hidden from Claude in CLAUDE.md?"
+
+checked_facts:
+  - id: path_rule_loads_on_read
+    wrong_belief: "A rule file in .claude/rules/ with a paths pattern loads only when Claude edits a matching file, so reading the file does not load it."
+    fact: "The exam guide says that a rule file in .claude/rules/ with a paths pattern loads only when Claude edits a matching file, but today it also loads when Claude reads or writes one."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-13-task-statement-33-apply-path-specific-ru"
+      - "claude-code/memory#path-specific-rules"
+    official_url: "https://code.claude.com/docs/en/memory#path-specific-rules"
+    steps:
+      - beat_3_at_import_modularity
+  - id: imports_save_no_context
+    wrong_belief: "Files imported with @ wait until Claude needs them, so splitting CLAUDE.md with @ imports saves tokens."
+    fact: "A file imported with @ is loaded together with the CLAUDE.md that imports it, so splitting a long CLAUDE.md this way makes it tidier but does not reduce what Claude has to load."
+    sources:
+      - "claude-code/memory#my-claudemd-is-too-large"
+      - "claude-code/memory#import-additional-files"
+    official_url: "https://code.claude.com/docs/en/memory#my-claude-md-is-too-large"
+    steps:
+      - beat_3_at_import_modularity
+  - id: user_claude_md_is_only_yours
+    wrong_belief: "Teammates get the instructions in ~/.claude/CLAUDE.md after they restart Claude Code or run /memory."
+    fact: "The file ~/.claude/CLAUDE.md works only for you, in all your projects, so instructions for the team belong in the CLAUDE.md of the project, which is shared through git."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-12-task-statement-31-configure-claudemd-fil"
+      - "claude-code/memory#choose-where-to-put-claudemd-files"
+    official_url: "https://code.claude.com/docs/en/memory#choose-where-to-put-claude-md-files"
+    steps:
+      - beat_1_memory_scopes

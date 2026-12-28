@@ -50,6 +50,10 @@ teaching_beats:
     check_goal: "Learner picks `Glob` for path discovery and `Grep` for content/symbol matching."
     asset_ids:
       - asset_d2_t4_l1_nav_walkthrough
+    pinned_source_refs:
+      - "claude-code/tools-reference#glob-tool-behavior"
+      - "exam-guide/ccar-f-v1.2#page-11-task-statement-25-select-and-apply-built"
+      - "claude-code/tools-reference#grep-tool-behavior"
     learner:
       title: "Use Glob for file names, Grep for file contents"
       explain: |
@@ -109,6 +113,9 @@ teaching_beats:
     check_goal: "Learner recovers from a rejected `Edit` by copying the exact text from the file, over a full-file `Write`, a loose `replace_all`, or `sed -i`."
     asset_ids:
       - asset_d2_t4_l1_concept_check
+    pinned_source_refs:
+      - "claude-code/tools-reference#edit-tool-behavior"
+      - "exam-guide/ccar-f-v1.2#page-11-task-statement-25-select-and-apply-built"
     learner:
       title: "Use Edit for small fixes; add context if it repeats"
       explain: |
@@ -137,6 +144,9 @@ teaching_beats:
     check_goal: "Learner explains why dedicated built-in file tools beat ad-hoc `Bash` text pipelines and uses `Bash` for targeted verification."
     asset_ids:
       - asset_d2_t4_l1_nav_walkthrough
+    pinned_source_refs:
+      - "claude-code/tools-reference#glob-tool-behavior"
+      - "exam-guide/ccar-f-v1.2#page-11-task-statement-25-select-and-apply-built"
     learner:
       title: "Save Bash for running tests, builds, and git"
       explain: |
@@ -151,3 +161,32 @@ teaching_beats:
         - "Can I raise the limit on Bash output?"
         - "How can I restrict Bash to only safe test or git commands?"
         - "What can the LSP tool find that Grep can't?"
+
+checked_facts:
+  - id: edit_finds_text_more_than_once
+    wrong_belief: "If `Edit` finds the text more than once, send the same `Edit` again or give the line number."
+    fact: "If `Edit` finds the text more than once, the exam guide says to use `Read` and then `Write` instead, while today's docs say to send a longer text that appears only once, or to set `replace_all: true` if every place should change."
+    sources:
+      - "claude-code/tools-reference#edit-tool-behavior"
+      - "exam-guide/ccar-f-v1.2#page-11-task-statement-25-select-and-apply-built"
+    official_url: "https://code.claude.com/docs/en/tools-reference#edit-tool-behavior"
+    steps:
+      - beat_3_edit_vs_write
+  - id: grep_and_glob_not_on_everywhere
+    wrong_belief: "`Grep` and `Glob` are always on in Claude Code, on every computer."
+    fact: "The exam guide says to use `Grep` for text inside files and `Glob` for file names, but today both are on by default only on Windows, and on macOS, Linux and WSL Claude searches with the commands `grep` and `find` through `Bash`."
+    sources:
+      - "claude-code/tools-reference#glob-tool-behavior"
+      - "exam-guide/ccar-f-v1.2#page-11-task-statement-25-select-and-apply-built"
+    official_url: "https://code.claude.com/docs/en/tools-reference#glob-tool-behavior"
+    steps:
+      - beat_1_glob_vs_grep
+      - beat_4_scoped_bash
+  - id: no_match_is_no_proof
+    wrong_belief: "If `Grep` finds nothing, the text does not exist, or Claude can never search in a file that is listed in `.gitignore`."
+    fact: "If `Grep` finds nothing, the text can still exist, because `Grep` skips files that are listed in `.gitignore`, but Claude can search such a file when it gives `Grep` the path of that file."
+    sources:
+      - "claude-code/tools-reference#grep-tool-behavior"
+    official_url: "https://code.claude.com/docs/en/tools-reference#grep-tool-behavior"
+    steps:
+      - beat_1_glob_vs_grep

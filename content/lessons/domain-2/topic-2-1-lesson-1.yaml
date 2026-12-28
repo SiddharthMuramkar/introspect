@@ -62,6 +62,8 @@ teaching_beats:
     check_goal: "Learner identifies what belongs in a high-precision tool description (including irreversible effects, prerequisites, and boundaries) and spots conflicting system-prompt pull."
     asset_ids:
       - asset_d2_t1_l1_description_inspector
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-9-task-statement-21-design-effective-tool-"
     learner:
       title: "Descriptions tell Claude which tool to pick"
       explain: |
@@ -91,6 +93,9 @@ teaching_beats:
     check_goal: "Learner diagnoses and repairs the structural and naming errors across both tool_schema_json tabs—and expands the top-level description on query_customs_holds.schema.json—until validateConfig reports zero red errors."
     asset_ids:
       - asset_d2_t1_l1_tool_schema_inspector
+    pinned_source_refs:
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+      - "platform/structured-outputs#when-to-use-structured-outputs"
     learner:
       title: "Use input_schema so Claude sends valid data"
       explain: |
@@ -119,6 +124,9 @@ teaching_beats:
     check_goal: "Learner tightens every parameter across both tabs with explicit types, `enum`, `pattern`, and unit/format/default descriptions, then compares with Reference diff."
     asset_ids:
       - asset_d2_t1_l1_tool_schema_inspector
+    pinned_source_refs:
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+      - "platform/structured-outputs#when-to-use-structured-outputs"
     learner:
       title: "Put units, patterns, and enums in the schema"
       explain: |
@@ -152,6 +160,9 @@ teaching_beats:
     check_goal: "Learner applies the merge-vs-split rule (same lookup and result -> merge; different effect or required fields -> split) to a fresh tool set."
     asset_ids:
       - asset_d2_t1_l1_concept_check
+    pinned_source_refs:
+      - "platform/define-tools#best-practices-for-tool-definitions"
+      - "exam-guide/ccar-f-v1.2#page-9-task-statement-21-design-effective-tool-"
     learner:
       title: "When to merge, split or rename tools"
       explain: |
@@ -170,3 +181,32 @@ teaching_beats:
         - "When should two similar lookups stay separate instead of merging?"
         - "Can one read tool use an optional filter instead of two tools?"
         - "How many parameters suggest a tool is doing too much?"
+
+checked_facts:
+  - id: one_big_tool_or_several
+    wrong_belief: "One of the two is always right: either one tool for each action, or one tool for everything."
+    fact: "The exam guide says to split a general tool into several tools with one purpose each, while today's docs say to put related actions, such as creating, reviewing and merging a pull request, into one tool with an `action` input."
+    sources:
+      - "platform/define-tools#best-practices-for-tool-definitions"
+      - "exam-guide/ccar-f-v1.2#page-9-task-statement-21-design-effective-tool-"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#best-practices-for-tool-definitions"
+    steps:
+      - beat_4_granularity_and_consolidation
+  - id: schema_does_not_block_values
+    wrong_belief: "Adding `pattern` or `enum` to `input_schema` is enough to block wrong values."
+    fact: "The schema tells Claude what to send, but Claude can still send a call that does not fit it, for example with a required field missing, so to make the input follow the schema, set `strict: true` on the tool."
+    sources:
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+      - "platform/structured-outputs#when-to-use-structured-outputs"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+    steps:
+      - beat_2_strict_input_schema
+      - beat_3_format_and_units
+  - id: system_prompt_can_override_description
+    wrong_belief: "A good tool description always wins over the system prompt, so a longer description is enough."
+    fact: "Certain words in the system prompt can make Claude pick a tool even when the description of that tool says something else, so check both texts."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-9-task-statement-21-design-effective-tool-"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf"
+    steps:
+      - beat_1_boundary_descriptions

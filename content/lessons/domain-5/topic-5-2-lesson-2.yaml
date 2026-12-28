@@ -62,6 +62,10 @@ teaching_beats:
     check_goal: "Learner identifies the mandatory metadata fields inside a structured subagent failure envelope."
     asset_ids:
       - asset_d5_t2_l2_error_propagation_arch
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+      - "mcp/spec-server-tools#error-handling"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
       title: "What a failing subagent should send back"
       explain: |
@@ -91,6 +95,11 @@ teaching_beats:
     check_goal: "Learner contrasts verified empty coverage against permanent 403 and temporary 503/429 execution errors."
     asset_ids:
       - asset_d5_t2_l2_error_propagation_arch
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+      - "mcp/spec-server-tools#error-handling"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+      - "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag"
     learner:
       title: "Empty results and broken checks are not the same"
       explain: |
@@ -119,6 +128,9 @@ teaching_beats:
     check_goal: "Learner designs bounded worker retries paired with partial-result preservation."
     asset_ids:
       - asset_d5_t2_l2_error_propagation_arch
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen"
     learner:
       title: "When one worker fails and the others finish"
       explain: |
@@ -147,6 +159,9 @@ teaching_beats:
     check_goal: "Learner verifies how coordinator completeness checks downgrade verdicts and disclose gaps."
     asset_ids:
       - asset_d5_t2_l2_error_prop_concept_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen"
     learner:
       title: "Before the coordinator signs off"
       explain: |
@@ -161,3 +176,35 @@ teaching_beats:
         - "How do optional checks differ from required ones?"
         - "What if every required subagent fails at once?"
         - "How can a person rerun only the missing check?"
+
+checked_facts:
+  - id: error_category_is_your_own_field
+    wrong_belief: "errorCategory and isRetryable are official Claude fields that arrive by themselves."
+    fact: "You add errorCategory and isRetryable to the error responses of your tools yourself, while the flag that marks a failed tool call is isError in MCP and is_error in the Messages API."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+      - "mcp/spec-server-tools#error-handling"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=26"
+    steps:
+      - beat_1_typed_failure_envelopes
+      - beat_2_empty_vs_error
+  - id: refused_source_was_not_checked
+    wrong_belief: "No results always means no problems."
+    fact: "When access to a source fails, report it as a gap and not as an empty result, because a result only counts as empty when the search ran and found no matches."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=22"
+    steps:
+      - beat_2_empty_vs_error
+      - beat_4_transparent_coverage_gaps
+  - id: one_failed_subagent_does_not_cancel_the_rest
+    wrong_belief: "When one subagent fails, it is safest to throw everything away and start again."
+    fact: "When one subagent fails, keep the finished results of the others, and say in the report which part is missing."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=22"
+    steps:
+      - beat_3_preserving_partial_successes
+      - beat_4_transparent_coverage_gaps

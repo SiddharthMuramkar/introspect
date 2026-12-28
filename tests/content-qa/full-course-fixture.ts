@@ -881,6 +881,13 @@ export async function createFullCourseFixture(options?: {
             },
           },
         ],
+        checked_facts: ['one', 'two', 'three'].map((n) => ({
+          id: `fact_${n}`,
+          wrong_belief: `The prompt alone enforces rule ${n}.`,
+          fact: `Code enforces rule ${n}.`,
+          sources: [domainRef.ref_value],
+          steps: [stepBeatId],
+        })),
       };
 
       lessons.push(lesson);

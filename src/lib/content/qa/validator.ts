@@ -25,6 +25,7 @@ import {
 } from './fingerprints';
 import { evaluateLessonExamWords, type ExamWordTextSlice } from './exam-words';
 import { runConfigRulesQaCheck } from './config-rules-check';
+import { runLessonFactsCheck } from './lesson-facts-check';
 import { TEACHING_STEP_CHECK_MODE, resolveReleaseGateMode, type QaGateMode } from './gate-config';
 import { evaluateReleaseGuessingChecks } from './guessing-check';
 import { runWidgetAssetQaDryRun } from './rpc-dry-run';
@@ -1184,7 +1185,7 @@ export function runDraftPrQaOnLoadedRelease(
   warnings.push(...guessingResult.warnings);
 
   // ============================================================================
-  // 7. Teaching-Step Links on Graded Items & Config Exercise Rules
+  // 7. Teaching-Step Links on Graded Items, Config Exercise Rules & Checked Facts
   // ============================================================================
   const linkAndRuleFindings = [
     ...runTeachingStepCheck(loaded, {
@@ -1201,6 +1202,10 @@ export function runDraftPrQaOnLoadedRelease(
       ),
     }),
     ...runConfigRulesQaCheck(loaded, { publishedBeforeChecks: options?.publishedBeforeChecks }),
+    ...runLessonFactsCheck(loaded, {
+      releaseMode: strictGateModes,
+      isActivation: options?.publishedBeforeChecks !== undefined,
+    }),
   ];
   for (const finding of linkAndRuleFindings) {
     (finding.severity === 'blocker' ? blockers : warnings).push(finding);

@@ -1,4 +1,7 @@
-import type { ActiveReleasePairDTO } from './projections';
+import { z } from 'zod';
+import { getDbPool } from '@/lib/db/pool';
+import { getPublicLesson, type ActiveReleasePairDTO } from './projections';
+import { CheckedFactSchema } from './schemas';
 
 /** One checked fact of a Lesson (`checked_facts`), for the Tutor only. */
 export interface LessonFact {
@@ -13,12 +16,27 @@ export interface LessonFact {
 }
 
 /**
- * The checked facts of a Lesson, read from the ACTIVE release so that a finished Lesson has them
- * too. No released Lesson has facts yet, so there are none (#156 adds the lookup).
+ * The checked facts of a Lesson, read from the ACTIVE release so that a finished Lesson, which
+ * stays on its own release, has them too. None when that release has no facts or no such Lesson.
  */
-export async function loadLessonFacts(_input: {
+export async function loadLessonFacts(input: {
   activeRelease: ActiveReleasePairDTO | null;
   lessonId: string;
 }): Promise<LessonFact[]> {
-  return [];
+  if (!input.activeRelease) return [];
+  const lesson = await getPublicLesson(
+    await getDbPool(),
+    input.lessonId,
+    input.activeRelease.contentReleaseId
+  );
+  const parsed = z.array(CheckedFactSchema).safeParse(lesson?.blueprint.checked_facts);
+  if (!parsed.success) return [];
+  return parsed.data.map((fact) => ({
+    id: fact.id,
+    wrongBelief: fact.wrong_belief,
+    fact: fact.fact,
+    sources: fact.sources,
+    officialUrl: fact.official_url ?? null,
+    beatIds: fact.steps,
+  }));
 }

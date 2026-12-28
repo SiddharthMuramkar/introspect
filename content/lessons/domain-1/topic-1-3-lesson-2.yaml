@@ -65,6 +65,8 @@ teaching_beats:
       its matcher to the billing server's issue_account_credit tool.
     asset_ids:
       - asset_d1_t3_l2_hooks_config
+    pinned_source_refs:
+      - "claude-code/hooks#posttooluse-decision-control"
     learner:
       title: "Choose when a hook runs, and for which tool"
       explain: |
@@ -96,6 +98,13 @@ teaching_beats:
       script that can.
     asset_ids:
       - asset_d1_t3_l2_hooks_config
+    pinned_source_refs:
+      - "claude-code/hooks#pretooluse-decision-control"
+      - "agent-sdk/hooks#outputs"
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+      - "claude-code/hooks#block-the-action-when-a-hook-fails"
+      - "claude-code/hooks#other-exit-codes"
+      - "agent-sdk/hooks#block-the-action-when-a-callback-fails"
     learner:
       title: "Block a call, or change it"
       explain: |
@@ -142,6 +151,8 @@ teaching_beats:
       two events are swapped.
     asset_ids:
       - asset_d1_t3_l2_hook_choice_check
+    pinned_source_refs:
+      - "claude-code/hooks#posttooluse-decision-control"
     learner:
       title: "Fix data Claude would misread"
       explain: |
@@ -175,6 +186,11 @@ teaching_beats:
       gets .claude/settings.json to pass with no errors.
     asset_ids:
       - asset_d1_t3_l2_hooks_config
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+      - "claude-code/hooks#block-the-action-when-a-hook-fails"
+      - "claude-code/hooks#other-exit-codes"
+      - "agent-sdk/hooks#block-the-action-when-a-callback-fails"
     learner:
       title: "Finish the file and check it over"
       explain: |
@@ -193,3 +209,35 @@ teaching_beats:
         - "When would a prompt hook beat a command hook?"
         - "What happens when a hook runs past its timeout?"
         - "Where would I put a hook just for me?"
+
+checked_facts:
+  - id: hook_can_ask
+    wrong_belief: "A hook can only allow a tool call or block it."
+    fact: "A `PreToolUse` hook can also ask a person to decide: it returns `permissionDecision` with the value `\"ask\"`, and the person confirms the call or refuses it."
+    sources:
+      - "claude-code/hooks#pretooluse-decision-control"
+      - "agent-sdk/hooks#outputs"
+    official_url: "https://code.claude.com/docs/en/hooks#pretooluse-decision-control"
+    steps:
+      - beat_2_pretooluse_deny_and_reason
+  - id: failed_hook_does_not_block
+    wrong_belief: "A rule in a hook always holds, so a hook that crashes blocks the call."
+    fact: "The exam guide says a rule in a hook is a guarantee; today's docs say that a `PreToolUse` hook that fails, for example by crashing or by ending with exit code 1 without printing valid JSON, normally doesn't block the call, unless `onFailure` is set to `\"block\"`."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+      - "claude-code/hooks#block-the-action-when-a-hook-fails"
+      - "claude-code/hooks#other-exit-codes"
+      - "agent-sdk/hooks#block-the-action-when-a-callback-fails"
+    official_url: "https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails"
+    steps:
+      - beat_2_pretooluse_deny_and_reason
+      - beat_4_hook_config_audit
+  - id: posttooluse_is_too_late
+    wrong_belief: "A `PostToolUse` hook that says no can stop or undo the tool call."
+    fact: "A `PostToolUse` hook runs after the tool has already done its work, so it can't stop or undo it; a `PreToolUse` hook can stop a call before it runs."
+    sources:
+      - "claude-code/hooks#posttooluse-decision-control"
+    official_url: "https://code.claude.com/docs/en/hooks#posttooluse-decision-control"
+    steps:
+      - beat_1_hook_events_and_matchers
+      - beat_3_posttooluse_normalization

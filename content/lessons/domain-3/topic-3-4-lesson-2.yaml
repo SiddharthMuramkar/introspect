@@ -66,6 +66,11 @@ teaching_beats:
     check_goal: "Learner tells an everyday project rule from a review rule and moves it out of REVIEW.md."
     asset_ids:
       - asset_d3_t4_l2_review_md_inspector
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
+      - "claude-code/code-review-customize#customize-code-review"
+      - "claude-code/code-review-customize#use-claudemd-or-agentsmd-for-project-wide-rules"
+      - "claude-code/code-review-customize#which-branch-reviewmd-is-read-from"
     learner:
       title: "Keep review rules in REVIEW.md"
       explain: |
@@ -169,6 +174,9 @@ teaching_beats:
     check_goal: "Learner explains why fresh-context review beats self-review, passes earlier findings to repeat reviews, passes existing tests to test generation, and records testing standards and fixtures in CLAUDE.md."
     asset_ids:
       - asset_d3_t4_l2_review_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-"
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
     learner:
       title: "What a new reviewer knows"
       explain: |
@@ -186,3 +194,32 @@ teaching_beats:
         - "Does the Code Review service track its earlier comments?"
         - "How do I run a fresh review locally?"
         - "How much of the test folder should I pass in?"
+
+checked_facts:
+  - id: where_ci_review_rules_go
+    wrong_belief: "Rules for an automatic review can only go in CLAUDE.md."
+    fact: "The exam guide names CLAUDE.md for giving CI-invoked Claude Code project context (testing standards, fixture conventions, and review criteria), and REVIEW.md as repository instructions for code review only. In today's docs, CLAUDE.md holds project-wide instructions that Claude Code reads for every task including reviews, and REVIEW.md holds review-only rules; the Code Review service reads both, along with AGENTS.md (another project-wide rules file)."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
+      - "claude-code/code-review-customize#customize-code-review"
+      - "claude-code/code-review-customize#use-claudemd-or-agentsmd-for-project-wide-rules"
+    official_url: "https://code.claude.com/docs/en/code-review-customize"
+    steps:
+      - beat_1_review_md_purpose
+  - id: review_md_is_not_read_from_the_pr
+    wrong_belief: "If Code Review ignores a REVIEW.md change in the same pull request, the file has a mistake, or pushing again will help."
+    fact: "Code Review reads REVIEW.md from the pull request's base branch or the default branch, never from the pull request's own changes, so merge the change to REVIEW.md first."
+    sources:
+      - "claude-code/code-review-customize#which-branch-reviewmd-is-read-from"
+    official_url: "https://code.claude.com/docs/en/code-review-customize#which-branch-review-md-is-read-from"
+    steps:
+      - beat_1_review_md_purpose
+  - id: separate_reviewer_finds_more
+    wrong_belief: "The session that wrote the code reviews it best, because it knows the most about it, or because you can tell it to be strict."
+    fact: "The session that wrote the code still holds its earlier reasoning and is less likely to question its own choices, so a separate Claude without that reasoning finds problems better."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-"
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf"
+    steps:
+      - beat_4_fresh_context_reviewer

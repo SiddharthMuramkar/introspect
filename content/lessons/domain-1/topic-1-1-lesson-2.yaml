@@ -59,6 +59,8 @@ teaching_beats:
       execute_tool_success.
     asset_ids:
       - asset_d1_t1_l2_loop_sim
+    pinned_source_refs:
+      - "platform/how-tool-use-works#the-agentic-loop-client-tools"
     learner:
       title: "Follow one round through the loop"
       explain: |
@@ -89,6 +91,8 @@ teaching_beats:
       counting in code when a tool keeps failing.
     asset_ids:
       - asset_d1_t1_l2_recovery_check
+    pinned_source_refs:
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
       title: "When a tool call fails"
       explain: |
@@ -145,6 +149,9 @@ teaching_beats:
       why a tool_use request cut off by max_tokens must be discarded rather than run.
     asset_ids:
       - asset_d1_t1_l2_loop_sim
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-5-task-statement-11-design-and-implement-a"
+      - "platform/how-tool-use-works#the-agentic-loop-client-tools"
     learner:
       title: "Test two tempting shortcuts"
       explain: |
@@ -160,3 +167,30 @@ teaching_beats:
         - "Should I show Claude's planning text to the user while tools run?"
         - "What can go wrong if a cut-off tool request runs?"
         - "How should my loop handle an unexpected stop_reason value?"
+
+checked_facts:
+  - id: claude_only_asks
+    wrong_belief: "Claude runs the tool itself when it replies with a tool request."
+    fact: "Claude can't run your code: it asks for a tool, your program runs it and sends back the result, and then Claude goes on."
+    sources:
+      - "platform/how-tool-use-works#the-agentic-loop-client-tools"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#the-agentic-loop-client-tools"
+    steps:
+      - beat_1_dispatch_tool_use
+  - id: failed_call_gets_error_result
+    wrong_belief: "If a tool fails, the program should crash, or send back an empty result as if the call had worked."
+    fact: "When your program runs a tool for Claude and the tool fails, the program still sends a `tool_result` for that call, marked `is_error: true`, with a text that says what went wrong."
+    sources:
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls#handling-errors-with-iserror"
+    steps:
+      - beat_2_error_recovery_loop
+  - id: done_is_no_stop_signal
+    wrong_belief: "The loop can stop as soon as Claude writes a word such as DONE."
+    fact: "Your program should decide from the `stop_reason` field whether to go on or stop, never from a word such as DONE in Claude's text."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-5-task-statement-11-design-and-implement-a"
+      - "platform/how-tool-use-works#the-agentic-loop-client-tools"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#the-agentic-loop-client-tools"
+    steps:
+      - beat_4_diagnose_prose_trap

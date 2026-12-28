@@ -112,6 +112,7 @@ import {
 } from '@/lib/testing/adapters';
 import {
   FINAL_RESPONSE_CLOSING_INSTRUCTION,
+  LESSON_FINAL_RESPONSE_CLOSING_INSTRUCTION,
   MAX_EXTRA_WIDGETS_PER_STEP,
   SHOW_ANOTHER_WAY_INTRO_CLOSING_INSTRUCTION,
   SHOW_ANOTHER_WAY_WORDS_ONLY_CLOSING_INSTRUCTION,
@@ -3479,7 +3480,10 @@ async function runProductionTutorTurnRegistered(
         if (!isDebrief && (showAnotherWayCapReached || emittedFallbacksForMessage.length > 0)) {
           return { role: 'user', content: SHOW_ANOTHER_WAY_WORDS_ONLY_CLOSING_INSTRUCTION };
         }
-        return { role: 'user', content: FINAL_RESPONSE_CLOSING_INSTRUCTION };
+        return {
+          role: 'user',
+          content: isDebrief ? FINAL_RESPONSE_CLOSING_INSTRUCTION : LESSON_FINAL_RESPONSE_CLOSING_INSTRUCTION,
+        };
       };
       const withClosingNote = (messages: ModelMessage[], stepNumber: number): ModelMessage[] =>
         stepNumber > 0 ? [...messages, buildClosingNoteMessage()] : messages;

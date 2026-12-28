@@ -1,12 +1,16 @@
 import type { WidgetKind } from '@/lib/contracts';
 import { CITATION_PHRASES } from './prompt/citation-rules';
-import { FINAL_REPLY_TEACHING_PHRASE } from './prompt/reply-rules';
+import { FINAL_REPLY_TEACHING_PHRASE, LESSON_FINAL_REPLY_PHRASE } from './prompt/reply-rules';
 
 export const MAX_EXTRA_WIDGETS_PER_STEP = 2;
 
+const finalResponseClosing = (howItEnds: string) =>
+  `[FINAL_RESPONSE_ONLY] Tool calls are closed for this final step. Write your complete, concise learner-facing reply now in plain markdown${CITATION_PHRASES.finalReply}${howItEnds}. Do not call any tools or output XML/DSML tool tags.`;
+
 /** Sent as the last message once no more tools may be called. */
-export const FINAL_RESPONSE_CLOSING_INSTRUCTION =
-  `[FINAL_RESPONSE_ONLY] Tool calls are closed for this final step. Write your complete, concise learner-facing reply now in plain markdown${CITATION_PHRASES.finalReply}${FINAL_REPLY_TEACHING_PHRASE}. Do not call any tools or output XML/DSML tool tags.`;
+export const FINAL_RESPONSE_CLOSING_INSTRUCTION = finalResponseClosing(FINAL_REPLY_TEACHING_PHRASE);
+export const LESSON_FINAL_RESPONSE_CLOSING_INSTRUCTION =
+  finalResponseClosing(LESSON_FINAL_REPLY_PHRASE);
 export const SHOW_ANOTHER_WAY_INTRO_CLOSING_INSTRUCTION =
   `[FINAL_RESPONSE_ONLY] The new widget is now open beneath the step under "Another way to see it". Write ONLY 1–2 short, plain sentences introducing this new view and telling the learner one concrete thing to look at or try (${CITATION_PHRASES.newViewIntro}NEVER reveal ConceptCheck answers or rationales; no raw URLs or tool tags).`;
 export const SHOW_ANOTHER_WAY_WORDS_ONLY_CLOSING_INSTRUCTION =

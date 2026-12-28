@@ -65,6 +65,8 @@ teaching_beats:
     check_goal: "Learner runs CI jobs explicitly with `-p` and chooses how to add instructions: `--append-system-prompt`, `--system-prompt`, or a file the runner never receives."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
     learner:
       title: "Run Claude without a terminal"
       explain: |
@@ -94,6 +96,8 @@ teaching_beats:
     check_goal: "Learner pairs `--output-format json`, `--json-schema`, `is_error`, and `jq` to drive repeatable CI exit decisions, and tells a failed run from a clean one."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
+    pinned_source_refs:
+      - "claude-code/headless#get-structured-output"
     learner:
       title: "Let a script read the result"
       explain: |
@@ -126,6 +130,10 @@ teaching_beats:
     check_goal: "Learner knows that `--max-turns` and `--max-budget-usd` end a run as unfinished, and has the workflow check for that before it uses the result."
     asset_ids:
       - asset_d3_t4_l1_ci_pipeline_diagram
+    pinned_source_refs:
+      - "agent-sdk/agent-loop#turns-and-messages"
+      - "claude-code/best-practices#run-claude-from-a-script"
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
     learner:
       title: "Set limits for unattended jobs"
       explain: |
@@ -173,3 +181,31 @@ teaching_beats:
         - "Can a settings file hold these rules instead of flags?"
         - "How do I pre-approve one MCP tool in CI?"
         - "When would I set --permission-mode dontAsk?"
+
+checked_facts:
+  - id: no_terminal_also_means_no_chat
+    wrong_belief: "Without -p, every CI job opens a chat and hangs while it waits for somebody to type."
+    fact: "The exam guide says that -p keeps a CI job from waiting for input, and today Claude Code also runs this way by itself when its output does not go to a terminal."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
+    official_url: "https://code.claude.com/docs/en/errors#input-must-be-provided-when-using-print"
+    steps:
+      - beat_1_headless_print_mode
+  - id: max_turns_is_not_a_retry_count
+    wrong_belief: "--max-turns is how many times the job is tried again after it fails."
+    fact: "--max-turns limits how many rounds of work Claude does inside one run, and a run that reaches the limit stops with an error instead of a finished answer."
+    sources:
+      - "agent-sdk/agent-loop#turns-and-messages"
+      - "claude-code/best-practices#run-claude-from-a-script"
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/agent-loop#turns-and-messages"
+    steps:
+      - beat_3_bounded_max_turns
+  - id: structured_output_can_be_missing
+    wrong_belief: "If the answer does not fit the schema, Claude Code sends back a validation error such as a 422, so structured_output is always there."
+    fact: "If a run ends without valid structured output, the structured_output field is missing, so your script must check that the field is there before it uses it, and the is_error field shows whether an error such as a failed sign-in ended the run."
+    sources:
+      - "claude-code/headless#get-structured-output"
+    official_url: "https://code.claude.com/docs/en/headless#get-structured-output"
+    steps:
+      - beat_2_structured_json_schema

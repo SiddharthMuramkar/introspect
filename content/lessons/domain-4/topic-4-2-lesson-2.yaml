@@ -56,6 +56,8 @@ teaching_beats:
     check_goal: "Learner chooses a two-layer design with stated and counted values, a conflict flag, and post-schema code checks in Walkthrough Decision 1."
     asset_ids:
       - asset_d4_t2_l2_retry_diagram
+    another_way_simulators:
+      - "validation_retry"
     learner:
       title: "Run two checks before saving data"
       explain: |
@@ -83,6 +85,9 @@ teaching_beats:
     check_goal: "Learner selects structured validator diagnostics paired with prior JSON and source text for targeted repair."
     asset_ids:
       - asset_d4_t2_l2_retry_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
     learner:
       title: "Tell Claude exactly what failed"
       explain: |
@@ -139,6 +144,10 @@ teaching_beats:
     check_goal: "Learner distinguishes retryable extraction slips from missing-source gaps and self-contradicting source documents."
     asset_ids:
       - asset_d4_t2_l2_nonretry_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
+    another_way_simulators:
+      - "validation_retry"
     learner:
       title: "Know when to stop retrying"
       explain: |
@@ -153,3 +162,29 @@ teaching_beats:
         - "How can code tell a typo from a source conflict?"
         - "When should a missing fact use null vs. quarantine?"
         - "What should a reviewer see when conflict_detected is true?"
+
+checked_facts:
+  - id: retry_cannot_find_missing_value
+    wrong_belief: "With enough tries, Claude will find any missing value."
+    fact: "Trying again can fix a mistake in the format, but it does not help when the value is not in the document that Claude was given."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=18"
+    steps:
+      - beat_4_when_not_to_retry
+  - id: new_request_remembers_nothing
+    wrong_belief: "Claude still has the document from the last request, so the error message alone is enough."
+    fact: "By default, a new Messages API request cannot see earlier ones, so each new request must contain everything that Claude needs, the document included."
+    sources: []
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/working-with-messages#multiple-conversational-turns"
+    steps:
+      - beat_2_diagnostic_error_feedback
+  - id: repair_request_contents
+    wrong_belief: "A repair request only needs the error message."
+    fact: "A repair request needs three things: the original document, the answer that failed, and the exact error."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=18"
+    steps:
+      - beat_2_diagnostic_error_feedback
