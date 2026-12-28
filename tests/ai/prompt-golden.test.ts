@@ -16,6 +16,8 @@ import {
   buildLessonImmutableSystemPrompt,
   type CompactedPromptResult,
 } from '@/lib/ai/compaction';
+import { lessonReplyRulesSection } from '@/lib/ai/prompt/reply-rules';
+import { lessonViewRulesSection } from '@/lib/ai/prompt/view-rules';
 import { questionFromAttempt } from '@/lib/ai/question-on-screen';
 import type { PublicLessonDTO } from '@/lib/content/projections';
 import type {
@@ -559,5 +561,23 @@ const CASES: Record<string, () => string> = {
 describe('exact prompt text', () => {
   it.each(Object.keys(CASES))('%s', async (name) => {
     await expect(CASES[name]()).toMatchFileSnapshot(path.join(GOLDEN_DIR, `${name}.txt`));
+  });
+});
+
+describe('openQuestionRules seam', () => {
+  it('adds nothing when lessonReplyRulesSection receives an empty list', () => {
+    const text = lessonReplyRulesSection([]);
+    expect(text).not.toContain('\n\n');
+    expect(text).toContain(
+      'name it and explain why it works.\n- Ask at most one question back'
+    );
+  });
+
+  it('adds nothing when lessonViewRulesSection receives an empty list', () => {
+    const text = lessonViewRulesSection([]);
+    expect(text).not.toContain('\n\n');
+    expect(text).toContain(
+      'introduce it in 1–2 plain sentences.\n- Use patch_widget ONLY'
+    );
   });
 });
