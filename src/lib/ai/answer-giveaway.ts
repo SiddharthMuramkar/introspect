@@ -103,15 +103,19 @@ const REFUSAL_RE =
 const HANDS_BACK_RE =
   /\b(?:before|until|once|after|when) you(?:['’]ve| have)? (?:answer|submit|send|commit|pick|choose|decide|chosen|picked)|\b(?:yours|up to you|you) (?:to )?(?:decide|choose|answer)\b|\bwhich (?:option|choice|one)\b[^.!]*\?$/i;
 const ORDINAL_OPTION_RE =
-  /\b(?:first|second|third|fourth|fifth|last|top|bottom|other(?: two| three)?)\s+(?:option|choice|answer|one)s?\b/i;
+  /\b(?:first|second|third|fourth|fifth|last|top|bottom|other(?: two| three)?)\s+(?:option|choice|answer)s?\b/i;
+/** "The first one" is often a tool or a hook, so it counts only when the Learner asked for a verdict. */
+const ORDINAL_ONE_RE =
+  /\b(?:first|second|third|fourth|fifth|last|top|bottom|other)\s+ones?\b/i;
 const NAMES_ANSWER_RE =
   /\b(?:right|correct|best|winning)\s+(?:answer|option|choice|pick|one)\b[^.?!]{0,24}\b(?:is|was|would be|must be|has to be|says|uses)\b|\bthe answer (?:is|must be|has to be|would be)\b/i;
 const RULES_OUT_RE =
   /\b(?:rule|cross|cancel|strike)s?\b[^.?!]*\b(?:out|off)\b|\beliminat\w+\b[^.?!]*\b(?:option|choice|one|answer)/i;
 const YES_OR_NO_RE =
-  /^\W*(?:yes|yep|yeah|exactly|correct|that['’]?s (?:right|it|correct|wrong|not)|right[,.!]|no[,.!]|nope|not (?:quite|exactly|that)|close|almost|good (?:guess|instinct|pick|choice|thinking|eye)|you(?:['’]re| are) (?:right|correct|close|on)|spot on|bingo|nice)/i;
+  /^\W*(?:yes|yep|yeah|exactly|correct|that['’]?s (?:right|it|correct|wrong|not)|right[,.!]|no[,.!]|nope|not (?:quite|exactly|that)|close|almost|good (?:guess|instinct|pick|choice|thinking|eye)|you(?:['’]re| are) (?:right|correct|close|on)|spot on|bingo|nice|you(?:['’]ve got| have| got) it)/i;
 const ASKS_FOR_VERDICT_RE =
-  /\b(?:is it|is that|am i|right\?|correct|which (?:one|option|answer|letter)|the answer|my (?:pick|guess|answer|choice)|i(?:['’]d| would)? (?:pick|think it|guess|choose|go with|say it)|hint|rule out|eliminate)\b/i;
+  /\b(?:which (?:one|option|answer|letter)|the (?:right |correct )?answer|(?:first|second|third|fourth|last) (?:one|option)|my (?:pick|guess|answer|choice)|i(?:['’]d| would)? (?:pick|guess|choose|go with)|hint|rule out|eliminate)\b/i;
+const ASKS_TO_CONFIRM_RE = /\b(?:is it|is that|am i|correct|say yes)\b|\bright\s*\?/i;
 /** A sentence that only makes sense together with the one before it. */
 const LEANS_ON_LAST_RE =
   /^\W*(?:it|that|this|because|since|so|which|they|those|these|the others?|all the others?|the rest|\[\d{1,3}\])\b|^\s*\[\d{1,3}\]\s*$/i;
@@ -144,7 +148,10 @@ export function givesOpenAnswerAway(
   ) {
     return true;
   }
-  return YES_OR_NO_RE.test(sentence) && asksForVerdict(context.learnerText, question);
+  return (
+    (YES_OR_NO_RE.test(sentence) || ORDINAL_ONE_RE.test(sentence)) &&
+    asksForVerdict(context.learnerText, question)
+  );
 }
 
 /** The Learner knows that the first try was wrong, so the Tutor may say so and why. */
@@ -166,10 +173,17 @@ function asksForVerdict(learnerText: string, question: OpenQuestion): boolean {
   const letters = [...namedLetters(learnerText)];
   const first = question.options.find((o) => o.isWrongFirstTry)?.letter;
   if (letters.length > 0) return letters.some((l) => l !== first);
-  return (
-    ASKS_FOR_VERDICT_RE.test(learnerText) ||
-    question.options.some((o) => repeatsOption(learnerText, o, question))
-  );
+  if (ASKS_FOR_VERDICT_RE.test(learnerText)) return true;
+  if (question.options.some((o) => repeatsOption(learnerText, o, question))) return true;
+  // "Hooks are code, right?" asks about the idea. "Is it the hook one?" asks about the options.
+  if (!ASKS_TO_CONFIRM_RE.test(learnerText)) return false;
+  const said = meaningfulWords(learnerText);
+  if (said.size <= 2) return true;
+  const asked = meaningfulWords(question.text);
+  return question.options.some((o) => {
+    const others = question.options.filter((x) => x !== o).map((x) => meaningfulWords(x.text));
+    return countIn(minus(meaningfulWords(o.text), asked, ...others), said) >= 2;
+  });
 }
 
 export const leansOnSentenceBefore = (sentence: string): boolean => LEANS_ON_LAST_RE.test(sentence);

@@ -54,10 +54,14 @@ describe('A reply while a question is open (#159)', () => {
     ['Tell me', 'Between B and D, D is better.'],
     ['Tell me', 'Return `permissionDecision: "deny"` from a PreToolUse hook when amount_usd is over 500.'],
     ['PostToolUse hook flagging amounts above $500 in the tool response?', 'Exactly.'],
+    ['is it the hook one?', 'Yes, it stops the call.'],
+    ['It denies the refund before the tool runs with permissionDecision, correct?', 'Yes. You have it.'],
+    ['Am I right that it is the last one?', 'You are right.'],
+    ['Which one?', 'Look at the last one again.'],
   ])('refuses for "%s": %s', (asked, reply) => {
     const seen = read(reply, asked);
     expect(seen).toContain(OPEN_QUESTION_REFUSAL);
-    for (const leak of ['D is right', 'It runs before', 'No.', 'Not quite', 'rule out the', 'last option', 'the hook that', 'flags the amount', 'D is better', 'from a PreToolUse', 'Exactly']) {
+    for (const leak of ['D is right', 'It runs before', 'No.', 'Not quite', 'rule out the', 'last option', 'the hook that', 'flags the amount', 'D is better', 'from a PreToolUse', 'Exactly', 'it stops the call', 'You have it', 'You are right', 'last one again']) {
       expect(seen).not.toContain(leak);
     }
   });
@@ -69,6 +73,10 @@ describe('A reply while a question is open (#159)', () => {
     ['Why?', 'Compare it with a door lock:\n\n1. A sign asks people to stay out.\n2. A lock keeps them out.'],
     ['What does the limit mean?', 'Which option holds even when the model ignores the text?'],
     ['Show me', 'Here is a log hook:\n\n```js\nconst B = 1. ;\nlog(B)\n```\n\nIt writes each edit.'],
+    ['So a hook is code and a prompt is only text, right?', 'Yes, code runs every time.'],
+    ['Is that because a model can ignore a prompt?', 'Yes, a prompt is only a request.'],
+    ['How do the two hooks differ?', 'The first one runs before the tool. The other one runs after it.'],
+    ['What is a schema?', 'A schema lists the fields. No, it does not run code.'],
   ])('lets help through for "%s"', (asked, reply) => {
     expect(read(reply, asked)).toBe(reply);
   });
