@@ -38,7 +38,8 @@ stages:
       - choice_id: ch_s1_all_tools
         label: "Publish each page of the guide as its own MCP Tool, and publish `search_trail_guide` as an MCP Tool too"
         consequence_markdown: >
-          Eighteen tools that take no input crowd `tools/list` on every turn, so Claude is more
+          `tools/list` is how the app finds tools—it isn't sent on every turn—and these eighteen
+          tools that take no input still crowd the tool list Claude chooses from, so Claude is more
           likely to pick the wrong one. Leaders lose the simple menu of pages to attach.
         tradeoff_note: "Common mistake: wrapping fixed reference pages as tools with no input fills up the tool list and makes Claude more likely to pick the wrong tool."
         risk_level: high

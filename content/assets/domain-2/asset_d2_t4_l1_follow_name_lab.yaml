@@ -1,0 +1,158 @@
+asset_id: asset_d2_t4_l1_follow_name_lab
+lesson_id: topic-2-4-lesson-1
+widget_kind: what_if_lab
+title: "Follow a function through a booking site"
+task_statement_ids:
+  - "2.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/tools-reference"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to test different combinations of first call, read size, and follow-up search
+  WITHOUT revealing the hidden files (`mailReceipt`, the 12-line helper file, the 80-line email
+  template, or the 600-line pages) and WITHOUT naming the winning combination (`Grep` + 20 lines
+  + `Grep` again = 112 lines) before they run the lab and see the results themselves. Once they
+  have seen a result, connect the numbers back to incremental navigation: `Grep` finds matches
+  cheaply, sliced `Read` (`offset`/`limit`) reveals any new name inside a helper file (wrapper
+  module) without loading whole files, and searching again for each new name finds the remaining
+  callers.
+lab:
+  form: guess_and_run
+  goal: "Find all four pages that send a receipt and read fewer than 200 lines."
+  controls:
+    - type: options
+      id: first_call
+      label: "First call"
+      start: read_all
+      options:
+        - id: read_all
+          label: "`Read` every file"
+        - id: glob_receipt
+          label: '`Glob` for file names with "receipt"'
+        - id: grep_send
+          label: "`Grep` for `sendReceipt`"
+    - type: options
+      id: read_amount
+      label: "How much of each found file to read"
+      start: all
+      options:
+        - id: all
+          label: "All of it"
+        - id: around_20
+          label: "20 lines around the match"
+        - id: nothing
+          label: "Nothing"
+    - type: options
+      id: next_step
+      label: "Then"
+      start: start_change
+      options:
+        - id: start_change
+          label: "Start the change"
+        - id: grep_again
+          label: "`Grep` for each new name Claude has read"
+  guess:
+    label: "How many pages will Claude find?"
+    options:
+      - id: guess_none
+        label: "No page"
+      - id: guess_two
+        label: "2 pages"
+      - id: guess_all
+        label: "All 4 pages"
+  rows:
+    - id: names_known
+      title: "Names known"
+      outcomes:
+        - when: { first_call: read_all }
+          right: true
+          text: "Both names: `sendReceipt` (in the 1,800-line mail file) and `mailReceipt` (in the 12-line helper file that wraps it on another line)."
+        - when: { first_call: glob_receipt, read_amount: nothing }
+          right: false
+          text: "Only `sendReceipt`. The only file name with \"receipt\" is an 80-line email template, and Claude read none of it."
+        - when: { first_call: glob_receipt, read_amount: [all, around_20] }
+          right: false
+          text: "Only `sendReceipt`. The only file name with \"receipt\" is an 80-line email template, and it names no function."
+        - when: { first_call: grep_send, read_amount: nothing }
+          right: false
+          text: "Only `sendReceipt`. `Grep` matched the 12-line helper file, where `mailReceipt` sits on another line, but Claude never opened it."
+        - when: { first_call: grep_send, read_amount: [all, around_20] }
+          right: true
+          text: "Both names: `sendReceipt` (1,800-line mail file) and `mailReceipt` (12-line helper file wrapping it on another line)."
+    - id: pages_found
+      title: "Pages found"
+      outcomes:
+        - when: { first_call: read_all }
+          right: true
+          text: "4 of 4 (two 600-line pages use `sendReceipt` and two 600-line pages use `mailReceipt`)."
+        - when: { first_call: glob_receipt }
+          right: false
+          text: "0 of 4. None of the four 600-line receipt pages has \"receipt\" in its file name."
+        - when: { first_call: grep_send, read_amount: nothing }
+          right: false
+          text: "2 of 4: the two 600-line pages calling `sendReceipt`. The two calling `mailReceipt` stay hidden."
+        - when: { first_call: grep_send, read_amount: [all, around_20], next_step: start_change }
+          right: false
+          text: "2 of 4: the two 600-line pages calling `sendReceipt`. Claude didn't search for `mailReceipt`, so two pages are missed."
+        - when: { first_call: grep_send, read_amount: [all, around_20], next_step: grep_again }
+          right: true
+          text: "4 of 4: two 600-line pages from `sendReceipt`, plus two 600-line pages from searching `mailReceipt`."
+    - id: lines_read
+      title: "Lines read"
+      outcomes:
+        - when: { first_call: read_all }
+          right: false
+          text: "90,000 lines (every file in the booking site)."
+        - when: { first_call: glob_receipt, read_amount: all }
+          right: true
+          text: "80 lines (all of the 80-line email template)."
+        - when: { first_call: glob_receipt, read_amount: around_20 }
+          right: true
+          text: "20 lines (`Glob` shows no match, so \"20 lines\" are the first 20 of the 80-line email template)."
+        - when: { first_call: glob_receipt, read_amount: nothing }
+          right: true
+          text: "0 lines (the email template was not opened)."
+        - when: { first_call: grep_send, read_amount: nothing }
+          right: true
+          text: "0 lines (none of the matched files was opened)."
+        - when: { first_call: grep_send, read_amount: around_20, next_step: start_change }
+          right: true
+          text: "72 lines (20 in the mail file, all 12 of the helper file, and 20 in each of two pages)."
+        - when: { first_call: grep_send, read_amount: all, next_step: start_change }
+          right: false
+          text: "3,012 lines (1,800 mail + 12 helper + 600 + 600 for the two matched pages)."
+        - when: { first_call: grep_send, read_amount: all, next_step: grep_again }
+          right: false
+          text: "4,212 lines (1,800 mail + 12 helper + 600 × 4 pages)."
+        - when: { first_call: grep_send, read_amount: around_20, next_step: grep_again }
+          right: true
+          text: "112 lines (20 in the mail file, all 12 of the helper file, and 20 in each of the four pages)."
+  results:
+    - when: { first_call: read_all }
+      line: "It found 4 of 4 pages."
+      why: "Reading every file already loads all 90,000 lines, so the other two controls change nothing—and working memory is flooded."
+    - when: { first_call: glob_receipt, read_amount: all }
+      line: "It found 0 of 4 pages."
+      why: "`Glob` checks file names, not code, so it found only the 80-line email template—which names no function—and missed all four pages."
+    - when: { first_call: glob_receipt, read_amount: around_20 }
+      line: "It found 0 of 4 pages."
+      why: "`Glob` checks file names and shows no match, so \"20 lines\" are the first 20 of the email template—still no function name and no pages."
+    - when: { first_call: glob_receipt, read_amount: nothing }
+      line: "It found 0 of 4 pages."
+      why: "`Glob` found only the email template (not a receipt page) and Claude read nothing, so it found no pages and no new name."
+    - when: { first_call: grep_send, read_amount: nothing }
+      line: "It found 2 of 4 pages."
+      why: "Because Claude read nothing, it never saw the second name (`mailReceipt`) in the 12-line helper file, so it had no new name to search for and missed two pages."
+    - when: { first_call: grep_send, read_amount: around_20, next_step: start_change }
+      line: "It found 2 of 4 pages."
+      why: "Claude read 72 lines and saw the second name (`mailReceipt`) in the helper file, but didn't search for it before starting the change."
+    - when: { first_call: grep_send, read_amount: all, next_step: start_change }
+      line: "It found 2 of 4 pages."
+      why: "Claude saw the second name (`mailReceipt`) in the helper file, but didn't search for it—and reading matched files whole cost 3,012 lines."
+    - when: { first_call: grep_send, read_amount: all, next_step: grep_again }
+      line: "It found 4 of 4 pages."
+      why: "Claude followed `mailReceipt` to all four pages, but reading every matched file whole took 4,212 lines instead of fewer than 200."
+    - when: { first_call: grep_send, read_amount: around_20, next_step: grep_again }
+      line: "It found 4 of 4 pages."
+      why: "Start with `Grep`, read around the match, note every new name, search again."

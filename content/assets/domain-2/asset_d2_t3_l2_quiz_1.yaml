@@ -38,7 +38,7 @@ server_only:
     opt_v69xs3gc: "MCP allows Tools that take no input. This one works, but Claude sees the page only after it decides to call the Tool."
     opt_jhr75wxh: "Resources are application-driven. The app can send `resources/read` when the chat opens and add the page to the context. A Tool is model-controlled, so nothing happens until Claude calls it."
     opt_p9drk3t7: "A Tool result can carry plain text, so the format isn't the problem. What matters is who decides when the page is loaded."
-    opt_gtn3hj3b: "A server only answers requests. The app has to read the Resource and decide how to give it to Claude."
+    opt_gtn3hj3b: "A server can send notifications (for example when a Resource changes), but it can't put a Resource into a chat. The app has to read the Resource and decide how to give it to Claude."
   explanation_summary: >
     Offer fixed, read-only content as a Resource when the app or a person should decide when it is
     loaded. Offer a Tool when Claude should decide, or when a call takes inputs, calculates, or
