@@ -250,7 +250,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 93 canonical screenshots and runtime design geometry', async ({
+  test('captures all 98 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -600,17 +600,17 @@ test.describe('Look-lock visual capture suite', () => {
       await guestContext.close();
     }
 
-    // 4b. Signed-in limits: a learner per state, so that no count leaks into another picture
-    const openWithUsage = async (
-      state: string,
-      used: { count: number; at: string; tokens?: number }
-    ) => {
-      const { learnerId } = await signInVisualLearner(page, {
-        workosUserId: `visual_${state}_${viewportId}`,
-        email: 'visual-limit@example.com',
-      });
-      const limitPool = new Pool({ connectionString: dbUrl });
-      try {
+    // 4b. Signed-in limits: reuse one Pool and two page loads so no count leaks into another picture
+    const limitPool = new Pool({ connectionString: dbUrl });
+    const limitLearnerIds: string[] = [];
+    try {
+      const seedUsage = async (
+        learnerId: string,
+        prefix: string,
+        used: { count: number; at: string; tokens?: number }
+      ) => {
+        await limitPool.query(`DELETE FROM spend_reservations WHERE learner_id = $1`, [learnerId]);
+        if (used.count <= 0) return;
         await limitPool.query(
           `INSERT INTO spend_reservations (
              id, learner_id, turn_id, logical_turn_id, mode, attempt_number,
@@ -620,44 +620,102 @@ test.describe('Look-lock visual capture suite', () => {
            SELECT 'resv_ll_' || $1 || i, $2, 'turn_ll_' || $1 || i, 'lturn_ll_' || $1 || i, 'lesson', 1,
                   $3, $3, 120, 120, 'settled', FALSE, $4, $4
              FROM generate_series(1, $5::int) AS i`,
-          [`${state}_${viewportId}_`, learnerId, used.tokens ?? 120, used.at, used.count]
+          [`${prefix}_${viewportId}_`, learnerId, used.tokens ?? 120, used.at, used.count]
         );
-      } finally {
-        await limitPool.end();
-      }
+      };
+      const askAndCaptureNotice = async (
+        name: string,
+        expectedTitle: string,
+        expectedText: string,
+        beforeCapture?: () => Promise<void>
+      ) => {
+        const box = page.locator('#lesson-tutor-composer');
+        if ((await box.inputValue()) !== 'Can you summarize tool descriptions?') {
+          await box.fill('Can you summarize tool descriptions?');
+        }
+        await page.getByTestId('tutor-send-button').click();
+        await expect(page.getByTestId('degradation-notice-title')).toHaveText(expectedTitle, {
+          timeout: 15_000,
+        });
+        await expect(page.getByTestId('degradation-notice-body')).toContainText(expectedText, {
+          timeout: 15_000,
+        });
+        if (beforeCapture) await beforeCapture();
+        await captureViewportPage(page, captureDir, viewportId, name);
+      };
+
+      const { learnerId: limitLearnerId } = await signInVisualLearner(page, {
+        workosUserId: `visual_limit_${viewportId}`,
+        email: 'visual-limit@example.com',
+      });
+      limitLearnerIds.push(limitLearnerId);
+      await seedUsage(limitLearnerId, 'few_left', { count: 90, at: '2026-06-14T21:40:00.000Z' });
       await page.goto('/lessons/topic-2-1-lesson-1');
       await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
-    };
-    const askAndCaptureNotice = async (name: string) => {
-      await page.locator('#lesson-tutor-composer').fill('Can you summarize tool descriptions?');
-      await page.getByTestId('tutor-send-button').click();
-      await expect(page.getByTestId('degradation-notice')).toBeVisible({ timeout: 15_000 });
-      await captureViewportPage(page, captureDir, viewportId, name);
-    };
+      await expect(page.getByTestId('tutor-messages-left')).toHaveText('10 of 100 left');
+      await captureElement(
+        page,
+        page.getByTestId('workspace-tutor-pane'),
+        captureDir,
+        viewportId,
+        'tutor-few-left'
+      );
 
-    await openWithUsage('few_left', { count: 90, at: '2026-06-14T21:40:00.000Z' });
-    await expect(page.getByTestId('tutor-messages-left')).toHaveText('10 of 100 left');
-    await captureElement(
-      page,
-      page.getByTestId('workspace-tutor-pane'),
-      captureDir,
-      viewportId,
-      'tutor-few-left'
-    );
+      await seedUsage(limitLearnerId, 'limit', { count: 100, at: '2026-06-14T21:40:00.000Z' });
+      await askAndCaptureNotice(
+        'tutor-limit',
+        'Tutor usage limit reached',
+        "You've used today's 100 Tutor messages.",
+        async () => {
+          await expect(page.getByTestId('tutor-messages-left')).toHaveText('0 of 100 left');
+        }
+      );
 
-    await openWithUsage('limit', { count: 100, at: '2026-06-14T21:40:00.000Z' });
-    await askAndCaptureNotice('tutor-limit');
+      const { learnerId: noticeLearnerId } = await signInVisualLearner(page, {
+        workosUserId: `visual_notices_${viewportId}`,
+        email: 'visual-limit@example.com',
+      });
+      limitLearnerIds.push(noticeLearnerId);
+      await seedUsage(noticeLearnerId, 'wait', { count: 5, at: '2026-06-15T13:59:24.000Z' });
+      await page.goto('/lessons/topic-2-1-lesson-1');
+      await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId('tutor-messages-left')).toHaveCount(0);
+      await askAndCaptureNotice(
+        'tutor-wait-a-minute',
+        'Short wait',
+        "You've asked 5 times in one minute."
+      );
 
-    await openWithUsage('wait', { count: 5, at: '2026-06-15T13:59:24.000Z' });
-    await askAndCaptureNotice('tutor-wait-a-minute');
+      await seedUsage(noticeLearnerId, 'long_replies', {
+        count: 5,
+        at: '2026-06-15T09:40:00.000Z',
+        tokens: 50_000,
+      });
+      await askAndCaptureNotice(
+        'tutor-long-replies',
+        'Tutor usage limit reached',
+        "You've had many long Tutor replies today."
+      );
 
-    await openWithUsage('long_replies', { count: 5, at: '2026-06-15T09:40:00.000Z', tokens: 50_000 });
-    await askAndCaptureNotice('tutor-long-replies');
-
-    await openWithUsage('shared_limit', { count: 0, at: LOOK_LOCK_FIXED_NOW_ISO });
-    await configureVisualAdapters(page, { quotaOverride: { aggregateDailyCapMicrousd: 0 } });
-    await askAndCaptureNotice('tutor-shared-limit');
-    await configureVisualAdapters(page, { quotaOverride: null });
+      await seedUsage(noticeLearnerId, 'shared_limit', { count: 0, at: LOOK_LOCK_FIXED_NOW_ISO });
+      await configureVisualAdapters(page, { quotaOverride: { aggregateDailyCapMicrousd: 0 } });
+      try {
+        await askAndCaptureNotice(
+          'tutor-shared-limit',
+          'Live Tutor temporarily paused',
+          "The Tutor has reached today's limit for everyone."
+        );
+      } finally {
+        await configureVisualAdapters(page, { quotaOverride: null });
+      }
+    } finally {
+      if (limitLearnerIds.length > 0) {
+        await limitPool.query(`DELETE FROM spend_reservations WHERE learner_id = ANY($1::text[])`, [
+          limitLearnerIds,
+        ]);
+      }
+      await limitPool.end();
+    }
 
     // =========================================================================
     // 5. Widget states: Walkthrough (6), Simulator (4), Config (6), Diagram (2)
@@ -2099,7 +2157,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 93 canonical screenshots exist for this viewport
+    // Verify all 98 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

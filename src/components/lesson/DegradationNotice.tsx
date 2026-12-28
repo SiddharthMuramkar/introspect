@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
 import {
   isShortWait,
@@ -150,6 +150,8 @@ export function DegradationNotice({
 }: DegradationNoticeProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const waitEndsAtMs = limit && isShortWait(limit) ? limit.endsAtMs : null;
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
 
   // A short wait counts down each second and then closes. Other limits are looked at once a minute,
   // so that "tomorrow" is still right after midnight.
@@ -159,7 +161,7 @@ export function DegradationNotice({
     const update = () => {
       const now = Date.now();
       if (waitEndsAtMs !== null && now >= waitEndsAtMs) {
-        onDismiss?.();
+        onDismissRef.current?.();
         return;
       }
       setNowMs(now);
@@ -170,7 +172,12 @@ export function DegradationNotice({
     };
     update();
     return () => clearTimeout(timer);
-  }, [limit, waitEndsAtMs, onDismiss]);
+  }, [limit, waitEndsAtMs]);
+
+  const displayNowMs =
+    limit && retryAfterSeconds && retryAfterSeconds > 0
+      ? Math.max(nowMs, limit.endsAtMs - retryAfterSeconds * 1000)
+      : nowMs;
 
   const base = getNoticeCopy(mode, message, retryAfterSeconds);
   const copy =
@@ -178,7 +185,7 @@ export function DegradationNotice({
       ? {
           ...base,
           title: waitEndsAtMs !== null ? 'Short wait' : base.title,
-          body: tutorLimitText(limit, message, nowMs),
+          body: tutorLimitText(limit, message, displayNowMs),
         }
       : base;
   // The seconds on screen change, so screen readers get their own sentence and hear it once

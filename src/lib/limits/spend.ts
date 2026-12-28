@@ -834,9 +834,9 @@ export async function reserveTutorAttemptBudget(
     }
 
     if (blocks.length > 0) {
-      const block =
-        blocks.find((b) => b.reason === 'GUEST_DAILY_SPEND_CAP_REACHED') ??
-        blocks.reduce((longest, b) => (b.allowedAtMs > longest.allowedAtMs ? b : longest));
+      const block = blocks.reduce((longest, b) =>
+        b.allowedAtMs > longest.allowedAtMs ? b : longest
+      );
       txResult = await reject(
         block.reason,
         (block.allowedAtMs - nowMs) / 1000,

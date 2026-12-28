@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { Pool } from 'pg';
-import { seedLookLockCourse, LOOK_LOCK_NAMESPACE } from '../visual/helpers';
+import { seedLookLockCourse, LOOK_LOCK_NAMESPACE, VISUAL_SAMPLE_CHUNKS } from '../visual/helpers';
 
 const TEST_DB_URL =
   process.env.TEST_DATABASE_URL ||
@@ -70,6 +70,7 @@ test.describe.serial('#158: Tutor limits say what is left and when to come back'
     await page.goto('/');
     await configure(page, {
       reset: true,
+      chunks: VISUAL_SAMPLE_CHUNKS,
       fixedNowIso: NOW,
       quotaOverride: override ?? null,
       replies: [{ content: 'Here is the answer.' }],
@@ -131,9 +132,27 @@ test.describe.serial('#158: Tutor limits say what is left and when to come back'
   }
 
   async function askAndGetAnswer(page: Page, text: string): Promise<void> {
-    const before = await page.getByTestId('message-user').count();
+    const usersBefore = await page.getByTestId('message-user').count();
+    const repliesBefore = await page.getByTestId('message-assistant').count();
     await ask(page, text);
-    await expect(page.getByTestId('message-user')).toHaveCount(before + 1);
+    await expect(page.getByTestId('message-user')).toHaveCount(usersBefore + 1);
+    await expect(page.getByTestId('message-assistant')).toHaveCount(repliesBefore + 1, {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0);
+    await expect(composer(page)).toHaveValue('');
+  }
+
+  async function sendExistingAndGetAnswer(page: Page, expectedUserCount?: number): Promise<void> {
+    const repliesBefore = await page.getByTestId('message-assistant').count();
+    await page.getByTestId('tutor-send-button').click();
+    if (expectedUserCount !== undefined) {
+      await expect(page.getByTestId('message-user')).toHaveCount(expectedUserCount);
+    }
+    await expect(page.getByTestId('message-assistant')).toHaveCount(repliesBefore + 1, {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('message-assistant').last()).toContainText('Here is the answer.');
     await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0);
     await expect(composer(page)).toHaveValue('');
   }
@@ -203,9 +222,8 @@ test.describe.serial('#158: Tutor limits say what is left and when to come back'
 
     await learner.moveClocksTo('2026-12-28T16:10:00.000Z');
     await expect(left(page)).toHaveText('1 of 100 left');
-    await page.getByTestId('tutor-send-button').click();
+    await sendExistingAndGetAnswer(page);
     await expect(page.getByTestId('message-user').last()).toContainText('Question 101');
-    await expect(composer(page)).toHaveValue('');
     await expect(left(page)).toHaveText('0 of 100 left');
   });
 
@@ -258,9 +276,7 @@ test.describe.serial('#158: Tutor limits say what is left and when to come back'
 
     await learner.moveClocksTo('2026-12-28T12:31:00.000Z');
     await page.clock.resume();
-    await page.getByTestId('tutor-send-button').click();
-    await expect(page.getByTestId('message-user')).toHaveCount(6);
-    await expect(composer(page)).toHaveValue('');
+    await sendExistingAndGetAnswer(page, 6);
   });
 
   for (const limit of [
@@ -307,9 +323,7 @@ test.describe.serial('#158: Tutor limits say what is left and when to come back'
       await page.reload();
       await openTutor(page, isMobile);
       await expect(composer(page)).toHaveValue('My question');
-      await page.getByTestId('tutor-send-button').click();
-      await expect(page.getByTestId('message-user')).toHaveCount(1);
-      await expect(composer(page)).toHaveValue('');
+      await sendExistingAndGetAnswer(page, 1);
       await expect(notice(page)).toHaveCount(0);
     });
   }
@@ -323,6 +337,7 @@ test.describe.serial('#158: Tutor limits say what is left and when to come back'
       await page.goto('/');
       await configure(page, {
         reset: true,
+        chunks: VISUAL_SAMPLE_CHUNKS,
         fixedNowIso: null,
         quotaOverride: { maxStartsPerMinute: 50 },
         replies: [
@@ -348,6 +363,9 @@ test.describe.serial('#158: Tutor limits say what is left and when to come back'
       await ask(page, 'Guest question 5');
       await composer(page).fill('And who checks the ferry slot?');
       await expect(page.getByTestId('guest-tutor-limit-prompt')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('message-assistant').last()).toContainText(
+        'The last free answer.'
+      );
       await expect(page.getByTestId('guest-tutor-remaining')).toHaveText('0 of 5 free left');
       await expect(left(page)).toHaveCount(0);
 

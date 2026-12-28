@@ -29,6 +29,13 @@ export function nextTutorCount(
   };
 }
 
+/** Returns when `/api/tutor/usage` should next be checked, or `null` when polling is unnecessary. */
+export function nextTutorUsageCheckAtMs(state: TutorCount | null): number | null {
+  if (!state) return null;
+  const left = Math.max(0, state.limit - state.used);
+  return left <= FEW_LEFT && state.used > 0 ? state.changesAtMs : null;
+}
+
 /** The signed-in Learner's Tutor messages, kept right when used messages come back. */
 export function useTutorUsage(): {
   /** "10 of 100 left", or `null` while the Learner has plenty. */
@@ -44,7 +51,7 @@ export function useTutorUsage(): {
 
   const left = state ? Math.max(0, state.limit - state.used) : null;
   const fewLeft = left !== null && left <= FEW_LEFT;
-  const changesAtMs = state && fewLeft ? state.changesAtMs : null;
+  const changesAtMs = nextTutorUsageCheckAtMs(state);
 
   useEffect(() => {
     if (changesAtMs === null) return;

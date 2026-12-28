@@ -4,7 +4,13 @@ import { closeDbPools, dbQuery } from '@/lib/db/pool';
 import { runMigrations } from '@/lib/db/migrate';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
+import {
+  GUEST_SESSION_COOKIE_NAME,
+  createGuestLearnerWithIpLimit,
+  signGuestCookieToken,
+} from '@/lib/auth/guest';
 import { setTutorQuotaConfigOverrideForTests } from '@/lib/limits/quotas';
+import { reserveTutorAttemptBudget } from '@/lib/limits/spend';
 import { readTutorUsageHeaders } from '@/lib/limits/tutor-usage';
 import {
   TEST_SESSION_COOKIE_NAME,
@@ -159,23 +165,37 @@ describe('#158 Tutor limits: 100 messages a day, and a time that works', () => {
   async function seedCall(
     learnerId: string,
     createdAt: string,
-    options: { turn?: string; tokens?: number; costMicrousd?: number; attempt?: number } = {}
+    options: {
+      turn?: string;
+      tokens?: number;
+      costMicrousd?: number;
+      attempt?: number;
+      status?: 'settled' | 'released' | 'ceiling_retained' | 'reserved';
+      isGuest?: boolean;
+    } = {}
   ) {
     seq += 1;
+    const status = options.status ?? 'settled';
+    const isTerminal = status !== 'reserved';
     await dbQuery(
       `INSERT INTO spend_reservations (
          id, learner_id, turn_id, logical_turn_id, mode, attempt_number,
          reserved_completion_tokens, actual_completion_tokens,
-         reserved_cost_microusd, actual_cost_microusd, status, created_at, settled_at
-       ) VALUES ($1, $2, $3, $3, 'lesson', $4, $5, $5, $6, $6, 'settled', $7, $7)`,
+         reserved_cost_microusd, actual_cost_microusd, status, is_guest, created_at, settled_at
+       ) VALUES ($1, $2, $3, $3, 'lesson', $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [
         `sres_t158_${seq}`,
         learnerId,
         options.turn ?? `turn_t158_${seq}`,
         options.attempt ?? 1,
         options.tokens ?? 100,
+        status === 'settled' ? (options.tokens ?? 100) : null,
         options.costMicrousd ?? 500,
+        status === 'settled' ? (options.costMicrousd ?? 500) : null,
+        status,
+        options.isGuest ?? false,
         createdAt,
+        isTerminal ? createdAt : null,
       ]
     );
   }
@@ -329,9 +349,95 @@ describe('#158 Tutor limits: 100 messages a day, and a time that works', () => {
     expect(await loadUsage()).toMatchObject({ used: 99 });
   });
 
-  it('gives the count to nobody who is signed out', async () => {
-    const res = await usageGet(new Request(`${APP_ORIGIN}/api/tutor/usage`));
-    expect(res.status).toBe(401);
+  it('excludes released reservations while counting settled, ceiling_retained, and active reserved turns', async () => {
+    const learner = await openLesson();
+    // Place the released reservation earliest so it would alter both `used` and `nextChangeInSeconds` if counted.
+    await seedCall(learner.learnerId, '2026-12-28T08:00:00.000Z', { status: 'released' });
+    await seedCall(learner.learnerId, '2026-12-28T10:00:00.000Z', { status: 'settled' });
+    await seedCall(learner.learnerId, '2026-12-28T10:05:00.000Z', { status: 'ceiling_retained' });
+    await seedCall(learner.learnerId, '2026-12-28T15:59:30.000Z', { status: 'reserved' });
+
+    const res = await usageGet(
+      new Request(`${APP_ORIGIN}/api/tutor/usage`, { headers: { Cookie: learner.cookie() } })
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ used: 3, limit: 100, nextChangeInSeconds: 18 * 3600 });
+  });
+
+  it('prefers a strictly longer shared monthly cap over the guest daily spend cap', async () => {
+    const guestRes = await createGuestLearnerWithIpLimit({
+      request: new Request(`${APP_ORIGIN}/api/lesson/session`, {
+        headers: { 'x-forwarded-for': '198.51.100.77' },
+      }),
+    });
+    expect(guestRes.ok).toBe(true);
+    if (!guestRes.ok) return;
+
+    const guestId = guestRes.learner.learnerId;
+    await seedCall(guestId, '2026-12-28T12:00:00.000Z', {
+      costMicrousd: 1_000_000,
+      isGuest: true,
+    });
+
+    // When both guest daily cap and aggregate daily cap are hit on the same UTC day, guest daily wins ties.
+    const sameDayBlocked = await reserveTutorAttemptBudget({
+      learnerId: guestId,
+      mode: 'lesson',
+      logicalTurnId: 'lt_guest_same_day_tie',
+      reservedCostMicrousd: 100_000,
+      reservedCompletionTokens: 500,
+      config: {
+        guestAggregateDailyCapMicrousd: 1_000_000,
+        aggregateDailyCapMicrousd: 1_000_000,
+        aggregateMonthlyCapMicrousd: 10_000_000,
+      },
+    });
+    expect(sameDayBlocked.allowed).toBe(false);
+    if (!sameDayBlocked.allowed) {
+      expect(sameDayBlocked.reason).toBe('GUEST_DAILY_SPEND_CAP_REACHED');
+      expect(sameDayBlocked.retryAt).toBe('2026-12-29T00:00:00.000Z');
+    }
+
+    // When the monthly aggregate cap is also hit, it lasts until Jan 1 (strictly longer) and must win.
+    const monthlyBlocked = await reserveTutorAttemptBudget({
+      learnerId: guestId,
+      mode: 'lesson',
+      logicalTurnId: 'lt_guest_monthly_wins',
+      reservedCostMicrousd: 100_000,
+      reservedCompletionTokens: 500,
+      config: {
+        guestAggregateDailyCapMicrousd: 1_000_000,
+        aggregateDailyCapMicrousd: 1_000_000,
+        aggregateMonthlyCapMicrousd: 1_000_000,
+      },
+    });
+    expect(monthlyBlocked.allowed).toBe(false);
+    if (!monthlyBlocked.allowed) {
+      expect(monthlyBlocked.reason).toBe('AGGREGATE_MONTHLY_SPEND_CAP_REACHED');
+      expect(monthlyBlocked.retryAt).toBe('2027-01-01T00:00:00.000Z');
+    }
+  });
+
+  it('gives the count to nobody who is signed out or browsing as a guest', async () => {
+    const anonRes = await usageGet(new Request(`${APP_ORIGIN}/api/tutor/usage`));
+    expect(anonRes.status).toBe(401);
+
+    const guestRes = await createGuestLearnerWithIpLimit({
+      request: new Request(`${APP_ORIGIN}/api/lesson/session`, {
+        headers: { 'x-forwarded-for': '198.51.100.88' },
+      }),
+    });
+    expect(guestRes.ok).toBe(true);
+    if (!guestRes.ok) return;
+
+    const guestCookie = `${GUEST_SESSION_COOKIE_NAME}=${signGuestCookieToken({
+      guestLearnerId: guestRes.learner.learnerId,
+      expMs: clock.nowMs() + 3_600_000,
+    })}`;
+    const guestUsageRes = await usageGet(
+      new Request(`${APP_ORIGIN}/api/tutor/usage`, { headers: { Cookie: guestCookie } })
+    );
+    expect(guestUsageRes.status).toBe(401);
   });
 
   it('never says quota, rolling or tokens', async () => {

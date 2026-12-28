@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextTutorCount } from '@/components/lesson/useTutorUsage';
+import { nextTutorCount, nextTutorUsageCheckAtMs } from '@/components/lesson/useTutorUsage';
 
 const NOW = Date.parse('2026-12-28T12:30:00Z');
 
@@ -23,5 +23,28 @@ describe('#158 when the count of messages left is looked up again', () => {
       NOW + 5_000
     );
     expect(replied.changesAtMs).toBeLessThanOrEqual(NOW + 5_000);
+  });
+
+  it('does not schedule usage polling when nothing has been used yet or plenty remain', () => {
+    const zeroUsedSmallLimit = nextTutorCount(
+      null,
+      { used: 0, limit: 5, nextChangeInSeconds: null },
+      NOW
+    );
+    expect(nextTutorUsageCheckAtMs(zeroUsedSmallLimit)).toBeNull();
+
+    const plentyLeft = nextTutorCount(
+      null,
+      { used: 50, limit: 100, nextChangeInSeconds: 120 },
+      NOW
+    );
+    expect(nextTutorUsageCheckAtMs(plentyLeft)).toBeNull();
+
+    const fewLeft = nextTutorCount(
+      null,
+      { used: 90, limit: 100, nextChangeInSeconds: 120 },
+      NOW
+    );
+    expect(nextTutorUsageCheckAtMs(fewLeft)).toBe(NOW + 120_000);
   });
 });

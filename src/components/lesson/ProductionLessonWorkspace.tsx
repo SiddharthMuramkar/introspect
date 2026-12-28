@@ -1106,6 +1106,7 @@ export function ProductionLessonWorkspace({
     composerInput,
     assessmentLock,
     tutorBusy,
+    guestMode,
     guestTutorLimitReached,
   };
   const stateRef = useRef(latestState);
@@ -1178,12 +1179,13 @@ export function ProductionLessonWorkspace({
     const {
       sessionId: sid,
       learnerId: lid,
+      guestMode: curGuestMode,
       surfaces: curSurfaces,
       dirtyDraftOverlay: curOverlay,
       composerInput: curComposer,
     } = stateRef.current;
     if (lid) {
-      ensureBrowserDraftScopeForLearner(lid);
+      ensureBrowserDraftScopeForLearner(lid, undefined, { isGuest: curGuestMode });
       if (curComposer.length > 0) {
         writeComposerDraft(makeLessonComposerDraftKey(lid, lessonId), curComposer);
       }
@@ -3256,9 +3258,13 @@ export function ProductionLessonWorkspace({
 
   const handleAskTutorAboutElement = useCallback(
     (prompt: string, context: Record<string, unknown>) => {
-      const { tutorBusy: curTutorBusy, sessionId: curSessionId, isDesktop: curIsDesktop } =
-        stateRef.current;
-      if (curTutorBusy || !curSessionId) return;
+      const {
+        tutorBusy: curTutorBusy,
+        sessionId: curSessionId,
+        isDesktop: curIsDesktop,
+        guestTutorLimitReached: curGuestLimit,
+      } = stateRef.current;
+      if (curTutorBusy || !curSessionId || curGuestLimit) return;
       if (!curIsDesktop) {
         openTutorSheet();
       }
@@ -3279,9 +3285,13 @@ export function ProductionLessonWorkspace({
 
   const handleTriggerCheckpoint = useCallback(
     (event: WidgetActionEvent) => {
-      const { tutorBusy: curTutorBusy, sessionId: curSessionId, isDesktop: curIsDesktop } =
-        stateRef.current;
-      if (curTutorBusy || !curSessionId) return;
+      const {
+        tutorBusy: curTutorBusy,
+        sessionId: curSessionId,
+        isDesktop: curIsDesktop,
+        guestTutorLimitReached: curGuestLimit,
+      } = stateRef.current;
+      if (curTutorBusy || !curSessionId || curGuestLimit) return;
       if (!curIsDesktop) {
         openTutorSheet();
       }
@@ -5096,12 +5106,14 @@ export function ProductionLessonWorkspace({
                   <div className="flex flex-wrap items-center gap-3">
                     <Link
                       href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                      onClick={handlePrepareSignIn}
                       className="btn-primary"
                     >
                       Create a free account
                     </Link>
                     <Link
                       href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                      onClick={handlePrepareSignIn}
                       className="btn-quiet"
                     >
                       Sign in
@@ -5139,6 +5151,7 @@ export function ProductionLessonWorkspace({
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                onClick={handlePrepareSignIn}
                 data-testid="guest-tutor-signup-link"
                 className="btn-primary"
               >
@@ -5146,6 +5159,7 @@ export function ProductionLessonWorkspace({
               </Link>
               <Link
                 href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                onClick={handlePrepareSignIn}
                 data-testid="guest-tutor-signin-link"
                 className="btn-quiet"
               >
@@ -5243,12 +5257,15 @@ export function ProductionLessonWorkspace({
                 <div className="ml-auto flex items-center gap-2.5 sm:gap-4">
                   <Link
                     href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                    onClick={handlePrepareSignIn}
+                    data-testid="guest-header-signin-link"
                     className="btn-quiet whitespace-nowrap"
                   >
                     Sign in
                   </Link>
                   <Link
                     href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                    onClick={handlePrepareSignIn}
                     data-testid="guest-header-signup-link"
                     className="btn-secondary !min-h-9 px-3 text-note whitespace-nowrap sm:!min-h-9 sm:px-4 sm:text-ui"
                   >
@@ -5339,12 +5356,14 @@ export function ProductionLessonWorkspace({
                     <>
                       <Link
                         href={`/sign-up?returnTo=${encodeURIComponent(`/lessons/${lessonId}`)}`}
+                        onClick={handlePrepareSignIn}
                         className="btn-primary"
                       >
                         Create a free account
                       </Link>
                       <Link
                         href={`/sign-in?returnTo=${encodeURIComponent(`/lessons/${lessonId}`)}`}
+                        onClick={handlePrepareSignIn}
                         className="btn-quiet"
                       >
                         Sign in
