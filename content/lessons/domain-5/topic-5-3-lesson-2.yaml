@@ -105,9 +105,9 @@ teaching_beats:
     learner:
       title: "When sources carry different dates"
       explain: |
-        Policies and figures expire. Keep publication dates, effective periods, and version notes (**temporal metadata**) on every passage—for example in a structured record or the `context` note of a Claude API document block (a source passed in your request). Without them, old memos pass as current rules.
+        Policies and figures expire. Keep dates, effective periods, and version notes (**temporal metadata**) on every passage—in a structured record or the `context` note of a Claude API document block (a source passed in your request). Without them, old memos pass as current rules.
 
-        A newer source replaces, or **supersedes**, an older one if it says so or outranks it—and future rules take effect on their start date. Check whether it replaces the whole rule or part; if partial, keep the rest.
+        A newer source replaces, or **supersedes**, an older one if it says so or outranks it—and a new rule can start later; until then the old one holds. Check whether it replaces the whole rule or part; if partial, keep the rest.
 
         Suppose a 2019 city code allows 60 seats, and a 2023 state code outranks it at 45. Report 45, then the 60 it replaced, with both dates and why the state code wins.
       try_it: "Work through Decision 2 below to decide how a safety brief should handle two dated advisories."

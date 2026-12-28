@@ -68,7 +68,7 @@ teaching_beats:
     learner:
       title: "Audit a broken shipping schema"
       explain: |
-        In this lab, Helios Freight Logistics pulls billing data from parsed shipping manifests. Its starter tool file `extract_shipment_manifest.schema.json` is valid JSON, which only proves the brackets and commas are right.
+        In this lab, Helios Freight Logistics pulls billing data from parsed shipping manifests. Its starter tool file `extract_shipment_manifest.schema.json` (using `incoterm` shipping codes like FOB, CIF, DDP) is valid JSON, which only proves the brackets and commas are right.
 
         Audit it in two passes. First, **structure**: will Anthropic's API accept these keys, and does every name in `required` exist in `properties`?
 
@@ -77,7 +77,7 @@ teaching_beats:
         - Could a manifest leave Claude with no honest value?
         - Can code use each value without splitting text?
         - Can code verify totals against the page and spot disagreements via `calculated_total_usd` and `conflict_detected`?
-      try_it: "Read extract_shipment_manifest.schema.json below, list every fault, then click Check my work to compare. The check skips unusual `incoterm` shipping codes (like FOB, CIF, DDP); keep those notes for Step 2."
+      try_it: "Read extract_shipment_manifest.schema.json below and write down every fault you can find before clicking Check my work. Then compare your list with what it reports. The check doesn't cover unusual shipping terms, so if you noted them, keep them for the next step."
       opener: "Welcome to the Helios Freight lab! Before clicking Check my work, tell me two things: what would stop the API right away, and which field worries you most when a manifest is messy?"
       starters:
         - "Why does valid JSON still fail API checks?"

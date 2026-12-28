@@ -204,7 +204,7 @@ validation_rules:
     one_of:
       - number
       - integer
-    message: "Add calculated_total_usd as a number, not text."
+    message: "Add a numeric calculated total field (a number, not text)."
   - id: manifest_conflict_detected_boolean
     type: value_present
     file_id: shipment_manifest_schema
@@ -227,7 +227,7 @@ validation_rules:
       - calculated_total_usd
       - conflict_detected
       - line_items
-    message: "List every manifest field in required (including calculated_total_usd, conflict_detected, and nullable customs_broker_id)."
+    message: "Every required manifest field must be listed in required (including fields that may be empty)."
   - id: manifest_line_items_object
     type: value_present
     file_id: shipment_manifest_schema

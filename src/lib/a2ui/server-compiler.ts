@@ -1836,7 +1836,12 @@ export function applyRpcResultToSurface(
             r.activeFileId !== FINISHED_EXAMPLE_TAB_ID
           ? r.activeFileId
           : null;
-    if (resolvedActiveFileId) {
+    if (
+      resolvedActiveFileId &&
+      (stateObj.activeTab === FINISHED_EXAMPLE_TAB_ID ||
+        typeof stateObj.activeTab !== 'string' ||
+        !stateObj.activeTab)
+    ) {
       stateObj.activeTab = resolvedActiveFileId;
       stateObj.activeFile = resolvedActiveFileId;
       stateObj.activeFileId = resolvedActiveFileId;
