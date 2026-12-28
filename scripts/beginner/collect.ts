@@ -140,6 +140,10 @@ export async function collect(options: CollectOptions, index: PineconeTestAdapte
     console.error(`Sources: a right passage is loaded for ${sources.hits} of ${sources.of} questions.`);
     if (options.sourcesOnly) return { out, run, sources };
 
+    // Loading code and opening connections would slow the first replies, so one unsaved round goes first.
+    await inParallel(visits.slice(0, learnersAtOnce), learnersAtOnce, async visit => {
+      await askTutor(await openVisit(visit), visit.items[0], passageText);
+    });
     await inParallel(opened, learnersAtOnce, async visit => {
       for (const item of visit.items) {
         const saved = await askTutor(visit, item, passageText);
