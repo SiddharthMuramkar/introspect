@@ -926,6 +926,139 @@ describe('cleanOrderDraft edge cases (#170)', () => {
     expect(surface.state.completed).toBe(false);
   });
 
+  it('falls back to screen.sentOrder after Send 1 and Send 2 on a non-opening order and preserves reply, cache tags, and secondCodes', () => {
+    const nonOpeningOrder = ['rules', 'care', 'stock'];
+    const player = createOrderPlayer();
+    const s0 = player.screen;
+
+    player.act({ type: 'send' }, { order: [...nonOpeningOrder], moved: false });
+    const s1 = player.screen;
+    expect(s1.sends).toBe(1);
+    expect(s1.sentOrder).toEqual(nonOpeningOrder);
+
+    player.act({ type: 'send' }, { order: [...nonOpeningOrder], moved: false });
+    const s2 = player.screen;
+    expect(s2.sends).toBe(2);
+    expect(s2.sentOrder).toEqual(nonOpeningOrder);
+
+    // Missing, null, empty, or invalid raw.order falls back to screen.sentOrder with moved: false
+    for (const screen of [s1, s2]) {
+      for (const raw of [
+        {},
+        null,
+        undefined,
+        { order: [] },
+        { order: ['bogus'] },
+        { order: ['tools', 'question', 'bogus'] },
+      ]) {
+        expect(cleanOrderDraft(screen, raw)).toEqual({
+          order: nonOpeningOrder,
+          moved: false,
+        });
+      }
+
+      // Partial raw.order fills missing movable ids in screen.sentOrder order
+      expect(cleanOrderDraft(screen, { order: ['rules'] })).toEqual({
+        order: ['rules', 'care', 'stock'],
+        moved: false,
+      });
+      expect(cleanOrderDraft(screen, { order: ['rules', 'bogus', 'rules'] })).toEqual({
+        order: ['rules', 'care', 'stock'],
+        moved: false,
+      });
+      expect(cleanOrderDraft(screen, { order: ['care'] })).toEqual({
+        order: ['care', 'rules', 'stock'],
+        moved: true,
+      });
+      expect(cleanOrderDraft(screen, { order: ['stock'] })).toEqual({
+        order: ['stock', 'rules', 'care'],
+        moved: true,
+      });
+
+      // Explicit moved: true is still preserved while filling order from sentOrder
+      expect(cleanOrderDraft(screen, { moved: true })).toEqual({
+        order: nonOpeningOrder,
+        moved: true,
+      });
+    }
+
+    // partsOnScreen keeps Send 2 order, cache tags, and secondCodes intact when draft is empty/invalid
+    for (const rawDraft of [{}, null, { order: [] }, { order: ['bogus'] }] as unknown[]) {
+      const parts = partsOnScreen(s2, rawDraft as OrderDraft);
+      expect(parts.map((p) => p.id)).toEqual(['tools', 'rules', 'care', 'stock', 'question']);
+      expect(parts.map((p) => p.tag)).toEqual(['cache', 'cache', 'cache', 'again', 'again']);
+      expect(parts.find((p) => p.id === 'stock')?.code).toBe('Roses: 38');
+      expect(parts.find((p) => p.id === 'question')?.code).toBe('How often do roses need water?');
+    }
+
+    // Tutor summary and learner draft merge keep reply, sentLine, closing, and cache tags intact
+    const summaryAfterEmptyDraft = summarizeOrderForTutor({
+      screen: s2,
+      draft: {} as unknown as OrderDraft,
+      completed: true,
+    });
+    expect(summaryAfterEmptyDraft.sent).toBe(SECOND_SENT_LINE);
+    expect(summaryAfterEmptyDraft.closing).toBe(BEST_CLOSING);
+    expect(JSON.stringify(summaryAfterEmptyDraft)).toContain('Read from cache');
+    expect(JSON.stringify(summaryAfterEmptyDraft)).toContain('Read again');
+
+    let surface = openOrderSurface();
+    surface = runOrderRpc(surface, { type: 'send' }, { order: [...nonOpeningOrder] }, 0);
+    // Empty labDraft on Send 2 RPC preserves sentOrder and completes Send 2 instead of restarting at Send 1
+    surface = runOrderRpc(surface, { type: 'send' }, {}, 1);
+    const screenAfterEmptyRpc = (surface.state.lab as { screen: OrderScreen }).screen;
+    expect(screenAfterEmptyRpc.sends).toBe(2);
+    expect(screenAfterEmptyRpc.sentOrder).toEqual(nonOpeningOrder);
+    expect(surface.state.completed).toBe(true);
+
+    const mergedAfterSend2 = applyLearnerDraftMerge(surface.publicSnapshot, { labDraft: {} });
+    expect(extractSurfaceState(mergedAfterSend2).labDraft).toEqual({
+      order: nonOpeningOrder,
+      moved: false,
+    });
+
+    const recoveredTutorSummary = summarizeLabForTutor('request_lab', {
+      ...surface.state,
+      labDraft: {},
+    });
+    expect(recoveredTutorSummary.sent).toBe(SECOND_SENT_LINE);
+    expect(recoveredTutorSummary.closing).toBe(BEST_CLOSING);
+    expect(JSON.stringify(recoveredTutorSummary)).toContain('Read from cache');
+
+    // Falls back to opening movableIds when sends === 0 (even if sentOrder were present) or when sentOrder is null/undefined
+    const s0WithStaleSentOrder: OrderScreen = { ...s0, sentOrder: [...nonOpeningOrder] };
+    expect(cleanOrderDraft(s0, {})).toEqual({ order: [...INITIAL_ORDER], moved: false });
+    expect(cleanOrderDraft(s0WithStaleSentOrder, {})).toEqual({
+      order: [...INITIAL_ORDER],
+      moved: false,
+    });
+    expect(cleanOrderDraft(s0WithStaleSentOrder, { order: ['care'] })).toEqual({
+      order: ['care', 'stock', 'rules'],
+      moved: false,
+    });
+
+    const nullSentS2: OrderScreen = { ...s2, sentOrder: null };
+    const missingSentS2: OrderScreen = { ...s2 };
+    delete missingSentS2.sentOrder;
+    for (const fallbackScreen of [nullSentS2, missingSentS2]) {
+      expect(cleanOrderDraft(fallbackScreen, {})).toEqual({
+        order: [...INITIAL_ORDER],
+        moved: false,
+      });
+      expect(cleanOrderDraft(fallbackScreen, { order: ['care'] })).toEqual({
+        order: ['care', 'stock', 'rules'],
+        moved: false,
+      });
+    }
+
+    // Partial or malformed screen.sentOrder fills remaining movableIds cleanly in opening order
+    const partialSentS2: OrderScreen = { ...s2, sentOrder: ['tools', 'care', 'bogus', 'care'] };
+    expect(cleanOrderDraft(partialSentS2, {})).toEqual({
+      order: ['care', 'stock', 'rules'],
+      moved: false,
+    });
+  });
+
   it('strips unknown extra keys', () => {
     const { 2: s2 } = screensBySends();
     const cleaned = cleanOrderDraft(s2, {
