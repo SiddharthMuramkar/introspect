@@ -139,7 +139,7 @@ teaching_beats:
 
         In the Claude Agent SDK, pass a `canUseTool` **callback** (a function you write that the SDK calls). When a tool needs approval, `canUseTool` receives its name and inputs, shows them to a person, and returns `allow` (with original or edited inputs) or `deny` (with a reason Claude reads).
 
-        Two settings affect approval prompts: tools in `allowedTools` are approved in advance, and `permissionMode: "bypassPermissions"` turns approval prompts off for the session. Hooks still run first, also for tools in `allowedTools`.
+        Two settings skip approval prompts: `allowedTools` approves most listed tools in advance, and `permissionMode: "bypassPermissions"` turns prompts off for the session. Hooks still run first, also for tools in `allowedTools`.
       try_it: "Read the theater case below, find out why the manager wasn't asked, and click Check answer."
       opener: "In the theater case, looking at seats should run freely and canceling a show should wait for a person. Follow one `mcp__theater__cancel_show` call through the setup. Who or what decides at each point?"
       starters:

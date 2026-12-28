@@ -177,7 +177,7 @@ teaching_beats:
 
         - `disable-model-invocation: true`: only you can start the skill, with `/skill-name`. Use it for side effects, such as deploys.
         - `user-invocable: false`: hides a background guide from `/`, so only Claude loads it.
-        - `context: fork` with `agent: Explore`: blocks file edits while allowing `Bash`.
+        - `context: fork` with `agent: Explore` (built-in read-only search subagent, covered in Topic 3.3): blocks file edits while allowing `Bash`.
 
         The exam guide says `allowed-tools` limits a skill, so expect that answer. Today it only skips the question for the listed tools, and `disallowed-tools` blocks.
       try_it: "Inspect Saltmarsh Kitchen's SKILL.md below, find what let the extra command run, then pick the fix and click Check answer."

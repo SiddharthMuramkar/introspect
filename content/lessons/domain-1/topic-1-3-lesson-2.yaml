@@ -108,7 +108,7 @@ teaching_beats:
     learner:
       title: "Block a call, or change it"
       explain: |
-        A command hook reads the call as JSON and answers with an *exit code*, `stdout` (normal) or `stderr` (error). On `Bash`, block via exit 2 with a reason on `stderr`, or exit 0 with JSON `deny` on `stdout` (plain text with exit 0 blocks nothing):
+        A command hook reads the call as JSON and answers with an *exit code*, `stdout` (normal) or `stderr` (error). On `Bash` (Claude Code's shell tool), block via exit 2 with a reason on `stderr`, or exit 0 with JSON `deny` on `stdout` (plain text with exit 0 blocks nothing):
 
         ```sh
         call=$(cat)
@@ -205,7 +205,7 @@ teaching_beats:
     learner:
       title: "Finish the file and check it over"
       explain: |
-        Hook files: `.claude/settings.json` (this project), `~/.claude/settings.json` (your projects), and `hooks/hooks.json` (a plugin).
+        Hook files: `.claude/settings.json` (this project), `~/.claude/settings.json` (your projects), and `hooks/hooks.json` (an installable Claude Code plugin).
 
         The **handler** does the work. `"type": "command"` needs a `command`; prefix project scripts with `${CLAUDE_PROJECT_DIR}/` (the project's folder). Without `"onFailure": "block"`, a failing script lets the call through. Other types are `http` (web address), `mcp_tool` (tool call), and `prompt` or `agent` (model check). You can also set a `timeout` in seconds.
 

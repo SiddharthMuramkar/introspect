@@ -42,7 +42,7 @@ stages:
           `packages/box-office/src/holdSeat.ts:31` (`Grep` gives line numbers only in `content`
           mode; the default `files_with_matches` mode returns only file paths). The code there puts
           the message together from fixed words and two values that change with each customer.
-        tradeoff_note: "Best choice: search for the words that never change, and use `content` mode when you need line numbers (`Grep` gives line numbers only in `content` mode). On macOS, Linux, and WSL, you get `Glob` and `Grep` when you name them in `--tools`, `--allowedTools`, or a subagent tool list without `Bash`, in Code Mode, or when `Bash` is disabled."
+        tradeoff_note: "Best choice: search for the words that never change, and use `content` mode when you need line numbers (`Grep` gives line numbers only in `content` mode). On macOS, Linux, and WSL, you get `Glob` and `Grep` when you list them explicitly (such as in CLI tool flags, covered in Domain 3, or a subagent tool list without `Bash`), or when `Bash` is disabled."
         risk_level: low
         next_stage_id: stage_3_apply_and_verify
       - choice_id: ch_s1_read_all_files

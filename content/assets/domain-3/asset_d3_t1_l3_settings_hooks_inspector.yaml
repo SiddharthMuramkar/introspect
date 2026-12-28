@@ -23,7 +23,7 @@ tabs:
     file_kind: settings_json
     path: ".claude/settings.json"
     language: json
-    summary: "Shared team permission boundaries for QuarryDB"
+    summary: "Shared team permission boundaries for QuarryDB (project reads need no prompt by default)."
     content: |
       {
         "permissions": {

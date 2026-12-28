@@ -32,7 +32,7 @@ tabs:
     file_kind: settings_json
     path: "agents/filing-extractor.json"
     language: json
-    summary: "What the worker is for, and the tools it can use. In a name like mcp__reports__publish_brief, reports is the server and publish_brief is the tool."
+    summary: "What the worker is for, and the tools it can use. \"model\": \"inherit\" reuses the coordinator's model; in mcp__reports__publish_brief, mcp__ marks an outside tool server, reports is the server, and publish_brief is the tool."
     content: |
       {
         "description": "Reads official filings for one US grid region and returns sourced findings.",

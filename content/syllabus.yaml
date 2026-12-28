@@ -677,8 +677,10 @@ out_of_scope_rules:
     title: "Prompt Caching Implementation & Tokenization Specifics"
     section_ref: "CCAR-F v1.2 §17"
     description: >
-      Prompt caching implementation details (beyond knowing it exists) and token
-      counting algorithms or tokenization specifics are out of scope.
+      Low-level prompt caching API syntax (cache_control / ephemeral TTL parameters) and
+      token counting algorithms or tokenization specifics (count_tokens, tiktoken, BPE)
+      are out of scope (conceptual prefix stability and cache-reuse order are covered in
+      Lesson 5.1.1).
     redirect_concept: "Conversation context management, tool-output trimming, and sliding windows (Task Statement 5.1)"
     keywords:
       - cache_control

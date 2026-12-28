@@ -118,7 +118,7 @@ teaching_beats:
 
         Here, it started one worker per region plus `benchmark_analyst` in one turn, since none needs another's result.
 
-        When a docket call times out, the worker gets a `tool_result` with `is_error: true`. The coordinator only sees the worker's report, so include a *structured error*: which call failed, why, and whether retrying might help. Then the coordinator decides what to do next.
+        When a docket call times out, the worker gets a `tool_result` with `is_error: true`. The coordinator only sees the worker's report, so include a *structured error*: which call failed, why, and whether retrying might help (such as `isRetryable: true` or `false`). Then the coordinator decides what to do next.
       try_it: "Make Decision 1 below, then stop (Decisions 2 and 3 belong to step 4). Tell the Tutor which workers a question on storage prices alone needs."
       opener: "In Decision 1, read the worker's error one field at a time. What does each field tell the coordinator, and what does it leave open?"
       starters:

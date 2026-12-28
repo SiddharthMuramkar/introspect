@@ -174,7 +174,7 @@ teaching_beats:
       explain: |
         When a person must step in, the handoff should let them decide in seconds without repeating lookups. Send it to whoever has authority to decide, even if another team runs the software involved.
 
-        Build a short **handoff packet** listing the customer ID, the root cause (what went wrong and the rule that stopped the agent), the amount, what is already done, a recommended action, and clear options.
+        Build a short **handoff packet** extending Domain 1's four core fields: customer ID, root cause (what went wrong and the rule that stopped the agent), amount, what is already done, a recommended action, and clear options.
 
         For a $900 freight-damage claim, include customer ID `CUST-418`, shipment `SHP-902`, root cause (crushed pallet; $900 exceeds the $300 agent cap), amount `$900`, carrier photos already verified, recommended action (approve partial $300 credit), and approve, partial-credit, or deny choices.
       try_it: "Continue to Decision 3 in the walkthrough below, choose what the assistant should send to the surgeon, and click Choose."

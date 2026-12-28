@@ -414,7 +414,7 @@ reference_solution:
       }
     }
 finished_example:
-  company_line: "Finished example for Harbor View Hotel. A real description is longer, as in Step 1."
+  company_line: "Finished example for Harbor View Hotel (includes Step 3's pattern, enum, and strict: true). A real description is longer, as in Step 1."
   path: "tools/book_room.schema.json"
   file_kind: tool_schema_json
   language: json

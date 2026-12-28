@@ -126,6 +126,8 @@ validation_rules:
     event: PreToolUse
     fallback_events:
       - BeforeToolCall
+    matcher_must_match:
+      - mcp__billing__issue_account_credit
     require_command: true
     disallow_echo_only: true
     message: "Nothing stops a credit over the limit before it goes out. A check that only writes a message doesn't count."
@@ -188,8 +190,7 @@ finished_example:
             "hooks": [
               {
                 "type": "command",
-                "command": "node",
-                "args": ["${CLAUDE_PROJECT_DIR}/scripts/check-discount.mjs"],
+                "command": "node \"${CLAUDE_PROJECT_DIR}/hooks/discount.mjs\"",
                 "onFailure": "block",
                 "timeout": 5
               }
@@ -205,9 +206,9 @@ finished_example:
       note: "Without `matcher`, this hook runs on every tool call instead of only `mcp__shop__apply_discount`."
     - line: 8
       note: "Without `\"type\": \"command\"`, Claude Code rejects the handler because it does not know how to run it."
+    - line: 9
+      note: "Without `${CLAUDE_PROJECT_DIR}/`, a relative script path breaks when Claude Code runs from a subfolder."
     - line: 10
-      note: "Without `args` and `${CLAUDE_PROJECT_DIR}`, `node` runs with no script path anchored to the project folder."
-    - line: 11
       note: "Without `\"onFailure\": \"block\"`, a missing or crashing script lets the discount tool run anyway."
-    - line: 12
+    - line: 11
       note: "Without `timeout`, a hung command hook can wait up to the 600-second default before failing."

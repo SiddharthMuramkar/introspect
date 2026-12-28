@@ -334,10 +334,10 @@
     "lessonId": "topic-1-4-lesson-2",
     "step": 3,
     "objective": "1.7",
-    "question": "so i make a new branch of the chat and trainee can edit files there, my files stay safe. like git right",
+    "question": "so i make a new branch of the chat for tuesday and claude can edit files there, my files stay safe. like git right",
     "means": "They mix up a session fork with a git branch and thinks that the files are separated too.",
     "facts": [
-      "A fork copies only the conversation history, not the files on disk",
+      "A forked session copies only the conversation history, not the files on disk",
       "If the forked session edits a file, that change is real and every session in the same folder sees it",
       "What stays safe is the original conversation: the fork gets its own session ID and the original history does not change"
     ],
@@ -351,11 +351,11 @@
     "lessonId": "topic-2-1-lesson-1",
     "step": 1,
     "objective": "2.1",
-    "question": "if in system prompt i write \"always check the order first\" claude will call get_order_status every time? even when the description say dont use it for that",
+    "question": "if in system prompt i write \"always check the pickup first\" claude will call get_pickup_status every time? even when the description say dont use it for that",
     "means": "They think of the description as the one rule that decides. They do not see why a normal sentence in the system prompt can also push Claude to a tool.",
     "facts": [
       "Yes, it can happen: broad or keyword-like wording in the system prompt can pull Claude to a tool even when the tool description is well written",
-      "The fix is to review the system prompt and reword that line so it agrees with the description, for example by saying when the order check is needed"
+      "The fix is to review the system prompt and reword that line so it agrees with the description, for example by saying when the pickup check is needed"
     ],
     "misconception": "A good description always wins over the system prompt, so making the description longer is enough.",
     "passages": [
@@ -402,12 +402,12 @@
     "lessonId": "topic-2-1-lesson-1",
     "step": 4,
     "objective": "2.1",
-    "question": "why dispatch_hr is bad? in laravel i have one controller with many methods and its fine. and less tools is better no",
+    "question": "why article_task is bad? in laravel i have one controller with many methods and its fine. and less tools is better no",
     "means": "They heard that fewer tools is better, so one tool for everything looks best. They do not see what is lost when all actions share one loose data field.",
     "facts": [
       "A catch-all tool has no fixed fields for each action and mixes safe reads with risky changes, so Claude sends wrong arguments more often",
       "Merge tools that do the same lookup and return the same result; split actions that have different effects or different required fields",
-      "Closely related actions can share one tool when it has an action field and clear typed inputs, so fewer tools is good only while each action stays clear"
+      "Closely related actions can share one tool when it has an action field and clear typed inputs (in the exam, split a broad tool into tools with one job each), so fewer tools is good only while each action stays clear"
     ],
     "misconception": "Fewer tools is always better, so one generic tool with a free data field is the best design.",
     "passages": []
@@ -470,7 +470,7 @@
     "question": "why it give error when deep thinking is on and i force extract_invoice? and adaptive is the same error or not",
     "means": "They call extended thinking 'deep thinking'. They mix up the manual and adaptive kinds and wants to know which one breaks with a forced tool.",
     "facts": [
-      "Manual extended thinking (thinking type enabled) returns an error with tool_choice any or tool; use auto or none with it",
+      "Manual extended thinking (thinking type enabled) is deprecated and refused by Opus and Sonnet models after 4.6; on models that still accept it, it returns an error with tool_choice any or tool and works only with auto or none",
       "Adaptive thinking works with a forced tool on models that support forcing, but Claude skips thinking on that turn",
       "Some newer models reject any and tool whatever the thinking setting is, so there they must use auto (or none)"
     ],
@@ -674,11 +674,11 @@
     "lessonId": "topic-2-4-lesson-1",
     "step": 3,
     "objective": "2.5",
-    "question": "the update tool say text is 2 times in file. why i cant just tell him line 88",
+    "question": "the update tool say text is 2 times in file. why i cant just tell him the line number",
     "means": "They call Edit the 'update tool'. They think it works by line number, like in an editor, but it finds the place by exact text.",
     "facts": [
       "Edit does not take a line number. It replaces an exact piece of text (old_string), and that text must appear only once in the file",
-      "The line number still helps: Claude can Read around line 88 and add nearby lines to old_string until it is unique",
+      "The line number still helps: Claude can Read around that line and add nearby lines to old_string until it is unique (today's docs), while the exam guide's answer when text isn't unique is Read then Write",
       "Use replace_all: true only to change every match. If no unique text exists, Read the full file and then Write it"
     ],
     "misconception": "Send the same Edit again with the line number, or use replace_all just to make the error go away.",
@@ -723,7 +723,7 @@
     "lessonId": "topic-3-1-lesson-3",
     "step": 3,
     "objective": "3.1",
-    "question": "local file is higher than project so my allow for aws s3 ls in settings.local.json win over the deny Bash(aws *) in project. correct?",
+    "question": "local file is higher than project so my allow for git push --force-with-lease in settings.local.json win over the deny Bash(git push --force*) in project. correct?",
     "means": "They apply the file ranking from Step 2 to permission rules. They do not see that allow and deny lists from all files are combined and then checked in a fixed order.",
     "facts": [
       "No, the command is blocked: rules are checked deny first, then ask, then allow, and the first match decides",
@@ -1205,7 +1205,7 @@
     "facts": [
       "Doing the sum in PHP is the right way to find the mismatch, but saving your sum over the printed total hides the reason for it",
       "If Claude misread a number that is printed clearly, send a retry with the document, the failed draft and the exact error",
-      "If the document disagrees with itself, like the waived $500 fee still in the total, set conflict_detected and let a person decide, because a retry cannot settle it"
+      "If the document disagrees with itself, like a waived fee still counted in the total, set conflict_detected and let a person decide, because a retry cannot settle it"
     ],
     "misconception": "The code's own sum is always the true total, so overwrite and move on.",
     "passages": [
@@ -1268,12 +1268,12 @@
     "lessonId": "topic-4-3-lesson-1",
     "step": 4,
     "objective": "4.5",
-    "question": "4 + 24 = 28 i dont get it. where the 4 comes from, batch takes 24 max no?",
-    "means": "They count only the processing time and misses that a document first waits until the next batch is sent.",
+    "question": "why it add waiting hours to 24? batch takes 24 max no?",
+    "means": "They count only the processing time and miss that an item first waits until the next batch is sent.",
     "facts": [
-      "The 4 is waiting time before the batch starts: if you send one every 4 hours, a document that just missed one waits up to 4 hours for the next",
-      "Then that batch can take up to 24 hours, so the worst case is 4 + 24 = 28 hours",
-      "With a 30-hour deadline, that leaves 2 hours to load results or fix failures"
+      "An item that arrives just after a batch leaves waits up to the full interval between batches before the next batch starts",
+      "Then that batch can take up to 24 hours, so the worst case is the waiting interval plus 24 hours",
+      "Against a 30-hour deadline, that worst case also has to leave headroom (such as 2 hours) to load results or handle retries"
     ],
     "misconception": "The worst case is 24 hours, so how often you submit does not matter.",
     "passages": [
@@ -1417,12 +1417,12 @@
     "lessonId": "topic-5-1-lesson-2",
     "step": 1,
     "objective": "5.1",
-    "question": "it say my answer is wrong. but claude already read the 18000 budget in turn 1, how he can forget it. the sliding memory dont keep important things?",
+    "question": "why the plan change the mail settings. claude already read dont touch mail in turn 1, how he can forget it. the sliding memory dont keep important things?",
     "means": "They think Claude keeps what it read earlier somewhere outside the prompt, and that the window keeps important turns. They call the sliding window 'sliding memory'.",
     "facts": [
       "Claude knows only what is in the current request; a turn that is no longer sent is gone, even if Claude read it before",
-      "A sliding window drops the oldest turns by age, not by importance, so with four turns kept only turns 5 to 8 are left on turn 8",
-      "A summary of the older turns (compaction) or a case facts block would have carried the budget forward"
+      "A sliding window drops the oldest turns by age, not by importance, so sending only the latest six messages drops the early turn with the mail rule",
+      "A summary of the older turns (compaction) or a case facts block would have carried the mail rule forward"
     ],
     "misconception": "Wrong belief: Claude has a memory between turns, so important facts said once stay known.",
     "passages": []
@@ -1449,12 +1449,12 @@
     "lessonId": "topic-5-2-lesson-1",
     "step": 1,
     "objective": "5.2",
-    "question": "why carla go to a person, the bot can add the night himself. and ben is the angry one, he should go to human first no?",
+    "question": "why maya go to a person, the bot can restore the backup himself. and if a customer is angry, they should go to human first no?",
     "means": "Two questions at once: why a request the agent can do is handed over, and why anger does not trigger a handover. They have the two rules the wrong way round.",
     "facts": [
       "When a customer clearly asks for a person, hand over right away, even if the agent could finish the task",
       "Anger alone is not a trigger, because sentiment is an unreliable sign of how hard the case is",
-      "For Ben, acknowledge the frustration and offer the fix, then hand over if they still want a person"
+      "For an angry customer who has not asked for a person (when the rules cover the fix), acknowledge the frustration and offer the fix, then hand over if they still want a person"
     ],
     "misconception": "Wrong belief: upset customers need a human, and easy tasks should be finished before any handover.",
     "passages": [
@@ -1486,8 +1486,8 @@
     "means": "They think canUseTool sees every tool call like global middleware. They also call it a hook, so they mix it up with PreToolUse.",
     "facts": [
       "canUseTool is not a hook and do not run for every call: it runs only when a call was not already allowed or denied by an earlier step",
-      "Tools listed in allowedTools and bypassPermissions mode skip it, and dontAsk mode denies the call without asking it",
-      "A limit that must always hold goes in a PreToolUse hook, whose deny works even in bypassPermissions mode"
+      "allowedTools skips it for most tools (not all, such as explicit ask rules), bypassPermissions mode skips it, and dontAsk mode denies the call without asking it",
+      "A limit that must always hold goes in a PreToolUse hook (with onFailure set to \"block\" in the Agent SDK so a crash does not let the call go on), whose deny works even in bypassPermissions mode"
     ],
     "misconception": "Wrong belief: canUseTool is middleware for all tools, so it is a safe place for a hard limit.",
     "passages": [
@@ -1600,10 +1600,10 @@
     "lessonId": "topic-5-3-lesson-1",
     "step": 1,
     "objective": "5.5",
-    "question": "what is a warranty extractor?? some package? lesson start with it like i know",
+    "question": "what is this thing pulling start times from emails and pdfs?? some claude extractor package? lesson start with it like i know",
     "means": "The Lesson assumed they know that Claude is often used to pull fields out of documents. They think the extractor is a product to install.",
     "facts": [
-      "It is not a package; it is an app you build that gives Claude a document and gets back named fields, such as the expiration date",
+      "It is not a package or built-in Claude feature; it is an app you build that gives Claude a document (such as an email, PDF, or poster photo) and gets back named fields, such as the start time or date",
       "In this example the model also gives a confidence score for each field, and that score is what the step is about"
     ],
     "misconception": "Describing it as a Claude feature or a library to install, or explaining calibration again without saying what an extractor is.",

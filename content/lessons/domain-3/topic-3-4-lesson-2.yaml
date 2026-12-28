@@ -77,7 +77,7 @@ teaching_beats:
       explain: |
         **Code Review** is Anthropic's managed GitHub service: it reviews pull requests and posts inline comments plus a check run, reading **`REVIEW.md`** from the default or base branch (never the PR's unmerged edits). Protect your default branch so it honors lowering a finding's severity, excluding paths or issue types, and capping nits.
 
-        `CLAUDE.md` holds everyday project rules; `REVIEW.md` holds review-only rules. The exam guide puts review rules for a CI job in `CLAUDE.md`. Today `claude -p` loads that file, except with `--bare`, and reads `REVIEW.md` only if the prompt names it or runs `/code-review`.
+        `CLAUDE.md` holds everyday project rules; `REVIEW.md` holds review-only rules. The exam guide puts review rules for a CI job in `CLAUDE.md`. Today `claude -p` loads that file, except with `--bare`, and reads `REVIEW.md` only if the prompt names it or runs `/code-review`. (`--bare` skips project files; `/code-review` is Claude Code's built-in review command.)
       try_it: "One line in the starter REVIEW.md below is an everyday project rule that belongs in CLAUDE.md. Delete it, then click Check my work."
       opener: "Read each line of this starter `REVIEW.md` and ask who needs it: someone reviewing a pull request, or anyone working in the repo?"
       starters:

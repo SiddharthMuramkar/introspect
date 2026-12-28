@@ -7,14 +7,14 @@ display_order: 3
 is_lab: true
 learning_goal: >
   Audit and repair a structured extraction tool schema with explicit nullable fields,
-  typed object arrays, and source provenance fields, step through a bounded
-  validation-retry state machine separating schema errors, semantic mismatches, and
-  contradictory sources, and diagnose flawed retry loop code before committing records.
+  typed object arrays, and source provenance fields, classify schema faults, semantic
+  mismatches, and contradictory sources, and build a complete bounded repair request with
+  staging before committing live records.
 summary: >
   Hands-on Exercise 3 A2UI lab for Helios Freight Logistics: repair the broken
-  extract_shipment_manifest schema with a typed line_items
-  object array, and section-and-quote provenance fields; exercise bounded single-retry
-  repair and contradiction handover in SimulationLab; and diagnose a flawed retry handler.
+  extract_shipment_manifest schema with a typed line_items object array and
+  section-and-quote provenance fields; triage freight manifest faults in a What-if lab;
+  and build a complete repair call in a Request lab.
 task_statement_ids:
   - "4.3"
   - "4.4"

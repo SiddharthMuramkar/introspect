@@ -168,7 +168,7 @@ teaching_beats:
       explain: |
         Examples work best for tone, consistent labels, and gray-area judgment, such as whether a damaged parcel needs a manual check. If your written rules never cover a case, decide the rule first.
 
-        They are guidance, not a hard lock. Suppose your app reads Claude's reply as JSON (structured text that programs can parse) and breaks on a missing comma, an extra key, or a wrong field type. Lock Claude's reply with **structured outputs**, or lock a tool's input with `strict: true` (it shapes the tool's input, not the reply).
+        They are guidance, not a hard lock. Suppose your app reads Claude's reply as JSON (structured text programs parse) and breaks on a missing comma, extra key, or wrong type. Lock Claude's reply with **structured outputs** (a JSON Schema on replies, next lesson), or lock a tool's input with `strict: true` (it shapes the tool's input, not the reply).
 
         Neither one enforces text length, and neither can hold a policy rule that must never be bypassed. Check those in your own program code.
       try_it: "Read the bike-shop check below and choose the change that addresses both faults."

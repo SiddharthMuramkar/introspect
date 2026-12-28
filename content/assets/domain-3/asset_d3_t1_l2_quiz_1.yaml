@@ -34,7 +34,7 @@ server_only:
     - opt_v7n2k5r8
   per_option_rationales:
     opt_m4c9t3x6: "The filename is just for people. Claude Code looks at `paths:`, not at the name of the rule file."
-    opt_p6w8b2j4: "Rules aren't slash commands. Nobody has to call them: Claude Code looks in `.claude/rules/` on its own."
+    opt_p6w8b2j4: "Rules aren't manual `/...` commands. Nobody has to call them: Claude Code looks in `.claude/rules/` on its own."
     opt_d2f5h9q7: "`paths` is the only key that Claude Code reads in a rule. It ignores the new line without an error, and the rule still waits for a `.ts` file."
     opt_v7n2k5r8: "A rule with no `paths:` isn't skipped. Claude Code loads it at every startup, alongside `CLAUDE.md`."
   explanation_summary: >

@@ -105,7 +105,7 @@ teaching_beats:
     learner:
       title: "When sources carry different dates"
       explain: |
-        Policies and figures expire. Keep publication dates, effective periods and version notes (**temporal metadata**) attached to every passage, such as in a document's `context` field or structured record. Without them, an old memo can pass for a current rule.
+        Policies and figures expire. Keep publication dates, effective periods and version notes (**temporal metadata**) attached to every passage, such as in a Claude API document block's `context` metadata field or structured record. Without them, an old memo can pass for a current rule.
 
         A newer source replaces, or **supersedes**, an older one if it says so, or holds authority over the same rule — and a new rule can start later; until then the old one holds. Check how much it replaces; otherwise, show both.
 

@@ -137,7 +137,7 @@ teaching_beats:
       explain: |
         Markdown notes in `CLAUDE.md` only guide Claude—they can't stop a destructive shell command or an edit to a locked file. `.claude/settings.json` enforces tool boundaries in code through three permission lists (`allow`, `ask`, and `deny`) and lifecycle hook scripts.
 
-        In Manual mode, Claude Code checks those lists before running a tool, and hook scripts can run before or after a tool call. Small differences in a `Bash(...)` pattern or hook event change which commands run, pause, or get blocked.
+        In Manual mode (the normal setting that asks before risky tools), Claude Code checks those lists before running a tool, and hook scripts run before or after a call. Small differences in a `Bash(...)` pattern or hook event change which commands run, pause, or get blocked.
       try_it: "Test permission lines and hook events for the Laravel app below, pick a guess, and click Run until all five checks match the goal."
       opener: "Run the opening settings once. Which of the five checks went wrong, and which rule or script made each decision?"
       starters:

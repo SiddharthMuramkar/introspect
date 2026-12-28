@@ -39,7 +39,7 @@ server_only:
   explanation_summary: >
     If the header of a rule isn't valid YAML, Claude Code loads the rule as if it had no `paths`:
     in every session. Put quotes around a pattern that starts with `*`, and run `claude --debug`
-    to see parse errors.
+    (verbose startup log) to see parse errors.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/memory"

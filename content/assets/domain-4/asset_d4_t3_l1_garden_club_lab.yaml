@@ -70,13 +70,13 @@ lab:
       why: "Because the form already names the plant and the reply can wait for next month's leaflet, your code looks up the watering row first, attaches it to each prompt, and sends one batch."
     - when: { deadline: other, table: start, plant: start }
       best: two_batches
-      why: "A batch can't pause mid-run for your code's lookup, and the letter doesn't name the plant yet—so Batch 1 names the plant, your code looks up the row matched by `custom_id`, and Batch 2 writes the answer."
+      why: "A batch can't pause mid-run for your code's lookup, and the letter doesn't name the plant yet—so Batch 1 names the plant, your code looks up the row matched by each item's `custom_id` (covered in step 2), and Batch 2 writes the answer."
   rounds:
     - type: switch
       task: Change one fact so that D becomes the best answer.
       target: two_batches
       replies:
-        deadline: "Now the answer goes into next month's leaflet, so a batch fits. Because a batch can't pause for your code's table lookup and the letter only describes the plant, Batch 1 names the plant, your code looks up the row matched by `custom_id`, and Batch 2 writes the answer."
+        deadline: "Now the answer goes into next month's leaflet, so a batch fits. Because a batch can't pause for your code's table lookup and the letter only describes the plant, Batch 1 names the plant, your code looks up the row matched by each item's `custom_id` (covered in step 2), and Batch 2 writes the answer."
         table: "The writer is still waiting on the club's web page, so a batch is still too slow. A stays the best answer."
         plant: "The writer is still waiting on the club's web page, so knowing the plant name changes nothing yet. A stays the best answer."
     - type: switch

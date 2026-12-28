@@ -154,7 +154,8 @@ teaching_beats:
       one session namespace (`mcp__<server>__<tool>`). By default, tool
       search loads only tool names and server instructions at first and fetches full
       definitions when needed. Unused servers still add names to search through, so turn them
-      off. Claude may prefer a built-in tool such as `Grep` over a more capable MCP tool with a
+      off interactively with `/mcp` or declaratively with `disabledMcpjsonServers` in
+      `.claude/settings.json`. Claude may prefer a built-in tool such as `Grep` over a more capable MCP tool with a
       thin description, so describe in detail what the MCP tool can do and what it returns. If
       a third-party tool you do not own has a vague description, wrap it in a
       thin server with clear boundary descriptions or replace it with a better-maintained
@@ -176,11 +177,11 @@ teaching_beats:
     learner:
       title: "Use trusted servers and keep the list lean"
       explain: |
-        Tools from all enabled project and user MCP servers share one list (`mcp__<server>__<tool>`, like `mcp__slack__post_message`). The exam guide says: all servers' tools are discovered on connection and available together. Today full definitions load only when needed, after names and instructions. Unused servers still add names; `/mcp` switches servers off.
+        Tools from enabled project and user MCP servers share one list (`mcp__<server>__<tool>`, like `mcp__slack__post_message`). The exam guide says: all servers' tools are discovered on connection and available together. Today full definitions load only when needed, after names and instructions. Unused servers still add names; `/mcp` switches servers off, or list them in `disabledMcpjsonServers` in `.claude/settings.json`.
 
-        Claude may skip a vague tool for built-in `Grep`. Describe what your tool does that `Grep` can't and what it returns; if you don't own it, **wrap it** (a small server with clear descriptions) or switch.
+        Claude may skip a vague tool for built-in `Grep` (code search). Describe what it does that `Grep` can't and returns; if unowned, **wrap it** (a thin server) or switch.
 
-        Adopt a trusted existing server for standard platforms like Slack. Build a **custom MCP server** for internal rules—for example, offering `get_open_orders` instead of a tool for any query.
+        Use a trusted server for Slack. Build a **custom MCP server** for internal rules—like `get_open_orders` instead of a tool for any query.
       try_it: "Weigh the club's two needs in the quick check below, pick the server plan that fits both, and click Check answer."
       opener: "The running club in the quick check wants Claude to look up race dates but never change an event. What would you want to know about the existing server before you decide to use it or build your own?"
       starters:
