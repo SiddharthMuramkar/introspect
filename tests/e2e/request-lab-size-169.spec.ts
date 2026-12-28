@@ -317,7 +317,7 @@ test.describe('Ticket #169 — Request Lab size form (Lesson 5.1.1 Steps 1–3)'
     await page.waitForTimeout(550);
     await sendBtn.click();
     await expect(replyBox).toBeVisible({ timeout: 10_000 });
-    await expect(replyBox).toContainText("I don't have a check-in tool");
+    await expect(replyBox).toContainText("I don't have a pitch check-in tool");
 
     // Reset restores all 4 ticks, 52,000 tokens, and clears reply
     await widget.getByTestId('lab-reset-button').click();

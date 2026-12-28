@@ -71,12 +71,12 @@ teaching_beats:
     learner:
       title: "Every tool definition uses up working space"
       explain: |
-        Everything Claude reads and writes fills its **context window**, measured in **tokens** (words or word parts). Most Claude models hold 1,000,000 tokens; 200,000 is this campsite's own one-request limit because Claude misses more as the window fills.
+        Everything Claude reads and writes fills its **context window**, measured in **tokens** (words or word parts). Most Claude models hold 1,000,000 tokens; 200,000 is this campsite's one-request limit because Claude misses more as the window fills.
 
-        Your system prompt, files loaded up front, and the whole tool list go with every request before anyone types. Each tool definition (**schema**) explains its job and inputs. Cut long sample responses, not input descriptions: bare names make Claude guess inputs (calls can fail), merging unrelated tools while keeping those samples stays bloated and blurs inputs, and a "skip this" rule removes nothing.
+        Your system prompt, files loaded up front, and your tool list go with every request before anyone types. Each tool definition (**schema**) explains its job and inputs. Cut long sample responses, not input descriptions: bare names make Claude guess inputs (calls can fail). Shortcuts fail: merging unrelated tools while keeping those samples stays bloated and blurs inputs, and a "skip this" rule removes nothing.
 
         **Tool search** keeps large catalogs out of the window until Claude searches tool names, descriptions, and inputs for matching words.
-      try_it: "Send the campsite check-in request as it stands and check both the size bar and Claude's reply. Then try different combinations of tool groups and send again."
+      try_it: "Send the campsite check-in request for pitch (campsite spot) 14 as it stands and check both the size bar and Claude's reply. Then try different combinations of tool groups and send again."
       opener: "Look at the campsite request before you change anything. How much room do the tool definitions take compared to the guest's message, and what happens when you send it?"
       starters:
         - "How do I trim a bulky tool definition safely?"
@@ -105,7 +105,7 @@ teaching_beats:
         Rather than pasting every manual at startup, or moving them into the first user message where they still fill the window on every request, list their names and short summaries in an index worded as people ask. Claude fetches one full guide when needed, keeping exact details complete.
 
         Loading every manual up front slows chats and can mix up procedures, while a one-page overview drops exact details and can be unsafe.
-      try_it: "Send the request as it opens, then try each guide option with both guest questions. Watch the size bar, the parts your program sends, and Claude's reply."
+      try_it: "Send the request as it opens, then try each guide option with both guest questions (hook-up pitches are campsite spots with power). Watch the size bar, the parts your program sends, and Claude's reply."
       opener: "Try both guest questions across the three guide options. Notice how the size bar and Claude's reply change each time—what stays in the request no matter which option you pick?"
       starters:
         - "How do I tell a core rule from a rare guide?"
@@ -163,12 +163,12 @@ teaching_beats:
     learner:
       title: "What lets Claude reuse earlier work"
       explain: |
-        When two requests start with the exact same text (the **prefix**), **prompt caching**, once switched on, reuses reading work—not a finished answer. It saves time, and saved reading work (a **cache entry**) lasts five minutes by default.
+        When two requests start with the exact same text (the **prefix**), **prompt caching**, once switched on, reuses reading work—not a finished answer. It saves time, not context-window space: cached tokens still count. Saved reading work (a **cache entry**) lasts five minutes by default.
 
-        Claude reads tool definitions, system prompt, then messages. Your program marks where reusable parts end, and Claude reuses its work up to the last matching mark. Reuse stops at the first difference (including the same parts in another order, even if no word changed), so everything from there on is read again.
+        Claude reads tool definitions, system prompt, then messages. Your program marks where reusable parts end, and Claude reuses its work up to the last matching mark. Reuse stops at the first difference (even reordered parts with no word changed), so everything from there on is read again.
 
-        A chat growing only at its end still matches: earlier turns can be reused, so restarting loses them without helping reuse. Text repeated in each new message is read again.
-      try_it: "Click Send to Claude twice to answer both campsite guests and see what Claude reads again. Then move the middle parts with Up and Down and try again."
+        A chat growing only at its end still matches: earlier turns can be reused; restarting loses them without helping. Text repeated in each new message is read again.
+      try_it: "Your program sets marks (cache breakpoints) after the first four parts. Click Send to Claude twice to answer both campsite guests and see what Claude reads again. Then move the middle parts with Up and Down and try again."
       opener: "Look at the five parts of the campsite request. Send it twice to answer both guests—after the second reply, which parts were read again, and why?"
       starters:
         - "Why does the time between two requests matter?"

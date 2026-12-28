@@ -56,6 +56,18 @@ describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
       })
     ).toContain('tokens-as-cost');
     expect(
+      checkLearnerStringForBannedTerms({
+        text: 'fetched the gas heater guide (+3,500 tokens)',
+        followedByInterpolation: false,
+      })
+    ).toContain('tokens-as-cost');
+    expect(
+      checkLearnerStringForBannedTerms({
+        text: 'fetched the gas heater guide (about 3,500 tokens)',
+        followedByInterpolation: false,
+      })
+    ).toEqual([]);
+    expect(
       checkLearnerStringForBannedTerms({ text: 'Archetype A1', followedByInterpolation: false })
     ).toContain('archetype');
     expect(
