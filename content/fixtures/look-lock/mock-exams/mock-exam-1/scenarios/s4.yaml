@@ -50,3 +50,6 @@ items:
         - ref_type: doc_slug
           ref_value: claude-code/sub-agents
           scope_constraint: standard
+    teaching_steps:
+      - lesson_id: topic-4-1-lesson-1
+        beat_id: beat_1_review_choices

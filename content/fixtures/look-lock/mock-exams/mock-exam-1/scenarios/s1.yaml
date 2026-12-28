@@ -50,3 +50,6 @@ items:
         - ref_type: doc_slug
           ref_value: agent-sdk/agent-loop
           scope_constraint: standard
+    teaching_steps:
+      - lesson_id: topic-1-1-lesson-1
+        beat_id: beat_1_route_flow

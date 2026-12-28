@@ -1957,6 +1957,149 @@ test.describe('Look-lock visual capture suite', () => {
     }
 
     // =========================================================================
+    // 7d. Ticket #165 new states (5): isolated learners on main sample release
+    // =========================================================================
+    await signInVisualLearner(page, {
+      workosUserId: `visual_165_mock_round_${viewportId}`,
+      email: 'visual-165-mock-round@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/mocks/mock-exam-1');
+    await expect(page.getByTestId('start-mock-button')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('start-mock-button').click();
+    await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
+    const mock165AttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+
+    // Q1 (d1) right; Q2 (d2 18%), Q3 (d3 20%), Q4 (d4 20%) wrong -> greedy order: d3 -> d4 -> d2
+    for (let pos = 0; pos < 4; pos += 1) {
+      if (pos > 0) await page.getByTestId(`nav-item-${pos}`).click();
+      await page.getByTestId(pos === 0 ? 'option-A' : 'option-B').click();
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+    }
+    await page.getByTestId('review-submit-button').click();
+    await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+    await configureVisualAdapters(page, {
+      fixedNowIso: '2026-06-15T14:12:30.000Z',
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, '2026-06-15T14:12:30.000Z');
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page).toHaveURL(new RegExp(`/attempts/${mock165AttemptId}/results$`), {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('mock-results-fix-summary')).toHaveText(
+      'These 3 steps are behind 3 of your 3 mistakes.',
+      { timeout: 15_000 }
+    );
+
+    // 1. mock-results-all-objectives
+    await page.getByTestId('mock-results-toggle-all-objectives').click();
+    await expect(page.getByTestId('mock-results-toggle-all-objectives')).toHaveText(
+      'Hide all objectives'
+    );
+    await expect(page.getByTestId('mock-results-all-objectives-list')).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'mock-results-all-objectives');
+
+    // 2. lesson-next-fix
+    await page.getByTestId('mock-results-fix-round-cta').click();
+    await expect(page).toHaveURL(/\/lessons\/topic-3-1-lesson-1/, { timeout: 20_000 });
+    await expect(page.getByTestId('step-next-fix-button')).toHaveText('Next fix: 2 of 3', {
+      timeout: 20_000,
+    });
+    await expect(page.getByTestId('step-title')).toBeVisible({ timeout: 15_000 });
+    await captureViewportPage(page, captureDir, viewportId, 'lesson-next-fix');
+
+    // 3. course-next-fix
+    await page.getByTestId('step-next-fix-button').click();
+    await expect(page).toHaveURL(/\/lessons\/topic-4-1-lesson-1/, { timeout: 20_000 });
+    await expect(page.getByTestId('step-next-fix-button')).toHaveText('Next fix: 3 of 3', {
+      timeout: 20_000,
+    });
+    await page.goto('/course');
+    await expect(page.getByTestId('course-stop-fix-round')).toHaveText('Stop this round', {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('course-home-primary-action')).toContainText('Fix 2 of 3');
+    await expect(page.getByTestId('course-home-primary-action')).toContainText('Go on');
+    await captureFullPage(page, captureDir, viewportId, 'course-next-fix');
+
+    // 4. mock-results-round-done
+    await page.getByTestId('primary-action-cta').click();
+    await expect(page).toHaveURL(/\/lessons\/topic-4-1-lesson-1/, { timeout: 20_000 });
+    await expect(page.getByTestId('step-next-fix-button')).toHaveText('Next fix: 3 of 3', {
+      timeout: 20_000,
+    });
+    await page.getByTestId('step-next-fix-button').click();
+    await expect(page).toHaveURL(/\/lessons\/topic-2-1-lesson-1/, { timeout: 20_000 });
+    await expect(page.getByTestId('step-next-fix-button')).toHaveText('Back to your results', {
+      timeout: 20_000,
+    });
+    await page.getByTestId('step-next-fix-button').click();
+    await expect(page).toHaveURL(new RegExp(`/attempts/${mock165AttemptId}/results$`), {
+      timeout: 20_000,
+    });
+    await expect(page.getByTestId('mock-results-fix-summary')).toHaveText('3 of 3 steps reviewed', {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('mock-results-fix-round-cta')).toHaveText('Open mock exam 2');
+    await captureFullPage(page, captureDir, viewportId, 'mock-results-round-done');
+
+    // 5. test-results-round-done
+    await signInVisualLearner(page, {
+      workosUserId: `visual_165_test_round_${viewportId}`,
+      email: 'visual-165-test-round@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/topics/topic-1-1/tests/tt-1-1-end');
+    await expect(page.getByTestId('start-assessment-button')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('start-assessment-button').click();
+    await expect(page.getByTestId('topic-test-runner')).toBeVisible({ timeout: 15_000 });
+    const tt165AttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+
+    for (let pos = 0; pos < 5; pos += 1) {
+      if (pos > 0) await page.getByTestId(`nav-item-${pos}`).click();
+      await page.getByTestId(pos < 2 ? 'option-A' : 'option-B').click();
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+    }
+    await configureVisualAdapters(page, {
+      fixedNowIso: '2026-06-15T14:04:15.000Z',
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, '2026-06-15T14:04:15.000Z');
+    await page.getByTestId('review-submit-button').click();
+    await page.waitForTimeout(550);
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page).toHaveURL(new RegExp(`/attempts/${tt165AttemptId}/results$`), {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('results-review-first-step-cta')).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.getByTestId('results-review-first-step-cta').click();
+    await expect(page).toHaveURL(/\/lessons\/topic-1-1-lesson-1/, { timeout: 20_000 });
+    await expect(page.getByTestId('step-next-fix-button')).toHaveText('Back to your results', {
+      timeout: 20_000,
+    });
+    await page.getByTestId('step-next-fix-button').click();
+    await expect(page).toHaveURL(new RegExp(`/attempts/${tt165AttemptId}/results$`), {
+      timeout: 20_000,
+    });
+    await expect(page.getByTestId('attempt-results-view')).toContainText('1 of 1 step reviewed.', {
+      timeout: 15_000,
+    });
+    await captureFullPage(page, captureDir, viewportId, 'test-results-round-done');
+
+    // =========================================================================
     // 8. Frozen widget samples (isolated release, never on Course/Topic!)
     // =========================================================================
     await signInVisualLearner(page, {
@@ -2062,7 +2205,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 93 canonical screenshots exist for this viewport
+    // Verify all 98 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

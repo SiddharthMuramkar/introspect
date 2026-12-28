@@ -27,17 +27,18 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'verify-email',
   'page-not-found',
 
-  // Course (8)
+  // Course (9)
   'course-new',
   'course-part-way',
   'course-test-failed',
+  'course-next-fix',
   'topic',
   'topic-practice',
   'topic-test-failed',
   'about-exam',
   'about-exam-open',
 
-  // Lesson page (9)
+  // Lesson page (10)
   'lesson',
   'lesson-whole',
   'lesson-quiz',
@@ -47,6 +48,7 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'lesson-end-missed',
   'lesson-signed-out',
   'lesson-not-found',
+  'lesson-next-fix',
 
   // Tutor panel (10)
   'tutor-start',
@@ -101,7 +103,7 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   // New view (1)
   'another-way',
 
-  // Topic Test (11)
+  // Topic Test (12)
   'test-start',
   'test-start-practice',
   'test-start-running',
@@ -113,8 +115,9 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'test-results-pass',
   'test-results-practice',
   'test-results-fail',
+  'test-results-round-done',
 
-  // Mock Exam (17)
+  // Mock Exam (19)
   'mocks',
   'mock-start',
   'mock-start-readiness',
@@ -132,6 +135,8 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'mock-submit-no-reply',
   'mock-results',
   'mock-results-blank',
+  'mock-results-all-objectives',
+  'mock-results-round-done',
 
   // Going over mistakes (2)
   'debrief',

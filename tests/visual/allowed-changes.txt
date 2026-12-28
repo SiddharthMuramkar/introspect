@@ -65,3 +65,10 @@ lesson-not-found #151
 config-conflict #151
 simulator-no-answer #151
 quick-check-no-answer #151
+mock-results #165
+mock-results-blank #165
+mock-results-all-objectives #165
+lesson-next-fix #165
+course-next-fix #165
+mock-results-round-done #165
+test-results-round-done #165
