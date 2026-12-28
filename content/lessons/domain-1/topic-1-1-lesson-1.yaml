@@ -190,14 +190,15 @@ teaching_beats:
 checked_facts:
   - id: api_keeps_nothing
     wrong_belief: "The API remembers the chat on its server, so each request only needs the newest message or tool result."
-    fact: "By default, a new Messages API request cannot see earlier ones, so your program sends the whole conversation again each time."
+    fact: "By default, a new Messages API request cannot see earlier ones, so your program sends the full conversation—including Claude's earlier replies—and the tool list again each time (opt-in beta message threads are best-effort and short-lived, so your app still keeps the history)."
     sources: []
     official_url: "https://platform.claude.com/docs/en/build-with-claude/working-with-messages#multiple-conversational-turns"
     steps:
+      - beat_1_loop_structure
       - beat_3_tool_result_feedback
   - id: nine_stop_reasons
-    wrong_belief: "`stop_reason` can only be `tool_use` or `end_turn`, so a loop only needs to handle those two."
-    fact: "The exam guide says to go on at `tool_use` and stop at `end_turn`; today's docs list nine values for `stop_reason` (one, `server_timeout`, is in beta), so your loop also needs a plan for the others, such as `max_tokens` and `refusal`."
+    wrong_belief: "`stop_reason` only has two or three values (`tool_use`, `end_turn`, and `max_tokens`), so a loop never sees anything else."
+    fact: "The exam guide focuses on continuing at `tool_use` and stopping at `end_turn`, and together with `max_tokens` those three drive most loops; today's docs list nine `stop_reason` values (eight standard plus `server_timeout` in beta), so a loop also needs a plan for others such as `refusal`, `pause_turn`, `stop_sequence`, `model_context_window_exceeded`, and `schema_enforcement_failed`."
     sources:
       - "exam-guide/ccar-f-v1.2#page-5-task-statement-11-design-and-implement-a"
       - "platform/how-tool-use-works#the-agentic-loop-client-tools"
@@ -207,7 +208,7 @@ checked_facts:
       - beat_2_stop_reason_branching
   - id: your_program_runs_the_tool
     wrong_belief: "Claude runs the tool itself, so it needs the database password."
-    fact: "When you write a tool, Claude only asks for it by name with the inputs it wants; your own program runs it, so Claude never gets your code or a password written in it, only the tool's description and the result you send back."
+    fact: "When you write a tool, Claude only asks for it by name with the inputs it wants; your own program runs it, so Claude never sees your code or any password in it, only the tool's definition and the result you send back."
     sources:
       - "platform/how-tool-use-works#user-defined-tools-client-executed"
     official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#user-defined-tools-client-executed"

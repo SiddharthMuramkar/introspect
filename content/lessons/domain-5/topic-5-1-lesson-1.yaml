@@ -184,8 +184,8 @@ teaching_beats:
 
 checked_facts:
   - id: mcp_tool_definitions_load_when_needed
-    wrong_belief: "Every connected MCP tool puts its full definition into the context window from the start."
-    fact: "The exam guide says that the tools of all connected MCP servers are found at the start and are available at the same time, but today Claude Code and the Agent SDK normally add a tool's full definition only when Claude needs it."
+    wrong_belief: "Tools are registered once and stay free, or every connected MCP tool always loads its full definition into the context window from the start."
+    fact: "By default, your program sends every registered tool definition on each request and each one uses context-window room. With API tool search, your app still sends deferred definitions in `tools`, yet they stay out of the context window until Claude searches tool names, descriptions, and input names and descriptions. The exam guide says all connected MCP server tools are discovered at startup; today Claude Code and the Agent SDK normally use MCP tool search to load a tool's full definition into the context window only when needed."
     sources:
       - "claude-code/mcp#scale-with-mcp-tool-search"
       - "agent-sdk/mcp#mcp-tool-search"
@@ -194,15 +194,15 @@ checked_facts:
     steps:
       - beat_1_tool_definition_overhead
   - id: prompt_caching_does_not_store_answers
-    wrong_belief: "Prompt caching saves an answer and returns it when the same question comes again."
-    fact: "Prompt caching saves Claude from reading the same beginning of a prompt again, but it does not store answers: Claude still writes a new reply each time."
+    wrong_belief: "Prompt caching saves an answer for repeated questions, or keeps cached parts from counting toward the context window."
+    fact: "Once switched on, prompt caching reuses Claude's reading work for the exact matching prefix in order (`tools`, `system`, `messages`)—stopping at the first change or reordering—not a saved answer, so Claude still writes a new reply each time. Cached tokens still count toward the context window, cache entries last five minutes by default (counted from request start and refreshed on each hit), and prompts below the model's minimum length (512–4,096 tokens) are processed without caching and without error."
     sources: []
-    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-storage-and-sharing"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
     steps:
       - beat_4_conceptual_prefix_stability
   - id: bigger_window_still_needs_trimming
-    wrong_belief: "A bigger context window makes it unnecessary to trim tool results."
-    fact: "The more text there is in the context window, the less reliably Claude finds a detail in it, above all in the middle, so keep only the fields of a tool result that the task needs, even when everything would fit."
+    wrong_belief: "A bigger context window (such as 1,000,000 tokens) makes it unnecessary to trim tool results."
+    fact: "Most Claude models have a 1M-token context window, yet growing token counts still weaken recall (context rot)—and in a long input, details in the middle can be missed more often (not always, and newer models do better)—so filter tool results in your own code to only the fields the task needs, even when everything would fit."
     sources:
       - "anthropic-articles/effective-context-engineering#why-context-engineering-is-important-to-building-capable-agents"
       - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"

@@ -1,8 +1,13 @@
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { findSimulatorListProblems } from '@/lib/ai/another-way-simulators';
 import { loadContentRelease, type LoadedContentRelease } from '@/lib/content/loader';
 import { runDraftPrQaOnLoadedRelease } from '@/lib/content/qa/validator';
-import type { CheckedFactDocument, LessonDocument } from '@/lib/content/schemas';
+import {
+  SimulationArchetypeSchema,
+  type CheckedFactDocument,
+  type LessonDocument,
+} from '@/lib/content/schemas';
 
 describe('Checked facts in the full validator (#156)', () => {
   let content: LoadedContentRelease;
@@ -98,5 +103,47 @@ describe('Checked facts in the full validator (#156)', () => {
     }
     // One Lesson without facts among others that have them is a mistake, also on activation
     expect(check(noFacts, { publishedBeforeChecks: false }).blockers).toHaveLength(1);
+  });
+
+  it('validates real checked_facts, pinned_source_refs, and another_way_simulators on the 3 Spec 3 Lessons (#171)', () => {
+    const report = runDraftPrQaOnLoadedRelease(content, {
+      publicOnly: true,
+      strictGateModes: true,
+    });
+    expect(report.blockers.filter((f) => f.code.startsWith('LESSON_FACTS_'))).toEqual([]);
+    expect(
+      report.blockers.filter((f) => f.code === 'INVALID_ANOTHER_WAY_SIMULATOR')
+    ).toEqual([]);
+
+    const allAssets = content.lessons.flatMap((bundle) => bundle.assets.map((a) => a.asset));
+    for (const lessonId of ['topic-1-1-lesson-1', 'topic-2-2-lesson-1', 'topic-5-1-lesson-1']) {
+      const bundle = content.lessons.find((entry) => entry.lesson.lesson_id === lessonId);
+      expect(bundle, `missing ${lessonId}`).toBeDefined();
+      const lesson = bundle!.lesson;
+      expect(lesson.checked_facts).toHaveLength(3);
+      expect(findSimulatorListProblems(lesson.teaching_beats, allAssets)).toEqual([]);
+
+      for (const factEntry of lesson.checked_facts ?? []) {
+        expect(`${factEntry.wrong_belief} ${factEntry.fact}`).not.toMatch(
+          /\b(?:Request\s+Lab|What-?if\s+Lab|request_lab|what_if_lab)\b/i
+        );
+      }
+
+      for (const beat of lesson.teaching_beats) {
+        const expectedPins = [
+          ...new Set(
+            (lesson.checked_facts ?? [])
+              .filter((f) => f.steps.includes(beat.beat_id))
+              .flatMap((f) => f.sources)
+          ),
+        ].sort();
+        const actualPins = [...(beat.pinned_source_refs ?? [])].sort();
+        expect(actualPins, `${lessonId} ${beat.beat_id} pinned_source_refs`).toEqual(expectedPins);
+
+        for (const sim of beat.another_way_simulators ?? []) {
+          expect(SimulationArchetypeSchema.safeParse(sim).success).toBe(true);
+        }
+      }
+    }
   });
 });
