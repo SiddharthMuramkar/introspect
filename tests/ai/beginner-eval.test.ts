@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 const cli = ['node_modules/tsx/dist/cli.mjs', 'scripts/eval-beginner.ts'];
 
@@ -22,6 +25,25 @@ it('stops without Claude Code before opening a Lesson or spending money', () => 
   });
   expect(result.status).toBe(1);
   expect(result.stderr).toContain('Claude Code');
+});
+it.each([
+  ['is signed out', 'false', 'exit 0', 'not signed in'],
+  ['cannot reach the grading model', 'true', 'exit 1', 'did not answer'],
+])('stops when Claude Code %s', (_case, loggedIn, call, message) => {
+  const bin = mkdtempSync(path.join(tmpdir(), 'claude-stand-in-'));
+  const claude = path.join(bin, 'claude');
+  writeFileSync(claude, `#!/bin/sh
+case "$1" in --version) echo 1;; auth) echo '{"loggedIn": ${loggedIn}}';; *) ${call};; esac\n`);
+  chmodSync(claude, 0o755);
+  try {
+    const result = spawnSync(process.execPath, [...cli, '--collect', '--namespace', 'n', '--private-dir', 'p'], {
+      encoding: 'utf8', env: { NODE_ENV: 'test', PATH: `${bin}:/bin:/usr/bin` },
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(message);
+  } finally {
+    rmSync(bin, { recursive: true });
+  }
 });
 it.each([[], ['--grade', 'run'], ['--report', 'run'], ['--save-baseline', 'run'], ['--control', 'false-sentence'], ['--regrade', '20']])(
   'refuses a mode that is not built, so it can never look like a pass: %s',
