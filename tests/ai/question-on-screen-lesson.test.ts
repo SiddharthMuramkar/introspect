@@ -157,4 +157,32 @@ describe('The Tutor sees the question on screen in a Lesson (#159)', () => {
     expect(JSON.stringify(saved?.parts)).toContain(OPEN_QUESTION_REFUSAL);
     expect(JSON.stringify(saved?.parts)).not.toContain('D is right');
   });
+
+  it('keeps an open answer out of the box "From your tutor"', async () => {
+    const learner = createTutorLearner('t159_note');
+    const { sessionId } = await learner.openLesson(LESSON);
+    await learner.progress(sessionId, 'go_to_beat', { beatIndex: 2 });
+    const note = async (tutorAnnotation: string) => {
+      await learner.ask(
+        sessionId,
+        'Leave me a note',
+        [
+          { tool: { name: 'patch_widget', args: { surfaceId: STEP_CHECK, tutorAnnotation } } },
+          { text: 'Have a look at the idea of hooks.' },
+        ],
+        STEP_3
+      );
+      const { surfaces } = await learner.openLesson(LESSON);
+      const saved = surfaces.find((s) => s.surfaceId === STEP_CHECK)?.state?.tutorAnnotation;
+      return saved;
+    };
+
+    expect(
+      await note('Return permissionDecision deny from a PreToolUse hook over 500 usd.')
+    ).toBe('');
+    expect(await note('Option C is wrong.')).toBe('');
+    expect(await note('Ask when each kind of hook runs.')).toBe(
+      'Ask when each kind of hook runs.'
+    );
+  });
 });

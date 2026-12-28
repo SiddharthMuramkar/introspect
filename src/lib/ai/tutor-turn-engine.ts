@@ -142,7 +142,8 @@ import {
   type TutorTurnKind,
 } from './lithosai';
 import { createTutorProseFilter, type TutorProseFilter } from './prose-filters';
-import { onlyChecksOnScreen, resolveQuestionOnScreen } from './question-on-screen';
+import { notesGiveOpenAnswerAway } from './open-question-filter';
+import { onlyChecksOnScreen, questionOfSurface, resolveQuestionOnScreen } from './question-on-screen';
 import { repairTutorToolCall } from './tool-call-repair';
 import { resolveTurnSources } from './turn-sources';
 
@@ -2882,6 +2883,15 @@ async function runProductionTutorTurnRegistered(
                   policyRejected: true,
                   rejectedFields: allRejected,
                   error: `patch_widget cannot overwrite learner-owned or forbidden field(s): ${allRejected.join(', ')}`,
+                };
+              }
+              const targetCheck = target && questionOfSurface(target);
+              if (notesGiveOpenAnswerAway({ notes: allowed, target: targetCheck, questionOnScreen })) {
+                return {
+                  ok: false as const,
+                  policyRejected: true,
+                  error:
+                    'The note judges or repeats an option of a question the learner has not answered. Write about the idea only, or leave the note out.',
                 };
               }
               return { ok: true as const, allowed, allRejected };

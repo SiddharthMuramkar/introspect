@@ -3,7 +3,6 @@ import {
   isRefusal,
   leansOnSentenceBefore,
   repeatsOption,
-  type OpenQuestion,
 } from './answer-giveaway';
 import type { QuestionOnScreen } from './question-on-screen';
 
@@ -15,14 +14,30 @@ export function openQuestions(question: QuestionOnScreen | null): QuestionOnScre
   return question ? [question, ...question.alsoOnScreen].filter((q) => q.status === 'open') : [];
 }
 
-/** True when a whole text, such as a note on a widget, gives an open answer away. */
-export function textGivesOpenAnswerAway(
-  text: string,
-  questions: readonly OpenQuestion[]
-): boolean {
-  const context = { learnerText: '', lettersMeanThisQuestion: true };
-  return splitSentences(text).some((sentence) =>
-    questions.some((q) => givesOpenAnswerAway(sentence, q, context))
+const allStrings = (value: unknown): string[] => {
+  if (typeof value === 'string') return [value];
+  return value && typeof value === 'object' ? Object.values(value).flatMap(allStrings) : [];
+};
+
+/** True when notes for a widget, such as the box "From your tutor", give an open answer away. */
+export function notesGiveOpenAnswerAway(params: {
+  notes: Record<string, unknown>;
+  /** The check the notes are for, when it is one. */
+  target: QuestionOnScreen | null;
+  questionOnScreen: QuestionOnScreen | null;
+}): boolean {
+  const { target, questionOnScreen } = params;
+  const others = openQuestions(questionOnScreen).filter((q) => q.surfaceId !== target?.surfaceId);
+  const sentences = allStrings(params.notes).flatMap(splitSentences);
+  const isGivenAway = (questions: readonly QuestionOnScreen[], lettersMeanThisQuestion: boolean) =>
+    questions.some((q) =>
+      sentences.some((s) =>
+        givesOpenAnswerAway(s, q, { learnerText: '', lettersMeanThisQuestion })
+      )
+    );
+  return (
+    (target?.status === 'open' && isGivenAway([target], true)) ||
+    isGivenAway(others, target === null && questionOnScreen?.status === 'open')
   );
 }
 

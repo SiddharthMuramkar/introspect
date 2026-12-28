@@ -1,4 +1,5 @@
 import { makeInlineSurfaceId, makeStageSurfaceId } from '@/lib/a2ui/ccaf-catalog-shared';
+import type { ProductionSurfaceRowInternal } from '@/lib/a2ui/surface-store';
 import type { LessonViewMode, PersistedSurfaceDTO, SurfaceProjection } from '@/lib/contracts';
 import type { LoadedDebriefSessionContext } from '@/lib/debrief';
 import { namedQuestionNumbers } from '@/lib/debrief/question-numbers';
@@ -65,8 +66,8 @@ function readGrading(summary: Record<string, unknown>): Record<string, unknown> 
 }
 
 /** The question itself is in the widget's component, not in its state. */
-function readCheckText(surface: PersistedSurfaceDTO | undefined, code: unknown): string {
-  const created = surface?.createSurfaceMessage?.createSurface;
+function readCheckText(message: Record<string, unknown> | undefined, code: unknown): string {
+  const created = message?.createSurface;
   const components = isRecord(created) && Array.isArray(created.components) ? created.components : [];
   const check = components.find((c) => isRecord(c) && c.component === 'ConceptCheck');
   return [isRecord(check) ? textOrNull(check.prompt) : null, textOrNull(code)]
@@ -75,8 +76,8 @@ function readCheckText(surface: PersistedSurfaceDTO | undefined, code: unknown):
 }
 
 function questionFromCheck(
-  projection: SurfaceProjection,
-  surface: PersistedSurfaceDTO | undefined,
+  projection: Pick<SurfaceProjection, 'surfaceId' | 'summary'>,
+  createSurfaceMessage: Record<string, unknown> | undefined,
   place: CheckPlace,
   questionNumber: number | null
 ): QuestionOnScreen {
@@ -114,7 +115,7 @@ function questionFromCheck(
     surfaceId: projection.surfaceId,
     questionNumber,
     itemPosition: null,
-    text: readCheckText(surface, summary.codeSnippet),
+    text: readCheckText(createSurfaceMessage, summary.codeSnippet),
     options,
     hasSeveralAnswers: summary.checkKind === 'multi_select',
     status: grading ? 'answered' : 'open',
@@ -125,6 +126,20 @@ function questionFromCheck(
     explanation: grading ? textOrNull(grading.rationale) : null,
     alsoOnScreen: [],
   };
+}
+
+/** A check as it is saved right now. Null for any other widget. */
+export function questionOfSurface(
+  row: Pick<ProductionSurfaceRowInternal, 'surfaceId' | 'widgetKind' | 'state' | 'publicSnapshot'>
+): QuestionOnScreen | null {
+  return row.widgetKind === 'concept_check'
+    ? questionFromCheck(
+        { surfaceId: row.surfaceId, summary: row.state },
+        row.publicSnapshot,
+        'new_view_check',
+        null
+      )
+    : null;
 }
 
 /** A test that was handed in has no open question: a blank counts as answered too. */
@@ -185,13 +200,13 @@ function lessonChecksOnScreen(
     const quizSurfaceId = lessonContext.quizQuestions[quizQuestionIndex]?.surfaceId;
     return checks
       .filter((p) => p.surfaceId === quizSurfaceId)
-      .map((p) => questionFromCheck(p, surfaceById.get(p.surfaceId), 'lesson_quiz', quizQuestionIndex + 1));
+      .map((p) => questionFromCheck(p, surfaceById.get(p.surfaceId)?.createSurfaceMessage, 'lesson_quiz', quizQuestionIndex + 1));
   }
   if (lessonView !== 'step') return [];
   return checks.flatMap((p) => {
     const surface = surfaceById.get(p.surfaceId);
     const where = surface ? placeOnStep(surface, lessonContext, beatIndex) : null;
-    return where ? [questionFromCheck(p, surface, where, null)] : [];
+    return where ? [questionFromCheck(p, surface?.createSurfaceMessage, where, null)] : [];
   });
 }
 
@@ -251,7 +266,7 @@ function resolveInDebrief(
   const surfaceById = new Map(context.surfaces.map((s) => [s.surfaceId, s]));
   const practice = newestOpenFirst(
     checks.map((p) =>
-      questionFromCheck(p, surfaceById.get(p.surfaceId), 'extra_practice', null)
+      questionFromCheck(p, surfaceById.get(p.surfaceId)?.createSurfaceMessage, 'extra_practice', null)
     )
   );
   const lastReplyAt = context.messages.findLast((m) => m.role === 'assistant')?.createdAt ?? '';
