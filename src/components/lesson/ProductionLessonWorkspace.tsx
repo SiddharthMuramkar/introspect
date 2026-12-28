@@ -3838,7 +3838,6 @@ export function ProductionLessonWorkspace({
   const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
   const currentBeat = beats[currentBeatIndex] ?? beats[0];
   const currentBeatId = currentBeat?.beatId ?? null;
-  const activeBeatId = currentBeatId;
   currentBeatIdRef.current = currentBeatId;
   const beatOrder = useMemo(() => beats.map((b) => b.beatId), [beats]);
 
@@ -3887,7 +3886,7 @@ export function ProductionLessonWorkspace({
       onRevealConceptAnswer: handleRevealConceptAnswer,
       onValidateConfig: handleValidateConfig,
       onResetConfigFile: handleResetConfigFile,
-      activeBeatId,
+      activeBeatId: currentBeatId,
       onCommitScenarioStage: handleCommitScenarioStage,
       onResetScenarioWalkthrough: handleResetScenarioWalkthrough,
       onRefreshSurfaceState: handleRefreshSurfaceState,
@@ -3902,7 +3901,6 @@ export function ProductionLessonWorkspace({
       dirtyDraftOverlay,
       hideInlineSources: true,
       firstBeatIdBySurfaceId,
-      currentBeatId,
       beatOrder,
     }),
     [
@@ -3913,7 +3911,7 @@ export function ProductionLessonWorkspace({
       handleRevealConceptAnswer,
       handleValidateConfig,
       handleResetConfigFile,
-      activeBeatId,
+      currentBeatId,
       handleCommitScenarioStage,
       handleResetScenarioWalkthrough,
       handleRefreshSurfaceState,
@@ -3926,7 +3924,6 @@ export function ProductionLessonWorkspace({
       citations,
       handleOpenCitation,
       dirtyDraftOverlay,
-      currentBeatId,
       firstBeatIdBySurfaceId,
       beatOrder,
     ]

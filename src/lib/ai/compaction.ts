@@ -430,12 +430,6 @@ function buildDynamicContextTail(params: {
 
   lines.push(buildReplyReminder(params.surfaceProjections ?? []));
 
-  if (params.previousReplyStopped) {
-    lines.push(
-      'previous_reply_stopped: true (Your immediately preceding reply was stopped mid-way by the learner. If they ask you to carry on or continue, pick up from where that reply ended without repeating what you already said.)'
-    );
-  }
-
   return lines.join('\n');
 }
 
