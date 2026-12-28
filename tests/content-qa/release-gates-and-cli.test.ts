@@ -24,6 +24,7 @@ import {
   type QaGateMode,
 } from '@/lib/content/qa/gate-config';
 import { runConfigRulesQaCheck } from '@/lib/content/qa/config-rules-check';
+import { runLessonFactsCheck } from '@/lib/content/qa/lesson-facts-check';
 import { evaluateReleaseGates } from '@/lib/content/qa/release-gates';
 import { toSafeAggregateReleaseGatesReport } from '@/lib/content/qa/safe-aggregate';
 import { formatReleaseGatesMarkdown } from '@/lib/content/qa/types';
@@ -53,6 +54,10 @@ import {
 vi.mock('@/lib/content/qa/config-rules-check', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/content/qa/config-rules-check')>();
   return { ...actual, runConfigRulesQaCheck: vi.fn(actual.runConfigRulesQaCheck) };
+});
+vi.mock('@/lib/content/qa/lesson-facts-check', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/content/qa/lesson-facts-check')>();
+  return { ...actual, runLessonFactsCheck: vi.fn(actual.runLessonFactsCheck) };
 });
 
 const execFileAsync = promisify(execFile);
@@ -1960,7 +1965,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     }
   });
 
-  it('going back to a full course published before the guessing, teaching-step and config-rule checks is never blocked by them', async () => {
+  it('going back to a full course published before the guessing, teaching-step, config-rule and facts checks is never blocked by them', async () => {
     const oldDb = await createIsolatedTestDatabase('pre_content_checks');
     const oldPool = new Pool({ connectionString: oldDb.connectionString });
     const old = await cloneFullFixture(full);
@@ -1982,6 +1987,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
             (c) =>
               c === 'MISSING_TEACHING_STEPS' ||
               c === 'CONFIG_VALIDATION_RULES_MISSING' ||
+              c === 'LESSON_FACTS_NOT_THREE' ||
               c.startsWith('GUESSING_CHECK_')
           )
       ),
@@ -1989,6 +1995,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     const allNewChecks = [
       'MISSING_TEACHING_STEPS',
       'CONFIG_VALIDATION_RULES_MISSING',
+      'LESSON_FACTS_NOT_THREE',
       'GUESSING_CHECK_TOPIC_TEST_EXCEEDED',
     ];
     try {
@@ -2020,6 +2027,15 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         if (asset.widget_kind !== 'config_inspector') continue;
         await fs.writeFile(assetPath, stringifyYaml({ ...asset, validation_rules: [] }), 'utf8');
       }
+      // Lessons as they were before #156: no checked facts
+      const lessonsDir = path.join(old.dir, 'lessons');
+      for (const name of await fs.readdir(lessonsDir)) {
+        const lessonPath = path.join(lessonsDir, name);
+        const { checked_facts: _facts, ...lesson } = parseYaml(
+          await fs.readFile(lessonPath, 'utf8')
+        ) as Record<string, unknown>;
+        await fs.writeFile(lessonPath, stringifyYaml(lesson), 'utf8');
+      }
       const { itemHashes, lessons } = await loadContentRelease({
         dir: old.dir,
         requireApprovals: false,
@@ -2046,7 +2062,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       }
       await fs.writeFile(ledgerPath, stringifyYaml(ledger), 'utf8');
 
-      // Published today, all three checks block it
+      // Published today, all four checks block it
       const refused = await publishOld('rel-refused').catch((e: unknown) => e);
       expect(refused).toBeInstanceOf(ReleaseGateError);
       expect(newCheckCodes((refused as ReleaseGateError).report.blockers)).toEqual(
@@ -2056,8 +2072,10 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       // Rebuild the old state: published while the checks could not block, without the stamp
       for (const mode of modes) for (const key of Object.keys(mode)) mode[key] = 'warning';
       vi.mocked(runConfigRulesQaCheck).mockReturnValue([]);
+      vi.mocked(runLessonFactsCheck).mockReturnValue([]);
       await publishOld('rel-old');
       vi.mocked(runConfigRulesQaCheck).mockReset();
+      vi.mocked(runLessonFactsCheck).mockReset();
       modes.forEach((mode, i) => Object.assign(mode, configured[i]));
 
       // While stamped as published under the checks, activation applies them
@@ -2104,6 +2122,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       );
     } finally {
       vi.mocked(runConfigRulesQaCheck).mockReset();
+      vi.mocked(runLessonFactsCheck).mockReset();
       modes.forEach((mode, i) => Object.assign(mode, configured[i]));
       await old.cleanup();
       await oldPool.end();

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FINAL_RESPONSE_CLOSING_INSTRUCTION,
+  LESSON_FINAL_RESPONSE_CLOSING_INSTRUCTION,
+} from '@/lib/ai/another-way';
+import {
   buildCompactedPromptContext,
   buildDebriefImmutableSystemPrompt,
   buildLessonImmutableSystemPrompt,
@@ -100,6 +104,24 @@ describe('grounded Tutor final replies', () => {
     expect(lessonPrompt).toMatch(/explicitly asks.*lab or walkthrough/i);
     expect(lessonPrompt).toMatch(/unanswered Concept Check.*even if/i);
     expect(lessonPrompt).not.toContain('saying what you are checking');
+  });
+
+  it('instructs the Lesson Tutor to answer the case on screen, correct a wrong belief first and add nothing', () => {
+    const lessonPrompt = prompts[0][1]();
+    expect(lessonPrompt).toMatch(/names and numbers on screen/i);
+    expect(lessonPrompt).toMatch(/believes? something wrong[^\n]*first sentence/i);
+    expect(lessonPrompt).not.toMatch(/start with what would go wrong/i);
+    expect(lessonPrompt).toMatch(/two questions[^\n]*both/i);
+    expect(lessonPrompt).toMatch(/PHP or Laravel[^\n]*stops being true[^\n]*never bring up/i);
+    expect(lessonPrompt).toMatch(/new term[^\n]*same sentence[^\n]*everyday words[^\n]*no idioms/i);
+    expect(lessonPrompt).toMatch(/no extra fact/i);
+    expect(lessonPrompt).toMatch(/exam guide says[^\n]*true today[^\n]*no labels/i);
+    expect(LESSON_FINAL_RESPONSE_CLOSING_INSTRUCTION).not.toMatch(/check question/i);
+
+    // Going over mistakes stays as it is
+    const debriefPrompt = prompts[1][1]();
+    expect(debriefPrompt).not.toMatch(/PHP|true today/i);
+    expect(FINAL_RESPONSE_CLOSING_INSTRUCTION).toMatch(/ending with a brief check question/i);
   });
 
   it('instructs the Debrief Tutor to stay short, handle one mistake at a time, ask once, and avoid internal jargon or unsolicited policy reminders', () => {

@@ -1,6 +1,6 @@
 export function misconceptionRulesSection(): string {
-  return `## Misconceptions & Exam-Accurate Guidance
-Use these examples when they clarify the question. The rules for unfinished exercises still apply.
-- For hard tool policies, explain that prompt instructions alone cannot guarantee compliance. Show code-level enforcement with a verified \`PreToolUse\` example that checks the arguments before execution and returns \`permissionDecision: "deny"\` if they violate the rule.
-- For MCP tool execution failures, show a structured tool result with \`isError: true\` and actionable recovery details in its payload. Use fields such as \`errorCategory\` and \`isRetryable\` as examples of application metadata, and explain when to retry, fix inputs, or escalate.`;
+  return `## Two Common Misconceptions
+Only for a question about one of these.
+- Hard tool policies: prompt instructions alone cannot guarantee compliance. Code-level enforcement does: a \`PreToolUse\` hook checks the arguments before the call and returns \`permissionDecision: "deny"\` if they break the rule.
+- MCP tool failures: the tool result has \`isError: true\` and says what to do next. Fields that you add yourself, such as \`errorCategory\` and \`isRetryable\`, tell Claude whether to retry, fix the input or escalate.`;
 }

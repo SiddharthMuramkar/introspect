@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import {
   FINAL_RESPONSE_CLOSING_INSTRUCTION,
+  LESSON_FINAL_RESPONSE_CLOSING_INSTRUCTION,
   SHOW_ANOTHER_WAY_INTRO_CLOSING_INSTRUCTION,
   SHOW_ANOTHER_WAY_WORDS_ONLY_CLOSING_INSTRUCTION,
   buildShowAnotherWayDirective,
@@ -480,6 +481,7 @@ const CASES: Record<string, () => string> = {
       SHOW_ANOTHER_WAY_INTRO_CLOSING_INSTRUCTION,
       SHOW_ANOTHER_WAY_WORDS_ONLY_CLOSING_INSTRUCTION,
     ].join('\n'),
+  'closing-note-lesson': () => LESSON_FINAL_RESPONSE_CLOSING_INSTRUCTION,
   'lesson-system-full': lessonSystem,
   'lesson-system-bare': () =>
     buildLessonImmutableSystemPrompt({

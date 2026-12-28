@@ -1,0 +1,101 @@
+import path from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { loadContentRelease, type LoadedContentRelease } from '@/lib/content/loader';
+import { runDraftPrQaOnLoadedRelease } from '@/lib/content/qa/validator';
+import type { CheckedFactDocument, LessonDocument } from '@/lib/content/schemas';
+
+describe('Checked facts in the full validator (#156)', () => {
+  let content: LoadedContentRelease;
+  beforeAll(async () => {
+    content = await loadContentRelease({
+      dir: path.resolve('content'),
+      publicOnly: true,
+      requireApprovals: false,
+    });
+  });
+
+  const fact = (lesson: LessonDocument, id: string): CheckedFactDocument => ({
+    id,
+    wrong_belief: 'Exit code 1 blocks the call.',
+    fact: 'Only exit code 2 blocks the call.',
+    sources: ['claude-code/hooks#exit-code-output'],
+    steps: [lesson.teaching_beats[0].beat_id],
+  });
+
+  /** The public Course with three facts in each Lesson, then `change` applied to the first Lesson. */
+  function check(
+    change: (lesson: LessonDocument) => void,
+    options: {
+      scope?: 'full' | 'subset';
+      strictGateModes?: boolean;
+      publishedBeforeChecks?: boolean;
+      inAllLessons?: boolean;
+    } = {}
+  ) {
+    const { scope = 'full', inAllLessons = false, ...rest } = options;
+    const loaded = structuredClone(content);
+    loaded.syllabus.syllabus_scope = scope;
+    loaded.lessons.forEach(({ lesson }, i) => {
+      lesson.checked_facts = ['one', 'two', 'three'].map((id) => fact(lesson, id));
+      if (i === 0 || inAllLessons) change(lesson);
+    });
+    const report = runDraftPrQaOnLoadedRelease(loaded, {
+      publicOnly: true,
+      strictGateModes: true,
+      ...rest,
+    });
+    const own = (findings: typeof report.blockers) =>
+      findings.filter((f) => f.code.startsWith('LESSON_FACTS_')).map((f) => f.code);
+    return { blockers: own(report.blockers), warnings: own(report.warnings) };
+  }
+  const noFacts = (lesson: LessonDocument) => {
+    delete lesson.checked_facts;
+  };
+
+  it('passes three facts with sources in each Lesson', () => {
+    expect(check(() => {})).toEqual({ blockers: [], warnings: [] });
+  });
+
+  it.each([
+    ['no facts', noFacts],
+    ['two facts', (l: LessonDocument) => void l.checked_facts!.pop()],
+  ])('blocks publishing the full Course when a Lesson has %s', (_name, change) => {
+    expect(check(change)).toEqual({ blockers: ['LESSON_FACTS_NOT_THREE'], warnings: [] });
+  });
+
+  it.each([
+    ['a page that is not in the collection', 'claude-code/no-such-page#top'],
+    ['a page of another site', 'example.com/hooks#top'],
+  ])('blocks a fact whose source is %s', (_name, source) => {
+    expect(check((l) => void (l.checked_facts![0].sources = [source])).blockers).toEqual([
+      'LESSON_FACTS_UNKNOWN_SOURCE',
+    ]);
+  });
+
+  it('accepts an official page instead when no passage in the collection states the fact', () => {
+    const result = check((l) => {
+      l.checked_facts![0].sources = [];
+      l.checked_facts![0].official_url =
+        'https://platform.claude.com/docs/en/build-with-claude/working-with-messages';
+    });
+    expect(result).toEqual({ blockers: [], warnings: [] });
+  });
+
+  it('only warns while the content is a draft, and says nothing about a small test release', () => {
+    expect(check(noFacts, { strictGateModes: false })).toEqual({
+      blockers: [],
+      warnings: ['LESSON_FACTS_NOT_THREE'],
+    });
+    expect(check(noFacts, { scope: 'subset' })).toEqual({ blockers: [], warnings: [] });
+  });
+
+  it('never blocks going back to a full Course from before there were facts', () => {
+    for (const publishedBeforeChecks of [true, false]) {
+      const old = check(noFacts, { publishedBeforeChecks, inAllLessons: true });
+      expect(old.blockers).toEqual([]);
+      expect(old.warnings).toHaveLength(38);
+    }
+    // One Lesson without facts among others that have them is a mistake, also on activation
+    expect(check(noFacts, { publishedBeforeChecks: false }).blockers).toHaveLength(1);
+  });
+});
