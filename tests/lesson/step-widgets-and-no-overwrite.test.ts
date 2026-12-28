@@ -10,6 +10,7 @@ import { assertZeroSecretsSerialized } from '@/lib/a2ui/redaction';
 import { validateA2uiMessages } from '@/lib/a2ui/server-compiler';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import type { RequestLab, WhatIfLab } from '@/lib/labs/lab-schemas';
 import { compileAuthoredWidgetAsset } from '@/lib/lesson/step-widgets';
 import { runMigrations } from '@/lib/db/migrate';
 import { closeDbPools, dbQuery } from '@/lib/db/pool';
@@ -128,6 +129,107 @@ const PRELOAD_CHUNKS: RetrievedChunk[] = [
     chunkCount: 1,
   },
 ];
+
+function collectAuthoredLabSecretLiterals(lab: RequestLab | WhatIfLab): string[] {
+  const literals: string[] = [];
+  const push = (value: string | undefined): void => {
+    if (typeof value === 'string' && value.trim().length > 0) {
+      literals.push(value);
+    }
+  };
+
+  switch (lab.form) {
+    case 'turns':
+      push(lab.resend_note);
+      push(lab.all_paths_note);
+      for (const reply of lab.replies) {
+        push(reply.code);
+        push(reply.note);
+        for (const result of reply.results ?? []) {
+          push(result.label);
+          push(result.message.code);
+        }
+      }
+      break;
+    case 'build':
+      for (const round of lab.rounds) {
+        for (const row of round.results) {
+          push(row.outcome.code);
+          if ('why' in row.outcome) push(row.outcome.why);
+        }
+      }
+      for (const round of lab.rounds.slice(1)) {
+        for (const piece of round.pieces) {
+          push(piece.label);
+          push(piece.code);
+        }
+      }
+      break;
+    case 'size':
+      for (const row of lab.results) {
+        push(row.code);
+        push(row.why);
+        for (const added of row.adds_parts ?? []) {
+          push(added.name);
+          push(added.code);
+        }
+      }
+      break;
+    case 'order':
+      for (const part of lab.parts) {
+        push(part.second_code);
+      }
+      push(lab.first_request.sent_line);
+      push(lab.first_request.code);
+      push(lab.first_request.why);
+      push(lab.second_request.sent_line);
+      push(lab.second_request.code);
+      for (const row of lab.results) {
+        push(row.why);
+        push(row.closing);
+      }
+      break;
+    case 'guess_and_run':
+      for (const row of lab.rows) {
+        for (const outcome of row.outcomes) {
+          push(outcome.text);
+        }
+      }
+      for (const result of lab.results) {
+        push(result.line);
+        push(result.why);
+        push(result.note);
+      }
+      break;
+    case 'change_a_fact': {
+      const visibleSentences = new Set(lab.sentences.map((s) => s.text));
+      for (const sentence of lab.sentences) {
+        push(sentence.reply);
+        push(sentence.other);
+      }
+      for (const answer of lab.answers) {
+        if (answer.fits && !visibleSentences.has(answer.fits)) {
+          push(answer.fits);
+        }
+      }
+      for (const result of lab.results) {
+        push(result.why);
+      }
+      for (const round of lab.rounds) {
+        push(round.task);
+        if (round.type === 'switch') {
+          for (const reply of Object.values(round.replies)) push(reply);
+        } else {
+          push(round.reply);
+        }
+      }
+      push(lab.free_task);
+      break;
+    }
+  }
+
+  return literals;
+}
 
 describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor tool scope (real Postgres)', () => {
   let db: IsolatedTestDatabase;
@@ -1211,6 +1313,7 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
     let conceptCheckCount = 0;
     let configInspectorWithRefCount = 0;
     let scenarioWalkthroughCount = 0;
+    let labCount = 0;
     let checkedHookLabOverrides = false;
 
     for (const asset of allAssets) {
@@ -1285,6 +1388,33 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
         expect(compiled.serverSecrets).toBeTruthy();
         expect(Array.isArray(compiled.serverSecrets?.stages)).toBe(true);
         expect((compiled.serverSecrets?.stages as unknown[]).length).toBe(asset.stages.length);
+      } else if (asset.widget_kind === 'request_lab' || asset.widget_kind === 'what_if_lab') {
+        labCount += 1;
+        expect(compiled.placement).toBe('stage');
+        expect(compiled.serverSecrets).not.toBeNull();
+        expect((compiled.serverSecrets as { lab?: unknown }).lab).toEqual(asset.lab);
+
+        const labState = compiled.state.lab as Record<string, unknown> | undefined;
+        expect(labState).toBeTruthy();
+        expect(labState?.form).toBe(asset.lab.form);
+        expect(labState?.actionCount).toBe(0);
+        expect(compiled.state.completed).toBe(false);
+        expect(compiled.state.labDraft).toBeTruthy();
+        expect(typeof compiled.state.labDraft).toBe('object');
+        expect(Array.isArray(compiled.state.labDraft)).toBe(false);
+
+        const secretLiterals = collectAuthoredLabSecretLiterals(asset.lab);
+        expect(secretLiterals.length).toBeGreaterThan(0);
+        expect(() =>
+          assertZeroSecretsSerialized(compiled.createSurfaceMessage, asset.asset_id, {
+            knownSecretLiterals: secretLiterals,
+          })
+        ).not.toThrow();
+        expect(() =>
+          assertZeroSecretsSerialized(compiled.state, asset.asset_id, {
+            knownSecretLiterals: secretLiterals,
+          })
+        ).not.toThrow();
       } else {
         expect(compiled.placement).toBe('stage');
         expect(compiled.serverSecrets).toBeNull();
@@ -1300,6 +1430,7 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
     expect(conceptCheckCount).toBeGreaterThanOrEqual(36);
     expect(configInspectorWithRefCount).toBeGreaterThan(0);
     expect(scenarioWalkthroughCount).toBeGreaterThan(0);
+    expect(labCount).toBeGreaterThan(0);
     expect(checkedHookLabOverrides).toBe(true);
   });
 });

@@ -71,7 +71,9 @@ export async function captureFrozenLabs(params: {
       return widget;
     },
     capture: (name) =>
-      captureUnclippedWidget(page, WIDGET_SELECTOR, captureDir, viewportId, name),
+      captureUnclippedWidget(page, WIDGET_SELECTOR, captureDir, viewportId, name, {
+        includeBottomEdge: true,
+      }),
   };
   try {
     await captureTurns(context);

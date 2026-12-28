@@ -132,6 +132,7 @@ const LEARNER_VISIBLE_LIB_CONST_PREFIXES = [
   'AUTH_MESSAGES',
   'CPN_AND_PEARSON_VUE_LOGISTICS',
   'DEBRIEF_',
+  'LAB_',
   'MOCK_DEBRIEF_',
   'LESSON_SCENARIO_',
   'MASTERY_BAND_LABELS',
@@ -514,7 +515,13 @@ function isInsideLearnerLibValue(node: ts.Node): boolean {
       if (LEARNER_VISIBLE_LIB_PROPERTY_NAMES.has(propName)) {
         return true;
       }
-      if (propName === 'code' || propName === 'event' || propName === 'archetype') {
+      if (
+        propName === 'code' ||
+        propName === 'event' ||
+        propName === 'archetype' ||
+        propName === 'component' ||
+        propName === 'stateKey'
+      ) {
         return false;
       }
     }
