@@ -491,6 +491,26 @@ describe('Sources of the Step in a Tutor message', () => {
       expect(rows.map((row) => row.message_text).join()).not.toContain('ends here.');
     });
 
+    it('is booked at what it used, although the full passages are sent twice', async () => {
+      useIndex([listedA, ...found]);
+      await storeFullStep();
+      useModel((_request, call) =>
+        call === 1
+          ? toolCall([{ name: 'search_docs', args: { query: 'zebra' } }], 20_000)
+          : reply('Zebra [15].', 20_000)
+      );
+      const lesson = await openLesson();
+      await lesson.ask('And zebras?');
+
+      const { rows } = await dbQuery<{ status: string; cost: number }>(
+        `SELECT status, actual_cost_microusd::int AS cost
+           FROM spend_reservations WHERE session_id = $1`,
+        [lesson.sessionId]
+      );
+      expect(rows).toEqual([{ status: 'settled', cost: expect.any(Number) }]);
+      expect(rows[0].cost).toBeLessThan(20_000);
+    });
+
     it('gets a passage once when the Step already has it', async () => {
       useIndex([listedA, docs[11], found[0]]);
       await storeFullStep();

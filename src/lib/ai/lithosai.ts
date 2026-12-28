@@ -51,6 +51,11 @@ export function resolveTutorReasoningEffort(turnKind: TutorTurnKind): TutorReaso
 export const TUTOR_MAX_INPUT_TOKENS = 32_768 as const;
 export const TUTOR_MAX_COMPLETION_TOKENS = 32_768 as const;
 export const TUTOR_MAX_STEPS = 4 as const;
+/**
+ * The most input that a turn can really use, for booking its cost. `TUTOR_MAX_INPUT_TOKENS` counts
+ * sources at their old, short length. Every request can carry 6,000 tokens of full text instead.
+ */
+export const TUTOR_MAX_BOOKED_INPUT_TOKENS = TUTOR_MAX_INPUT_TOKENS + TUTOR_MAX_STEPS * 6_000;
 export const TUTOR_APPLICATION_DEADLINE_MS = 120_000 as const;
 
 export interface LithosTraceCapture {
@@ -242,7 +247,7 @@ export function getInterruptedTutorAttemptUsage(
       completionTokens += Math.ceil(resp.receivedOutputBytes / 4);
     }
   }
-  const clampedInput = Math.max(0, Math.min(TUTOR_MAX_INPUT_TOKENS, inputTokens));
+  const clampedInput = Math.max(0, Math.min(TUTOR_MAX_BOOKED_INPUT_TOKENS, inputTokens));
   const clampedCompletion = Math.max(0, Math.min(TUTOR_MAX_COMPLETION_TOKENS, completionTokens));
   const clampedCached = Math.max(0, Math.min(clampedInput, cachedTokens));
   return {
@@ -292,7 +297,7 @@ function recordFinalResponseUsage(
   const earlier = ctx.usage.total;
   const inputTokens = (earlier?.inputTokens ?? 0) + usage.inputTokens;
   const completionTokens = (earlier?.completionTokens ?? 0) + usage.completionTokens;
-  if (inputTokens > TUTOR_MAX_INPUT_TOKENS || completionTokens > TUTOR_MAX_COMPLETION_TOKENS) return;
+  if (inputTokens > TUTOR_MAX_BOOKED_INPUT_TOKENS || completionTokens > TUTOR_MAX_COMPLETION_TOKENS) return;
   ctx.usage.total = {
     inputTokens,
     completionTokens,
