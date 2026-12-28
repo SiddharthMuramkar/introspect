@@ -85,6 +85,9 @@ export function searchedSource(handle: string, heading: string, passage: string)
   return `<official_source index="${handle.slice(1, -1)}">\n${handle} ${heading}\n${escapeClosingTag(passage, 'official_source')}\n</official_source>`;
 }
 
+/** Heading of the sources that belong to the question the Learner looks at in a Debrief. */
+export const QUESTION_SOURCES_LABEL = 'question_sources';
+
 /** Sources at the end of the prompt: those of the Step, or of the question the Learner looks at. */
 export function stepSourcesLines(
   sources: readonly NumberedStepSource[],

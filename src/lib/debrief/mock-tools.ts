@@ -1,5 +1,7 @@
-import { tool, type Tool } from 'ai';
+import { tool, type JSONValue, type Tool } from 'ai';
 import { z } from 'zod';
+import { joinPassage } from '@/lib/ai/prompt/sources-block';
+import { foundPassages } from '@/lib/ai/source-budget';
 import { loadTeachingStepResolver } from '@/lib/assessments/grading';
 import type {
   AssessmentFormKind,
@@ -10,6 +12,7 @@ import type {
   ResultsVerifiedSourceRefDTO,
 } from '@/lib/assessments/types';
 import type { DbQueryable } from '@/lib/content/projections';
+import type { SourcePassagePart } from '@/lib/content/step-sources';
 import { getDbPool } from '@/lib/db/pool';
 import { TurnFencedError, upsertTutorSessionCitations } from '@/lib/db/tutor-sessions';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
@@ -547,6 +550,13 @@ export async function loadScenarioMissesForDebrief(params: {
   };
 }
 
+type LoadedCitation = {
+  citationIndex: number;
+  handle: string;
+  docTitle: string;
+  headingPath: string;
+};
+
 /**
  * Best-effort citation hydration for lazily loaded items so verified `[n]` handles are
  * persisted into `citations` (stage='search_docs', preserving immutable `[1..k]` preload
@@ -555,8 +565,10 @@ export async function loadScenarioMissesForDebrief(params: {
 async function hydrateCitationsForLoadedItems(
   context: LoadedDebriefSessionContext,
   items: DebriefPreloadedItemDTO[],
-  hooks?: DebriefExtraToolHooks
-): Promise<Array<{ citationIndex: number; handle: string; docTitle: string; headingPath: string }>> {
+  hooks: DebriefExtraToolHooks | undefined,
+  /** Gets the full text for the Tutor. The browser gets only the returned citations. */
+  onText: (text: Map<number, SourcePassagePart[]>) => void
+): Promise<LoadedCitation[]> {
   const exactRefs: SourceRef[] = [];
   const seen = new Set<string>();
   for (const item of items) {
@@ -597,7 +609,12 @@ async function hydrateCitationsForLoadedItems(
       corpusVersion,
       { fencedTurn: hooks?.fencedTurn }
     );
-    hooks?.onCitationsUpdated?.(upserted.allCitations);
+    hooks?.onCitationsUpdated?.(upserted.allCitations, upserted.passages);
+    onText(
+      hooks?.admitSources?.(
+        foundPassages(upserted.resolvedByChunk, upserted.passages)
+      ) ?? new Map()
+    );
 
     return upserted.resolvedByChunk.map(({ citation }) => ({
       citationIndex: citation.index,
@@ -629,6 +646,13 @@ export function buildMockDebriefExtraTools(
 ): Record<string, Tool> {
   const boundLearnerId = context.session.learnerId;
   const boundAttemptId = context.results.attemptId;
+  const textByCall = new Map<string, Map<number, SourcePassagePart[]>>();
+  /** What a loader returned, for the Tutor: with the official text that isn't there yet. */
+  const withText = (toolCallId: string, citations: LoadedCitation[]) =>
+    citations.map((citation) => {
+      const parts = textByCall.get(toolCallId)?.get(citation.citationIndex) ?? [];
+      return parts.length > 0 ? { ...citation, loadedText: joinPassage(parts) } : citation;
+    });
 
   return {
     load_attempt_item: tool({
@@ -663,10 +687,10 @@ export function buildMockDebriefExtraTools(
           .optional()
           .describe('Pinned item_id within this attempt.'),
       }),
-      execute: async (input) => {
+      execute: async (input, { toolCallId }) => {
         if (hooks?.abortSignal?.aborted) {
           return {
-            ok: false,
+            ok: false as const,
             denied: true,
             status: 499,
             error: 'turn_aborted',
@@ -684,7 +708,7 @@ export function buildMockDebriefExtraTools(
 
         if (!result.ok) {
           return {
-            ok: false,
+            ok: false as const,
             denied: true,
             status: result.status,
             error: result.error,
@@ -695,11 +719,12 @@ export function buildMockDebriefExtraTools(
         const verifiedCitations = await hydrateCitationsForLoadedItems(
           context,
           [result.item],
-          hooks
+          hooks,
+          (text) => textByCall.set(toolCallId, text)
         );
 
         return {
-          ok: true,
+          ok: true as const,
           attemptId: result.attemptId,
           pinnedContentReleaseId: result.pinnedContentReleaseId,
           item: result.item,
@@ -716,6 +741,12 @@ export function buildMockDebriefExtraTools(
           verifiedCitations,
         };
       },
+      toModelOutput: ({ toolCallId, output }) => ({
+        type: 'json',
+        value: (output.ok
+          ? { ...output, verifiedCitations: withText(toolCallId, output.verifiedCitations) }
+          : output) as JSONValue,
+      }),
     }),
 
     load_scenario_misses: tool({
@@ -747,7 +778,7 @@ export function buildMockDebriefExtraTools(
           .default(true)
           .describe('Include flagged items answered correctly in this Scenario.'),
       }),
-      execute: async (input) => {
+      execute: async (input, { toolCallId }) => {
         if (hooks?.abortSignal?.aborted) {
           return {
             ok: false as const,
@@ -780,7 +811,8 @@ export function buildMockDebriefExtraTools(
         const verifiedCitations = await hydrateCitationsForLoadedItems(
           context,
           loadedItems.slice(0, 6),
-          hooks
+          hooks,
+          (text) => textByCall.set(toolCallId, text)
         );
 
         return {
@@ -801,7 +833,7 @@ export function buildMockDebriefExtraTools(
           verifiedCitations,
         };
       },
-      toModelOutput: ({ output }) => {
+      toModelOutput: ({ toolCallId, output }) => {
         if (!output.ok) return { type: 'json', value: output };
 
         // The scenario overview covers every missed/flagged question. Retain the full
@@ -829,6 +861,7 @@ export function buildMockDebriefExtraTools(
             scenario,
             missedItems: output.missedItems.map(summarizeItem),
             flaggedCorrectItems: output.flaggedCorrectItems.map(summarizeItem),
+            verifiedCitations: withText(toolCallId, output.verifiedCitations),
             itemDetails: 'Use load_attempt_item for the exact pinned stem, options, rationales, and sources of any question.',
           },
         };

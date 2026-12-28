@@ -64,6 +64,7 @@ import {
 } from './prompt/reply-rules';
 import { debriefLookupAndScopeSection, lessonLookupAndScopeSection } from './prompt/scope-rules';
 import {
+  QUESTION_SOURCES_LABEL,
   officialSourcesSection,
   searchCitationLines,
   stepSourcesLines,
@@ -774,6 +775,7 @@ export function buildDebriefImmutableSystemPrompt(params: {
   preloadedItems: DebriefPreloadedItemDTO[];
   triageSummaryLines: string[];
   preloadedCitations: CitationRecord[];
+  sources?: Parameters<typeof officialSourcesSection>[1];
   outOfScopeRules: OutOfScopeRuleSummary[];
 }): string {
   const { debriefSummary, preloadedItems } = params;
@@ -798,7 +800,7 @@ ${debriefLookupAndScopeSection(params.outOfScopeRules)}
 
 ${pinnedQuestionsSection(preloadedItems)}
 
-${officialSourcesSection(params.preloadedCitations)}`;
+${officialSourcesSection(params.preloadedCitations, params.sources)}`;
 }
 
 function buildDebriefDynamicContextTail(params: {
@@ -807,6 +809,7 @@ function buildDebriefDynamicContextTail(params: {
   focusedItem: DebriefPreloadedItemDTO | null;
   focusedScenario?: DebriefFocusedScenarioDTO | null;
   dynamicCitations: CitationRecord[];
+  questionSources?: NumberedStepSource[];
   questionOnScreen?: QuestionOnScreen | null;
   surfaceProjections?: SurfaceProjection[];
   previousReplyStopped?: boolean;
@@ -828,6 +831,7 @@ function buildDebriefDynamicContextTail(params: {
   }
 
   lines.push(...searchCitationLines(params.dynamicCitations));
+  lines.push(...stepSourcesLines(params.questionSources ?? [], QUESTION_SOURCES_LABEL));
 
   if (params.previousReplyStopped) {
     lines.push(
@@ -910,24 +914,28 @@ export function buildDebriefCompactedPromptContext(params: {
   focusedItem: DebriefPreloadedItemDTO | null;
   focusedScenario?: DebriefFocusedScenarioDTO | null;
   dynamicCitations: CitationRecord[];
+  /** Of the focused question, when the Debrief didn't start with them. */
+  questionSources?: NumberedStepSource[];
+  shortSources?: ShortSources;
   questionOnScreen?: QuestionOnScreen | null;
   surfaceProjections?: SurfaceProjection[];
   previousReplyStopped?: boolean;
   maxInputTokens?: number;
 }): CompactedPromptResult {
   const maxInputTokens = params.maxInputTokens ?? TUTOR_MAX_INPUT_TOKENS;
-  const systemTokens = estimateTokens(params.immutableSystemPrompt);
-  const dynamicTail = buildDebriefDynamicContextTail({
-    debriefSummary: params.debriefSummary,
-    preloadedItems: params.preloadedItems,
-    focusedItem: params.focusedItem,
-    focusedScenario: params.focusedScenario,
-    dynamicCitations: params.dynamicCitations,
-    questionOnScreen: params.questionOnScreen,
-    surfaceProjections: params.surfaceProjections,
-    previousReplyStopped: params.previousReplyStopped,
-  });
-  const tailTokens = estimateModelInputTokens(dynamicTail) + 16;
+  const short = params.shortSources;
+  const systemTokens = estimateTokens(short?.immutableSystemPrompt ?? params.immutableSystemPrompt);
+  const dynamicTail = buildDebriefDynamicContextTail(params);
+  const tailTokens =
+    estimateModelInputTokens(
+      short
+        ? buildDebriefDynamicContextTail({
+            ...params,
+            dynamicCitations: short.dynamicCitations,
+            questionSources: [],
+          })
+        : dynamicTail
+    ) + 16;
 
   const fullMessages: UIMessage[] = params.committedMessages.map((r) => r.message);
   if (params.pendingUserMessage) {

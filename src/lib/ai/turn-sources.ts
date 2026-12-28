@@ -14,12 +14,16 @@ import {
   type TurnFenceSpec,
 } from '@/lib/db/tutor-sessions';
 import type { LoadedDebriefSessionContext } from '@/lib/debrief';
+import type { DebriefPreloadedItemDTO } from '@/lib/debrief/types';
 import type { LoadedTutorSessionContext } from '@/lib/lesson/session-service';
 
-/** A Step source with its [n] in this conversation. */
+/** A source of the Step, or of the question the Learner looks at, with its [n]. */
 export interface NumberedStepSource {
   index: number;
-  source: StepSource;
+  source: Pick<
+    StepSource,
+    'origin' | 'docTitle' | 'headingPath' | 'docSlug' | 'corpusVersion' | 'parts'
+  >;
 }
 
 /** Full passage text by [n]. Server only: `CitationRecord` goes to the browser, this doesn't. */
@@ -32,9 +36,9 @@ export interface TurnSources {
   changedCitations: CitationRecord[];
   /** For the part of the prompt that is the same for every Step. */
   prefixCitations: CitationRecord[];
-  /** Whether those give their full text. Content without Step sources keeps the short excerpts. */
+  /** Whether those give their full text. A Lesson without Step sources keeps the short excerpts. */
   hasFullPrefix: boolean;
-  /** Numbers of the question the Learner looks at in a Debrief. */
+  /** Numbers of the question the Learner looks at in a Debrief. These are the last to go. */
   focusedIndices: ReadonlySet<number>;
   /** For the end of the prompt. `createSourceBudget` decides how many of them fit. */
   stepSources: NumberedStepSource[];
@@ -62,10 +66,54 @@ function sourceBeatId(
   return isAfterQuiz ? context.beats.at(-1)?.beatId : context.beats[input.beatIndex]?.beatId;
 }
 
+/** The numbers of the sources that a question of the attempt names. */
+function questionIndices(
+  item: DebriefPreloadedItemDTO | null,
+  citations: readonly CitationRecord[]
+): Set<number> {
+  const matching = (item?.sourceRefs ?? []).flatMap(({ refType, refValue }) => {
+    const ofSection = citations.filter((c) => c.sectionKey === refValue);
+    if (refType === 'section_key' && ofSection.length > 0) return ofSection;
+    const docSlug = refValue.split('#')[0];
+    return citations.filter((c) => c.docSlug === docSlug);
+  });
+  return new Set(matching.map((c) => c.index));
+}
+
+/** A Debrief goes over mistakes with the full text of the sources that its questions name. */
+function debriefSources(
+  debriefContext: LoadedDebriefSessionContext,
+  citations: CitationRecord[],
+  passages: CitationPassages
+): TurnSources {
+  const focusedIndices = questionIndices(debriefContext.focusedItem, citations);
+  const later = citations.filter((c) => c.sourceStage === 'search_docs');
+  // Loaded when the Learner opened a question that the Debrief didn't start with.
+  const ofQuestion = later.filter((c) => focusedIndices.has(c.index) && passages.has(c.index));
+  return {
+    citations,
+    changedCitations: [],
+    prefixCitations: citations.filter((c) => c.sourceStage === 'preload'),
+    hasFullPrefix: true,
+    focusedIndices,
+    stepSources: ofQuestion.map((citation) => ({
+      index: citation.index,
+      source: {
+        ...citation,
+        origin: 'docs',
+        corpusVersion: citation.corpusVersion ?? 'pinned',
+        parts: [...passages.get(citation.index)!],
+      },
+    })),
+    searchCitations: later.filter((c) => !ofQuestion.includes(c)),
+    passages,
+  };
+}
+
 /**
  * The sources the Tutor has for one message. In a Lesson these are the Step's own, from the active
  * release, also when the Lesson itself is finished and stays on an older one. Without stored ones,
- * and in a Debrief, they are the citations that the session was opened with.
+ * they are the citations that the session was opened with.
  */
 export async function resolveTurnSources(input: {
   lessonContext: LoadedTutorSessionContext | null;
@@ -122,6 +170,8 @@ export async function resolveTurnSources(input: {
       if (!(err instanceof TurnFencedError)) throw err;
     }
   }
+
+  if (debriefContext) return debriefSources(debriefContext, input.citations, passagesOf(rows));
 
   return {
     citations: input.citations,
