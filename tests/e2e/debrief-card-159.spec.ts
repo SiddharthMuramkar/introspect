@@ -59,7 +59,11 @@ test.describe('Ticket #159 — the card in Go over your mistakes', () => {
       ],
       replies: [
         { matchUserText: 'tell me about question 9', content: 'Question 9 was left blank.' },
-        { matchUserText: 'and question 7', content: 'In question 7 the order matters [1].', delayMs: 1_500 },
+        {
+          matchUserText: 'and question 7',
+          content: 'In question 7 the order matters for hooks around a tool call [1].',
+          delayMs: 1_500,
+        },
         { matchUserText: 'what is a hook', content: 'A hook is code that runs at a fixed point.' },
         { matchUserText: 'the next one please', content: "Let's look at question 8. What did you miss?" },
       ],

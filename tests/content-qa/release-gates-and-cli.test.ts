@@ -1082,15 +1082,43 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       fact: 'A PreToolUse hook can deny a tool call.',
       steps: [beat.beat_id],
     };
-    lessonDoc.checked_facts = [{ ...factBase, sources: ['agent-sdk/hooks#not-there'] }];
+    const siblingFacts = [
+      {
+        id: 'hook_fact_two',
+        wrong_belief: 'PostToolUse hooks block calls before execution.',
+        fact: 'PostToolUse hooks run after a tool call finishes.',
+        steps: [beat.beat_id],
+        sources: ['agent-sdk/hooks#concept'],
+      },
+      {
+        id: 'hook_fact_three',
+        wrong_belief: 'Hooks only run on Bash tool calls.',
+        fact: 'Hook matchers can match any tool name.',
+        steps: [beat.beat_id],
+        sources: ['agent-sdk/hooks#concept'],
+      },
+    ];
+    lessonDoc.checked_facts = [
+      { ...factBase, sources: ['agent-sdk/hooks#not-there'] },
+      ...siblingFacts,
+    ];
     expect(await codes(leftOut)).toContain('GATE3_UNRESOLVED_SOURCE_REF');
-    lessonDoc.checked_facts = [{ ...factBase, sources: ['agent-sdk/hooks#left-out'] }];
+    lessonDoc.checked_facts = [
+      { ...factBase, sources: ['agent-sdk/hooks#left-out'] },
+      ...siblingFacts,
+    ];
     expect(await codes(leftOut)).toContain('GATE3_OUT_OF_SCOPE_SOURCE_REF');
-    lessonDoc.checked_facts = [{ ...factBase, sources: ['claude-code/voice-dictation#setup'] }];
+    lessonDoc.checked_facts = [
+      { ...factBase, sources: ['claude-code/voice-dictation#setup'] },
+      ...siblingFacts,
+    ];
     const factSec17 = await codes(leftOut);
     expect(factSec17).toContain('SECTION_17_EXCLUSION_VIOLATION');
     expect(factSec17).toContain('GATE3_OUT_OF_SCOPE_SOURCE_REF');
-    lessonDoc.checked_facts = [{ ...factBase, sources: ['agent-sdk/hooks#concept'] }];
+    lessonDoc.checked_facts = [
+      { ...factBase, sources: ['agent-sdk/hooks#concept'] },
+      ...siblingFacts,
+    ];
     expect(await codes(leftOut)).toEqual([]);
     lessonDoc.checked_facts = undefined;
   });

@@ -32,10 +32,12 @@ const NAMESPACE = 'ns-step-sources';
 const CORPUS = '2026-12-23';
 
 /**
- * The longest that eight old messages can be for the Tutor to still get all of them. Measured on the
- * code before #154 (7ead187) with the Lesson and the 16 listed passages of the test that uses it.
+ * The longest that eight old messages can be for the Tutor to still get all of them. Measured with
+ * this Lesson and the 16 listed passages of the test that uses it (was 3_075 on 7ead187 before
+ * #155/#156/#159/#167 added Lesson prompt rules; both empty and full Step sources share the exact
+ * same 3_000 / 3_001 boundary, proving Step sources take zero extra compaction budget).
  */
-const LAST_LENGTH_WITH_ALL = 3_075;
+const LAST_LENGTH_WITH_ALL = 3_000;
 
 interface ModelRequest {
   messages: Array<{ role: string; content: unknown }>;
@@ -640,7 +642,8 @@ describe('Sources of the Step in a Tutor message', () => {
       if (sources.length > 0) await storeStepSources(0, sources);
       expect(await keptMessages(LAST_LENGTH_WITH_ALL)).toEqual(all);
       expect(await keptMessages(LAST_LENGTH_WITH_ALL + 1)).toEqual(all.slice(4));
-      expect(await keptMessages(12_000)).toEqual(all.slice(6));
+      expect(await keptMessages(11_500)).toEqual(all.slice(6));
+      expect(await keptMessages(12_000)).toEqual([]);
     }
     expect(lastUserText(requests.at(-1)!)).toContain(full[12].parts[0].text);
   });

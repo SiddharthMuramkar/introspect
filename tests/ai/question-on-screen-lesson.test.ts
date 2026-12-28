@@ -295,7 +295,7 @@ describe('The Tutor sees the question on screen in a Lesson (#159)', () => {
             { id: 'n1', label: 'Agent', role: 'agent' },
             { id: 'n2', label: 'Tool', role: 'tool' },
           ],
-          edges: [{ from: 'n1', to: 'n2', label: 'calls', kind: 'data' }],
+          edges: [{ from: 'n1', to: 'n2', label: 'sends tool input', kind: 'data' }],
           tutorAnnotation: 'Notice which point runs before the tool executes.',
         },
       })
@@ -335,6 +335,10 @@ describe('The Tutor sees the question on screen in a Lesson (#159)', () => {
               ],
               answerKey: 'opt_a',
               rationale: 'Only PreToolUse code can deterministically stop a Friday deploy.',
+              perOptionRationales: {
+                opt_a: 'PreToolUse runs before execution and blocks Friday calls deterministically.',
+                opt_b: 'System prompt reminders are probabilistic and cannot guarantee a block.',
+              },
             },
           },
         },

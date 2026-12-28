@@ -197,7 +197,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
                 },
                 {
                   content:
-                    'On Question 3, compare what each setup does before the refund goes out [1]. Try this ungraded remedial drill below (excluded from Mastery).',
+                    'On Question 3, compare what each setup does before the refund goes out to block disallowed refunds [1]. Try this ungraded remedial drill below (excluded from Mastery).',
                 },
               ],
             },

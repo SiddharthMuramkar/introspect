@@ -141,7 +141,7 @@ describe('The introduction of a practice question (#159)', () => {
       { text: ['First words. ', 'More words.'] },
     ]);
     const words = turn.chunks.filter((c) => c.type === 'text-delta').map((c) => c.delta);
-    expect(words).toEqual(['First words. ', 'More words.']);
+    expect(words).toEqual(['First words.', ' More words.']);
   });
 
   it('replaces a leaking Step-2 intro on tool-first practice turns with "Here is one to try."', async () => {

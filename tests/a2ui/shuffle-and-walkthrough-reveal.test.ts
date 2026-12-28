@@ -104,9 +104,22 @@ async function buildLesson111FixtureDir(): Promise<string> {
   });
   await fs.writeFile(syllabusPath, stringifyYaml(syllabus), 'utf8');
 
-  await fs.copyFile(
-    path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-1.yaml'),
-    path.join(dir, 'lessons/topic-1-1-lesson-1.yaml')
+  const lesson111Raw = parseYaml(
+    await fs.readFile(
+      path.join(PUBLIC_CONTENT_DIR, 'lessons/domain-1/topic-1-1-lesson-1.yaml'),
+      'utf8'
+    )
+  ) as Record<string, unknown>;
+  // Subset fixture omits topic-1-1-lesson-2 (which owns the agentic_loop simulator).
+  if (Array.isArray(lesson111Raw.teaching_beats)) {
+    for (const beat of lesson111Raw.teaching_beats as Array<Record<string, unknown>>) {
+      delete beat.another_way_simulators;
+    }
+  }
+  await fs.writeFile(
+    path.join(dir, 'lessons/topic-1-1-lesson-1.yaml'),
+    stringifyYaml(lesson111Raw),
+    'utf8'
   );
   const assetsToCopy = [
     'asset_d1_t1_l1_loop_arch.yaml',

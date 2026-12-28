@@ -151,7 +151,7 @@ test.describe('Ticket #36 — Mock Exam Debrief Triage, Per-Item Q58 Jump, Lazy 
                 },
                 {
                   content:
-                    'Loaded Question 58 and Scenario 4 misses from your pinned attempt [1]. Complete this ungraded remedial Drill below — it is excluded from Mastery and review-suggestion clearing.',
+                    'Loaded Question 58 and Scenario 4 misses on agentic loop stop_reason checks from your pinned attempt [1]. Complete this ungraded remedial Drill below — it is excluded from Mastery and review-suggestion clearing.',
                 },
               ],
             },

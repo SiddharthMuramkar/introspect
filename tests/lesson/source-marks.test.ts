@@ -391,6 +391,10 @@ describe('Source marks in a Tutor reply', () => {
           ],
           answerKey: 'A',
           rationale: 'PreToolUse runs before the tool does.',
+          perOptionRationales: {
+            A: 'PreToolUse fires before the tool runs so it can deny or modify the call.',
+            B: 'PostToolUse fires only after the tool has already finished executing.',
+          },
           ...(citationIndices ? { citationIndices } : {}),
         }),
         reply('Try this short question.'),
