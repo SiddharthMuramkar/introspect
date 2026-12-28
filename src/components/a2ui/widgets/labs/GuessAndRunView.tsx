@@ -67,7 +67,9 @@ function buildRunAnnouncement(run: NonNullable<GuessAndRunScreen['run']>): strin
 export function GuessAndRunView({ context }: { context: ComponentContext }) {
   const controlsRef = useRef<HTMLDivElement>(null);
   const runBtnRef = useRef<HTMLButtonElement>(null);
+  const resultBoxRef = useRef<HTMLDivElement>(null);
   const resultLineRef = useRef<HTMLParagraphElement>(null);
+  const rowsRef = useRef<HTMLOListElement>(null);
   const lastChangedRef = useRef<LastChangedControl | null>(null);
 
   const lab = useLab<GuessAndRunScreen, GuessAndRunDraft, GuessAndRunAction>(context, {
@@ -85,25 +87,49 @@ export function GuessAndRunView({ context }: { context: ComponentContext }) {
       }
       const lastChangedEl = findLastChangedElement(controlsRef.current, lastChangedRef.current);
       lastChangedRef.current = null;
-      let revealAnchor: HTMLElement | null = runBtnRef.current;
-      if (lastChangedEl && resultLineRef.current) {
-        const container = findVerticalScrollContainer(resultLineRef.current);
-        const viewHeight = container
-          ? container.clientHeight
-          : typeof window !== 'undefined'
-            ? window.innerHeight
-            : 0;
-        const viewTop = container ? container.getBoundingClientRect().top : 0;
-        const changedRect = lastChangedEl.getBoundingClientRect();
-        const resultRect = resultLineRef.current.getBoundingClientRect();
-        const span = resultRect.bottom - changedRect.top;
-        const maxSpan = viewHeight > 0 ? Math.max(0, viewHeight - 24) : Infinity;
-        if (changedRect.top >= viewTop - 1 && span <= maxSpan) {
-          revealAnchor = lastChangedEl;
-        }
-      }
       return {
-        reveal: [revealAnchor, resultLineRef.current],
+        reveal: () => {
+          let revealAnchor: HTMLElement | null = runBtnRef.current;
+          let revealEnd: HTMLElement | null = resultLineRef.current;
+          if (resultLineRef.current) {
+            const container = findVerticalScrollContainer(resultLineRef.current);
+            const viewHeight = container
+              ? container.clientHeight
+              : typeof window !== 'undefined'
+                ? window.innerHeight
+                : 0;
+            const maxSpan = viewHeight > 0 ? Math.max(0, viewHeight - 24) : Infinity;
+            const resultRect = resultLineRef.current.getBoundingClientRect();
+            if (lastChangedEl?.isConnected) {
+              const changedRect = lastChangedEl.getBoundingClientRect();
+              const span = resultRect.bottom - changedRect.top;
+              if (span <= maxSpan) {
+                revealAnchor = lastChangedEl;
+              }
+            }
+            if (revealAnchor) {
+              const anchorRect = revealAnchor.getBoundingClientRect();
+              const rowsRect = rowsRef.current?.getBoundingClientRect();
+              const boxRect = resultBoxRef.current?.getBoundingClientRect();
+              if (
+                rowsRef.current &&
+                rowsRect &&
+                rowsRect.bottom >= resultRect.bottom &&
+                rowsRect.bottom - anchorRect.top <= maxSpan
+              ) {
+                revealEnd = rowsRef.current;
+              } else if (
+                resultBoxRef.current &&
+                boxRect &&
+                boxRect.bottom >= resultRect.bottom &&
+                boxRect.bottom - anchorRect.top <= maxSpan
+              ) {
+                revealEnd = resultBoxRef.current;
+              }
+            }
+          }
+          return [revealAnchor, revealEnd];
+        },
         focus: runBtnRef.current,
         announce: next.screen.run ? buildRunAnnouncement(next.screen.run) : undefined,
       };
@@ -163,16 +189,23 @@ export function GuessAndRunView({ context }: { context: ComponentContext }) {
         />
         {screen.run &&
           (outOfDate ? (
-            <ResultBox tone="neutral" line="Run again" lineRef={resultLineRef} />
+            <ResultBox
+              tone="neutral"
+              line="Run again"
+              boxRef={resultBoxRef}
+              lineRef={resultLineRef}
+            />
           ) : (
             <ResultBox
               tone={screen.run.goalReached ? 'right' : 'wrong'}
               line={formatResultLine(screen.run)}
               why={formatResultWhy(screen.run)}
+              boxRef={resultBoxRef}
               lineRef={resultLineRef}
             />
           ))}
         <ResultRows
+          boxRef={rowsRef}
           rows={screen.rows.map((row) => ({
             id: row.id,
             title: row.title,

@@ -15,10 +15,12 @@ import {
   LabFrame,
   ResetButton,
 } from '@/components/a2ui/widgets/labs/LabFrame';
+import { OrderView } from '@/components/a2ui/widgets/labs/OrderView';
 import { SizeView } from '@/components/a2ui/widgets/labs/SizeView';
 import { TurnsView } from '@/components/a2ui/widgets/labs/TurnsView';
 import { useLab } from '@/components/a2ui/widgets/labs/use-lab';
 import type { BuildScreen } from '@/lib/labs/request-lab/build/types';
+import type { OrderScreen } from '@/lib/labs/request-lab/order/types';
 import type { SizeScreen } from '@/lib/labs/request-lab/size/types';
 import type { TurnsScreen } from '@/lib/labs/request-lab/turns/types';
 import type { ChangeAFactScreen } from '@/lib/labs/what-if-lab/change-a-fact/types';
@@ -1884,6 +1886,7 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
         };
       }) => void;
     }) => Promise<PersistedSurfaceDTO | null>;
+    onDraftChange?: (surfaceId: string, patch: Record<string, unknown>) => void;
   }) {
     const stateKey = params.kind === 'request_lab' ? 'requestLab' : 'whatIfLab';
     const statePath = `/${stateKey}`;
@@ -1892,6 +1895,7 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
       current: {
         setServerState: (next: typeof params.initial) => void;
         setSurfaceId: (id: string) => void;
+        getDirtyOverlay: () => Record<string, Record<string, unknown>>;
       } | null;
     } = { current: null };
 
@@ -1901,13 +1905,17 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
       const [dirtyDraftOverlay, setDirtyDraftOverlay] = useState<
         Record<string, Record<string, unknown>>
       >({});
+      const overlayRef = useRef(dirtyDraftOverlay);
+      overlayRef.current = dirtyDraftOverlay;
 
       ctrlRef.current = {
         setServerState: (next) => {
           setSurface(next);
+          overlayRef.current = {};
           setDirtyDraftOverlay({});
         },
         setSurfaceId,
+        getDirtyOverlay: () => overlayRef.current,
       };
 
       const appliedRef = useRef(params.initial);
@@ -1932,10 +1940,15 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
 
       const callbacks: WidgetCallbacksValue = {
         onDraftChange: (sid, patch) => {
-          setDirtyDraftOverlay((prev) => ({
-            ...prev,
-            [sid]: { ...(prev[sid] ?? {}), ...patch },
-          }));
+          params.onDraftChange?.(sid, patch);
+          setDirtyDraftOverlay((prev) => {
+            const next = {
+              ...prev,
+              [sid]: { ...(prev[sid] ?? {}), ...patch },
+            };
+            overlayRef.current = next;
+            return next;
+          });
         },
         onRunSimulation: () => {},
         onSubmitConceptCheck: () => {},
@@ -1946,6 +1959,7 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
           setDirtyDraftOverlay((prev) => {
             const next = { ...prev };
             delete next[sid];
+            overlayRef.current = next;
             return next;
           });
         },
@@ -1964,7 +1978,7 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
       );
     }
 
-    return { Host, getCtrl: () => ctrlRef.current! };
+    return { Host, getCtrl: () => ctrlRef.current!, dataModel };
   }
 
   function setRect(el: MiniElement | null, top: number, bottom: number) {
@@ -2520,7 +2534,7 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
     expect(doc.activeElement.value).toBe('middle');
   });
 
-  it('(#13, #25, #48-#50, #55-#56, #64, #75-#76) TurnsView reveals replyNote + cards on Send, reveals cards on card pick, and updates pathEnded label + rewind sent-line', async () => {
+  it('(#6, #13, #25, #48-#50, #55-#56, #64, #75-#76) TurnsView reveals replyNote + cards on Send, reveals cards on card pick, and preserves screen.choicesLabel + sent-line on pathEnded', async () => {
     let fakeNow = 1000;
     const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => fakeNow);
     try {
@@ -2648,13 +2662,15 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
     });
     expect(pane.scrollTop).toBeGreaterThan(189);
 
-    // Send 2 -> pathEnded=true, allPathsTaken=false
+    // Send 2 -> pathEnded=true, allPathsTaken=false (#6: legend stays content-driven, sent-line preserves count + resendNote)
     fakeNow += 600;
     await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
-    expect(doc.querySelector('legend')?.textContent).toBe('Try the other result from the first step');
-    expect(doc.querySelector('[data-testid="lab-sent-line"]')?.textContent).toContain('5 messages sent');
+    expect(doc.querySelector('legend')?.textContent).toBe('What does the tool return?');
+    expect(doc.querySelector('[data-testid="lab-sent-line"]')?.textContent).toBe(
+      '5 messages sent. Claude remembers nothing between sends.'
+    );
 
-    // Picking a Turn-1 card while pathEnded=true updates lab-sent-line to rewind wording (not stale "5 messages sent")
+    // Picking a Turn-1 card while pathEnded=true keeps the #160 sent-count + resendNote line intact
     const fullInput = doc.querySelector('[data-testid="lab-option-full"] input')!;
     await React.act(async () => {
       fullInput.checked = true;
@@ -2664,14 +2680,15 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
       doc.defaultView.flushAnimationFrames();
     });
     expect(doc.querySelector('[data-testid="lab-sent-line"]')?.textContent).toBe(
-      'List rewound to 3 messages. Click Send to Claude to try this branch.'
+      '5 messages sent. Claude remembers nothing between sends.'
     );
 
-    // Send 3 -> pathEnded=true, allPathsTaken=true
+    // Send 3 -> pathEnded=true, allPathsTaken=true (#6: legend stays screen.choicesLabel)
     fakeNow += 600;
     await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
-    expect(doc.querySelector('legend')?.textContent).toBe(
-      'Try either result from the first step again'
+    expect(doc.querySelector('legend')?.textContent).toBe('What does the tool return?');
+    expect(doc.querySelector('[data-testid="lab-sent-line"]')?.textContent).toBe(
+      '3 messages sent. Claude remembers nothing between sends.'
     );
     } finally {
       nowSpy.mockRestore();
@@ -2917,102 +2934,164 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
     expect(doc.activeElement.value).toBe('search-other');
   });
 
-  it('(#43, #61, #80) GuessAndRunView groups sections with space-y-3 and keeps Run reveal anchored to Run button when lastChangedEl is far above', async () => {
-    const guessScreen: GuessAndRunScreen = {
-      goal: 'Handle every reply',
-      controls: [
-        {
-          type: 'options',
-          id: 'rule',
-          label: 'Rule',
-          start: 'has_text',
-          options: [
-            { id: 'has_text', label: 'Has text' },
-            { id: 'stop_reason', label: 'Look at stop_reason' },
-          ],
-        },
-      ],
-      guess: {
-        label: 'Guess',
-        options: [{ id: 'all', label: 'All' }],
-      },
-      rows: [{ id: 'r1', title: 'Row 1', detail: null }],
-      run: null,
-    };
-    const afterRunScreen: GuessAndRunScreen = {
-      ...guessScreen,
-      run: {
-        settings: { rule: 'stop_reason' },
-        goalReached: true,
-        guessed: 'All',
-        line: 'All went right.',
-        why: 'stop_reason tells you why Claude stopped.',
-        note: null,
-        rows: { r1: { right: true, text: 'Right.', changed: false } },
-        number: 1,
-      },
-    };
-
-    const { Host } = createGenericLabHarness<
-      GuessAndRunScreen,
-      { settings: Record<string, string>; guess: string | null }
-    >({
-      kind: 'what_if_lab',
-      form: 'guess_and_run',
-      initial: {
-        revision: 1,
-        state: {
-          lab: { form: 'guess_and_run', actionCount: 0, lastSubmissionId: null, screen: guessScreen },
-          labDraft: { settings: { rule: 'has_text' }, guess: 'all' },
-          completed: false,
-        },
-      },
-      renderView: (context) => <GuessAndRunView context={context} />,
-      onLabAction: async (ctrl, req) => {
-        const nextSnap = {
-          revision: 2,
-          state: {
-            lab: { form: 'guess_and_run', actionCount: 1, lastSubmissionId: req.submissionId, screen: afterRunScreen },
-            labDraft: { settings: { rule: 'stop_reason' }, guess: null },
-            completed: true,
+  it('(#7, #12, #16, #43, #61, #71, #80) GuessAndRunView groups sections with space-y-3, reveals scrolled-above lastChangedEl when span fits, stays on Run when span exceeds maxSpan, and reveals rowsRef when it fits', async () => {
+    let fakeNow = 10_000;
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => fakeNow);
+    try {
+      const guessScreen: GuessAndRunScreen = {
+        goal: 'Handle every reply',
+        controls: [
+          {
+            type: 'options',
+            id: 'rule',
+            label: 'Rule',
+            start: 'has_text',
+            options: [
+              { id: 'has_text', label: 'Has text' },
+              { id: 'stop_reason', label: 'Look at stop_reason' },
+            ],
           },
-        };
-        ctrl.setServerState(nextSnap);
-        return { ok: true, revision: 2, surface: nextSnap } as unknown as RpcResponse;
-      },
-    });
+        ],
+        guess: {
+          label: 'Guess',
+          options: [{ id: 'all', label: 'All' }],
+        },
+        rows: [{ id: 'r1', title: 'Row 1', detail: null }],
+        run: null,
+      };
+      const makeAfterRun = (rule: string, num: number): GuessAndRunScreen => ({
+        ...guessScreen,
+        run: {
+          settings: { rule },
+          goalReached: true,
+          guessed: num === 1 ? 'All' : null,
+          line: 'All went right.',
+          why: 'stop_reason tells you why Claude stopped.',
+          note: null,
+          rows: { r1: { right: true, text: 'Right.', changed: false } },
+          number: num,
+        },
+      });
 
-    await React.act(async () => {
-      root.render(<Host />);
-    });
+      let runCount = 0;
+      const { Host } = createGenericLabHarness<
+        GuessAndRunScreen,
+        { settings: Record<string, string>; guess: string | null }
+      >({
+        kind: 'what_if_lab',
+        form: 'guess_and_run',
+        initial: {
+          revision: 1,
+          state: {
+            lab: { form: 'guess_and_run', actionCount: 0, lastSubmissionId: null, screen: guessScreen },
+            labDraft: { settings: { rule: 'has_text' }, guess: 'all' },
+            completed: false,
+          },
+        },
+        renderView: (context) => <GuessAndRunView context={context} />,
+        onLabAction: async (ctrl, req) => {
+          runCount += 1;
+          const draft = req.args.labDraft as { settings: Record<string, string> };
+          const rule = draft.settings.rule ?? 'stop_reason';
+          const nextSnap = {
+            revision: runCount + 1,
+            state: {
+              lab: {
+                form: 'guess_and_run',
+                actionCount: runCount,
+                lastSubmissionId: req.submissionId,
+                screen: makeAfterRun(rule, runCount),
+              },
+              labDraft: { settings: { rule }, guess: null },
+              completed: true,
+            },
+          };
+          ctrl.setServerState(nextSnap);
+          return { ok: true, revision: runCount + 1, surface: nextSnap } as unknown as RpcResponse;
+        },
+      });
 
-    // Grouping uses space-y-3
-    const rowsEl = doc.querySelector('[data-testid="lab-rows"]')!;
-    expect(rowsEl.parentElement?.className).toContain('space-y-3');
+      await React.act(async () => {
+        root.render(<Host />);
+      });
 
-    const pane = doc.querySelector('[data-testid="lesson-teaching-pane"]')!;
-    configureScrollPane(pane, { top: 56, height: 733, scrollHeight: 2000, scrollTop: 320 });
+      // Grouping uses space-y-3
+      const rowsEl = doc.querySelector('[data-testid="lab-rows"]')!;
+      expect(rowsEl.parentElement?.className).toContain('space-y-3');
 
-    // Pick setting, then click Run while lastChangedEl is scrolled above the viewport (-120..-60)
-    const stopReasonInput = doc.querySelector('[data-testid="lab-option-stop_reason"] input')!;
-    await React.act(async () => {
-      stopReasonInput.checked = true;
-      stopReasonInput.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
-    });
-    const runBtn = doc.querySelector('[data-testid="lab-act-button"]')!;
-    runBtn.focus();
-    await React.act(async () => {
-      runBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
-    });
+      const pane = doc.querySelector('[data-testid="lesson-teaching-pane"]')!;
+      configureScrollPane(pane, { top: 56, height: 733, scrollHeight: 2000, scrollTop: 320 });
 
-    setRect(doc.querySelector('[data-testid="lab-option-stop_reason"]'), -120, -60);
-    setRect(doc.querySelector('[data-testid="lab-act-button"]'), 180, 220);
-    setRect(doc.querySelector('[data-testid="lab-result"] p'), 244, 270);
-    await React.act(async () => {
-      doc.defaultView.flushAnimationFrames();
-    });
-    // Because lastChangedEl is scrolled far above, Run must NOT jump scroll up and push results off-screen!
-    expect(pane.scrollTop).toBe(320);
+      // (a) lastChangedEl scrolled above viewTop (-120..-60) AND span (270 - -120 = 390 <= 709) fits:
+      // Run MUST scroll up minimally so lastChangedEl and resultLineRef are both visible together.
+      const stopReasonInput = doc.querySelector('[data-testid="lab-option-stop_reason"] input')!;
+      await React.act(async () => {
+        stopReasonInput.checked = true;
+        stopReasonInput.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      });
+      const runBtn = doc.querySelector('[data-testid="lab-act-button"]')!;
+      runBtn.focus();
+      await React.act(async () => {
+        runBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      });
+
+      setRect(doc.querySelector('[data-testid="lab-option-stop_reason"]'), -120, -60);
+      setRect(doc.querySelector('[data-testid="lab-act-button"]'), 180, 220);
+      setRect(doc.querySelector('[data-testid="lab-result"]'), 232, 320);
+      setRect(doc.querySelector('[data-testid="lab-result"] p'), 244, 270);
+      setRect(doc.querySelector('[data-testid="lab-rows"]'), 332, 700);
+      await React.act(async () => {
+        doc.defaultView.flushAnimationFrames();
+      });
+      // neededUp = 56 - (-120) + 12 = 188 -> scrollTop = 320 - 188 = 132
+      expect(pane.scrollTop).toBe(132);
+
+      // (b) span > maxSpan (-300..-240 to 500 = 800 > 709):
+      // Run stays anchored to runBtnRef and does NOT jump up and push resultLineRef off-screen!
+      fakeNow += 600;
+      pane.scrollTop = 520;
+      const hasTextInput = doc.querySelector('[data-testid="lab-option-has_text"] input')!;
+      await React.act(async () => {
+        hasTextInput.checked = true;
+        hasTextInput.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      });
+      await React.act(async () => {
+        runBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      });
+      setRect(doc.querySelector('[data-testid="lab-option-has_text"]'), -300, -240);
+      setRect(doc.querySelector('[data-testid="lab-act-button"]'), 410, 450);
+      setRect(doc.querySelector('[data-testid="lab-result"]'), 462, 540);
+      setRect(doc.querySelector('[data-testid="lab-result"] p'), 474, 500);
+      setRect(doc.querySelector('[data-testid="lab-rows"]'), 552, 720);
+      await React.act(async () => {
+        doc.defaultView.flushAnimationFrames();
+      });
+      expect(pane.scrollTop).toBe(520);
+
+      // (c) rowsRef fits with revealAnchor inside maxSpan (860 - 260 = 600 <= 709) while rowsRef sits below fold:
+      // Run scrolls down minimally so rowsRef is completely revealed alongside lastChangedEl!
+      fakeNow += 600;
+      pane.scrollTop = 0;
+      await React.act(async () => {
+        stopReasonInput.checked = true;
+        stopReasonInput.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      });
+      await React.act(async () => {
+        runBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      });
+      setRect(doc.querySelector('[data-testid="lab-option-stop_reason"]'), 260, 320);
+      setRect(doc.querySelector('[data-testid="lab-act-button"]'), 460, 500);
+      setRect(doc.querySelector('[data-testid="lab-result"]'), 512, 600);
+      setRect(doc.querySelector('[data-testid="lab-result"] p'), 524, 550);
+      setRect(doc.querySelector('[data-testid="lab-rows"]'), 612, 860);
+      await React.act(async () => {
+        doc.defaultView.flushAnimationFrames();
+      });
+      // paneBottom = 789; rows bottom = 860 -> neededDown = 860 - 789 + 12 = 83
+      expect(pane.scrollTop).toBeGreaterThanOrEqual(80);
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it('(#44, #66, #83) CodeBox followNewest snaps scrollTop onto a whole [data-code-row] top and BuildView anchors followTarget on next-message-open', async () => {
@@ -3097,5 +3176,612 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
       codeRoot.unmount();
     });
     doc.body.removeChild(codeHost);
+  });
+
+  it('(#4) SizeView and OrderView lost-reply recovery preserves newly edited drafts when cleanDraft upgrades changed/moved false -> true', async () => {
+    let fakeNow = 20_000;
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => fakeNow);
+    try {
+      // --- Part 1: SizeView (changed: false -> true) ---
+      const baseSize: SizeScreen = {
+        goal: 'Keep the request short',
+        limitTokens: 200000,
+        controls: [
+          {
+            type: 'options',
+            id: 'guides',
+            label: 'Guides',
+            start: 'all',
+            options: [
+              { id: 'all', label: 'All 12 guides' },
+              { id: 'one', label: 'One guide' },
+            ],
+          },
+        ],
+        parts: [{ id: 'rules', name: 'Rules', pieces: [{ text: '{}', tokens: 1500 }] }],
+        sentSettings: null,
+        reply: null,
+      };
+      const afterSizeSend1: SizeScreen = {
+        ...baseSize,
+        sentSettings: { guides: 'all' },
+        reply: { code: '{"text":"Reply 1"}', why: 'All guides sent.', addedParts: [] },
+      };
+      const afterSizeSend2: SizeScreen = {
+        ...baseSize,
+        sentSettings: { guides: 'one' },
+        reply: { code: '{"text":"Reply 2"}', why: 'One guide sent.', addedParts: [] },
+      };
+
+      const sizeSent: Array<{ labDraft: unknown; actionCount: number; submissionId: string }> = [];
+      let firstSizeSubId = '';
+
+      const sizeHarness = createGenericLabHarness<
+        SizeScreen,
+        { settings: Record<string, string>; changed: boolean }
+      >({
+        kind: 'request_lab',
+        form: 'size',
+        initial: {
+          revision: 1,
+          state: {
+            lab: { form: 'size', actionCount: 0, lastSubmissionId: null, screen: baseSize },
+            labDraft: { settings: { guides: 'all' }, changed: false },
+            completed: false,
+          },
+        },
+        renderView: (context) => <SizeView context={context} />,
+        onLabAction: async (ctrl, req) => {
+          sizeSent.push({
+            labDraft: req.args.labDraft,
+            actionCount: Number(req.args.actionCount),
+            submissionId: req.submissionId,
+          });
+          if (sizeSent.length === 1) {
+            firstSizeSubId = req.submissionId;
+            throw new LessonActionError('no_answer');
+          }
+          const nextSnap = {
+            revision: 3,
+            state: {
+              lab: { form: 'size', actionCount: 2, lastSubmissionId: req.submissionId, screen: afterSizeSend2 },
+              labDraft: { settings: { guides: 'one' }, changed: false },
+              completed: true,
+            },
+          };
+          ctrl.setServerState(nextSnap);
+          return { ok: true, revision: 3, surface: nextSnap } as unknown as RpcResponse;
+        },
+        onRefreshSurfaceState: async (ctrl) => {
+          const snap = {
+            revision: 2,
+            state: {
+              lab: { form: 'size', actionCount: 1, lastSubmissionId: firstSizeSubId, screen: afterSizeSend1 },
+              labDraft: { settings: { guides: 'all' }, changed: false },
+              completed: false,
+            },
+          };
+          ctrl.setServerState(snap);
+          return {
+            surfaceId: SURFACE_ID,
+            revision: 2,
+            state: snap.state,
+          } as unknown as PersistedSurfaceDTO;
+        },
+      });
+
+      await React.act(async () => {
+        root.render(<sizeHarness.Host />);
+      });
+
+      // Send 1 commits on server but reply is lost; client still sees reply === null.
+      await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+      expect(sizeSent).toHaveLength(1);
+
+      // Learner switches to "One guide" while local reply === null -> local draft has changed: false!
+      const oneInput = doc.querySelector('[data-testid="lab-option-one"] input')!;
+      await React.act(async () => {
+        oneInput.checked = true;
+        oneInput.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      });
+      fakeNow += 600;
+      await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+
+      // Must NOT swallow the edit: follow-up RPC runs with actionCount: 1 and upgraded changed: true!
+      expect(sizeSent).toHaveLength(2);
+      expect(sizeSent[1].actionCount).toBe(1);
+      expect(sizeSent[1].labDraft).toEqual({ settings: { guides: 'one' }, changed: true });
+      expect(sizeSent[1].submissionId).not.toBe(firstSizeSubId);
+
+      // --- Part 2: OrderView (moved: false -> true) ---
+      const baseOrder: OrderScreen = {
+        goal: 'Put stable parts first',
+        intro: 'Move the parts and send.',
+        parts: [
+          { id: 'rules', name: 'Rules', code: 'Be brief.', fixed: false },
+          { id: 'tools', name: 'Tools', code: '{"tools":[]}', fixed: false },
+        ],
+        sends: 0,
+        sentOrder: null,
+        sentLine: null,
+        reply: null,
+        secondCodes: null,
+        fromCache: null,
+      };
+      const afterOrderSend1: OrderScreen = {
+        ...baseOrder,
+        sends: 1,
+        sentOrder: ['rules', 'tools'],
+        sentLine: 'First request sent.',
+        reply: { code: '{"text":"Order reply 1"}', why: 'First order.', closing: null },
+      };
+      const afterOrderSend2: OrderScreen = {
+        ...baseOrder,
+        sends: 1,
+        sentOrder: ['tools', 'rules'],
+        sentLine: 'First request sent.',
+        reply: { code: '{"text":"Order reply 2"}', why: 'New order.', closing: null },
+      };
+
+      const orderSent: Array<{ labDraft: unknown; actionCount: number; submissionId: string }> = [];
+      let firstOrderSubId = '';
+
+      const orderHarness = createGenericLabHarness<
+        OrderScreen,
+        { order: string[]; moved: boolean }
+      >({
+        kind: 'request_lab',
+        form: 'order',
+        initial: {
+          revision: 1,
+          state: {
+            lab: { form: 'order', actionCount: 0, lastSubmissionId: null, screen: baseOrder },
+            labDraft: { order: ['rules', 'tools'], moved: false },
+            completed: false,
+          },
+        },
+        renderView: (context) => <OrderView context={context} />,
+        onLabAction: async (ctrl, req) => {
+          orderSent.push({
+            labDraft: req.args.labDraft,
+            actionCount: Number(req.args.actionCount),
+            submissionId: req.submissionId,
+          });
+          if (orderSent.length === 1) {
+            firstOrderSubId = req.submissionId;
+            throw new LessonActionError('no_answer');
+          }
+          const nextSnap = {
+            revision: 3,
+            state: {
+              lab: { form: 'order', actionCount: 2, lastSubmissionId: req.submissionId, screen: afterOrderSend2 },
+              labDraft: { order: ['tools', 'rules'], moved: false },
+              completed: false,
+            },
+          };
+          ctrl.setServerState(nextSnap);
+          return { ok: true, revision: 3, surface: nextSnap } as unknown as RpcResponse;
+        },
+        onRefreshSurfaceState: async (ctrl) => {
+          const snap = {
+            revision: 2,
+            state: {
+              lab: { form: 'order', actionCount: 1, lastSubmissionId: firstOrderSubId, screen: afterOrderSend1 },
+              labDraft: { order: ['rules', 'tools'], moved: false },
+              completed: false,
+            },
+          };
+          ctrl.setServerState(snap);
+          return {
+            surfaceId: SURFACE_ID,
+            revision: 2,
+            state: snap.state,
+          } as unknown as PersistedSurfaceDTO;
+        },
+      });
+
+      await React.act(async () => {
+        root.render(<orderHarness.Host />);
+      });
+
+      // Send 1 commits on server but reply is lost; client still sees sends === 0.
+      fakeNow += 600;
+      await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+      expect(orderSent).toHaveLength(1);
+
+      // Learner moves Rules down while local sends === 0 -> local draft has moved: false!
+      const moveDownBtn = doc.querySelector('[data-testid="lab-part-rules"] [data-testid="lab-move-down"]')!;
+      await clickButton(moveDownBtn);
+      fakeNow += 600;
+      await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+
+      // Must NOT swallow the reorder: follow-up RPC runs with actionCount: 1 and upgraded moved: true!
+      expect(orderSent).toHaveLength(2);
+      expect(orderSent[1].actionCount).toBe(1);
+      expect(orderSent[1].labDraft).toEqual({ order: ['tools', 'rules'], moved: true });
+      expect(orderSent[1].submissionId).not.toBe(firstOrderSubId);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('(#5) re-stages cleaned draft against fresh base before follow-up RPC so follow-up failure preserves draft in DataModel, overlay, callback, and lostRef', async () => {
+    let fakeNow = 30_000;
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => fakeNow);
+    try {
+      const baseSize: SizeScreen = {
+        goal: 'Keep the request short',
+        limitTokens: 200000,
+        controls: [
+          {
+            type: 'options',
+            id: 'guides',
+            label: 'Guides',
+            start: 'all',
+            options: [
+              { id: 'all', label: 'All 12 guides' },
+              { id: 'one', label: 'One guide' },
+            ],
+          },
+        ],
+        parts: [{ id: 'rules', name: 'Rules', pieces: [{ text: '{}', tokens: 1500 }] }],
+        sentSettings: null,
+        reply: null,
+      };
+      const afterSizeSend1: SizeScreen = {
+        ...baseSize,
+        sentSettings: { guides: 'all' },
+        reply: { code: '{"text":"Reply 1"}', why: 'All guides sent.', addedParts: [] },
+      };
+      const afterSizeSend2: SizeScreen = {
+        ...baseSize,
+        sentSettings: { guides: 'one' },
+        reply: { code: '{"text":"Reply 2"}', why: 'One guide sent.', addedParts: [] },
+      };
+
+      const events: string[] = [];
+      const sent: Array<{ labDraft: unknown; actionCount: number; submissionId: string }> = [];
+      let firstSubId = '';
+      let failAttempt2 = true;
+
+      const { Host, getCtrl, dataModel } = createGenericLabHarness<
+        SizeScreen,
+        { settings: Record<string, string>; changed: boolean }
+      >({
+        kind: 'request_lab',
+        form: 'size',
+        initial: {
+          revision: 1,
+          state: {
+            lab: { form: 'size', actionCount: 0, lastSubmissionId: null, screen: baseSize },
+            labDraft: { settings: { guides: 'all' }, changed: false },
+            completed: false,
+          },
+        },
+        renderView: (context) => <SizeView context={context} />,
+        onDraftChange: (_sid, patch) => {
+          events.push(`draft:${JSON.stringify(patch)}`);
+        },
+        onRefreshSurfaceState: async (ctrl) => {
+          events.push('refresh');
+          const snap = {
+            revision: 2,
+            state: {
+              lab: { form: 'size', actionCount: 1, lastSubmissionId: firstSubId, screen: afterSizeSend1 },
+              labDraft: { settings: { guides: 'all' }, changed: false },
+              completed: false,
+            },
+          };
+          // Mirrors ProductionLessonWorkspace hydrateFromSession -> dropSettledLabDraft clearing overlay.
+          ctrl.setServerState(snap);
+          return {
+            surfaceId: SURFACE_ID,
+            revision: 2,
+            state: snap.state,
+          } as unknown as PersistedSurfaceDTO;
+        },
+        onLabAction: async (ctrl, req) => {
+          events.push(`rpc:${req.args.actionCount}:${JSON.stringify(req.args.labDraft)}`);
+          sent.push({
+            labDraft: req.args.labDraft,
+            actionCount: Number(req.args.actionCount),
+            submissionId: req.submissionId,
+          });
+          if (sent.length === 1) {
+            firstSubId = req.submissionId;
+            throw new LessonActionError('no_answer');
+          }
+          if (sent.length === 2 && failAttempt2) {
+            // DataModel MUST already have the re-staged cleaned draft before follow-up RPC runs!
+            expect(dataModel.get('/requestLab/labDraft')).toEqual({
+              settings: { guides: 'one' },
+              changed: true,
+            });
+            throw new LessonActionError('no_answer');
+          }
+          const nextSnap = {
+            revision: 3,
+            state: {
+              lab: { form: 'size', actionCount: 2, lastSubmissionId: req.submissionId, screen: afterSizeSend2 },
+              labDraft: { settings: { guides: 'one' }, changed: false },
+              completed: true,
+            },
+          };
+          ctrl.setServerState(nextSnap);
+          return { ok: true, revision: 3, surface: nextSnap } as unknown as RpcResponse;
+        },
+      });
+
+      await React.act(async () => {
+        root.render(<Host />);
+      });
+
+      // 1. Send 1 commits on server, reply is lost.
+      await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+      expect(sent).toHaveLength(1);
+
+      // 2. Learner edits draft to "One guide" and clicks Send -> refresh clears old overlay,
+      //    useLab re-stages cleaned draft against freshCount=1, then follow-up RPC ALSO gets no_answer.
+      const oneInput = doc.querySelector('[data-testid="lab-option-one"] input')!;
+      await React.act(async () => {
+        oneInput.checked = true;
+        oneInput.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      });
+      events.length = 0;
+      fakeNow += 600;
+      await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+
+      expect(sent).toHaveLength(2);
+      const secondSubId = sent[1].submissionId;
+      // Order MUST be: refresh -> onDraftChange(cleaned) -> rpc(actionCount=1, cleaned)
+      expect(events).toEqual([
+        'refresh',
+        'draft:{"labDraft":{"settings":{"guides":"one"},"changed":true}}',
+        'rpc:1:{"settings":{"guides":"one"},"changed":true}',
+      ]);
+      // Overlay AND rendered UI MUST keep the edited draft after follow-up RPC failure!
+      expect(getCtrl().getDirtyOverlay()[SURFACE_ID]).toEqual({
+        labDraft: { settings: { guides: 'one' }, changed: true },
+      });
+      expect(doc.querySelector('[data-testid="lab-option-one"] input')?.checked).toBe(true);
+      expect(doc.querySelector('[data-testid="lab-error"]')?.textContent).toBe(
+        LESSON_NO_ANSWER_MESSAGE
+      );
+
+      // 3. Retry Send 3: lostRef MUST match the live cleaned draft + actionCount=1 so it reuses secondSubId!
+      failAttempt2 = false;
+      fakeNow += 600;
+      await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+      expect(sent).toHaveLength(3);
+      expect(sent[2].submissionId).toBe(secondSubId);
+      expect(sent[2].actionCount).toBe(1);
+      expect(sent[2].labDraft).toEqual({ settings: { guides: 'one' }, changed: true });
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('(#17) background 409 adopt-server resolving a lost-reply clears stale no_answer banner and moves focus off BODY', async () => {
+    // --- Subcase 1: background refresh proves our lost submissionId committed ---
+    let lostSubId = '';
+    const h1 = createGenericLabHarness<TestScreen, TestDraft>({
+      kind: 'request_lab',
+      form: 'turns',
+      initial: {
+        revision: 1,
+        state: {
+          lab: {
+            form: 'turns',
+            actionCount: 0,
+            lastSubmissionId: null,
+            screen: { goal: 'Book a slot', reply: null, cards: [] },
+          },
+          labDraft: { cardId: null },
+          completed: false,
+        },
+      },
+      renderView: (context) => <TestLabView context={context} />,
+      onLabAction: async (_ctrl, req) => {
+        lostSubId = req.submissionId;
+        throw new LessonActionError('no_answer');
+      },
+    });
+
+    await React.act(async () => {
+      root.render(<h1.Host />);
+    });
+
+    const sendBtn1 = doc.querySelector('[data-testid="lab-act-button"]')!;
+    await clickButton(sendBtn1);
+    expect(doc.querySelector('[data-testid="lab-error"]')?.textContent).toBe(
+      LESSON_NO_ANSWER_MESSAGE
+    );
+    expect(doc.activeElement).toBe(sendBtn1);
+
+    // Background 409 adopt-server delivers the committed reply; Send becomes disabled (cardId=null), dropping focus to BODY.
+    await React.act(async () => {
+      h1.getCtrl().setServerState({
+        revision: 2,
+        state: {
+          lab: {
+            form: 'turns',
+            actionCount: 1,
+            lastSubmissionId: lostSubId,
+            screen: {
+              goal: 'Book a slot',
+              reply: 'Checking calendar',
+              cards: [{ id: 'two_left', label: '10:30 is free' }],
+            },
+          },
+          labDraft: { cardId: null },
+          completed: false,
+        },
+      });
+    });
+    await React.act(async () => {
+      doc.defaultView.flushAnimationFrames();
+    });
+
+    expect(doc.querySelector('[data-testid="lab-error"]')).toBeNull();
+    expect(sendBtn1.disabled).toBe(true);
+    expect(doc.activeElement.tagName).toBe('INPUT');
+    expect(doc.activeElement.value).toBe('two_left');
+    expect(doc.querySelector('[data-testid="lab-announcement"]')?.textContent).toContain(
+      'Checking calendar'
+    );
+
+    // --- Subcase 2: background refresh advances actionCount with ANOTHER tab's submissionId ---
+    const h2 = createGenericLabHarness<TestScreen, TestDraft>({
+      kind: 'request_lab',
+      form: 'turns',
+      initial: {
+        revision: 2,
+        state: {
+          lab: {
+            form: 'turns',
+            actionCount: 1,
+            lastSubmissionId: 'prev_sub',
+            screen: {
+              goal: 'Book a slot',
+              reply: 'Checking calendar',
+              cards: [
+                { id: 'two_left', label: '10:30 is free' },
+                { id: 'none_left', label: 'Friday is full' },
+              ],
+            },
+          },
+          labDraft: { cardId: 'none_left' },
+          completed: false,
+        },
+      },
+      renderView: (context) => <TestLabView context={context} />,
+      onLabAction: async () => {
+        throw new LessonActionError('no_answer');
+      },
+    });
+
+    await React.act(async () => {
+      root.render(<h2.Host />);
+    });
+
+    const sendBtn2 = doc.querySelector('[data-testid="lab-act-button"]')!;
+    await clickButton(sendBtn2);
+    expect(doc.querySelector('[data-testid="lab-error"]')?.textContent).toBe(
+      LESSON_NO_ANSWER_MESSAGE
+    );
+    expect(doc.activeElement).toBe(sendBtn2);
+
+    // Another tab advanced actionCount to 2 and changed available cards, disabling Send (dropping focus to BODY).
+    await React.act(async () => {
+      h2.getCtrl().setServerState({
+        revision: 3,
+        state: {
+          lab: {
+            form: 'turns',
+            actionCount: 2,
+            lastSubmissionId: 'other_tab_sub',
+            screen: {
+              goal: 'Book a slot',
+              reply: 'Ask to book',
+              cards: [{ id: 'signed_up', label: 'Booked for 10:30' }],
+            },
+          },
+          labDraft: { cardId: null },
+          completed: false,
+        },
+      });
+    });
+    await React.act(async () => {
+      doc.defaultView.flushAnimationFrames();
+    });
+
+    expect(doc.querySelector('[data-testid="lab-error"]')).toBeNull();
+    expect(sendBtn2.disabled).toBe(true);
+    expect(doc.activeElement.tagName).not.toBe('BODY');
+    expect(doc.activeElement.disabled).toBe(false);
+    expect(doc.activeElement.closest('[data-testid="request-lab-widget"]')).not.toBeNull();
+  });
+
+  it('(#93) SizeView includes sizeLineRef in Send reveal when token bar and reply fit together inside maxSpan', async () => {
+    const baseSize: SizeScreen = {
+      goal: 'Keep the request short',
+      limitTokens: 200000,
+      controls: [
+        {
+          type: 'options',
+          id: 'guides',
+          label: 'Guides',
+          start: 'all',
+          options: [{ id: 'all', label: 'All 12 guides' }],
+        },
+      ],
+      parts: [{ id: 'rules', name: 'Rules', pieces: [{ text: '{}', tokens: 1500 }] }],
+      reply: null,
+    };
+    const repliedSize: SizeScreen = {
+      ...baseSize,
+      reply: {
+        code: '{"role":"assistant","content":[{"type":"text","text":"One tent."}]}',
+        why: 'One guide kept the bar small.',
+        addedParts: [],
+      },
+    };
+
+    const { Host } = createGenericLabHarness<
+      SizeScreen,
+      { settings: Record<string, string>; changed: boolean }
+    >({
+      kind: 'request_lab',
+      form: 'size',
+      initial: {
+        revision: 1,
+        state: {
+          lab: { form: 'size', actionCount: 0, lastSubmissionId: null, screen: baseSize },
+          labDraft: { settings: { guides: 'all' }, changed: false },
+          completed: false,
+        },
+      },
+      renderView: (context) => <SizeView context={context} />,
+      onLabAction: async (ctrl, req) => {
+        const nextSnap = {
+          revision: 2,
+          state: {
+            lab: { form: 'size', actionCount: 1, lastSubmissionId: req.submissionId, screen: repliedSize },
+            labDraft: { settings: { guides: 'all' }, changed: false },
+            completed: true,
+          },
+        };
+        ctrl.setServerState(nextSnap);
+        return { ok: true, revision: 2, surface: nextSnap } as unknown as RpcResponse;
+      },
+    });
+
+    await React.act(async () => {
+      root.render(<Host />);
+    });
+
+    const pane = doc.querySelector('[data-testid="lesson-teaching-pane"]')!;
+    configureScrollPane(pane, { top: 56, height: 733, scrollHeight: 2000, scrollTop: 200 });
+
+    const sendBtn = doc.querySelector('[data-testid="lab-act-button"]')!;
+    sendBtn.focus();
+    await React.act(async () => {
+      sendBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    });
+
+    const sizeLine = doc.querySelector('[data-testid="lab-size-line"]')!;
+    const replyBox = doc.querySelector('[data-testid="lab-claude-replies"]')!;
+    const replyWhyWrapper = replyBox.nextSibling as MiniElement;
+    // sizeLine scrolled above paneTop (-40..-10), replyWhy ends at 590 -> span = 630 <= 709!
+    setRect(sizeLine, -40, -10);
+    setRect(doc.querySelector('[data-testid="lab-act-button"]'), 300, 340);
+    setRect(replyBox, 352, 540);
+    setRect(replyWhyWrapper, 552, 590);
+
+    await React.act(async () => {
+      doc.defaultView.flushAnimationFrames();
+    });
+    // neededUp = 56 - (-40) + 12 = 108 -> scrollTop = 200 - 108 = 92 so token bar & reply are both visible!
+    expect(pane.scrollTop).toBe(92);
   });
 });

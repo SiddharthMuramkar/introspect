@@ -6,6 +6,7 @@ import { applyNestedDraftPatch } from '@/lib/a2ui/draft-sync';
 import { buildSizeRequest, cleanSizeDraft } from '@/lib/labs/request-lab/size/evaluate';
 import type { SizeAction, SizeDraft, SizeScreen } from '@/lib/labs/request-lab/size/types';
 import type { LabSettings } from '@/lib/labs/shared/settings';
+import { findVerticalScrollContainer } from '@/lib/tutor/scroll-helpers';
 import { ClaudeRepliesBox, ProgramSendsBox, SizeLine, type CodePart } from './boxes';
 import { ControlsPanel, SettingsControls, firstFocusableInput } from './controls';
 import {
@@ -25,6 +26,7 @@ function formatSizeText(tokens: number, limit: number): string {
 /** The "size" form on screen (#169). Built from `useLab`, `LabFrame`, `boxes` and `controls`. */
 export function SizeView({ context }: { context: ComponentContext }) {
   const controlsRef = useRef<HTMLDivElement>(null);
+  const sizeLineRef = useRef<HTMLDivElement>(null);
   const sendBtnRef = useRef<HTMLButtonElement>(null);
   const replyBoxRef = useRef<HTMLDivElement>(null);
   const replyWhyRef = useRef<HTMLDivElement>(null);
@@ -42,7 +44,25 @@ export function SizeView({ context }: { context: ComponentContext }) {
         };
       }
       return {
-        reveal: [sendBtnRef.current, replyBoxRef.current, replyWhyRef.current],
+        reveal: () => {
+          const base = [sendBtnRef.current, replyBoxRef.current, replyWhyRef.current];
+          const endEl = replyWhyRef.current ?? replyBoxRef.current;
+          if (sizeLineRef.current && sendBtnRef.current && endEl) {
+            const container = findVerticalScrollContainer(sendBtnRef.current);
+            const viewHeight = container
+              ? container.clientHeight
+              : typeof window !== 'undefined'
+                ? window.innerHeight
+                : 0;
+            const maxSpan = viewHeight > 0 ? Math.max(0, viewHeight - 24) : Infinity;
+            const sizeLineRect = sizeLineRef.current.getBoundingClientRect();
+            const endRect = endEl.getBoundingClientRect();
+            if (endRect.bottom - sizeLineRect.top <= maxSpan) {
+              return [sizeLineRef.current, ...base];
+            }
+          }
+          return base;
+        },
         focus: sendBtnRef.current,
         announce: next.screen.reply
           ? next.screen.reply.addedParts.length > 0
@@ -96,7 +116,7 @@ export function SizeView({ context }: { context: ComponentContext }) {
             />
           </ControlsPanel>
         </div>
-        <SizeLine tokens={request.totalTokens} limit={screen.limitTokens} />
+        <SizeLine boxRef={sizeLineRef} tokens={request.totalTokens} limit={screen.limitTokens} />
         <ProgramSendsBox parts={codeParts} />
         <LabActions
           lab={lab}
