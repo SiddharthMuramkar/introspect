@@ -22,7 +22,7 @@ import type {
   ChangeAFactScreen,
   FactState,
 } from '@/lib/labs/what-if-lab/change-a-fact/types';
-import { readLabSample, type LabAsset } from './lab-samples';
+import { readLabAsset, readLabSample, type LabAsset } from './lab-samples';
 
 type FactPlayer = LabPlayer<ChangeAFactScreen, ChangeAFactDraft, ChangeAFactAction>;
 
@@ -854,5 +854,635 @@ describe('What-if Lab: change_a_fact form (#164)', () => {
     expect(resetHtml).not.toContain('data-testid="lab-ask-button"');
     expect(resetHtml).not.toContain('data-testid="lab-summary"');
     expect(resetHtml).toContain('data-testid="lab-next-button"');
+  });
+});
+
+// Hand-derived expectations for Lesson 2.2.1 Step 3 from ticket-164.md (NEVER copied from YAML).
+const OWL_SEARCH_ASSET_ID = 'asset_d2_t2_l1_owl_search_lab';
+
+const OWL_EXPECTED_SENTENCES = [
+  { id: 'reader', text: 'A reader asks for books about owls.' },
+  { id: 'action', text: 'Claude searches the catalogue.' },
+  { id: 'search', text: 'The search stopped early.' },
+  { id: 'found', text: 'It found no book.' },
+  { id: 'reply_size', text: 'One reply holds 50 books.' },
+] as const;
+
+const OWL_EXPECTED_ANSWERS = [
+  { id: 'retry', text: 'An error that can be tried again' },
+  { id: 'empty', text: 'A success with an empty list' },
+  { id: 'full', text: 'A success with the full list' },
+  {
+    id: 'part',
+    text: 'A success with the first 50, the full count and how to get the rest',
+  },
+] as const;
+
+const OWL_EXPECTED_FACT_TEXTS = {
+  search: { start: 'The search stopped early.', other: 'The search finished.' },
+  found: { start: 'It found no book.', other: 'It found 120 books.' },
+  reply_size: { start: 'One reply holds 50 books.', other: 'One reply holds 200 books.' },
+} as const;
+
+const OWL_HAND_DERIVED_TRUTH_TABLE: ReadonlyArray<{
+  facts: Record<'search' | 'found' | 'reply_size', FactState>;
+  best: 'retry' | 'empty' | 'full' | 'part';
+}> = [
+  { facts: { search: 'start', found: 'start', reply_size: 'start' }, best: 'retry' },
+  { facts: { search: 'start', found: 'start', reply_size: 'other' }, best: 'retry' },
+  { facts: { search: 'start', found: 'other', reply_size: 'start' }, best: 'retry' },
+  { facts: { search: 'start', found: 'other', reply_size: 'other' }, best: 'retry' },
+  { facts: { search: 'other', found: 'start', reply_size: 'start' }, best: 'empty' },
+  { facts: { search: 'other', found: 'start', reply_size: 'other' }, best: 'empty' },
+  { facts: { search: 'other', found: 'other', reply_size: 'other' }, best: 'full' },
+  { facts: { search: 'other', found: 'other', reply_size: 'start' }, best: 'part' },
+];
+
+function readOwlSearchAsset(): Extract<LabAsset, { widget_kind: 'what_if_lab' }> & {
+  lab: ChangeAFactLab;
+} {
+  const asset = readLabAsset(OWL_SEARCH_ASSET_ID);
+  if (asset.widget_kind !== 'what_if_lab' || asset.lab.form !== 'change_a_fact') {
+    throw new Error(`Expected change_a_fact lab for ${OWL_SEARCH_ASSET_ID}`);
+  }
+  return asset as Extract<LabAsset, { widget_kind: 'what_if_lab' }> & { lab: ChangeAFactLab };
+}
+
+function playOwlSearch(): FactPlayer {
+  return createLabPlayer(readOwlSearchAsset()) as FactPlayer;
+}
+
+function enterOwlTrickRound(): FactPlayer {
+  const player = playOwlSearch();
+  player.act({ type: 'click_sentence', sentenceId: 'search' });
+  player.act({ type: 'next' });
+  player.act({ type: 'switch_fact', factId: 'search', to: 'other' });
+  player.act({ type: 'next' });
+  return player;
+}
+
+function playOwlToFree(player: FactPlayer): void {
+  player.act({ type: 'click_sentence', sentenceId: 'search' });
+  player.act({ type: 'next' });
+  player.act({ type: 'switch_fact', factId: 'search', to: 'other' });
+  player.act({ type: 'next' });
+  player.act({ type: 'pick_answer', answerId: 'empty' });
+  player.act({ type: 'next' });
+  player.act({ type: 'switch_fact', factId: 'found', to: 'other' });
+  player.act({ type: 'next' });
+  player.act({ type: 'switch_fact', factId: 'reply_size', to: 'start' });
+}
+
+describe('What-if Lab: Lesson 2.2.1 Step 3 owl search lab (asset_d2_t2_l1_owl_search_lab, #164)', () => {
+  it('opens in phase "find" with exact sentences and A-D answers while hiding switchable facts and secrets', () => {
+    const asset = readOwlSearchAsset();
+    const opened = openLab('what_if_lab', asset.lab);
+    expect(opened.lab.actionCount).toBe(0);
+    expect(opened.lab.lastSubmissionId).toBeNull();
+
+    const player = playOwlSearch();
+    expect(player.completed).toBe(false);
+    expect(player.draft).toEqual({});
+    expect(player.screen).toEqual({
+      phase: 'find',
+      task: 'Click the sentence that decides.',
+      sentences: OWL_EXPECTED_SENTENCES.map((s) => ({ id: s.id, text: s.text })),
+      facts: null,
+      answers: OWL_EXPECTED_ANSWERS.map((a) => ({ id: a.id, text: a.text })),
+      bestAnswerId: 'retry',
+      reply: null,
+      clickedSentenceId: null,
+      pickedAnswerId: null,
+      solved: false,
+      round: null,
+      roundStart: null,
+      summary: null,
+    });
+
+    for (const s of player.screen.sentences) {
+      expect(Object.keys(s).sort()).toEqual(['id', 'text']);
+    }
+    for (const a of player.screen.answers) {
+      expect(Object.keys(a).sort()).toEqual(['id', 'text']);
+    }
+
+    const visibleSentenceTexts = new Set<string>(OWL_EXPECTED_SENTENCES.map((s) => s.text));
+    const serialized = JSON.stringify(player.screen);
+
+    // Must never reveal alternative fact texts or secret fields before the deciding sentence is found
+    expect(serialized).not.toContain(OWL_EXPECTED_FACT_TEXTS.search.other);
+    expect(serialized).not.toContain(OWL_EXPECTED_FACT_TEXTS.found.other);
+    expect(serialized).not.toContain(OWL_EXPECTED_FACT_TEXTS.reply_size.other);
+    expect(serialized).not.toContain('"decides"');
+    expect(serialized).not.toContain('"fits"');
+    expect(serialized).not.toContain('"results"');
+    expect(serialized).not.toContain('"rounds"');
+    expect(serialized).not.toContain('"replies"');
+
+    for (const s of asset.lab.sentences) {
+      expect(serialized).not.toContain(s.reply);
+      if (s.other) expect(serialized).not.toContain(s.other);
+    }
+    for (const a of asset.lab.answers) {
+      if (a.fits && !visibleSentenceTexts.has(a.fits)) {
+        expect(serialized).not.toContain(a.fits);
+      }
+    }
+    for (const r of asset.lab.results) {
+      expect(serialized).not.toContain(r.why);
+    }
+    for (const round of asset.lab.rounds) {
+      expect(serialized).not.toContain(round.task);
+      if (round.type === 'switch') {
+        for (const text of Object.values(round.replies)) {
+          expect(serialized).not.toContain(text);
+        }
+      } else {
+        expect(serialized).not.toContain(round.reply);
+      }
+    }
+  });
+
+  it('Phase 1 ("find"): gives each of the 4 non-deciding sentences a distinct wrong reply and solves only on "search"', () => {
+    const player = playOwlSearch();
+    const nonDecidingIds = ['reader', 'action', 'found', 'reply_size'] as const;
+    const wrongReplies: string[] = [];
+
+    for (const sentenceId of nonDecidingIds) {
+      player.act({ type: 'click_sentence', sentenceId });
+      expect(player.screen.phase).toBe('find');
+      expect(player.screen.solved).toBe(false);
+      expect(player.screen.facts).toBeNull();
+      expect(player.screen.summary).toBeNull();
+      expect(player.screen.bestAnswerId).toBe('retry');
+      expect(player.screen.clickedSentenceId).toBe(sentenceId);
+      expect(player.completed).toBe(false);
+      expect(player.screen.reply?.tone).toBe('wrong');
+      expect(player.screen.reply?.text.trim().length).toBeGreaterThan(0);
+      wrongReplies.push(player.screen.reply!.text);
+      expectRpc400(() => player.act({ type: 'next' }));
+    }
+
+    // AC-2: Every other sentence gives its own distinct reply
+    expect(new Set(wrongReplies).size).toBe(nonDecidingIds.length);
+
+    // Clicking the deciding sentence solves "find", reveals reply, keeps facts hidden until "next"
+    player.act({ type: 'click_sentence', sentenceId: 'search' });
+    expect(player.screen.phase).toBe('find');
+    expect(player.screen.solved).toBe(true);
+    expect(player.screen.facts).toBeNull();
+    expect(player.screen.summary).toBeNull();
+    expect(player.screen.bestAnswerId).toBe('retry');
+    expect(player.screen.clickedSentenceId).toBe('search');
+    expect(player.screen.reply?.tone).toBe('right');
+    expect(player.screen.reply?.text.trim().length).toBeGreaterThan(0);
+    expect(player.completed).toBe(false);
+
+    // Cards are locked after solving until "next"
+    expectRpc400(() => player.act({ type: 'click_sentence', sentenceId: 'reader' }));
+  });
+
+  it('walks all 4 rounds (R0 switch -> B, R1 trick -> B stays, R2 switch -> C, R3 switch -> D/free) with manual and auto-revert', () => {
+    const player = playOwlSearch();
+    player.act({ type: 'click_sentence', sentenceId: 'search' });
+
+    // Advance into R0 (switch -> empty / B)
+    player.act({ type: 'next' });
+    expect(player.screen.phase).toBe('switch');
+    expect(player.screen.round).toBe(0);
+    expect(player.screen.solved).toBe(false);
+    expect(player.screen.bestAnswerId).toBe('retry');
+    expect(player.screen.reply).toBeNull();
+    expect(player.screen.facts).toEqual({
+      search: { ...OWL_EXPECTED_FACT_TEXTS.search, state: 'start' },
+      found: { ...OWL_EXPECTED_FACT_TEXTS.found, state: 'start' },
+      reply_size: { ...OWL_EXPECTED_FACT_TEXTS.reply_size, state: 'start' },
+    });
+    expect(player.screen.roundStart).toEqual({
+      search: 'start',
+      found: 'start',
+      reply_size: 'start',
+    });
+
+    // R0 wrong switch (found -> other)
+    player.act({ type: 'switch_fact', factId: 'found', to: 'other' });
+    expect(player.screen.phase).toBe('switch');
+    expect(player.screen.solved).toBe(false);
+    expect(player.screen.bestAnswerId).toBe('retry');
+    expect(player.screen.reply?.tone).toBe('wrong');
+    expect(player.screen.reply?.text.trim().length).toBeGreaterThan(0);
+    expect(player.screen.facts?.found.state).toBe('other');
+
+    // R0 manual revert back to roundStart clears reply to null
+    player.act({ type: 'switch_fact', factId: 'found', to: 'start' });
+    expect(player.screen.phase).toBe('switch');
+    expect(player.screen.solved).toBe(false);
+    expect(player.screen.bestAnswerId).toBe('retry');
+    expect(player.screen.reply).toBeNull();
+    expect(player.screen.facts?.search.state).toBe('start');
+    expect(player.screen.facts?.found.state).toBe('start');
+    expect(player.screen.facts?.reply_size.state).toBe('start');
+
+    // R0 auto-revert: wrong switch found -> other, then reply_size -> other auto-reverts found to start
+    player.act({ type: 'switch_fact', factId: 'found', to: 'other' });
+    expect(player.screen.facts?.found.state).toBe('other');
+    player.act({ type: 'switch_fact', factId: 'reply_size', to: 'other' });
+    expect(player.screen.solved).toBe(false);
+    expect(player.screen.bestAnswerId).toBe('retry');
+    expect(player.screen.reply?.tone).toBe('wrong');
+    expect(player.screen.facts?.found.state).toBe('start');
+    expect(player.screen.facts?.reply_size.state).toBe('other');
+
+    // R0 solve (search -> other): auto-reverts reply_size back to start, moves best answer to B (empty)
+    player.act({ type: 'switch_fact', factId: 'search', to: 'other' });
+    expect(player.screen.phase).toBe('switch');
+    expect(player.screen.round).toBe(0);
+    expect(player.screen.solved).toBe(true);
+    expect(player.screen.bestAnswerId).toBe('empty');
+    expect(player.screen.reply?.tone).toBe('right');
+    expect(player.screen.reply?.text.trim().length).toBeGreaterThan(0);
+    expect(player.screen.facts?.search.state).toBe('other');
+    expect(player.screen.facts?.found.state).toBe('start');
+    expect(player.screen.facts?.reply_size.state).toBe('start');
+    expect(player.completed).toBe(false);
+
+    // Advance into R1 (trick round: widget flips reply_size -> other, hides bestAnswerId until pick)
+    player.act({ type: 'next' });
+    expect(player.screen.phase).toBe('trick');
+    expect(player.screen.round).toBe(1);
+    expect(player.screen.task).toBe('One reply now holds 200 books. Which answer is best now?');
+    expect(player.screen.bestAnswerId).toBeNull();
+    expect(player.screen.pickedAnswerId).toBeNull();
+    expect(player.screen.reply).toBeNull();
+    expect(player.screen.solved).toBe(false);
+    expect(player.screen.facts?.search.state).toBe('other');
+    expect(player.screen.facts?.found.state).toBe('start');
+    expect(player.screen.facts?.reply_size.state).toBe('other');
+    expectRpc400(() => player.act({ type: 'next' }));
+    expectRpc400(() => player.act({ type: 'switch_fact', factId: 'found', to: 'other' }));
+
+    // Test all 3 wrong trick picks (retry, full, part) on independent branches since trick allows 1 pick
+    for (const wrongAnswerId of ['retry', 'full', 'part'] as const) {
+      const branch = enterOwlTrickRound();
+      branch.act({ type: 'pick_answer', answerId: wrongAnswerId });
+      expect(branch.screen.phase).toBe('trick');
+      expect(branch.screen.round).toBe(1);
+      expect(branch.screen.reply?.tone).toBe('wrong');
+      expect(branch.screen.reply?.text.trim().length).toBeGreaterThan(0);
+      expect(branch.screen.pickedAnswerId).toBe(wrongAnswerId);
+      expect(branch.screen.bestAnswerId).toBe('empty');
+      expect(branch.screen.solved).toBe(true);
+      expect(branch.completed).toBe(false);
+      // Cannot pick a second answer after picking once
+      expectRpc400(() => branch.act({ type: 'pick_answer', answerId: 'empty' }));
+      // Next is unlocked and advances to R2 with B still best
+      branch.act({ type: 'next' });
+      expect(branch.screen.phase).toBe('switch');
+      expect(branch.screen.round).toBe(2);
+      expect(branch.screen.bestAnswerId).toBe('empty');
+    }
+
+    // Right pick (empty / B) on main player
+    player.act({ type: 'pick_answer', answerId: 'empty' });
+    expect(player.screen.phase).toBe('trick');
+    expect(player.screen.round).toBe(1);
+    expect(player.screen.reply?.tone).toBe('right');
+    expect(player.screen.reply?.text.trim().length).toBeGreaterThan(0);
+    expect(player.screen.pickedAnswerId).toBe('empty');
+    expect(player.screen.bestAnswerId).toBe('empty');
+    expect(player.screen.solved).toBe(true);
+    expect(player.completed).toBe(false);
+
+    // Advance into R2 (switch -> full / C)
+    player.act({ type: 'next' });
+    expect(player.screen.phase).toBe('switch');
+    expect(player.screen.round).toBe(2);
+    expect(player.screen.bestAnswerId).toBe('empty');
+    expect(player.screen.pickedAnswerId).toBeNull();
+    expect(player.screen.reply).toBeNull();
+    expect(player.screen.solved).toBe(false);
+    expect(player.screen.roundStart).toEqual({
+      search: 'other',
+      found: 'start',
+      reply_size: 'other',
+    });
+
+    // R2 wrong switch (search -> start -> A), auto-revert via reply_size -> start -> B, manual revert -> reply null
+    player.act({ type: 'switch_fact', factId: 'search', to: 'start' });
+    expect(player.screen.reply?.tone).toBe('wrong');
+    expect(player.screen.bestAnswerId).toBe('retry');
+    expect(player.screen.facts?.search.state).toBe('start');
+
+    player.act({ type: 'switch_fact', factId: 'reply_size', to: 'start' });
+    expect(player.screen.reply?.tone).toBe('wrong');
+    expect(player.screen.bestAnswerId).toBe('empty');
+    expect(player.screen.facts?.search.state).toBe('other');
+    expect(player.screen.facts?.reply_size.state).toBe('start');
+
+    player.act({ type: 'switch_fact', factId: 'reply_size', to: 'other' });
+    expect(player.screen.reply).toBeNull();
+    expect(player.screen.bestAnswerId).toBe('empty');
+    expect(player.screen.facts?.reply_size.state).toBe('other');
+
+    // R2 solve (found -> other -> C / full)
+    player.act({ type: 'switch_fact', factId: 'found', to: 'other' });
+    expect(player.screen.phase).toBe('switch');
+    expect(player.screen.round).toBe(2);
+    expect(player.screen.solved).toBe(true);
+    expect(player.screen.bestAnswerId).toBe('full');
+    expect(player.screen.reply?.tone).toBe('right');
+    expect(player.screen.reply?.text.trim().length).toBeGreaterThan(0);
+    expect(player.completed).toBe(false);
+
+    // Advance into R3 (last round: switch -> part / D)
+    player.act({ type: 'next' });
+    expect(player.screen.phase).toBe('switch');
+    expect(player.screen.round).toBe(3);
+    expect(player.screen.bestAnswerId).toBe('full');
+    expect(player.screen.reply).toBeNull();
+    expect(player.screen.solved).toBe(false);
+    expect(player.screen.roundStart).toEqual({
+      search: 'other',
+      found: 'other',
+      reply_size: 'other',
+    });
+
+    // R3 wrong switch (found -> start -> B), manual revert clears reply -> C
+    player.act({ type: 'switch_fact', factId: 'found', to: 'start' });
+    expect(player.screen.reply?.tone).toBe('wrong');
+    expect(player.screen.bestAnswerId).toBe('empty');
+
+    player.act({ type: 'switch_fact', factId: 'found', to: 'other' });
+    expect(player.screen.reply).toBeNull();
+    expect(player.screen.bestAnswerId).toBe('full');
+
+    // R3 solve (reply_size -> start -> D / part) enters "free" immediately with completed: true and summary A-D
+    player.act({ type: 'switch_fact', factId: 'reply_size', to: 'start' });
+    expect(player.screen.phase).toBe('free');
+    expect(player.completed).toBe(true);
+    expect(player.screen.task).toBe('Now switch any fact you like.');
+    expect(player.screen.round).toBeNull();
+    expect(player.screen.roundStart).toBeNull();
+    expect(player.screen.solved).toBe(false);
+    expect(player.screen.bestAnswerId).toBe('part');
+    expect(player.screen.reply?.tone).toBe('neutral');
+    expect(player.screen.reply?.text.trim().length).toBeGreaterThan(0);
+    expect(player.screen.facts?.search.state).toBe('other');
+    expect(player.screen.facts?.found.state).toBe('other');
+    expect(player.screen.facts?.reply_size.state).toBe('start');
+    expect(player.screen.summary).not.toBeNull();
+    expect(player.screen.summary!.map((item) => item.answerId)).toEqual([
+      'retry',
+      'empty',
+      'full',
+      'part',
+    ]);
+    for (const item of player.screen.summary!) {
+      expect(item.fits.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('matches the complete hand-derived 8-combination truth table in free play with a non-empty explanation for each', () => {
+    const asset = readOwlSearchAsset();
+    const player = playOwlSearch();
+    playOwlToFree(player);
+
+    const factIds = ['search', 'found', 'reply_size'] as const;
+    for (const expected of OWL_HAND_DERIVED_TRUTH_TABLE) {
+      // Pure evaluator agrees with hand-derived table
+      const row = findBestAnswer(asset.lab, expected.facts);
+      expect(row.best).toBe(expected.best);
+      expect(row.why.trim().length).toBeGreaterThan(0);
+
+      // Move live free-play state to this exact combination via switch_fact
+      const diffs = factIds.filter((id) => player.screen.facts?.[id].state !== expected.facts[id]);
+      if (diffs.length === 0) {
+        const flipped: FactState = expected.facts.search === 'start' ? 'other' : 'start';
+        player.act({ type: 'switch_fact', factId: 'search', to: flipped });
+        player.act({ type: 'switch_fact', factId: 'search', to: expected.facts.search });
+      } else {
+        for (const id of diffs) {
+          player.act({ type: 'switch_fact', factId: id, to: expected.facts[id] });
+        }
+      }
+
+      expect(player.completed).toBe(true);
+      expect(player.screen.phase).toBe('free');
+      expect(player.screen.facts?.search.state).toBe(expected.facts.search);
+      expect(player.screen.facts?.found.state).toBe(expected.facts.found);
+      expect(player.screen.facts?.reply_size.state).toBe(expected.facts.reply_size);
+      expect(player.screen.bestAnswerId).toBe(expected.best);
+      expect(player.screen.reply?.tone).toBe('neutral');
+      expect(player.screen.reply?.text.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('reset returns cleanly to the opening "find" state from every phase', () => {
+    const assertOpeningState = (player: FactPlayer) => {
+      expect(player.completed).toBe(false);
+      expect(player.draft).toEqual({});
+      expect(player.screen.phase).toBe('find');
+      expect(player.screen.task).toBe('Click the sentence that decides.');
+      expect(player.screen.facts).toBeNull();
+      expect(player.screen.summary).toBeNull();
+      expect(player.screen.reply).toBeNull();
+      expect(player.screen.clickedSentenceId).toBeNull();
+      expect(player.screen.pickedAnswerId).toBeNull();
+      expect(player.screen.solved).toBe(false);
+      expect(player.screen.round).toBeNull();
+      expect(player.screen.roundStart).toBeNull();
+      expect(player.screen.bestAnswerId).toBe('retry');
+    };
+
+    // From find (after wrong click)
+    const fromFind = playOwlSearch();
+    fromFind.act({ type: 'click_sentence', sentenceId: 'reader' });
+    fromFind.act({ type: 'reset' });
+    assertOpeningState(fromFind);
+
+    // From switch round
+    const fromSwitch = playOwlSearch();
+    fromSwitch.act({ type: 'click_sentence', sentenceId: 'search' });
+    fromSwitch.act({ type: 'next' });
+    fromSwitch.act({ type: 'switch_fact', factId: 'found', to: 'other' });
+    fromSwitch.act({ type: 'reset' });
+    assertOpeningState(fromSwitch);
+
+    // From trick round
+    const fromTrick = enterOwlTrickRound();
+    fromTrick.act({ type: 'reset' });
+    assertOpeningState(fromTrick);
+
+    // From free play
+    const fromFree = playOwlSearch();
+    playOwlToFree(fromFree);
+    expect(fromFree.completed).toBe(true);
+    fromFree.act({ type: 'reset' });
+    assertOpeningState(fromFree);
+  });
+
+  it('produces plain-word tutorSummary <= 3,200 chars with zero internal IDs across all 4 phases', () => {
+    const asset = readOwlSearchAsset();
+    const internalIds = [
+      OWL_SEARCH_ASSET_ID,
+      'reader',
+      'action',
+      'search',
+      'found',
+      'reply_size',
+      'retry',
+      'empty',
+      'full',
+      'part',
+    ];
+    const forbiddenFieldNames = [
+      'roundIndex',
+      'bestAnswerId',
+      'clickedSentenceId',
+      'pickedAnswerId',
+      'sentenceId',
+      'factId',
+      'answerId',
+    ];
+
+    const assertCleanTutorSummary = (summary: Record<string, unknown>) => {
+      const json = JSON.stringify(summary);
+      expect(json.length).toBeLessThanOrEqual(3200);
+      expect(json).not.toContain(OWL_SEARCH_ASSET_ID);
+      expect(json).not.toContain('reply_size');
+      for (const id of internalIds) {
+        expect(json).not.toContain(`"${id}"`);
+      }
+      for (const field of forbiddenFieldNames) {
+        expect(json).not.toContain(field);
+      }
+    };
+
+    // 1. find (opening state via engine summarizeLabForTutor)
+    const openState = openLab('what_if_lab', asset.lab);
+    const findSummary = summarizeLabForTutor(
+      'what_if_lab',
+      openState as unknown as Record<string, unknown>
+    );
+    assertCleanTutorSummary(findSummary);
+    expect(findSummary).toMatchObject({
+      task: 'Click the sentence that decides.',
+      stage: 'Find the deciding sentence',
+      bestAnswerNow: 'A: An error that can be tried again',
+      completed: false,
+    });
+    expect(findSummary).not.toHaveProperty('switchableFacts');
+    expect(JSON.stringify(findSummary)).not.toContain(OWL_EXPECTED_FACT_TEXTS.search.other);
+    expect(JSON.stringify(findSummary)).not.toContain(OWL_EXPECTED_FACT_TEXTS.found.other);
+    expect(JSON.stringify(findSummary)).not.toContain(OWL_EXPECTED_FACT_TEXTS.reply_size.other);
+
+    // 2. switch (Round 1 after wrong switch)
+    const player = playOwlSearch();
+    player.act({ type: 'click_sentence', sentenceId: 'search' });
+    player.act({ type: 'next' });
+    player.act({ type: 'switch_fact', factId: 'found', to: 'other' });
+    const switchSummary = summarizeChangeAFactForTutor({
+      screen: player.screen,
+      draft: {},
+      completed: false,
+    });
+    assertCleanTutorSummary(switchSummary);
+    expect(switchSummary).toMatchObject({
+      stage: 'Round 1: change one fact',
+      bestAnswerNow: 'A: An error that can be tried again',
+    });
+    expect(switchSummary.switchableFacts).toEqual([
+      {
+        current: OWL_EXPECTED_FACT_TEXTS.search.start,
+        alternative: OWL_EXPECTED_FACT_TEXTS.search.other,
+      },
+      {
+        current: OWL_EXPECTED_FACT_TEXTS.found.other,
+        alternative: OWL_EXPECTED_FACT_TEXTS.found.start,
+      },
+      {
+        current: OWL_EXPECTED_FACT_TEXTS.reply_size.start,
+        alternative: OWL_EXPECTED_FACT_TEXTS.reply_size.other,
+      },
+    ]);
+
+    // 3. trick (before pick hides best answer; after wrong pick reveals both)
+    player.act({ type: 'switch_fact', factId: 'search', to: 'other' });
+    player.act({ type: 'next' });
+    const trickBefore = summarizeChangeAFactForTutor({
+      screen: player.screen,
+      draft: {},
+      completed: false,
+    });
+    assertCleanTutorSummary(trickBefore);
+    expect(trickBefore).toMatchObject({
+      stage: 'Round 2: pick the best answer',
+      bestAnswerNow: 'Hidden until an answer is picked',
+    });
+
+    player.act({ type: 'pick_answer', answerId: 'full' });
+    const trickAfter = summarizeChangeAFactForTutor({
+      screen: player.screen,
+      draft: {},
+      completed: false,
+    });
+    assertCleanTutorSummary(trickAfter);
+    expect(trickAfter).toMatchObject({
+      bestAnswerNow: 'B: A success with an empty list',
+      pickedAnswer: 'C: A success with the full list',
+      readyForNextQuestion: true,
+    });
+
+    // 4. free (all rounds finished)
+    player.act({ type: 'next' });
+    player.act({ type: 'switch_fact', factId: 'found', to: 'other' });
+    player.act({ type: 'next' });
+    player.act({ type: 'switch_fact', factId: 'reply_size', to: 'start' });
+    const freeSummary = summarizeChangeAFactForTutor({
+      screen: player.screen,
+      draft: {},
+      completed: true,
+    });
+    assertCleanTutorSummary(freeSummary);
+    expect(freeSummary).toMatchObject({
+      stage: 'All rounds finished; free exploration',
+      bestAnswerNow:
+        'D: A success with the first 50, the full count and how to get the rest',
+    });
+    expect(Array.isArray(freeSummary.whenEachAnswerFits)).toBe(true);
+    expect(freeSummary.whenEachAnswerFits as string[]).toHaveLength(4);
+  });
+
+  it('passes runWidgetAssetQaDryRun with zero errors and covers all 8 combinations', () => {
+    const qa = runWidgetAssetQaDryRun(readOwlSearchAsset());
+    expect(qa.ok).toBe(true);
+    expect(qa.errors).toEqual([]);
+    expect(qa.rpcExecuted).toEqual(
+      expect.arrayContaining([
+        'runWhatIfLab:open',
+        'runWhatIfLab:find:reader',
+        'runWhatIfLab:find:action',
+        'runWhatIfLab:find:search',
+        'runWhatIfLab:find:found',
+        'runWhatIfLab:find:reply_size',
+        'runWhatIfLab:round_0:wrong:found',
+        'runWhatIfLab:round_0:wrong:reply_size',
+        'runWhatIfLab:round_0:revert:reply_size',
+        'runWhatIfLab:round_0:solve:search',
+        'runWhatIfLab:round_1:trick:right:empty',
+        'runWhatIfLab:round_1:trick:wrong:retry',
+        'runWhatIfLab:round_2:solve:found',
+        'runWhatIfLab:round_3:solve:reply_size',
+        'runWhatIfLab:free:search=start,found=start,reply_size=start',
+        'runWhatIfLab:free:search=start,found=start,reply_size=other',
+        'runWhatIfLab:free:search=start,found=other,reply_size=start',
+        'runWhatIfLab:free:search=start,found=other,reply_size=other',
+        'runWhatIfLab:free:search=other,found=start,reply_size=start',
+        'runWhatIfLab:free:search=other,found=start,reply_size=other',
+        'runWhatIfLab:free:search=other,found=other,reply_size=start',
+        'runWhatIfLab:free:search=other,found=other,reply_size=other',
+        'runWhatIfLab:reset',
+      ])
+    );
   });
 });
