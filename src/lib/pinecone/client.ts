@@ -373,6 +373,26 @@ function extractSdkUsage(raw: unknown): { readUnits?: number } | undefined {
     : undefined;
 }
 
+const PINECONE_METADATA_FETCH_MIN_GAP_MS = 240;
+let metadataFetchPacerTail: Promise<void> = Promise.resolve();
+let lastMetadataFetchStartedAt = 0;
+
+function waitForMetadataFetchSlot(): Promise<void> {
+  const prev = metadataFetchPacerTail;
+  const next = prev.then(async () => {
+    const waitMs = Math.max(
+      0,
+      lastMetadataFetchStartedAt + PINECONE_METADATA_FETCH_MIN_GAP_MS - Date.now()
+    );
+    if (waitMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+    lastMetadataFetchStartedAt = Date.now();
+  });
+  metadataFetchPacerTail = next.catch(() => {});
+  return next;
+}
+
 function createSdkSearchTransport(namespace: string): PineconeSearchTransport {
   const index = getKnowledgeIndex(namespace);
   return {
@@ -392,6 +412,9 @@ function createSdkSearchTransport(namespace: string): PineconeSearchTransport {
       };
     },
     async fetch(req) {
+      if (req.filter) {
+        await waitForMetadataFetchSlot();
+      }
       const res = await index.documents.fetch(
         req as Parameters<typeof index.documents.fetch>[0]
       );
@@ -421,7 +444,9 @@ function isRateLimit429Error(err: unknown): boolean {
     }
   }
   const msg = err instanceof Error ? err.message : String(err);
-  return /\b429\b|too many requests|rate[- ]?limit/i.test(msg);
+  return /\b429\b|too many requests|rate[- ]?limit|resource_exhausted|requests per second/i.test(
+    msg
+  );
 }
 
 function normalizeRecord(
@@ -486,6 +511,7 @@ export async function fetchCoreLessonSources(
     taskStatementIds?: ReadonlyArray<string>;
     transport?: PineconeSearchTransport;
     ruTracking?: PineconeRuTrackingOptions;
+    rateLimitRetryBaseMs?: number;
   }
 ): Promise<{
   chunks: RetrievedChunk[];
@@ -500,6 +526,8 @@ export async function fetchCoreLessonSources(
   let resolvedNamespace = namespace;
   let fetchPageCount = 0;
   let reportedReadUnits = 0;
+  const retryBaseMs = options?.rateLimitRetryBaseMs ?? 350;
+  const maxRateLimitRetries = 4;
 
   const sectionKeys = refs
     .filter((r): r is { type: 'section'; sectionKey: string } => r.type === 'section')
@@ -508,16 +536,35 @@ export async function fetchCoreLessonSources(
     .filter((r): r is { type: 'page'; docSlug: string } => r.type === 'page')
     .map((r) => r.docSlug);
 
+  const fetchPageWithRetry = async (
+    req: Parameters<PineconeSearchTransport['fetch']>[0]
+  ): Promise<PineconeFetchResponse> => {
+    let attempt = 0;
+    while (true) {
+      try {
+        return await transport.fetch(req);
+      } catch (err) {
+        if (!isRateLimit429Error(err) || attempt >= maxRateLimitRetries) {
+          throw err;
+        }
+        const backoffMs =
+          retryBaseMs * Math.pow(2, attempt) + Math.floor(Math.random() * Math.min(150, retryBaseMs));
+        attempt += 1;
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
+      }
+    }
+  };
+
   const fetchByFilter = async (filter: object) => {
     let paginationToken: string | undefined;
     do {
-      fetchPageCount += 1;
-      const res = await transport.fetch({
+      const res = await fetchPageWithRetry({
         filter,
         includeFields: [...INCLUDE_FIELDS],
         limit: 100,
         ...(paginationToken ? { paginationToken } : {}),
       });
+      fetchPageCount += 1;
       if (res.namespace) resolvedNamespace = res.namespace;
       if (typeof res.usage?.readUnits === 'number' && res.usage.readUnits >= 0) {
         reportedReadUnits += res.usage.readUnits;
