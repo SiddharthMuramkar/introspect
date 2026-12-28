@@ -1,0 +1,136 @@
+asset_id: asset_d4_t3_l1_job_board_lab
+lesson_id: topic-4-3-lesson-1
+widget_kind: what_if_lab
+title: "Job board 30-hour deadline"
+task_statement_ids:
+  - "4.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they set the hours between batches (1 to 24) and decide whether to
+  try 25 ads with the standard Messages API first against a 30-hour SLA (promised deadline),
+  with 2 hours to spare and as few batches as possible. Do NOT give away 4 hours, 28 hours,
+  or tell the learner to tick the trial box before they test it themselves. Reinforce that
+  an ad that just missed a batch waits the full interval plus up to 24 hours in the batch
+  (so 30 minus 24 minus 2 hours buffer = 4 hours between batches, giving 28 hours worst
+  case—and the same reasoning generalizes to any deadline, e.g., deadline minus 24 minus
+  buffer). Without the small standard-API trial, a broken summary forces a second batch
+  right away (as slow as the first: +24 hours on the slowest day). Also note that "20 to 50
+  rows" for a trial is our practical advice, not a number from the official docs, and that
+  running batches every 1 to 3 hours meets the deadline with more batches than needed.
+lab:
+  form: guess_and_run
+  goal: "On time on the slowest day, 2 hours to spare, as few batches as possible."
+  controls:
+    - type: number
+      id: hours
+      label: "Hours between two batches"
+      min: 1
+      max: 24
+      start: 24
+      error: "Enter a whole number from 1 to 24."
+      ranges:
+        - { id: r1, from: 1, to: 1 }
+        - { id: r2_3, from: 2, to: 3 }
+        - { id: r4, from: 4, to: 4 }
+        - { id: r5, from: 5, to: 5 }
+        - { id: r6, from: 6, to: 6 }
+        - { id: r7, from: 7, to: 7 }
+        - { id: r8_24, from: 8, to: 24 }
+    - type: ticks
+      id: trial_group
+      joined: true
+      ticks:
+        - { id: trial, label: "Try 25 ads with the standard API first", start: false }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: spare_2_plus, label: "On time, 2 hours or more to spare" }
+      - { id: spare_less, label: "On time, less to spare" }
+      - { id: late, label: "Late on the slowest day" }
+  rows:
+    - id: usual_day
+      title: "Usual day (1 hour in the batch)"
+      outcomes:
+        - when: { hours: r1, trial: true }
+          right: true
+          text: "1 hour waiting, 1 in the batch (2 total, 28 left over)."
+        - when: { hours: [r2_3, r4, r5, r6, r7, r8_24], trial: true }
+          right: true
+          text: "{hours} hours waiting, 1 in the batch ({hours + 1} total, {29 - hours} left over)."
+        - when: { hours: r1, trial: false }
+          right: true
+          text: "1 hour waiting, 2 across two batches (3 total, 27 left over). The first summary came back wrong."
+        - when: { hours: [r2_3, r4, r5, r6, r7, r8_24], trial: false }
+          right: true
+          text: "{hours} hours waiting, 2 across two batches ({hours + 2} total, {28 - hours} left over). The first summary came back wrong."
+    - id: slowest_day
+      title: "Slowest day (24 hours in the batch)"
+      outcomes:
+        - when: { hours: r1, trial: true }
+          right: false
+          text: "1 hour waiting, 24 in the batch (25 total, 5 left over). On time, more batches than needed."
+        - when: { hours: r2_3, trial: true }
+          right: false
+          text: "{hours} hours waiting, 24 in the batch ({hours + 24} total, {6 - hours} left over). On time, more batches than needed."
+        - when: { hours: r4, trial: true }
+          right: true
+          text: "4 hours waiting, 24 in the batch (28 total, 2 left over)."
+        - when: { hours: r5, trial: true }
+          right: false
+          text: "5 hours waiting, 24 in the batch (29 total, 1 hour left over). Less than 2 hours to spare."
+        - when: { hours: r6, trial: true }
+          right: false
+          text: "6 hours waiting, 24 in the batch (30 total, nothing left over). Less than 2 hours to spare."
+        - when: { hours: r7, trial: true }
+          right: false
+          text: "7 hours waiting, 24 in the batch (31 total): 1 hour late."
+        - when: { hours: r8_24, trial: true }
+          right: false
+          text: "{hours} hours waiting, 24 in the batch ({hours + 24} total): {hours - 6} hours late."
+        - when: { hours: r1, trial: false }
+          right: false
+          text: "1 hour waiting, 48 across two batches (49 total): 19 hours late."
+        - when: { hours: [r2_3, r4, r5, r6, r7, r8_24], trial: false }
+          right: false
+          text: "{hours} hours waiting, 48 across two batches ({hours + 48} total): {hours + 18} hours late."
+  results:
+    - when: { hours: r1, trial: true }
+      line: "On time on the slowest day (25 hours), more batches than needed."
+      why: "Waiting 1 hour plus 24 in the batch leaves 5 hours to spare, so you are sending more batches each day than the 30-hour deadline with 2 hours to spare needs."
+      note: "20 to 50 rows is our advice, not the docs'."
+    - when: { hours: r2_3, trial: true }
+      line: "On time on the slowest day ({hours + 24} hours), more batches than needed."
+      why: "Waiting {hours} hours plus 24 in the batch leaves {6 - hours} hours to spare, so you can wait longer between batches and still keep 2 hours to spare."
+      note: "20 to 50 rows is our advice, not the docs'."
+    - when: { hours: r4, trial: true }
+      line: "On time on the slowest day: 28 hours, 2 hours to spare."
+      why: "An ad that just missed a batch waits 4 hours plus up to 24 in the batch (28 total), leaving 2 hours to spare with as few batches as possible—and the 25-ad trial caught prompt issues before the batch ran."
+      note: "The exam guide has the same example. 20 to 50 rows is our advice, not the docs'."
+    - when: { hours: r5, trial: true }
+      line: "On time on the slowest day (29 hours), only 1 hour to spare."
+      why: "Waiting 5 hours plus 24 in the batch leaves just 1 hour to spare—less than the 2-hour buffer you need for loading results or retries."
+      note: "20 to 50 rows is our advice, not the docs'."
+    - when: { hours: r6, trial: true }
+      line: "On time on the slowest day (30 hours), nothing to spare."
+      why: "Waiting 6 hours plus 24 in the batch uses all 30 hours, leaving no buffer at all for loading results or handling retries."
+      note: "20 to 50 rows is our advice, not the docs'."
+    - when: { hours: r7, trial: true }
+      line: "Late on the slowest day: 31 hours (1 hour late)."
+      why: "An ad that just missed a batch waits 7 hours plus up to 24 in the batch, missing the 30-hour deadline by 1 hour."
+      note: "20 to 50 rows is our advice, not the docs'."
+    - when: { hours: r8_24, trial: true }
+      line: "Late on the slowest day: {hours + 24} hours ({hours - 6} hours late)."
+      why: "An ad that just missed a batch waits {hours} hours plus up to 24 in the batch, missing the 30-hour deadline by {hours - 6} hours."
+      note: "20 to 50 rows is our advice, not the docs'."
+    - when: { hours: r1, trial: false }
+      line: "Late on the slowest day: 49 hours (19 hours late)."
+      why: "Without a small trial first, the summary came back wrong and left at once in a second batch—3 hours on a usual day, but 49 hours (19 hours late) on the slowest."
+    - when: { hours: [r2_3, r4, r5, r6, r7, r8_24], trial: false }
+      line: "Late on the slowest day: {hours + 48} hours ({hours + 18} hours late)."
+      why: "Without a small trial first, the summary came back wrong and left at once in a second batch—{hours + 2} hours on a usual day, but {hours + 48} hours ({hours + 18} hours late) on the slowest."

@@ -1,0 +1,100 @@
+asset_id: asset_d4_t3_l1_garden_club_lab
+lesson_id: topic-4-3-lesson-1
+widget_kind: what_if_lab
+title: "Garden club plant letters"
+task_statement_ids:
+  - "4.5"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to see which fact in the garden club case decides between the standard
+  Messages API, one batch, a code lookup before one batch, and two batches chained around a
+  code lookup. Do NOT quote or single out the deciding sentence before the learner clicks
+  it, and do NOT tell them which fact to switch in the current round. Always check
+  `bestAnswerNow` / `markedBestAnswerLetter` accurately—on opening, A (Standard Messages
+  API) is marked Best answer now because the writer is waiting live on the club's web page.
+  Reinforce that a batch has no promised finish time (up to 24 hours, unfinished items
+  expire), splitting into many small batches isn't safer than one, and a batched request
+  cannot pause mid-run for your own code's tool or table lookup (though tools Anthropic runs,
+  like web search, work). When the plant is only described and a watering-table row is
+  needed for a leaflet, Batch 1 names the plant, your code looks up the row matched by
+  `custom_id`, and Batch 2 writes the answer. When the form already names the plant, your
+  code looks up the row first and one batch is enough. When general advice is enough, no
+  table lookup is needed, so knowing the plant name changes nothing and one batch fits
+  (like overnight reports, weekly audits, and nightly test generation, whereas a live wait
+  or a check before a merge stays on the standard Messages API).
+lab:
+  form: change_a_fact
+  first_task: Click the sentence that decides.
+  sentences:
+    - id: intro
+      text: A garden club answers letters about plants with Claude.
+      reply: True, but all four answers can answer plant letters with Claude.
+    - id: deadline
+      text: The writer waits on the club's web page.
+      other: The answer goes into next month's leaflet.
+      decides: true
+      reply: "Because the writer is waiting live on the web page, a batch can't promise a reply in time—any batch can take up to 24 hours. Only A (Standard Messages API) fits."
+    - id: table
+      text: The answer needs one row of the club's watering table, which has 9,000 rows.
+      other: General advice is enough.
+      reply: "True, but needing a watering-table row still leaves A, C, and D open depending on whether someone is waiting and whether the plant is already named."
+    - id: plant
+      text: The letter only describes the plant.
+      other: The form names the plant.
+      reply: "True, but describing the plant still leaves A and D open depending on whether the writer is waiting on the web page."
+  answers:
+    - id: standard_api
+      text: Standard Messages API
+      fits: "The writer waits on the club's web page—just like a check before a merge, where someone or a pipeline is waiting on the reply."
+    - id: one_batch
+      text: One batch
+      fits: "The answer goes into next month's leaflet and general advice is enough—like overnight reports, weekly audits, and nightly test generation."
+    - id: lookup_then_batch
+      text: Look up the row in code, then one batch
+      fits: "The answer goes into next month's leaflet, needs one row of the watering table, and the form already names the plant."
+    - id: two_batches
+      text: A batch to name the plant, look up the row, a second batch
+      fits: "The answer goes into next month's leaflet, needs one row of the watering table, and the letter only describes the plant."
+  results:
+    - when: { deadline: start }
+      best: standard_api
+      why: "The writer is waiting on the web page, and a batch has no promised finish time (up to 24 hours), so use the standard Messages API—just like a check before a merge."
+    - when: { deadline: other, table: other }
+      best: one_batch
+      why: "The answer goes into next month's leaflet and needs no row from the watering table, so one batch handles every letter—like overnight reports, weekly audits, and nightly test generation."
+    - when: { deadline: other, table: start, plant: other }
+      best: lookup_then_batch
+      why: "Because the form already names the plant and the reply can wait for next month's leaflet, your code looks up the watering row first, attaches it to each prompt, and sends one batch."
+    - when: { deadline: other, table: start, plant: start }
+      best: two_batches
+      why: "A batch can't pause mid-run for your code's lookup, and the letter doesn't name the plant yet—so Batch 1 names the plant, your code looks up the row matched by `custom_id`, and Batch 2 writes the answer."
+  rounds:
+    - type: switch
+      task: Change one fact so that D becomes the best answer.
+      target: two_batches
+      replies:
+        deadline: "Now the answer goes into next month's leaflet, so a batch fits. Because a batch can't pause for your code's table lookup and the letter only describes the plant, Batch 1 names the plant, your code looks up the row matched by `custom_id`, and Batch 2 writes the answer."
+        table: "The writer is still waiting on the club's web page, so a batch is still too slow. A stays the best answer."
+        plant: "The writer is still waiting on the club's web page, so knowing the plant name changes nothing yet. A stays the best answer."
+    - type: switch
+      task: Change one fact so that C becomes the best answer.
+      target: lookup_then_batch
+      replies:
+        plant: "Because the form already names the plant, your code can look up the watering row before sending anything—then one batch is enough."
+        deadline: "Now the writer is waiting on the web page, so a batch is too slow and A becomes the best answer."
+        table: "If general advice is enough, there is no watering row to look up at all, so B becomes the best answer."
+    - type: switch
+      task: Change one fact so that B becomes the best answer.
+      target: one_batch
+      replies:
+        table: "With general advice enough, there is no watering row to look up, so one batch handles all the letters—like overnight reports, weekly audits, and nightly test generation."
+        deadline: "Now the writer is waiting on the web page, so A becomes the best answer."
+        plant: "Now the letter only describes the plant while still needing a watering row, so D becomes the best answer."
+    - type: trick
+      task: The letter now only describes the plant. Which answer is best now?
+      switches: plant
+      reply: "General advice is enough, so your code never looks up a row in the watering table—whether the form names the plant changes nothing, and B stays the best answer."
+  free_task: Now switch any fact you like.

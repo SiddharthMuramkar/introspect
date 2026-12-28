@@ -17,11 +17,13 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Guide the learner through Beacon Commerce's two decisions. Decision 1 (Step 1): the
-  session that wrote the code is asked to judge a reviewer's findings, so it defends its
-  own choices. A strict role or extended thinking in that session doesn't help, but a new
-  call with an empty history does. Decision 2 (Step 4): add a synthesis pass that verifies
-  evidence, merges duplicates and logs detected_pattern, rather than posting raw outputs
-  or replacing REVIEW.md rules with a confidence-only threshold.
+  session that wrote the code keeps its earlier reasoning and questions its own decisions
+  less, so it defends its own choices. A strict role or extended thinking (adaptive
+  thinking in newer models) in that session helps less than a new instance with an empty
+  history. Decision 2 (Step 4): add a synthesis pass that verifies concrete code-line proof
+  (changed or not), drops the 4 guesses that name no code line, merges duplicates and logs
+  detected_pattern, rather than posting raw outputs or replacing REVIEW.md rules with a
+  confidence-only threshold.
 stages:
   - stage_id: stage_1_reviewer_isolation
     beat_id: beat_1_self_review_bias
@@ -50,8 +52,10 @@ stages:
         consequence_markdown: >
           The new call has no choices of its own to defend. It compares each
           finding with the diff and the rules, keeps both gift-wrap bugs, and
-          closes the three that really were intended.
-        tradeoff_note: "Whoever wrote the code is a poor judge of complaints about it. An empty history removes that pull."
+          closes the three that really were intended. A new instance helps more
+          than extended thinking (adaptive thinking in newer models) inside the
+          same session.
+        tradeoff_note: "Whoever wrote the code is a poor judge of complaints about it; a new instance helps more than extended thinking (adaptive thinking in newer models)."
         risk_level: low
         next_stage_id: stage_3_synthesis_filter
       - choice_id: ch_extended_thinking_pass
@@ -59,9 +63,10 @@ stages:
         summary: "Give the coding session more room to reason."
         consequence_markdown: >
           The explanations get longer and more convincing, and the same two bugs
-          are closed. The extra reasoning starts from the session's own earlier
-          arguments.
-        tradeoff_note: "More thinking over the same history tends to reach the same answer."
+          are closed. Extra reasoning—whether extended thinking or adaptive
+          thinking in newer models—still starts from the session's own earlier
+          arguments, so a new instance helps more.
+        tradeoff_note: "More thinking over the same history tends to reach the same answer; a new instance helps more than extended thinking (adaptive thinking in newer models)."
         risk_level: high
         next_stage_id: stage_3_synthesis_filter
 
@@ -70,7 +75,7 @@ stages:
     title: "Decision 2 · 22 Raw Findings"
     prompt_markdown: >
       Running 34 per-file passes plus a cross-file pass produces 22 raw candidate findings,
-      including 8 duplicates phrased differently and 4 guesses about code outside the diff.
+      including 8 duplicates phrased differently and 4 guesses that name no code line.
       Engineers have also been dismissing alerts from one noisy check. What should run
       before comments post to the pull request?
     context_note: "Comments show up on the pull request as soon as they are posted."
@@ -96,12 +101,13 @@ stages:
         risk_level: high
         next_stage_id: null
       - choice_id: ch_verify_and_dedupe
-        label: "Run a synthesis pass to merge duplicate alerts, check diff proof against your REVIEW.md limits, and log detected_pattern for each kept finding"
+        label: "Run a synthesis pass to merge duplicate alerts, check code-line proof against your REVIEW.md limits, and log detected_pattern for each kept finding"
         summary: "Consolidate alerts in a synthesis pass with evidence checks, severity limits, and rule tags."
         consequence_markdown: >
-          The PR receives 10 crisp, non-overlapping, evidence-backed findings within nit
-          caps, and logging detected_pattern on every alert shows which specific rule drives
+          The PR receives 10 crisp, non-overlapping findings backed by concrete code lines
+          (changed or not) within nit caps, dropping the 4 guesses that name no line, and
+          logging detected_pattern on every alert shows which specific rule drives
           dismissals so the team can tighten it.
-        tradeoff_note: "Combining deduplication, diff-evidence verification, REVIEW.md thresholds, and detected_pattern logging keeps reviews high-signal and easy to tune."
+        tradeoff_note: "Combining deduplication, code-line verification (changed or not), REVIEW.md thresholds, and detected_pattern logging keeps reviews high-signal and easy to tune."
         risk_level: low
         next_stage_id: null
