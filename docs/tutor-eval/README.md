@@ -55,3 +55,5 @@ $G --regrade 20 --model claude-opus-5-6 --from <run>
 A score fails when it is worse than the average of the three baseline runs by more than the gap between the best and the worst of them. Exit codes add up: 1 no result, 2 questions, 4 conversations, 8 new views, 16 sources, 32 a limit, 64 a control that did not do its work.
 
 A change to the grader's instructions or answer format makes older grades unusable. Grade the three baseline runs again and save the baseline anew.
+
+Baseline and control reports (28 December 2026): [today's Tutor](./2026-12-28-beginner-baseline.md), [false sentence](./2026-12-28-beginner-false-sentence.md), [wrong source marks](./2026-12-28-beginner-wrong-marks.md), [baseline data](./beginner-baseline.json).
