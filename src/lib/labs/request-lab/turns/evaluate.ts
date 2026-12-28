@@ -1,15 +1,31 @@
+import { LabFormNotBuiltError } from '../../shared/form';
 import type { LabMessage } from '../../shared/text-schema';
 import type { TurnsLab, TurnsReply } from './schema';
 import type { TurnsDraft, TurnsScreen } from './types';
+
+/** Pure lookups for the "turns" form (#160). The browser uses this file too: no zod here. */
+
+/**
+ * What the boxes show with this draft: the list "Your program sends", ready for the next Send.
+ * With a chosen card that is `cardsFollow` plus the card's result, otherwise the last list.
+ */
 export function listOnScreen(screen: TurnsScreen, draft: TurnsDraft): LabMessage[] {
-  const card = screen.cards.find((c) => c.id === draft.cardId);
-  return card ? [...screen.cardsFollow, card.message] : screen.messages;
+  void screen;
+  void draft;
+  throw new LabFormNotBuiltError('turns', 'listOnScreen');
 }
+
+/** The reply that this Send brings, and the paths taken so far. */
 export function findNextReply(lab: TurnsLab, screen: TurnsScreen, cardId: string | null): TurnsReply {
-  const id = screen.reply === null ? lab.first_reply : lab.replies.find((r) => r.id === screen.cardsReplyId)!.results!.find((r) => r.id === cardId)!.next_reply;
-  return lab.replies.find((r) => r.id === id)!;
+  void lab;
+  void screen;
+  void cardId;
+  throw new LabFormNotBuiltError('turns', 'findNextReply');
 }
+
+/** See `LabForm.cleanDraft`. */
 export function cleanTurnsDraft(screen: TurnsScreen, raw: unknown): TurnsDraft {
-  const cardId = (raw as { cardId?: unknown } | null)?.cardId;
-  return { cardId: screen.cards.some((c) => c.id === cardId) ? (cardId as string) : null };
+  void screen;
+  void raw;
+  throw new LabFormNotBuiltError('turns', 'cleanTurnsDraft');
 }
