@@ -1,0 +1,145 @@
+asset_id: asset_d3_t2_l1_team_menu_lab
+lesson_id: topic-3-2-lesson-1
+widget_kind: what_if_lab
+title: "A command for the team"
+task_statement_ids:
+  - "3.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they test where to save a canteen's shared `/menu 12` workflow (project
+  commands folder, project skills folder, or their home folder), what Omar keeps in his home
+  folder (none, `/menu`, or `/menu-large`), and whether `argument-hint: [week]` is added. Do not
+  tell them which folder or personal name reaches the goal before they run their choices.
+lab:
+  form: guess_and_run
+  goal: "Give everyone and the CI job the team's `/menu 12`. Omar, a cook, keeps his version with larger print."
+  controls:
+    - type: options
+      id: team_file
+      label: "Where you save the team's file"
+      one_row: true
+      start: home_folder
+      options:
+        - { id: project_commands, label: "Project commands (`.claude/commands/`)" }
+        - { id: project_skills, label: "Project skills (`.claude/skills/`)" }
+        - { id: home_folder, label: "Your home folder (`~/.claude/skills/`)" }
+    - type: options
+      id: omar_home
+      label: "Skill in Omar's home folder (`~/.claude/skills/`)"
+      one_row: true
+      start: none
+      options:
+        - { id: none, label: "None" }
+        - { id: menu, label: "`/menu`" }
+        - { id: menu_large, label: "`/menu-large`" }
+    - type: options
+      id: arg_hint
+      label: "Line `argument-hint: [week]` in the team's file"
+      one_row: true
+      start: no
+      options:
+        - { id: yes, label: "Yes" }
+        - { id: no, label: "No" }
+  guess:
+    label: "Who gets the team's version?"
+    options:
+      - { id: all_three, label: "All three" }
+      - { id: two, label: "Two of them" }
+      - { id: only_you, label: "Only you" }
+  rows:
+    - id: you
+      title: "You"
+      outcomes:
+        - when: { team_file: home_folder, arg_hint: no }
+          right: true
+          text: "Runs the team's `/menu 12` from your home folder. Your `/` menu shows `/menu`."
+        - when: { team_file: home_folder, arg_hint: yes }
+          right: true
+          text: "Runs the team's `/menu 12` from your home folder. Your `/` menu shows `/menu [week]`."
+        - when: { team_file: project_commands, arg_hint: no }
+          right: true
+          text: "Runs the team's `/menu 12` from `.claude/commands/`. Your `/` menu shows `/menu`."
+        - when: { team_file: project_commands, arg_hint: yes }
+          right: true
+          text: "Runs the team's `/menu 12` from `.claude/commands/`. Your `/` menu shows `/menu [week]`."
+        - when: { team_file: project_skills, arg_hint: no }
+          right: true
+          text: "Runs the team's `/menu 12` from `.claude/skills/`. Your `/` menu shows `/menu`."
+        - when: { team_file: project_skills, arg_hint: yes }
+          right: true
+          text: "Runs the team's `/menu 12` from `.claude/skills/`. Your `/` menu shows `/menu [week]`."
+    - id: omar
+      title: "Omar"
+      outcomes:
+        - when: { team_file: home_folder, omar_home: none }
+          right: false
+          text: "No `/menu` command—your home folder stays on your laptop. His `/` menu shows neither version."
+        - when: { team_file: home_folder, omar_home: menu }
+          right: false
+          text: "Runs his own `/menu` (large print), with no team version on his laptop. His `/` menu shows only his `/menu`."
+        - when: { team_file: home_folder, omar_home: menu_large }
+          right: false
+          text: "Keeps `/menu-large`, but has no team `/menu`—your home folder stays on your laptop. His `/` menu shows only `/menu-large`."
+        - when: { team_file: [project_commands, project_skills], omar_home: none, arg_hint: no }
+          right: false
+          text: "Runs the team's `/menu 12`, but he has no large-print version left. His `/` menu shows `/menu`."
+        - when: { team_file: [project_commands, project_skills], omar_home: none, arg_hint: yes }
+          right: false
+          text: "Runs the team's `/menu 12`, but he has no large-print version left. His `/` menu shows `/menu [week]`."
+        - when: { team_file: [project_commands, project_skills], omar_home: menu }
+          right: false
+          text: "Runs his own `/menu` instead of the team's—his home folder beats the project copy. His `/` menu shows only his `/menu`."
+        - when: { team_file: [project_commands, project_skills], omar_home: menu_large, arg_hint: no }
+          right: true
+          text: "Runs the team's `/menu 12`, and keeps his large-print version as `/menu-large`. His `/` menu shows `/menu` and `/menu-large`."
+        - when: { team_file: [project_commands, project_skills], omar_home: menu_large, arg_hint: yes }
+          right: true
+          text: "Runs the team's `/menu 12`, and keeps his large-print version as `/menu-large`. His `/` menu shows `/menu [week]` and `/menu-large`."
+    - id: ci_job
+      title: "CI job"
+      outcomes:
+        - when: { team_file: home_folder }
+          right: false
+          text: "No `/menu` command—the CI runner checks out the repo and never sees your home folder."
+        - when: { team_file: project_commands }
+          right: true
+          text: "Runs the team's `/menu 12` from `.claude/commands/` in the checked-out repo."
+        - when: { team_file: project_skills }
+          right: true
+          text: "Runs the team's `/menu 12` from `.claude/skills/` in the checked-out repo."
+  results:
+    - when: { team_file: [project_commands, project_skills], omar_home: menu_large, arg_hint: no }
+      line: "All three get the team's version—and Omar keeps his."
+      why: "Saving the team's file in the repo shares `/menu` with you, Omar and CI, while naming Omar's personal copy `/menu-large` stops it from taking over `/menu`."
+      note: "The exam guide puts team commands in the commands folder and gives your own version another name. Today skills are newer, and both folders work."
+    - when: { team_file: [project_commands, project_skills], omar_home: menu_large, arg_hint: yes }
+      line: "All three get the team's version—and Omar keeps his."
+      why: "Saving the team's file in the repo shares `/menu` with you, Omar and CI, while naming Omar's personal copy `/menu-large` keeps his version separate and leaves `[week]` showing beside `/menu`."
+      note: "The exam guide puts team commands in the commands folder and gives your own version another name. Today skills are newer, and both folders work. The guide says `argument-hint` asks for missing arguments. Today it is only a menu hint, and `/menu` alone starts too."
+    - when: { team_file: [project_commands, project_skills], omar_home: none, arg_hint: no }
+      line: "All three get the team's version, but Omar lost his."
+      why: "Saving the team's file in the repo gives you, Omar and CI `/menu 12`, but with nothing in Omar's home folder he has no large-print version."
+    - when: { team_file: [project_commands, project_skills], omar_home: none, arg_hint: yes }
+      line: "All three get the team's version, but Omar lost his."
+      why: "Saving the team's file in the repo gives you, Omar and CI `/menu 12` (with `[week]` in the menu), but with nothing in Omar's home folder he has no large-print version."
+      note: "The guide says `argument-hint` asks for missing arguments. Today it is only a menu hint, and `/menu` alone starts too."
+    - when: { team_file: [project_commands, project_skills], omar_home: menu, arg_hint: no }
+      line: "Two of them get the team's version."
+      why: "You and CI get the team's `/menu 12` from the repo, but Omar's personal `/menu` in `~/.claude/skills/` takes precedence over the project copy on his laptop."
+    - when: { team_file: [project_commands, project_skills], omar_home: menu, arg_hint: yes }
+      line: "Two of them get the team's version."
+      why: "You and CI get the team's `/menu 12` from the repo, but Omar's personal `/menu` in `~/.claude/skills/` takes precedence over the project copy on his laptop—so he sees neither the team's file nor its `[week]` hint."
+      note: "The guide says `argument-hint` asks for missing arguments. Today it is only a menu hint, and `/menu` alone starts too."
+    - when: { team_file: home_folder, arg_hint: no }
+      line: "Only you get the team's version."
+      why: "Files in your home folder (`~/.claude/skills/`) stay on your laptop, so neither Omar nor the CI job gets the team's `/menu 12`."
+    - when: { team_file: home_folder, arg_hint: yes }
+      line: "Only you get the team's version."
+      why: "Files in your home folder (`~/.claude/skills/`) stay on your laptop, so only you get the team's `/menu 12` and see `[week]` in the `/` menu—Omar and CI still miss it."
+      note: "The guide says `argument-hint` asks for missing arguments. Today it is only a menu hint, and `/menu` alone starts too."

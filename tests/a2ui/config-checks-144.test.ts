@@ -422,46 +422,6 @@ describe('Ticket #144 — Slice 4: Settings permission evaluator (3.1.3 & 3.2.2)
     );
     expect(resultTone(wildRes)).toBe('red');
   });
-
-  it('3.2.2 Table Row 8: fails red with messages for missing ask list, missing recursive delete block, missing force push block, and Bash(git *) allowing every git command', () => {
-    const asset = loadAsset('domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml');
-    const ref = referenceFiles(asset);
-    const badSettings = JSON.stringify(
-      {
-        permissions: {
-          allow: ['Read', 'Bash(pnpm test *)', 'Bash(pnpm lint)', 'Bash(git *)'],
-          deny: ['Read(.env*)', 'Edit(.env*)'],
-        },
-        hooks: {
-          PreToolUse: [
-            {
-              matcher: 'Edit|Write',
-              hooks: [
-                {
-                  type: 'command',
-                  command: 'node scripts/hooks/check-immutable-migrations.mjs',
-                },
-              ],
-            },
-          ],
-        },
-      },
-      null,
-      2
-    );
-
-    const res = validateAsset(
-      asset,
-      { ...ref, meridian_settings_json: badSettings },
-      'beat_3_enforce_settings_and_hooks'
-    );
-    expect(resultTone(res)).toBe('red');
-    const messages = res.diagnostics.filter((d) => d.severity === 'error').map((d) => d.message);
-    expect(messages.some((m) => /three lists|confirm/i.test(m))).toBe(true);
-    expect(messages.some((m) => /recursive delete/i.test(m))).toBe(true);
-    expect(messages.some((m) => /force push/i.test(m))).toBe(true);
-    expect(messages.some((m) => /shell commands|git/i.test(m))).toBe(true);
-  });
 });
 
 describe('Ticket #144 — Slice 5: Meaning rules & CLAUDE.md vague/unsafe rules (1.2.3, 2.1.1 Step 1, 3.1.1, 3.4.2)', () => {
@@ -1157,9 +1117,9 @@ describe('Ticket #144 — Slice 8: QA gate, all-12-exercise last-Step matrix, an
       }),
     },
     {
-      label: '3.2.2 (3-tab workspace)',
+      label: '3.2.2 (2-tab workspace)',
       relPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-      lastBeatId: 'beat_3_enforce_settings_and_hooks',
+      lastBeatId: 'beat_2_extract_path_rules',
       opposite: () => ({
         meridian_claude_md: [
           '# Meridian Workspace',
@@ -1176,24 +1136,6 @@ describe('Ticket #144 — Slice 8: QA gate, all-12-exercise last-Step matrix, an
           '# Rules',
           '- Always load everywhere.',
         ].join('\n'),
-        meridian_settings_json: JSON.stringify(
-          {
-            permissions: {
-              allow: ['Read(.env*)', 'Edit(.env*)', 'Bash(rm -rf *)', 'Bash(git *)'],
-              deny: ['Read', 'Bash(pnpm test *)', 'Bash(pnpm lint *)', 'Bash(git diff *)'],
-            },
-            hooks: {
-              PreToolUse: [
-                {
-                  matcher: 'Read',
-                  hooks: [{ type: 'command', command: 'echo "blocked"' }],
-                },
-              ],
-            },
-          },
-          null,
-          2
-        ),
       }),
     },
     {
@@ -1696,24 +1638,6 @@ describe('Ticket #144 — Slice 8: QA gate, all-12-exercise last-Step matrix, an
           const obj = JSON.parse(ref.project_settings);
           obj.permissions.deny = obj.permissions.deny.map((r: string) => (r === 'Read(.env*)' ? 'Read(.env)' : r));
           return { project_settings: JSON.stringify(obj, null, 2) };
-        },
-      },
-      // 3.2.2
-      {
-        name: '3.2.2 Tab 3 settings_permissions (three lists, secrets, delete, force-push, git wildcard)',
-        relPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-        beatId: 'beat_3_enforce_settings_and_hooks',
-        opposite: (ref) => {
-          const obj = JSON.parse(ref.meridian_settings_json);
-          delete obj.permissions.ask;
-          obj.permissions.allow = ['Read', 'Bash(pnpm test *)', 'Bash(pnpm lint)', 'Bash(git *)'];
-          obj.permissions.deny = [];
-          return { ...ref, meridian_settings_json: JSON.stringify(obj, null, 2) };
-        },
-        nearMiss: (ref) => {
-          const obj = JSON.parse(ref.meridian_settings_json);
-          obj.permissions.deny = obj.permissions.deny.filter((r: string) => !r.includes('force'));
-          return { ...ref, meridian_settings_json: JSON.stringify(obj, null, 2) };
         },
       },
       // 3.4.2

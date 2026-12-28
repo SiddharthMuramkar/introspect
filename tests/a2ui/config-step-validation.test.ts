@@ -292,7 +292,7 @@ const ALL_24_STEPS: StepScenario[] = [
     stepOnlyFixedFiles: (asset) => referenceFiles(asset),
     expectedOtherStepsAfterStepOnlyFix: [],
   },
-  // 9. 3.2.2 Steps 1-3 (3 Steps: 1, 2, 3)
+  // 9. 3.2.2 Steps 1-2 (2 Steps: 1, 2; Step 3 is now the permissions What-if Lab, #178)
   {
     label: '3.2.2 Step 1 (Tab 1 CLAUDE.md only)',
     assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
@@ -304,32 +304,19 @@ const ALL_24_STEPS: StepScenario[] = [
       ...starterFiles(asset),
       meridian_claude_md: referenceFiles(asset).meridian_claude_md,
     }),
-    expectedOtherStepsAfterStepOnlyFix: [2, 3],
+    expectedOtherStepsAfterStepOnlyFix: [2],
   },
   {
-    label: '3.2.2 Step 2 (Tab 2 rules ONLY, skipping Step 1!)',
+    label: '3.2.2 Step 2 (last)',
     assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
     lessonRelPath: 'domain-3/topic-3-2-lesson-2.yaml',
     beatId: 'beat_2_extract_path_rules',
     stepNumber: 2,
-    isLastStep: false,
-    stepOnlyFixedFiles: (asset) => ({
-      ...starterFiles(asset),
-      meridian_rules_md: referenceFiles(asset).meridian_rules_md,
-    }),
-    expectedOtherStepsAfterStepOnlyFix: [1, 3],
-  },
-  {
-    label: '3.2.2 Step 3 (last)',
-    assetRelPath: 'domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml',
-    lessonRelPath: 'domain-3/topic-3-2-lesson-2.yaml',
-    beatId: 'beat_3_enforce_settings_and_hooks',
-    stepNumber: 3,
     isLastStep: true,
     stepOnlyFixedFiles: (asset) => referenceFiles(asset),
     expectedOtherStepsAfterStepOnlyFix: [],
   },
-  // 10. 3.4.2 Steps 1-3 (3 Steps: 1, 2, 3)
+  // 10. 3.4.2 Steps 1 & 3 (Step 2 is now the review rules What-if Lab, #178)
   {
     label: '3.4.2 Step 1 (delete everyday pnpm rule only)',
     assetRelPath: 'domain-3/asset_d3_t4_l2_review_md_inspector.yaml',
@@ -343,29 +330,7 @@ const ALL_24_STEPS: StepScenario[] = [
         ''
       ),
     }),
-    expectedOtherStepsAfterStepOnlyFix: [2, 3],
-  },
-  {
-    label: '3.4.2 Step 2 (add severity + scope ONLY, skipping Step 1!)',
-    assetRelPath: 'domain-3/asset_d3_t4_l2_review_md_inspector.yaml',
-    lessonRelPath: 'domain-3/topic-3-4-lesson-2.yaml',
-    beatId: 'beat_2_severity_and_scope_boundaries',
-    stepNumber: 2,
-    isLastStep: false,
-    stepOnlyFixedFiles: (asset) => ({
-      repo_review_md: [
-        asset.tabs[0].content.trimEnd(),
-        '',
-        '## Severity Criteria',
-        '- Important (blocking): security flaws, data loss, and broken migrations.',
-        '- Nit (advisory): minor readability suggestions.',
-        '',
-        '## Review Scope',
-        '- Always check services/billing/. Skip packages/generated/ and lockfiles.',
-        '',
-      ].join('\n'),
-    }),
-    expectedOtherStepsAfterStepOnlyFix: [1, 3],
+    expectedOtherStepsAfterStepOnlyFix: [3],
   },
   {
     label: '3.4.2 Step 3 (last)',

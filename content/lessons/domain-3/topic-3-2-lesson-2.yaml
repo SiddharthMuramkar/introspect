@@ -45,6 +45,7 @@ out_of_scope_guardrails:
 
 widget_asset_ids:
   - asset_d3_t2_l2_ex2_workspace_inspector
+  - asset_d3_t2_l2_permissions_lab
   - asset_d3_t2_l2_ex2_lab_check
 
 quiz_asset_ids:
@@ -73,7 +74,7 @@ teaching_beats:
     learner:
       title: "Clean up the root CLAUDE.md"
       explain: |
-        Meridian Ledger's accounting repo has three broken config files, starting with root `CLAUDE.md` in Tab 1. Keep root `CLAUDE.md` short and trustworthy: concrete verification commands every engineer shares, pointers to where stricter rules live, and local `@` links to repo docs.
+        Meridian Ledger's accounting repo has two broken config files, starting with root `CLAUDE.md` in Tab 1. Keep root `CLAUDE.md` short and trustworthy: concrete verification commands every engineer shares, pointers to where stricter rules live, and local `@` links to repo docs.
 
         Valid `@` imports use forward-slash paths to local files. In a shared `CLAUDE.md`, import only files in the repo, so every teammate gets them. Note that imported files still expand at launch, so `@` imports organize docs for humans without shrinking startup context (use `.claude/rules/` to defer path-specific standards). Keep directives consistent and verifiable so Claude never has to guess between clashing rules.
       try_it: "Run Check my work on Tab 1 first, inspect every flagged line in CLAUDE.md, then rewrite it with local repo docs imports and clear team verification commands until Tab 1 has zero errors or warnings."
@@ -113,48 +114,59 @@ teaching_beats:
   - beat_id: beat_3_enforce_settings_and_hooks
     title: "Lock Down Tool Boundaries in .claude/settings.json"
     target_concept: >
-      Replace dangerous `Bash(*)` in `.claude/settings.json` with least-privilege `allow` rules
-      (using trailing ` *` spacing such as `Bash(git diff *)`), explicit `ask` and `deny` rules,
-      and repair the unknown `PreToolRun` hook event and empty `command` into a valid `PreToolUse`
-      command hook on `Edit|Write` for immutable ledger schemas.
+      Test `.claude/settings.json` permission precedence (Deny > Ask > Allow > default Manual ask),
+      Bash wildcard word-boundary spacing (`Bash(php artisan migrate *)` and deprecated
+      `Bash(php artisan migrate:*)` match only `migrate`, `Bash(php artisan migrate*)` also catches
+      `migrate:fresh` and `migrate:status`, `Bash(php artisan migrate:fresh *)` blocks only
+      `migrate:fresh`, and literal command matching lets `php ./artisan migrate:fresh` slip past),
+      and lifecycle hook timing (`PreToolUse` blocks an allowed `Edit` before it runs, while
+      `PostToolUse` runs too late).
     exam_traps:
-      - "Leaving `Bash(*)` enabled alongside a CLAUDE.md warning not to run destructive shell scripts"
-    check_goal: "Learner passes deterministic validateConfig checks across all three workspace tabs simultaneously."
+      - "Assuming `Bash(php artisan migrate *)` blocks `migrate:fresh`, or using `Bash(php artisan migrate*)` and accidentally blocking `migrate:status`"
+      - "Expecting a `PostToolUse` script to prevent an allowed `Edit` from modifying a finished invoice"
+    check_goal: "Learner tests allow, ask, deny rules and hook timing until tests run, migrate asks, migrate:fresh and finished-invoice edits are blocked, and migrate:status is not blocked."
     asset_ids:
-      - asset_d3_t2_l2_ex2_workspace_inspector
+      - asset_d3_t2_l2_permissions_lab
+    pinned_source_refs:
+      - "claude-code/permissions#manage-permissions"
+      - "claude-code/permissions#wildcard-patterns"
+      - "claude-code/hooks#pretooluse-decision-control"
+      - "claude-code/hooks#posttooluse-decision-control"
     learner:
       title: "Lock down permissions and hooks"
       explain: |
-        Markdown reminders can't block a destructive shell command or an edit to a frozen migration. Tab 3 (`.claude/settings.json`) is where Claude Code enforces tool boundaries in code before anything runs.
+        Markdown notes in `CLAUDE.md` only guide Claude—they can't stop a destructive shell command or an edit to a locked file. `.claude/settings.json` enforces tool boundaries in code through three permission lists (`allow`, `ask`, and `deny`) and lifecycle hook scripts.
 
-        Tighten permissions into three explicit lists: `allow` only safe read, test, lint, and diff commands (`Bash(*)` would pre-approve every shell command; keep a space before a trailing `*`), `ask` before commits or migrations, and `deny` secret edits and destructive commands, such as recursive deletes and force pushes. The repo's own scripts are `pnpm test`, `pnpm lint`, and `pnpm db:migrate`.
-
-        Then repair the command hook guarding `Edit|Write` (matching either tool) so it uses the right pre-execution event and any non-empty guard script command.
-      try_it: "Open .claude/settings.json and click Check my work first, then tighten permissions across allow, ask, and deny and fix the hook event and command until all three tabs pass cleanly."
-      opener: "Open `.claude/settings.json` and run Check my work. Which permission entries let too much through, and what keeps the current hook from firing before edits?"
+        In Manual mode, Claude Code checks those lists before running a tool, and hook scripts can run before or after a tool call. Small differences in a `Bash(...)` pattern or hook event change which commands run, pause, or get blocked.
+      try_it: "Test permission lines and hook events for the Laravel app below, pick a guess, and click Run until all five checks match the goal."
+      opener: "Run the opening settings once. Which of the five checks went wrong, and which rule or script made each decision?"
       starters:
-        - "How can I test a hook script on its own?"
-        - "Why does the space before * matter in Bash rules?"
-        - "How does the hook script tell Claude Code to block?"
+        - "What happens when two permission lists match the same command?"
+        - "Does a space before * change what a Bash rule matches?"
+        - "When does a hook script run relative to Edit?"
 
   - beat_id: beat_4_pair_forked_audit_skill
     title: "Complete the Workspace with a Forked SKILL.md Audit"
     target_concept: >
       Pair lean memory, conditional path rules, and enforced settings with a project
-      `.claude/skills/ledger-audit/SKILL.md` using `context: fork` with read-only `allowed-tools`
-      pre-approval (`Read, Grep, Glob`) paired with `disallowed-tools` (or `agent: Explore`) to
-      block write/edit tools so heavy cross-repo compliance audits never pollute the active thread.
+      `.claude/skills/ledger-audit/SKILL.md` using `context: fork` so heavy cross-repo compliance
+      audits run in the skill's subagent (starting without prior chat, unlike a forked session).
+      On macOS and Linux, Claude Code searches with `Bash` rather than `Grep` and `Glob`, so
+      blocking only `Edit` and `Write` with `disallowed-tools` keeps search working while shell
+      commands still follow the permission rules.
     exam_traps:
-      - "Assuming a forked skill can see the conversation it was started from, so its body refers back to the chat instead of stating the task"
-      - "Assuming `allowed-tools: Read, Grep, Glob` blocks unlisted write tools without `disallowed-tools` or `agent: Explore`"
-      - "Putting an interactive on-demand compliance audit playbook into `.claude/rules/` instead of a forked SKILL.md"
-    check_goal: "Learner audits a real SKILL.md file to diagnose why a forked audit came back empty and understands the four-file responsibility split."
+      - "Assuming a skill with `context: fork` can see the conversation it was started from, so its body refers back to the chat instead of stating the task"
+      - "Assuming leaving `Bash` out of `allowed-tools` blocks search on macOS and Linux, when `allowed-tools` only skips prompts and shell commands still follow permission rules"
+      - "Putting an interactive on-demand compliance audit playbook into `.claude/rules/` instead of a skill with `context: fork`"
+    check_goal: "Learner audits a real SKILL.md file to diagnose why a skill with context: fork came back empty and understands the four-file responsibility split."
     asset_ids:
       - asset_d3_t2_l2_ex2_lab_check
     pinned_source_refs:
       - "exam-guide/ccar-f-v1.2#page-13-task-statement-32-create-and-configure-c"
       - "claude-code/skills#pre-approve-tools-for-a-skill"
       - "claude-code/skills#run-skills-in-a-subagent"
+      - "claude-code/tools-reference#glob-tool-behavior"
+      - "claude-code/tools-reference#grep-tool-behavior"
     learner:
       title: "Put each job in its own config file"
       explain: |
@@ -163,34 +175,17 @@ teaching_beats:
         - **`./CLAUDE.md`**: short, always-on team commands and local `@docs/` imports.
         - **`.claude/rules/*.md`** with `paths:`: standards that load only when matching files are touched.
         - **`.claude/settings.json`**: `allow`, `ask`, and `deny` rules plus command hooks enforced in code.
-        - **`.claude/skills/<name>/SKILL.md`**: heavy on-demand playbooks—like Meridian Ledger's `/ledger-audit`—that run in an isolated worker (`context: fork`) and return a brief summary.
+        - **`.claude/skills/<name>/SKILL.md`**: heavy on-demand playbooks—like `/ledger-audit`—that run in **the skill's subagent** (`context: fork`, starting without chat, unlike a forked session) and return a brief summary.
 
-        Before trusting a skill in production, read its `SKILL.md` frontmatter carefully to verify isolation, trigger control, and tool limits.
+        Before trusting a skill, read its frontmatter to check isolation, triggers, and tool limits.
       try_it: "Read the Northstar Payroll SKILL.md below line by line, work out why the audit came back empty, and click Check answer."
       opener: "Follow the Northstar Payroll `SKILL.md` from the first line as if you were the one running it. Where would you get stuck?"
       starters:
         - "Can a skill define its own hooks in frontmatter?"
-        - "When does a skill stay inline instead of forking?"
+        - "When does a skill stay inline instead of using context: fork?"
         - "How does $ARGUMENTS work inside a skill body?"
 
 checked_facts:
-  - id: allowed_tools_only_skips_the_question
-    wrong_belief: "A skill cannot use any tool that is missing from its allowed-tools line."
-    fact: "The exam guide says that allowed-tools limits what a skill can use, but today it only lets the listed tools run without asking you, and disallowed-tools is the line that blocks tools."
-    sources:
-      - "exam-guide/ccar-f-v1.2#page-13-task-statement-32-create-and-configure-c"
-      - "claude-code/skills#pre-approve-tools-for-a-skill"
-    official_url: "https://code.claude.com/docs/en/skills#pre-approve-tools-for-a-skill"
-    steps:
-      - beat_4_pair_forked_audit_skill
-  - id: forked_skill_starts_without_chat
-    wrong_belief: "A forked skill can read the conversation it was started from, so its text can say \"the folder we just talked about\"."
-    fact: "A skill with context: fork starts without your conversation, although the setting is called fork, so its SKILL.md must contain everything the task needs."
-    sources:
-      - "claude-code/skills#run-skills-in-a-subagent"
-    official_url: "https://code.claude.com/docs/en/skills#run-skills-in-a-subagent"
-    steps:
-      - beat_4_pair_forked_audit_skill
   - id: imports_save_no_context
     wrong_belief: "Moving text from CLAUDE.md into files imported with @ keeps it out of sessions that do not need it."
     fact: "A file imported with @ is loaded together with the CLAUDE.md that imports it, while a rule file with a paths pattern loads only when Claude works with matching files."
@@ -200,3 +195,24 @@ checked_facts:
     official_url: "https://code.claude.com/docs/en/memory#my-claude-md-is-too-large"
     steps:
       - beat_1_refactor_root_claude_md
+  - id: permission_wildcards_and_hooks
+    wrong_belief: "A space before * in a Bash rule doesn't matter, a deny rule catches every spelling of the command, and PostToolUse can stop an allowed edit."
+    fact: "Deny beats Ask and Ask beats Allow. A space before * (and the older :* form) matches a word boundary, so Bash(php artisan migrate *) misses migrate:fresh while Bash(php artisan migrate*) catches migrate, migrate:fresh, and migrate:status. Bash deny rules match literal command text—so php ./artisan migrate:fresh gets past them—and only PreToolUse can block an edit before it happens."
+    sources:
+      - "claude-code/permissions#manage-permissions"
+      - "claude-code/permissions#wildcard-patterns"
+      - "claude-code/hooks#pretooluse-decision-control"
+      - "claude-code/hooks#posttooluse-decision-control"
+    official_url: "https://code.claude.com/docs/en/permissions#wildcard-patterns"
+    steps:
+      - beat_3_enforce_settings_and_hooks
+  - id: forked_skill_and_bash_search
+    wrong_belief: "A skill with context: fork sees the prior chat, and leaving Bash out of allowed-tools blocks search on macOS or Linux."
+    fact: "A forked session copies the chat, whereas a skill with context: fork starts the skill's subagent without it. On macOS and Linux, Claude Code searches with Bash instead of Grep and Glob, so blocking only Edit and Write with disallowed-tools keeps search working while shell commands still follow your permission rules."
+    sources:
+      - "claude-code/skills#run-skills-in-a-subagent"
+      - "claude-code/tools-reference#glob-tool-behavior"
+      - "claude-code/tools-reference#grep-tool-behavior"
+    official_url: "https://code.claude.com/docs/en/skills#run-skills-in-a-subagent"
+    steps:
+      - beat_4_pair_forked_audit_skill

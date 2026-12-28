@@ -164,13 +164,14 @@ widget_assets:
 - assets/domain-3/asset_d3_t1_l3_quiz_2.yaml
 - assets/domain-3/asset_d3_t1_l3_quiz_3.yaml
 - assets/domain-3/asset_d3_t2_l1_skill_fork_diagram.yaml
-- assets/domain-3/asset_d3_t2_l1_scope_check.yaml
+- assets/domain-3/asset_d3_t2_l1_team_menu_lab.yaml
 - assets/domain-3/asset_d3_t2_l1_skills_check.yaml
 - assets/domain-3/asset_d3_t2_l1_quiz_1.yaml
 - assets/domain-3/asset_d3_t2_l1_quiz_2.yaml
 - assets/domain-3/asset_d3_t2_l1_quiz_3.yaml
 - assets/domain-3/asset_d3_t2_l2_ex2_lab_check.yaml
 - assets/domain-3/asset_d3_t2_l2_ex2_workspace_inspector.yaml
+- assets/domain-3/asset_d3_t2_l2_permissions_lab.yaml
 - assets/domain-3/asset_d3_t2_l2_quiz_1.yaml
 - assets/domain-3/asset_d3_t2_l2_quiz_2.yaml
 - assets/domain-3/asset_d3_t2_l2_quiz_3.yaml
@@ -193,6 +194,7 @@ widget_assets:
 - assets/domain-3/asset_d3_t4_l1_quiz_3.yaml
 - assets/domain-3/asset_d3_t4_l2_review_check.yaml
 - assets/domain-3/asset_d3_t4_l2_review_md_inspector.yaml
+- assets/domain-3/asset_d3_t4_l2_review_rules_lab.yaml
 - assets/domain-3/asset_d3_t4_l2_quiz_1.yaml
 - assets/domain-3/asset_d3_t4_l2_quiz_2.yaml
 - assets/domain-3/asset_d3_t4_l2_quiz_3.yaml
