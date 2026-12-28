@@ -101,6 +101,7 @@ widget_assets:
 - assets/domain-1/asset_d1_t4_l1_quiz_3.yaml
 - assets/domain-1/asset_d1_t4_l2_session_arch.yaml
 - assets/domain-1/asset_d1_t4_l2_session_check.yaml
+- assets/domain-1/asset_d1_t4_l2_fork_lab.yaml
 - assets/domain-1/asset_d1_t4_l2_checkpoint_check.yaml
 - assets/domain-1/asset_d1_t4_l2_quiz_1.yaml
 - assets/domain-1/asset_d1_t4_l2_quiz_2.yaml

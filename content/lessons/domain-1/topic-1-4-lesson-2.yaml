@@ -41,6 +41,15 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
 
 out_of_scope_guardrails:
   - rule_id: sec17_oauth_billing_cloud
@@ -53,6 +62,7 @@ out_of_scope_guardrails:
 widget_asset_ids:
   - asset_d1_t4_l2_session_arch
   - asset_d1_t4_l2_session_check
+  - asset_d1_t4_l2_fork_lab
   - asset_d1_t4_l2_checkpoint_check
 
 quiz_asset_ids:
@@ -77,16 +87,19 @@ teaching_beats:
       chosen one to resume, and explains what continue would open whatever Nadia clicks.
     asset_ids:
       - asset_d1_t4_l2_session_arch
+    pinned_source_refs:
+      - "agent-sdk/agent-loop#turns-and-messages"
+      - "agent-sdk/sessions#work-with-sessions"
     learner:
       title: "Pick up where you left off"
       explain: |
-        Claude saves each conversation as a **session**: your prompts, its tool calls and the results. You can stop on Monday and carry on on Tuesday, without going over the same ground again.
+        Claude saves each conversation as a **session**: your prompts, its tool calls and the results. You can stop on Monday and carry on Tuesday without repeating earlier work.
 
-        In Claude Code, `/rename <name>` gives a session a name. Later, `claude --resume <session-name>` opens it from the terminal, or you can type `/resume` in Claude Code and pick one.
+        In Claude Code, `/rename <name>` names a session. Later, `claude --resume <session-name>` reopens it from the terminal, or `/resume` lets you pick one.
 
-        In the Agent SDK, a session has a `session_id`. You'll find it in the first message (`init`) and in the final result. Pass it to `resume` to reopen that session. `rename_session()` in Python, or `renameSession()` in TypeScript, adds a readable name. There's also `continue`, which opens the latest session in the folder.
-      try_it: "Make Decision 1 below: how should the app bring back the case that Nadia picks? Then stop. Decision 2 belongs to step 3."
-      opener: "For each option in Decision 1, follow what happens from the moment Nadia clicks on the will. Which conversation does she see, and how did the app find it?"
+        In the Agent SDK, a session has a `session_id`. Read it from the `init` message (not always the first message—startup hooks can run before it) or the final result, and pass it to `resume`. `rename_session()` in Python or `renameSession()` in TypeScript adds a readable name. `continue` opens the latest session in the folder.
+      try_it: "Choose below how the app should bring back the case that Nadia picks, then click Choose."
+      opener: "For each option below, follow what happens from the moment Nadia clicks on the will. Which conversation does she see, and how did the app find it?"
       starters:
         - "Where in my code do I read the init message?"
         - "How long are saved sessions kept?"
@@ -116,14 +129,14 @@ teaching_beats:
     learner:
       title: "Come back to an older session"
       explain: |
-        A session keeps Claude's reasoning and what it read at the time. It doesn't keep up with the world. If a file or a record has changed since, Claude still sees the old version.
+        A session keeps Claude's reasoning and what it read then, not what changed since. If a file or record changed, Claude still sees the old version.
 
-        So before you carry on, ask what has changed:
+        Before carrying on, ask what changed:
 
-        - **Resume** when nothing that matters has changed.
-        - **Resume and refresh** when the reasoning still holds, but a few files or live values are out of date. Name them, and have Claude fetch them again.
-        - **Fork** when you want to try another idea from the same point.
-        - **Start fresh** when so much has changed that the old reads would mislead. Give the new session a short summary of what you decided.
+        - **Resume** when nothing that matters changed.
+        - **Resume and refresh** when the reasoning holds, but a few files or live values are stale—name them so Claude fetches them again.
+        - **Fork** to try another idea from the same point.
+        - **Start fresh** when heavy changes would mislead. Give the new session a short summary of what still holds, leaving out conclusions that rested on old facts.
       try_it: "Read the Kestrel Fleet case below, decide how the app should carry on after lunch, and click Check answer."
       opener: "In the Kestrel Fleet case, go through what Claude read and what it worked out this morning. Which of those does the news from lunchtime touch?"
       starters:
@@ -134,35 +147,38 @@ teaching_beats:
   - beat_id: beat_3_fork_session_branching
     title: "Parallel Exploration With fork_session"
     target_concept: >
-      Setting fork_session=True (Python) or forkSession: true (TypeScript) alongside
-      resume to spawn an isolated branch with a new session ID from a shared analysis
-      checkpoint—allowing two competing architecture or refactor designs to be explored
-      without mutating the original session history, while recognizing that forking
-      isolates conversation history only and not files on disk.
+      Distinguishing a resumed session, a forked session (resume + fork_session=True /
+      forkSession: true), a new subagent, a forked subagent (starts with a copy of the
+      chat so far), and a skill with context: fork (runs in a subagent)—what each starts
+      with, when it needs Monday's decision vs notice of changed files, what happens to
+      the original conversation, and that by default no fork copies files on disk.
     exam_traps:
-      - "Running two speculative refactor attempts sequentially in the same un-forked session"
-      - "Assuming fork_session creates a separate copy of project files on disk"
+      - "Assuming all three uses of 'fork' (forked session, forked subagent, skill with context: fork) share the same starting context or leave the parent conversation unchanged"
+      - "Assuming fork_session creates a separate copy of project files on disk or refreshes modified files automatically"
     check_goal: >
-      Learner forks a session so that a trainee can ask questions without adding to it,
-      gives the fork its own notes file, and says what a fork does and doesn't copy.
+      Learner tests the five choices and two extras to reach the goal with a forked session
+      plus notice that the coupon file changed, then contrasts what each fork knew about
+      Monday and what happened to Monday's conversation.
     asset_ids:
-      - asset_d1_t4_l2_session_arch
+      - asset_d1_t4_l2_fork_lab
     pinned_source_refs:
       - "agent-sdk/sessions#fork-to-explore-alternatives"
+      - "agent-sdk/subagents#forked-subagents"
+      - "claude-code/skills#run-skills-in-a-subagent"
     learner:
       title: "Branch off from a conversation"
       explain: |
-        Sometimes you want to ask "what if?" without disturbing a conversation that's going well.
+        On Monday, Claude read a shop's checkout code, and you decided that coupons come off before tax. Only that conversation says so. On Tuesday, a colleague renamed `applyCoupon()` to `applyDiscount()`. Now you ask for a test.
 
-        A **fork** makes a new session that starts with a copy of the old one's history. You ask for it together with `resume`: `fork_session=True` in Python, or `forkSession: true` in TypeScript. The new session gets its own `session_id`. The original stays as it was, so you can go back to it or fork it again.
+        "Fork" names three different things. A forked session is a new one, opened with `resume` and `fork_session=True` (`forkSession: true` in TypeScript). A forked subagent starts with a copy of the chat so far. A skill (saved instructions that Claude can load) with `context: fork` runs in a subagent.
 
-        A fork copies the conversation and nothing else. There's one project folder, and all sessions work in it. If a forked session edits a file, that file has changed for everyone.
-      try_it: "Make Decision 2 below (do Decision 1 first if it's still open). If you've already made this choice, tell the Tutor what you'd do differently if the trainee had no questions about the case and just wanted to practise on a sample lease."
-      opener: "In Decision 2, two things can change: a conversation and a file. For each option, what does each of them look like once the trainee is done?"
+        By default, no fork copies files. The exam guide means the first or the last.
+      try_it: "Guess, then click Run until you reach the goal. Then try the other choices, and tell the Tutor what each fork knew about Monday."
+      opener: "Before you click Run with the resumed session and no ticks, check all three rows below: Monday's decision, today's file, and Monday's conversation. How many of the three do you think will be right?"
       starters:
-        - "Can I fork from the middle of a session?"
-        - "How do I tell a fork from the original in a list?"
-        - "Can I merge a fork back into the original?"
+        - "Why does the word fork appear in three different places?"
+        - "When would I still pick a subagent instead of a session?"
+        - "What happens if two forks edit the same file?"
 
   - beat_id: beat_4_crash_and_stale_state_recovery
     title: "Crash-Resilient Checkpoints & Idempotent Recovery"
@@ -181,18 +197,20 @@ teaching_beats:
       group, and picks a restart that neither skips nor repeats an enrollment.
     asset_ids:
       - asset_d1_t4_l2_checkpoint_check
+    pinned_source_refs:
+      - "agent-sdk/agent-loop#turns-and-messages"
     learner:
       title: "Restart after a crash"
       explain: |
-        Save the `session_id` when the first message (`init`) arrives. After a crash, there's no final one.
+        Save the `session_id` as soon as the `init` message arrives (it isn't always the first message). After a crash, there's no final result.
 
         The session shows what Claude was doing, not whether its last outside requests went through.
 
-        An **external checkpoint** is a progress list in your database. An **idempotency key** is an ID you save there and send with a request. If it arrives twice, the other system acts once.
+        An **external checkpoint** is a progress list in your database. An **idempotency key** is an ID saved there and sent with a request, so arriving twice still acts once.
 
-        Before repeating a request that may have gone through, look it up in the outside system, or resend it with its saved key.
+        Before repeating an uncertain request, look it up in the outside system or resend it with its saved key.
 
-        With several agents, each saves its progress to a known file. After a crash, the coordinator loads the **manifest** (a list of those files) and puts each agent's progress in that agent's prompt.
+        With several agents, each writes progress to a known file. On restart, the coordinator loads the **manifest** (the file list) and puts each agent's saved progress in its prompt.
       try_it: "Read the payroll case below, choose what the program should do first when it comes back, and click Check answer. Then suppose three agents had shared the 30 enrollments, and tell the Tutor what the coordinator should load first and what each agent's new prompt needs."
       opener: "In the payroll case, draw a line under the last thing you know for certain. What could have happened below that line?"
       starters:
@@ -202,17 +220,19 @@ teaching_beats:
 
 checked_facts:
   - id: fork_copies_the_conversation
-    wrong_belief: "A forked session starts empty."
-    fact: "A forked session starts with a copy of the conversation so far, and the original session stays as it was."
+    wrong_belief: "Every \"fork\" in Claude starts with a copy of the conversation and leaves the original untouched."
+    fact: "A forked session copies the conversation into a new session and leaves the original as it was; a forked subagent copies the chat but reports back to it; a skill with `context: fork` runs in a subagent with only the skill's text and `CLAUDE.md`."
     sources:
       - "agent-sdk/sessions#fork-to-explore-alternatives"
+      - "agent-sdk/subagents#forked-subagents"
+      - "claude-code/skills#run-skills-in-a-subagent"
     official_url: "https://code.claude.com/docs/en/agent-sdk/sessions#fork-to-explore-alternatives"
     steps:
       - beat_2_resume_vs_fresh_summary
       - beat_3_fork_session_branching
   - id: fork_does_not_copy_files
     wrong_belief: "A forked session gets its own copy of the project files."
-    fact: "A fork copies the conversation, not the files, so a file that the forked session changes is changed for every session in the same folder."
+    fact: "By default, no fork copies files: all sessions share the project folder, so a file changed in a fork changes for everyone, and notes need a file of their own."
     sources:
       - "agent-sdk/sessions#fork-to-explore-alternatives"
     official_url: "https://code.claude.com/docs/en/agent-sdk/sessions#fork-to-explore-alternatives"
@@ -220,10 +240,11 @@ checked_facts:
       - beat_3_fork_session_branching
   - id: resume_keeps_old_file_contents
     wrong_belief: "When you resume a session, Claude reads changed files again by itself."
-    fact: "A resumed session brings back the conversation with the file contents Claude read earlier, so tell it which files have changed and ask it to read those again."
+    fact: "A resumed session (or a forked session or forked subagent) keeps the file contents read earlier, so tell it which files changed to make it read them again."
     sources:
       - "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
       - "agent-sdk/sessions#work-with-sessions"
     official_url: "https://code.claude.com/docs/en/agent-sdk/sessions#work-with-sessions"
     steps:
       - beat_2_resume_vs_fresh_summary
+      - beat_3_fork_session_branching

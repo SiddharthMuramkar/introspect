@@ -17,8 +17,9 @@ tutor_notes: >
   under session_id; the flaw is that one passed value stands for two different checks, so
   the owner check opened the repair. Store each check by name (and what it covered), and let
   the hook look for the one the tool needs. Decision 2: a structured handoff needs all four
-  parts: the verified IDs, the policy rule that stopped the agent, the amount and a
-  recommended next step. A transcript can be linked but can't replace a missing part.
+  parts: the verified IDs, the root cause (what went wrong for the customer—the cracked
+  boiler—and the policy rule that stopped the agent), the amount and a recommended next step.
+  A transcript can be linked but can't replace a missing part.
 stages:
   - stage_id: stage_2_prereq_state
     beat_id: beat_2_session_scoped_state
@@ -74,7 +75,7 @@ stages:
     beat_id: beat_4_structured_handoff_packets
     title: "Decision 2: Passing On a $1,250 Claim"
     prompt_markdown: >
-      A verified customer wants a replacement for a commercial espresso boiler worth
+      A verified customer wants a replacement for a cracked commercial espresso boiler worth
       $1,250. The agent can approve up to $750, so it calls `escalate_warranty_claim` to
       reach a specialist. What should it send?
     context_note: "The specialist can't see the chat."
@@ -90,7 +91,7 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: choice_structured_4field
-        label: "Customer and serial IDs, the $750 limit it hit, the $1,250 value, and advice to approve"
+        label: "Customer and serial IDs, the cracked boiler and $750 limit it hit, the $1,250 value, and advice to approve"
         summary: "It leaves out the photos and the chat."
         consequence_markdown: >
           The specialist sees who it is, why the agent stopped, what's at stake and
@@ -100,7 +101,7 @@ stages:
         risk_level: low
         next_stage_id: null
       - choice_id: choice_raw_transcript
-        label: "Customer and serial IDs, the $750 limit it hit, the $1,250 value, and the full chat"
+        label: "Customer and serial IDs, the cracked boiler and $750 limit it hit, the $1,250 value, and the full chat"
         summary: "Every word is there if the specialist wants it."
         consequence_markdown: >
           Who, why and how much are clear. What the agent suggests is somewhere in the
@@ -111,7 +112,7 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: choice_no_identity
-        label: "The $750 limit it hit, the $1,250 value, advice to approve, and the customer's email"
+        label: "The cracked boiler and $750 limit it hit, the $1,250 value, advice to approve, and the customer's email"
         summary: "The specialist can write to the customer."
         consequence_markdown: >
           An email address doesn't show that this person was verified or which product

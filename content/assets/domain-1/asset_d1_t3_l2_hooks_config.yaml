@@ -19,8 +19,9 @@ tutor_notes: >
   Step 1: the event name BeforeToolCall doesn't exist, so it becomes PreToolUse, and the matcher '.*'
   is narrowed to the full name of the billing server's issue_account_credit tool. Step 2: the echo
   command can't block anything, so it is replaced with a script that can. Step 4: the empty PostToolUse
-  command gets a cleanup script. The script files don't have to exist, and the reference's 5-second
-  timeouts are optional.
+  command gets a cleanup script. The script files don't have to exist, and the reference's
+  `${CLAUDE_PROJECT_DIR}/` prefix, `"onFailure": "block"` on `PreToolUse`, and 5-second
+  timeouts are recommended good practice—Check my work still passes a file without them.
 tabs:
   - id: hooks_config
     label: ".claude/settings.json"
@@ -64,7 +65,8 @@ tabs:
               "hooks": [
                 {
                   "type": "command",
-                  "command": "node scripts/enforce-credit-cap.mjs",
+                  "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/enforce-credit-cap.mjs\"",
+                  "onFailure": "block",
                   "timeout": 5
                 }
               ]
@@ -76,7 +78,7 @@ tabs:
               "hooks": [
                 {
                   "type": "command",
-                  "command": "node scripts/normalize-ledger-payload.mjs",
+                  "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/normalize-ledger-payload.mjs\"",
                   "timeout": 5
                 }
               ]
@@ -151,7 +153,8 @@ reference_solution:
             "hooks": [
               {
                 "type": "command",
-                "command": "node scripts/enforce-credit-cap.mjs",
+                "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/enforce-credit-cap.mjs\"",
+                "onFailure": "block",
                 "timeout": 5
               }
             ]
@@ -163,7 +166,7 @@ reference_solution:
             "hooks": [
               {
                 "type": "command",
-                "command": "node scripts/normalize-ledger-payload.mjs",
+                "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/normalize-ledger-payload.mjs\"",
                 "timeout": 5
               }
             ]
