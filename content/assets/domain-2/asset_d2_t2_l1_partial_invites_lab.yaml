@@ -126,29 +126,29 @@ lab:
   results:
     - when: { reply_says: done, repeat_scope: nothing }
       line: "Three families got no invitation."
-      why: "The reply said \"Done\" and Claude repeated nothing, so the last three families were silently left out."
+      why: "Reporting \"Done\" (`isError: false`) hides the partial failure, so Claude stops and silently drops the last three families."
     - when: { reply_says: done, repeat_scope: whole_call }
       line: "Three families got no invitation."
-      why: "Because the reply said \"Done\" (`isError: false`), Claude treated the job as finished and never repeated the call."
+      why: "Reporting \"Done\" (`isError: false`) tells Claude the batch succeeded, so it never retries and silently drops the last three families."
     - when: { reply_says: done, repeat_scope: failed_only }
       line: "Three families got no invitation."
-      why: "The reply said \"Done\" (`isError: false`) and didn't name the three missed families, so Claude treated the job as finished and can't repeat only those."
+      why: "Reporting \"Done\" (`isError: false`) both hides the failure and omits which three families missed out, so Claude stops and can't retry only those."
     - when: { reply_says: error_only, repeat_scope: nothing }
       line: "Three families got no invitation."
-      why: "Claude saw the error, yet repeated nothing, so the last three families still got no invitation."
+      why: "Reporting only the error (`isError: true`) surfaces the failure, yet repeating nothing still leaves the last three families without an invitation."
     - when: { reply_says: error_only, repeat_scope: whole_call }
       line: "Four families got two invitations."
-      why: "Repeating the whole call sent invitations to the last three families and sent a second invitation to the first four."
+      why: "Reporting only the error (`isError: true`) leaves Claude with a blind full retry: all seven run again, sending duplicate invitations to the first four families."
     - when: { reply_says: error_only, repeat_scope: failed_only }
       line: "Three families got no invitation."
-      why: "The reply didn't name the three missed families, so Claude can't repeat only those and the last three get no invitation."
+      why: "Reporting only the error (`isError: true`) doesn't name which three families failed, so Claude can't retry only those and they get no invitation."
     - when: { reply_says: itemized, repeat_scope: nothing }
       line: "Three families got no invitation."
-      why: "The reply named the three missed families, yet Claude repeated nothing, so those families still got no invitation."
+      why: "The itemized error (`isError: true`) named the three missed families, yet repeating nothing still leaves them without an invitation."
     - when: { reply_says: itemized, repeat_scope: whole_call }
       line: "Four families got two invitations."
-      why: "Repeating the whole call sent to all seven families again, giving the first four a duplicate invitation even though they were already sent."
+      why: "Even with an itemized error (`isError: true`), a blind full retry resends to all seven families and duplicates the first four invitations."
     - when: { reply_says: itemized, repeat_scope: failed_only }
       line: "All seven families got one invitation."
-      why: "Naming which four went out and which three failed lets Claude repeat only the failed part, so every family gets one invitation and nobody gets two."
-      note: "If a tool instead undoes all its work before failing, say nothing was saved—otherwise Claude has to guess whether things are saved or whether a full retry is safe."
+      why: "An itemized partial failure (`isError: true`) names the four sent and three missed, so a selective retry sends only the failed part with zero duplicates."
+      note: "If a tool instead undoes all its work before failing, say nothing was saved—otherwise Claude has to guess whether items went out or whether a full retry is safe."
