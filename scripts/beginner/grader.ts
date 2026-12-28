@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import { sha256 } from '../lib/eval-run';
-import { requireClaudeCode } from './claude-check';
+import { claudeChildEnv, requireClaudeCode } from './claude-check';
 import {
   appendGrade,
   caseOf,
@@ -314,19 +314,11 @@ function judge(answer: Answer, task: Task, item: RunItem): Judgement {
 /** A problem that the next reply would hit too: no program, no sign-in, no usage left. */
 export class GraderUnavailableError extends Error {}
 
-// Only these reach the child. The rest could hold keys, or settings of the session that starts the run.
-const CHILD_ENV = [
-  'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR', 'XDG_CONFIG_HOME',
-  'XDG_RUNTIME_DIR', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_OAUTH_TOKEN', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY',
-  'NODE_EXTRA_CA_CERTS',
-];
-
 function runClaude(args: string[], cwd: string, input = ''): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve, reject) => {
-    const env = Object.fromEntries(CHILD_ENV.flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : [])));
     const child = spawn('claude', args, {
       cwd,
-      env: env as NodeJS.ProcessEnv,
+      env: claudeChildEnv(),
       stdio: ['pipe', 'pipe', 'ignore'],
       timeout: CALL_TIMEOUT_MS,
     });

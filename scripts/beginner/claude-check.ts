@@ -6,13 +6,27 @@ export const GRADER_MODEL = 'claude-sonnet-5-6';
 
 const INSTALL_HINT = 'Claude Code is required to grade the replies. Install `claude` and sign in, then start again.';
 
+// Only these reach the child. The rest could hold keys, or settings of the session that starts the run.
+export const CHILD_ENV = [
+  'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR', 'XDG_CONFIG_HOME',
+  'XDG_RUNTIME_DIR', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_OAUTH_TOKEN', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY',
+  'NODE_EXTRA_CA_CERTS',
+] as const;
+
+export function claudeChildEnv(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    CHILD_ENV.flatMap((name) => (source[name] ? [[name, source[name]]] : []))
+  ) as NodeJS.ProcessEnv;
+}
+
 /**
  * Checks that Claude Code can grade before anything is spent: it starts, it is signed in, and the
  * grading model answers.
  */
 export function requireClaudeCode(model: string = GRADER_MODEL): void {
+  const env = claudeChildEnv();
   const claude = (args: string[], input = '') =>
-    spawnSync('claude', args, { encoding: 'utf8', input, cwd: tmpdir(), timeout: 120_000 });
+    spawnSync('claude', args, { encoding: 'utf8', input, cwd: tmpdir(), env, timeout: 120_000 });
 
   if (claude(['--version']).status !== 0) throw new Error(INSTALL_HINT);
 

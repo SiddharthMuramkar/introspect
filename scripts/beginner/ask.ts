@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { GET as lessonSession } from '@/app/api/lesson/session/route';
 import { POST as lessonProgress } from '@/app/api/lesson/progress/route';
 import { POST as tutor } from '@/app/api/tutor/route';
+import { mergeCitations } from '@/lib/a2ui/client-surface-utils';
 import { readTutorStream } from '@/lib/a2ui/workspace-client';
 import type {
   CitationRecord,
@@ -110,7 +111,10 @@ export async function askTutor(visit: OpenVisit, item: PlannedItem, passageText:
         saved.reply = reply;
         if (saved.firstWordMs === null && /\S/.test(reply)) saved.firstWordMs = elapsed();
       },
-      onCitations: next => { citations = next; },
+      onCitations: next => {
+        citations = mergeCitations(citations, next);
+        session.citations = citations;
+      },
       onSurface: surface => { surfaces.push(surface); },
       onNewView: view => { newView = view; },
       onWidgetFallback: payload => { fallback = payload; },

@@ -45,6 +45,24 @@ function modelReply(content: string, finishReason = 'stop'): Response {
   );
 }
 
+function modelToolCall(id: string, name: string, args: Record<string, unknown>): Response {
+  const chunk = (choice: object, extra = {}) => `data: ${JSON.stringify({
+    id: 'c', object: 'chat.completion.chunk', created: 1, model: 'm', choices: [{ index: 0, ...choice }], ...extra,
+  })}\n\n`;
+  return new Response(
+    chunk({
+      delta: {
+        role: 'assistant',
+        tool_calls: [{ index: 0, id, type: 'function', function: { name, arguments: JSON.stringify(args) } }],
+      },
+      finish_reason: null,
+    })
+      + chunk({ delta: {}, finish_reason: 'tool_calls' }, { usage: { prompt_tokens: 1000, completion_tokens: 50, total_tokens: 1050 } })
+      + 'data: [DONE]\n\n',
+    { status: 200, headers: { 'content-type': 'text/event-stream' } }
+  );
+}
+
 describe('collecting a run with a made-up model and index', () => {
   let tmp: string;
 
@@ -125,6 +143,98 @@ describe('collecting a run with a made-up model and index', () => {
     expect(run).toMatchObject({ itemsPlanned: 5, itemsSaved: 5, complete: false, attemptsAtFullReservation: 0 });
     expect(run.tutorCostMicrousd).toBeGreaterThan(0);
     expect(JSON.parse(await fs.readFile(path.join(out, 'run.json'), 'utf8'))).toEqual(run);
+  });
+
+  it('keeps citations added by search_docs on turn 1 when auditing turn 2', async () => {
+    for (const name of ['DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'APP_ORIGIN']) vi.stubEnv(name, '');
+    vi.stubEnv('LITHOSAI_API_KEY', 'made-up');
+    const searchSectionKey = 'platform/tool-errors#is-error';
+    const searchChunkId = `${searchSectionKey}#000`;
+    const searchPassageEnd = 'set is_error to true so claude can retry';
+    let searchCalls = 0;
+    let turn2Started = false;
+    let searchCallsOnTurn2 = 0;
+    let searchedIndex: number | null = null;
+
+    const searchIndex: PineconeTestAdapter = {
+      fetchCoreLessonSources: fakeIndex.fetchCoreLessonSources,
+      async searchDocs(params) {
+        searchCalls += 1;
+        if (turn2Started) searchCallsOnTurn2 += 1;
+        return {
+          chunks: [{
+            id: searchChunkId,
+            score: 0.95,
+            sectionKey: searchSectionKey,
+            docSlug: 'platform/tool-errors',
+            headingPath: 'Returning tool errors',
+            docTitle: 'Tool errors',
+            chunkText: `Tool error handling ${'detail '.repeat(120)}${searchPassageEnd}`,
+            sourcePortal: 'platform',
+            examDomains: ['d1'],
+            taskStatements: ['1.1'],
+            productArea: 'anthropic-api',
+            scopeStatus: 'in_scope',
+            symbols: ['is_error'],
+            citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/tool-use/error-handling',
+            docVersion: '1',
+            chunkIndex: 0,
+            chunkCount: 1,
+          }],
+          pineconeMs: 1,
+          rerankMs: null,
+          rerankFallbackReason: null,
+          unscopedRetryUsed: false,
+          neighborExpansionCount: 0,
+          resolvedNamespace: params.namespace ?? 'fake',
+          mode: params.mode ?? 'rrf2',
+        };
+      },
+    };
+
+    setLithosAdapter({
+      fetch: async (_url, init) => {
+        const prompt = String(init?.body);
+        if (prompt.includes('echo the exception')) {
+          turn2Started = true;
+          expect(searchedIndex).not.toBeNull();
+          return modelReply(`Return is_error: true with a short message [${searchedIndex}].`);
+        }
+        const toolHandle = /\\"handle\\":\\"\[(\d+)\]\\"/.exec(prompt) ?? /"handle":"\[(\d+)\]"/.exec(prompt);
+        if (toolHandle) {
+          searchedIndex = Number(toolHandle[1]);
+          return modelReply(`Your app runs the query and returns the result [${searchedIndex}].`);
+        }
+        return modelToolCall('call_search_1', 'search_docs', { query: 'tool error handling' });
+      },
+    });
+
+    const out = path.join(tmp, 'run-search-followup');
+    await collect({
+      out, namespace: 'fake', contentDir: path.join(tmp, 'content'), sourcesOnly: false, learnersAtOnce: 1,
+      only: ['followup-d1-01-1'],
+    }, searchIndex);
+
+    const items = (await fs.readFile(path.join(out, 'items.jsonl'), 'utf8')).trim().split('\n').map(l => JSON.parse(l) as RunItem);
+    const byId = Object.fromEntries(items.map(i => [i.itemId, i]));
+    expect(searchCalls).toBeGreaterThanOrEqual(1);
+    expect(searchCallsOnTurn2).toBe(0);
+    expect(searchedIndex).toBeGreaterThan(0);
+
+    const turn1 = byId['followup-d1-01-1'];
+    const turn2 = byId['followup-d1-01-2'];
+    expect(turn1).toMatchObject({
+      turn: 1, status: 'completed', answered: true, marks: [searchedIndex], invalidMarks: [],
+    });
+    expect(turn1.sources[searchedIndex!]?.sectionKey).toBe(searchSectionKey);
+    expect(turn1.sources[searchedIndex!]?.fullText).toContain(searchPassageEnd);
+
+    expect(turn2).toMatchObject({
+      turn: 2, status: 'completed', answered: true, marks: [searchedIndex], invalidMarks: [],
+    });
+    expect(turn2.error).toBeUndefined();
+    expect(turn2.sources[searchedIndex!]?.sectionKey).toBe(searchSectionKey);
+    expect(turn2.sources[searchedIndex!]?.fullText).toContain(searchPassageEnd);
   });
 });
 
