@@ -65,11 +65,77 @@ interface PendingAction<TAction> {
   args: { action: LabAction<TAction>; labDraft: unknown; actionCount: number };
 }
 
-/** The pressed button, or the first control of its lab when the newest version turned it off. */
-function usableElement(pressed: HTMLElement | null): HTMLElement | null {
-  if (!pressed?.matches(':disabled')) return pressed;
-  const lab = pressed.closest('[data-testid$="-lab-widget"]');
-  return lab?.querySelector<HTMLElement>('input:not(:disabled), button:not(:disabled)') ?? null;
+const LAB_CONTAINER_SELECTOR = '[data-testid$="-lab-widget"]';
+const USABLE_CONTROL_SELECTOR =
+  'input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)';
+const FALLBACK_FOCUSABLE_SELECTOR = 'a[href], [tabindex="0"]';
+
+function isUsableFocusTarget(el: HTMLElement | null | undefined): el is HTMLElement {
+  if (!el || !el.isConnected) return false;
+  if (el.matches(':disabled')) return false;
+  if (el.closest('[inert], [hidden]')) return false;
+  return el.tabIndex >= 0 || el.hasAttribute('tabindex');
+}
+
+function findLabContainer(
+  pressed: HTMLElement | null,
+  knownContainer: HTMLElement | null,
+  surfaceId: string
+): HTMLElement | null {
+  if (knownContainer?.isConnected) return knownContainer;
+  if (pressed?.isConnected) {
+    const nearest = pressed.closest<HTMLElement>(LAB_CONTAINER_SELECTOR);
+    if (nearest) return nearest;
+  }
+  if (typeof document === 'undefined') return null;
+  const escaped =
+    typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+      ? CSS.escape(surfaceId)
+      : surfaceId.replace(/["\\]/g, '\\$&');
+  const surfaceRoot = document.querySelector<HTMLElement>(`[data-surface-id="${escaped}"]`);
+  return surfaceRoot?.querySelector<HTMLElement>(LAB_CONTAINER_SELECTOR) ?? surfaceRoot ?? null;
+}
+
+function firstUsableControl(container: HTMLElement | null): HTMLElement | null {
+  if (!container?.isConnected) return null;
+  for (const selector of [USABLE_CONTROL_SELECTOR, FALLBACK_FOCUSABLE_SELECTOR]) {
+    for (const candidate of container.querySelectorAll<HTMLElement>(selector)) {
+      if (isUsableFocusTarget(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
+/**
+ * The preferred element if it is still mounted and enabled; otherwise an optional fallback or the
+ * first usable enabled control inside the lab so focus never drops to BODY.
+ */
+function usableElement(
+  preferred: HTMLElement | null | undefined,
+  container: HTMLElement | null,
+  fallback?: HTMLElement | null
+): HTMLElement | null {
+  if (isUsableFocusTarget(preferred)) return preferred;
+  if (isUsableFocusTarget(fallback)) return fallback;
+  return firstUsableControl(container);
+}
+
+interface PendingDone<TAction> {
+  action: LabAction<TAction>;
+  fromPointer: boolean;
+  minActionCount: number;
+  target: HTMLElement | null;
+  container: HTMLElement | null;
+}
+
+interface PendingFailure {
+  target: HTMLElement | null;
+  container: HTMLElement | null;
+  fromPointer: boolean;
+  prevActionCount: number;
+  waitForActionCount: number | null;
+  stateBeforeRefresh: Record<string, unknown> | undefined;
+  waitForStateChange: boolean;
 }
 
 /**
@@ -77,7 +143,9 @@ function usableElement(pressed: HTMLElement | null): HTMLElement | null {
  * double clicks (#145), focus and announcements work the same way in each.
  *
  * `afterAction` runs once the new state has rendered. It reads the view's refs, so it always sees
- * the elements of the new screen. After an error the pressed button keeps the focus.
+ * the elements of the new screen. After an error the pressed button keeps the focus, or focus
+ * moves to the first usable enabled control in the lab if the refreshed state disabled or removed
+ * that button.
  *
  * Returns null while the surface has no readable state.
  */
@@ -107,22 +175,34 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
   const lastPressRef = useRef<{ action: unknown; at: number } | null>(null);
   /** An action whose reply never came. The server may have run it. */
   const lostRef = useRef<PendingAction<TAction> | null>(null);
-  const doneRef = useRef<{
-    action: LabAction<TAction>;
-    fromPointer: boolean;
-    minActionCount: number;
+  const doneRef = useRef<PendingDone<TAction> | null>(null);
+  const failedRef = useRef<PendingFailure | null>(null);
+  const [focusTick, setFocusTick] = useState(0);
+  const latestStateRef = useRef(state);
+  const heldOverlayRef = useRef<{
+    state: Record<string, unknown> | undefined;
+    overlay: Record<string, unknown>;
   } | null>(null);
-  const [doneTick, setDoneTick] = useState(0);
-  const failedRef = useRef<{ target: HTMLElement | null; fromPointer: boolean } | null>(null);
+  const [, setOverlaySyncTick] = useState(0);
 
   const lab = isRecord(state?.lab) ? (state.lab as unknown as LabState<TScreen>) : null;
   const actionCount = lab?.actionCount ?? 0;
   const overlay = callbacks.dirtyDraftOverlay?.[surfaceId]?.labDraft;
+  const heldOverlay = heldOverlayRef.current;
+  // When a background PATCH 200 clears dirtyDraftOverlay in the same React batch as setSurfaces,
+  // A2uiSurfaceHost's parent useEffect has not yet flushed the new surface state into DataModel.
+  // Hold the previous overlay for that single render so controls do not briefly disable and drop
+  // focus to BODY before DataModel receives the saved draft.
+  const effectiveOverlay = isRecord(overlay)
+    ? overlay
+    : heldOverlay && heldOverlay.state === state
+      ? heldOverlay.overlay
+      : undefined;
   const savedDraft = isRecord(state?.labDraft) ? state.labDraft : {};
   const draft = lab
     ? cleanDraft(
         lab.screen,
-        isRecord(overlay) ? applyNestedDraftPatch(savedDraft, overlay) : savedDraft
+        isRecord(effectiveOverlay) ? applyNestedDraftPatch(savedDraft, effectiveOverlay) : savedDraft
       )
     : null;
   const completed = state?.completed === true;
@@ -135,15 +215,35 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
   const afterActionRef = useRef(afterAction);
   useEffect(() => {
     afterActionRef.current = afterAction;
+    latestStateRef.current = state;
   });
 
-  // Wait for the new state: the RPC reply and its render are not the same moment.
+  useEffect(() => {
+    if (isRecord(overlay)) {
+      heldOverlayRef.current = { state, overlay };
+      return;
+    }
+    if (heldOverlayRef.current !== null) {
+      heldOverlayRef.current = null;
+      setOverlaySyncTick((tick) => tick + 1);
+    }
+  }, [overlay, state]);
+
+  // Wait for the new state: the RPC/refresh reply and A2uiSurfaceHost's DataModel commit are not
+  // the same render.
   useEffect(() => {
     if (busy) return;
     const failed = failedRef.current;
     if (failed) {
+      if (failed.waitForActionCount !== null && actionCount === failed.prevActionCount) {
+        return;
+      }
+      if (failed.waitForStateChange && state === failed.stateBeforeRefresh) {
+        return;
+      }
       failedRef.current = null;
-      focusElementAfterAction(usableElement(failed.target), {
+      const container = findLabContainer(failed.target, failed.container, surfaceId);
+      focusElementAfterAction(usableElement(failed.target, container), {
         fromPointer: failed.fromPointer,
         scroll: 'never',
       });
@@ -157,14 +257,19 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     // No cleanup: a render in between must not cancel the scroll of a finished action.
     window.requestAnimationFrame(() => {
       revealElements(next.reveal ?? []);
-      focusElementAfterAction(next.focus, { fromPointer: done.fromPointer, scroll: 'never' });
+      const container = findLabContainer(done.target, done.container, surfaceId);
+      focusElementAfterAction(usableElement(next.focus, container, done.target), {
+        fromPointer: done.fromPointer,
+        scroll: 'never',
+      });
     });
-  }, [busy, doneTick, actionCount, lab, draft, completed, announce]);
+  }, [busy, focusTick, actionCount, state, lab, draft, completed, surfaceId, announce]);
 
   if (!lab || draft === null) return null;
 
   const setDraft = (patch: Partial<TDraft>) => {
     setError(null);
+    failedRef.current = null;
     const record = patch as Record<string, unknown>;
     const next = applyNestedDraftPatch(draft as Record<string, unknown>, record);
     context.dataContext.dataModel.set(`${statePath}/labDraft`, next);
@@ -184,9 +289,12 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     }
     lastPressRef.current = { action, at: now };
     busyRef.current = true;
+    failedRef.current = null;
+    doneRef.current = null;
     const fromPointer =
       event?.nativeEvent instanceof MouseEvent ? event.nativeEvent.detail > 0 : false;
     const pressed = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    const container = pressed?.closest<HTMLElement>(LAB_CONTAINER_SELECTOR) ?? null;
     setError(null);
     setBusy(true);
 
@@ -199,13 +307,44 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     };
     const finish = (finished: LabAction<TAction>, minActionCount: number) => {
       lostRef.current = null;
-      doneRef.current = { action: finished, fromPointer, minActionCount };
-      setDoneTick((tick) => tick + 1);
+      doneRef.current = {
+        action: finished,
+        fromPointer,
+        minActionCount,
+        target: pressed,
+        container,
+      };
+      setFocusTick((tick) => tick + 1);
+    };
+    const recordFailure = (
+      fresh: { state?: Record<string, unknown> } | null | undefined,
+      stateBeforeRefresh: Record<string, unknown> | undefined
+    ) => {
+      const freshLab = isRecord(fresh?.state?.lab) ? fresh.state.lab : null;
+      const freshCount =
+        typeof freshLab?.actionCount === 'number' ? freshLab.actionCount : null;
+      const waitForActionCount =
+        freshCount !== null && freshCount !== actionCount ? freshCount : null;
+      const waitForStateChange =
+        waitForActionCount === null &&
+        isRecord(fresh?.state) &&
+        !canonicalDeepEqual(fresh.state, stateBeforeRefresh);
+      failedRef.current = {
+        target: pressed,
+        container,
+        fromPointer,
+        prevActionCount: actionCount,
+        waitForActionCount,
+        stateBeforeRefresh,
+        waitForStateChange,
+      };
+      setFocusTick((tick) => tick + 1);
     };
 
     try {
       if (lost && callbacks.onRefreshSurfaceState) {
         // The reply was lost, maybe not the request. Look before sending again.
+        const stateBeforeRefresh = latestStateRef.current;
         const fresh = await callbacks.onRefreshSurfaceState(surfaceId);
         const freshLab = isRecord(fresh?.state?.lab) ? fresh.state.lab : null;
         const freshCount = Number(freshLab?.actionCount ?? actionCount);
@@ -221,7 +360,7 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
           request.args = { ...args, actionCount: freshCount };
         } else if (freshCount !== actionCount) {
           lostRef.current = null;
-          failedRef.current = { target: pressed, fromPointer };
+          recordFailure(fresh, stateBeforeRefresh);
           setError({ kind: 'server_error', message: LAB_CHANGED_ELSEWHERE_MESSAGE });
           return;
         }
@@ -230,8 +369,9 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
       finish(action, request.args.actionCount + 1);
     } catch (err) {
       lastPressRef.current = null;
-      failedRef.current = { target: pressed, fromPointer };
       const failure = normalizeLessonActionError(err);
+      const stateBeforeRefresh = latestStateRef.current;
+      let fresh: { state?: Record<string, unknown> } | null | undefined = null;
       if (failure.kind === 'no_answer') {
         // A failed look keeps the first lost action. It is still the one in doubt.
         lostRef.current = lostRef.current ?? request;
@@ -240,9 +380,10 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
         if (failure.kind === 'server_error') lostRef.current = null;
         setError({ kind: failure.kind, message: failure.message });
         if (failure.status === 409) {
-          await callbacks.onRefreshSurfaceState?.(surfaceId).catch(() => null);
+          fresh = await callbacks.onRefreshSurfaceState?.(surfaceId).catch(() => null);
         }
       }
+      recordFailure(fresh, stateBeforeRefresh);
     } finally {
       busyRef.current = false;
       setBusy(false);
