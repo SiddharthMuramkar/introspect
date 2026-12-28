@@ -27,6 +27,16 @@ const mockedRedirect = vi.hoisted(() =>
   })
 );
 
+const mockedCookies = vi.hoisted(() =>
+  vi.fn(async () => ({
+    get: () => undefined,
+  }))
+);
+
+vi.mock('next/headers', () => ({
+  cookies: mockedCookies,
+}));
+
 vi.mock('next/navigation', () => ({
   usePathname: () => '/course/overview',
   redirect: mockedRedirect,
@@ -516,7 +526,9 @@ describe('Issue #85 — CourseOverviewPage server loader, sitemap, and robots', 
 
     expect(mockedRedirect).not.toHaveBeenCalled();
     expect(callOrder).toEqual(['outline:start', 'outline:done', 'home:start']);
-    expect(mockedCourseHome.getCourseHomeForLearner).toHaveBeenCalledWith(fakePool, 'lrn_42');
+    expect(mockedCourseHome.getCourseHomeForLearner).toHaveBeenCalledWith(fakePool, 'lrn_42', {
+      calendarCtx: null,
+    });
     expect(html).toContain('id="account-menu"');
     expect(text).toContain('dev@partner.example');
     expect(html).toContain('href="/lessons/topic-1-2-lesson-1"');

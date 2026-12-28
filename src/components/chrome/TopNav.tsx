@@ -12,7 +12,7 @@ export interface TopNavProps {
 }
 
 const LINKS = [
-  { href: '/course', label: 'Course', sections: ['/topics', '/lessons'], onPhone: true },
+  { href: '/course', label: 'Course', sections: ['/topics', '/lessons', '/questions'], onPhone: true },
   { href: '/mocks', label: 'Mock exams', sections: ['/mocks'], onPhone: true },
   { href: '/course/overview', label: 'About the exam', sections: [], onPhone: false },
 ];

@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { getCurrentLearner } from '@/lib/auth/session';
 import { getCourseOutline } from '@/lib/content/projections';
 import { getCourseHomeForLearner } from '@/lib/course/home-service';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import { getDbPool } from '@/lib/db/pool';
+import { readCalendarContextFromCookies } from '@/lib/recall/calendar';
 import {
   CourseOverviewView,
   type CourseOverviewObjective,
@@ -24,7 +26,11 @@ export default async function CourseOverviewPage() {
   // Populate/hit the immutable outline cache before getCourseHomeForLearner so cold instances
   // never execute all 7 outline queries twice in parallel.
   const outline = await getCourseOutline(pool);
-  const home = learner ? await getCourseHomeForLearner(pool, learner.learnerId) : null;
+  const home = learner
+    ? await getCourseHomeForLearner(pool, learner.learnerId, {
+        calendarCtx: readCalendarContextFromCookies(await cookies()),
+      })
+    : null;
 
   const domainObjectives: Record<string, CourseOverviewObjective[]> = {};
   const domainTopics: Record<string, CourseOverviewTopic[]> = {};

@@ -33,6 +33,12 @@ import {
   getOpenReviewFlagsForLearner,
   sortOpenReviewFlags,
 } from '@/lib/mocks/review-flags';
+import {
+  resolveLocalCalendarDate,
+  type ClientCalendarContext,
+} from '@/lib/recall/calendar';
+import { getCourseHomeRecallSummary } from '@/lib/recall/service';
+import type { RecallCourseHomeSummaryDTO } from '@/lib/recall/types';
 import { getLearnerMockResultsByForm } from '@/lib/mocks/service';
 import type {
   MockDomainBreakdownRowDTO,
@@ -89,6 +95,7 @@ export interface CourseHomePrimaryActionDTO {
   kind:
     | 'resume_attempt'
     | 'fix_round'
+    | 'recall_questions'
     | 'continue_lesson'
     | 'review_topic'
     | 'review_suggestion'
@@ -342,6 +349,7 @@ export interface InProgressLessonRecencyEntry {
   topicId: string | null;
   title: string;
   updatedAt: string;
+  lastWorkedAt?: string | null;
 }
 
 export interface ResolvePrimaryActionInput {
@@ -350,6 +358,9 @@ export interface ResolvePrimaryActionInput {
   inProgressLessonsByRecency: readonly InProgressLessonRecencyEntry[];
   activeAttempt?: ActiveAttemptInput | null;
   activeFixRound?: ActiveFixRoundDTO | null;
+  recallSummary?: RecallCourseHomeSummaryDTO | null;
+  todayLocalDate?: string | null;
+  calendarCtx?: ClientCalendarContext | null;
   completedTopicTestFormIds?: ReadonlySet<string>;
   openReviewFlags?: readonly OpenReviewFlagDTO[];
   hasAnyMockResults?: boolean;
@@ -362,6 +373,7 @@ interface RawLearnerLessonProgressRow {
   total_beats: number;
   completed_at: Date | string | null;
   updated_at: Date | string;
+  last_worked_at?: Date | string | null;
   last_quiz_correct_count?: number | string | null;
   last_quiz_total_count?: number | string | null;
   last_quiz_missed_beats_json?: string | null;
@@ -794,20 +806,141 @@ function applyActiveFixRound(
   };
 }
 
+function buildContinueLessonPrimaryAction(
+  entry: InProgressLessonRecencyEntry,
+  examDomains: readonly CourseHomeExamDomainDTO[]
+): CourseHomePrimaryActionDTO {
+  const orderedLessons = collectOrderedCourseLessons(examDomains);
+  const totalLessons = orderedLessons.length;
+  const orderedLessonById = new Map(
+    orderedLessons.map((item) => [item.lesson.lessonId, item])
+  );
+  const topicTitleById = new Map<string, string>();
+  for (const domain of examDomains) {
+    for (const topic of domain.topics) {
+      topicTitleById.set(
+        topic.topicId,
+        sanitizeHumanTitle(topic.title, 'Topic', { forbiddenIds: [topic.topicId] })
+      );
+    }
+  }
+
+  const matched = orderedLessonById.get(entry.lessonId);
+  const lessonTitle = matched
+    ? sanitizeHumanTitle(matched.lesson.title, 'Previous lesson', {
+        forbiddenIds: [matched.lesson.lessonId],
+      })
+    : sanitizeHumanTitle(entry.title, 'Previous lesson', {
+        forbiddenIds: [entry.lessonId, entry.topicId],
+      });
+  const resolvedTopicId = matched?.topicId ?? entry.topicId;
+  const description = matched
+    ? `Lesson ${matched.globalIndex} of ${totalLessons} · ${matched.topicTitle}`
+    : resolvedTopicId && topicTitleById.has(resolvedTopicId)
+      ? topicTitleById.get(resolvedTopicId)!
+      : 'Pick up where you left off';
+
+  return {
+    kind: 'continue_lesson',
+    isBrandNewLearner: false,
+    label: 'Continue',
+    headline: lessonTitle,
+    description,
+    ctaLabel: 'Continue lesson',
+    ctaHref: `/lessons/${encodeURIComponent(entry.lessonId)}`,
+    lessonId: entry.lessonId,
+    topicId: resolvedTopicId,
+    attemptId: null,
+    secondaryActions: [],
+  };
+}
+
+function applyRecallQuestions(
+  fallback: CourseHomePrimaryActionDTO,
+  recallSummary: RecallCourseHomeSummaryDTO | null | undefined
+): CourseHomePrimaryActionDTO {
+  if (
+    !recallSummary ||
+    recallSummary.dueCount <= 0 ||
+    recallSummary.completedToday ||
+    recallSummary.skippedToday
+  ) {
+    return fallback;
+  }
+  const count =
+    recallSummary.remainingCount > 0 ? recallSummary.remainingCount : recallSummary.dueCount;
+  const preservedListNextStep = deriveListNextStep(fallback);
+  return {
+    kind: 'recall_questions',
+    isBrandNewLearner: false,
+    label: 'Worth another look',
+    headline:
+      count === 1
+        ? '1 question from an earlier lesson'
+        : `${count} questions from earlier lessons`,
+    description: 'The same ideas in new cases',
+    ctaLabel: count === 1 ? 'Answer 1 question' : `Answer ${count} questions`,
+    ctaHref: '/questions',
+    lessonId: fallback.lessonId,
+    topicId: fallback.topicId,
+    attemptId: null,
+    ...(fallback.formId !== undefined ? { formId: fallback.formId } : {}),
+    ...(fallback.taskStatementId !== undefined
+      ? { taskStatementId: fallback.taskStatementId }
+      : {}),
+    ...(fallback.mockFormId !== undefined ? { mockFormId: fallback.mockFormId } : {}),
+    listNextStep: preservedListNextStep,
+    secondaryActions: [],
+  };
+}
+
 /**
  * Pure priority resolver for the single Course Home primary action.
  *
- * Order (ADR-0003, Issue #112, Issue #165). Each step applies only when the ones above don't:
- * active assessment attempt; open Fix Round; Lesson in progress; Topics and review suggestions
- * that need review; a due Topic Test; Mock Exams when all five Exam Domains are Mastered; the
- * next Lesson; the next Mock Exam once every Topic Test is taken; the weakest Topic after all
- * four Mock Exams.
+ * Order (ADR-0003, Issue #112, Issue #165, Issue #184). Each step applies only when the ones above don't:
+ * 1. active assessment attempt;
+ * 2. open Fix Round (#165);
+ * 3. unfinished Lesson worked on today (#184);
+ * 4. questions from earlier lessons (#184);
+ * 5. older unfinished Lesson, Topics/review suggestions, due Topic Test, Mock Exams, next Lesson, etc.
  */
 export function resolveCourseHomePrimaryAction(
   input: ResolvePrimaryActionInput
 ): CourseHomePrimaryActionDTO {
   const fallbackPrimaryAction = resolveFallbackCourseHomePrimaryAction(input);
-  return applyActiveFixRound(fallbackPrimaryAction, input.activeFixRound);
+  if (fallbackPrimaryAction.kind === 'resume_attempt') {
+    return fallbackPrimaryAction;
+  }
+  if (input.activeFixRound) {
+    return applyActiveFixRound(fallbackPrimaryAction, input.activeFixRound);
+  }
+
+  const effectiveTodayLocalDate =
+    input.todayLocalDate ??
+    (input.inProgressLessonsByRecency.some((entry) => Boolean(entry.lastWorkedAt))
+      ? resolveLocalCalendarDate(new Date(), input.calendarCtx)
+      : null);
+
+  if (effectiveTodayLocalDate) {
+    const workedToday = input.inProgressLessonsByRecency
+      .filter(
+        (entry) =>
+          Boolean(entry.lastWorkedAt) &&
+          resolveLocalCalendarDate(entry.lastWorkedAt!, input.calendarCtx) ===
+            effectiveTodayLocalDate
+      )
+      .sort((a, b) => {
+        const wCmp = (b.lastWorkedAt ?? '').localeCompare(a.lastWorkedAt ?? '');
+        if (wCmp !== 0) return wCmp;
+        return (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
+      })[0];
+
+    if (workedToday) {
+      return buildContinueLessonPrimaryAction(workedToday, input.examDomains);
+    }
+  }
+
+  return applyRecallQuestions(fallbackPrimaryAction, input.recallSummary);
 }
 
 function resolveFallbackCourseHomePrimaryAction(
@@ -878,35 +1011,7 @@ function resolveFallbackCourseHomePrimaryAction(
 
   // Priority 1: most recently updated in_progress Lesson
   if (inProgressLessonsByRecency.length > 0) {
-    const latest = inProgressLessonsByRecency[0];
-    const matched = orderedLessonById.get(latest.lessonId);
-    const lessonTitle = matched
-      ? sanitizeHumanTitle(matched.lesson.title, 'Previous lesson', {
-          forbiddenIds: [matched.lesson.lessonId],
-        })
-      : sanitizeHumanTitle(latest.title, 'Previous lesson', {
-          forbiddenIds: [latest.lessonId, latest.topicId],
-        });
-    const resolvedTopicId = matched?.topicId ?? latest.topicId;
-    const description = matched
-      ? `Lesson ${matched.globalIndex} of ${totalLessons} · ${matched.topicTitle}`
-      : resolvedTopicId && topicTitleById.has(resolvedTopicId)
-        ? topicTitleById.get(resolvedTopicId)!
-        : 'Pick up where you left off';
-
-    return {
-      kind: 'continue_lesson',
-      isBrandNewLearner: false,
-      label: 'Continue',
-      headline: lessonTitle,
-      description,
-      ctaLabel: 'Continue lesson',
-      ctaHref: `/lessons/${encodeURIComponent(latest.lessonId)}`,
-      lessonId: latest.lessonId,
-      topicId: resolvedTopicId,
-      attemptId: null,
-      secondaryActions: [],
-    };
+    return buildContinueLessonPrimaryAction(inProgressLessonsByRecency[0], examDomains);
   }
 
   // Shared Topic Test completion helper across Priority 2 list-next-step, Priority 4 (due Topic Test),
@@ -1816,6 +1921,7 @@ export async function getCourseHomeForLearner(
   options?: {
     activeAttempt?: ActiveAttemptInput | null;
     completedTopicTestFormIds?: ReadonlySet<string>;
+    calendarCtx?: ClientCalendarContext | null;
   }
 ): Promise<CourseHomeDTO> {
   // Always finalize overdue Mock Exams BEFORE reading attempts, mock_results, and review_flags!
@@ -1835,6 +1941,7 @@ export async function getCourseHomeForLearner(
   const queryProgress = () =>
     db.query<RawLearnerLessonProgressRow>(
       `SELECT lesson_id, status, current_beat_index, total_beats, completed_at, updated_at,
+              (to_jsonb(lesson_progress) ->> 'last_worked_at') AS last_worked_at,
               (to_jsonb(lesson_progress) ->> 'last_quiz_correct_count')::int AS last_quiz_correct_count,
               (to_jsonb(lesson_progress) ->> 'last_quiz_total_count')::int AS last_quiz_total_count,
               COALESCE(to_jsonb(lesson_progress) ->> 'last_quiz_missed_beats_json', '[]') AS last_quiz_missed_beats_json
@@ -1881,6 +1988,15 @@ export async function getCourseHomeForLearner(
   const queryMastery = () =>
     computeLearnerMastery(db, learnerId, releaseId ? { contentReleaseId: releaseId } : undefined);
 
+  const queryRecallSummary = () =>
+    getCourseHomeRecallSummary({
+      learnerId,
+      contentReleaseId: releaseId ?? null,
+      calendarCtx: options?.calendarCtx ?? null,
+      now,
+      db,
+    });
+
   const [
     outline,
     progressRes,
@@ -1889,6 +2005,7 @@ export async function getCourseHomeForLearner(
     openReviewFlags,
     mockResultsSummary,
     activeFixRound,
+    recallSummary,
   ] = canParallelize
     ? await Promise.all([
         getCourseOutline(db, releaseId),
@@ -1898,6 +2015,7 @@ export async function getCourseHomeForLearner(
         getOpenReviewFlagsForLearner(db, learnerId, releaseId),
         getLearnerMockResultsByForm(db, learnerId),
         getActiveFixRoundForLearner(db, learnerId),
+        queryRecallSummary(),
       ])
     : [
         await getCourseOutline(db, releaseId),
@@ -1907,6 +2025,7 @@ export async function getCourseHomeForLearner(
         await getOpenReviewFlagsForLearner(db, learnerId, releaseId),
         await getLearnerMockResultsByForm(db, learnerId),
         await getActiveFixRoundForLearner(db, learnerId),
+        await queryRecallSummary(),
       ];
 
   // Run AFTER computeLearnerMastery completes so any legacy pre-0007 submitted Topic Tests
@@ -1972,8 +2091,21 @@ export async function getCourseHomeForLearner(
         topicId: meta.topicId,
         title: meta.title,
         updatedAt: toIsoString(row.updated_at) ?? new Date(0).toISOString(),
+        lastWorkedAt: toIsoString(row.last_worked_at),
       };
+    })
+    .sort((a, b) => {
+      const aHas = Boolean(a.lastWorkedAt);
+      const bHas = Boolean(b.lastWorkedAt);
+      if (aHas !== bHas) return aHas ? -1 : 1;
+      if (aHas && bHas) {
+        const wCmp = (b.lastWorkedAt ?? '').localeCompare(a.lastWorkedAt ?? '');
+        if (wCmp !== 0) return wCmp;
+      }
+      return (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
     });
+
+  const todayLocalDate = resolveLocalCalendarDate(now, options?.calendarCtx ?? null);
 
   const primaryAction = resolveCourseHomePrimaryAction({
     examDomains,
@@ -1981,6 +2113,9 @@ export async function getCourseHomeForLearner(
     inProgressLessonsByRecency,
     activeAttempt: liveActiveAttempt ?? null,
     activeFixRound,
+    recallSummary,
+    todayLocalDate,
+    calendarCtx: options?.calendarCtx ?? null,
     completedTopicTestFormIds,
     openReviewFlags,
     hasAnyMockResults: mockResultsSummary.hasAnyMockResult,

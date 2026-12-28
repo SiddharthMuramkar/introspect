@@ -7,6 +7,7 @@ import {
   buildNeonOutagePayload,
   isNeonOutageError,
 } from '@/lib/limits/degradation';
+import { readCalendarContextFromRequest } from '@/lib/recall/calendar';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 
 export const dynamic = 'force-dynamic';
@@ -37,7 +38,10 @@ export async function GET(request: Request) {
 
   try {
     const pool = await getDbPool();
-    const payload = await getCourseHomeForLearner(pool, learner.learnerId);
+    const calendarCtx = readCalendarContextFromRequest(request);
+    const payload = await getCourseHomeForLearner(pool, learner.learnerId, {
+      calendarCtx,
+    });
     assertNoSecretFields(payload, 'GET /api/course/home');
     return NextResponse.json(payload, { status: 200 });
   } catch (err) {

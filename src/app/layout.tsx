@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Hanken_Grotesk, JetBrains_Mono } from 'next/font/google';
+import { TimezoneCookieSync } from '@/components/chrome/TimezoneCookieSync';
 import { PRODUCT_NAME } from '@/lib/brand';
 import { getSiteUrl } from '@/lib/site-url';
 import './globals.css';
@@ -58,6 +59,7 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
+        <TimezoneCookieSync />
         {children}
       </body>
     </html>

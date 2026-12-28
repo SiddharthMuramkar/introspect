@@ -4,6 +4,7 @@ import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
 import { CourseHomeAbandonControl } from '@/components/assessments/CourseHomeAbandonControl';
 import { ActiveMockCountdown } from '@/components/course/ActiveMockCountdown';
+import { CourseHomeSkipRecallControl } from '@/components/course/CourseHomeSkipRecallControl';
 import { CourseHomeStopRoundControl } from '@/components/course/CourseHomeStopRoundControl';
 import {
   CourseCurriculumNavigator,
@@ -157,7 +158,7 @@ export function resolveOpenExamDomainId(
   const targetFormId =
     primaryAction.formId ??
     (activeAttempt?.formKind === 'topic_test' ? activeAttempt.formId : null) ??
-    (primaryAction.kind !== 'fix_round'
+    (primaryAction.kind !== 'fix_round' && primaryAction.kind !== 'recall_questions'
       ? extractTopicTestFormIdFromHref(primaryAction.ctaHref)
       : null);
   if (targetFormId) {
@@ -186,6 +187,7 @@ function getDefaultPrimaryActionLabel(action: CourseHomePrimaryActionDTO): strin
       return 'In progress';
     case 'fix_round':
       return 'Fix';
+    case 'recall_questions':
     case 'review_topic':
     case 'review_suggestion':
     case 'post_mocks_polish':
@@ -408,6 +410,17 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
                     key={primaryAction.fixRoundId}
                     roundId={primaryAction.fixRoundId}
                   />
+                </div>
+              ) : primaryAction.kind === 'recall_questions' ? (
+                <div className="action-row">
+                  <Link
+                    href={primaryAction.ctaHref}
+                    data-testid="primary-action-cta"
+                    className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
+                  >
+                    {primaryAction.ctaLabel}
+                  </Link>
+                  <CourseHomeSkipRecallControl />
                 </div>
               ) : (
                 <div>
