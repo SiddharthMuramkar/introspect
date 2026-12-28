@@ -22,7 +22,6 @@ import {
   SecretLeakError,
   assertZeroSecretsSerialized,
   createSseRedactionState,
-  createStreamingSecretFilter,
   redactSecretsDeep,
   registerTurnSecrets,
   sanitizeSseChunkForClient,
@@ -46,6 +45,7 @@ import {
   upsertProductionSurface,
   type ProductionSurfaceRowInternal,
 } from '@/lib/a2ui/surface-store';
+import { loadLessonFacts } from '@/lib/content/lesson-facts';
 import {
   getActiveReleasePair,
   type ActiveReleasePairDTO,
@@ -82,7 +82,6 @@ import {
 } from '@/lib/debrief';
 import {
   auditTutorProseCitations,
-  createTutorProseUrlFilter,
   isAllowedOfficialUrl,
 } from '@/lib/lesson/citations';
 import {
@@ -141,7 +140,10 @@ import {
   getLiveEstimatedTokens,
   type TutorTurnKind,
 } from './lithosai';
+import { createTutorProseFilter, type TutorProseFilter } from './prose-filters';
+import { resolveQuestionOnScreen } from './question-on-screen';
 import { repairTutorToolCall } from './tool-call-repair';
+import { resolveTurnSources } from './turn-sources';
 
 const RESERVED_FINAL_RESPONSE_TOKENS = 2_048;
 const MIN_TOOL_STEP_COMPLETION_TOKENS = 256;
@@ -1130,7 +1132,32 @@ async function runProductionTutorTurnRegistered(
   // Leave room to resend the pinned context with verified tool results for final prose.
   // History uses a 4-char estimate; the serialized provider estimate below budgets 3 UTF-8 bytes.
   const historyInputBudget = Math.floor(maxInputTokens * 3 / 8);
-  const dynamicCitations = initialCitations.filter((c) => c.sourceStage === 'search_docs');
+  const turnContext = {
+    lessonContext: lessonLoadedContext,
+    debriefContext,
+    beatIndex: currentBeatIndex,
+    lessonView: effectiveLessonView,
+    quizQuestionIndex: effectiveQuizQuestionIndex,
+  };
+  const [turnSources, lessonFacts, questionOnScreen] = await Promise.all([
+    resolveTurnSources({
+      ...turnContext,
+      citations: initialCitations,
+      activeRelease: activePair,
+      fencedTurn,
+    }),
+    lessonLoadedContext
+      ? loadLessonFacts({
+          activeRelease: activePair,
+          lessonId: lessonLoadedContext.lesson.lessonId,
+        })
+      : [],
+    resolveQuestionOnScreen({
+      ...turnContext,
+      learnerText: latestUserText,
+      surfaceProjections: effectiveProjections,
+    }),
+  ]);
   let compacted: CompactedPromptResult;
 
   const lastNonOpenerAssistant = [...committedMessages]
@@ -1143,7 +1170,7 @@ async function runProductionTutorTurnRegistered(
       debriefSummary: debriefContext.debriefSummary,
       preloadedItems: debriefContext.preloadedItems,
       triageSummaryLines: debriefContext.triageSummaryLines,
-      preloadedCitations: debriefContext.citations,
+      preloadedCitations: turnSources.prefixCitations,
       outOfScopeRules: debriefContext.outOfScopeRules,
     });
     compacted = buildDebriefCompactedPromptContext({
@@ -1155,7 +1182,8 @@ async function runProductionTutorTurnRegistered(
       preloadedItems: debriefContext.preloadedItems,
       focusedItem: debriefContext.focusedItem,
       focusedScenario: debriefContext.focusedScenario,
-      dynamicCitations,
+      dynamicCitations: turnSources.searchCitations,
+      questionOnScreen,
       surfaceProjections: effectiveProjections,
       previousReplyStopped,
       maxInputTokens: historyInputBudget,
@@ -1164,8 +1192,9 @@ async function runProductionTutorTurnRegistered(
     const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
       lesson: lessonLoadedContext.lesson,
       beats: lessonLoadedContext.beats,
-      preloadedCitations: lessonLoadedContext.citations,
+      preloadedCitations: turnSources.prefixCitations,
       outOfScopeRules: lessonLoadedContext.outOfScopeRules,
+      facts: lessonFacts,
     });
     const effectiveProgress = {
       ...lessonLoadedContext.progress,
@@ -1180,7 +1209,9 @@ async function runProductionTutorTurnRegistered(
       progress: effectiveProgress,
       lessonView: effectiveLessonView,
       quizQuestionIndex: effectiveQuizQuestionIndex,
-      dynamicCitations,
+      dynamicCitations: turnSources.searchCitations,
+      stepSources: turnSources.stepSources,
+      questionOnScreen,
       surfaceProjections: effectiveProjections,
       previousReplyStopped,
       maxInputTokens: historyInputBudget,
@@ -1224,7 +1255,7 @@ async function runProductionTutorTurnRegistered(
   let currentStepIndex = 0;
   let spentCompletionTokens = 0;
   const stepCompletionCaps: number[] = [];
-  let currentCitations: CitationRecord[] = [...initialCitations];
+  let currentCitations: CitationRecord[] = [...turnSources.citations];
   let accumulatedAssistantText = '';
   let hasVisibleWord = false;
   let finalized = false;
@@ -3315,8 +3346,7 @@ async function runProductionTutorTurnRegistered(
         });
 
         const reader = uiStream.getReader();
-        const secretFilters = new Map<string, ReturnType<typeof createStreamingSecretFilter>>();
-        const proseFilters = new Map<string, ReturnType<typeof createTutorProseUrlFilter>>();
+        const proseFilters = new Map<string, TutorProseFilter>();
         const silentToolCallIds = new Set<string>();
         let firstVisibleWordPerfMs: number | null = null;
         let needsParagraphBreak = false;
@@ -3382,32 +3412,29 @@ async function runProductionTutorTurnRegistered(
             }
 
             if (safeChunk.type === 'text-start') {
-              secretFilters.set(safeChunk.id, createStreamingSecretFilter(redactionState));
-              proseFilters.set(safeChunk.id, createTutorProseUrlFilter());
+              proseFilters.set(
+                safeChunk.id,
+                createTutorProseFilter({
+                  isDebrief,
+                  redactionState,
+                  questionOnScreen,
+                  getCitations: () => currentCitations,
+                  getPassages: () => turnSources.passages,
+                })
+              );
             } else if (safeChunk.type === 'text-delta') {
-              const secFilter = secretFilters.get(safeChunk.id);
-              const urlFilter = proseFilters.get(safeChunk.id);
-              const scrubbed = secFilter
-                ? secFilter.write(safeChunk.delta)
-                : scrubSecretText(safeChunk.delta, redactionState.knownSecretLiterals);
-              if (urlFilter) {
-                writeProse({ ...safeChunk, delta: urlFilter.write(scrubbed) });
-              } else if (scrubbed) {
-                writeProse({ ...safeChunk, delta: scrubbed });
-              }
+              const proseFilter = proseFilters.get(safeChunk.id);
+              writeProse({
+                ...safeChunk,
+                delta: proseFilter
+                  ? proseFilter.write(safeChunk.delta)
+                  : scrubSecretText(safeChunk.delta, redactionState.knownSecretLiterals),
+              });
               continue;
             } else if (safeChunk.type === 'text-end') {
-              const secFilter = secretFilters.get(safeChunk.id);
-              const urlFilter = proseFilters.get(safeChunk.id);
-              const secTail = secFilter ? secFilter.finish() : '';
-              secretFilters.delete(safeChunk.id);
-              if (urlFilter) {
-                const combinedTail = (secTail ? urlFilter.write(secTail) : '') + urlFilter.finish();
-                writeProse({ type: 'text-delta', id: safeChunk.id, delta: combinedTail });
-                proseFilters.delete(safeChunk.id);
-              } else if (secTail) {
-                writeProse({ type: 'text-delta', id: safeChunk.id, delta: secTail });
-              }
+              const heldBack = proseFilters.get(safeChunk.id)?.finish() ?? '';
+              proseFilters.delete(safeChunk.id);
+              writeProse({ type: 'text-delta', id: safeChunk.id, delta: heldBack });
               if (accumulatedAssistantText.trim().length > 0) {
                 needsParagraphBreak = true;
                 if (hasVisibleWord) {
@@ -3419,7 +3446,6 @@ async function runProductionTutorTurnRegistered(
             writer.write(safeChunk as Parameters<typeof writer.write>[0]);
           }
         } finally {
-          secretFilters.clear();
           proseFilters.clear();
           reader.releaseLock();
         }
