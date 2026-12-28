@@ -489,17 +489,69 @@ describe('Ticket #64 — Every Interactive Widget fits the column and speaks to 
 
   it('ArchitectureDiagram renders real 6-box dag_lr & sequence flows top-to-bottom, marks back-edges visibly distinct, removes layout/$0 badges, and has ONE "Ask about this" main button', () => {
     type ArchInput = Parameters<typeof compileArchitectureDiagramSurface>[0];
-    const loopYaml = yaml.parse(
-      fs.readFileSync(
-        path.join(REPO_ROOT, 'content/assets/domain-1/asset_d1_t1_l1_loop_arch.yaml'),
-        'utf8'
-      )
-    ) as {
+    const loopYaml: {
       title: string;
       subtitle: string;
       layout: 'dag_lr' | 'dag_tb' | 'sequence';
       nodes: NonNullable<ArchInput['nodes']>;
       edges: NonNullable<ArchInput['edges']>;
+    } = {
+      title: 'Model-Driven Agentic Loop Control Flow',
+      subtitle: 'How stop_reason drives tool runs, clean endings, and cut-off replies',
+      layout: 'dag_tb',
+      nodes: [
+        {
+          id: 'user_goal',
+          label: 'User Request',
+          role: 'user',
+          detail: 'Initial task prompt appended to messages history.',
+        },
+        {
+          id: 'loop_harness',
+          label: 'Agentic Loop Harness',
+          role: 'agent',
+          detail: 'Your program managing message history, tool definitions, and the safety round cap.',
+        },
+        {
+          id: 'claude_model',
+          label: 'Claude (Messages API)',
+          role: 'agent',
+          detail: 'Reads message history and tools, then replies with stop_reason and content blocks.',
+        },
+        {
+          id: 'stop_router',
+          label: 'stop_reason Evaluator',
+          role: 'policy',
+          detail: 'Code branch checking response.stop_reason: tool_use, end_turn, or max_tokens.',
+        },
+        {
+          id: 'tool_runner',
+          label: 'Tool Executor',
+          role: 'tool',
+          detail: 'Runs requested tools and bundles matched results for the next user turn.',
+        },
+        {
+          id: 'final_output',
+          label: 'Final Response',
+          role: 'user',
+          detail: 'Returned to the user only when stop_reason is end_turn.',
+        },
+        {
+          id: 'truncation_guard',
+          label: 'Truncation Handler',
+          role: 'agent',
+          detail: 'Handles cut-off max_tokens replies without running a cut-off tool request.',
+        },
+      ],
+      edges: [
+        { from: 'user_goal', to: 'loop_harness', label: 'Append user prompt', kind: 'data' },
+        { from: 'loop_harness', to: 'claude_model', label: 'Send messages + tools', kind: 'data' },
+        { from: 'claude_model', to: 'stop_router', label: 'Return stop_reason + blocks', kind: 'data' },
+        { from: 'stop_router', to: 'tool_runner', label: "stop_reason === 'tool_use'", kind: 'data' },
+        { from: 'tool_runner', to: 'loop_harness', label: 'Append tool_result(tool_use_id)', kind: 'data' },
+        { from: 'stop_router', to: 'final_output', label: "stop_reason === 'end_turn'", kind: 'data' },
+        { from: 'stop_router', to: 'truncation_guard', label: "stop_reason === 'max_tokens'", kind: 'data' },
+      ],
     };
 
     const compiledDag = compileArchitectureDiagramSurface({

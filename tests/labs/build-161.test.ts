@@ -1,5 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { parse as parseYaml } from 'yaml';
 import { DataModel, type ComponentContext } from '@a2ui/web_core/v1_0';
 import { describe, expect, it } from 'vitest';
 import { BuildView } from '@/components/a2ui/widgets/labs/BuildView';
@@ -20,7 +23,7 @@ import { buildForm } from '@/lib/labs/request-lab/build/server';
 import { summarizeBuildForTutor } from '@/lib/labs/request-lab/build/tutor-summary';
 import type { BuildAction, BuildDraft, BuildScreen } from '@/lib/labs/request-lab/build/types';
 import { LabActionError, type LabPlayer } from '@/lib/labs/shared/form';
-import { readLabSample } from './lab-samples';
+import { readLabAsset, readLabSample } from './lab-samples';
 
 const SAMPLE = readLabSample('build');
 const SAMPLE_LAB = SAMPLE.lab as BuildLab;
@@ -587,6 +590,543 @@ describe('BuildView static rendering (#161)', () => {
     expect(checkboxes.length).toBe(2);
     for (const cb of checkboxes) {
       expect(cb).toContain('disabled=""');
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Real Lesson 1.1.1 Step 3 asset (`asset_d1_t1_l1_next_message`) — hand-derived
+// from ticket-161.md, tests.md §1, and official Messages API error docs.
+// ---------------------------------------------------------------------------
+
+const CLOSING_SENTENCE =
+  'Every tool request gets a result, even a failed or canceled one, and all results go together in the next message, before any new text.';
+
+const ERROR_A_CALL_101 =
+  '`tool_use` ids were found without `tool_result` blocks immediately after: call_101. Each `tool_use` block must have a corresponding `tool_result` block in the next message.';
+
+const ERROR_A_CALL_102 =
+  '`tool_use` ids were found without `tool_result` blocks immediately after: call_102. Each `tool_use` block must have a corresponding `tool_result` block in the next message.';
+
+const ERROR_A_CALL_103 =
+  '`tool_use` ids were found without `tool_result` blocks immediately after: call_103. Each `tool_use` block must have a corresponding `tool_result` block in the next message.';
+
+function expectedErrorBCall100(pos: number): string {
+  return `messages.2.content.${pos}: unexpected \`tool_use_id\` found in \`tool_result\` blocks: call_100. Each \`tool_result\` block must have a corresponding \`tool_use\` block in the previous message.`;
+}
+
+function loadRealAsset() {
+  return readLabAsset('asset_d1_t1_l1_next_message');
+}
+
+function playReal(): LabPlayer<BuildScreen, BuildDraft, BuildAction> {
+  return createLabPlayer(loadRealAsset()) as unknown as LabPlayer<
+    BuildScreen,
+    BuildDraft,
+    BuildAction
+  >;
+}
+
+describe('real asset: asset_d1_t1_l1_next_message', () => {
+  // Hand-derived Round 1 matrix: all 11 non-empty ordered subsets containing `result_100`.
+  const ROUND_1_UNEXPECTED_ID_CASES: Array<{ order: string[]; expectedIndex: number }> = [
+    { order: ['result_100'], expectedIndex: 0 },
+    { order: ['result_100', 'result_101'], expectedIndex: 0 },
+    { order: ['result_101', 'result_100'], expectedIndex: 1 },
+    { order: ['result_100', 'new_text'], expectedIndex: 0 },
+    { order: ['new_text', 'result_100'], expectedIndex: 1 },
+    { order: ['result_101', 'result_100', 'new_text'], expectedIndex: 1 },
+    { order: ['result_101', 'new_text', 'result_100'], expectedIndex: 2 },
+    { order: ['result_100', 'result_101', 'new_text'], expectedIndex: 0 },
+    { order: ['result_100', 'new_text', 'result_101'], expectedIndex: 0 },
+    { order: ['new_text', 'result_101', 'result_100'], expectedIndex: 2 },
+    { order: ['new_text', 'result_100', 'result_101'], expectedIndex: 1 },
+  ];
+
+  it('opens on Round 1 with Saturday seat-price call_101, 3 pieces, empty draft, and no answer', () => {
+    const player = playReal();
+    expect(player.screen.goal).toBe("Move the traveler's trip to Sunday.");
+    expect(player.screen.round).toBe(0);
+    expect(player.screen.piecesLabel).toBe('What goes into the next message?');
+    expect(player.screen.messages).toHaveLength(2);
+
+    const userMsg = JSON.parse(player.screen.messages[0].code) as {
+      role: string;
+      content: string;
+    };
+    expect(userMsg.role).toBe('user');
+    expect(userMsg.content).toMatch(/Saturday/i);
+
+    const assistantMsg = JSON.parse(player.screen.messages[1].code) as {
+      role: string;
+      content: Array<{ type: string; id?: string; name?: string }>;
+    };
+    expect(assistantMsg.role).toBe('assistant');
+    expect(Array.isArray(assistantMsg.content)).toBe(true);
+    expect(assistantMsg.content.some((b) => b.type === 'tool_use' && b.id === 'call_101')).toBe(
+      true
+    );
+
+    expect(player.screen.pieces.map((p) => p.id)).toEqual([
+      'result_101',
+      'result_100',
+      'new_text',
+    ]);
+    expect(player.screen.answer).toBeNull();
+    expect(player.screen.finished).toBe(false);
+    expect(player.draft).toEqual({ pieces: [] });
+    expect(player.completed).toBe(false);
+  });
+
+  it.each(ROUND_1_UNEXPECTED_ID_CASES)(
+    'Round 1 refuses $order with Error B at messages.2.content.$expectedIndex naming call_100',
+    ({ order, expectedIndex }) => {
+      const player = playReal();
+      player.act({ type: 'send' }, { pieces: order });
+
+      expect(player.screen.round).toBe(0);
+      expect(player.screen.messages).toHaveLength(2);
+      expect(player.screen.finished).toBe(false);
+      expect(player.completed).toBe(false);
+      expect(player.draft).toEqual({ pieces: order });
+
+      expect(player.screen.answer?.type).toBe('error');
+      expect(player.screen.answer?.code).toBe(expectedErrorBCall100(expectedIndex));
+      expect(player.screen.answer?.code).not.toContain('{position:');
+      expect(player.screen.answer?.why).toContain('call_100');
+      expect(player.screen.answer?.why).toMatch(/never asked|previous|not requested|already/i);
+    }
+  );
+
+  it('Round 1 refuses [new_text] and [new_text, result_101] with Error A (no path prefix) and distinct why explanations', () => {
+    const onlyText = playReal();
+    onlyText.act({ type: 'send' }, { pieces: ['new_text'] });
+    expect(onlyText.screen.round).toBe(0);
+    expect(onlyText.screen.messages).toHaveLength(2);
+    expect(onlyText.screen.finished).toBe(false);
+    expect(onlyText.completed).toBe(false);
+    expect(onlyText.draft).toEqual({ pieces: ['new_text'] });
+    expect(onlyText.screen.answer?.type).toBe('error');
+    expect(onlyText.screen.answer?.code).toBe(ERROR_A_CALL_101);
+    expect(onlyText.screen.answer?.code).not.toMatch(/^messages\.\d+:/);
+    expect(onlyText.screen.answer?.why).toMatch(/cancel/i);
+    expect(onlyText.screen.answer?.why).toMatch(/tool_result|result/i);
+
+    const textBeforeResult = playReal();
+    textBeforeResult.act({ type: 'send' }, { pieces: ['new_text', 'result_101'] });
+    expect(textBeforeResult.screen.round).toBe(0);
+    expect(textBeforeResult.screen.messages).toHaveLength(2);
+    expect(textBeforeResult.screen.finished).toBe(false);
+    expect(textBeforeResult.completed).toBe(false);
+    expect(textBeforeResult.draft).toEqual({ pieces: ['new_text', 'result_101'] });
+    expect(textBeforeResult.screen.answer?.type).toBe('error');
+    expect(textBeforeResult.screen.answer?.code).toBe(ERROR_A_CALL_101);
+    expect(textBeforeResult.screen.answer?.code).not.toMatch(/^messages\.\d+:/);
+    expect(textBeforeResult.screen.answer?.why).toMatch(/before|ahead|first/i);
+    expect(textBeforeResult.screen.answer?.why).toMatch(/text/i);
+
+    expect(onlyText.screen.answer?.why).not.toBe(textBeforeResult.screen.answer?.why);
+  });
+
+  it('Round 1 returns a partial reply on [result_101] alone that does not mention Sunday', () => {
+    const player = playReal();
+    player.act({ type: 'send' }, { pieces: ['result_101'] });
+
+    expect(player.screen.round).toBe(0);
+    expect(player.screen.messages).toHaveLength(2);
+    expect(player.screen.finished).toBe(false);
+    expect(player.completed).toBe(false);
+    expect(player.draft).toEqual({ pieces: ['result_101'] });
+
+    expect(player.screen.answer?.type).toBe('reply');
+    const parsed = JSON.parse(player.screen.answer!.code) as {
+      role: string;
+      content: Array<{ type: string; text?: string }>;
+    };
+    expect(parsed.role).toBe('assistant');
+    expect(Array.isArray(parsed.content)).toBe(true);
+    expect(parsed.content.length).toBeGreaterThan(0);
+    const replyText = parsed.content.map((b) => b.text ?? '').join(' ');
+    expect(replyText).toMatch(/cancel/i);
+    expect(replyText).not.toMatch(/sunday/i);
+
+    expect(player.screen.answer?.why).toMatch(/sunday|text/i);
+  });
+
+  it('Round 1 advances to Round 2 on [result_101, new_text] with parallel tool calls call_102 and call_103', () => {
+    const player = playReal();
+    player.act({ type: 'send' }, { pieces: ['result_101', 'new_text'] });
+
+    expect(player.screen.round).toBe(1);
+    expect(player.screen.finished).toBe(false);
+    expect(player.completed).toBe(false);
+    expect(player.draft).toEqual({ pieces: [] });
+    expect(player.screen.messages).toHaveLength(4);
+
+    const sentUserMsg = JSON.parse(player.screen.messages[2].code) as {
+      role: string;
+      content: Array<{ type: string; tool_use_id?: string; is_error?: boolean; text?: string }>;
+    };
+    expect(sentUserMsg.role).toBe('user');
+    expect(sentUserMsg.content).toHaveLength(2);
+    expect(sentUserMsg.content[0]).toMatchObject({
+      type: 'tool_result',
+      tool_use_id: 'call_101',
+      is_error: true,
+    });
+    expect(sentUserMsg.content[1]).toMatchObject({
+      type: 'text',
+      text: 'Make it Sunday instead',
+    });
+
+    const sundayAssistantMsg = JSON.parse(player.screen.messages[3].code) as {
+      role: string;
+      content: Array<{ type: string; id?: string; input?: { day?: string } }>;
+    };
+    expect(sundayAssistantMsg.role).toBe('assistant');
+    expect(Array.isArray(sundayAssistantMsg.content)).toBe(true);
+    const toolUses = sundayAssistantMsg.content.filter((b) => b.type === 'tool_use');
+    expect(toolUses.map((b) => b.id)).toEqual(['call_102', 'call_103']);
+    for (const block of toolUses) {
+      expect(block.input?.day).toMatch(/Sunday/i);
+    }
+
+    expect(player.screen.pieces.map((p) => p.id)).toEqual(['result_102', 'result_103']);
+    expect(player.screen.answer?.type).toBe('next_round');
+    expect(player.screen.answer?.code).toBe(player.screen.messages[3].code);
+  });
+
+  it.each([
+    { order: ['result_102'], expectedError: ERROR_A_CALL_103, missingId: 'call_103' },
+    { order: ['result_103'], expectedError: ERROR_A_CALL_102, missingId: 'call_102' },
+  ])(
+    'Round 2 refuses $order alone with Error A naming missing $missingId',
+    ({ order, expectedError, missingId }) => {
+      const player = playReal();
+      player.act({ type: 'send' }, { pieces: ['result_101', 'new_text'] });
+      player.act({ type: 'send' }, { pieces: order });
+
+      expect(player.screen.round).toBe(1);
+      expect(player.screen.messages).toHaveLength(4);
+      expect(player.screen.finished).toBe(false);
+      expect(player.completed).toBe(false);
+      expect(player.draft).toEqual({ pieces: order });
+
+      expect(player.screen.answer?.type).toBe('error');
+      expect(player.screen.answer?.code).toBe(expectedError);
+      expect(player.screen.answer?.why).toContain(missingId);
+    }
+  );
+
+  it.each([
+    { order: ['result_102', 'result_103'] },
+    { order: ['result_103', 'result_102'] },
+  ])(
+    'Round 2 finishes on $order with Sunday answer and exact closing sentence',
+    ({ order }) => {
+      const player = playReal();
+      player.act({ type: 'send' }, { pieces: ['result_101', 'new_text'] });
+      player.act({ type: 'send' }, { pieces: order });
+
+      expect(player.screen.round).toBe(1);
+      expect(player.screen.messages).toHaveLength(4);
+      expect(player.screen.finished).toBe(true);
+      expect(player.completed).toBe(true);
+      expect(player.draft).toEqual({ pieces: order });
+
+      expect(player.screen.answer?.type).toBe('done');
+      const parsed = JSON.parse(player.screen.answer!.code) as {
+        role: string;
+        content: Array<{ type: string; text?: string }>;
+      };
+      expect(parsed.role).toBe('assistant');
+      expect(Array.isArray(parsed.content)).toBe(true);
+      const replyText = parsed.content.map((b) => b.text ?? '').join(' ');
+      expect(replyText).toMatch(/sunday/i);
+      expect(replyText).toMatch(/\$|\bseats?\b|\bprices?\b/i);
+      expect(replyText).toMatch(/\d{2}:\d{2}|\btrains?\b|\bdepart/i);
+
+      expect(player.screen.answer?.why).toBe(CLOSING_SENTENCE);
+    }
+  );
+
+  it('recovers without Reset from all 14 wrong Round 1 orders and both wrong Round 2 orders', () => {
+    const wrongRound1: string[][] = [
+      ...ROUND_1_UNEXPECTED_ID_CASES.map((c) => c.order),
+      ['new_text'],
+      ['new_text', 'result_101'],
+      ['result_101'],
+    ];
+    expect(wrongRound1).toHaveLength(14);
+
+    for (const wrong of wrongRound1) {
+      const player = playReal();
+      player.act({ type: 'send' }, { pieces: wrong });
+      expect(player.screen.round).toBe(0);
+
+      player.act({ type: 'send' }, { pieces: ['result_101', 'new_text'] });
+      expect(player.screen.round).toBe(1);
+      expect(player.screen.messages).toHaveLength(4);
+      expect(player.draft).toEqual({ pieces: [] });
+    }
+
+    for (const wrong of [['result_102'], ['result_103']]) {
+      for (const winning of [
+        ['result_102', 'result_103'],
+        ['result_103', 'result_102'],
+      ]) {
+        const player = playReal();
+        player.act({ type: 'send' }, { pieces: ['result_101', 'new_text'] });
+        player.act({ type: 'send' }, { pieces: wrong });
+        expect(player.screen.finished).toBe(false);
+
+        player.act({ type: 'send' }, { pieces: winning });
+        expect(player.screen.finished).toBe(true);
+        expect(player.completed).toBe(true);
+        expect(player.screen.answer?.why).toBe(CLOSING_SENTENCE);
+      }
+    }
+  });
+
+  it('resets cleanly from Round 1 error, Round 1 reply, Round 2 opening, Round 2 error, and done', () => {
+    const assertResetToStart = (player: LabPlayer<BuildScreen, BuildDraft, BuildAction>) => {
+      player.act({ type: 'reset' });
+      expect(player.screen.round).toBe(0);
+      expect(player.screen.messages).toHaveLength(2);
+      expect(player.screen.pieces.map((p) => p.id)).toEqual([
+        'result_101',
+        'result_100',
+        'new_text',
+      ]);
+      expect(player.screen.answer).toBeNull();
+      expect(player.screen.finished).toBe(false);
+      expect(player.completed).toBe(false);
+      expect(player.draft).toEqual({ pieces: [] });
+    };
+
+    const p1 = playReal();
+    p1.act({ type: 'send' }, { pieces: ['new_text'] });
+    assertResetToStart(p1);
+
+    const p2 = playReal();
+    p2.act({ type: 'send' }, { pieces: ['result_101'] });
+    assertResetToStart(p2);
+
+    const p3 = playReal();
+    p3.act({ type: 'send' }, { pieces: ['result_101', 'new_text'] });
+    assertResetToStart(p3);
+
+    const p4 = playReal();
+    p4.act({ type: 'send' }, { pieces: ['result_101', 'new_text'] });
+    p4.act({ type: 'send' }, { pieces: ['result_102'] });
+    assertResetToStart(p4);
+
+    const p5 = playReal();
+    p5.act({ type: 'send' }, { pieces: ['result_101', 'new_text'] });
+    p5.act({ type: 'send' }, { pieces: ['result_102', 'result_103'] });
+    assertResetToStart(p5);
+  });
+
+  it('refuses empty send and send after done with 400 validation errors', () => {
+    const player = playReal();
+    let emptyErr: unknown;
+    try {
+      player.act({ type: 'send' }, { pieces: [] });
+    } catch (err) {
+      emptyErr = err;
+    }
+    expect(emptyErr).toBeInstanceOf(RpcValidationError);
+    expect((emptyErr as RpcValidationError).statusCode).toBe(400);
+
+    player.act({ type: 'send' }, { pieces: ['result_101', 'new_text'] });
+    player.act({ type: 'send' }, { pieces: ['result_102', 'result_103'] });
+    let afterDoneErr: unknown;
+    try {
+      player.act({ type: 'send' }, { pieces: ['result_102', 'result_103'] });
+    } catch (err) {
+      afterDoneErr = err;
+    }
+    expect(afterDoneErr).toBeInstanceOf(RpcValidationError);
+    expect((afterDoneErr as RpcValidationError).statusCode).toBe(400);
+  });
+
+  it('passes runWidgetAssetQaDryRun across all 20 plays (15 Round 1 + 4 Round 2 + 1 reset)', () => {
+    const result = runWidgetAssetQaDryRun(loadRealAsset());
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+    expect(result.rpcExecuted).toHaveLength(20);
+    expect(result.rpcExecuted).toContain('runRequestLab:reset');
+  });
+
+  it('summarizeBuildForTutor stays <= 3,200 chars and omits all internal IDs across every state', () => {
+    const forbiddenIds = [
+      'result_101',
+      'result_100',
+      'new_text',
+      'result_102',
+      'result_103',
+      'asset_d1_t1_l1_next_message',
+      'answer_key',
+      'rationale',
+    ];
+    const checkSummary = (summary: Record<string, unknown>, completed: boolean) => {
+      const json = JSON.stringify({ ...summary, completed });
+      expect(json.length).toBeLessThanOrEqual(3200);
+      for (const id of forbiddenIds) {
+        expect(json).not.toContain(id);
+      }
+      expect(json).not.toMatch(/Request Lab|What-if Lab/i);
+      return json;
+    };
+
+    const player = playReal();
+    // 1. Opening state with unsaved draft
+    const openJson = checkSummary(
+      summarizeBuildForTutor({
+        screen: player.screen,
+        draft: { pieces: ['new_text', 'result_101'] },
+        completed: false,
+      }),
+      false
+    );
+    expect(openJson).toContain("Move the traveler's trip to Sunday.");
+    expect(openJson).toContain('call_101');
+
+    // 2. Round 1 error state
+    player.act({ type: 'send' }, { pieces: ['new_text', 'result_101'] });
+    const errJson = checkSummary(
+      summarizeBuildForTutor({
+        screen: player.screen,
+        draft: player.draft,
+        completed: player.completed,
+      }),
+      player.completed
+    );
+    expect(errJson).toContain('The API refused');
+    expect(errJson).toContain('call_101');
+
+    // 3. Round 2 opening state
+    player.act({ type: 'send' }, { pieces: ['result_101', 'new_text'] });
+    const round2Json = checkSummary(
+      summarizeBuildForTutor({
+        screen: player.screen,
+        draft: player.draft,
+        completed: player.completed,
+      }),
+      player.completed
+    );
+    expect(round2Json).toContain('call_102');
+    expect(round2Json).toContain('call_103');
+
+    // 4. Finished state
+    player.act({ type: 'send' }, { pieces: ['result_103', 'result_102'] });
+    const doneJson = checkSummary(
+      summarizeBuildForTutor({
+        screen: player.screen,
+        draft: player.draft,
+        completed: player.completed,
+      }),
+      player.completed
+    );
+    expect(doneJson).toContain(CLOSING_SENTENCE);
+  });
+
+  it('leaks zero Round 2 IDs or closing sentence in compiled Round 1 snapshot', () => {
+    const asset = loadRealAsset();
+    const compiled = compileLabSurface({
+      kind: 'request_lab',
+      assetId: asset.asset_id,
+      title: asset.title,
+      lab: asset.lab,
+    });
+    const compiledJson = JSON.stringify(compiled.createSurfaceMessage);
+    for (const secret of [
+      'call_102',
+      'call_103',
+      'result_102',
+      'result_103',
+      'Every tool request gets a result',
+      'Every tool call got a matching tool result',
+    ]) {
+      expect(compiledJson).not.toContain(secret);
+    }
+
+    const player = playReal();
+    const openScreenJson = JSON.stringify(player.screen);
+    expect(openScreenJson).not.toContain('call_102');
+    expect(openScreenJson).not.toContain('call_103');
+    expect(openScreenJson).not.toContain('Every tool request gets a result');
+
+    player.act({ type: 'send' }, { pieces: ['new_text'] });
+    const errorScreenJson = JSON.stringify(player.screen);
+    expect(errorScreenJson).not.toContain('call_102');
+    expect(errorScreenJson).not.toContain('call_103');
+    expect(errorScreenJson).not.toContain('Every tool request gets a result');
+  });
+
+  it('Step 3 copy in topic-1-1-lesson-1.yaml meets word count, brand-name, fact-preservation, and anti-spoiler rules', () => {
+    const lessonPath = path.resolve(
+      process.cwd(),
+      'content/lessons/domain-1/topic-1-1-lesson-1.yaml'
+    );
+    const lesson = parseYaml(fs.readFileSync(lessonPath, 'utf8')) as {
+      teaching_beats: Array<{
+        beat_id: string;
+        asset_ids: string[];
+        learner: {
+          title: string;
+          explain: string;
+          try_it: string;
+          opener: string;
+          starters: string[];
+        };
+      }>;
+    };
+    const step3 = lesson.teaching_beats.find(
+      (b) => b.beat_id === 'beat_3_tool_result_feedback'
+    );
+    expect(step3).toBeDefined();
+    expect(step3!.asset_ids).toEqual(['asset_d1_t1_l1_next_message']);
+
+    const { title, explain, try_it, opener, starters } = step3!.learner;
+    const explainWords = explain.trim().split(/\s+/).filter(Boolean).length;
+    expect(explainWords).toBeGreaterThanOrEqual(60);
+    expect(explainWords).toBeLessThanOrEqual(120);
+
+    // Core Step 3 concepts taught in explain (AC 5)
+    expect(explain).toMatch(/parallel tool calls/i);
+    expect(explain).toContain('stop_reason');
+    expect(explain).toContain('tool_use');
+    expect(explain).toContain('tool_result');
+    expect(explain).toContain('is_error');
+    expect(explain).toMatch(/unchanged/i);
+
+    const player = playReal();
+    const preSendTexts = [
+      title,
+      explain,
+      try_it,
+      opener,
+      ...starters,
+      player.screen.goal,
+      player.screen.piecesLabel,
+      ...player.screen.pieces.map((p) => p.label),
+    ];
+
+    const giveawayPatterns = [
+      /\b(?:Request\s+Lab|What-?if\s+Lab)\b/i,
+      /\beven\s+a\s+(?:failed\s+or\s+)?canceled\b/i,
+      /\bcanceled\b[^.?!]{0,60}\b(?:needs?|must|requires?|gets?)\b[^.?!]{0,40}\b(?:tool_result|result|is_error)\b/i,
+      /\b(?:tool_result|results?)\b[^.?!]{0,40}\b(?:before|ahead\s+of|must\s+come\s+first|go(?:es)?\s+first)\b[^.?!]{0,40}\b(?:new\s+)?text\b/i,
+      /\bput(?:ting)?\s+(?:the\s+)?(?:error|canceled|call_101)\s+result\s+first\b/i,
+      /\b(?:skip|omit|exclude|leave\s+out|drop)\s+`?call_100`?\b/i,
+      /\b(?:two|2)\s+pieces\b/i,
+    ];
+
+    for (const text of preSendTexts) {
+      for (const pattern of giveawayPatterns) {
+        expect(text, `Pre-send text violated ${pattern}: ${text}`).not.toMatch(pattern);
+      }
     }
   });
 });

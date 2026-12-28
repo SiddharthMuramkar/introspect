@@ -1737,7 +1737,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
-    await expect(liveRegion).toContainText('was still running, so the program canceled the lookup');
+    await expect(liveRegion).toContainText('when the traveler asked for Sunday instead');
 
     await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
@@ -1755,7 +1755,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     );
     expect(recordedAnnouncements).toHaveLength(4);
     expect(recordedAnnouncements[0]).toContain('The code in this step has a bug');
-    expect(recordedAnnouncements[1]).toContain('was still running, so the program canceled the lookup');
+    expect(recordedAnnouncements[1]).toContain('when the traveler asked for Sunday instead');
     expect(recordedAnnouncements[2]).toContain('A loop that stops after 3 rounds');
     expect(recordedAnnouncements[3]).toContain('Follow the arrows in the diagram');
 
@@ -1786,7 +1786,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       });
       expect(items[3]).toMatchObject({
         kind: 'opener',
-        text: expect.stringContaining('was still running, so the program canceled the lookup'),
+        text: expect.stringContaining('when the traveler asked for Sunday instead'),
       });
       expect(items[4]).toMatchObject({
         kind: 'divider',
@@ -1976,7 +1976,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await jumpToStep(page, 2);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
     await expect(page.getByTestId('tutor-live-announcement')).toContainText(
-      'was still running, so the program canceled the lookup'
+      'when the traveler asked for Sunday instead'
     );
 
     const assertPhaseBTranscript = async () => {
@@ -2007,7 +2007,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       expect(items[8].text).toBe('Step 1 · An agent is a loop');
       expect(items[9].text).toContain('Follow the arrows in the diagram');
       expect(items[10].text).toBe('Step 3 · Match every answer to its request');
-      expect(items[11].text).toContain('was still running, so the program canceled the lookup');
+      expect(items[11].text).toContain('when the traveler asked for Sunday instead');
       await assertLatestOpenerScrolledIntoView(page, isMobile);
       return items;
     };

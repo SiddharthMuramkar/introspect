@@ -290,7 +290,7 @@ describe('Ticket #61 Slice 1 — TeachingBeat learner schema & Lesson 1.1.1 auth
     expect(lesson111!.lesson.teaching_beats.map((b) => b.asset_ids)).toEqual([
       ['asset_d1_t1_l1_loop_arch'],
       ['asset_d1_t1_l1_stop_reason_check'],
-      ['asset_d1_t1_l1_loop_arch'],
+      ['asset_d1_t1_l1_next_message'],
       ['asset_d1_t1_l1_limit_check'],
     ]);
 

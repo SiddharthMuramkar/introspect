@@ -82,44 +82,34 @@ async function loadLesson111() {
 }
 
 describe('topic-1-1-lesson-1 audit hardening regressions', () => {
-  it('F1: loop architecture diagram uses dag_tb top-to-bottom layout, accurate node roles, and data-only edges without hook/policy outcome prefixes', async () => {
+  it('F1: Step 3 next-message lab is a 2-round build request_lab with expected Round 1/2 pieces and call IDs', async () => {
     const bundle = await loadLesson111();
-    const arch = bundle.assets.find(
-      (a) => a.asset.asset_id === 'asset_d1_t1_l1_loop_arch'
+    const nextMessage = bundle.assets.find(
+      (a) => a.asset.asset_id === 'asset_d1_t1_l1_next_message'
     )?.asset;
-    expect(arch?.widget_kind).toBe('architecture_diagram');
-    if (arch?.widget_kind !== 'architecture_diagram') return;
+    expect(nextMessage?.widget_kind).toBe('request_lab');
+    if (nextMessage?.widget_kind !== 'request_lab') return;
 
-    expect(arch.layout).toBe('dag_tb');
-    expect(arch.tutor_notes).toContain('top-to-bottom');
-    expect(arch.tutor_notes).not.toMatch(/left-to-right/i);
+    expect(nextMessage.lab.form).toBe('build');
+    if (nextMessage.lab.form !== 'build') return;
 
-    const finalOutput = arch.nodes.find((n) => n.id === 'final_output');
-    const truncationGuard = arch.nodes.find((n) => n.id === 'truncation_guard');
-    expect(finalOutput?.role).toBe('user');
-    expect(['agent', 'policy']).toContain(truncationGuard?.role);
+    expect(nextMessage.lab.rounds).toHaveLength(2);
+    const [round1, round2] = nextMessage.lab.rounds;
+    expect(round1.pieces.map((p) => p.id)).toEqual(['result_101', 'result_100', 'new_text']);
+    expect(round2.pieces.map((p) => p.id)).toEqual(['result_102', 'result_103']);
 
-    // Claude is its own box between the harness and the stop_reason check.
-    const claude = arch.nodes.find((n) => n.id === 'claude_model');
-    expect(claude?.role).toBe('agent');
-    expect(arch.edges.some((e) => e.to === 'claude_model')).toBe(true);
-    expect(arch.edges.some((e) => e.from === 'claude_model')).toBe(true);
-
-    expect(arch.edges).toHaveLength(7);
-    for (const edge of arch.edges) {
-      expect(edge.kind, `edge ${edge.from} -> ${edge.to}`).toBe('data');
-    }
-
-    const html = renderArchitectureDiagramHtml(arch);
-    expect(html).not.toContain('Human reviewer');
-    expect(html).not.toContain('>Hook<');
-    expect(html).not.toContain('Allowed:');
-    expect(html).not.toContain('Normalized:');
-    expect(html).not.toContain('Escalated:');
-    expect(html).toContain('Append tool_result(tool_use_id)');
+    const threadAndPieces = [
+      ...nextMessage.lab.messages.map((m) => m.code),
+      ...round1.pieces.map((p) => p.code),
+      ...round1.results.map((r) => r.outcome.code),
+      ...round2.pieces.map((p) => p.code),
+    ].join('\n');
+    expect(threadAndPieces).toContain('call_101');
+    expect(threadAndPieces).toContain('call_102');
+    expect(threadAndPieces).toContain('call_103');
   });
 
-  it('F2: lesson, loop diagram, and Quiz 2 cite platform/handle-tool-calls for tool_result and is_error grounding', async () => {
+  it('F2: lesson, Step 3 next-message lab, and Quiz 2 cite platform/handle-tool-calls for tool_result and is_error grounding', async () => {
     const bundle = await loadLesson111();
     const expectedRef = {
       ref_type: 'doc_slug',
@@ -129,10 +119,10 @@ describe('topic-1-1-lesson-1 audit hardening regressions', () => {
 
     expect(bundle.lesson.core_source_refs).toContainEqual(expectedRef);
 
-    const arch = bundle.assets.find(
-      (a) => a.asset.asset_id === 'asset_d1_t1_l1_loop_arch'
+    const nextMessage = bundle.assets.find(
+      (a) => a.asset.asset_id === 'asset_d1_t1_l1_next_message'
     )?.asset;
-    expect(arch?.source_refs).toContainEqual(expectedRef);
+    expect(nextMessage?.source_refs).toContainEqual(expectedRef);
 
     const quiz2 = bundle.assets.find(
       (a) => a.asset.asset_id === 'asset_d1_t1_l1_quiz_2'
