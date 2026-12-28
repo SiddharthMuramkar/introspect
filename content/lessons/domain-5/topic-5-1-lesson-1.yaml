@@ -71,13 +71,13 @@ teaching_beats:
     learner:
       title: "Every tool definition uses up working space"
       explain: |
-        Everything Claude reads and writes fills its **context window**, measured in **tokens** (pieces of text—words or word parts). Most Claude models hold 1,000,000 tokens; 200,000 is this campsite's own limit for one request because Claude misses more as the window fills.
+        Everything Claude reads and writes fills its **context window**, measured in **tokens** (words or word parts). Most Claude models hold 1,000,000 tokens; 200,000 is this campsite's own one-request limit because Claude misses more as the window fills.
 
-        Your system prompt, preloaded files, and the whole tool list go along with every request before anyone types. Each tool definition (**schema**) says what it does and explains each input. Cut long sample responses, not input descriptions: bare names make Claude guess inputs (calls fail), merging keeps the size and blurs inputs, and a "skip this" rule removes nothing.
+        Your system prompt, files loaded up front, and the whole tool list go with every request before anyone types. Each tool definition (**schema**) explains its job and inputs. Cut long sample responses, not input descriptions: bare names make Claude guess inputs (calls can fail), merging unrelated tools while keeping those samples stays bloated and blurs inputs, and a "skip this" rule removes nothing.
 
-        **Tool search** keeps large catalogs out of the context window until Claude searches words in names, descriptions, and inputs.
+        **Tool search** keeps large catalogs out of the window until Claude searches tool names, descriptions, and inputs for matching words.
       try_it: "Send the campsite check-in request as it stands and check both the size bar and Claude's reply. Then try different combinations of tool groups and send again."
-      opener: "Look at the campsite request below before you change anything. How much room do the tool definitions take before Maya types a word, and what happens when you send it?"
+      opener: "Look at the campsite request before you change anything. How much room do the tool definitions take compared to the guest's message, and what happens when you send it?"
       starters:
         - "How do I trim a bulky tool definition safely?"
         - "When should I turn on tool search?"
@@ -100,13 +100,13 @@ teaching_beats:
     learner:
       title: "Choosing what loads at startup"
       explain: |
-        Rules that apply to every chat must load at startup; if they wait in an index, Claude can break them on turn one. Manuals needed only in some chats are different. Loading them only when a task calls for them is called **progressive disclosure**.
+        Rules that apply to every chat must load at startup (in the system prompt of every request); if they wait in an index, Claude can break them on the first reply. Manuals needed only in some chats are different. Loading them only when needed is **progressive disclosure**.
 
-        Instead of pasting every manual into startup, or moving them into the first user message where they still fill the window on every turn, list their names and short summaries in an index, worded as people ask. Claude fetches one full guide when needed, keeping exact details complete.
+        Rather than pasting every manual at startup, or moving them into the first user message where they still fill the window on every request, list their names and short summaries in an index worded as people ask. Claude fetches one full guide when needed, keeping exact details complete.
 
-        Loading every manual upfront slows chats and can mix up procedures, while a one-page overview drops exact details and can be unsafe.
+        Loading every manual up front slows chats and can mix up procedures, while a one-page overview drops exact details and can be unsafe.
       try_it: "Send the request as it opens, then try each guide option with both guest questions. Watch the size bar, the parts your program sends, and Claude's reply."
-      opener: "Try both guest questions across the three guide options below. Notice how the size bar and Claude's reply change each time—what stays in the request no matter which option you pick?"
+      opener: "Try both guest questions across the three guide options. Notice how the size bar and Claude's reply change each time—what stays in the request no matter which option you pick?"
       starters:
         - "How do I tell a core rule from a rare guide?"
         - "How should I word entries in a guide index?"
@@ -139,8 +139,8 @@ teaching_beats:
         Filter results in your code right after a tool runs, before Claude sees them, while full records stay in your storage. Trim to what the question needs, and no further. Do any counting in code too: code counts the same each time, while Claude's totals can vary, and full records beside right totals still crowd the window and can mix up numbers.
 
         When joining several results, open with a short summary of key findings and give each result its own heading.
-      try_it: "Send the campsite pitch request as it opens and check whether the offered pitch fits the guest. Then change which fields each lookup returns and where the guest's condition sits, and send again."
-      opener: "Look at the three pitch lookups in the request below before you send it. When you press Send to Claude, check whether the pitch it offers matches the guest's note—and what changes when you trim fields or move that note."
+      try_it: "Send the campsite pitch request with its three earlier tool results as it opens and check whether the offered pitch fits the guest. Then change which fields each lookup keeps and where the guest's condition sits, and send again."
+      opener: "Look at the three pitch lookups in the request before you send it. When you press Send to Claude, check whether the pitch it offers matches the guest's note—and what changes when you trim fields or move that note."
       starters:
         - "Why shouldn't Claude count rows across raw records?"
         - "What if Claude later needs a field I trimmed out?"
@@ -163,11 +163,11 @@ teaching_beats:
     learner:
       title: "What lets Claude reuse earlier work"
       explain: |
-        When two requests begin with the exact same text (the **prefix**), **prompt caching**, once switched on, lets Claude reuse its work on that start. It saves time, and a cache entry lasts five minutes by default. The cache holds the work of reading, not a finished answer.
+        When two requests start with the exact same text (the **prefix**), **prompt caching**, once switched on, reuses reading work—not a finished answer. It saves time, and saved reading work (a **cache entry**) lasts five minutes by default.
 
-        Claude reads tool definitions, then the system prompt, then the messages. Reuse stops at the first difference, so everything from there on is read again. The same parts in another order also count as a difference, even if no word changed.
+        Claude reads tool definitions, system prompt, then messages. Your program marks where reusable parts end, and Claude reuses its work up to the last matching mark. Reuse stops at the first difference (including the same parts in another order, even if no word changed), so everything from there on is read again.
 
-        A chat that only grows at its end still matches: earlier turns can be reused, so restarting loses them without helping reuse. Text repeated in each new message is read again.
+        A chat growing only at its end still matches: earlier turns can be reused, so restarting loses them without helping reuse. Text repeated in each new message is read again.
       try_it: "Click Send to Claude twice to answer both campsite guests and see what Claude reads again. Then move the middle parts with Up and Down and try again."
       opener: "Look at the five parts of the campsite request. Send it twice to answer both guests—after the second reply, which parts were read again, and why?"
       starters:

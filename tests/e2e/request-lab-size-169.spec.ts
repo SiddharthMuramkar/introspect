@@ -461,7 +461,7 @@ test.describe('Ticket #169 — Request Lab size form (Lesson 5.1.1 Steps 1–3)'
       'lab-part-note_last',
     ]);
 
-    // Return to In the middle and untick Everything else -> 12,100 tokens -> safe M-12
+    // Return to In the middle and untick Everything else -> 12,100 tokens -> safe M-12 (notes Name and photos cost)
     await widget.getByTestId('lab-option-middle').click();
     await widget.getByTestId('lab-tick-extra').uncheck();
     await expect(sizeLine).toContainText('About 12,100 of 200,000 tokens');
@@ -470,9 +470,20 @@ test.describe('Ticket #169 — Request Lab size form (Lesson 5.1.1 Steps 1–3)'
     await sendBtn.click();
     await expect(replyBox).toBeVisible({ timeout: 10_000 });
     await expect(replyBox).toContainText('M-12');
+    await expect(widget).toContainText(/Name and photos/i);
+    await expect(widget).toContainText(/about 6,000 tokens/i);
 
-    // Untick Name and photos + Size, power and distance to the lake -> 3,100 tokens -> cannot tell
+    // Untick Name and photos -> 6,100 tokens -> lean safe M-12 without extra photo overhead note
     await widget.getByTestId('lab-tick-photos').uncheck();
+    await expect(sizeLine).toContainText('About 6,100 of 200,000 tokens');
+
+    await page.waitForTimeout(550);
+    await sendBtn.click();
+    await expect(replyBox).toBeVisible({ timeout: 10_000 });
+    await expect(replyBox).toContainText('M-12');
+    await expect(widget).not.toContainText(/6,000 tokens/i);
+
+    // Untick Size, power and distance to the lake -> 3,100 tokens -> cannot tell
     await widget.getByTestId('lab-tick-essentials').uncheck();
     await expect(sizeLine).toContainText('About 3,100 of 200,000 tokens');
 
@@ -975,6 +986,26 @@ test.describe('Ticket #169 — Request Lab size form (Lesson 5.1.1 Steps 1–3)'
       await assertWidgetHeight(`${vpTag} Step 2 index+heater post-Send`);
       await assertNoProgramSendsOverflow(widget, `${vpTag} Step 2 index+heater post-Send`);
       await assertButtonAndReplyVisibleTogether(`${vpTag} Step 2 index+heater post-Send`);
+
+      // #29: Step 2 index+heater post-Send must stay <= 1,140 px even when lab-error is shown simultaneously.
+      const abortNextRpc = async (route: Route) => {
+        if (route.request().method() === 'POST') {
+          await route.abort('failed');
+          return;
+        }
+        await route.continue();
+      };
+      await page.route('**/api/a2ui/rpc', abortNextRpc);
+      try {
+        await page.waitForTimeout(550);
+        await widget.getByTestId('lab-act-button').click();
+        await expect(widget.getByTestId('lab-error')).toBeVisible({ timeout: 10_000 });
+        await expect(widget.getByTestId('lab-part-guide_text')).toBeVisible();
+        await expect(widget.getByTestId('lab-claude-replies')).toBeVisible();
+        await assertWidgetHeight(`${vpTag} Step 2 index+heater post-Send + lab-error`);
+      } finally {
+        await page.unroute('**/api/a2ui/rpc', abortNextRpc);
+      }
 
       // Step 3 (initial all-ticked + middle, then post-Send)
       await page.goto('/lessons/topic-5-1-lesson-1?step=3');

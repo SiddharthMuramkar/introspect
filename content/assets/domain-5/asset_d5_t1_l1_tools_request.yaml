@@ -115,4 +115,4 @@ lab:
               "input": { "guest": "Maya Chen", "pitch": "14" } }
           ]
         }
-      why: Claude called the right arrival tool, though the unused tools still take up room on every request—give an agent only the tools its job needs.
+      why: Claude happened to call the right arrival tool this time, yet the unused tools still take up room on every request and keep raising the risk of picking a similar wrong tool.

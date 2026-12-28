@@ -814,6 +814,8 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
               expect((blocks[0] as AssistantToolUseBlock).name).toBe('arrival_guest_checkin');
               expect(why).toMatch(/right arrival tool/i);
               expect(why).toMatch(/unused tools/i);
+              expect(why).toMatch(/happened to|this time/i);
+              expect(why).toMatch(/risk.*wrong tool|similar wrong tool/i);
             }
 
             // Changing a control after Send sets changed: true and hides the reply in summary.
@@ -891,6 +893,21 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
         expect(before.parts.map((p) => p.id)).toEqual(expectedPrePartIds);
         expect(before.totalTokens).toBe(expectedPreTotal);
         assertValidOneLineJsonParts(before.parts);
+        // #124: core_rules, all_guides, and guide_index use consistent { "system": "..." } JSON
+        // and human-worded index entries without bare snake_case ids.
+        const corePart = before.parts.find((p) => p.id === 'core_rules');
+        expect(JSON.parse(corePart!.code)).toEqual({ system: expect.any(String) });
+        if (guides === 'all') {
+          const allPart = before.parts.find((p) => p.id === 'all_guides');
+          expect(JSON.parse(allPart!.code)).toEqual({ system: expect.any(String) });
+        }
+        if (guides === 'index') {
+          const indexPart = before.parts.find((p) => p.id === 'guide_index');
+          const parsedIndex = JSON.parse(indexPart!.code) as { system?: string };
+          expect(parsedIndex).toEqual({ system: expect.any(String) });
+          expect(parsedIndex.system).toMatch(/gas heaters/i);
+          expect(parsedIndex.system).not.toContain('gas_heaters');
+        }
         preSendSizes.push(expectedPreTotal);
 
         player.act({ type: 'send' }, { settings, changed: true });
@@ -913,10 +930,12 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
           expect(player.screen.reply!.addedParts).toEqual([]);
           expect(buildSizeRequest(player.screen, player.draft).totalTokens).toBe(41_600);
           // C1: pine-wood fire risk / electric heaters on hook-up pitches only (never tent awning!).
+          // #29: compact reply text wraps cleanly to 2 lines so Step 2 stays <= 1,140 px even with lab-error.
           expect(replyText).toMatch(/not allowed/i);
           expect(replyText).toMatch(/pine-wood fire risk|fire risk/i);
           expect(replyText).toMatch(/electric heaters/i);
           expect(replyText).not.toMatch(/awning/i);
+          expect(replyText.length).toBeLessThanOrEqual(115);
         } else if (guides === 'index') {
           indexHeaterReplyText = replyText;
           const added = player.screen.reply!.addedParts;
@@ -937,11 +956,14 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
           expect(postSend.totalTokens).toBe(6_100);
           expect(postSend.totalTokens - expectedPreTotal).toBe(3_500);
 
-          // C1 fire-rule reply + why mentioning fetching one guide (~3,500 tokens) and campsite's exact fire rule.
+          // C1 fire-rule reply + #124 explicit two-turn narration + #29 compact length.
           expect(replyText).toMatch(/not allowed/i);
           expect(replyText).toMatch(/pine-wood fire risk|fire risk/i);
           expect(replyText).toMatch(/electric heaters/i);
           expect(replyText).not.toMatch(/awning/i);
+          expect(replyText.length).toBeLessThanOrEqual(115);
+          expect(why).toMatch(/second round trip/i);
+          expect(why).toMatch(/read_guide/);
           expect(why).toMatch(/3,500/);
           expect(why).toMatch(/fire rule/i);
 
@@ -1064,6 +1086,11 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
             expect(lookupParts.map((p) => p.tokens)).toEqual([perLookup, perLookup, perLookup]);
             expect(lookupParts[1].code).toBe(lookupParts[0].code);
             expect(lookupParts[2].code).toBe(lookupParts[0].code);
+            if (extra) {
+              expect(lookupParts[0].code).toMatch(/repair/i);
+              expect(lookupParts[0].code).toContain('33 more');
+              expect(lookupParts[0].code).not.toContain('34 more');
+            }
 
             sizes.push(expectedTotal);
 
@@ -1090,6 +1117,12 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
               expect(replyText).toMatch(/M-12/);
               expect(replyText).toMatch(/away from the water/i);
               expect(why).toMatch(/extra fields.*trimmed out/i);
+              if (photos) {
+                expect(why).toMatch(/Name and photos/i);
+                expect(why).toMatch(/about 6,000 tokens/i);
+              } else {
+                expect(why).not.toMatch(/6,000/);
+              }
             } else {
               // C6: right_edges mentions placing key facts at the start or end helps in a long request,
               // while extra fields (like repair history) still fill the window.
@@ -1209,7 +1242,8 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
         'lookup_lakeside',
         'no_essentials',
         'missed_middle',
-        'right_trimmed',
+        'right_trimmed_lean',
+        'right_trimmed_with_photos',
         'right_edges',
       ],
     };
@@ -1317,7 +1351,8 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
       }
     }
 
-    // Step 3 of Lesson 5.1.1 must NOT spoil "middle" or "first or last" in learner-visible prose.
+    // Lesson 5.1.1 YAML invariants across all 4 Steps: <= 120-word explains, factual accuracy,
+    // layout-agnostic openers, glossed terms, Step 3 anti-spoiler, and Step 4 no-spoiler/no-syntax.
     const lessonYaml = parseYaml(
       fs.readFileSync(
         path.resolve(process.cwd(), 'content/lessons/domain-5/topic-5-1-lesson-1.yaml'),
@@ -1330,11 +1365,49 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
       }>;
     };
 
-    const step3 = lessonYaml.teaching_beats.find(
-      (b) => b.beat_id === 'beat_3_trimming_raw_tool_outputs'
+    expect(lessonYaml.teaching_beats.map((b) => b.beat_id)).toEqual([
+      'beat_1_tool_definition_overhead',
+      'beat_2_progressive_disclosure',
+      'beat_3_trimming_raw_tool_outputs',
+      'beat_4_conceptual_prefix_stability',
+    ]);
+
+    for (const beat of lessonYaml.teaching_beats) {
+      expect(beat.learner, `${beat.beat_id} missing learner copy`).toBeDefined();
+      const words = beat.learner!.explain.trim().split(/\s+/).filter(Boolean).length;
+      expect(words, `${beat.beat_id} explain word count=${words}`).toBeGreaterThanOrEqual(60);
+      expect(words, `${beat.beat_id} explain word count=${words}`).toBeLessThanOrEqual(120);
+      // #121: layout-agnostic Tutor openers (never "below", "on the left", or "on the right").
+      expect(beat.learner!.opener, `${beat.beat_id} opener used spatial wording`).not.toMatch(
+        /\bbelow\b|\bon the (?:left|right)\b/i
+      );
+    }
+
+    const step1 = lessonYaml.teaching_beats[0].learner!;
+    expect(step1.explain).toMatch(
+      /merging unrelated tools while keeping those samples stays bloated and blurs inputs/i
     );
-    expect(step3?.learner).toBeDefined();
-    const step3Learner = step3!.learner!;
+    expect(step1.explain).not.toMatch(/merging keeps the size/i);
+    expect(step1.explain).toContain('(calls can fail)');
+    expect(step1.explain).not.toContain('(calls fail)');
+    expect(step1.explain).toMatch(/files loaded up front/i);
+    expect(step1.explain).not.toMatch(/\bpreloaded files\b/i);
+    expect(step1.explain).toMatch(
+      /\*\*Tool search\*\* keeps large catalogs out of the window until Claude searches tool names, descriptions, and inputs for matching words\./
+    );
+    expect(step1.opener).not.toMatch(/before Maya types a word/i);
+
+    const step2 = lessonYaml.teaching_beats[1].learner!;
+    expect(step2.explain).toMatch(
+      /must load at startup \(in the system prompt of every request\)/i
+    );
+    expect(step2.explain).not.toMatch(/\bon turn one\b/i);
+    expect(step2.explain).not.toMatch(/\bon every turn\b/i);
+    expect(step2.explain).toMatch(/\bon the first reply\b/i);
+    expect(step2.explain).toMatch(/\bon every request\b/i);
+
+    const step3Learner = lessonYaml.teaching_beats[2].learner!;
+    expect(step3Learner.try_it).toMatch(/earlier tool results/i);
     const step3Fields = [
       ['explain', step3Learner.explain],
       ['try_it', step3Learner.try_it],
@@ -1346,5 +1419,17 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
       expect(text, `Step 3 ${field} spoiled "middle"`).not.toMatch(/\bmiddle\b/i);
       expect(text, `Step 3 ${field} spoiled "first or last"`).not.toMatch(/first or last/i);
     }
+
+    const step4 = lessonYaml.teaching_beats[3].learner!;
+    expect(step4.explain).toMatch(
+      /saved reading work \(a \*\*cache entry\*\*\) lasts five minutes by default/i
+    );
+    expect(step4.explain).toContain(
+      'Your program marks where reusable parts end, and Claude reuses its work up to the last matching mark.'
+    );
+    expect(step4.explain).not.toMatch(/cache_control|ephemeral/i);
+    expect(step4.explain).not.toMatch(
+      /what (?:never )?changes goes (?:first|last)|static.*first|dynamic.*last/i
+    );
   });
 });
