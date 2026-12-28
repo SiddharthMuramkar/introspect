@@ -89,6 +89,23 @@ function dryRunConfigInspector(
     referenceFiles: asset.reference_solution,
     validationRules: asset.validation_rules,
     exerciseSteps: asset.steps,
+    ...(asset.finished_example
+      ? {
+          finishedExample: {
+            companyLine: asset.finished_example.company_line,
+            path: asset.finished_example.path,
+            fileKind: asset.finished_example.file_kind,
+            ...(asset.finished_example.language
+              ? { language: asset.finished_example.language }
+              : {}),
+            content: asset.finished_example.content,
+            annotations: asset.finished_example.annotations.map((a) => ({
+              line: a.line,
+              note: a.note,
+            })),
+          },
+        }
+      : {}),
   });
 
   // Confirm RendererState.commit explicitly
