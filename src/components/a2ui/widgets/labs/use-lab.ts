@@ -65,6 +65,13 @@ interface PendingAction<TAction> {
   args: { action: LabAction<TAction>; labDraft: unknown; actionCount: number };
 }
 
+/** The pressed button, or the first control of its lab when the newest version turned it off. */
+function usableElement(pressed: HTMLElement | null): HTMLElement | null {
+  if (!pressed?.matches(':disabled')) return pressed;
+  const lab = pressed.closest('[data-testid$="-lab-widget"]');
+  return lab?.querySelector<HTMLElement>('input:not(:disabled), button:not(:disabled)') ?? null;
+}
+
 /**
  * State and actions of a lab in the browser. All forms use it, so saving, lost requests (#151),
  * double clicks (#145), focus and announcements work the same way in each.
@@ -136,7 +143,10 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     const failed = failedRef.current;
     if (failed) {
       failedRef.current = null;
-      focusElementAfterAction(failed.target, { fromPointer: failed.fromPointer, scroll: 'never' });
+      focusElementAfterAction(usableElement(failed.target), {
+        fromPointer: failed.fromPointer,
+        scroll: 'never',
+      });
       return;
     }
     const done = doneRef.current;
