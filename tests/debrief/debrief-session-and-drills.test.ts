@@ -1736,7 +1736,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
             },
           ]);
         }
-        return makeTextSse('Complete retry answer grounded in [1].');
+        return makeTextSse('Complete retry answer on PreToolUse hooks [1].');
       },
     });
 
@@ -1782,7 +1782,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
     );
     expect(retryTurn.status).toBe(200);
     const retrySse = await retryTurn.text();
-    expect(retrySse).toContain('Complete retry answer grounded in [1].');
+    expect(retrySse).toContain('Complete retry answer on PreToolUse hooks [1].');
 
     // Verify user message for lt_edge_retry_1 was stored EXACTLY ONCE!
     const retryUserMsgs = await dbQuery<{ count: string }>(
