@@ -615,7 +615,7 @@ describe('Ticket #142 Slice 1: Step-to-decision mapping, presentation order & sc
 
     // A. Step 2 opens after Decision 1 -> Decision 2 directly under progress dots, NO outcome box, 1 closed timeline row for Decision 1
     const step2OpenHtml = renderWalkthrough(surface.surfaceId, surface.publicSnapshot, {
-      currentBeatId: 'beat_2',
+      activeBeatId: 'beat_2',
       beatOrder,
     });
     expect(step2OpenHtml).not.toContain('data-testid="scenario-latest-outcome"');
@@ -637,7 +637,7 @@ describe('Ticket #142 Slice 1: Step-to-decision mapping, presentation order & sc
     //    closed line "What the other options lead to" with Situation + other option + "Ask Tutor about this decision",
     //    open Decision 2 below, and ZERO timeline rows (timeline hidden!)
     const step1ReloadHtml = renderWalkthrough(surface.surfaceId, surface.publicSnapshot, {
-      currentBeatId: 'beat_1',
+      activeBeatId: 'beat_1',
       beatOrder,
     });
     expect(step1ReloadHtml).toContain('Latest decision outcome');
@@ -680,7 +680,7 @@ describe('Ticket #142 Slice 1: Step-to-decision mapping, presentation order & sc
     // C. Step 4 (last Step) when completed ->
     //    Progress dots -> Decision 3 outcome ("Latest decision outcome") -> Complete box -> Closed rows 1 & 2
     const step4CompleteHtml = renderWalkthrough(surface.surfaceId, surface.publicSnapshot, {
-      currentBeatId: 'beat_4',
+      activeBeatId: 'beat_4',
       beatOrder,
     });
     expect(step4CompleteHtml).toContain('Latest decision outcome');
@@ -700,7 +700,7 @@ describe('Ticket #142 Slice 1: Step-to-decision mapping, presentation order & sc
     //    Outcome box for Decision 1 labeled "Decision outcome" (NOT "Latest decision outcome"!) ->
     //    Complete box -> Closed rows 2 & 3 (with circles 2 and 3, NOT 1!)
     const step1CompleteHtml = renderWalkthrough(surface.surfaceId, surface.publicSnapshot, {
-      currentBeatId: 'beat_1',
+      activeBeatId: 'beat_1',
       beatOrder,
     });
     expect(step1CompleteHtml).toContain('Decision outcome');

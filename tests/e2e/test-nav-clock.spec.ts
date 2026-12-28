@@ -66,10 +66,10 @@ test.describe('Ticket #149 — Test clock, device answers, Back/Forward, bfcache
     page,
     browser,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Run comprehensive desktop navigation & scroll suite on desktop-chrome');
+    const isMobile = testInfo.project.name.includes('mobile');
     test.setTimeout(120_000);
 
-    const uid = `wos_t149_mock_${Date.now()}`;
+    const uid = `wos_t149_mock_${testInfo.project.name}_${Date.now()}`;
     await signInLearner(page, uid);
 
     // 1. Navigate /mocks -> /mocks/mock-exam-1 -> Start Mock exam 1
@@ -284,40 +284,63 @@ test.describe('Ticket #149 — Test clock, device answers, Back/Forward, bfcache
     await page.unroute(`**/api/attempts/${attemptId}`);
 
     // 7. Scenario pane scroll: Q15 -> Q16 (mouse) opens at top (0); Q30 -> Q31 (keyboard) opens at top (0); Back at Q15 restores scroll!
+    const openScenarioPaneIfMobile = async () => {
+      if (isMobile) {
+        await page.getByTestId('mock-mobile-tab-scenario').click();
+        await expect(page.getByTestId('mock-scenario-pane')).toBeVisible();
+      }
+    };
+    const openQuestionPaneIfMobile = async () => {
+      if (isMobile) {
+        await page.getByTestId('mock-mobile-tab-question').click();
+        await expect(page.getByTestId('active-question-panel')).toBeVisible();
+      }
+    };
+
     await page.getByTestId('nav-item-14').click(); // Q15 (end of Scenario 1)
     await expect(page.getByTestId('question-counter')).toContainText('Question 15 of 60');
+    await openScenarioPaneIfMobile();
     const s1Scrolled = await page.getByTestId('mock-scenario-pane').evaluate((el) => {
       el.scrollTop = 260;
+      el.dispatchEvent(new Event('scroll'));
       return el.scrollTop;
     });
     expect(s1Scrolled).toBeGreaterThanOrEqual(120);
+    await openQuestionPaneIfMobile();
 
     // Mouse click Next -> Q16 (Scenario 2) opens at top (scrollTop === 0)
     await page.getByTestId('next-question-button').click();
     await expect(page.getByTestId('question-counter')).toContainText('Question 16 of 60');
+    await openScenarioPaneIfMobile();
     const s2ScrollTop = await page.getByTestId('mock-scenario-pane').evaluate((el) => el.scrollTop);
     expect(s2ScrollTop).toBe(0);
 
     // Scroll Scenario 2 down, go to Q30 (index 29), advance with KEYBOARD Enter -> Q31 (Scenario 3) opens at top!
     const s2Scrolled = await page.getByTestId('mock-scenario-pane').evaluate((el) => {
       el.scrollTop = 200;
+      el.dispatchEvent(new Event('scroll'));
       return el.scrollTop;
     });
     expect(s2Scrolled).toBeGreaterThanOrEqual(100);
+    await openQuestionPaneIfMobile();
     await page.getByTestId('nav-item-29').click(); // Q30 (end of Scenario 2)
     await expect(page.getByTestId('question-counter')).toContainText('Question 30 of 60');
     await page.waitForTimeout(550);
     await page.getByTestId('next-question-button').focus();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('question-counter')).toContainText('Question 31 of 60');
+    await openScenarioPaneIfMobile();
     const s3ScrollTop = await page.getByTestId('mock-scenario-pane').evaluate((el) => el.scrollTop);
     expect(s3ScrollTop).toBe(0);
+    await openQuestionPaneIfMobile();
 
     // Back at Q15 -> Scenario 1 is right where we left it!
     await page.getByTestId('nav-item-14').click();
     await expect(page.getByTestId('question-counter')).toContainText('Question 15 of 60');
+    await openScenarioPaneIfMobile();
     const s1Restored = await page.getByTestId('mock-scenario-pane').evaluate((el) => el.scrollTop);
     expect(Math.abs(s1Restored - s1Scrolled)).toBeLessThanOrEqual(5);
+    await openQuestionPaneIfMobile();
 
     // 8. Reload on Q17 returns to Q17; second computer (no localStorage) opens question answered/flagged last!
     await page.getByTestId('nav-item-23').click(); // Q24
@@ -396,10 +419,9 @@ test.describe('Ticket #149 — Test clock, device answers, Back/Forward, bfcache
   test('Topic Test: Back/Forward/Review/Abandon redirects, running start box, and Mock Exam start page auto-expiry into Attempt history', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Run desktop suite on desktop-chrome');
     test.setTimeout(90_000);
 
-    const uid = `wos_t149_tt_${Date.now()}`;
+    const uid = `wos_t149_tt_${testInfo.project.name}_${Date.now()}`;
     await signInLearner(page, uid);
 
     // 1. Start Topic Test -> answer 2, flag 1 -> Back -> running box without click!
@@ -479,7 +501,6 @@ test.describe('Ticket #149 — Test clock, device answers, Back/Forward, bfcache
   test('Lesson completion + Back updates Topic and Course pages without a reload (both Router Cache and bfcache pageshow)', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Run desktop suite on desktop-chrome');
     test.setTimeout(90_000);
 
     // Activate sample course release with full Lesson + 3-question Quiz
@@ -500,7 +521,7 @@ test.describe('Ticket #149 — Test clock, device answers, Back/Forward, bfcache
       actor: 'e2e-t149',
     });
 
-    const uid = `wos_t149_lesson_back_${Date.now()}`;
+    const uid = `wos_t149_lesson_back_${testInfo.project.name}_${Date.now()}`;
     await signInLearner(page, uid);
 
     // 1. Open Course -> navigate via Link to Topic 1.1 -> navigate via Link to Lesson 1.1.1

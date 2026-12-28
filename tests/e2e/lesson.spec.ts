@@ -1520,6 +1520,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('extra-widgets-region')).toHaveCount(0);
 
     // 5. Move back to Step 1 -> Step 1's 2 extra widgets under "Another way to see it" are still preserved!
+    await page.waitForTimeout(550);
     await page.getByTestId('step-back-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
     await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
