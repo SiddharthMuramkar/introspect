@@ -143,7 +143,21 @@ import {
 } from './lithosai';
 import { createTutorProseFilter, type TutorProseFilter } from './prose-filters';
 import { notesGiveOpenAnswerAway } from './open-question-filter';
-import { onlyChecksOnScreen, questionOfSurface, resolveQuestionOnScreen } from './question-on-screen';
+import {
+  SHOWN_TEXT_GIVES_ANSWER_AWAY_ERROR,
+  createPracticeIntro,
+  createToolCallWatch,
+  mayBringPractice,
+  practiceQuestion,
+  shownTextGivesAnswerAway,
+  type PracticeQuestion,
+} from './practice-intro';
+import {
+  onlyChecksOnScreen,
+  questionOfSurface,
+  resolveQuestionOnScreen,
+  withOpenedCheck,
+} from './question-on-screen';
 import { repairTutorToolCall } from './tool-call-repair';
 import { resolveTurnSources } from './turn-sources';
 
@@ -1172,6 +1186,8 @@ async function runProductionTutorTurnRegistered(
       surfaceProjections: shownProjections,
     }),
   ]);
+  /** Changes when the Tutor opens a check in this turn. */
+  let questionNow = questionOnScreen;
   let compacted: CompactedPromptResult;
 
   const lastNonOpenerAssistant = [...committedMessages]
@@ -1526,6 +1542,15 @@ async function runProductionTutorTurnRegistered(
     originalMessages: originalUiMessages,
     execute: async ({ writer }) => {
       const openedWidgetKinds = new Set<WidgetKind>();
+      const practiceIntro = createPracticeIntro(
+        isDebrief &&
+          mayBringPractice(
+            latestUserText,
+            lastNonOpenerAssistant ? extractPlainTextFromMessage(lastNonOpenerAssistant.message) : ''
+          )
+      );
+      const openedPractice = new Map<string, PracticeQuestion>();
+      const toolCallsRead = createToolCallWatch();
       const configSources = new Set<number>();
       const emitValidatedA2ui = (payload: DataA2uiPayload) => {
         const redactedPayload = redactSecretsDeep(payload, {
@@ -2676,7 +2701,7 @@ async function runProductionTutorTurnRegistered(
             flawTypes: z.record(z.string(), z.string().max(80)).optional(),
             citationIndices: z.array(z.number().int().positive()).max(6).optional(),
           }),
-          execute: async (input) => {
+          execute: async (input, { toolCallId }) => {
             const checkId = input.checkId ?? `chk_${turn.id.slice(-8)}`;
             // Register secret literals (including flawTypes, excluding public option/surface IDs)
             // immediately so ANY downstream error/prose scrubs them cleanly.
@@ -2745,6 +2770,13 @@ async function runProductionTutorTurnRegistered(
                   flawTypes: input.flawTypes,
                   citationIndices: effectiveCitationIndices,
                 });
+                const practice = practiceQuestion(compiled, input);
+                if (isDebrief && !practiceIntro.isHolding) {
+                  await toolCallsRead.wait(toolCallId);
+                  if (shownTextGivesAnswerAway(accumulatedAssistantText, practice)) {
+                    throw new Error(SHOWN_TEXT_GIVES_ANSWER_AWAY_ERROR);
+                  }
+                }
 
                 await assertTurnNotFenced();
                 const persisted = await upsertProductionSurface({
@@ -2762,6 +2794,12 @@ async function runProductionTutorTurnRegistered(
                   maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
                 });
 
+                questionNow = withOpenedCheck(
+                  questionNow,
+                  persisted,
+                  isDebrief ? 'extra_practice' : 'new_view_check'
+                );
+                if (isDebrief) openedPractice.set(toolCallId, practice);
                 recordCreatedLessonExtraSurface(persisted);
 
                 emitValidatedA2ui({
@@ -2886,7 +2924,12 @@ async function runProductionTutorTurnRegistered(
                 };
               }
               const targetCheck = target && questionOfSurface(target);
-              if (notesGiveOpenAnswerAway({ notes: allowed, target: targetCheck, questionOnScreen })) {
+              const isGiveaway = notesGiveOpenAnswerAway({
+                notes: allowed,
+                target: targetCheck,
+                questionOnScreen: questionNow,
+              });
+              if (isGiveaway) {
                 return {
                   ok: false as const,
                   policyRejected: true,
@@ -3378,7 +3421,19 @@ async function runProductionTutorTurnRegistered(
         const silentToolCallIds = new Set<string>();
         let firstVisibleWordPerfMs: number | null = null;
         let needsParagraphBreak = false;
+        let lastByteAt = performance.now();
+        /** The page gives up on a reply that sends nothing for a while. */
+        const keepStreamAlive = (id: string) => {
+          if (performance.now() - lastByteAt < 3_000) return;
+          lastByteAt = performance.now();
+          writer.write({ type: 'text-delta', id, delta: '' });
+        };
         const writeProse = (chunk: Extract<UIMessageChunk, { type: 'text-delta' }>) => {
+          if (!practiceIntro.isHolding) return writeShownProse(chunk);
+          practiceIntro.hold(chunk.delta);
+          keepStreamAlive(chunk.id);
+        };
+        const writeShownProse = (chunk: Extract<UIMessageChunk, { type: 'text-delta' }>) => {
           if (!chunk.delta) return;
           let delta = chunk.delta;
           if (needsParagraphBreak) {
@@ -3410,6 +3465,14 @@ async function runProductionTutorTurnRegistered(
             flushProgress(false);
           }
           writer.write({ ...chunk, delta });
+        };
+        const writeHeldProse = (text: string, id: string) => {
+          if (!text.trim()) return;
+          writer.write({ type: 'text-start', id });
+          writeShownProse({ type: 'text-delta', id, delta: text.trimEnd() });
+          writer.write({ type: 'text-end', id });
+          needsParagraphBreak = true;
+          flushProgress(true);
         };
         try {
           while (true) {
@@ -3446,7 +3509,8 @@ async function runProductionTutorTurnRegistered(
                 createTutorProseFilter({
                   isDebrief,
                   redactionState,
-                  questionOnScreen,
+                  questionOnScreen: questionNow,
+                  wasOpenedThisTurn: questionNow !== questionOnScreen,
                   learnerText: latestUserText,
                   getCitations: () => currentCitations,
                   getPassages: () => turnSources.passages,
@@ -3465,6 +3529,7 @@ async function runProductionTutorTurnRegistered(
               const heldBack = proseFilters.get(safeChunk.id)?.finish() ?? '';
               proseFilters.delete(safeChunk.id);
               writeProse({ type: 'text-delta', id: safeChunk.id, delta: heldBack });
+              practiceIntro.endPart();
               if (accumulatedAssistantText.trim().length > 0) {
                 needsParagraphBreak = true;
                 if (hasVisibleWord) {
@@ -3474,6 +3539,18 @@ async function runProductionTutorTurnRegistered(
             }
 
             writer.write(safeChunk as Parameters<typeof writer.write>[0]);
+            if (safeChunk.type === 'tool-input-available') toolCallsRead.mark(safeChunk.toolCallId);
+            const practice =
+              safeChunk.type === 'tool-output-available' && openedPractice.get(safeChunk.toolCallId);
+            if (practice) {
+              writeHeldProse(
+                practiceIntro.opened(practice, hasVisibleWord),
+                `practice_intro_${turn.id}`
+              );
+            }
+          }
+          if (!turnAbort.signal.aborted) {
+            writeHeldProse(practiceIntro.finish(), `practice_text_${turn.id}`);
           }
         } finally {
           proseFilters.clear();

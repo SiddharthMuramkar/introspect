@@ -1452,7 +1452,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
             },
           }], 8_610);
         }
-        return makeTextSse('The PreToolUse hook gates the tool before execution [1].', undefined, 8_420);
+        return makeTextSse('Think about the order in which hooks run [1].', undefined, 8_420);
       },
     });
 
@@ -1499,7 +1499,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
       expect(finalPrompt).not.toContain('SEARCH_EXCERPT_END');
     }
     expect(stream).toContain(searchFirst ? '"widgetKind":"concept_check"' : '"widgetKind":"config_inspector"');
-    expect(stream).toContain('The PreToolUse hook gates the tool before execution [1].');
+    expect(stream).toContain('Think about the order in which hooks run [1].');
     const persistedCitations = await dbQuery<{ index: number }>(
       'SELECT citation_index AS index FROM citations WHERE session_id = $1 AND citation_index = 1',
       [sessionId]

@@ -130,16 +130,36 @@ function questionFromCheck(
 
 /** A check as it is saved right now. Null for any other widget. */
 export function questionOfSurface(
-  row: Pick<ProductionSurfaceRowInternal, 'surfaceId' | 'widgetKind' | 'state' | 'publicSnapshot'>
+  row: Pick<ProductionSurfaceRowInternal, 'surfaceId' | 'widgetKind' | 'state' | 'publicSnapshot'>,
+  place: 'new_view_check' | 'extra_practice' = 'new_view_check'
 ): QuestionOnScreen | null {
   return row.widgetKind === 'concept_check'
     ? questionFromCheck(
         { surfaceId: row.surfaceId, summary: row.state },
         row.publicSnapshot,
-        'new_view_check',
+        place,
         null
       )
     : null;
+}
+
+/** The questions on the page after the Tutor opened a check. The new one comes first. */
+export function withOpenedCheck(
+  question: QuestionOnScreen | null,
+  opened: PersistedSurfaceDTO,
+  place: 'new_view_check' | 'extra_practice'
+): QuestionOnScreen | null {
+  const check = questionOfSurface(
+    {
+      surfaceId: opened.surfaceId,
+      widgetKind: opened.widgetKind,
+      state: opened.state ?? {},
+      publicSnapshot: opened.createSurfaceMessage,
+    },
+    place
+  );
+  if (!check) return question;
+  return { ...check, alsoOnScreen: question ? [question, ...question.alsoOnScreen] : [] };
 }
 
 /** A test that was handed in has no open question: a blank counts as answered too. */

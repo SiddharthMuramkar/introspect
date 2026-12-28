@@ -16,6 +16,8 @@ export interface TutorProseFilterContext {
   redactionState: SseRedactionState;
   questionOnScreen: QuestionOnScreen | null;
   learnerText: string;
+  /** The Tutor opened the question on screen during this turn. */
+  wasOpenedThisTurn?: boolean;
   /** Read at each use: a search adds numbers during the turn. */
   getCitations(): readonly CitationRecord[];
   getPassages(): CitationPassages;

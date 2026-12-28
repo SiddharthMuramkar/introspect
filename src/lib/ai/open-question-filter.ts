@@ -55,6 +55,8 @@ function splitSentences(text: string): string[] {
 export function createOpenQuestionFilter(ctx: {
   questionOnScreen: QuestionOnScreen | null;
   learnerText: string;
+  /** The Tutor brought the question itself, so there is nothing to refuse: giveaways just go. */
+  wasOpenedThisTurn?: boolean;
 }): { write(delta: string): string; finish(): string } {
   const open = openQuestions(ctx.questionOnScreen);
   if (open.length === 0) return { write: (delta) => delta, finish: () => '' };
@@ -65,7 +67,7 @@ export function createOpenQuestionFilter(ctx: {
     lettersMeanThisQuestion: ctx.questionOnScreen?.status === 'open',
   };
   let pending = '';
-  let hasRefused = false;
+  let hasRefused = ctx.wasOpenedThisTurn === true;
   let isAfterGiveaway = false;
   /** A code block is judged and kept or left out as a whole. */
   let codeBlock: string | null = null;
