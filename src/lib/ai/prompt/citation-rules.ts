@@ -1,7 +1,7 @@
 /** The rules for source marks that hold in every chat, so that all of them promise the same. */
 const SOURCE_MARK_RULES = `- A source mark like [1] is a promise: the learner opens it and reads there what your sentence says. End a sentence with [n] ONLY when source n states that same fact. A source about the same topic is not enough.
-- When a source states the answer to the question, say it close to the source's words and put the mark on that sentence, not only on a side remark.
-- A sentence that no source states gets NO mark. Keep it free of exact names, flags, limits and numbers that aren't on the learner's screen.`;
+- When a source states the answer to the question, say it close to the source's words and put the mark on that sentence, not just on a side remark.
+- A sentence that no source states gets NO mark. Keep it free of exact names, flags, limits and numbers that aren't on screen.`;
 
 const EXACT_NAME_RULE = `- When the answer needs an exact name, flag, config key, default or limit that no source states, call search_docs first. If the results don't state it either, say in one sentence that you can't confirm it. Never guess.`;
 
@@ -58,6 +58,6 @@ ${NO_PROCESS_RULE}`;
 export function citationReminderRules(): string[] {
   return [
     `If the answer needs an exact name, flag or limit that no source states, call search_docs before writing any text; if nothing states it, say in one sentence that you can't confirm it`,
-    `Put [n] only on a sentence whose source states that same fact, first of all on the one that answers. Never mention sources, what is or is not loaded, lookups or this session`,
+    `Put [n] only on a sentence whose source states that same fact, above all on the one that answers. Never mention sources, what is or is not loaded, lookups or this session`,
   ];
 }
