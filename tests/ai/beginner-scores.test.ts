@@ -6,7 +6,13 @@ import { cases } from '../../scripts/beginner/cases';
 import { BASELINE_FILE, runGraderCli } from '../../scripts/beginner/grade-cli';
 import { GRADER_HASH } from '../../scripts/beginner/grader';
 import type { RunItem } from '../../scripts/beginner/run-files';
-import { PARTS, readBaseline, SCORES } from '../../scripts/beginner/scores';
+import {
+  COMPATIBLE_BASELINE_QUESTIONS_SHA256,
+  isCompatibleBaselineQuestionsHash,
+  PARTS,
+  readBaseline,
+  SCORES,
+} from '../../scripts/beginner/scores';
 import { sha256 } from '../../scripts/lib/eval-run';
 import { installStandIn, writeRun, widget } from '../helpers/beginner-run';
 
@@ -168,7 +174,7 @@ describe('comparing a run with the baseline', () => {
     const saved = await readBaseline(BASELINE_FILE);
     expect(saved).not.toBeNull();
     expect(saved!.graderHash).toBe(GRADER_HASH);
-    expect(saved!.questionsSha256).toBe(sha256(cases));
+    expect(isCompatibleBaselineQuestionsHash(saved!.questionsSha256, sha256(cases))).toBe(true);
     expect(saved!.scores.sources.hits.average).toBe(28);
     for (const part of PARTS) {
       for (const score of SCORES[part]) {
@@ -180,6 +186,28 @@ describe('comparing a run with the baseline', () => {
         });
       }
     }
+  });
+
+  it('compares a current run cleanly against a pre-#171 wording-only baseline and still rejects an unknown questions hash', async () => {
+    const pre171Baseline = JSON.parse(readFileSync(baselineFile(), 'utf8'));
+    pre171Baseline.questionsSha256 = COMPATIBLE_BASELINE_QUESTIONS_SHA256[0];
+    const pre171File = path.join(root, 'pre171-baseline.json');
+    writeFileSync(pre171File, JSON.stringify(pre171Baseline));
+
+    expect(
+      await runGraderCli(['--report', 'b1', '--runs-dir', root, '--baseline', pre171File], { log: () => {}, standIn: true })
+    ).toBe(0);
+    expect(report('b1')).not.toContain('The baseline was made with other questions.');
+
+    const mismatched = JSON.parse(readFileSync(baselineFile(), 'utf8'));
+    mismatched.questionsSha256 = '0'.repeat(64);
+    const mismatchedFile = path.join(root, 'mismatched-baseline.json');
+    writeFileSync(mismatchedFile, JSON.stringify(mismatched));
+
+    expect(
+      await runGraderCli(['--report', 'b1', '--runs-dir', root, '--baseline', mismatchedFile], { log: () => {}, standIn: true })
+    ).toBe(1);
+    expect(report('b1')).toContain('The baseline was made with other questions.');
   });
 
   it('gives no verdict for a run with a missing reply or grade, or without a baseline', async () => {

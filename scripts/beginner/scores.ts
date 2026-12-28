@@ -31,6 +31,23 @@ export type Part = (typeof PARTS)[number];
 /** Exit codes add up, so one number says everything that failed. */
 export const EXIT = { noResult: 1, questions: 2, conversations: 4, views: 8, sources: 16, limits: 32, brokenControl: 64 };
 
+/**
+ * Pre-#171 hash of the 100 core questions before wording-only on-screen alignment for Spec 3
+ * Lessons 1.1.1, 2.2.1, and 5.1.1 (d1-01, d2-12, d5-01, d5-02, d5-04, and the d5-02 follow-up).
+ * All 100 core question IDs, misconceptions, 10 follow-ups, 12 views, and 91 answerable passages
+ * stayed the same, so historical baselines recorded under this hash remain comparable to runs
+ * collected with the updated wording until a fresh baseline is saved.
+ */
+export const COMPATIBLE_BASELINE_QUESTIONS_SHA256: readonly string[] = [
+  'aa911bb003276130690d7660bb42f935e94dfa63dd7fa7748fa0070b928fd018',
+];
+
+/** Whether a saved baseline's question hash is valid for comparing against a run's question hash. */
+export function isCompatibleBaselineQuestionsHash(baselineHash: string, runHash: string): boolean {
+  if (baselineHash === runHash) return true;
+  return runHash === sha256(cases) && COMPATIBLE_BASELINE_QUESTIONS_SHA256.includes(baselineHash);
+}
+
 const CORE_ITEM_PART: Partial<Record<RunItem['part'], Part>> = {
   question: 'questions',
   conversation: 'conversations',
@@ -442,7 +459,9 @@ export function compare(run: ScoredRun, baseline: Baseline | null): Verdict {
   if (!baseline) {
     gaps.push('There is no baseline to compare with. Save one with --save-baseline.');
   } else {
-    if (baseline.questionsSha256 !== run.info.questionsSha256) gaps.push('The baseline was made with other questions.');
+    if (!isCompatibleBaselineQuestionsHash(baseline.questionsSha256, run.info.questionsSha256)) {
+      gaps.push('The baseline was made with other questions.');
+    }
     if (baseline.graderHash !== GRADER_HASH) gaps.push('The baseline was graded with other instructions.');
     const other = run.graderModels.filter((model) => model !== baseline.graderModel);
     if (other.length) gaps.push(`${other.join(' and ')} graded this run, and ${baseline.graderModel} graded the baseline.`);
