@@ -1287,6 +1287,24 @@ export async function POST(request: Request) {
       let clientDetachedDuringPeek = false;
       let pendingPeekRead: Promise<ReadableStreamReadResult<UIMessageChunk>> | null = null;
 
+      const observeStreamChunk = (chunk: UIMessageChunk, markPublicOutput: boolean) => {
+        observeVisibleWord(chunk);
+        const statusChunk = extractTurnStatusChunk(chunk);
+        if (statusChunk) {
+          observedTurnStatus = statusChunk;
+        }
+        if (isErrorChunk(chunk)) {
+          observedErrorChunk = true;
+        }
+        if (
+          markPublicOutput &&
+          ((chunk as { type?: string }).type === 'text-delta' ||
+            (chunk as { type?: string }).type === 'data-a2ui')
+        ) {
+          turnCtx.hasPublicOutput = true;
+        }
+      };
+
       const requestAbortPromise: Promise<'client_aborted'> = request.signal.aborted
         ? Promise.resolve('client_aborted')
         : new Promise<'client_aborted'>((resolve) => {
@@ -1311,14 +1329,7 @@ export async function POST(request: Request) {
           streamDone = true;
           break;
         }
-        observeVisibleWord(value);
-        const statusChunk = extractTurnStatusChunk(value);
-        if (statusChunk) {
-          observedTurnStatus = statusChunk;
-        }
-        if (isErrorChunk(value)) {
-          observedErrorChunk = true;
-        }
+        observeStreamChunk(value, false);
         if (
           isErrorChunk(value) &&
           (turnCtx.providerFailure || turnCtx.deadlineExceeded) &&
@@ -1384,17 +1395,7 @@ export async function POST(request: Request) {
           try {
             let nextResult = firstPending ? await firstPending : await activeReader.read();
             while (!nextResult.done) {
-              const value = nextResult.value;
-              observeVisibleWord(value);
-              const statusChunk = extractTurnStatusChunk(value);
-              if (statusChunk) observedTurnStatus = statusChunk;
-              if (isErrorChunk(value)) observedErrorChunk = true;
-              if (
-                (value as { type?: string }).type === 'text-delta' ||
-                (value as { type?: string }).type === 'data-a2ui'
-              ) {
-                turnCtx.hasPublicOutput = true;
-              }
+              observeStreamChunk(nextResult.value, true);
               nextResult = await activeReader.read();
             }
             await settleAndLogOnce(classifyFinalStreamTelemetry());
@@ -1518,20 +1519,7 @@ export async function POST(request: Request) {
                 streamDone = true;
                 break;
               }
-              observeVisibleWord(value);
-              const statusChunk = extractTurnStatusChunk(value);
-              if (statusChunk) {
-                observedTurnStatus = statusChunk;
-              }
-              if (isErrorChunk(value)) {
-                observedErrorChunk = true;
-              }
-              if (
-                (value as { type?: string }).type === 'text-delta' ||
-                (value as { type?: string }).type === 'data-a2ui'
-              ) {
-                turnCtx.hasPublicOutput = true;
-              }
+              observeStreamChunk(value, true);
               deliverChunkToClient(value);
             }
             await settleAndLogOnce(classifyFinalStreamTelemetry());

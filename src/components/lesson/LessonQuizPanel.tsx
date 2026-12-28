@@ -19,6 +19,7 @@ import type {
   PersistedSurfaceDTO,
   StepWidgetLoadErrorDTO,
 } from '@/lib/contracts';
+import { formatStepNumbersList } from '@/lib/assessments/teaching-steps';
 import { DynamicA2uiSurface } from '@/components/a2ui/DynamicA2uiSurface';
 import {
   InlineText,
@@ -443,13 +444,6 @@ export function computeLessonQuizStepCoverage(
   return { coveredSteps, uncoveredSteps };
 }
 
-function formatStepNumberList(steps: readonly number[]): string {
-  if (steps.length === 0) return '';
-  if (steps.length === 1) return `Step ${steps[0]}`;
-  if (steps.length === 2) return `Steps ${steps[0]} and ${steps[1]}`;
-  return `Steps ${steps.slice(0, -1).join(', ')} and ${steps[steps.length - 1]}`;
-}
-
 function renderUncoveredStepsSentence(params: {
   uncoveredSteps: readonly number[];
   tail: 'in it.' | 'in the quiz.';
@@ -602,7 +596,7 @@ export function LessonEndScreen({
   const scoreSummaryNode: ReactNode = isPerfectScore ? (
     <>
       {coveredSteps.length > 0
-        ? `Nice work. The quiz covered ${formatStepNumberList(coveredSteps)}.`
+        ? `Nice work. The quiz covered ${formatStepNumbersList(coveredSteps)}.`
         : 'Nice work.'}
       {uncoveredSteps.length > 0 ? (
         <>

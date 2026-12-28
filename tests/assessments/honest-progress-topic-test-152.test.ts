@@ -637,6 +637,197 @@ describe('Issue #152 Part 4 — Most-missed Step selection & CTA across Results,
     expect(overviewHtml).toContain(`href="${step.href}"`);
   });
 
+  it('skips incomplete Lessons in already-Mastered Topics when placing the Course list Next tag behind a Needs Review suggestion', () => {
+    const step = {
+      lessonId: 'topic-1-2-lesson-1',
+      lessonTitle: 'Coordinator and subagents',
+      beatId: 'beat_2',
+      beatIndex: 1,
+      stepNumber: 2,
+      stepTitle: 'Pass only what the subagent needs',
+      href: '/lessons/topic-1-2-lesson-1?step=2',
+      missedCount: 2,
+    };
+
+    const examDomains: CourseHomeExamDomainDTO[] = [
+      {
+        domainId: 'd1',
+        code: 'D1',
+        title: 'Agentic Architecture & Orchestration',
+        plainLine: 'How agents work, alone and in teams',
+        weightPercent: 27,
+        displayOrder: 1,
+        taskStatementRange: '1.1–1.7',
+        plannedTopicCount: 3,
+        hasPublishedContent: true,
+        totalLessons: 3,
+        completedLessons: 1,
+        inProgressLessons: 0,
+        mastery: {
+          band: 'developing',
+          bandLabel: 'Almost there',
+          accuracyPct: 75,
+          coveredSlots: 8,
+          requiredSlots: 8,
+          correctSlots: 6,
+        },
+        openReviewFlagCount: 0,
+        openReviewFlags: [],
+        topics: [
+          {
+            topicId: 'topic-1-1',
+            domainId: 'd1',
+            title: 'How agents loop',
+            summary: '',
+            displayOrder: 1,
+            taskStatementIds: ['1.1'],
+            totalLessons: 1,
+            completedLessons: 0,
+            inProgressLessons: 0,
+            notStartedLessons: 1,
+            topicTestCount: 1,
+            hasSplitTopicTests: false,
+            href: '/topics/topic-1-1',
+            unlocked: true,
+            mastery: {
+              band: 'mastered',
+              bandLabel: 'Mastered',
+              accuracyPct: 100,
+              coveredSlots: 4,
+              requiredSlots: 4,
+              correctSlots: 4,
+            },
+            openReviewFlags: [],
+            lessons: [
+              {
+                lessonId: 'topic-1-1-lesson-1',
+                title: 'Map a parcel-routing loop',
+                slug: 'l1',
+                displayOrder: 1,
+                isLab: false,
+                status: 'not_started',
+                href: '/lessons/topic-1-1-lesson-1',
+                unlocked: true,
+              },
+            ],
+            topicTests: [
+              {
+                formId: 'tt-1-1-end',
+                stableFormId: 'tt-1-1-end',
+                title: 'Topic test',
+                formRole: 'end_of_topic',
+                afterLessonId: null,
+                displayOrder: 1,
+                itemCount: 4,
+                href: '/topics/topic-1-1/tests/tt-1-1-end',
+                unlocked: true,
+                completed: true,
+                latestAccuracyPct: 100,
+              },
+            ],
+          },
+          {
+            topicId: 'topic-1-2',
+            domainId: 'd1',
+            title: 'Teams of agents',
+            summary: '',
+            displayOrder: 2,
+            taskStatementIds: ['1.2'],
+            totalLessons: 1,
+            completedLessons: 1,
+            inProgressLessons: 0,
+            notStartedLessons: 0,
+            topicTestCount: 1,
+            hasSplitTopicTests: false,
+            href: '/topics/topic-1-2',
+            unlocked: true,
+            mastery: {
+              band: 'needs_review',
+              bandLabel: 'Needs review',
+              accuracyPct: 50,
+              coveredSlots: 4,
+              requiredSlots: 4,
+              correctSlots: 2,
+            },
+            openReviewFlags: [],
+            lessons: [
+              {
+                lessonId: 'topic-1-2-lesson-1',
+                title: 'Coordinator and subagents',
+                slug: 'l2',
+                displayOrder: 1,
+                isLab: false,
+                status: 'completed',
+                href: '/lessons/topic-1-2-lesson-1',
+                unlocked: true,
+              },
+            ],
+            topicTests: [
+              {
+                formId: 'tt-1-2-end',
+                stableFormId: 'tt-1-2-end',
+                title: 'Topic test',
+                formRole: 'end_of_topic',
+                afterLessonId: null,
+                displayOrder: 1,
+                itemCount: 4,
+                href: '/topics/topic-1-2/tests/tt-1-2-end',
+                unlocked: true,
+                completed: true,
+                latestAccuracyPct: 50,
+                mostMissedStep: step,
+              },
+            ],
+          },
+          {
+            topicId: 'topic-1-3',
+            domainId: 'd1',
+            title: 'Hooks and handoffs',
+            summary: '',
+            displayOrder: 3,
+            taskStatementIds: ['1.3'],
+            totalLessons: 1,
+            completedLessons: 0,
+            inProgressLessons: 0,
+            notStartedLessons: 1,
+            topicTestCount: 0,
+            hasSplitTopicTests: false,
+            href: '/topics/topic-1-3',
+            unlocked: true,
+            mastery: createNotStartedMastery(0),
+            openReviewFlags: [],
+            lessons: [
+              {
+                lessonId: 'topic-1-3-lesson-1',
+                title: 'Enforce rules with hooks',
+                slug: 'l3',
+                displayOrder: 1,
+                isLab: false,
+                status: 'not_started',
+                href: '/lessons/topic-1-3-lesson-1',
+                unlocked: true,
+              },
+            ],
+            topicTests: [],
+          },
+        ],
+      },
+    ];
+
+    const action = resolveCourseHomePrimaryAction({
+      examDomains,
+      mockExams: [],
+      inProgressLessonsByRecency: [],
+    });
+
+    expect(action.kind).toBe('review_topic');
+    expect(action.topicId).toBe('topic-1-2');
+    expect(action.listNextStep).toEqual({
+      kind: 'lesson',
+      id: 'topic-1-3-lesson-1',
+    });
+  });
+
   describe('DB integration: last counting Topic Test run decides, same-day practice run with different mistakes does NOT change Topic or Course button', () => {
     let db: IsolatedTestDatabase;
     const prevEnv = {
