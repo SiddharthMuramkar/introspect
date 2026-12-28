@@ -793,6 +793,164 @@ describe('Issue #83 — TopicDetailView summary line, 7-part layout, and pure bu
       lessonId: null,
     });
   });
+
+  it('prioritizes a Topic Test with uncovered slots over a lower-scoring sibling in Topics 1.2 and 3.1 (#166)', () => {
+    // Topic 1.2: tt-1-2-mid has lower accuracy (66.7% with a missed step) and full coverage,
+    // while tt-1-2-end has 100% prior score but uncovered slots after objective_changed replacement.
+    const topic12Action = resolveTopicDetailPrimaryAction({
+      topicId: 'topic-1-2',
+      lessons: [
+        {
+          lessonId: 'topic-1-2-lesson-1',
+          status: 'completed',
+          updatedAt: '2026-12-25T10:00:00.000Z',
+          href: '/lessons/topic-1-2-lesson-1',
+        },
+        {
+          lessonId: 'topic-1-2-lesson-2',
+          status: 'completed',
+          updatedAt: '2026-12-25T10:30:00.000Z',
+          href: '/lessons/topic-1-2-lesson-2',
+        },
+      ],
+      topicTests: [
+        {
+          formId: 'tt-1-2-mid',
+          stableFormId: 'tt-1-2-mid',
+          formRole: 'mid_topic',
+          afterLessonId: 'topic-1-2-lesson-2',
+          displayOrder: 1,
+          href: '/topics/topic-1-2/tests/tt-1-2-mid',
+          completed: true,
+          latestAccuracyPct: 66.7,
+          hasUncoveredSlots: false,
+          mostMissedStep: {
+            lessonId: 'topic-1-2-lesson-1',
+            lessonTitle: 'Splitting work across subagents',
+            beatId: 'beat-1',
+            beatIndex: 0,
+            stepNumber: 1,
+            stepTitle: 'Coordinator basics',
+            href: '/lessons/topic-1-2-lesson-1?step=1',
+          },
+        },
+        {
+          formId: 'tt-1-2-end',
+          stableFormId: 'tt-1-2-end',
+          formRole: 'end_of_topic',
+          afterLessonId: null,
+          displayOrder: 2,
+          href: '/topics/topic-1-2/tests/tt-1-2-end',
+          completed: true,
+          latestAccuracyPct: 100,
+          hasUncoveredSlots: true,
+        },
+      ],
+      mastery: { band: 'developing' },
+    });
+
+    expect(topic12Action).toMatchObject({
+      kind: 'retake_topic_test',
+      ctaLabel: 'Retake topic test',
+      ctaHref: '/topics/topic-1-2/tests/tt-1-2-end',
+      formId: 'tt-1-2-end',
+    });
+    expect(topic12Action.secondaryAction).toBeUndefined();
+
+    // Topic 3.1: tt-3-1-end has lower accuracy (75%), while tt-3-1-mid has 100% but an uncovered slot.
+    const topic31Action = resolveTopicDetailPrimaryAction({
+      topicId: 'topic-3-1',
+      lessons: [
+        {
+          lessonId: 'topic-3-1-lesson-1',
+          status: 'completed',
+          updatedAt: '2026-12-25T10:00:00.000Z',
+          href: '/lessons/topic-3-1-lesson-1',
+        },
+        {
+          lessonId: 'topic-3-1-lesson-2',
+          status: 'completed',
+          updatedAt: '2026-12-25T10:30:00.000Z',
+          href: '/lessons/topic-3-1-lesson-2',
+        },
+      ],
+      topicTests: [
+        {
+          formId: 'tt-3-1-mid',
+          stableFormId: 'tt-3-1-mid',
+          formRole: 'mid_topic',
+          afterLessonId: 'topic-3-1-lesson-2',
+          displayOrder: 1,
+          href: '/topics/topic-3-1/tests/tt-3-1-mid',
+          completed: true,
+          latestAccuracyPct: 100,
+          hasUncoveredSlots: true,
+        },
+        {
+          formId: 'tt-3-1-end',
+          stableFormId: 'tt-3-1-end',
+          formRole: 'end_of_topic',
+          afterLessonId: null,
+          displayOrder: 2,
+          href: '/topics/topic-3-1/tests/tt-3-1-end',
+          completed: true,
+          latestAccuracyPct: 75,
+          hasUncoveredSlots: false,
+        },
+      ],
+      mastery: { band: 'developing' },
+    });
+
+    expect(topic31Action).toMatchObject({
+      kind: 'retake_topic_test',
+      ctaLabel: 'Retake topic test',
+      ctaHref: '/topics/topic-3-1/tests/tt-3-1-mid',
+      formId: 'tt-3-1-mid',
+    });
+
+    // Fallback when all slots have valid evidence: still picks the lower-scoring test.
+    const allCoveredAction = resolveTopicDetailPrimaryAction({
+      topicId: 'topic-1-2',
+      lessons: [
+        {
+          lessonId: 'topic-1-2-lesson-1',
+          status: 'completed',
+          updatedAt: '2026-12-25T10:00:00.000Z',
+          href: '/lessons/topic-1-2-lesson-1',
+        },
+      ],
+      topicTests: [
+        {
+          formId: 'tt-1-2-mid',
+          stableFormId: 'tt-1-2-mid',
+          formRole: 'mid_topic',
+          displayOrder: 1,
+          href: '/topics/topic-1-2/tests/tt-1-2-mid',
+          completed: true,
+          latestAccuracyPct: 66.7,
+          hasUncoveredSlots: false,
+        },
+        {
+          formId: 'tt-1-2-end',
+          stableFormId: 'tt-1-2-end',
+          formRole: 'end_of_topic',
+          displayOrder: 2,
+          href: '/topics/topic-1-2/tests/tt-1-2-end',
+          completed: true,
+          latestAccuracyPct: 87.5,
+          hasUncoveredSlots: false,
+        },
+      ],
+      mastery: { band: 'developing' },
+    });
+
+    expect(allCoveredAction).toMatchObject({
+      kind: 'retake_topic_test',
+      ctaLabel: 'Retake topic test',
+      ctaHref: '/topics/topic-1-2/tests/tt-1-2-mid',
+      formId: 'tt-1-2-mid',
+    });
+  });
 });
 
 describe('Issue #83 — Real Postgres 5-case button cascade, 2-test split Topic progression, uncapped taken-test tracking, and active attempt resume', () => {
@@ -1196,5 +1354,399 @@ describe('Issue #83 — Real Postgres 5-case button cascade, 2-test split Topic 
       })
     );
     expect(extractByTestId(activeHtml, 'topic-test-status-tt-1-1-end')).toBe('In progress');
+  });
+});
+
+describe('Issue #166 — Real Postgres uncovered-slot retake routing in multi-test Topics 1.2 and 3.1', () => {
+  let db: IsolatedTestDatabase;
+  const prevEnv = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
+  };
+  const RELEASE_V1 = 'rel-166-retake-v1';
+  const RELEASE_V2 = 'rel-166-retake-v2';
+  const NAMESPACE = 'ns-166-retake';
+
+  beforeAll(async () => {
+    db = await createIsolatedTestDatabase('t166_retake');
+    process.env.DATABASE_URL = db.connectionString;
+    process.env.DATABASE_URL_UNPOOLED = db.connectionString;
+    await runMigrations({ connectionString: db.connectionString });
+    await seedMultiDomainCourseRelease({
+      connectionString: db.connectionString,
+      releaseId: RELEASE_V1,
+      namespace: NAMESPACE,
+      activate: true,
+    });
+  });
+
+  afterEach(() => {
+    resetAllTestAdapters();
+  });
+
+  afterAll(async () => {
+    resetAllTestAdapters();
+    await closeDbPools();
+    process.env.DATABASE_URL = prevEnv.DATABASE_URL;
+    process.env.DATABASE_URL_UNPOOLED = prevEnv.DATABASE_URL_UNPOOLED;
+    await db.drop();
+  });
+
+  async function seedSubmittedAttemptForRelease(params: {
+    attemptId: string;
+    learnerId: string;
+    releaseId: string;
+    formId: string;
+    topicId: string;
+    domainId: string;
+    correctCount: number;
+    submittedAtIso: string;
+    isPractice?: boolean;
+  }): Promise<void> {
+    const itemsRes = await dbQuery<{
+      item_id: string;
+      slot_id: string;
+      primary_task_statement_id: string;
+      stem_markdown: string;
+      correct_option_id: string;
+      wrong_option_id: string;
+    }>(
+      `SELECT
+         fi.item_id,
+         i.slot_id,
+         i.primary_task_statement_id,
+         i.stem_markdown,
+         ik.correct_option_id,
+         (SELECT io.option_id FROM item_options io
+           WHERE io.content_release_id = fi.content_release_id
+             AND io.item_id = fi.item_id
+             AND io.option_id <> ik.correct_option_id
+           LIMIT 1) AS wrong_option_id
+       FROM form_items fi
+       JOIN items i
+         ON i.content_release_id = fi.content_release_id
+        AND i.item_id = fi.item_id
+       JOIN item_keys ik
+         ON ik.content_release_id = fi.content_release_id
+        AND ik.item_id = fi.item_id
+      WHERE fi.content_release_id = $1
+        AND fi.form_id = $2
+      ORDER BY fi.display_order ASC`,
+      [params.releaseId, params.formId]
+    );
+
+    const totalItems = itemsRes.rows.length;
+    const clampedCorrect = Math.max(0, Math.min(totalItems, params.correctCount));
+    const accuracyPct =
+      totalItems > 0 ? Math.round((clampedCorrect / totalItems) * 10000) / 100 : 0;
+
+    await dbQuery(
+      `INSERT INTO attempts (
+         id, learner_id, form_id, form_kind, topic_id,
+         pinned_content_release_id, pinned_corpus_namespace, status, is_practice, started_at, submitted_at
+       ) VALUES ($1, $2, $3, 'topic_test', $4, $5, $6, 'submitted', $7, $8, $8)`,
+      [
+        params.attemptId,
+        params.learnerId,
+        params.formId,
+        params.topicId,
+        params.releaseId,
+        NAMESPACE,
+        Boolean(params.isPractice),
+        params.submittedAtIso,
+      ]
+    );
+
+    await dbQuery(
+      `INSERT INTO attempt_outcomes (
+         attempt_id, learner_id, form_id, form_kind, topic_id,
+         pinned_content_release_id, total_items,
+         correct_count, unanswered_count,
+         accuracy_pct, elapsed_seconds, graded_at
+       ) VALUES ($1, $2, $3, 'topic_test', $4, $5, $6, $7, 0, $8, 120, $9)`,
+      [
+        params.attemptId,
+        params.learnerId,
+        params.formId,
+        params.topicId,
+        params.releaseId,
+        totalItems,
+        clampedCorrect,
+        accuracyPct,
+        params.submittedAtIso,
+      ]
+    );
+
+    for (let i = 0; i < itemsRes.rows.length; i += 1) {
+      const row = itemsRes.rows[i];
+      const isCorrect = i < clampedCorrect;
+      const selectedOptionId = isCorrect ? row.correct_option_id : row.wrong_option_id;
+      await dbQuery(
+        `INSERT INTO attempt_outcome_items (
+           attempt_id, learner_id, item_position, item_id, item_revision_id,
+           slot_id, form_kind, domain_id, topic_id, primary_task_statement_id,
+           selected_option_id, selected_display_letter,
+           correct_option_id, correct_display_letter,
+           is_correct, flagged, pinned_stem_markdown,
+           pinned_options_json, pinned_explanation_summary, graded_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, 'topic_test', $7, $8, $9, $10, $11, $12, 'A', $13, false, $14, '[]'::jsonb, '', $15)`,
+        [
+          params.attemptId,
+          params.learnerId,
+          i,
+          row.item_id,
+          `${row.item_id}:rev`,
+          row.slot_id,
+          params.domainId,
+          params.topicId,
+          row.primary_task_statement_id,
+          selectedOptionId,
+          isCorrect ? 'A' : 'B',
+          row.correct_option_id,
+          isCorrect,
+          row.stem_markdown,
+          params.submittedAtIso,
+        ]
+      );
+    }
+  }
+
+  async function supersedeSlotInRelease(params: {
+    releaseId: string;
+    formId: string;
+    oldItemId: string;
+    newItemId: string;
+    slotId: string;
+    reason: 'objective_changed' | 'equivalent_refresh';
+  }): Promise<void> {
+    await dbQuery(
+      `UPDATE items
+          SET status = 'retired'
+        WHERE content_release_id = $1 AND item_id = $2`,
+      [params.releaseId, params.oldItemId]
+    );
+    await dbQuery(
+      `INSERT INTO items (
+         content_release_id, item_id, content_version, content_sha256,
+         item_kind, slot_id, primary_task_statement_id, secondary_task_statement_ids,
+         difficulty, stem_markdown, source_refs_json, status,
+         supersedes_item_id, supersedes_reason
+       )
+       SELECT
+         content_release_id, $2, content_version + 1, md5($2),
+         item_kind, slot_id, primary_task_statement_id, secondary_task_statement_ids,
+         difficulty, stem_markdown || ' (updated)', source_refs_json, 'active',
+         $3, $4
+       FROM items
+       WHERE content_release_id = $1 AND item_id = $3`,
+      [params.releaseId, params.newItemId, params.oldItemId, params.reason]
+    );
+    await dbQuery(
+      `INSERT INTO item_options (
+         content_release_id, item_id, option_id, text_markdown, distractor_flaw_type, display_order
+       )
+       SELECT content_release_id, $2, option_id, text_markdown, distractor_flaw_type, display_order
+       FROM item_options
+       WHERE content_release_id = $1 AND item_id = $3`,
+      [params.releaseId, params.newItemId, params.oldItemId]
+    );
+    await dbQuery(
+      `INSERT INTO item_keys (
+         content_release_id, item_id, correct_option_id,
+         per_option_rationales_json, explanation_summary, grading_source_refs_json
+       )
+       SELECT content_release_id, $2, correct_option_id,
+              per_option_rationales_json, explanation_summary, grading_source_refs_json
+       FROM item_keys
+       WHERE content_release_id = $1 AND item_id = $3`,
+      [params.releaseId, params.newItemId, params.oldItemId]
+    );
+    await dbQuery(
+      `UPDATE form_items
+          SET item_id = $2
+        WHERE content_release_id = $1
+          AND form_id = $3
+          AND item_id = $4`,
+      [params.releaseId, params.newItemId, params.formId, params.oldItemId]
+    );
+  }
+
+  it('routes "Retake topic test" to the changed test in Topics 1.2 and 3.1 even when the unchanged sibling has a lower score, and restores Mastered after a counting retake', async () => {
+    const pool = await getDbPool();
+    const learner = await upsertLearnerByWorkOsUserId(
+      'wos_t166_uncovered',
+      't166-uncovered@example.com'
+    );
+
+    // Complete all lessons in Topics 1.2 and 3.1
+    for (const lessonId of [
+      'topic-1-2-lesson-1',
+      'topic-1-2-lesson-2',
+      'topic-3-1-lesson-1',
+      'topic-3-1-lesson-2',
+    ]) {
+      await upsertTestLessonProgress({
+        connectionString: db.connectionString,
+        learnerId: learner.id,
+        lessonId,
+        status: 'completed',
+        updatedAtIso: '2026-12-25T10:00:00.000Z',
+      });
+    }
+
+    // Topic 1.2 on v1: mid = 5/6 (83.33% - lower), end = 8/8 (100% - higher) -> Mastered (13/14 = 92.86%)
+    await seedSubmittedAttemptForRelease({
+      attemptId: 'att_166_t12_mid_v1',
+      learnerId: learner.id,
+      releaseId: RELEASE_V1,
+      formId: 'tt-1-2-mid',
+      topicId: 'topic-1-2',
+      domainId: 'd1',
+      correctCount: 5,
+      submittedAtIso: '2026-12-25T11:00:00.000Z',
+    });
+    await seedSubmittedAttemptForRelease({
+      attemptId: 'att_166_t12_end_v1',
+      learnerId: learner.id,
+      releaseId: RELEASE_V1,
+      formId: 'tt-1-2-end',
+      topicId: 'topic-1-2',
+      domainId: 'd1',
+      correctCount: 8,
+      submittedAtIso: '2026-12-25T11:10:00.000Z',
+    });
+
+    // Topic 3.1 on v1: mid = 6/6 (100% - higher), end = 7/8 (87.5% - lower) -> Mastered (13/14 = 92.86%)
+    await seedSubmittedAttemptForRelease({
+      attemptId: 'att_166_t31_mid_v1',
+      learnerId: learner.id,
+      releaseId: RELEASE_V1,
+      formId: 'tt-3-1-mid',
+      topicId: 'topic-3-1',
+      domainId: 'd3',
+      correctCount: 6,
+      submittedAtIso: '2026-12-25T11:20:00.000Z',
+    });
+    await seedSubmittedAttemptForRelease({
+      attemptId: 'att_166_t31_end_v1',
+      learnerId: learner.id,
+      releaseId: RELEASE_V1,
+      formId: 'tt-3-1-end',
+      topicId: 'topic-3-1',
+      domainId: 'd3',
+      correctCount: 7,
+      submittedAtIso: '2026-12-25T11:30:00.000Z',
+    });
+
+    const t12Before = await getTopicDetailForLearner(pool, learner.id, 'topic-1-2');
+    const t31Before = await getTopicDetailForLearner(pool, learner.id, 'topic-3-1');
+    expect(t12Before!.mastery.band).toBe('mastered');
+    expect(t31Before!.mastery.band).toBe('mastered');
+
+    // Publish and activate Release v2 where tt-1-2-end (slot 02) and tt-3-1-mid (slot 06)
+    // each have an objective_changed replacement.
+    await seedMultiDomainCourseRelease({
+      connectionString: db.connectionString,
+      releaseId: RELEASE_V2,
+      namespace: NAMESPACE,
+      activate: false,
+    });
+    await supersedeSlotInRelease({
+      releaseId: RELEASE_V2,
+      formId: 'tt-1-2-end',
+      oldItemId: 'item_tt_1_2_end_02_v1',
+      newItemId: 'item_tt_1_2_end_02_v2',
+      slotId: 'slot_tt_1_2_end_02',
+      reason: 'objective_changed',
+    });
+    await supersedeSlotInRelease({
+      releaseId: RELEASE_V2,
+      formId: 'tt-3-1-mid',
+      oldItemId: 'item_tt_3_1_mid_06_v1',
+      newItemId: 'item_tt_3_1_mid_06_v2',
+      slotId: 'slot_tt_3_1_mid_06',
+      reason: 'objective_changed',
+    });
+    await dbQuery(
+      `UPDATE active_release
+          SET content_release_id = $1, activated_at = now()
+        WHERE singleton_id = 1`,
+      [RELEASE_V2]
+    );
+
+    const t12After = await getTopicDetailForLearner(pool, learner.id, 'topic-1-2');
+    expect(t12After!.mastery.band).toBe('developing');
+    expect(t12After!.mastery.coveredSlots).toBe(13);
+    expect(t12After!.mastery.requiredSlots).toBe(14);
+    expect(
+      t12After!.topicTests.map((t) => [t.formId, t.latestAccuracyPct, t.hasUncoveredSlots])
+    ).toEqual([
+      ['tt-1-2-mid', 83.33, false],
+      ['tt-1-2-end', 100, true],
+    ]);
+    expect(t12After!.primaryAction).toMatchObject({
+      kind: 'retake_topic_test',
+      ctaLabel: 'Retake topic test',
+      ctaHref: '/topics/topic-1-2/tests/tt-1-2-end',
+      formId: 'tt-1-2-end',
+    });
+
+    const t31After = await getTopicDetailForLearner(pool, learner.id, 'topic-3-1');
+    expect(t31After!.mastery.band).toBe('developing');
+    expect(t31After!.mastery.coveredSlots).toBe(13);
+    expect(t31After!.mastery.requiredSlots).toBe(14);
+    expect(
+      t31After!.topicTests.map((t) => [t.formId, t.latestAccuracyPct, t.hasUncoveredSlots])
+    ).toEqual([
+      ['tt-3-1-mid', 100, true],
+      ['tt-3-1-end', 87.5, false],
+    ]);
+    expect(t31After!.primaryAction).toMatchObject({
+      kind: 'retake_topic_test',
+      ctaLabel: 'Retake topic test',
+      ctaHref: '/topics/topic-3-1/tests/tt-3-1-mid',
+      formId: 'tt-3-1-mid',
+    });
+
+    // A same-day practice run on tt-1-2-end does NOT cover the new slot
+    await seedSubmittedAttemptForRelease({
+      attemptId: 'att_166_t12_end_v2_practice',
+      learnerId: learner.id,
+      releaseId: RELEASE_V2,
+      formId: 'tt-1-2-end',
+      topicId: 'topic-1-2',
+      domainId: 'd1',
+      correctCount: 8,
+      submittedAtIso: '2026-12-25T15:00:00.000Z',
+      isPractice: true,
+    });
+    const t12AfterPractice = await getTopicDetailForLearner(pool, learner.id, 'topic-1-2');
+    expect(t12AfterPractice!.mastery.band).toBe('developing');
+    expect(t12AfterPractice!.primaryAction).toMatchObject({
+      kind: 'retake_topic_test',
+      ctaHref: '/topics/topic-1-2/tests/tt-1-2-end',
+      formId: 'tt-1-2-end',
+    });
+
+    // A counting retake on a later day restores Mastered and clears hasUncoveredSlots
+    await seedSubmittedAttemptForRelease({
+      attemptId: 'att_166_t12_end_v2_counting',
+      learnerId: learner.id,
+      releaseId: RELEASE_V2,
+      formId: 'tt-1-2-end',
+      topicId: 'topic-1-2',
+      domainId: 'd1',
+      correctCount: 8,
+      submittedAtIso: '2026-12-26T12:00:00.000Z',
+      isPractice: false,
+    });
+    const t12Restored = await getTopicDetailForLearner(pool, learner.id, 'topic-1-2');
+    expect(t12Restored!.mastery.band).toBe('mastered');
+    expect(t12Restored!.topicTests.every((t) => t.hasUncoveredSlots === false)).toBe(true);
+    expect(t12Restored!.primaryAction).toMatchObject({
+      kind: 'back_to_course',
+      ctaLabel: 'Back to the course',
+      ctaHref: '/course',
+    });
   });
 });
