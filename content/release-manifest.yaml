@@ -43,6 +43,7 @@ lessons:
 - lessons/domain-5/topic-5-3-lesson-1.yaml
 - lessons/domain-5/topic-5-3-lesson-2.yaml
 widget_assets:
+- assets/domain-1/asset_d1_t1_l1_visit_request.yaml
 - assets/domain-1/asset_d1_t1_l1_loop_arch.yaml
 - assets/domain-1/asset_d1_t1_l1_stop_reason_check.yaml
 - assets/domain-1/asset_d1_t1_l1_limit_check.yaml
