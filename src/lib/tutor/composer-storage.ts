@@ -1,4 +1,4 @@
-import { ACTIVE_LEARNER_STORAGE_KEY } from '@/lib/a2ui/draft-sync';
+import { ACTIVE_LEARNER_STORAGE_KEY, LESSON_COMPOSER_PREFIX } from '@/lib/a2ui/draft-sync';
 import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
 
 /**
@@ -6,7 +6,6 @@ import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
  * `ensureBrowserDraftScopeForLearner()` automatically clear them on sign-out
  * or learner account switch.
  */
-const LESSON_COMPOSER_PREFIX = 'introspect:composer:lesson:' as const;
 const DEBRIEF_COMPOSER_PREFIX = 'introspect:composer:debrief:' as const;
 const DEBRIEF_FOCUS_PREFIX = 'introspect:debrief-focus:' as const;
 

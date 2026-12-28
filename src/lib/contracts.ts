@@ -1,4 +1,5 @@
 import type { UIMessage } from 'ai';
+import type { TutorUsage } from '@/lib/limits/tutor-usage';
 
 export type LessonPhase =
   | 'intro'
@@ -503,6 +504,8 @@ export interface SessionStateResponse {
   isGuest?: boolean;
   guestTutorMessagesUsed?: number;
   guestTutorMessageLimit?: number;
+  /** Signed-in Learners only. */
+  tutorUsage?: TutorUsage;
   phase: LessonPhase;
   activeTurnId: string | null;
   messages: UIMessage[];

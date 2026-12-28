@@ -78,7 +78,7 @@ describe('Look-lock determinism test adapters', () => {
     expect(resetRes.status).toBe(200);
     expect(hasCustomServerClock()).toBe(false);
     expect(isDeterministicShuffleEnabled()).toBe(false);
-    expect(resolveTutorQuotaConfig().maxLogicalTurnsPer24h).toBe(30);
+    expect(resolveTutorQuotaConfig().maxLogicalTurnsPer24h).toBe(100);
   });
 
   it('emits in-range completion_tokens for finishReason length within TUTOR_MAX_COMPLETION_TOKENS', async () => {

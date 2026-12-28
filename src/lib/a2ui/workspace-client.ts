@@ -17,6 +17,7 @@ import type {
 } from '@/lib/contracts';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
+import { readTutorLimit, type TutorLimit } from '@/lib/limits/tutor-limit-notice';
 import { TUTOR_MESSAGE_TOO_LONG_MESSAGE } from '@/lib/tutor/message-limits';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -398,6 +399,7 @@ export interface DegradationNoticeState {
   mode: DependencyDegradationMode;
   message: string | null;
   retryAfterSeconds: number | null;
+  limit?: TutorLimit;
 }
 
 /** A record, not a list, so a new mode fails the type check until it is added here. */
@@ -426,6 +428,7 @@ export function extractDegradationNotice(body: unknown): DegradationNoticeState 
   ) {
     return null;
   }
+  const limit = readTutorLimit(body);
   return {
     mode: mode as DependencyDegradationMode,
     message: typeof body.error === 'string' ? body.error : null,
@@ -433,6 +436,7 @@ export function extractDegradationNotice(body: unknown): DegradationNoticeState 
       typeof body.retryAfterSeconds === 'number' && Number.isFinite(body.retryAfterSeconds)
         ? body.retryAfterSeconds
         : null,
+    ...(limit ? { limit } : {}),
   };
 }
 

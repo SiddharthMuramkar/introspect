@@ -58,9 +58,11 @@ import {
   buildOrderedTutorTranscript,
   createSurfaceSaveSerializer,
   describeRequestError,
+  extractDegradationNotice as readDegradationNotice,
   getMaxKnownMessageSeq,
   readTutorStream,
   shouldApplyRevision,
+  type DegradationNoticeState,
   type LiveStreamingTurnItem,
   type LocalInterruptedTurnState,
 } from '@/lib/a2ui/workspace-client';
@@ -96,7 +98,7 @@ import {
   filterVisibleTutorMessages,
 } from '@/lib/lesson/visible-tutor-messages';
 import { partitionStepSources } from '@/lib/lesson/step-sources';
-import type { DependencyDegradationMode } from '@/lib/limits/degradation';
+import { readTutorUsageHeaders } from '@/lib/limits/tutor-usage';
 import {
   clearComposerDraft,
   makeLessonComposerDraftKey,
@@ -141,18 +143,7 @@ import {
   hasLearnerAskedOnCurrentStep,
   TutorStartersPanel,
 } from './TutorStartersPanel';
-
-const VALID_DEGRADATION_MODES = new Set<DependencyDegradationMode>([
-  'lithosai_unavailable',
-  'quota_exceeded',
-  'guest_limit_reached',
-  'spend_cap_reached',
-  'answer_disclosure_paused',
-  'pinecone_unavailable',
-  'pinecone_ru_capped',
-  'neon_unavailable',
-  'auth_provider_unavailable',
-]);
+import { useTutorUsage } from './useTutorUsage';
 
 // Deduplicate concurrent initial /api/lesson/session calls per lessonId (e.g. React
 // StrictMode dev-mode double mount) so a brand-new visitor only mints one guest cookie.
@@ -186,34 +177,18 @@ function isGuestMessageLimitPayload(payload: unknown): boolean {
   );
 }
 
-interface DegradationNoticeState {
-  mode: DependencyDegradationMode;
-  message: string | null;
-  retryAfterSeconds: number | null;
-}
-
-function extractDegradationNotice(
-  payload: unknown
-): DegradationNoticeState | null {
-  if (!isRecord(payload)) return null;
-  const mode = payload.degradationMode;
-  if (typeof mode !== 'string' || !VALID_DEGRADATION_MODES.has(mode as DependencyDegradationMode)) {
-    return null;
-  }
-  const rawError = typeof payload.error === 'string' ? payload.error.trim() : '';
-  const message =
-    rawError === 'GUEST_MESSAGE_LIMIT_REACHED' || mode === 'guest_limit_reached'
-      ? GUEST_MESSAGE_LIMIT_COPY
-      : rawError && !MACHINE_CODE_RE.test(rawError)
-        ? rawError
-        : null;
+function extractDegradationNotice(payload: unknown): DegradationNoticeState | null {
+  const notice = readDegradationNotice(payload);
+  if (!notice) return null;
+  const text = notice.message?.trim() ?? '';
   return {
-    mode: mode as DependencyDegradationMode,
-    message,
-    retryAfterSeconds:
-      typeof payload.retryAfterSeconds === 'number' && Number.isFinite(payload.retryAfterSeconds)
-        ? payload.retryAfterSeconds
-        : null,
+    ...notice,
+    message:
+      notice.mode === 'guest_limit_reached'
+        ? GUEST_MESSAGE_LIMIT_COPY
+        : text && !MACHINE_CODE_RE.test(text)
+          ? text
+          : null,
   };
 }
 
@@ -953,6 +928,7 @@ export function ProductionLessonWorkspace({
   const [guestMode, setGuestMode] = useState<boolean>(isGuest);
   const [guestMessagesUsed, setGuestMessagesUsed] = useState<number>(0);
   const [guestMessageLimit, setGuestMessageLimit] = useState<number>(5);
+  const { fewLeftText, applyTutorUsage } = useTutorUsage();
   const [sessionId, setSessionId] = useState<string>('');
   const [learnerId, setLearnerId] = useState<string>('');
   const [lessonTitle, setLessonTitle] = useState<string>(lessonId);
@@ -1130,6 +1106,7 @@ export function ProductionLessonWorkspace({
     composerInput,
     assessmentLock,
     tutorBusy,
+    guestMode,
     guestTutorLimitReached,
   };
   const stateRef = useRef(latestState);
@@ -1202,12 +1179,13 @@ export function ProductionLessonWorkspace({
     const {
       sessionId: sid,
       learnerId: lid,
+      guestMode: curGuestMode,
       surfaces: curSurfaces,
       dirtyDraftOverlay: curOverlay,
       composerInput: curComposer,
     } = stateRef.current;
     if (lid) {
-      ensureBrowserDraftScopeForLearner(lid);
+      ensureBrowserDraftScopeForLearner(lid, undefined, { isGuest: curGuestMode });
       if (curComposer.length > 0) {
         writeComposerDraft(makeLessonComposerDraftKey(lid, lessonId), curComposer);
       }
@@ -1387,7 +1365,9 @@ export function ProductionLessonWorkspace({
   const hydrateFromSession = useCallback(
     (data: SessionStateResponse, options?: { preserveLocalView?: boolean }) => {
       if (data.learnerId) {
-        ensureBrowserDraftScopeForLearner(data.learnerId);
+        ensureBrowserDraftScopeForLearner(data.learnerId, undefined, {
+          isGuest: Boolean(data.isGuest),
+        });
         if (!hasRestoredComposerDraftRef.current) {
           hasRestoredComposerDraftRef.current = true;
           const savedDraft = readComposerDraft(
@@ -1410,6 +1390,7 @@ export function ProductionLessonWorkspace({
       if (typeof data.guestTutorMessageLimit === 'number') {
         setGuestMessageLimit(data.guestTutorMessageLimit);
       }
+      applyTutorUsage(data.tutorUsage);
       setLessonTitle(data.lessonTitle);
       setLessonLearnerTitle(data.lessonLearnerTitle ?? null);
       setTopicId(data.topicId ?? '');
@@ -1499,7 +1480,7 @@ export function ProductionLessonWorkspace({
         }
       }
     },
-    [applyServerSurfaces]
+    [applyServerSurfaces, applyTutorUsage]
   );
 
   // Announce newly committed visible Tutor messages (replies or step openers) politely to screen readers
@@ -2847,6 +2828,7 @@ export function ProductionLessonWorkspace({
           anchorSeq = serverAnchorHeader;
           setLiveTurn((prev) => (prev ? { ...prev, anchorSeq: serverAnchorHeader } : prev));
         }
+        applyTutorUsage(readTutorUsageHeaders(res.headers));
 
         if (res.status === 204) {
           clearTypedDraftIfUnchanged();
@@ -3197,6 +3179,7 @@ export function ProductionLessonWorkspace({
       fetchSession,
       handlePrepareSignIn,
       extractAssessmentLockFrom403,
+      applyTutorUsage,
     ]
   );
 
@@ -3275,9 +3258,13 @@ export function ProductionLessonWorkspace({
 
   const handleAskTutorAboutElement = useCallback(
     (prompt: string, context: Record<string, unknown>) => {
-      const { tutorBusy: curTutorBusy, sessionId: curSessionId, isDesktop: curIsDesktop } =
-        stateRef.current;
-      if (curTutorBusy || !curSessionId) return;
+      const {
+        tutorBusy: curTutorBusy,
+        sessionId: curSessionId,
+        isDesktop: curIsDesktop,
+        guestTutorLimitReached: curGuestLimit,
+      } = stateRef.current;
+      if (curTutorBusy || !curSessionId || curGuestLimit) return;
       if (!curIsDesktop) {
         openTutorSheet();
       }
@@ -3298,9 +3285,13 @@ export function ProductionLessonWorkspace({
 
   const handleTriggerCheckpoint = useCallback(
     (event: WidgetActionEvent) => {
-      const { tutorBusy: curTutorBusy, sessionId: curSessionId, isDesktop: curIsDesktop } =
-        stateRef.current;
-      if (curTutorBusy || !curSessionId) return;
+      const {
+        tutorBusy: curTutorBusy,
+        sessionId: curSessionId,
+        isDesktop: curIsDesktop,
+        guestTutorLimitReached: curGuestLimit,
+      } = stateRef.current;
+      if (curTutorBusy || !curSessionId || curGuestLimit) return;
       if (!curIsDesktop) {
         openTutorSheet();
       }
@@ -3913,7 +3904,7 @@ export function ProductionLessonWorkspace({
       onPrepareSignIn: handlePrepareSignIn,
       onAskTutorAboutElement: handleAskTutorAboutElement,
       onTriggerCheckpoint: handleTriggerCheckpoint,
-      isTutorStreaming: tutorBusy,
+      isTutorStreaming: tutorBusy || guestTutorLimitReached,
       citations,
       onOpenCitation: handleOpenCitation,
       dirtyDraftOverlay,
@@ -3939,6 +3930,7 @@ export function ProductionLessonWorkspace({
       handleAskTutorAboutElement,
       handleTriggerCheckpoint,
       tutorBusy,
+      guestTutorLimitReached,
       citations,
       handleOpenCitation,
       dirtyDraftOverlay,
@@ -4576,6 +4568,14 @@ export function ProductionLessonWorkspace({
               {Math.max(0, guestMessageLimit - guestMessagesUsed)} of {guestMessageLimit} free left
             </span>
           )}
+          {!guestMode && fewLeftText && (
+            <span
+              data-testid="tutor-messages-left"
+              className="tag border-accent/30 bg-surface text-ink-muted"
+            >
+              {fewLeftText}
+            </span>
+          )}
         </div>
         {!isDesktop && (
           <button
@@ -4602,6 +4602,7 @@ export function ProductionLessonWorkspace({
           mode={degradationNotice.mode}
           message={degradationNotice.message}
           retryAfterSeconds={degradationNotice.retryAfterSeconds}
+          limit={degradationNotice.limit}
           onDismiss={() => setDegradationNotice(null)}
         />
       )}
@@ -5105,12 +5106,14 @@ export function ProductionLessonWorkspace({
                   <div className="flex flex-wrap items-center gap-3">
                     <Link
                       href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                      onClick={handlePrepareSignIn}
                       className="btn-primary"
                     >
                       Create a free account
                     </Link>
                     <Link
                       href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                      onClick={handlePrepareSignIn}
                       className="btn-quiet"
                     >
                       Sign in
@@ -5148,6 +5151,7 @@ export function ProductionLessonWorkspace({
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                onClick={handlePrepareSignIn}
                 data-testid="guest-tutor-signup-link"
                 className="btn-primary"
               >
@@ -5155,6 +5159,7 @@ export function ProductionLessonWorkspace({
               </Link>
               <Link
                 href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                onClick={handlePrepareSignIn}
                 data-testid="guest-tutor-signin-link"
                 className="btn-quiet"
               >
@@ -5252,12 +5257,15 @@ export function ProductionLessonWorkspace({
                 <div className="ml-auto flex items-center gap-2.5 sm:gap-4">
                   <Link
                     href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                    onClick={handlePrepareSignIn}
+                    data-testid="guest-header-signin-link"
                     className="btn-quiet whitespace-nowrap"
                   >
                     Sign in
                   </Link>
                   <Link
                     href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                    onClick={handlePrepareSignIn}
                     data-testid="guest-header-signup-link"
                     className="btn-secondary !min-h-9 px-3 text-note whitespace-nowrap sm:!min-h-9 sm:px-4 sm:text-ui"
                   >
@@ -5284,6 +5292,7 @@ export function ProductionLessonWorkspace({
             mode={degradationNotice.mode}
             message={degradationNotice.message}
             retryAfterSeconds={degradationNotice.retryAfterSeconds}
+            limit={degradationNotice.limit}
             onDismiss={() => setDegradationNotice(null)}
           />
         )}
@@ -5347,12 +5356,14 @@ export function ProductionLessonWorkspace({
                     <>
                       <Link
                         href={`/sign-up?returnTo=${encodeURIComponent(`/lessons/${lessonId}`)}`}
+                        onClick={handlePrepareSignIn}
                         className="btn-primary"
                       >
                         Create a free account
                       </Link>
                       <Link
                         href={`/sign-in?returnTo=${encodeURIComponent(`/lessons/${lessonId}`)}`}
+                        onClick={handlePrepareSignIn}
                         className="btn-quiet"
                       >
                         Sign in

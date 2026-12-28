@@ -27,7 +27,7 @@ export interface TutorQuotaConfig {
   maxStartsPerMinute: number;
   /** Rolling starts rate-limit window in ms (spec: 60,000ms). */
   startsWindowMs: number;
-  /** Max distinct logical Tutor turns per rolling 24h per learner (spec: 30). */
+  /** Max distinct logical Tutor turns per rolling 24h per learner (#158: 100). */
   maxLogicalTurnsPer24h: number;
   /** Max billed/reserved completion tokens per rolling 24h per learner (spec: 250,000). */
   maxCompletionTokensPer24h: number;
@@ -60,7 +60,7 @@ export const DEFAULT_TUTOR_QUOTA_CONFIG: Readonly<TutorQuotaConfig> = Object.fre
   guestMaxMessages: 5,
   maxStartsPerMinute: 5,
   startsWindowMs: 60_000,
-  maxLogicalTurnsPer24h: 30,
+  maxLogicalTurnsPer24h: 100,
   maxCompletionTokensPer24h: 250_000,
   rolling24hWindowMs: 24 * 60 * 60 * 1000,
   guestAggregateDailyCapMicrousd: 1 * MICROUSD_PER_USD, // $1.00/day guest pool

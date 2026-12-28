@@ -12,7 +12,12 @@ import {
   type OperationalAlertRecord,
 } from '@/lib/telemetry/alerts';
 import { getServerClock, isTestAdaptersEnabled } from '@/lib/testing/adapters';
-import { TUTOR_FALLBACK_AVAILABILITY_GUIDANCE } from './degradation';
+import {
+  messageReturnTimesMs,
+  messagesAllowedAtMs,
+  tokensAllowedAtMs,
+  type LearnerCall,
+} from './limit-times';
 import { LITHOSAI_PRICING_BY_TIER, MICROUSD_PER_USD } from './pricing';
 import {
   SPEND_RESERVATION_TURN_KEY_SQL,
@@ -22,6 +27,7 @@ import {
   type TutorQuotaConfig,
   type TutorQuotaMode,
 } from './quotas';
+import type { TutorUsage } from './tutor-usage';
 
 export { SPEND_RESERVATION_TURN_KEY_SQL, spendReservationTurnKeySql };
 
@@ -139,6 +145,8 @@ export type ReserveTutorAttemptBudgetResult =
       allowed: false;
       reason: QuotaRejectionReason;
       retryAfterSeconds: number;
+      /** For a limit: the time at which sending the same message works. */
+      retryAt?: string;
       snapshot: QuotaUsageSnapshot;
       message: string;
       activeAttempt?: ActiveAssessmentAttemptSummary;
@@ -218,6 +226,63 @@ function computeWindowRetryAfterSeconds(
   if (!Number.isFinite(oldestMs)) return Math.max(1, fallbackSeconds);
   const remainingMs = oldestMs + windowMs - nowMs;
   return Math.max(1, Math.ceil(remainingMs / 1000));
+}
+
+/** The Learner's provider calls after `since`, counted as `reserveTutorAttemptBudget` counts them. */
+async function loadLearnerCalls(
+  db: Pool | PoolClient,
+  params: { learnerId: string; since: Date; until: Date | null; leaseCutoff: Date }
+): Promise<LearnerCall[]> {
+  const res = await db.query<{
+    turn_key: string;
+    created_at: Date | string;
+    eff_tokens: string | number;
+  }>(
+    `SELECT s.turn_key,
+            s.created_at,
+            CASE
+              WHEN s.status = 'reserved' AND s.created_at <= $4 THEN ${CRASHED_COMPLETION_TOKENS_SQL}
+              ELSE COALESCE(s.actual_completion_tokens, s.reserved_completion_tokens)
+            END AS eff_tokens
+       FROM (
+         SELECT *, ${SPEND_RESERVATION_TURN_KEY_SQL} AS turn_key
+           FROM spend_reservations
+          WHERE learner_id = $1
+            AND status IN ('reserved', 'settled', 'ceiling_retained')
+            AND created_at > $2
+            AND ($3::timestamptz IS NULL OR created_at <= $3)
+       ) s
+       LEFT JOIN turns t ON t.id = s.turn_id`,
+    [params.learnerId, params.since, params.until, params.leaseCutoff]
+  );
+  return res.rows.map((row) => ({
+    turnKey: row.turn_key,
+    createdAtMs: new Date(row.created_at).getTime(),
+    completionTokens: Number(row.eff_tokens),
+  }));
+}
+
+/** The count a signed-in Learner sees: the same messages that `reserveTutorAttemptBudget` counts. */
+export async function getLearnerTutorUsage(
+  learnerId: string,
+  options: { pool?: Pool } = {}
+): Promise<TutorUsage> {
+  const cfg = resolveTutorQuotaConfig();
+  const now = getServerClock().now();
+  const nowMs = now.getTime();
+  const calls = await loadLearnerCalls(options.pool ?? (await getDbPool()), {
+    learnerId,
+    since: new Date(nowMs - cfg.rolling24hWindowMs),
+    until: hasCustomTestClock() ? now : null,
+    leaseCutoff: new Date(nowMs - cfg.inFlightLeaseMs),
+  });
+  const returnTimes = messageReturnTimesMs(calls, cfg.rolling24hWindowMs);
+  return {
+    used: returnTimes.length,
+    limit: cfg.maxLogicalTurnsPer24h,
+    nextChangeInSeconds:
+      returnTimes.length > 0 ? Math.max(1, Math.ceil((returnTimes[0] - nowMs) / 1000)) : null,
+  };
 }
 
 async function acquireDeadlockFreeSpendLocks(
@@ -320,6 +385,7 @@ export async function reserveTutorAttemptBudget(
         allowed: false;
         reason: QuotaRejectionReason;
         retryAfterSeconds: number;
+        retryAt?: string;
         snapshot: QuotaUsageSnapshot;
         message: string;
         activeAttempt?: ActiveAssessmentAttemptSummary;
@@ -617,7 +683,7 @@ export async function reserveTutorAttemptBudget(
       reason: QuotaRejectionReason,
       retryAfterSeconds: number,
       message: string,
-      activeAttempt?: ActiveAssessmentAttemptSummary
+      extra: { activeAttempt?: ActiveAssessmentAttemptSummary; retryAt?: string } = {}
     ) => {
       await client.query('ROLLBACK');
       return {
@@ -626,7 +692,7 @@ export async function reserveTutorAttemptBudget(
         retryAfterSeconds: Math.max(1, Math.ceil(retryAfterSeconds)),
         snapshot: baseSnapshot,
         message,
-        ...(activeAttempt ? { activeAttempt } : {}),
+        ...extra,
       };
     };
 
@@ -642,7 +708,7 @@ export async function reserveTutorAttemptBudget(
           'ASSESSMENT_LOCK_ACTIVE',
           1,
           `${activeAttempt.title} is currently in progress.`,
-          activeAttempt
+          { activeAttempt }
         );
         return txResult;
       }
@@ -705,89 +771,94 @@ export async function reserveTutorAttemptBudget(
       return txResult;
     }
 
-    if (learnerStartsInMinute >= cfg.maxStartsPerMinute) {
-      const retrySec = computeWindowRetryAfterSeconds(
-        quotaRow?.starts_min_oldest,
-        cfg.startsWindowMs,
-        nowMs,
-        60
-      );
-      txResult = await reject(
-        'STARTS_PER_MINUTE_EXCEEDED',
-        retrySec,
-        `Tutor rate limit reached (${cfg.maxStartsPerMinute} starts per minute). Retry shortly.`
-      );
-      return txResult;
-    }
+    // A learner can be over several limits at once. Name the one that lasts longest, so that the
+    // time in the notice is a time at which sending really works.
+    const blocks: Array<{ reason: QuotaRejectionReason; allowedAtMs: number; message: string }> = [];
+    const overStarts = learnerStartsInMinute >= cfg.maxStartsPerMinute;
+    const overMessages = learnerLogicalTurnsIn24h >= cfg.maxLogicalTurnsPer24h;
+    const overTokens =
+      learnerCompletionTokensIn24h + reservedCompletionTokens > cfg.maxCompletionTokensPer24h;
 
-    if (learnerLogicalTurnsIn24h >= cfg.maxLogicalTurnsPer24h) {
-      const retrySec = computeWindowRetryAfterSeconds(
-        quotaRow?.turns_24h_oldest,
-        cfg.rolling24hWindowMs,
-        nowMs,
-        3600
-      );
-      txResult = await reject(
-        'DAILY_LOGICAL_TURNS_EXCEEDED',
-        retrySec,
-        `Rolling 24-hour Tutor turn quota reached (${cfg.maxLogicalTurnsPer24h} turns).`
-      );
-      return txResult;
-    }
-
-    if (learnerCompletionTokensIn24h + reservedCompletionTokens > cfg.maxCompletionTokensPer24h) {
-      const retrySec = computeWindowRetryAfterSeconds(
-        quotaRow?.tokens_24h_oldest,
-        cfg.rolling24hWindowMs,
-        nowMs,
-        3600
-      );
-      txResult = await reject(
-        'DAILY_COMPLETION_TOKENS_EXCEEDED',
-        retrySec,
-        `Rolling 24-hour Tutor usage limit reached. ${TUTOR_FALLBACK_AVAILABILITY_GUIDANCE}`
-      );
-      return txResult;
+    if (overStarts || overMessages || overTokens) {
+      const calls = await loadLearnerCalls(client, {
+        learnerId: params.learnerId,
+        since: day24hCutoff,
+        until: applyUpperBoundCutoff ? now : null,
+        leaseCutoff,
+      });
+      if (overStarts) {
+        blocks.push({
+          reason: 'STARTS_PER_MINUTE_EXCEEDED',
+          allowedAtMs: messagesAllowedAtMs(calls, {
+            max: cfg.maxStartsPerMinute,
+            windowMs: cfg.startsWindowMs,
+            nowMs,
+          }),
+          message: `You've asked ${cfg.maxStartsPerMinute} times in one minute.`,
+        });
+      }
+      if (overMessages) {
+        blocks.push({
+          reason: 'DAILY_LOGICAL_TURNS_EXCEEDED',
+          allowedAtMs: messagesAllowedAtMs(calls, {
+            max: cfg.maxLogicalTurnsPer24h,
+            windowMs: cfg.rolling24hWindowMs,
+            nowMs,
+          }),
+          message: `You've used today's ${cfg.maxLogicalTurnsPer24h} Tutor messages.`,
+        });
+      }
+      if (overTokens) {
+        blocks.push({
+          reason: 'DAILY_COMPLETION_TOKENS_EXCEEDED',
+          allowedAtMs: tokensAllowedAtMs(calls, {
+            reserved: reservedCompletionTokens,
+            max: cfg.maxCompletionTokensPer24h,
+            windowMs: cfg.rolling24hWindowMs,
+            nowMs,
+          }),
+          message: "You've had many long Tutor replies today.",
+        });
+      }
     }
 
     if (
       isGuestLearner &&
       guestAggregateDailyMicrousd + reservedCostMicrousd > cfg.guestAggregateDailyCapMicrousd
     ) {
-      const retrySec = Math.max(
-        1,
-        Math.ceil((getNextUtcDayStart(now).getTime() - nowMs) / 1000)
-      );
-      txResult = await reject(
-        'GUEST_DAILY_SPEND_CAP_REACHED',
-        retrySec,
-        'Guest Tutor capacity for today has been reached. Create a free account to continue with the Tutor, or keep working through the lesson and quiz.'
-      );
-      return txResult;
+      blocks.push({
+        reason: 'GUEST_DAILY_SPEND_CAP_REACHED',
+        allowedAtMs: getNextUtcDayStart(now).getTime(),
+        message:
+          'Guest Tutor capacity for today has been reached. Create a free account to continue with the Tutor, or keep working through the lesson and quiz.',
+      });
     }
 
     if (aggregateDailyMicrousd + reservedCostMicrousd > cfg.aggregateDailyCapMicrousd) {
-      const retrySec = Math.max(
-        1,
-        Math.ceil((getNextUtcDayStart(now).getTime() - nowMs) / 1000)
-      );
-      txResult = await reject(
-        'AGGREGATE_DAILY_SPEND_CAP_REACHED',
-        retrySec,
-        `The platform daily Tutor budget has been reached. ${TUTOR_FALLBACK_AVAILABILITY_GUIDANCE}`
-      );
-      return txResult;
+      blocks.push({
+        reason: 'AGGREGATE_DAILY_SPEND_CAP_REACHED',
+        allowedAtMs: getNextUtcDayStart(now).getTime(),
+        message: "The Tutor has reached today's limit for everyone.",
+      });
     }
 
     if (aggregateMonthlyMicrousd + reservedCostMicrousd > cfg.aggregateMonthlyCapMicrousd) {
-      const retrySec = Math.max(
-        1,
-        Math.ceil((getNextUtcMonthStart(now).getTime() - nowMs) / 1000)
+      blocks.push({
+        reason: 'AGGREGATE_MONTHLY_SPEND_CAP_REACHED',
+        allowedAtMs: getNextUtcMonthStart(now).getTime(),
+        message: "The Tutor has reached this month's limit for everyone.",
+      });
+    }
+
+    if (blocks.length > 0) {
+      const block = blocks.reduce((longest, b) =>
+        b.allowedAtMs > longest.allowedAtMs ? b : longest
       );
       txResult = await reject(
-        'AGGREGATE_MONTHLY_SPEND_CAP_REACHED',
-        retrySec,
-        `The platform monthly Tutor budget has been reached. ${TUTOR_FALLBACK_AVAILABILITY_GUIDANCE}`
+        block.reason,
+        (block.allowedAtMs - nowMs) / 1000,
+        block.message,
+        { retryAt: new Date(block.allowedAtMs).toISOString() }
       );
       return txResult;
     }

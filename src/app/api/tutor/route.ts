@@ -52,13 +52,16 @@ import {
 } from '@/lib/limits/pricing';
 import {
   quotaRejectionToHttpStatus,
+  resolveTutorQuotaConfig,
   type TutorQuotaMode,
 } from '@/lib/limits/quotas';
 import {
+  getLearnerTutorUsage,
   raiseTutorReservation,
   reserveTutorAttemptBudget,
   settleSpendReservation,
 } from '@/lib/limits/spend';
+import { tutorUsageHeaders } from '@/lib/limits/tutor-usage';
 import {
   evaluateDependencyOutageAlert,
   evaluateTutorFailureRateAlert,
@@ -767,6 +770,7 @@ export async function POST(request: Request) {
     // 2. Atomic rolling quota & pre-spend cash/token reservation BEFORE provider attempt
     //    (fail closed on missing tables; verify turn fencing & assessment lock inside the lock!)
     let activeReservationId: string | null = null;
+    let usageHeaders: Record<string, string> = {};
     try {
       const budgetRes = await reserveTutorAttemptBudget({
         learnerId: learner.learnerId,
@@ -849,13 +853,30 @@ export async function POST(request: Request) {
             degradationMode: quotaReasonToDegradationMode(budgetRes.reason),
             code: budgetRes.reason,
             retryAfterSeconds: budgetRes.retryAfterSeconds,
+            retryAt: budgetRes.retryAt,
             message: budgetRes.message,
           }),
-          { 'X-Introspect-Request-Id': requestId }
+          {
+            'X-Introspect-Request-Id': requestId,
+            ...tutorUsageHeaders(
+              learner.isGuest
+                ? null
+                : await getLearnerTutorUsage(learner.learnerId, { pool }).catch(() => null)
+            ),
+          }
         );
       }
 
       activeReservationId = budgetRes.reservation.id;
+      usageHeaders = tutorUsageHeaders(
+        learner.isGuest
+          ? null
+          : {
+              used: budgetRes.snapshot.learnerLogicalTurnsIn24h,
+              limit: resolveTutorQuotaConfig().maxLogicalTurnsPer24h,
+              nextChangeInSeconds: null,
+            }
+      );
     } catch (err) {
       unregisterActiveTurnAbort(turn.id);
       await finalizeTutorTurnFenced({
@@ -1639,6 +1660,7 @@ export async function POST(request: Request) {
           'X-Introspect-Tool-Choice': LITHOSAI_TOOL_CHOICE,
           'X-Introspect-Server-Overhead-Ms': String(serverOverheadMs),
           'X-Introspect-Region': process.env.VERCEL_REGION || 'local',
+          ...usageHeaders,
         },
       });
     } catch (err) {

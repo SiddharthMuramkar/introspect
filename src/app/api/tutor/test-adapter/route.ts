@@ -67,6 +67,8 @@ const QuotaOverrideSchema = z
     maxStartsPerMinute: z.number().int().min(0).optional(),
     maxLogicalTurnsPer24h: z.number().int().min(0).optional(),
     maxCompletionTokensPer24h: z.number().int().min(0).optional(),
+    aggregateDailyCapMicrousd: z.number().int().min(0).optional(),
+    aggregateMonthlyCapMicrousd: z.number().int().min(0).optional(),
   })
   .strict();
 
