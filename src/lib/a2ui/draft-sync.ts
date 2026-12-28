@@ -1,4 +1,7 @@
-import { purgeBrowserDraftStorage } from '@/lib/auth/client-storage';
+import {
+  isBrowserDraftStorageLocked,
+  purgeBrowserDraftStorage,
+} from '@/lib/auth/client-storage';
 
 /**
  * Shared prefix matched by `src/lib/auth/client-storage.ts` (`introspect:`)
@@ -273,6 +276,7 @@ export function ensureBrowserDraftScopeForLearner(
   storageOverride?: Storage,
   options: { isGuest?: boolean } = {}
 ): { purgedPreviousAccount: boolean } {
+  if (isBrowserDraftStorageLocked()) return { purgedPreviousAccount: false };
   const storage =
     storageOverride ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
   if (!storage || !learnerId) return { purgedPreviousAccount: false };
@@ -371,6 +375,7 @@ export function writeLocalSurfaceDraft(
   entry: StoredSurfaceDraft,
   storageOverride?: Storage
 ): void {
+  if (isBrowserDraftStorageLocked()) return;
   const storage =
     storageOverride ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
   if (!storage) return;

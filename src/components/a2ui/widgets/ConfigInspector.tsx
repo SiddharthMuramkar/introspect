@@ -28,6 +28,7 @@ import type {
 } from '@/lib/contracts';
 import { sanitizeForA2uiDataModel } from '@/lib/a2ui/client-surface-utils';
 import { canonicalDeepEqual } from '@/lib/a2ui/draft-sync';
+import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
 import {
   LESSON_NO_ANSWER_MESSAGE,
   focusElementAfterAction,
@@ -179,7 +180,9 @@ function readEditorScrollStorage(surfaceId: string, tabId: string): number | nul
 }
 
 function writeEditorScrollStorage(surfaceId: string, tabId: string, scrollTop: number): void {
-  if (typeof window === 'undefined' || !surfaceId || !tabId) return;
+  if (typeof window === 'undefined' || !surfaceId || !tabId || isBrowserDraftStorageLocked()) {
+    return;
+  }
   try {
     window.sessionStorage.setItem(
       `introspect:scroll:${surfaceId}:${tabId}`,
