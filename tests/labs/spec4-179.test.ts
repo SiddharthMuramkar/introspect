@@ -726,7 +726,7 @@ describe('Spec 4 #179 — 4.2.3 Step 2: calculated_total_usd and conflict_detect
     typedAsText.input_schema.properties.conflict_detected.type = 'string';
     const res = runCheck(JSON.stringify(typedAsText, null, 2));
     expect(res.valid).toBe(false);
-    expect(res.diagnostics.some((d) => /true or false/i.test(d.message))).toBe(true);
+    expect(res.diagnostics.some((d) => /yes-or-no switch/i.test(d.message))).toBe(true);
   });
 });
 

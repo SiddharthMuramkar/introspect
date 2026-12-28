@@ -377,10 +377,10 @@ const ALL_24_STEPS: StepScenario[] = [
   },
 ];
 
-describe('Ticket #143 — Step-scoped config validation across all 22 Steps (12 exercises)', () => {
-  it('covers all 22 Steps across all 12 real exercises (21 repair + 1 audit)', () => {
-    expect(ALL_24_STEPS).toHaveLength(22);
-    expect(ALL_24_STEPS.filter((s) => !s.isAuditOnly)).toHaveLength(21);
+describe('Ticket #143 — Step-scoped config validation across all 20 Steps (12 exercises)', () => {
+  it('covers all 20 Steps across all 12 real exercises (19 repair + 1 audit)', () => {
+    expect(ALL_24_STEPS).toHaveLength(20);
+    expect(ALL_24_STEPS.filter((s) => !s.isAuditOnly)).toHaveLength(19);
     expect(ALL_24_STEPS.filter((s) => s.isAuditOnly)).toHaveLength(1);
   });
 
@@ -702,7 +702,7 @@ describe('Ticket #143 — Step-scoped config validation across all 22 Steps (12 
           }
         }
       }
-      expect(checkedSteps).toBe(22);
+      expect(checkedSteps).toBe(20);
     });
 
     it('updates 3.1.1 Step 4 and 3.4.2 Step 3 openers and the four asset tutor_notes so none assume prior check results remain open', async () => {

@@ -212,7 +212,7 @@ validation_rules:
       - input_schema.properties.conflict_detected.type
       - inputSchema.properties.conflict_detected.type
     equals: boolean
-    message: "Nothing marks whether the manifest contradicts itself as true or false."
+    message: "Nothing flags whether the manifest contradicts itself as a yes-or-no switch."
   - id: manifest_required_fields_kept
     type: value_present
     file_id: shipment_manifest_schema

@@ -789,7 +789,9 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
       {
         file: 'content/lessons/domain-1/topic-1-1-lesson-2.yaml',
         archetype: 'agentic_loop',
-        requiredPhrasesInLesson: [
+        // Step 1 uses the simulator with open-ended prediction copy; Steps 3 & 4 now use What-if Labs (#173).
+        requiredPhrasesInLesson: [],
+        requiredLiveLabels: [
           'Send user request',
           'Model returns stop_reason: "tool_use"',
           'Execute tool and append tool_result',
@@ -817,10 +819,10 @@ describe('Spec #101 / Issue #108 — Exhaustive simulation reachability, failure
       {
         file: 'content/lessons/domain-4/topic-4-2-lesson-3.yaml',
         archetype: 'validation_retry',
-        // The Lesson describes three situations and the learner picks the events, so it names only
-        // the shared first event. The rest must still exist for those situations to be playable.
-        requiredPhrasesInLesson: ['Generate structured JSON candidate'],
+        // Spec 4 (#179) replaced Steps 3 & 4 with What-if and Request Labs; keep live table label coverage for "Show me another way".
+        requiredPhrasesInLesson: [],
         requiredLiveLabels: [
+          'Generate structured JSON candidate',
           'Claude reads $700 where the manifest prints $1,200',
           'Claude leaves out the $500 storage fee stamped waived',
           'Send the $500 difference back for 1 repair',

@@ -1522,6 +1522,14 @@ const EXERCISE_CASES: ExerciseCase[] = [
                   description: 'Customs broker ID, or null if none is listed.',
                 },
                 declared_total_usd: { type: 'number', description: 'Total charge in USD.' },
+                calculated_total_usd: {
+                  type: 'number',
+                  description: 'Sum of line-item charges in USD.',
+                },
+                conflict_detected: {
+                  type: 'boolean',
+                  description: 'Flags whether the manifest contradicts itself.',
+                },
                 source_section: { type: 'string', description: 'Heading above the total.' },
                 source_quote: { type: 'string', description: 'Printed total line.' },
                 line_items: {
@@ -1543,6 +1551,8 @@ const EXERCISE_CASES: ExerciseCase[] = [
                 'incoterm',
                 'customs_broker_id',
                 'declared_total_usd',
+                'calculated_total_usd',
+                'conflict_detected',
                 'source_section',
                 'source_quote',
                 'line_items',

@@ -1342,6 +1342,44 @@ const RULE_LINE_SAMPLES: RuleLineSample[] = [
   },
   {
     assetRelPath: 'domain-4/asset_d4_t2_l3_ex3_schema_inspector.yaml',
+    ruleId: 'manifest_calculated_total_numeric',
+    makeBroken: (ref) => {
+      const parsed = JSON.parse(ref.shipment_manifest_schema);
+      parsed.input_schema.properties.calculated_total_usd.type = 'string';
+      const broken = JSON.stringify(parsed, null, 2);
+      const calcLine = findLine(broken, '"calculated_total_usd":');
+      const typeLine =
+        broken
+          .split(/\r?\n/)
+          .findIndex((l, idx) => idx >= calcLine - 1 && l.includes('"type": "string"')) + 1;
+      return {
+        files: { ...ref, shipment_manifest_schema: broken },
+        expectedFileId: 'shipment_manifest_schema',
+        expectedLine: typeLine,
+      };
+    },
+  },
+  {
+    assetRelPath: 'domain-4/asset_d4_t2_l3_ex3_schema_inspector.yaml',
+    ruleId: 'manifest_conflict_detected_boolean',
+    makeBroken: (ref) => {
+      const parsed = JSON.parse(ref.shipment_manifest_schema);
+      parsed.input_schema.properties.conflict_detected.type = 'string';
+      const broken = JSON.stringify(parsed, null, 2);
+      const confLine = findLine(broken, '"conflict_detected":');
+      const typeLine =
+        broken
+          .split(/\r?\n/)
+          .findIndex((l, idx) => idx >= confLine - 1 && l.includes('"type": "string"')) + 1;
+      return {
+        files: { ...ref, shipment_manifest_schema: broken },
+        expectedFileId: 'shipment_manifest_schema',
+        expectedLine: typeLine,
+      };
+    },
+  },
+  {
+    assetRelPath: 'domain-4/asset_d4_t2_l3_ex3_schema_inspector.yaml',
     ruleId: 'manifest_required_fields_kept',
     makeBroken: (ref) => {
       const parsed = JSON.parse(ref.shipment_manifest_schema);

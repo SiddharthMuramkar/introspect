@@ -476,7 +476,7 @@ describe('Ticket #142 Slice 1: Step-to-decision mapping, presentation order & sc
       const referencingBeats = bundle.lesson.teaching_beats.filter((beat) =>
         beat.asset_ids.includes(sw.asset_id)
       );
-      expect(referencingBeats.length).toBeGreaterThanOrEqual(2);
+      expect(referencingBeats.length).toBeGreaterThanOrEqual(1);
       continuedSteps += referencingBeats.length - 1;
 
       const referencingBeatIds = new Set(referencingBeats.map((b) => b.beat_id));
@@ -491,7 +491,7 @@ describe('Ticket #142 Slice 1: Step-to-decision mapping, presentation order & sc
         ).toBe(true);
       }
     }
-    expect(continuedSteps).toBe(28);
+    expect(continuedSteps).toBe(23);
 
     // 3.3.1 specific requirement: everything after Decision 1 belongs to Step 4
     const l331 = loaded.lessons.find((b) => b.lesson.lesson_id === 'topic-3-3-lesson-1')!;
