@@ -772,7 +772,7 @@ export function formatBenchmarkHelp(): string {
     '  PREVIEW_SECONDARY_AUTH_HEADER  or PREVIEW_SECONDARY_BEARER_TOKEN for a second learner',
     '  PREVIEW_TERTIARY_AUTH_HEADER   or PREVIEW_TERTIARY_BEARER_TOKEN for a third learner (full 64-turn runs)',
     '  WORKOS_CLIENT_ID + WORKOS_API_KEY + PREVIEW_{PRIMARY,SECONDARY,TERTIARY}_{EMAIL,PASSWORD}',
-    '  Live full 64-turn runs split Lesson turns across primary (1..20) + tertiary (21..40) and Debrief/Drill on secondary so every learner stays <= 30 turns/24h.',
+    '  Live full 64-turn runs split Lesson turns across primary (1..20) + tertiary (21..40) and Debrief/Drill on secondary so every learner stays well under 100 messages/24h.',
     '  Live --lesson-only runs need two learners (primary 1..20 + secondary/tertiary 21..40).',
     '',
     'Release Threshold Gates:',
@@ -918,12 +918,12 @@ export async function runPreviewBenchmark(
   const tertiaryAuth = resolveLearnerAuthProvider('tertiary', config.tertiaryAuthHeader, scrubber);
   if (!isLoopback && !config.lessonOnly && (!secondaryAuth || !tertiaryAuth)) {
     throw new Error(
-      'Live 64-turn benchmarks require distinct secondary (Debrief/Drill) and tertiary (Lesson turns 21–40) WorkOS learners so every learner stays under the 30-turn rolling 24h cap (or pass --lesson-only with primary + secondary).'
+      'Live 64-turn benchmarks require distinct secondary (Debrief/Drill) and tertiary (Lesson turns 21–40) WorkOS learners so every learner stays well under the 100-message 24h cap (or pass --lesson-only with primary + secondary).'
     );
   }
   if (!isLoopback && config.lessonOnly && !secondaryAuth && !tertiaryAuth) {
     throw new Error(
-      'Live --lesson-only benchmarks require a distinct secondary or tertiary WorkOS learner to split the 40 Lesson turns within the 30-turn rolling 24h cap.'
+      'Live --lesson-only benchmarks require a distinct secondary or tertiary WorkOS learner to split the 40 Lesson turns well within the 100-message 24h cap.'
     );
   }
   const debriefClient = secondaryAuth
