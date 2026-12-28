@@ -1109,7 +1109,8 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
             }
             if (extra) {
               expect(lookupParts[0].code).toMatch(/repair/i);
-              expect(lookupParts[0].code).toContain('repairs+33');
+              expect(lookupParts[0].code).toContain('repairs, …');
+              expect(lookupParts[0].code).not.toContain('repairs+33');
               expect(lookupParts[0].code).not.toContain('33 more');
               expect(lookupParts[0].code).not.toContain('34 more');
             }
@@ -1385,6 +1386,7 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
       teaching_beats: Array<{
         beat_id: string;
         target_concept: string;
+        exam_traps?: string[];
         check_goal: string;
         asset_ids: string[];
         learner?: { explain: string; try_it: string; opener: string; starters: string[] };
@@ -1429,6 +1431,8 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
       /merging unrelated tools while keeping those samples stays bloated and blurs inputs/i
     );
     expect(step1.explain).not.toMatch(/merging keeps the size/i);
+    expect(step1.explain).not.toMatch(/skip this/i);
+    expect(step1.explain).toMatch(/system-prompt instructions to ignore unused tools leave them in the window/i);
     expect(step1.explain).toContain('(calls can fail)');
     expect(step1.explain).toMatch(/\(calls can fail\)\.\s+/);
     expect(step1.explain).not.toContain('(calls fail)');
@@ -1464,7 +1468,8 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
       expect(text, `Step 3 ${field} spoiled "first or last"`).not.toMatch(/first or last/i);
     }
 
-    const step4 = lessonYaml.teaching_beats[3].learner!;
+    const step4Beat = lessonYaml.teaching_beats[3];
+    const step4 = step4Beat.learner!;
     expect(step4.explain).toMatch(
       /saved reading work \(a \*\*cache entry\*\*\) lasts five minutes by default/i
     );
@@ -1479,8 +1484,28 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
     );
     expect(step4.try_it).toMatch(/marks \(cache breakpoints\)/i);
     expect(step4.try_it).not.toMatch(/cache_control|ephemeral/i);
+    expect(step4Beat.target_concept).toMatch(/under 5 minutes apart/i);
+    expect(step4Beat.target_concept).toMatch(/swapping unchanged parts/i);
+    expect(step4Beat.target_concept).toMatch(/purely procedural/i);
+    expect(step4Beat.target_concept).toMatch(/plausible distractors obeying all stated constraints/i);
+    expect(step4Beat.check_goal).toMatch(/under 5 minutes apart/i);
+    expect(step4Beat.check_goal).toMatch(/purely procedural/i);
+    expect(step4Beat.check_goal).toMatch(/plausible distractors obeying all constraints/i);
+    const step4TrapsJoined = (step4Beat.exam_traps ?? []).join(' ');
+    expect(step4TrapsJoined).toMatch(/Rules and Price list/i);
+    expect(step4TrapsJoined).toMatch(/20 minutes/i);
+    expect(step4TrapsJoined).toMatch(/purely procedural/i);
+    expect(step4TrapsJoined).toMatch(/plausible engineering mistake/i);
 
     const cacheAsset = readLabAsset('asset_d5_t1_l1_cache_request');
     expect(cacheAsset.tutor_notes).toMatch(/well under five minutes apart/i);
+
+    const quiz1Yaml = parseYaml(
+      fs.readFileSync(
+        path.resolve(process.cwd(), 'content/assets/domain-5/asset_d5_t1_l1_quiz_1.yaml'),
+        'utf8'
+      )
+    ) as { prompt_markdown: string };
+    expect(quiz1Yaml.prompt_markdown).toMatch(/\(WO means work order\)/);
   });
 });

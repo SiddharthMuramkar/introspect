@@ -81,7 +81,7 @@ teaching_beats:
       explain: |
         Everything Claude reads and writes fills its **context window**, measured in **tokens** (words or word parts). Most Claude models hold 1,000,000 tokens; this campsite caps requests at 200,000 because Claude's **attention budget** (limited focus) shrinks as context grows. Managing context is **context engineering**.
 
-        System prompts, files loaded up front, and tool lists go with every request before anyone types. Each tool definition (**schema**) explains its job and inputs. Cut sample responses, not input descriptions: bare names make Claude guess inputs (calls can fail). Merging unrelated tools while keeping those samples stays bloated and blurs inputs; "skip this" rules remove nothing.
+        System prompts, files loaded up front, and tool definitions (**schemas** explaining their jobs and inputs) go with every request. Cut sample responses, not input descriptions: bare names make Claude guess inputs (calls can fail). Merging unrelated tools while keeping those samples stays bloated and blurs inputs; system-prompt instructions to ignore unused tools leave them in the window.
 
         **Tool search** keeps large catalogs out of the window until Claude searches tool names, descriptions, and inputs for matching words.
       try_it: "Send the campsite check-in request for pitch (campsite spot) 14 as it stands and check both the size bar and Claude's reply. Then try different combinations of tool groups and send again."
@@ -166,20 +166,24 @@ teaching_beats:
   - beat_id: beat_4_conceptual_prefix_stability
     title: "Conceptual Prefix-Caching Awareness & Static-First Layout"
     target_concept: >
-      Prefix caching reuses reading work across the longest identical leading prefix (tools,
-      system prompt, messages) up to the first difference. Static rules, fixed-order tool
-      definitions, and unchanging references belong ahead of per-request values like
-      timestamps, live counts, and the latest message. In alternate views, keep "From your
-      tutor" and Situation boxes to brief neutral setup—NEVER state the front-vs-tail
-      ordering rule or answer above choices. Stick to plain words; explain any new term.
+      Prompt caching reuses reading work across the longest identical prefix (tools, system,
+      messages) up to the first difference—swapping unchanged parts between requests breaks
+      reuse at the swap even within 5 minutes. Put static parts before changing values
+      (timestamps, counts, messages). Default cache lasts 5 minutes: reuse examples MUST sit
+      under 5 minutes apart (e.g. 2 minutes); over 5 minutes expires. Alternate views: keep
+      "From your tutor"/Situation purely procedural (NEVER state prefix-reuse or ordering
+      rules), use plausible distractors obeying all stated constraints, and plain words.
     exam_traps:
       - "Injecting dynamic wall-clock timestamps or session turn numbers at the very top of the system prompt"
-      - "Reordering tool schemas dynamically on each request, breaking prefix reuse across turns"
-      - "In alternate views, stating the front-vs-tail ordering rule (e.g., fixed rules/tools/tables first and dates/counts/messages last) inside 'From your tutor' or a Situation box right above choices, or using unexplained jargon"
+      - "Swapping or reordering unchanged parts (such as Rules and Price list, or tool schemas) between two requests breaks prefix reuse at the swap even within the 5-minute default cache lifetime—never answer 'yes' to whether swapping order between requests reuses the swapped parts"
+      - "Assuming a default 5-minute cache still hits after a longer gap (such as 20 minutes); in alternate views, any example showing cache reuse MUST place the two requests well under 5 minutes apart (e.g., 2 minutes)"
+      - "In alternate views, stating any prefix-reuse or ordering rule (such as 'reading work is reused up to the first difference' or 'changeless text kept together at the start') inside 'From your tutor' or a Situation box above choices—keep 'From your tutor' purely procedural (just tell the learner what to pick)"
+      - "In alternate views, writing absurd throwaway distractors (such as 'shuffle all five parts') or choices that contradict constraints stated in the prompt (such as moving fixed parts)—every distractor must be a plausible engineering mistake obeying the scenario's constraints"
     check_goal: >
-      Learner reorders campsite request parts across two guests to maximize cache reuse. In
-      alternate views: keep "From your tutor" and Situation boxes strictly neutral—never state
-      the front-vs-tail ordering rule or answer before the learner chooses—and use plain words.
+      Learner orders campsite parts across two guests (2 minutes apart) for cache reuse.
+      Alternate views: keep requests under 5 minutes apart, make "From your tutor"/Situation
+      purely procedural (no prefix/ordering rules), and use plausible distractors obeying all
+      constraints.
     asset_ids:
       - asset_d5_t1_l1_cache_request
     learner:

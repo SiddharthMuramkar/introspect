@@ -23,8 +23,8 @@ tutor_notes: >
 prompt_markdown: >-
   An office building's assistant has 160 tools, with tool search turned on. A tenant writes,
   "The heating is broken." Claude searches for "heating" and finds nothing. The right tool
-  is `create_wo_mech`, and its description says "Opens a WO for the mechanical team." What
-  should you change?
+  is `create_wo_mech`, and its description says "Opens a WO for the mechanical team" (WO
+  means work order). What should you change?
 options:
   - option_id: opt_hcx5js5k
     label: "Turn tool search off, so that the 160 definitions load at the start and Claude can compare them"

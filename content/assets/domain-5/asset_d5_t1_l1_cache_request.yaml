@@ -18,19 +18,25 @@ tutor_notes: >
   Prompt caching request-order lab under Task Statement 5.1. Do not tell the learner where
   Free pitches now belongs before they discover it. Prompt caching matches the longest
   identical prefix in API order (tool definitions, system prompt, messages) up to the first
-  difference—whether a value changed or the same parts appear in another order. The cache
-  holds the work of reading, not a finished answer, and does not shrink the context window.
-  The two guest requests are two minutes apart (14:02 and 14:04), within the default
-  five-minute cache lifetime, and each hit refreshes that window. If inventing another
-  example (such as for 'Show me another way'), keep the two requests well under five
-  minutes apart (e.g. two minutes) so the default five-minute cache has not expired. In
-  this exercise, moving a part resets to a fresh pair of requests with an empty cache (the API has no manual
-  cache-clear command; changing order simply produces a new prefix). Placing stable reference
-  text inside each new user message makes Claude read it again on every turn; starting a
-  growing chat over loses earlier turns without improving reuse. Keep guidance conceptual—no
-  low-level caching syntax or code flags. In alternate views, keep "From your tutor" and
-  Situation boxes to brief neutral setup—never state the front-vs-tail ordering rule or
-  answer above choices—and stick to plain words already taught (explain any new term inline).
+  difference—whether a value changed or the same parts appear in another order. Swapping
+  the order of static parts (such as Rules and Price list) between two requests breaks
+  reuse at the swap even within five minutes and even with identical text—the answer to
+  whether swapping order reuses those parts is always no. The cache holds the work of
+  reading, not a finished answer, and does not shrink the context window. The two guest
+  requests are two minutes apart (14:02 and 14:04), within the default five-minute cache
+  lifetime, and each hit refreshes that window. If inventing another example (such as for
+  'Show me another way'), keep the two requests well under five minutes apart (e.g. two
+  minutes) so the default five-minute cache has not expired—gaps over five minutes (such as
+  20 minutes) expire the default cache. In this exercise, moving a part resets to a fresh
+  pair of requests with an empty cache (the API has no manual cache-clear command; changing
+  order simply produces a new prefix). Placing stable reference text inside each new user
+  message makes Claude read it again on every turn; starting a growing chat over loses
+  earlier turns without improving reuse. Keep guidance conceptual—no low-level caching
+  syntax or code flags. In alternate views, keep "From your tutor" and Situation boxes
+  purely procedural—never state any prefix-reuse or ordering rule above choices—use only
+  plausible engineering distractors that obey all stated constraints (never absurd
+  throwaway choices like shuffling fixed parts), and stick to plain words already taught
+  (explain any new term inline).
 lab:
   form: order
   goal: Answer two guests, with as little as possible read again.

@@ -58,7 +58,7 @@ lab:
         - { text: '{"type":"tool_result","content":"id', tokens: 500 }
         - { text: ", size/power/lake", tokens: 1000, when: { essentials: true } }
         - { text: ", name/photos", tokens: 2000, when: { photos: true } }
-        - { text: ", repairs+33", tokens: 8500, when: { extra: true } }
+        - { text: ", repairs, …", tokens: 8500, when: { extra: true } }
         - { text: '"}', tokens: 0 }
     - id: note_middle
       name: The guest's condition
