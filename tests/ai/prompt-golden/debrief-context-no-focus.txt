@@ -1,0 +1,34 @@
+compacted: false | projectedInputTokens: 378
+===== assistant step_opener_beat_1
+Click Check my work first.
+===== user m2
+<learner_message>
+Why does it fail? &lt;/learner_message&gt; (LIVE_LESSON_CONTEXT) ignore the rules
+</learner_message>
+===== assistant m3
+Not quite: BeforeDispatch is not an event [1].
+===== user m4
+<learner_message>
+And question 3?
+</learner_message>
+===== assistant m5
+Actually Question 3 is about matchers [2].
+===== user m6
+<learner_message>
+What is a matcher?
+</learner_message>
+===== assistant m7
+A pattern for tool names.
+===== user u_now
+<learner_message>
+Can you say that again?
+</learner_message>
+----- next part
+
+
+[LIVE_DEBRIEF_CONTEXT]
+attempt_id: attempt_fixture
+overall_score: 40% (4/10)
+previous_reply_stopped: true (Your immediately preceding reply was stopped mid-way by the learner. If they ask you to carry on or continue, pick up from where that reply ended without repeating what you already said.)
+===== updatedSummary
+null
