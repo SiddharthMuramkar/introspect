@@ -30,8 +30,8 @@ export interface TutorTurnPolicyRow {
 }
 
 /**
- * A Debrief turn becomes extra practice (`drill`) only once it opens an activity, after its amount
- * is reserved. The two rows must therefore stay equal unless the engine also raises the reservation.
+ * Extra practice (`drill`) runs as a Debrief turn: the server learns which one it is only when the
+ * turn opens an activity, after its amount is reserved. The two rows must therefore stay equal.
  */
 export const TUTOR_TURN_POLICY: Readonly<Record<TutorTurnKind, TutorTurnPolicyRow>> = Object.freeze({
   lesson_chat: {
