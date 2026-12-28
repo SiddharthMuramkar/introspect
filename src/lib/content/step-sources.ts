@@ -118,16 +118,6 @@ export interface SelectedStepSources {
 
 type TeachingBeat = LessonDocument['teaching_beats'][number];
 
-function groupBy<T>(items: Iterable<T>, keyOf: (item: T) => string | undefined): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const key = keyOf(item);
-    if (key === undefined) continue;
-    groups.set(key, [...(groups.get(key) ?? []), item]);
-  }
-  return groups;
-}
-
 function isUsable(chunk: RetrievedChunk): boolean {
   return (
     chunk.scopeStatus !== 'out_of_scope_rule' &&
@@ -184,7 +174,7 @@ function chooseForStep(input: {
   beat: TeachingBeat;
   /** Search results for the Step, closest first. */
   found: readonly RetrievedChunk[];
-  pinnable: ReadonlyMap<string, RetrievedChunk[]>;
+  pinnable: ReadonlyMap<string, readonly RetrievedChunk[]>;
   objectives: ReadonlyArray<readonly RetrievedChunk[]>;
   namespace: string;
 }): StepSource[] {
@@ -218,7 +208,7 @@ function chooseForStep(input: {
     [...sections].map((parts) => toStepSource(origin, parts, distance, input.namespace));
   return [
     ...entries('pinned', pinned),
-    ...entries('docs', groupBy(closest, (chunk) => chunk.sectionKey).values()),
+    ...entries('docs', Map.groupBy(closest, (chunk) => chunk.sectionKey).values()),
     ...entries('exam_guide', objectives),
   ].map((source, i) => ({ rank: i + 1, ...source }));
 }
@@ -246,9 +236,9 @@ export async function selectStepSources(
     { namespace, maxChunks: Number.POSITIVE_INFINITY }
   );
   const usable = chunks.filter(isUsable);
-  const pinnable = groupBy(usable, (chunk) => chunk.sectionKey);
+  const pinnable = Map.groupBy(usable, (chunk) => chunk.sectionKey);
   const guide = usable.filter((chunk) => chunk.docSlug === EXAM_GUIDE_DOC_SLUG);
-  const guideByObjective = groupBy(guide, objectiveOf);
+  const guideByObjective = Map.groupBy(guide, objectiveOf);
 
   const selected: SelectedStepSources[] = [];
   let next = 0;
@@ -263,7 +253,7 @@ export async function selectStepSources(
         topK: SEARCH_RESULTS_PER_STEP,
       });
       const objectives = lesson.task_statement_ids.flatMap((id) => [
-        ...groupBy(guideByObjective.get(id) ?? [], (chunk) => chunk.sectionKey).values(),
+        ...Map.groupBy(guideByObjective.get(id) ?? [], (chunk) => chunk.sectionKey).values(),
       ]);
       selected[position] = {
         lessonId: lesson.lesson_id,
