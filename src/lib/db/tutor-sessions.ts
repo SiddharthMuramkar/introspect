@@ -1095,6 +1095,7 @@ export async function refreshTutorSessionPreloadCitations(params: {
 }
 
 export async function listTutorSessionMessages(sessionId: string): Promise<StoredMessageRow[]> {
+  const now = getServerClock().now();
   const res = await dbQuery<RawMessageRow>(
     `SELECT id, session_id, turn_id, seq, role, message_text,
             message_status, hidden_for_attempt_id, created_at
@@ -1107,12 +1108,30 @@ export async function listTutorSessionMessages(sessionId: string): Promise<Store
               FROM attempts a
              WHERE a.id = m.hidden_for_attempt_id
                AND a.status = 'in_progress'
+               AND (a.expires_at IS NULL OR a.expires_at > $2)
           )
         )
       ORDER BY m.seq ASC`,
-    [sessionId]
+    [sessionId, now]
   );
   return res.rows.map(mapStoredMessageRow);
+}
+
+export function buildMessageStatusMaps(messages: ReadonlyArray<StoredMessageRow>): {
+  messageSeqs: Record<string, number>;
+  messageStatuses: Record<string, StoredMessageStatus>;
+} {
+  const messageSeqs: Record<string, number> = {};
+  const messageStatuses: Record<string, StoredMessageStatus> = {};
+  for (const row of messages) {
+    if (row.message.id) {
+      messageSeqs[row.message.id] = row.seq;
+      if (row.messageStatus) {
+        messageStatuses[row.message.id] = row.messageStatus;
+      }
+    }
+  }
+  return { messageSeqs, messageStatuses };
 }
 
 export async function getLessonProgress(
@@ -2765,6 +2784,7 @@ export async function getSessionUnfinishedTurns(sessionId: string): Promise<{
                 FROM attempts a
                WHERE a.id = t.hidden_for_attempt_id
                  AND a.status = 'in_progress'
+                 AND (a.expires_at IS NULL OR a.expires_at > $2)
             )
           )
           AND (

@@ -45,7 +45,7 @@ export interface WidgetCallbacksValue {
     surfaceId: string,
     args: { files: Record<string, string>; activeFileId: string | null; submissionId?: string }
   ) => Promise<RpcResponse | null | undefined> | void;
-  /** Active Teaching beat id (`beatId`) in the Lesson workspace (used for per-Step config check scoping and per-Step simulation runs). */
+  /** Active Teaching beat id (`beatId`) in the Lesson workspace (used for per-Step config check scoping, per-Step simulation runs, and Step-owned walkthrough decisions; undefined in Debrief or standalone widgets). */
   activeBeatId?: string | null;
   onCommitScenarioStage?: (
     surfaceId: string,
@@ -77,8 +77,6 @@ export interface WidgetCallbacksValue {
   isLessonQuiz?: boolean;
   /** First Teaching beat id that uses each authored surfaceId (for migrating pre-change saved runs into the first Step). */
   firstBeatIdBySurfaceId?: Record<string, string>;
-  /** Active Teaching beat ID when rendered inside a Lesson Step (undefined in Debrief or standalone widgets). */
-  currentBeatId?: string | null;
   /** Ordered Teaching beat IDs for the current Lesson, used to resolve Step-owned walkthrough decisions. */
   beatOrder?: readonly string[];
 }
@@ -915,7 +913,6 @@ export function WidgetError({
   testId,
 }: {
   children?: ReactNode;
-  detail?: string;
   signedOut?: boolean;
   testId?: string;
 }) {

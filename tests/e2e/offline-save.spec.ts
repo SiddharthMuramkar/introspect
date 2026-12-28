@@ -55,10 +55,9 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
   test('AC #1, #2, #9 & flags: cancels Submit on Back during slow save (both tests), auto-retries within 5s without click, single-fire screen-reader announcements, flags never block Submit', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Run full #150 suite on desktop-chrome');
     test.setTimeout(90_000);
 
-    const uid = `wos_t150_ac129_${Date.now()}`;
+    const uid = `wos_t150_ac129_${testInfo.project.name}_${Date.now()}`;
     await signInLearner(page, uid);
 
     // --- PART A: Topic Test ---
@@ -127,6 +126,7 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
     await page.getByTestId('review-submit-button').click();
     await expect(page.getByTestId('review-before-submit')).toBeVisible();
 
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page.getByTestId('confirm-submit-button')).toHaveText('Saving answers…');
     await expect(page.getByTestId('review-back-button')).toBeEnabled();
@@ -154,6 +154,7 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
     await page.getByTestId('review-submit-button').click();
     await expect(page.getByTestId('review-before-submit')).toBeVisible();
     // Clicking Submit MUST proceed immediately without blocking on the failed flag!
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page).toHaveURL(new RegExp(`/attempts/${ttAttemptId}/results$`), {
       timeout: 15_000,
@@ -178,6 +179,7 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
     await page.getByTestId('option-A').click();
     await page.getByTestId('review-submit-button').click();
     await expect(page.getByTestId('review-before-submit')).toBeVisible();
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page.getByTestId('confirm-submit-button')).toHaveText('Saving answers…');
     await expect(page.getByTestId('back-to-questions-button')).toBeEnabled();
@@ -196,10 +198,9 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
     page,
     context,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Run full #150 suite on desktop-chrome');
     test.setTimeout(90_000);
 
-    const uid = `wos_t150_ac34_${Date.now()}`;
+    const uid = `wos_t150_ac34_${testInfo.project.name}_${Date.now()}`;
     await signInLearner(page, uid);
 
     await page.goto('/mocks/mock-exam-1');
@@ -338,10 +339,9 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
   test('AC #5 & zero Failed to fetch: lost Start reply opens running test within 15s, non-started shows retry message, Abandon no-reply shows plain message, lost Submit reply opens results', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Run full #150 suite on desktop-chrome');
     test.setTimeout(90_000);
 
-    const uid = `wos_t150_ac5_${Date.now()}`;
+    const uid = `wos_t150_ac5_${testInfo.project.name}_${Date.now()}`;
     await signInLearner(page, uid);
 
     // 1. Start fails before reaching server -> red box says "The test didn't start. Try again." & Start re-enables
@@ -399,6 +399,7 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
       await route.fetch();
       await route.abort('failed');
     });
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page).toHaveURL(new RegExp(`/attempts/${attemptId}/results$`), {
       timeout: 15_000,
@@ -409,10 +410,10 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
   test('AC #6: blocked Submit shows its reason right above the button and in view at both 1512x850 and 1728x990', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Run full #150 suite on desktop-chrome');
+    const isMobile = testInfo.project.name.includes('mobile');
     test.setTimeout(90_000);
 
-    const uid = `wos_t150_ac6_${Date.now()}`;
+    const uid = `wos_t150_ac6_${testInfo.project.name}_${Date.now()}`;
     await signInLearner(page, uid);
 
     await page.goto('/mocks/mock-exam-1');
@@ -431,11 +432,15 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
     await page.getByTestId('review-submit-button').click();
     await expect(page.getByTestId('review-before-submit')).toBeVisible();
 
-    for (const vp of [
-      { width: 1512, height: 850 },
-      { width: 1728, height: 990 },
-    ]) {
+    const viewports = isMobile
+      ? [{ width: 390, height: 844 }]
+      : [
+          { width: 1512, height: 850 },
+          { width: 1728, height: 990 },
+        ];
+    for (const vp of viewports) {
       await page.setViewportSize(vp);
+      await page.waitForTimeout(550);
       await page.getByTestId('confirm-submit-button').click();
       const guard = page.getByTestId('pre-submit-flush-guard');
       const submitBtn = page.getByTestId('confirm-submit-button');
@@ -462,12 +467,15 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
   test('AC #7 & #8: two computers last-click wins in either arrival order, 5s Review fallback, and ended-elsewhere bars (submitted & abandoned) never showing Time expired', async ({
     browser,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Run full #150 suite on desktop-chrome');
+    const isMobile = testInfo.project.name.includes('mobile');
     test.setTimeout(120_000);
 
-    const uid = `wos_t150_ac78_${Date.now()}`;
-    const ctxA = await browser.newContext();
-    const ctxB = await browser.newContext();
+    const uid = `wos_t150_ac78_${testInfo.project.name}_${Date.now()}`;
+    const ctxOpts = isMobile
+      ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+      : undefined;
+    const ctxA = await browser.newContext(ctxOpts);
+    const ctxB = await browser.newContext(ctxOpts);
     const pageA = await ctxA.newPage();
     const pageB = await ctxB.newPage();
 
@@ -520,6 +528,7 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
       // On Computer A, clicking "Review & submit" fetches latest server answers -> Q1 and Q2 BOTH reflect B!
       await pageA.getByTestId('review-submit-button').click();
       await expect(pageA.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+      await pageA.waitForTimeout(550);
       await pageA.getByTestId('review-jump-0').click();
       await expect(pageA.getByTestId('option-B').locator('input')).toBeChecked();
       await pageA.getByTestId('nav-item-1').click();
@@ -546,6 +555,7 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
       await pageB.unroute('**/api/attempts/*');
 
       // Submit on Computer B -> verify both Q1 and Q2 graded as Option B!
+      await pageB.waitForTimeout(550);
       await pageB.getByTestId('confirm-submit-button').click();
       await expect(pageB).toHaveURL(new RegExp(`/attempts/${attemptId}/results$`), {
         timeout: 15_000,
@@ -602,10 +612,9 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
   test('AC #10: with every request delayed by 3 seconds, every answer is graded as clicked', async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Run full #150 suite on desktop-chrome');
     test.setTimeout(90_000);
 
-    const uid = `wos_t150_ac10_${Date.now()}`;
+    const uid = `wos_t150_ac10_${testInfo.project.name}_${Date.now()}`;
     await signInLearner(page, uid);
 
     await page.goto('/topics/topic-1-1/tests/tt-1-1-end');
