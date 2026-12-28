@@ -1,0 +1,106 @@
+asset_id: asset_d4_t2_l3_freight_facts_lab
+lesson_id: topic-4-2-lesson-3
+widget_kind: what_if_lab
+title: "Freight record: repair, add the letter, or ask a person?"
+task_statement_ids:
+  - "4.3"
+  - "4.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/chain-prompts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to see which fact in the freight draft case decides the best answer
+  WITHOUT quoting or singling out the deciding sentence from the current case, WITHOUT
+  explaining why C fits the current unsolved case, and WITHOUT telling them which fact to
+  switch in the current round. The four answers are A ("Repair with the exact error"), B
+  ("Add the letter and repair"), C ("Ask a person"), and D ("Send the same request again",
+  never best here—only when the API was too busy and Claude never saw the request). At the
+  start, C is best because the one-repair limit is already reached (Fact 3 decides). C is
+  best whenever the limit is reached OR the manifest contradicts itself by counting a
+  waived fee (6 of 8 combinations); otherwise A fits when the $1,200 is on the manifest
+  and B fits when it is only in an unsent letter. Remind learners if asked that reading
+  extracted data happens only at `tool_use` (strict tool) or `end_turn` (structured
+  outputs), and that capping repairs at one or two is our practical advice, not a docs rule.
+lab:
+  form: change_a_fact
+  first_task: "Click the sentence that decides."
+  sentences:
+    - id: draft_case
+      text: "Claude's draft of a freight record says $700 for a charge that should be $1,200."
+      reply: "True, that is the wrong figure—but on its own it does not say whether to repair, add a missing document, or ask a person."
+    - id: source_doc
+      text: "The $1,200 is printed on the manifest."
+      other: "The $1,200 is only in a letter that Claude never got."
+      reply: "True, that says where the $1,200 appears—but it would not force asking a person if a repair were still allowed."
+    - id: figures_agree
+      text: "The manifest's own figures agree."
+      other: "The manifest counts a fee that it also marks as waived."
+      reply: "True, the manifest does not contradict itself—so this fact is not what forces asking a person right now."
+    - id: repair_limit
+      text: "The draft was already repaired once, and one repair is the limit."
+      other: "The draft has not been repaired yet."
+      decides: true
+      reply: "Because the one-repair limit is already reached, stop repairing and ask a person (C), leaving any saved freight record untouched—even though the $1,200 is on the manifest."
+  answers:
+    - id: repair
+      text: "Repair with the exact error"
+      fits: "No repair yet, the manifest's own figures agree, and the $1,200 is printed on the manifest."
+    - id: add_letter
+      text: "Add the letter and repair"
+      fits: "No repair yet, the manifest's own figures agree, and the $1,200 is only in a letter that Claude never got."
+    - id: ask_person
+      text: "Ask a person"
+      fits: "The repair limit is reached, or the manifest counts a fee that it also marks as waived."
+    - id: resend_same
+      text: "Send the same request again"
+      fits: "Only when the API was too busy and Claude never saw it."
+  results:
+    - when: { repair_limit: start, figures_agree: start }
+      best: ask_person
+      why: "The one-repair limit is already reached, so stop repairing, keep any saved record untouched, and ask a person—where the $1,200 lives does not change that."
+    - when: { repair_limit: start, figures_agree: other }
+      best: ask_person
+      why: "Both the repair limit and the waived-fee contradiction point to C: flag `conflict_detected`, stop repairing, and ask a person."
+    - when: { repair_limit: other, figures_agree: other }
+      best: ask_person
+      why: "The manifest contradicts itself by counting a fee it marks as waived, so no repair can settle it—flag `conflict_detected` and ask a person."
+    - when: { repair_limit: other, figures_agree: start, source_doc: start }
+      best: repair
+      why: "No repair has run yet, the manifest agrees with itself, and the $1,200 is printed on the manifest—send one repair naming the exact $500 difference."
+    - when: { repair_limit: other, figures_agree: start, source_doc: other }
+      best: add_letter
+      why: "No repair has run yet and the manifest agrees with itself, but Claude never got the letter with the $1,200—add the letter and send the repair."
+  rounds:
+    - type: trick
+      task: "The $1,200 is now only in a letter that Claude never got. Which answer is best now?"
+      switches: source_doc
+      reply: "The draft already hit its one-repair limit, so moving the $1,200 to an unsent letter changes nothing—C stays the best answer."
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: add_letter
+      replies:
+        source_doc: "Putting the $1,200 back on the manifest still hits the one-repair limit, so C stays the best answer."
+        figures_agree: "Adding a waived-fee contradiction still points to asking a person, so C stays the best answer."
+        repair_limit: "With no repair used yet and the $1,200 only in a letter Claude never got, B becomes best: add the letter and repair."
+    - type: switch
+      task: "Change one fact so that A becomes the best answer."
+      target: repair
+      replies:
+        source_doc: "Now the $1,200 is printed on the manifest Claude already has, the figures agree, and no repair has run yet—so A becomes best: repair with the exact error."
+        figures_agree: "Now the manifest counts a fee it marks as waived, so C (ask a person) becomes the best answer instead of A."
+        repair_limit: "Now the one-repair limit is reached, so C (ask a person) becomes the best answer instead of A."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: ask_person
+      replies:
+        source_doc: "Moving the $1,200 to an unsent letter makes B (add the letter and repair) best, not C."
+        figures_agree: "When the manifest counts a fee it marks as waived, no repair can resolve the contradiction—flag `conflict_detected` and ask a person (C)."
+        repair_limit: "Once the one-repair limit is reached, stop repairing and ask a person (C), leaving any saved freight record untouched."
+  free_task: "Now switch any fact you like."

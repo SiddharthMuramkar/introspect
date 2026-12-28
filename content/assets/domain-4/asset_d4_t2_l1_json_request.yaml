@@ -1,0 +1,277 @@
+asset_id: asset_d4_t2_l1_json_request
+lesson_id: topic-4-2-lesson-1
+widget_kind: request_lab
+title: "Bug reports and quote requests"
+task_statement_ids:
+  - "4.3"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+tutor_notes: >
+  Web agency form handling bug reports and quote requests on claude-sonnet-4-6. Never tell
+  the learner which "How to ask" option or tick box reaches the goal before they try it.
+  Point out what came back in their current reply: prose "JSON, please" wraps JSON in a
+  friendly sentence and code fences; "Two tools, auto" skips the tool on the quote message
+  and replies in text; "Bug tool, forced" forces quote requests into the bug tool; without
+  `strict` on tools, numbers can come back as text ("3" or "12"); and `strict` on tools has
+  no effect on prose or structured outputs. Only six of the twenty combinations reach the
+  goal: "Two tools, any" with `strict` ticked (for both messages) and "Structured outputs"
+  (for both messages, ticked or not). When discussing `any` or structured outputs after the
+  learner tries them, note the exam guide vs. current docs: the exam guide calls a tool with
+  a JSON Schema the most reliable way and says `any` guarantees a call, whereas today
+  structured outputs need no tool and several newer models refuse `any` and forced tools.
+lab:
+  form: size
+  goal: "Get both messages as the right record."
+  controls:
+    - type: options
+      id: message
+      label: "The message"
+      start: bug
+      options:
+        - { id: bug, label: "The checkout failed 3 times today." }
+        - { id: quote, label: "Please send a quote for 12 pages." }
+    - type: options
+      id: ask
+      label: "How to ask"
+      start: prose
+      options:
+        - { id: prose, label: "JSON, please" }
+        - { id: auto, label: "Two tools, `auto`" }
+        - { id: any, label: "Two tools, `any`" }
+        - { id: forced, label: "Bug tool, forced" }
+        - { id: structured, label: "Structured outputs" }
+    - type: ticks
+      id: strict_opt
+      joined: true
+      ticks:
+        - { id: strict_tools, label: "`strict` on the tools", start: false }
+  parts:
+    - id: model
+      name: Model
+      pieces:
+        - { text: '{ "model": "claude-sonnet-4-6", "max_tokens": 256 }' }
+    - id: rules
+      name: System prompt
+      when: { ask: prose }
+      pieces:
+        - { text: '{ "system": "Reply with JSON only for a bug or a quote." }' }
+    - id: format
+      name: Output format
+      when: { ask: structured }
+      pieces:
+        - { text: '{ "output_config": { "format": { "type": "json_schema", "schema": { … } } } }' }
+    - id: tools
+      name: Tools
+      when: { ask: [auto, any, forced] }
+      pieces:
+        - { text: '{ "tools": [{ "name": "log_bug", "input_schema": { … } }] }', when: { ask: forced, strict_tools: false } }
+        - { text: '{ "tools": [{ "name": "log_bug", "strict": true, "input_schema": { … } }] }', when: { ask: forced, strict_tools: true } }
+        - { text: '{"tools": [{"name": "log_bug"}, {"name": "log_quote"}]}', when: { ask: [auto, any], strict_tools: false } }
+        - { text: '{"tools":[{"name":"log_bug","strict":true},{"name":"log_quote","strict":true}]}', when: { ask: [auto, any], strict_tools: true } }
+    - id: choice
+      name: Tool choice
+      when: { ask: [auto, any, forced] }
+      pieces:
+        - { text: '{ "tool_choice": { "type": "auto" } }', when: { ask: auto } }
+        - { text: '{ "tool_choice": { "type": "any" } }', when: { ask: any } }
+        - { text: '{ "tool_choice": { "type": "tool", "name": "log_bug" } }', when: { ask: forced } }
+    - id: user_msg
+      name: Message
+      pieces:
+        - { text: '{ "role": "user", "content": "The checkout failed 3 times today." }', when: { message: bug } }
+        - { text: '{ "role": "user", "content": "Please send a quote for 12 pages." }', when: { message: quote } }
+  results:
+    - id: prose_bug
+      when: { ask: prose, message: bug }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "text",
+            "text": "Sure, here is the JSON:\n```json\n{\"kind\":\"bug\",\"area\":\"checkout\",\"failures\":3}\n```"
+          }]
+        }
+      why: "Asking for JSON in prose still lets Claude wrap a friendly sentence and code fences around the JSON, breaking a parser. Ticking `strict` on the tools changes nothing here because no tools are sent."
+    - id: prose_quote
+      when: { ask: prose, message: quote }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "text",
+            "text": "Happy to help! Here is the JSON:\n```json\n{\"kind\":\"quote\",\"pages\":12}\n```"
+          }]
+        }
+      why: "Asking for JSON in prose still lets Claude add a friendly sentence and code fences around the JSON, breaking a parser. Ticking `strict` on the tools changes nothing here because no tools are sent."
+    - id: auto_bug_loose
+      when: { ask: auto, message: bug, strict_tools: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "tool_use", "id": "call_01", "name": "log_bug",
+            "input": { "area": "checkout", "failures": "3" }
+          }]
+        }
+      reply_headers:
+        - { line: 5, name: "Your data" }
+      why: "Claude called `log_bug`, yet without `strict` it sent `failures` as text (`\"3\"`) instead of a number—and `auto` still leaves Claude free to answer in plain text on other messages."
+    - id: auto_bug_strict
+      when: { ask: auto, message: bug, strict_tools: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "tool_use", "id": "call_01", "name": "log_bug",
+            "input": { "area": "checkout", "failures": 3 }
+          }]
+        }
+      reply_headers:
+        - { line: 5, name: "Your data" }
+      why: "Here `log_bug` has the right types because `strict` is on, yet `auto` does not guarantee a tool call—on other messages Claude can still reply in plain text instead."
+    - id: auto_quote
+      when: { ask: auto, message: quote }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "text",
+            "text": "I'd be happy to prepare a quote for a 12-page site. What launch date are you aiming for?"
+          }]
+        }
+      why: "With `tool_choice` set to `auto`, Claude replied in plain text instead of calling `log_quote`. Ticking `strict` only locks a tool's input when Claude actually calls the tool."
+    - id: any_bug_loose
+      when: { ask: any, message: bug, strict_tools: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "tool_use", "id": "call_01", "name": "log_bug",
+            "input": { "area": "checkout", "failures": "3" }
+          }]
+        }
+      reply_headers:
+        - { line: 5, name: "Your data" }
+      why: "With `any`, Claude picked `log_bug`, yet without `strict` it sent `failures` as text (`\"3\"`). The exam guide says a tool with a JSON Schema is the most reliable way and `any` guarantees a call; today structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
+    - id: any_bug_strict
+      when: { ask: any, message: bug, strict_tools: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "tool_use", "id": "call_01", "name": "log_bug",
+            "input": { "area": "checkout", "failures": 3 }
+          }]
+        }
+      reply_headers:
+        - { line: 5, name: "Your data" }
+      why: "Goal reached: `any` with `strict` returns the right bug record with a real number, and the other message works too. The exam guide says a tool with a JSON Schema is the most reliable way and `any` guarantees a call; today structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
+    - id: any_quote_loose
+      when: { ask: any, message: quote, strict_tools: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "tool_use", "id": "call_01", "name": "log_quote",
+            "input": { "pages": "12" }
+          }]
+        }
+      reply_headers:
+        - { line: 5, name: "Your data" }
+      why: "With `any`, Claude picked `log_quote`, yet without `strict` it sent `pages` as text (`\"12\"`). The exam guide says a tool with a JSON Schema is the most reliable way and `any` guarantees a call; today structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
+    - id: any_quote_strict
+      when: { ask: any, message: quote, strict_tools: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "tool_use", "id": "call_01", "name": "log_quote",
+            "input": { "pages": 12 }
+          }]
+        }
+      reply_headers:
+        - { line: 5, name: "Your data" }
+      why: "Goal reached: `any` with `strict` returns the right quote record with a real number, and the other message works too. The exam guide says a tool with a JSON Schema is the most reliable way and `any` guarantees a call; today structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
+    - id: forced_bug_loose
+      when: { ask: forced, message: bug, strict_tools: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "tool_use", "id": "call_01", "name": "log_bug",
+            "input": { "area": "checkout", "failures": "3" }
+          }]
+        }
+      reply_headers:
+        - { line: 5, name: "Your data" }
+      why: "Forcing `log_bug` fits a bug report, yet without `strict` Claude sent `failures` as text (`\"3\"`)—and forcing one tool also forces quote requests into the bug tool."
+    - id: forced_bug_strict
+      when: { ask: forced, message: bug, strict_tools: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "tool_use", "id": "call_01", "name": "log_bug",
+            "input": { "area": "checkout", "failures": 3 }
+          }]
+        }
+      reply_headers:
+        - { line: 5, name: "Your data" }
+      why: "The bug record has the right types here, yet forcing `log_bug` means a quote request gets saved as a bug record too."
+    - id: forced_quote_loose
+      when: { ask: forced, message: quote, strict_tools: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "tool_use", "id": "call_01", "name": "log_bug",
+            "input": { "area": "quote for 12 pages", "failures": "12" }
+          }]
+        }
+      reply_headers:
+        - { line: 5, name: "Your data" }
+      why: "Forcing `log_bug` saved a quote request as a bug record, and without `strict` Claude also sent `\"12\"` as text instead of a number."
+    - id: forced_quote_strict
+      when: { ask: forced, message: quote, strict_tools: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "tool_use", "id": "call_01", "name": "log_bug",
+            "input": { "area": "quote for 12 pages", "failures": 12 }
+          }]
+        }
+      reply_headers:
+        - { line: 5, name: "Your data" }
+      why: "With `strict` on, the field types match `log_bug`, yet forcing that one tool still saved a quote request as a bug record."
+    - id: structured_bug
+      when: { ask: structured, message: bug }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "text",
+            "text": "{\"kind\":\"bug\",\"area\":\"checkout\",\"failures\":3}"
+          }]
+        }
+      reply_headers:
+        - { line: 5, name: "Your data" }
+      why: "Goal reached: one schema returns the right bug record, the other message works too, and `strict` on tools changes nothing here. The exam guide says a tool with a JSON Schema is the most reliable way and `any` guarantees a call; today structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
+    - id: structured_quote
+      when: { ask: structured, message: quote }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{
+            "type": "text",
+            "text": "{\"kind\":\"quote\",\"pages\":12}"
+          }]
+        }
+      reply_headers:
+        - { line: 5, name: "Your data" }
+      why: "Goal reached: one schema returns the right quote record, the other message works too, and `strict` on tools changes nothing here. The exam guide says a tool with a JSON Schema is the most reliable way and `any` guarantees a call; today structured outputs need no tool, and several newer models refuse both `any` and a forced tool."

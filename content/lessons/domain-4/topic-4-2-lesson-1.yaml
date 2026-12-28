@@ -38,10 +38,10 @@ out_of_scope_guardrails:
       parsed document text rather than multimodal pixel processing pipelines.
 
 widget_asset_ids:
-  - asset_d4_t2_l1_request_check
+  - asset_d4_t2_l1_json_request
   - asset_d4_t2_l1_schema_inspector
   - asset_d4_t2_l1_schema_check
-  - asset_d4_t2_l1_semantics_check
+  - asset_d4_t2_l1_quote_checks_lab
 
 quiz_asset_ids:
   - asset_d4_t2_l1_quiz_1
@@ -61,9 +61,9 @@ teaching_beats:
     exam_traps:
       - "Assuming markdown-fence stripping regexes make prose JSON prompts equivalent to strict schema enforcement"
       - "Assuming a `strict: true` tool guarantees structured JSON even when default `tool_choice` lets Claude answer in plain prose"
-    check_goal: "Learner reads a short real request and finds why a strict tool alone does not guarantee structured output on every reply."
+    check_goal: "Learner tests both agency form messages across prose JSON, tools with auto/any/forced and strict on/off, and structured outputs to find which setups return the right record for both messages."
     asset_ids:
-      - asset_d4_t2_l1_request_check
+      - asset_d4_t2_l1_json_request
     pinned_source_refs:
       - "platform/define-tools#forcing-tool-use"
       - "platform/define-tools#alternatives-to-forced-tool-use"
@@ -73,38 +73,17 @@ teaching_beats:
     learner:
       title: "Enforce the JSON shape, don't just ask"
       explain: |
-        Your app calls the Messages API and reads Claude's reply as JSON. Asking for "raw JSON only" breaks if Claude adds a lead-in or renames a key.
+        When your app reads Claude's reply as JSON, you have several ways to ask for a fixed shape.
 
-        Send a **JSON Schema**, a blueprint of allowed keys and types, using **structured outputs**:
+        A **JSON Schema** is a blueprint of allowed keys and types. **Structured outputs** (`output_config.format`) attach that schema directly to Claude's reply, and also work with extended or adaptive thinking.
 
-        ```json
-        {
-          "model": "claude-sonnet-4-6",
-          "max_tokens": 256,
-          "messages": [{"role": "user", "content": "Order 4417 broke."}],
-          "output_config": {
-            "format": {
-              "type": "json_schema",
-              "schema": {
-                "type": "object",
-                "properties": {"order_id": {"type": "string"}},
-                "required": ["order_id"],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
-        ```
-
-        Structured outputs also work with extended or adaptive thinking.
-
-        A **tool** is a function your code runs for Claude. `"strict": true` locks its inputs when Claude calls it. With `tool_choice` `auto`, Claude may reply in text instead; `any` forces a call where supported.
-      try_it: "Read the vet clinic's request below, find the line that lets a plain-text reply through, and click Check answer."
-      opener: "The clinic's tool schema is valid and strict, yet its app still crashes on some replies. Read the request line by line. What does each setting promise, and what does it leave open?"
+        A **tool** is a function your code runs for Claude. Setting `"strict": true` on a tool applies a schema to its input, while `tool_choice` (`auto`, `any`, or a named tool) controls whether Claude may reply in text or must call a tool.
+      try_it: "Try both form messages with the five ways to ask and the strict tick box. Click Send to Claude and compare what comes back."
+      opener: "The web agency gets both bug reports and quote requests. Send the first message as-is and look at what comes back—what would your parser have to deal with?"
       starters:
-        - "When should I use output_config.format vs a strict tool?"
-        - "Why does additionalProperties need to be false?"
-        - "Does structured output add latency on the first call?"
+        - "What does tool_choice control compared to strict?"
+        - "Why does a tool schema use additionalProperties: false?"
+        - "Can structured outputs work alongside extended thinking?"
 
   - beat_id: beat_2_nullable_and_unknown_fields
     title: "Preventing Fabrication with Nullable & Escape-Hatch Fields"
@@ -126,11 +105,11 @@ teaching_beats:
     learner:
       title: "Leave room for missing or unusual facts"
       explain: |
-        A strict schema can backfire. If a field must hold text or a number, Claude has to fill it even when the source says nothing. On an invoice with no promo code, it may make one up.
+        A strict schema can backfire. If a field must hold text or a number, Claude has to fill it even when the source is silent, such as inventing an invoice promo code.
 
-        Make fields that may be absent **nullable**, such as `["string", "null"]`, and tell Claude to return `null` when a fact is missing. Keep the field in `required`, so the key always appears and `null` clearly means "not in the document", not "Claude skipped it."
+        Make absent-capable fields **nullable**, such as `["string", "null"]`, and return `null` when a fact is missing. The exam guide says "optional (nullable)"; today's docs keep the field in `required` with `null` allowed, so the key always appears and `null` means "not in the document," not "skipped."
 
-        In fixed choice lists (`enum`), add `"other"` with a nullable detail field for a category you didn't list. Add `"unclear"` for a source that fits two listed choices, such as "zip broke" when they are `defect` and `misuse`.
+        In choice lists (`enum`), add `"other"` with a nullable detail field for unlisted categories, plus `"unclear"` when a source fits two choices like `defect` and `misuse`.
       try_it: "Read the venue fact-sheet question below, pick the schema change that tells the editors what they need to know, and click Check answer."
       opener: "In this step's quick check, a key is missing from 300 records. What could each missing key mean, and which of the four changes would let an editor tell?"
       starters:
@@ -181,25 +160,25 @@ teaching_beats:
     exam_traps:
       - "Assuming strict JSON Schema or an invented API setting eliminates calculation mistakes, swapped dates, or unsupported field values"
       - "Skipping stop_reason inspection before parsing structured outputs"
-    check_goal: "Learner separates structural schema guarantees from post-parse semantic validation responsibilities."
+    check_goal: "Learner tests checks before saving five structured-output quotes and sees why stop_reason inspection, line-item math checks, and string-length checks are all needed."
     asset_ids:
-      - asset_d4_t2_l1_semantics_check
+      - asset_d4_t2_l1_quote_checks_lab
     another_way_simulators:
       - "validation_retry"
     learner:
       title: "Valid JSON can still hold wrong facts"
       explain: |
-        A strict JSON Schema guarantees shape, not truth. It ensures required keys exist and types match—though always inspect `stop_reason` (the API response field showing why Claude stopped) before parsing in case a `refusal` or `max_tokens` (the output limit) cut the reply short, or, on newer models, a rare `schema_enforcement_failed` says the reply doesn't match your schema.
+        A strict JSON Schema guarantees shape, not truth. It enforces declared keys and value types—though on newer models a rare `schema_enforcement_failed` means the reply could not match your schema.
 
-        Structured outputs also skip certain schema keywords like string length limits, and they cannot verify meaning. On a workshop schedule, valid JSON can still list three 2-hour sessions alongside `total_hours: 4`.
+        Even valid JSON can still be incomplete, refused, or factually wrong, because the API has no built-in setting to verify business rules, cross-field math, or every JSON Schema keyword against your database.
 
-        Checking cross-field math, unenforced constraints, and source support in your own code after parsing catches wrong facts before they reach live records.
-      try_it: "Read the warranty-claim question below, pick what closes the gap safely, and click Check answer."
-      opener: "In the quick check below, structured outputs already guarantee the right keys and valid date strings. Compare the four fixes: what does each one really check?"
+        Your own program code must decide what to check before a structured reply is saved.
+      try_it: "Start with no checks ticked, pick how many quotes you expect to go right, and click Run. Then tick checks until only the right quote is saved."
+      opener: "Five structured quotes are about to hit the database with no checks turned on. Make your guess and run it first—which failures stand out most?"
       starters:
-        - "What stop_reason values mean the JSON may be incomplete?"
-        - "Which JSON Schema keywords aren't enforced by structured outputs?"
-        - "What should code do when a post-parse check fails?"
+        - "Why can valid JSON still fail when saving to a database?"
+        - "Does the API have a setting to check quote totals for me?"
+        - "What should code do when a reply stops early?"
 
 checked_facts:
   - id: forced_tool_call_support

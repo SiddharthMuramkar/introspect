@@ -210,10 +210,10 @@ widget_assets:
 - assets/domain-4/asset_d4_t1_l2_quiz_1.yaml
 - assets/domain-4/asset_d4_t1_l2_quiz_2.yaml
 - assets/domain-4/asset_d4_t1_l2_quiz_3.yaml
-- assets/domain-4/asset_d4_t2_l1_request_check.yaml
+- assets/domain-4/asset_d4_t2_l1_json_request.yaml
 - assets/domain-4/asset_d4_t2_l1_schema_check.yaml
 - assets/domain-4/asset_d4_t2_l1_schema_inspector.yaml
-- assets/domain-4/asset_d4_t2_l1_semantics_check.yaml
+- assets/domain-4/asset_d4_t2_l1_quote_checks_lab.yaml
 - assets/domain-4/asset_d4_t2_l1_quiz_1.yaml
 - assets/domain-4/asset_d4_t2_l1_quiz_2.yaml
 - assets/domain-4/asset_d4_t2_l1_quiz_3.yaml
@@ -223,9 +223,10 @@ widget_assets:
 - assets/domain-4/asset_d4_t2_l2_quiz_1.yaml
 - assets/domain-4/asset_d4_t2_l2_quiz_2.yaml
 - assets/domain-4/asset_d4_t2_l2_quiz_3.yaml
-- assets/domain-4/asset_d4_t2_l3_ex3_check.yaml
 - assets/domain-4/asset_d4_t2_l3_ex3_schema_inspector.yaml
 - assets/domain-4/asset_d4_t2_l3_ex3_validation_sim.yaml
+- assets/domain-4/asset_d4_t2_l3_freight_facts_lab.yaml
+- assets/domain-4/asset_d4_t2_l3_repair_request.yaml
 - assets/domain-4/asset_d4_t2_l3_quiz_1.yaml
 - assets/domain-4/asset_d4_t2_l3_quiz_2.yaml
 - assets/domain-4/asset_d4_t2_l3_quiz_3.yaml
