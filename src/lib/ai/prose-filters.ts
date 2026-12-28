@@ -1,6 +1,7 @@
 import { createStreamingSecretFilter, type SseRedactionState } from '@/lib/a2ui/redaction';
 import type { CitationRecord } from '@/lib/contracts';
 import { createTutorProseUrlFilter } from '@/lib/lesson/citations';
+import { createOpenQuestionFilter } from './open-question-filter';
 import type { QuestionOnScreen } from './question-on-screen';
 import type { CitationPassages } from './turn-sources';
 
@@ -14,6 +15,7 @@ export interface TutorProseFilterContext {
   isDebrief: boolean;
   redactionState: SseRedactionState;
   questionOnScreen: QuestionOnScreen | null;
+  learnerText: string;
   /** Read at each use: a search adds numbers during the turn. */
   getCitations(): readonly CitationRecord[];
   getPassages(): CitationPassages;
@@ -36,5 +38,6 @@ export function createTutorProseFilter(ctx: TutorProseFilterContext): TutorProse
   return runInOrder([
     createStreamingSecretFilter(ctx.redactionState),
     createTutorProseUrlFilter(),
+    createOpenQuestionFilter(ctx),
   ]);
 }

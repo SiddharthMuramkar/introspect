@@ -3437,6 +3437,7 @@ async function runProductionTutorTurnRegistered(
                   isDebrief,
                   redactionState,
                   questionOnScreen,
+                  learnerText: latestUserText,
                   getCitations: () => currentCitations,
                   getPassages: () => turnSources.passages,
                 })

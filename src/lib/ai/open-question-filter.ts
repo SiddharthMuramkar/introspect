@@ -1,0 +1,114 @@
+import {
+  givesOpenAnswerAway,
+  isRefusal,
+  leansOnSentenceBefore,
+  repeatsOption,
+  type OpenQuestion,
+} from './answer-giveaway';
+import type { QuestionOnScreen } from './question-on-screen';
+
+export const OPEN_QUESTION_REFUSAL =
+  "I can't say which options are right or wrong before you answer, but I can explain the idea behind the question.";
+
+/** The questions on the page that the Learner has not answered yet. */
+export function openQuestions(question: QuestionOnScreen | null): QuestionOnScreen[] {
+  return question ? [question, ...question.alsoOnScreen].filter((q) => q.status === 'open') : [];
+}
+
+/** True when a whole text, such as a note on a widget, gives an open answer away. */
+export function textGivesOpenAnswerAway(
+  text: string,
+  questions: readonly OpenQuestion[]
+): boolean {
+  const context = { learnerText: '', lettersMeanThisQuestion: true };
+  return splitSentences(text).some((sentence) =>
+    questions.some((q) => givesOpenAnswerAway(sentence, q, context))
+  );
+}
+
+/** Sentences with the space that follows them. A list number belongs to its sentence. */
+function splitSentences(text: string): string[] {
+  const parts = text.match(/[\s\S]*?(?:\n+|(?<!(?:^|\n)\s*\d{1,2}\.)(?<=[.!?]["'”’)*\]]*)[ \t]+|$)/g);
+  return (parts ?? []).filter((part) => part.length > 0);
+}
+
+/**
+ * Keeps the answer to an open question out of a reply, whatever the Learner asked and whatever the
+ * model wrote. The first sentence that gives it away becomes a refusal and later ones are left out.
+ * Without an open question the text passes unchanged and at once.
+ */
+export function createOpenQuestionFilter(ctx: {
+  questionOnScreen: QuestionOnScreen | null;
+  learnerText: string;
+}): { write(delta: string): string; finish(): string } {
+  const open = openQuestions(ctx.questionOnScreen);
+  if (open.length === 0) return { write: (delta) => delta, finish: () => '' };
+
+  // While a question of a finished test is the main one, a letter means one of its options.
+  const context = {
+    learnerText: ctx.learnerText,
+    lettersMeanThisQuestion: ctx.questionOnScreen?.status === 'open',
+  };
+  let pending = '';
+  let hasRefused = false;
+  let isAfterGiveaway = false;
+  /** A code block is judged and kept or left out as a whole. */
+  let codeBlock: string | null = null;
+
+  const refuse = (after: string): string => {
+    isAfterGiveaway = true;
+    if (hasRefused) return '';
+    hasRefused = true;
+    return OPEN_QUESTION_REFUSAL + (/\s+$/.exec(after)?.[0] ?? '');
+  };
+
+  const passCodeBlock = (block: string): string =>
+    open.some((q) => q.options.some((o) => repeatsOption(block, o, q))) ? refuse(block) : block;
+
+  const pass = (sentence: string): string => {
+    const isFence = /^\s*(?:```|~~~)/.test(sentence);
+    if (codeBlock !== null) {
+      const block: string = codeBlock + sentence;
+      codeBlock = isFence ? null : block;
+      return isFence ? passCodeBlock(block) : '';
+    }
+    if (isFence) {
+      codeBlock = sentence;
+      return '';
+    }
+    const bare = sentence.trim();
+    if (!bare) return sentence;
+    // "You picked B in question 5" is about the finished test.
+    const isAboutTheTest =
+      ctx.questionOnScreen?.place === 'extra_practice' && /\bquestion\s+\d/i.test(bare);
+    const sentenceContext = isAboutTheTest
+      ? { ...context, lettersMeanThisQuestion: false }
+      : context;
+    const isBlocked =
+      open.some((q) => givesOpenAnswerAway(bare, q, sentenceContext)) ||
+      (isAfterGiveaway && leansOnSentenceBefore(bare));
+    if (!isBlocked) {
+      isAfterGiveaway = false;
+      hasRefused ||= isRefusal(bare);
+      return sentence;
+    }
+    return refuse(sentence);
+  };
+
+  return {
+    write(delta) {
+      pending += delta;
+      const parts = splitSentences(pending);
+      const last = parts.at(-1) ?? '';
+      const isComplete = /\n$/.test(last) || /[.!?]["'”’)*\]]*[ \t]+$/.test(last);
+      pending = isComplete ? '' : last;
+      return (isComplete ? parts : parts.slice(0, -1)).map(pass).join('');
+    },
+    finish() {
+      const rest = pass(pending) + (codeBlock === null ? '' : passCodeBlock(codeBlock));
+      pending = '';
+      codeBlock = null;
+      return rest;
+    },
+  };
+}

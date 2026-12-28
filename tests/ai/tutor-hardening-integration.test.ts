@@ -1213,7 +1213,7 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
       sessionId,
       learnerId,
       turn: adm.turn,
-      maxInputTokens: 13_200,
+      maxInputTokens: 13_400,
       requestBody: {
         sessionId,
         messages: [
