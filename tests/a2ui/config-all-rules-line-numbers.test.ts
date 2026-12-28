@@ -219,7 +219,7 @@ const RULE_LINE_SAMPLES: RuleLineSample[] = [
     ruleId: 'pretooluse_credit_cap_enforced',
     makeBroken: (ref) => {
       const broken = ref.hooks_config.replace(
-        '"node scripts/enforce-credit-cap.mjs"',
+        '"node \\"${CLAUDE_PROJECT_DIR}/scripts/enforce-credit-cap.mjs\\""',
         `"echo 'Reminder: check credit limit'"`
       );
       return {
@@ -234,7 +234,7 @@ const RULE_LINE_SAMPLES: RuleLineSample[] = [
     ruleId: 'posttooluse_ledger_normalization',
     makeBroken: (ref) => {
       const broken = ref.hooks_config.replace(
-        '"node scripts/normalize-ledger-payload.mjs"',
+        '"node \\"${CLAUDE_PROJECT_DIR}/scripts/normalize-ledger-payload.mjs\\""',
         '""'
       );
       return {

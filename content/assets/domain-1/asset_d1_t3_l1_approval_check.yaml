@@ -15,21 +15,23 @@ source_refs:
     ref_value: "agent-sdk/permissions"
     scope_constraint: standard
 tutor_notes: >
-  Have the learner follow one cancel_show call through the settings in order. allowedTools
-  approves a tool in advance and bypassPermissions turns prompts off; in both cases
-  canUseTool never sees the call. view_seats can stay on the list.
+  Have the learner follow one mcp__theater__cancel_show call through the settings in order.
+  allowedTools approves a tool in advance and bypassPermissions turns prompts off; in both
+  cases canUseTool never sees the call (hooks still run first, even for tools in
+  allowedTools). mcp__theater__view_seats can stay on the list.
 prompt_markdown: >-
-  A theater's agent can call `view_seats` and `cancel_show`. The app passes a `canUseTool`
-  callback that shows each `cancel_show` call to the house manager. In a test, a show was
-  canceled and the manager was never asked. The setup has `allowedTools: ["view_seats",
-  "cancel_show"]` and `permissionMode: "default"`. Why wasn't she asked?
+  A theater's agent can call `mcp__theater__view_seats` and `mcp__theater__cancel_show`. The
+  app passes a `canUseTool` callback that shows each `mcp__theater__cancel_show` call to the
+  house manager. In a test, a show was canceled and the manager was never asked. The setup
+  has `allowedTools: ["mcp__theater__view_seats", "mcp__theater__cancel_show"]` and
+  `permissionMode: "default"`. Why wasn't she asked?
 options:
   - option_id: opt_k9x3m5p2
     label: "The mode is `default`, and this mode turns off the approval prompts for the whole session"
   - option_id: opt_c2j6r9d4
     label: "Claude was sure about the request, so it decided that this call didn't need an approval"
   - option_id: opt_w7q4n8v6
-    label: "`cancel_show` is in `allowedTools`, so its calls are approved before they reach the callback"
+    label: "`mcp__theater__cancel_show` is in `allowedTools`, so its calls are approved before they reach the callback"
   - option_id: opt_f3h8z5t7
     label: "`canUseTool` runs after the tool has finished, so the show was canceled before the question"
 server_only:
@@ -43,8 +45,8 @@ server_only:
       Claude doesn't make that decision. The SDK works out from your settings whether a call
       needs approval.
     opt_w7q4n8v6: >
-      Tools on this list are approved in advance. Take `cancel_show` off it, and each call
-      goes to `canUseTool`, where the manager can allow, edit or deny it.
+      Tools on this list are approved in advance. Take `mcp__theater__cancel_show` off it,
+      and each call goes to `canUseTool`, where the manager can allow, edit or deny it.
     opt_f3h8z5t7: >
       The callback runs before the tool does. That's why it can stop a call or change its
       inputs.

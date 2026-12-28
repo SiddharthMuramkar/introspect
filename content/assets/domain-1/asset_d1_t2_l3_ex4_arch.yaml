@@ -36,6 +36,7 @@ tabs:
     content: |
       {
         "description": "Reads official filings for one US grid region and returns sourced findings.",
+        "prompt": "You read filings for one US grid region and report to the coordinator.",
         "model": "inherit",
         "tools": [
           "mcp__tariff_dockets__search_dockets",
@@ -48,6 +49,7 @@ tabs:
     reference_content: |
       {
         "description": "Reads official filings for one US grid region and returns sourced findings.",
+        "prompt": "You read filings for one US grid region and report to the coordinator.",
         "model": "inherit",
         "tools": [
           "mcp__tariff_dockets__search_dockets",
@@ -189,6 +191,7 @@ reference_solution:
   worker_tools: |
     {
       "description": "Reads official filings for one US grid region and returns sourced findings.",
+      "prompt": "You read filings for one US grid region and report to the coordinator.",
       "model": "inherit",
       "tools": [
         "mcp__tariff_dockets__search_dockets",

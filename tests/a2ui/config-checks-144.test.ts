@@ -113,7 +113,7 @@ describe('Ticket #144 — Slice 1 & 2: Line-to-compare state and hook command cl
 
     // 2. Opposite (print-only on PreToolUse) -> red
     const printOnly = ref.hooks_config.replace(
-      'node scripts/enforce-credit-cap.mjs',
+      'node \\"${CLAUDE_PROJECT_DIR}/scripts/enforce-credit-cap.mjs\\"',
       "node -e 'console.log(1)'"
     );
     const opposite = validateAsset(
@@ -125,7 +125,7 @@ describe('Ticket #144 — Slice 1 & 2: Line-to-compare state and hook command cl
 
     // 3. Near miss (inline command that isn't a script and isn't print-only) -> yellow "1 line to compare"
     const inlineOne = ref.hooks_config.replace(
-      'node scripts/enforce-credit-cap.mjs',
+      'node \\"${CLAUDE_PROJECT_DIR}/scripts/enforce-credit-cap.mjs\\"',
       "jq -e '.tool_input.amount <= 500'"
     );
     const compareOne = validateAsset(
@@ -144,7 +144,7 @@ describe('Ticket #144 — Slice 1 & 2: Line-to-compare state and hook command cl
 
     // Two unjudgable hook lines -> "2 lines to compare"
     const inlineTwo = inlineOne.replace(
-      'node scripts/normalize-ledger-payload.mjs',
+      'node \\"${CLAUDE_PROJECT_DIR}/scripts/normalize-ledger-payload.mjs\\"',
       "jq '.amount_cents = (.amount * 100)'"
     );
     const compareTwo = validateAsset(
@@ -164,8 +164,8 @@ describe('Ticket #144 — Slice 1 & 2: Line-to-compare state and hook command cl
 
     // Step 4 with 1 error (empty PostToolUse command) + 1 compare line (inline PreToolUse command)
     const mixed = ref.hooks_config
-      .replace('node scripts/enforce-credit-cap.mjs', "jq -e '.tool_input.amount <= 500'")
-      .replace('node scripts/normalize-ledger-payload.mjs', '');
+      .replace('node \\"${CLAUDE_PROJECT_DIR}/scripts/enforce-credit-cap.mjs\\"', "jq -e '.tool_input.amount <= 500'")
+      .replace('node \\"${CLAUDE_PROJECT_DIR}/scripts/normalize-ledger-payload.mjs\\"', '');
     const mixedRes = validateAsset(asset, { hooks_config: mixed }, 'beat_4_hook_config_audit');
     expect(resultTone(mixedRes)).toBe('red');
     expect(mixedRes.summary).toBe('1 thing to fix in this Step');
@@ -176,7 +176,7 @@ describe('Ticket #144 — Slice 1 & 2: Line-to-compare state and hook command cl
 
     // Step 1 done while Step 2 has an inline unjudgable command -> counts as 1 thing left for Step 2
     const step1DoneStep2Compare = ref.hooks_config.replace(
-      'node scripts/enforce-credit-cap.mjs',
+      'node \\"${CLAUDE_PROJECT_DIR}/scripts/enforce-credit-cap.mjs\\"',
       "jq -e '.tool_input.amount <= 500'"
     );
     const step1Res = validateAsset(
@@ -922,7 +922,7 @@ describe('Ticket #144 — Slice 8: QA gate, all-12-exercise last-Step matrix, an
   it('checkConfigAssetValidationRules fails if a reference solution leaves a yellow line to compare', () => {
     const asset = loadAsset('domain-1/asset_d1_t3_l2_hooks_config.yaml');
     const yellowRef = asset.tabs[0].reference_content!.replace(
-      'node scripts/enforce-credit-cap.mjs',
+      'node \\"${CLAUDE_PROJECT_DIR}/scripts/enforce-credit-cap.mjs\\"',
       "jq -e '.tool_input.amount <= 500'"
     );
     const assetWithYellowRef: ConfigInspectorAsset = {
@@ -1458,11 +1458,14 @@ describe('Ticket #144 — Slice 8: QA gate, all-12-exercise last-Step matrix, an
         relPath: 'domain-1/asset_d1_t3_l2_hooks_config.yaml',
         beatId: 'beat_4_hook_config_audit',
         opposite: (ref) => ({
-          hooks_config: ref.hooks_config.replace('node scripts/normalize-ledger-payload.mjs', 'echo "normalized"'),
+          hooks_config: ref.hooks_config.replace(
+            'node \\"${CLAUDE_PROJECT_DIR}/scripts/normalize-ledger-payload.mjs\\"',
+            'echo "normalized"'
+          ),
         }),
         nearMiss: (ref) => ({
           hooks_config: ref.hooks_config.replace(
-            'node scripts/normalize-ledger-payload.mjs',
+            'node \\"${CLAUDE_PROJECT_DIR}/scripts/normalize-ledger-payload.mjs\\"',
             "jq '.amount_cents = (.amount * 100)'"
           ),
         }),

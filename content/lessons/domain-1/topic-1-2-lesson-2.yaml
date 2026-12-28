@@ -73,20 +73,16 @@ teaching_beats:
     pinned_source_refs:
       - "claude-code/sub-agents#what-loads-at-startup"
       - "agent-sdk/subagents#forked-subagents"
+      - "agent-sdk/sessions#fork-to-explore-alternatives"
+      - "claude-code/skills#run-skills-in-a-subagent"
     learner:
       title: "What a new subagent knows"
       explain: |
-        Unless it's a *fork* (a copy of the chat so far), a new subagent starts with a clean context window. It also loads project files such as `CLAUDE.md` (a project's standing instructions), unless that's turned off. It can't see the coordinator's earlier messages or another subagent's results, and no setting changes that.
+        A new subagent starts with a clean context window and loads `CLAUDE.md` (standing project instructions) unless turned off. It can't see earlier messages or sibling results. A forked subagent starts with a copy of the chat so far. A session and a skill can be "forked" too, but that's different.
 
-        So the brief has to carry whatever the job depends on. A good one covers five things:
+        So the brief carries whatever the job depends on. Say what a good answer looks like, not every step: the **goal**, **limits** (what's in and out), **output format**, **when to stop**, and **room to follow a lead**.
 
-        - the **goal**
-        - the **limits**: what's in and what's out
-        - the **output format**
-        - **when to stop**
-        - **room to follow a lead** if something useful turns up
-
-        A buyer may have said "Skip expired contracts." If that isn't in the brief, the worker won't skip them.
+        If a buyer said "Skip expired contracts" and that isn't in the brief, the worker won't skip them.
       try_it: "In Decision 1 below, choose how to fix the brief that Solara Energy's coordinator sends to `state_researcher`, click Choose and read the outcome. Then stop: Decision 2 belongs to step 3."
       opener: "In Decision 1, the analyst says two things about the size of a site. Which of them would `state_researcher` know about, and how would you find that out?"
       starters:
@@ -119,14 +115,24 @@ teaching_beats:
     learner:
       title: "Wire up AgentDefinition and the Task tool"
       explain: |
-        The **Claude Agent SDK**, Anthropic's library for running agents in code, runs the agentic loop for you.
+        The **Claude Agent SDK**, Anthropic's library for running agents in code, runs the agentic loop for you. Each subagent is an `AgentDefinition` under `agents`: `description` tells the coordinator when to pick it (overlapping ones mislead), `prompt` holds standing instructions, and `tools` limits access.
 
-        You describe each subagent with an `AgentDefinition`, listed under `agents`. Its `description` tells the coordinator when to pick it, its `prompt` holds its standing instructions, and its `tools` list sets what it can use. If two descriptions overlap, the coordinator may pick the wrong one.
+        On the exam, `Task` starts subagents and must be in `allowedTools`. Today it's `Agent` (works unlisted); `allowedTools` only auto-approves, while `tools` or `disallowedTools` removes tools:
 
-        The exam and today's code differ on the built-in tool that starts subagents:
-
-        - **On the exam:** it's `Task`, and the coordinator's `allowedTools` must include it.
-        - **In today's code:** it's `Agent`, and it works unlisted. `allowedTools` only names tools that run without asking a person first (an *approval prompt*). To remove a tool, use `tools` or `disallowedTools`.
+        ```ts
+        query({
+          options: {
+            allowedTools: ["Task"], // coordinator: starts workers (Agent today)
+            agents: {
+              reviewer: {
+                description: "Checks billing rules",
+                prompt: "Review billing code.",
+                tools: ["Read", "Grep"], // worker: read-only tools
+              },
+            },
+          },
+        });
+        ```
       try_it: "Read the photo-tagging team's two problems below, select the two changes that fix them, then click Check answer."
       opener: "A photo-tagging team has two problems in this step's quick check. Take the second one first: what did the worker know about the otter album when it started?"
       starters:
@@ -195,11 +201,11 @@ teaching_beats:
     learner:
       title: "When a report comes back incomplete"
       explain: |
-        When the workers report back, the coordinator checks each reply against its brief before it writes the summary. Suppose three workers reviewed the catalog, checkout and notifications parts of a codebase, and the notifications report never mentions retry limits. The summary has to wait.
+        After workers report back, the coordinator drafts a summary, checks it for gaps, sends a worker for each gap, and rewrites the summary until it's complete. Suppose three workers reviewed catalog, checkout and notifications, and notifications left out retry limits: one focused follow-up fills that gap without redoing the rest.
 
-        A follow-up is usually another `Task` (or `Agent`) call from the coordinator. It starts a new worker, with a brief and nothing else. (Current Claude Code can also resume a finished worker with its history.) If the answer still can't be found, the summary says so.
+        A follow-up is usually another `Task` (or `Agent`) call starting a fresh worker with only its brief. (Claude Code can also resume a finished worker with its history.) If a gap still can't be filled, the summary says so.
 
-        Follow-ups come from the coordinator, not from the workers. Leave `Task` (or `Agent`) out of a leaf worker's `tools`, so it can't start subagents of its own.
+        Follow-ups come from the coordinator. Leave `Task` (or `Agent`) out of a leaf worker's `tools`, so it can't start subagents of its own.
       try_it: "Read the transit audit below, choose the follow-up the coordinator should send, and click Check answer."
       opener: "In the transit audit below, take each follow-up and picture the reply that would come back. Which one could you put straight into the report?"
       starters:
@@ -210,10 +216,12 @@ teaching_beats:
 checked_facts:
   - id: new_subagent_no_conversation
     wrong_belief: "A subagent can always see the conversation that the coordinator had before."
-    fact: "A new subagent starts without the conversation, unless it is a fork, which starts with a copy of it."
+    fact: "A new subagent starts without the conversation; a forked subagent starts with a copy of the chat so far, which is different from a forked session or a skill with `context: fork`."
     sources:
       - "claude-code/sub-agents#what-loads-at-startup"
       - "agent-sdk/subagents#forked-subagents"
+      - "agent-sdk/sessions#fork-to-explore-alternatives"
+      - "claude-code/skills#run-skills-in-a-subagent"
     official_url: "https://code.claude.com/docs/en/sub-agents#what-loads-at-startup"
     steps:
       - beat_1_context_isolation

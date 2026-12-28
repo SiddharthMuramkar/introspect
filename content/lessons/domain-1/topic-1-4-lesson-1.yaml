@@ -18,6 +18,7 @@ summary: >
   dynamic decomposition, and avoiding unnecessary multi-agent over-engineering.
 task_statement_ids:
   - "1.6"
+  - "1.4"
 v1_2_flags: []
 
 core_source_refs:
@@ -102,11 +103,11 @@ teaching_beats:
     learner:
       title: "Break a job into separate calls"
       explain: |
-        Some jobs go through the same steps each time. **Prompt chaining** fits these: you split the job into focused model calls, and each call builds on the last one's output.
+        Some jobs follow the same steps each time. **Prompt chaining** fits these: split the job into focused calls, each building on the last output.
 
-        Between two calls you can put a **gate**, a check in your own code. It gives the same verdict each time (the exam says *deterministic*). If the output fails, the next step doesn't run.
+        Between calls you can put a **gate**, a check in code that gives the same verdict each time (the exam says *deterministic*). If output fails, the next step doesn't run.
 
-        Splitting helps with big reviews too. One prompt with 20 changed files spreads Claude's attention thin, and bugs slip by. So review each file in its own call. Then ask what those calls can't see, and add a step for it.
+        Splitting helps big reviews too. One prompt with 20 files spreads attention thin and misses bugs, so review each file in its own call. Single-file calls still miss a renamed function that another file calls—a *cross-file integration pass* finds it.
       try_it: "Make Decision 1 below: how should the museum produce its wall labels? Then stop. Decision 2 belongs to step 3."
       opener: "In Decision 1, suppose Claude writes a label of 75 words. Follow that label through each option. Where does it end up?"
       starters:
@@ -134,11 +135,11 @@ teaching_beats:
     learner:
       title: "Exploring code you don't know"
       explain: |
-        A chain needs steps you can name in advance. Now imagine you've inherited an old codebase and have to add good tests to it. Which parts matter most? What depends on what? You find out by looking.
+        A chain needs steps you can name in advance. Now imagine adding tests to an unfamiliar codebase: which parts matter most, and what depends on what? You find out by looking.
 
-        Here, let the agent plan as it goes. It maps the structure first, then finds the areas where a bug would hurt most, then writes a plan with the most important tests at the top. When it finds a hidden dependency, it changes the plan. This is **dynamic decomposition**.
+        Here, let the agent plan as it goes. It maps structure first, finds where bugs would hurt most, and builds a prioritized test plan—adapting it when hidden dependencies appear. This is **dynamic decomposition**.
 
-        That freedom needs limits. Give the agent just the tools the job calls for, and set a maximum number of turns.
+        That freedom needs limits. Give the agent only the tools the job calls for, cap the turns, and restrict an agent that adds tests to changing only test files.
       try_it: "Make Decision 2 below (do Decision 1 first if it's still open). If you've already made this choice, tell the Tutor what the agent should look at first in the old codebase above."
       opener: "In Decision 2, which files would each option open first? And what decides what it opens after that?"
       starters:
@@ -165,11 +166,13 @@ teaching_beats:
     learner:
       title: "Several jobs at once"
       explain: |
-        Some jobs contain parts that don't need each other. Say eight product guides need updating, each with much code to read. Eight subagents can work side by side. The reading stays in their context windows, and summaries come back. The outer steps stay fixed in code, so one failed guide doesn't hold up the rest.
+        Use a **prompt chain** when steps are fixed in advance and each call checks or builds on the last.
 
-        When small steps build on each other, one loop is simpler and faster.
+        Use **one loop** when small steps depend on each other in one context, because it's simpler and faster.
 
-        A message can hold several jobs too: a renter reports a leak, asks about bike storage and wants a copy of the contract. Separate them, and give each the facts they share, like the flat number. Look into independent ones at the same time, each under its own rules. Then answer once.
+        Use **subagents side by side** when independent branches read lots of material (like eight product guides), isolating reading in separate windows while outer code keeps one failure from blocking the rest.
+
+        When **one message holds several requests** (a leak, bike storage and a contract copy), separate them, pass shared facts like the flat number, check independent ones in parallel under their own rules, and answer once.
       try_it: "Read the handbook case below, choose how to divide the work, and click Check answer."
       opener: "For each option in the handbook case, picture the first day. What is each subagent or loop reading, and what is waiting for something else?"
       starters:
