@@ -8,13 +8,12 @@ import {
   type CompactedPromptResult,
 } from '../src/lib/ai/compaction';
 import {
-  LITHOSAI_MODEL_ID,
-  TUTOR_MAX_COMPLETION_TOKENS,
   TUTOR_MAX_INPUT_TOKENS,
   TUTOR_MAX_STEPS,
   createLithosChatModel,
   getLithosProviderOptions,
   resolveTutorReasoningEffort,
+  resolveTutorTurnPolicy,
   type TutorReasoningEffort,
 } from '../src/lib/ai/lithosai';
 import type { StoredMessageRow } from '../src/lib/db/tutor-sessions';
@@ -161,7 +160,7 @@ export interface DebriefEvalComparison {
 export interface BuiltDebriefTurnPrompt {
   immutableSystemPrompt: string;
   compacted: CompactedPromptResult;
-  modelId: typeof LITHOSAI_MODEL_ID;
+  modelId: string;
   reasoningEffort: TutorReasoningEffort;
 }
 
@@ -831,7 +830,7 @@ export function buildConversationTurnPrompt(params: {
   return {
     immutableSystemPrompt,
     compacted,
-    modelId: LITHOSAI_MODEL_ID,
+    modelId: resolveTutorTurnPolicy('debrief').modelId,
     reasoningEffort,
   };
 }
@@ -921,7 +920,7 @@ const generateLiveDebriefReply: DebriefReplyGenerator = async ({ conversation, p
       ...buildSyntheticMockEvalTools(conversation),
     },
     maxSteps: TUTOR_MAX_STEPS,
-    maxOutputTokens: TUTOR_MAX_COMPLETION_TOKENS,
+    maxOutputTokens: resolveTutorTurnPolicy('debrief').maxCompletionTokens,
     providerOptions: getLithosProviderOptions('debrief'),
   });
 
@@ -1051,7 +1050,7 @@ export async function runDebriefEval(
     evalName: 'debrief',
     label,
     mode,
-    modelId: LITHOSAI_MODEL_ID,
+    modelId: resolveTutorTurnPolicy('debrief').modelId,
     reasoningEffort,
     sources: 'fixtures',
     caseSetSha256: sha256(
@@ -1094,7 +1093,7 @@ export async function runDebriefEval(
       mode,
       label,
       evaluatedAt: updatedAt,
-      modelId: LITHOSAI_MODEL_ID,
+      modelId: resolveTutorTurnPolicy('debrief').modelId,
       reasoningEffort,
       metrics: summarizeEvalResults(conversations),
       conversations,

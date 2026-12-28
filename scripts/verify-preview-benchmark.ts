@@ -2,10 +2,8 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CitationRecord, RpcFn, WidgetKind } from '../src/lib/contracts';
-import {
-  computeLithosAttemptCostMicrousd,
-  formatMicrousdAsUsd,
-} from '../src/lib/limits/pricing';
+import { formatMicrousdAsUsd } from '../src/lib/limits/pricing';
+import { DEFAULT_TUTOR_QUOTA_CONFIG } from '../src/lib/limits/quotas';
 import {
   PreviewHttpClient,
   SecretScrubber,
@@ -37,6 +35,15 @@ import {
   type ParsedTutorTurnResult,
   type TutorQuotaRejection,
 } from './lib/preview-harness';
+import {
+  commonSettings,
+  costMicrousd,
+  settingsThatFit,
+  tierOfModel,
+  type UltraSetting,
+} from './lib/tutor-policy';
+
+const DAILY_TURN_LIMIT = DEFAULT_TUTOR_QUOTA_CONFIG.maxLogicalTurnsPer24h;
 
 export type TutorBenchmarkMode = 'lesson' | 'debrief' | 'drill';
 
@@ -68,7 +75,7 @@ export const BENCHMARK_THRESHOLDS = {
 } as const;
 
 /**
- * 64-turn LithosAI Base benchmark across all 3 Tutor modes (ADR-0007 / Issue #58):
+ * 64-turn LithosAI benchmark across all 3 Tutor modes (ADR-0007 / Issue #58):
  * - 40 Lesson turns (`reasoning_effort: "none"`; p95 first visible word <= 1.5 s, median full reply <= 4 s)
  * - 12 Debrief turns (`reasoning_effort: "low"`; pinned rationale unpacking, missed items, 3 pure search_docs lookups)
  * - 12 Drill turns (`reasoning_effort: "low"`; remedial dynamic widgets + deterministic RPCs + 2 pure lookups)
@@ -719,6 +726,8 @@ export interface PreviewBenchmarkReport {
     avgCostPerReplyMicrousd: number | null;
   };
   finishReasons: Record<string, number>;
+  /** TUTOR_ULTRA_ENABLED as the tiers show it; null when unknown (Lesson turns only) or mixed. */
+  observedUltraSetting: UltraSetting | null;
   representativeOutboundPolicy: RepresentativeOutboundPolicyMeta[];
   idleWakeTrial: IdleWakeTrialReport;
   trials: BenchmarkTurnTrialResult[];
@@ -751,7 +760,7 @@ export function formatBenchmarkHelp(): string {
   return [
     'Usage: npx tsx scripts/verify-preview-benchmark.ts --base-url <url> [options]',
     '',
-    'Live 64-turn LithosAI Base benchmark (40 Lesson + 12 Debrief + 12 Drill) + 305s idle-wake release gate.',
+    'Live 64-turn LithosAI benchmark, with TUTOR_ULTRA_ENABLED off or on (40 Lesson + 12 Debrief + 12 Drill) + 305s idle-wake release gate.',
     'Authenticates via real WorkOS tokens/cookies with ZERO test adapters.',
     '',
     'Options:',
@@ -772,12 +781,13 @@ export function formatBenchmarkHelp(): string {
     '  PREVIEW_SECONDARY_AUTH_HEADER  or PREVIEW_SECONDARY_BEARER_TOKEN for a second learner',
     '  PREVIEW_TERTIARY_AUTH_HEADER   or PREVIEW_TERTIARY_BEARER_TOKEN for a third learner (full 64-turn runs)',
     '  WORKOS_CLIENT_ID + WORKOS_API_KEY + PREVIEW_{PRIMARY,SECONDARY,TERTIARY}_{EMAIL,PASSWORD}',
-    '  Live full 64-turn runs split Lesson turns across primary (1..20) + tertiary (21..40) and Debrief/Drill on secondary so every learner stays <= 30 turns/24h.',
+    '  Live full 64-turn runs split Lesson turns across primary (1..20) + tertiary (21..40) and Debrief/Drill on secondary so every learner stays within ' +
+      `${DAILY_TURN_LIMIT} turns/24h.`,
     '  Live --lesson-only runs need two learners (primary 1..20 + secondary/tertiary 21..40).',
     '',
     'Release Threshold Gates:',
     '  - POST /api/tutor/test-adapter === 404 (test adapters disabled)',
-    '  - Zero model/reasoning-effort adjusters (Base none for Lesson, low for Debrief/Drill, never max)',
+    '  - Zero model/reasoning-effort adjusters (Lesson: Base and none. Debrief/Drill: low, on Base or Ultra for the whole run. Never max)',
     '  - answeredTurns === totalTurns (every turn gets a non-empty completed answer)',
     '  - lessonTtfcP95Ms <= 1500ms (p95 time to first visible word across >= 40 Lesson turns)',
     '  - lessonFullTurnP50Ms <= 4000ms (median full reply across >= 40 Lesson turns)',
@@ -918,12 +928,12 @@ export async function runPreviewBenchmark(
   const tertiaryAuth = resolveLearnerAuthProvider('tertiary', config.tertiaryAuthHeader, scrubber);
   if (!isLoopback && !config.lessonOnly && (!secondaryAuth || !tertiaryAuth)) {
     throw new Error(
-      'Live 64-turn benchmarks require distinct secondary (Debrief/Drill) and tertiary (Lesson turns 21–40) WorkOS learners so every learner stays under the 30-turn rolling 24h cap (or pass --lesson-only with primary + secondary).'
+      `Live 64-turn benchmarks require distinct secondary (Debrief/Drill) and tertiary (Lesson turns 21–40) WorkOS learners so every learner stays under the ${DAILY_TURN_LIMIT}-turn rolling 24h cap (or pass --lesson-only with primary + secondary).`
     );
   }
   if (!isLoopback && config.lessonOnly && !secondaryAuth && !tertiaryAuth) {
     throw new Error(
-      'Live --lesson-only benchmarks require a distinct secondary or tertiary WorkOS learner to split the 40 Lesson turns within the 30-turn rolling 24h cap.'
+      `Live --lesson-only benchmarks require a distinct secondary or tertiary WorkOS learner to split the 40 Lesson turns within the ${DAILY_TURN_LIMIT}-turn rolling 24h cap.`
     );
   }
   const debriefClient = secondaryAuth
@@ -1063,6 +1073,7 @@ export async function runPreviewBenchmark(
         avgCostPerReplyMicrousd: null,
       },
       finishReasons: {},
+      observedUltraSetting: null,
       representativeOutboundPolicy: [],
       idleWakeTrial: {
         sleepSeconds: idleWakeSeconds,
@@ -1139,7 +1150,7 @@ export async function runPreviewBenchmark(
 
   const lessonCitations = initSessionTrackers(lessonSessionId, lessonSession.citations, lessonSession.surfaces);
 
-  // 3. Prepare overflow Lesson session (so 40 Lesson turns split 20 + 20 under the 30-turn/24h cap)
+  // 3. Prepare overflow Lesson session (so 40 Lesson turns split 20 + 20 under the daily cap)
   //    and Debrief session (start -> answer -> submit Topic Test -> POST /api/debrief)
   const neonPoolErrorsAll: string[] = [];
   let debriefSessionId: string | null = null;
@@ -1224,6 +1235,7 @@ export async function runPreviewBenchmark(
   let totalCompletionTokens = 0;
   let totalCachedTokens = 0;
   let estimatedCostMicrousd = 0;
+  const settingsPerTurn: UltraSetting[][] = [];
   let expectedWidgetTurns = 0;
   let validExpectedWidgetTurns = 0;
   let invalidClientPayloadCount = 0;
@@ -1269,6 +1281,9 @@ export async function runPreviewBenchmark(
     }
 
     const lockedPolicyObserved = hasLockedTutorPolicy(parsed, spec.mode);
+    settingsPerTurn.push(
+      settingsThatFit(spec.mode === 'lesson' ? 'lesson_chat' : spec.mode, parsed)
+    );
     if (!representativeByMode.has(spec.mode)) {
       representativeByMode.set(spec.mode, {
         mode: spec.mode,
@@ -1305,15 +1320,15 @@ export async function runPreviewBenchmark(
       warmOverheadSamples.push(parsed.warmServerOverheadMs);
     }
 
-    // Token splits, Base cost & finish reason histogram
+    // Token splits, cost & finish reason histogram
     if (parsed.inputTokens !== null) totalInputTokens += parsed.inputTokens;
     if (parsed.completionTokens !== null) totalCompletionTokens += parsed.completionTokens;
     if (parsed.cachedTokens !== null) totalCachedTokens += parsed.cachedTokens;
     if (parsed.inputTokens !== null && parsed.completionTokens !== null) {
-      estimatedCostMicrousd += computeLithosAttemptCostMicrousd({
+      estimatedCostMicrousd += costMicrousd(tierOfModel(parsed.observedModelId) ?? 'base', {
         inputTokens: parsed.inputTokens,
         completionTokens: parsed.completionTokens,
-        cachedTokens: parsed.cachedTokens ?? 0,
+        cachedTokens: parsed.cachedTokens,
       });
     }
     const reasonKey = parsed.finishReason ?? 'unknown';
@@ -1547,19 +1562,24 @@ export async function runPreviewBenchmark(
 
   const representativeOutboundPolicy = [...representativeByMode.values()];
   const unverifiedPolicyTrials = trials.filter((trial) => !trial.lockedPolicyObserved);
+  const possibleSettings = commonSettings(settingsPerTurn);
+  const observedUltraSetting = possibleSettings.length === 1 ? possibleSettings[0] : null;
   const allOutboundPoliciesLocked =
-    unverifiedPolicyTrials.length === 0 && wakePolicyLocked;
+    unverifiedPolicyTrials.length === 0 && wakePolicyLocked && possibleSettings.length > 0;
   const zeroModelAdjustersGate: GateCheckResult =
     zeroModelAdjusters.passed && allOutboundPoliciesLocked
       ? zeroModelAdjusters
       : {
           passed: false,
           summary: zeroModelAdjusters.passed
-            ? 'One or more turns did not report the turn-scoped Base policy (none for Lesson, low for Debrief/Drill, never max).'
+            ? 'One or more turns did not report the turn-scoped policy, or the turns did not all match one state of TUTOR_ULTRA_ENABLED.'
             : zeroModelAdjusters.summary,
           details: [
             ...zeroModelAdjusters.details,
             ...unverifiedPolicyTrials.map((trial) => `Unverified policy on ${trial.id}`),
+            ...(possibleSettings.length > 0
+              ? []
+              : ['The turns fit no single state of TUTOR_ULTRA_ENABLED']),
             ...(wakePolicyLocked ? [] : ['Unverified policy on idle-wake turn']),
           ],
         };
@@ -1715,10 +1735,11 @@ export async function runPreviewBenchmark(
         totalInputTokens > 0
           ? Math.round((totalCachedTokens / totalInputTokens) * 10000) / 10000
           : null,
-      estimatedCostMicrousd,
+      estimatedCostMicrousd: Math.ceil(estimatedCostMicrousd),
       avgCostPerReplyMicrousd,
     },
     finishReasons,
+    observedUltraSetting,
     representativeOutboundPolicy,
     idleWakeTrial,
     trials,
@@ -1748,7 +1769,7 @@ export function renderBenchmarkMarkdown(report: PreviewBenchmarkReport): string 
   const statusBadge = report.passed ? 'PASS' : 'FAIL';
   const postWakeQuotaRejection = report.idleWakeTrial.postWakeTurnQuotaRejection;
   const lines: string[] = [
-    `# ${report.summary.totalTurns}-Turn LithosAI Base Benchmark & Idle-Wake Report — ${statusBadge}`,
+    `# ${report.summary.totalTurns}-Turn LithosAI Benchmark & Idle-Wake Report — ${statusBadge}`,
     '',
     `- **Target:** \`${report.baseUrl}\``,
     `- **Generated:** \`${report.generatedAt}\``,
@@ -1759,7 +1780,7 @@ export function renderBenchmarkMarkdown(report: PreviewBenchmarkReport): string 
     '| Gate | Actual | Threshold | Status |',
     '| --- | --- | --- | --- |',
     `| Test Adapters Disabled | ${report.gates.testAdaptersDisabled.summary} | HTTP 404 | ${report.gates.testAdaptersDisabled.passed ? 'PASS' : 'FAIL'} |`,
-    `| Zero Model / Effort Adjusters | ${report.gates.zeroModelAdjusters.summary} | Base none/low (never max) | ${report.gates.zeroModelAdjusters.passed ? 'PASS' : 'FAIL'} |`,
+    `| Zero Model / Effort Adjusters | ${report.gates.zeroModelAdjusters.summary} | none/low, one tier policy (never max) | ${report.gates.zeroModelAdjusters.passed ? 'PASS' : 'FAIL'} |`,
     `| Completed Tutor streams | ${report.gates.completedTurns.value} | ${report.gates.completedTurns.threshold} | ${report.gates.completedTurns.passed ? 'PASS' : 'FAIL'} |`,
     `| Answered Turns (non-empty prose) | ${report.gates.answeredTurns.value} | ${report.gates.answeredTurns.threshold} | ${report.gates.answeredTurns.passed ? 'PASS' : 'FAIL'} |`,
     `| Lesson Time to First Visible Word p95 | ${report.gates.lessonTtfcP95Ms.value}ms | ${report.gates.lessonTtfcP95Ms.threshold} | ${report.gates.lessonTtfcP95Ms.passed ? 'PASS' : 'FAIL'} |`,
@@ -1773,7 +1794,7 @@ export function renderBenchmarkMarkdown(report: PreviewBenchmarkReport): string 
     `| Deterministic RPC p95 | ${report.gates.deterministicRpcP95Ms.value}ms | ${report.gates.deterministicRpcP95Ms.threshold} | ${report.gates.deterministicRpcP95Ms.passed ? 'PASS' : 'FAIL'} |`,
     `| Neon Pool Errors and ${report.idleWakeTrial.sleepSeconds}s Idle Wake | ${report.gates.neonPoolErrorCount.value} | ${report.gates.neonPoolErrorCount.threshold} | ${report.gates.neonPoolErrorCount.passed ? 'PASS' : 'FAIL'} |`,
     '',
-    '## Calibrated Base Tier Timing Percentiles',
+    '## Timing Percentiles',
     '',
     '| Metric | Count | Min | Mean | p50 | p95 | p99 | Max |',
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
@@ -1791,7 +1812,7 @@ export function renderBenchmarkMarkdown(report: PreviewBenchmarkReport): string 
     `- **Input Tokens:** ${report.tokens.totalInputTokens}`,
     `- **Completion Tokens:** ${report.tokens.totalCompletionTokens}`,
     `- **Cached Tokens:** ${report.tokens.totalCachedTokens} (${report.tokens.prefixCacheRatio !== null ? `${(report.tokens.prefixCacheRatio * 100).toFixed(1)}%` : 'n/a'})`,
-    `- **Estimated Total Cost (Base regular rates $0.15/$0.003/$1.20):** ${formatMicrousdAsUsd(report.tokens.estimatedCostMicrousd)}`,
+    `- **Estimated Total Cost (regular rates of the tier each turn used):** ${formatMicrousdAsUsd(report.tokens.estimatedCostMicrousd)}`,
     `- **Estimated Cost per Reply:** ${report.tokens.avgCostPerReplyMicrousd !== null ? formatMicrousdAsUsd(report.tokens.avgCostPerReplyMicrousd) : 'n/a'}`,
     `- **Finish Reasons:** ${Object.entries(report.finishReasons).map(([k, v]) => `\`${k}\`: ${v}`).join(', ') || 'none'}`,
     '',

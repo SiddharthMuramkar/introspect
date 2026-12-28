@@ -1,9 +1,6 @@
+import { TUTOR_MAX_COMPLETION_TOKENS } from '@/lib/ai/turn-policy';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
-import {
-  LITHOSAI_BASE_PRICING,
-  MICROUSD_PER_USD,
-  computeWorstCaseAttemptReservation,
-} from './pricing';
+import { MICROUSD_PER_USD, computeTutorTurnReservation } from './pricing';
 
 export type TutorQuotaMode = 'lesson' | 'debrief' | 'drill';
 
@@ -46,13 +43,16 @@ export interface TutorQuotaConfig {
   spendAlert70Ratio: number;
   /** Spend critical alert threshold ratio (spec: 90%). */
   spendAlert90Ratio: number;
-  /** Per-attempt completion token reservation ceiling (spec: 32,768). */
+  /** Output tokens reserved when a caller names no amount. The Tutor route names one per turn kind. */
   reservedCompletionTokensPerAttempt: number;
-  /** Per-attempt worst-case cash reservation ceiling in micro-USD (LithosAI Base). */
+  /** Micro-USD reserved when a caller names no amount (Base prices). */
   reservedCostMicrousdPerAttempt: number;
 }
 
-const DEFAULT_WORST_CASE = computeWorstCaseAttemptReservation(LITHOSAI_BASE_PRICING);
+const DEFAULT_RESERVATION = computeTutorTurnReservation({
+  tier: 'base',
+  maxCompletionTokens: TUTOR_MAX_COMPLETION_TOKENS,
+});
 
 export const DEFAULT_TUTOR_QUOTA_CONFIG: Readonly<TutorQuotaConfig> = Object.freeze({
   maxInFlightPerLearner: 1,
@@ -68,8 +68,8 @@ export const DEFAULT_TUTOR_QUOTA_CONFIG: Readonly<TutorQuotaConfig> = Object.fre
   aggregateMonthlyCapMicrousd: 200 * MICROUSD_PER_USD, // $200.00/month
   spendAlert70Ratio: 0.7,
   spendAlert90Ratio: 0.9,
-  reservedCompletionTokensPerAttempt: DEFAULT_WORST_CASE.reservedCompletionTokens,
-  reservedCostMicrousdPerAttempt: DEFAULT_WORST_CASE.reservedCostMicrousd,
+  reservedCompletionTokensPerAttempt: DEFAULT_RESERVATION.reservedCompletionTokens,
+  reservedCostMicrousdPerAttempt: DEFAULT_RESERVATION.reservedCostMicrousd,
 });
 
 declare global {

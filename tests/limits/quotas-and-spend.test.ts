@@ -3,10 +3,9 @@ import { closeDbPools, dbQuery, getDbPool } from '@/lib/db/pool';
 import { upsertLearnerByWorkOsUserId } from '@/lib/db/learners';
 import { runMigrations } from '@/lib/db/migrate';
 import {
-  LITHOSAI_BASE_PRICING,
   MICROUSD_PER_USD,
   computeLithosAttemptCostMicrousd,
-  computeWorstCaseAttemptReservation,
+  computeTutorTurnCostMicrousd,
 } from '@/lib/limits/pricing';
 import {
   DEFAULT_TUTOR_QUOTA_CONFIG,
@@ -77,38 +76,25 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
     await db.drop();
   });
 
-  it('uses exact integer micro-USD LithosAI Base regular pricing ($0.15 / $0.003 / $1.20 per 1M) with zero float drift', () => {
-    expect(LITHOSAI_BASE_PRICING.modelId).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
-    expect(LITHOSAI_BASE_PRICING.allowedReasoningLevels).toEqual(['none', 'low']);
-    expect(LITHOSAI_BASE_PRICING.allowedReasoningLevels).not.toContain('max');
-    expect(LITHOSAI_BASE_PRICING.lockedToolChoice).toBe('auto');
-    expect(LITHOSAI_BASE_PRICING.inputMicrousdPer1M).toBe(150_000);
-    expect(LITHOSAI_BASE_PRICING.cachedInputMicrousdPer1M).toBe(3_000);
-    expect(LITHOSAI_BASE_PRICING.completionMicrousdPer1M).toBe(1_200_000);
+  it('books each response at the regular price of the tier that answered it, in exact integer micro-USD', () => {
+    const usage = { inputTokens: 10_000, completionTokens: 1_000, cachedTokens: 8_000 };
+    // Base: 2k * $0.30/1M = 600; 8k * $0.006/1M = 48; 1k * $1.20/1M = 1,200
+    expect(computeLithosAttemptCostMicrousd(usage)).toBe(1_848);
+    // Ultra: 2k * $0.70/1M = 1,400; 8k * $0.014/1M = 112; 1k * $2.80/1M = 2,800
+    expect(computeLithosAttemptCostMicrousd(usage, 'ultra')).toBe(4_312);
+    // Without cached input, Base: 10k * $0.30/1M = 3,000 + 1,200
+    expect(computeLithosAttemptCostMicrousd({ ...usage, cachedTokens: 0 })).toBe(4_200);
 
-    const worstCase = computeWorstCaseAttemptReservation();
-    expect(worstCase.reservedInputTokens).toBe(32_768);
-    expect(worstCase.reservedCompletionTokens).toBe(32_768);
-    // ceil((32,768 * 150,000 + 32,768 * 1,200,000) / 1,000,000) = ceil(44,236.8) = 44,237 microusd ($0.044237)
-    expect(worstCase.reservedCostMicrousd).toBe(44_237);
-    expect(Number.isInteger(worstCase.reservedCostMicrousd)).toBe(true);
-
-    // Cached input discount verified with exact BigInt ceiling math
-    const uncachedCost = computeLithosAttemptCostMicrousd({
-      inputTokens: 10_000,
-      completionTokens: 1_000,
-      cachedTokens: 0,
-    });
-    const cachedCost = computeLithosAttemptCostMicrousd({
-      inputTokens: 10_000,
-      completionTokens: 1_000,
-      cachedTokens: 8_000,
-    });
-    // 10k * $0.15/1M = 1,500; 1k * $1.20/1M = 1,200 => 2,700 microusd
-    expect(uncachedCost).toBe(1_500 + 1_200);
-    // 2k * $0.15/1M = 300; 8k * $0.003/1M = 24; 1k * $1.20/1M = 1,200 => 1,524 microusd
-    expect(cachedCost).toBe(300 + 24 + 1_200);
-    expect(cachedCost).toBeLessThan(uncachedCost);
+    // A turn on two tiers is the sum of both, rounded up once: 0.3 + 0.7 + 0.7 = 1.7 microusd
+    const oneToken = { inputTokens: 1, completionTokens: 0 };
+    expect(
+      computeTutorTurnCostMicrousd([
+        { ...oneToken, tier: 'base' },
+        { ...oneToken, tier: 'ultra' },
+        { ...oneToken, tier: 'ultra' },
+      ])
+    ).toBe(2);
+    expect(computeTutorTurnCostMicrousd([])).toBe(0);
 
     // Default spec quotas match exactly
     expect(DEFAULT_TUTOR_QUOTA_CONFIG.maxInFlightPerLearner).toBe(1);
@@ -416,7 +402,7 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
         learnerId: learner.id,
         mode: 'lesson',
         logicalTurnId: `lt_tok_${i}`,
-        // Default 32,768 completion tokens
+        reservedCompletionTokens: 32_768,
       });
       expect(res.allowed).toBe(true);
       if (res.allowed) {
@@ -435,6 +421,7 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
       learnerId: learner.id,
       mode: 'lesson',
       logicalTurnId: 'lt_tok_8_blocked',
+      reservedCompletionTokens: 32_768,
     });
     expect(tokenBlocked.allowed).toBe(false);
     if (!tokenBlocked.allowed) {
@@ -455,6 +442,7 @@ describe('Ticket #37 — Atomic Rolling Quotas, Concurrency-Safe Spend Reservati
       learnerId: learner.id,
       mode: 'lesson',
       logicalTurnId: 'lt_tok_8_after_reconcile',
+      reservedCompletionTokens: 32_768,
     });
     expect(tokenAfterReconcile.allowed).toBe(true);
   });

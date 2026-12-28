@@ -319,7 +319,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
             toolName: 'search_docs',
             args: { query: `PreToolUse hook detail ${callIdx}` },
             promptTokens: 500,
-            completionTokens: 4000,
+            completionTokens: 400,
           });
         }
         return makeTextSseResponse({
@@ -394,13 +394,11 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       expect(body.modelVariant).toBeUndefined();
       const maxTok = Number(body.max_tokens ?? body.max_completion_tokens ?? 0);
       expect(maxTok).toBeGreaterThan(0);
-      expect(maxTok).toBeLessThanOrEqual(32_768);
+      expect(maxTok).toBeLessThanOrEqual(4_096);
     }
-    // Step 4 reserves/bounds completion budget below step 1 as earlier steps spent tokens
-    const step1Max = Number(capturedBodies[0].max_tokens ?? capturedBodies[0].max_completion_tokens);
+    // Step 4 gets what is left of the 4,096 tokens of a Lesson chat turn after three steps of 400
     const step4Max = Number(capturedBodies[3].max_tokens ?? capturedBodies[3].max_completion_tokens);
-    expect(step4Max).toBeLessThanOrEqual(32_768 - 12_000);
-    expect(step4Max).toBeLessThan(step1Max);
+    expect(step4Max).toBe(2_896);
 
     // Persisted Neon messages.message_text MUST contain ZERO raw reasoning and ZERO unpaired tool calls
     // (seq 1 = seeded Step 1 opener + seq 2 = user + seq 3 = assistant)
@@ -1280,7 +1278,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
         makeTextSseResponse({
           content: 'Partial truncated explanation...',
           finishReason: 'length',
-          completionTokens: 32_768,
+          completionTokens: 4_096,
         }),
     });
 

@@ -15,41 +15,20 @@ import {
   parseRetryAfterHeaderMs,
   type RetryErrorClass,
 } from './retry';
+import {
+  TUTOR_MAX_COMPLETION_TOKENS,
+  TUTOR_MAX_INPUT_TOKENS,
+  resolveTutorReasoningEffort,
+  resolveTutorTurnPolicy,
+  type TutorReasoningEffort,
+  type TutorTier,
+  type TutorTurnKind,
+} from './turn-policy';
 
-/**
- * Server-enforced Tutor inference policy (ADR-0006 & ADR-0007).
- * Model stays on LithosAI Base `deepseek-ai/DeepSeek-V4.1-Flash` with `tool_choice: "auto"`
- * and zero learner-facing model or reasoning-effort overrides. Reasoning effort is selected
- * strictly from the server-side turn-kind table below — NO turn ever uses `"max"`.
- */
-export const LITHOSAI_MODEL_ID = 'deepseek-ai/DeepSeek-V4.1-Flash' as const;
+export * from './turn-policy';
+
 export const LITHOSAI_TOOL_CHOICE = 'auto' as const;
 
-export type TutorTurnKind = 'lesson_chat' | 'show_another_way' | 'debrief' | 'drill';
-export type TutorReasoningEffort = 'none' | 'low';
-
-export const TUTOR_REASONING_EFFORT_BY_TURN_KIND: Readonly<
-  Record<TutorTurnKind, TutorReasoningEffort>
-> = Object.freeze({
-  lesson_chat: 'none',
-  show_another_way: 'low',
-  debrief: 'low',
-  drill: 'low',
-});
-
-export function resolveTutorReasoningEffort(turnKind: TutorTurnKind): TutorReasoningEffort {
-  const effort = TUTOR_REASONING_EFFORT_BY_TURN_KIND[turnKind];
-  if (!effort) {
-    throw new Error(`Unsupported Tutor turn kind: ${String(turnKind)}`);
-  }
-  return effort;
-}
-
-/**
- * Locked cumulative per-attempt Tutor budgets (Issue #28 & ADR-0006).
- */
-export const TUTOR_MAX_INPUT_TOKENS = 32_768 as const;
-export const TUTOR_MAX_COMPLETION_TOKENS = 32_768 as const;
 export const TUTOR_MAX_STEPS = 4 as const;
 export const TUTOR_APPLICATION_DEADLINE_MS = 120_000 as const;
 
@@ -113,6 +92,8 @@ export interface TutorTurnRuntimeContext {
     responsesWithoutFinalUsage: number;
     receivedSuccessfulResponse: boolean;
     responses: Array<{
+      /** Tier the request was sent to. One turn can use two (a new view asked for in chat). */
+      tier: TutorTier;
       estimatedInputTokens: number;
       receivedOutputBytes: number;
       finalUsage: Required<AttemptTokenUsage> | null;
@@ -125,6 +106,11 @@ export interface TutorTurnRuntimeContext {
     backoffMs: number;
     remainingDeadlineMs: number;
   }) => Promise<{ allowed: boolean; reason?: string; reservationId?: string }>;
+  /**
+   * Raises this turn's open reservation to the amount of a costlier turn kind, before the turn
+   * becomes that kind. `false` means the limits do not allow it.
+   */
+  raiseReservation?: (turnKind: TutorTurnKind) => Promise<boolean>;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   random?: () => number;
 }
@@ -167,6 +153,7 @@ export function createTutorTurnRuntimeContext(params: {
   startedAtMs?: number;
   deadlineMs?: number;
   reserveRetryBudget?: TutorTurnRuntimeContext['reserveRetryBudget'];
+  raiseReservation?: TutorTurnRuntimeContext['raiseReservation'];
   sleep?: TutorTurnRuntimeContext['sleep'];
   random?: TutorTurnRuntimeContext['random'];
 }): TutorTurnRuntimeContext {
@@ -198,6 +185,7 @@ export function createTutorTurnRuntimeContext(params: {
       responses: [],
     },
     reserveRetryBudget: params.reserveRetryBudget,
+    raiseReservation: params.raiseReservation,
     sleep: params.sleep ?? testOverrides?.sleep,
     random: params.random ?? testOverrides?.random,
   };
@@ -221,35 +209,48 @@ export function getVerifiedTutorAttemptUsage(
 }
 
 /**
- * Returns token usage for an interrupted reply: uses provider-reported usage for any
- * completed sub-step that reported it, and falls back to the app's own estimate for input
- * and all received output (visible text, reasoning, and tool input) when none was reported.
+ * Token use of each provider response in this attempt, with the tier it was sent to: the
+ * provider's own numbers where it reported them, and otherwise the app's estimate for input and
+ * all received output (visible text, reasoning, and tool input). The turn's total stays within the
+ * per-turn token ceilings.
  */
+export function getTutorAttemptUsageByResponse(
+  ctx: TutorTurnRuntimeContext
+): Array<Required<AttemptTokenUsage> & { tier: TutorTier }> {
+  let inputLeft: number = TUTOR_MAX_INPUT_TOKENS;
+  let completionLeft: number = TUTOR_MAX_COMPLETION_TOKENS;
+  return ctx.usage.responses.map((response) => {
+    const inputTokens = Math.min(
+      inputLeft,
+      response.finalUsage?.inputTokens ?? response.estimatedInputTokens
+    );
+    const completionTokens = Math.min(
+      completionLeft,
+      response.finalUsage?.completionTokens ?? Math.ceil(response.receivedOutputBytes / 4)
+    );
+    inputLeft -= inputTokens;
+    completionLeft -= completionTokens;
+    return {
+      tier: response.tier,
+      inputTokens,
+      completionTokens,
+      cachedTokens: Math.min(inputTokens, response.finalUsage?.cachedTokens ?? 0),
+    };
+  });
+}
+
+/** Token use of an interrupted reply, summed over `getTutorAttemptUsageByResponse`. */
 export function getInterruptedTutorAttemptUsage(
   ctx: TutorTurnRuntimeContext
 ): Required<AttemptTokenUsage> | null {
   if (ctx.usage.responses.length === 0) return null;
-  let inputTokens = 0;
-  let completionTokens = 0;
-  let cachedTokens = 0;
-  for (const resp of ctx.usage.responses) {
-    if (resp.finalUsage) {
-      inputTokens += resp.finalUsage.inputTokens;
-      completionTokens += resp.finalUsage.completionTokens;
-      cachedTokens += resp.finalUsage.cachedTokens;
-    } else {
-      inputTokens += resp.estimatedInputTokens;
-      completionTokens += Math.ceil(resp.receivedOutputBytes / 4);
-    }
+  const total = { inputTokens: 0, completionTokens: 0, cachedTokens: 0 };
+  for (const usage of getTutorAttemptUsageByResponse(ctx)) {
+    total.inputTokens += usage.inputTokens;
+    total.completionTokens += usage.completionTokens;
+    total.cachedTokens += usage.cachedTokens;
   }
-  const clampedInput = Math.max(0, Math.min(TUTOR_MAX_INPUT_TOKENS, inputTokens));
-  const clampedCompletion = Math.max(0, Math.min(TUTOR_MAX_COMPLETION_TOKENS, completionTokens));
-  const clampedCached = Math.max(0, Math.min(clampedInput, cachedTokens));
-  return {
-    inputTokens: clampedInput,
-    completionTokens: clampedCompletion,
-    cachedTokens: clampedCached,
-  };
+  return total;
 }
 
 export function getLiveEstimatedTokens(
@@ -581,8 +582,7 @@ export function getLithosProviderOptions(turnKind: TutorTurnKind = 'lesson_chat'
 
 /**
  * Instantiates OpenAICompatibleChatLanguageModel directly (never createOpenAICompatible)
- * so LithosAI flat 400 error payloads, turn-scoped reasoning_effort (ADR-0007: "none" for
- * Lesson chat, "low" for "Show me another way" / Debrief / Drill, never "max"),
+ * so LithosAI flat 400 error payloads, the tier and reasoning_effort of the turn kind (ADR-0009),
  * tool_choice="auto" body serialization, structured outputs, usage streaming, W3C
  * traceresponse capture, and bounded single pre-output retry (when invoked inside
  * `runWithTutorTurnContext`) work deterministically with zero caller overrides.
@@ -596,11 +596,16 @@ export function createLithosChatModel(options?: {
   getStepMaxCompletionTokens?: () => number;
 }): {
   model: OpenAICompatibleChatLanguageModel;
-  modelId: typeof LITHOSAI_MODEL_ID;
+  /** Model and effort of the turn's first request. A handoff can change both later. */
+  modelId: string;
   reasoningEffort: TutorReasoningEffort;
   traceCapture: LithosTraceCapture;
 } {
-  const reasoningEffort = resolveTutorReasoningEffort(options?.turnKind ?? 'lesson_chat');
+  const getPolicy = () =>
+    resolveTutorTurnPolicy(options?.getTurnKind?.() ?? options?.turnKind ?? 'lesson_chat');
+  const initialPolicy = getPolicy();
+  // The tier of the request being sent. A turn's requests run one after another.
+  let requestTier = initialPolicy.tier;
   const testAdapter = getLithosAdapter();
   const baseUrl = (
     testAdapter?.baseUrl ||
@@ -625,6 +630,7 @@ export function createLithosChatModel(options?: {
         ctx.firstProviderDispatchPerfMs ??= t0;
         ctx.usage.responsesWithoutFinalUsage += 1;
         activeResponseTracker = {
+          tier: requestTier,
           estimatedInputTokens: estimateRequestBodyInputTokens(init?.body),
           receivedOutputBytes: 0,
           finalUsage: null,
@@ -648,6 +654,11 @@ export function createLithosChatModel(options?: {
       if (ctx) {
         ctx.lastHttpStatus = response.status;
         ctx.usage.receivedSuccessfulResponse ||= response.ok;
+        // A request that the provider refused used no tokens. Earlier ones in the turn stay booked.
+        if (!response.ok) {
+          ctx.usage.responses = ctx.usage.responses.filter((r) => r !== activeResponseTracker);
+          ctx.usage.responsesWithoutFinalUsage -= 1;
+        }
         if (traceHeader) ctx.lastTraceresponse = traceHeader;
       }
       return response;
@@ -793,7 +804,7 @@ export function createLithosChatModel(options?: {
     }
   };
 
-  const model = new OpenAICompatibleChatLanguageModel(LITHOSAI_MODEL_ID, {
+  const model = new OpenAICompatibleChatLanguageModel(initialPolicy.modelId, {
     provider: 'lithosai.chat',
     url: ({ path }) => `${baseUrl}${path}`,
     headers: () => {
@@ -816,12 +827,11 @@ export function createLithosChatModel(options?: {
       delete next.thinking;
       delete next.modelVariant;
       delete next.variant;
-      // Enforce Base 1214, turn-scoped reasoning_effort (never "max"), and auto tool choice (ADR-0007)
-      const activeReasoningEffort = options?.getTurnKind
-        ? resolveTutorReasoningEffort(options.getTurnKind())
-        : reasoningEffort;
-      next.model = LITHOSAI_MODEL_ID;
-      next.reasoning_effort = activeReasoningEffort;
+      // The table alone decides the model and effort of every request (ADR-0009).
+      const policy = getPolicy();
+      requestTier = policy.tier;
+      next.model = policy.modelId;
+      next.reasoning_effort = policy.reasoningEffort;
       next.tool_choice = LITHOSAI_TOOL_CHOICE;
       if (options?.getStepMaxCompletionTokens) {
         const stepCap = Math.max(
@@ -878,5 +888,10 @@ export function createLithosChatModel(options?: {
     }
   };
 
-  return { model, modelId: LITHOSAI_MODEL_ID, reasoningEffort, traceCapture };
+  return {
+    model,
+    modelId: initialPolicy.modelId,
+    reasoningEffort: initialPolicy.reasoningEffort,
+    traceCapture,
+  };
 }

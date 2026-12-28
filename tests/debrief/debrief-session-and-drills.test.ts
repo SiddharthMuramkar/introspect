@@ -1732,7 +1732,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
               created: 1766448000,
               model: LITHOSAI_MODEL_ID,
               choices: [{ index: 0, delta: {}, finish_reason: 'length' }],
-              usage: { prompt_tokens: 300, completion_tokens: 32_768, total_tokens: 33_068 },
+              usage: { prompt_tokens: 300, completion_tokens: 16_384, total_tokens: 16_684 },
             },
           ]);
         }

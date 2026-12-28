@@ -138,6 +138,7 @@ import {
   getActiveTutorTurnContext,
   getLithosProviderOptions,
   getLiveEstimatedTokens,
+  resolveTutorTurnPolicy,
   type TutorTurnKind,
 } from './lithosai';
 import { createTutorProseFilter, type TutorProseFilter } from './prose-filters';
@@ -1377,11 +1378,14 @@ async function runProductionTutorTurnRegistered(
     activeTurnCtx.effectiveTurnKind = currentTurnKind;
   }
 
+  // Output limit of the whole turn. It grows when a chat turn becomes a new view.
+  const turnCompletionLimit = () => resolveTutorTurnPolicy(currentTurnKind).maxCompletionTokens;
+
   const { model, traceCapture } = createLithosChatModel({
     turnKind: currentTurnKind,
     getTurnKind: () => currentTurnKind,
     getStepMaxCompletionTokens: () => {
-      const remaining = Math.max(1, TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens);
+      const remaining = Math.max(1, turnCompletionLimit() - spentCompletionTokens);
       const cap = finalResponseOnly ? remaining : Math.max(1, remaining - RESERVED_FINAL_RESPONSE_TOKENS);
       stepCompletionCaps[currentStepIndex] = cap;
       return cap;
@@ -1839,11 +1843,23 @@ async function runProductionTutorTurnRegistered(
                 instruction: activeShowAnotherWayDirective,
               };
             }
+            // The larger amount is reserved before the turn uses the tier, effort and output limit
+            // of "Show me another way". If the limits refuse it, the Tutor answers in words.
+            const raiseReservation = activeTurnCtx?.raiseReservation;
+            if (raiseReservation && !(await raiseReservation('show_another_way').catch(() => false))) {
+              activeShowAnotherWayDirective = null;
+              showAnotherWayCapReached = true;
+              showAnotherWayMode = false;
+              return { ok: false, instruction: SHOW_ANOTHER_WAY_WORDS_ONLY_CLOSING_INSTRUCTION };
+            }
             showAnotherWayMode = true;
             showAnotherWayCapReached = false;
             currentTurnKind = 'show_another_way';
             if (activeTurnCtx) {
               activeTurnCtx.effectiveTurnKind = 'show_another_way';
+              // The handoff itself is hidden. If the next request fails, for example because only
+              // Ultra is down, the Learner still gets the outage notice and not a broken reply.
+              if (!hasVisibleWord) activeTurnCtx.hasPublicOutput = false;
             }
             return {
               ok: true,
@@ -3243,6 +3259,7 @@ async function runProductionTutorTurnRegistered(
         messages: modelMessages,
         tools,
         toolChoice: LITHOSAI_TOOL_CHOICE,
+        // Fixed for all steps, so it is the largest limit. The step cap above enforces the turn's own.
         maxOutputTokens: TUTOR_MAX_COMPLETION_TOKENS,
         repairToolCall: async ({ toolCall, error }) => {
           const repaired = await repairTutorToolCall({
@@ -3305,7 +3322,7 @@ async function runProductionTutorTurnRegistered(
             scale;
           const canUseTools =
             availableTools.length > 0 && stepNumber < TUTOR_MAX_STEPS - 1 &&
-            TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens >=
+            turnCompletionLimit() - spentCompletionTokens >=
               RESERVED_FINAL_RESPONSE_TOKENS + MIN_TOOL_STEP_COMPLETION_TOKENS;
           const toolMessages = canUseTools
             ? candidates.find((messages) =>
@@ -3327,7 +3344,7 @@ async function runProductionTutorTurnRegistered(
         stopWhen: ({ steps }) => {
           if (steps.length >= TUTOR_MAX_STEPS) return true;
           const { remaining, scale, completionUsed } = budgetAfter(steps);
-          if (completionUsed >= TUTOR_MAX_COMPLETION_TOKENS) return true;
+          if (completionUsed >= turnCompletionLimit()) return true;
           const responses = steps.flatMap((step) => step.response.messages);
           inputBudgetExhausted = !promptCandidates(steps, responses).some((messages) =>
             estimatedInput(withClosingNote(messages, steps.length), []) * scale <= remaining);
@@ -3496,7 +3513,7 @@ async function runProductionTutorTurnRegistered(
           finishReason === 'length' ||
           inputBudgetExhausted ||
           budgetAfter(steps).remaining < 0 ||
-          (completionTokens !== null && completionTokens >= TUTOR_MAX_COMPLETION_TOKENS)
+          (completionTokens !== null && completionTokens >= turnCompletionLimit())
         ) {
           outcomeStatus = 'incomplete_length';
         } else if (
