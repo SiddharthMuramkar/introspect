@@ -1,0 +1,66 @@
+asset_id: asset_d1_t1_l1_quiz_2_twin
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: "Twin 2: A Timed-Out Staging Check"
+check_id: chk_d1_t1_l1_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_tool_result_feedback
+twin_of_asset_id: asset_d1_t1_l1_quiz_2
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >-
+  Check both tool_use_id values from the assistant message against the next user message.
+  A failed tool still requires its own tool_result block, flagged with is_error: true.
+prompt_markdown: >-
+  A deploy helper sends the messages above after `chk_19` (health ping) times out. Why does
+  the Claude API reject this request?
+code_language: json
+code_snippet: |
+  [
+    { "role": "user", "content": "Verify staging before deploy." },
+    { "role": "assistant", "content": [
+      { "type": "tool_use", "id": "chk_41", "name": "dns_check", "input": {} },
+      { "type": "tool_use", "id": "chk_19", "name": "health_ping", "input": {} }
+    ] },
+    { "role": "user", "content": [
+      { "type": "tool_result", "tool_use_id": "chk_41", "content": "dns_ok" }
+    ] }
+  ]
+options:
+  - option_id: opt_t2a4n8q3
+    label: "The `chk_41` `tool_use` block has no matching `tool_result` in the next turn"
+  - option_id: opt_t2b6k2x5
+    label: "The `chk_19` `tool_use` block has no matching `tool_result` in the next turn"
+  - option_id: opt_t2c8w5m1
+    label: "The `assistant` reply dropped the `chk_41` `tool_use` block from history"
+  - option_id: opt_t2d2r7p4
+    label: "The `assistant` message dropped the `chk_19` `tool_use` block before turn two"
+server_only:
+  correct_option_ids:
+    - opt_t2b6k2x5
+  per_option_rationales:
+    opt_t2a4n8q3: "In the snippet above, the `chk_41` `tool_use` block already has a matching `tool_result` with `\"tool_use_id\": \"chk_41\"` in the next `user` message."
+    opt_t2b6k2x5: "Every `tool_use` ID needs a matching `tool_result` right after it. Add `chk_19` in that same `user` message with `is_error: true` so Claude reads the timeout as a failure."
+    opt_t2c8w5m1: "In the snippet above, the `assistant` message kept the `chk_41` `tool_use` block intact alongside `chk_19`."
+    opt_t2d2r7p4: "In the snippet above, the `assistant` message kept both `chk_41` and `chk_19` `tool_use` blocks before the next `user` turn."
+  explanation_summary: "The API rejects the request because `chk_19` has no matching `tool_result` block in the next `user` message. Even when a tool times out, put its `tool_result` in the same `user` message alongside `chk_41`, and set `is_error: true` so Claude reads it as a failure."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

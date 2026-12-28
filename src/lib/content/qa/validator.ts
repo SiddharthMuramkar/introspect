@@ -151,6 +151,24 @@ function normalizeDifficultyBucket(
   return 'applied';
 }
 
+function countWordsForTwinCap(text: string): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
+}
+
+function countLinesForTwinCap(code: string): number {
+  const trimmed = code.replace(/\r?\n$/, '');
+  if (!trimmed) return 0;
+  return trimmed.split(/\r?\n/).length;
+}
+
+const TWIN_MAX_PROMPT_WORDS = 82;
+const TWIN_MAX_CODE_LINES = 11;
+const TWIN_MAX_OPTION_WORDS = 26;
+const TWIN_MAX_RATIONALE_WORDS = 53;
+const TWIN_MAX_SUMMARY_WORDS = 62;
+
 export function isNegativeStem(stem: string): boolean {
   return NEGATIVE_STEM_UPPERCASE_RE.test(stem) || NEGATIVE_STEM_PHRASE_RE.test(stem);
 }
@@ -508,6 +526,179 @@ export function runDraftPrQaOnLoadedRelease(
             message: `Quiz ConceptCheck "${qid}" declares unknown covers_beat_id "${asset.covers_beat_id}" for Lesson "${lesson.lesson_id}"`,
           });
         }
+      }
+    }
+
+    // 1b-twins. Quiz twin ConceptChecks (#184 / #185) structural & length caps
+    const quizIdSet = new Set(Array.isArray(lesson.quiz_asset_ids) ? lesson.quiz_asset_ids : []);
+    const seenTwinParents = new Set<string>();
+    for (const loadedAsset of bundle.assets) {
+      const asset = loadedAsset.asset;
+      if (asset.widget_kind !== 'concept_check' || !asset.twin_of_asset_id) continue;
+      const twinId = asset.asset_id;
+      const parentId = asset.twin_of_asset_id;
+
+      if (seenTwinParents.has(parentId)) {
+        blockers.push({
+          code: 'INVALID_QUIZ_TWIN',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: twinId,
+          message: `Multiple twin ConceptChecks reference parent quiz "${parentId}" in Lesson "${lesson.lesson_id}"`,
+        });
+      }
+      seenTwinParents.add(parentId);
+
+      if (lesson.widget_asset_ids.includes(twinId) || quizIdSet.has(twinId) || stepAssetIds.has(twinId)) {
+        blockers.push({
+          code: 'INVALID_QUIZ_TWIN',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: twinId,
+          message: `Twin ConceptCheck "${twinId}" must not appear in widget_asset_ids, quiz_asset_ids, or teaching beats for Lesson "${lesson.lesson_id}"`,
+        });
+      }
+
+      const parentAsset = assetById.get(parentId);
+      if (!quizIdSet.has(parentId) || !parentAsset || parentAsset.widget_kind !== 'concept_check') {
+        blockers.push({
+          code: 'INVALID_QUIZ_TWIN',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: twinId,
+          message: `Twin ConceptCheck "${twinId}" declares twin_of_asset_id "${parentId}" which is not a quiz question in Lesson "${lesson.lesson_id}"`,
+        });
+      } else if (!asset.covers_beat_id || !beatIds.has(asset.covers_beat_id)) {
+        blockers.push({
+          code: 'INVALID_QUIZ_TWIN',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: twinId,
+          message: `Twin ConceptCheck "${twinId}" must declare a valid covers_beat_id in Lesson "${lesson.lesson_id}"`,
+        });
+      } else if (parentAsset.covers_beat_id && asset.covers_beat_id !== parentAsset.covers_beat_id) {
+        blockers.push({
+          code: 'INVALID_QUIZ_TWIN',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: twinId,
+          message: `Twin ConceptCheck "${twinId}" covers_beat_id "${asset.covers_beat_id}" does not match parent quiz "${parentId}" covers_beat_id "${parentAsset.covers_beat_id}"`,
+        });
+      }
+
+      if (asset.check_kind !== 'single_choice') {
+        blockers.push({
+          code: 'INVALID_QUIZ_TWIN',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: twinId,
+          message: `Twin ConceptCheck "${twinId}" must use check_kind "single_choice" (found "${asset.check_kind}")`,
+        });
+      }
+      if (asset.options.length !== 4) {
+        blockers.push({
+          code: 'INVALID_QUIZ_TWIN',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: twinId,
+          message: `Twin ConceptCheck "${twinId}" must have exactly 4 options (found ${asset.options.length})`,
+        });
+      }
+      if (asset.server_only.correct_option_ids.length !== 1) {
+        blockers.push({
+          code: 'INVALID_QUIZ_TWIN',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: twinId,
+          message: `Twin ConceptCheck "${twinId}" must have exactly 1 correct_option_id (found ${asset.server_only.correct_option_ids.length})`,
+        });
+      }
+
+      const promptWords = countWordsForTwinCap(asset.prompt_markdown);
+      if (promptWords > TWIN_MAX_PROMPT_WORDS) {
+        blockers.push({
+          code: 'QUIZ_TWIN_LENGTH_EXCEEDED',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: twinId,
+          message: `Twin ConceptCheck "${twinId}" prompt has ${promptWords} words (max ${TWIN_MAX_PROMPT_WORDS})`,
+        });
+      }
+      if (asset.code_snippet) {
+        const codeLines = countLinesForTwinCap(asset.code_snippet);
+        if (codeLines > TWIN_MAX_CODE_LINES) {
+          blockers.push({
+            code: 'QUIZ_TWIN_LENGTH_EXCEEDED',
+            severity: 'blocker',
+            category: 'structural_integrity',
+            targetType: 'lesson_asset',
+            targetId: twinId,
+            message: `Twin ConceptCheck "${twinId}" code_snippet has ${codeLines} lines (max ${TWIN_MAX_CODE_LINES})`,
+          });
+        }
+      }
+      for (const opt of asset.options) {
+        const optWords = countWordsForTwinCap(opt.label);
+        if (optWords > TWIN_MAX_OPTION_WORDS) {
+          blockers.push({
+            code: 'QUIZ_TWIN_LENGTH_EXCEEDED',
+            severity: 'blocker',
+            category: 'structural_integrity',
+            targetType: 'lesson_asset',
+            targetId: twinId,
+            message: `Twin ConceptCheck "${twinId}" option "${opt.option_id}" has ${optWords} words (max ${TWIN_MAX_OPTION_WORDS})`,
+          });
+        }
+        const rationale = asset.server_only.per_option_rationales[opt.option_id] ?? '';
+        const ratWords = countWordsForTwinCap(rationale);
+        if (ratWords === 0) {
+          blockers.push({
+            code: 'INVALID_QUIZ_TWIN',
+            severity: 'blocker',
+            category: 'structural_integrity',
+            targetType: 'lesson_asset',
+            targetId: twinId,
+            message: `Twin ConceptCheck "${twinId}" option "${opt.option_id}" is missing a non-empty rationale`,
+          });
+        } else if (ratWords > TWIN_MAX_RATIONALE_WORDS) {
+          blockers.push({
+            code: 'QUIZ_TWIN_LENGTH_EXCEEDED',
+            severity: 'blocker',
+            category: 'structural_integrity',
+            targetType: 'lesson_asset',
+            targetId: twinId,
+            message: `Twin ConceptCheck "${twinId}" rationale for "${opt.option_id}" has ${ratWords} words (max ${TWIN_MAX_RATIONALE_WORDS})`,
+          });
+        }
+      }
+      const summaryWords = countWordsForTwinCap(asset.server_only.explanation_summary);
+      if (summaryWords === 0) {
+        blockers.push({
+          code: 'INVALID_QUIZ_TWIN',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: twinId,
+          message: `Twin ConceptCheck "${twinId}" is missing a non-empty explanation_summary`,
+        });
+      } else if (summaryWords > TWIN_MAX_SUMMARY_WORDS) {
+        blockers.push({
+          code: 'QUIZ_TWIN_LENGTH_EXCEEDED',
+          severity: 'blocker',
+          category: 'structural_integrity',
+          targetType: 'lesson_asset',
+          targetId: twinId,
+          message: `Twin ConceptCheck "${twinId}" explanation_summary has ${summaryWords} words (max ${TWIN_MAX_SUMMARY_WORDS})`,
+        });
       }
     }
 

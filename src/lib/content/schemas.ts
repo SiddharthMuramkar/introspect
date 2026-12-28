@@ -707,6 +707,7 @@ export const ConceptCheckAssetSchema = z
     check_id: z.string().trim().min(1),
     check_kind: z.enum(['single_choice', 'multi_select', 'spot_the_bug']),
     covers_beat_id: z.string().trim().min(1).optional(),
+    twin_of_asset_id: z.string().trim().min(1).optional(),
     prompt_markdown: z.string().trim().min(10),
     code_snippet: z.string().trim().min(4).optional(),
     code_language: z.string().trim().min(1).optional(),

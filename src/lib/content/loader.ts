@@ -437,6 +437,78 @@ export async function loadContentRelease(
       }
     }
 
+    // Optional quiz twin ConceptChecks (Issue #184): referenced via twin_of_asset_id,
+    // never listed in widget_asset_ids, quiz_asset_ids, or teaching beats.
+    const quizIdSet = new Set(lesson.quiz_asset_ids);
+    const seenTwinParents = new Set<string>();
+    for (const [assetId, loadedAsset] of assetsById) {
+      if (loadedAsset.asset.lesson_id !== lesson.lesson_id) continue;
+      if (loadedAsset.asset.widget_kind !== 'concept_check') continue;
+      const twinParentId = loadedAsset.asset.twin_of_asset_id;
+      if (!twinParentId) continue;
+
+      if (seenTwinParents.has(twinParentId)) {
+        crossIssues.push(
+          `Multiple twin assets declare twin_of_asset_id "${twinParentId}" in Lesson "${lesson.lesson_id}"`
+        );
+      }
+      seenTwinParents.add(twinParentId);
+
+      if (
+        lesson.widget_asset_ids.includes(assetId) ||
+        quizIdSet.has(assetId) ||
+        stepAssetIds.has(assetId)
+      ) {
+        crossIssues.push(
+          `Twin ConceptCheck "${assetId}" must not appear in widget_asset_ids, quiz_asset_ids, or teaching beats for Lesson "${lesson.lesson_id}"`
+        );
+      }
+      if (!quizIdSet.has(twinParentId)) {
+        crossIssues.push(
+          `Twin ConceptCheck "${assetId}" declares twin_of_asset_id "${twinParentId}" which is not in quiz_asset_ids for Lesson "${lesson.lesson_id}"`
+        );
+      } else {
+        const parentAsset = assetsById.get(twinParentId)?.asset;
+        if (!loadedAsset.asset.covers_beat_id) {
+          crossIssues.push(
+            `Twin ConceptCheck "${assetId}" for Lesson "${lesson.lesson_id}" must declare covers_beat_id matching its quiz question`
+          );
+        } else if (!beatIds.has(loadedAsset.asset.covers_beat_id)) {
+          crossIssues.push(
+            `Twin ConceptCheck "${assetId}" declares unknown covers_beat_id "${loadedAsset.asset.covers_beat_id}" for Lesson "${lesson.lesson_id}"`
+          );
+        } else if (
+          parentAsset?.widget_kind === 'concept_check' &&
+          parentAsset.covers_beat_id &&
+          loadedAsset.asset.covers_beat_id !== parentAsset.covers_beat_id
+        ) {
+          crossIssues.push(
+            `Twin ConceptCheck "${assetId}" covers_beat_id "${loadedAsset.asset.covers_beat_id}" does not match parent quiz "${twinParentId}" covers_beat_id "${parentAsset.covers_beat_id}"`
+          );
+        }
+      }
+      if (loadedAsset.asset.check_kind !== 'single_choice') {
+        crossIssues.push(
+          `Twin ConceptCheck "${assetId}" must use check_kind "single_choice" (found "${loadedAsset.asset.check_kind}")`
+        );
+      }
+      if (loadedAsset.asset.options.length !== 4) {
+        crossIssues.push(
+          `Twin ConceptCheck "${assetId}" must have exactly 4 options (found ${loadedAsset.asset.options.length})`
+        );
+      }
+      if (loadedAsset.asset.server_only.correct_option_ids.length !== 1) {
+        crossIssues.push(
+          `Twin ConceptCheck "${assetId}" must have exactly 1 correct_option_id (found ${loadedAsset.asset.server_only.correct_option_ids.length})`
+        );
+      }
+      referencedAssetIds.add(assetId);
+      if (!seenLessonAssets.has(assetId)) {
+        seenLessonAssets.add(assetId);
+        lessonAssets.push(loadedAsset);
+      }
+    }
+
     const seenStepConceptCheckIds = new Set<string>();
     for (const beat of lesson.teaching_beats) {
       for (const stepAssetId of beat.asset_ids) {
@@ -471,7 +543,7 @@ export async function loadContentRelease(
       );
     } else if (!referencedAssetIds.has(assetId)) {
       crossIssues.push(
-        `Widget asset "${assetId}" is declared in release-manifest.yaml but not listed in Lesson "${loadedAsset.asset.lesson_id}" widget_asset_ids or quiz_asset_ids`
+        `Widget asset "${assetId}" is declared in release-manifest.yaml but not listed in Lesson "${loadedAsset.asset.lesson_id}" widget_asset_ids, quiz_asset_ids, or as a quiz twin`
       );
     }
   }

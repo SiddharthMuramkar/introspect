@@ -1086,7 +1086,12 @@ export async function getPublicLesson(
       scopeConstraint: r.scope_constraint,
       displayOrder: r.display_order,
     })),
-    widgetAssets: rawAssets.map((a) => ({
+    widgetAssets: rawAssets
+      .filter((a) => {
+        const twinOf = a.asset_json?.twin_of_asset_id;
+        return typeof twinOf !== 'string' || twinOf.trim().length === 0;
+      })
+      .map((a) => ({
       assetId: a.asset_id,
       widgetKind: a.widget_kind,
       title: a.title,
