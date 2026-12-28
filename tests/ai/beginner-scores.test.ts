@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -59,6 +59,7 @@ beforeEach(() => {
 });
 afterAll(() => {
   process.env.PATH = realPath;
+  for (const dir of [root, standIn.dir]) rmSync(dir, { recursive: true, force: true });
 });
 
 describe('comparing a run with the baseline', () => {
@@ -190,6 +191,16 @@ describe('second grading', () => {
     expect(calls[0].args[calls[0].args.indexOf('--model') + 1]).toBe('claude-opus-5-6');
     await cli('--report', 'b1');
     expect(report('b1')).toContain('20 of 20');
+  });
+
+  it('ignores second grades of a reply or of instructions that changed since', async () => {
+    const file = path.join(root, 'b1', 'regrade-claude-opus-5-6.jsonl');
+    const saved = readFileSync(file, 'utf8');
+    const stale = JSON.parse(saved.split('\n')[0]);
+    writeFileSync(file, `${saved}${JSON.stringify({ ...stale, itemId: ids[50], graderHash: 'older', right: 'wrong' })}\n`);
+    await cli('--report', 'b1');
+    expect(report('b1')).toContain('20 of 20');
+    writeFileSync(file, saved);
   });
 
   it('fails when fewer than 17 of 20 agree', async () => {

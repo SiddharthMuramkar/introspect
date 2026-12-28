@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -18,6 +18,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   process.env.PATH = realPath;
+  for (const dir of [root, standIn.dir]) rmSync(dir, { recursive: true, force: true });
 });
 
 const cli = (...args: string[]) =>

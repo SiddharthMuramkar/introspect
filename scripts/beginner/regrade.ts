@@ -43,7 +43,9 @@ export async function readAgreement(dir: string, model: string): Promise<Agreeme
   const first = await readGrades(dir);
   const pairs = [...(await readGrades(dir, regradeFile(model))).values()].flatMap((second) => {
     const before = first.get(second.itemId);
-    return before && !before.failed && !second.failed ? [{ before, second }] : [];
+    // Both graders must have seen the same text under the same instructions.
+    const same = before?.inputHash === second.inputHash && before.graderHash === second.graderHash;
+    return before && same && !before.failed && !second.failed ? [{ before, second }] : [];
   });
   const different = pairs
     .filter(({ before, second }) => before.right !== second.right)
