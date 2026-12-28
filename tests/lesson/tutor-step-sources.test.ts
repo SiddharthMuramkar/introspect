@@ -434,4 +434,98 @@ describe('Sources of the Step in a Tutor message', () => {
     );
     expect(rows[0].pinned_corpus_namespace).toBe(NAMESPACE);
   });
+
+  describe('when the Tutor searches', () => {
+    const guide = chunk('exam-guide/ccar-f-v1.2#1-5', 0, passage('Guide', 1700));
+    const docs = Array.from({ length: 12 }, (_, i) =>
+      chunk(`claude-code/settings#s${i + 1}`, 0, passage(`Doc ${i + 1},`, 1800))
+    );
+    const found = [1, 2, 3].map((n) =>
+      chunk(`claude-code/mcp#zebra-${n}`, 0, passage(`Zebra ${n},`, 1800))
+    );
+    const storeFullStep = () =>
+      storeStepSources(0, [
+        ...docs.map((c, i) => stepSource(i + 1, 'docs', [c])),
+        stepSource(13, 'exam_guide', [guide]),
+      ]);
+    const everyPassage = [...docs, guide, ...found, listedA];
+    /** How often each passage is in the request, by its first words. */
+    const copies = (request: ModelRequest) =>
+      everyPassage.map((c) => JSON.stringify(request).split(c.chunkText.slice(0, 22)).length - 1);
+
+    function searchThenReply(promptTokens?: number) {
+      return useModel((_request, call) =>
+        call === 1
+          ? toolCall([{ name: 'search_docs', args: { query: 'zebra' } }], promptTokens)
+          : reply('Zebra [15].')
+      );
+    }
+
+    it('gets what it found in full, and the least close passages of the Step make room', async () => {
+      useIndex([listedA, ...found]);
+      await storeFullStep();
+      const requests = searchThenReply();
+      const lesson = await openLesson();
+      const stream = await lesson.ask('And zebras?');
+
+      expect(requests).toHaveLength(2);
+      const sent = JSON.stringify(requests[1]);
+      const used = everyPassage.filter((c) => sent.includes(c.chunkText));
+      expect(used).toEqual(expect.arrayContaining([guide, ...found, listedA]));
+      // 1,700 for the guide and 6,300 for the search, which also finds `listedA`, leave room for 8.
+      expect(used.filter((c) => docs.includes(c))).toEqual(docs.slice(0, 8));
+      expect(copies(requests[1])).toEqual(everyPassage.map((c) => (used.includes(c) ? 1 : 0)));
+
+      // The full text stays on the server.
+      expect(stream).not.toContain('ends here.');
+      const { rows } = await dbQuery<{ message_text: string }>(
+        'SELECT message_text FROM messages WHERE session_id = $1',
+        [lesson.sessionId]
+      );
+      expect(rows.map((row) => row.message_text).join()).not.toContain('ends here.');
+    });
+
+    it('gets a passage once when the Step already has it', async () => {
+      useIndex([listedA, docs[11], found[0]]);
+      await storeFullStep();
+      const requests = useModel((_request, call) =>
+        call === 1
+          ? toolCall([{ name: 'search_docs', args: { query: 'Doc 12, zebra' } }])
+          : reply('Yes [1].')
+      );
+      const lesson = await openLesson();
+      await lesson.ask('And number twelve?');
+
+      const sent = JSON.stringify(requests[1]);
+      for (const c of [docs[11], found[0], guide]) {
+        expect(sent.split(c.chunkText).length - 1, c.id).toBe(1);
+      }
+      const after = await lesson.load();
+      expect(after.citations.filter((c) => c.sectionKey === docs[11].sectionKey)).toHaveLength(1);
+    });
+
+    it('still has the sources of the Step when the conversation is too long to send twice', async () => {
+      useIndex([listedA, ...found]);
+      await storeFullStep();
+      const requests = searchThenReply(29_000);
+      const lesson = await openLesson();
+      await dbQuery(
+        `INSERT INTO messages (session_id, seq, role, message_text)
+         SELECT $1, seq, CASE WHEN seq % 2 = 0 THEN 'user' ELSE 'assistant' END,
+                jsonb_build_object('id', 'old_' || seq,
+                  'role', CASE WHEN seq % 2 = 0 THEN 'user' ELSE 'assistant' END,
+                  'parts', jsonb_build_array(jsonb_build_object('type', 'text', 'text', $2::text)))::text
+           FROM generate_series(2, 9) AS seq`,
+        [lesson.sessionId, 'An older remark about permissions. '.repeat(60)]
+      );
+      const stream = await lesson.ask('And zebras?');
+      expect(stream).toContain('Zebra [15].');
+
+      expect(requests).toHaveLength(2);
+      const sent = JSON.stringify(requests[1]);
+      expect(sent).toContain('VERIFIED_CURRENT_TURN_TOOL_CONTEXT');
+      for (const c of [docs[0], docs[7], guide, ...found]) expect(sent).toContain(c.chunkText);
+      expect(sent).not.toContain('Doc 9, begins here.');
+    });
+  });
 });

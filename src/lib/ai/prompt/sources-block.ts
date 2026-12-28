@@ -80,6 +80,11 @@ export function officialSourcesSection(
 ${sourcesBlock}`;
 }
 
+/** A passage that a search found in this turn, when it isn't sent as a tool result. */
+export function searchedSource(handle: string, heading: string, passage: string): string {
+  return `<official_source index="${handle.slice(1, -1)}">\n${handle} ${heading}\n${escapeClosingTag(passage, 'official_source')}\n</official_source>`;
+}
+
 /** Sources at the end of the prompt: those of the Step, or of the question the Learner looks at. */
 export function stepSourcesLines(
   sources: readonly NumberedStepSource[],

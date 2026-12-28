@@ -46,6 +46,7 @@ import {
   type ProductionSurfaceRowInternal,
 } from '@/lib/a2ui/surface-store';
 import { loadLessonFacts } from '@/lib/content/lesson-facts';
+import type { SourcePassagePart } from '@/lib/content/step-sources';
 import {
   getActiveReleasePair,
   type ActiveReleasePairDTO,
@@ -142,6 +143,7 @@ import {
 } from './lithosai';
 import { createTutorProseFilter, type TutorProseFilter } from './prose-filters';
 import { resolveQuestionOnScreen } from './question-on-screen';
+import { joinPassage, searchedSource, stepSourcesLines } from './prompt/sources-block';
 import { createSourceBudget } from './source-budget';
 import { repairTutorToolCall } from './tool-call-repair';
 import { resolveTurnSources } from './turn-sources';
@@ -154,8 +156,10 @@ const RESERVED_WIDGET_RESULT_INPUT_TOKENS = 384;
 const MAX_SEARCH_SYMBOL_LENGTH = 80;
 const MAX_CONFIG_ANNOTATION_LENGTH = 600;
 const MAX_MODEL_SEARCH_HITS = 4;
-const MAX_MERGED_SEARCH_HITS = 6;
 const MAX_MODEL_SEARCH_SNIPPET = 420;
+/** Room of one source before #154: its heading and the first 380 characters. */
+const SHORT_SOURCE_CHARS = 640;
+const OFFICIAL_SOURCE_BLOCK = /<official_source index="\d+">[^]*?<\/official_source>/g;
 const MODEL_INPUT_FRAMING_TOKENS = 384;
 const MAX_DEBRIEF_WIDGETS_PER_TURN = 3;
 const STATIC_WIDGET_FALLBACK_REASON =
@@ -284,7 +288,17 @@ const STATIC_TOOL_NAMES = new Set([
 ]);
 const DSML_ARTIFACT_RE = /<[｜|]\s*DSML\s*[｜|][^]*$/i;
 
-function modelSearchEvidence(hits: Array<{
+/** What the Tutor gets for one number that a search found in this turn. */
+interface SearchEvidence {
+  handle: string;
+  heading: string;
+  scopeStatus: string;
+  /** The full text that the message doesn't have yet. */
+  passage: string;
+}
+
+/** Results of a search in an earlier turn, or without their full text. */
+function shortSearchEvidence(hits: Array<{
   handle: string;
   headingPath: string;
   scopeStatus: string;
@@ -296,6 +310,26 @@ function modelSearchEvidence(hits: Array<{
     scopeStatus: hit.scopeStatus,
     excerpt: hit.snippet.slice(0, MAX_MODEL_SEARCH_SNIPPET),
   }));
+}
+
+function toModelEvidence({ passage, ...evidence }: SearchEvidence) {
+  return passage
+    ? { ...evidence, passage }
+    : { ...evidence, note: 'Its full text is already among the sources in this message.' };
+}
+
+/**
+ * The input as it would be with sources as short as before #154. The limits of a turn count this,
+ * so that full passages, which have their own limit, never cost a tool call or the end of a reply.
+ */
+function withShortSources(value: unknown): unknown {
+  return JSON.parse(
+    JSON.stringify(value, (key, item: unknown) => {
+      if (typeof item !== 'string') return item;
+      if (key === 'passage') return item.slice(0, MAX_MODEL_SEARCH_SNIPPET);
+      return item.replace(OFFICIAL_SOURCE_BLOCK, (block) => block.slice(0, SHORT_SOURCE_CHARS));
+    })
+  );
 }
 
 /** Keep the current request and complete tool exchanges when dropping older prompt history. */
@@ -1364,7 +1398,8 @@ async function runProductionTutorTurnRegistered(
   let searchAttempts = 0;
   let searchDegraded = false;
   const seenSearchQueries = new Set<string>();
-  let verifiedSearchEvidence: ReturnType<typeof modelSearchEvidence> = [];
+  const verifiedSearchEvidence: SearchEvidence[] = [];
+  const searchEvidenceByCall = new Map<string, SearchEvidence[]>();
   let inlineConceptChecksThisTurn = 0;
   const emittedA2uiForMessage: DataA2uiPayload[] = [];
   const emittedFallbacksForMessage: DataWidgetFallbackPayload[] = [];
@@ -1899,7 +1934,7 @@ async function runProductionTutorTurnRegistered(
               .optional(),
             topK: z.number().int().min(1).max(8).default(5),
           }),
-          execute: async (input) => {
+          execute: async (input, { toolCallId }) => {
             const buildSearchFollowUpInstruction = (handles: string[]) => {
               const handleList = handles.length > 0 ? handles.join(', ') : '[n]';
               if (showAnotherWayMode && extraWidgetsCreatedThisTurn === 0 && remainingExtraSlotsForStep() > 0) {
@@ -1924,7 +1959,7 @@ async function runProductionTutorTurnRegistered(
                     resultCount: verifiedSearchEvidence.length,
                     citationHandles: handles,
                     instruction: buildSearchFollowUpInstruction(handles),
-                    results: verifiedSearchEvidence,
+                    results: verifiedSearchEvidence.map(({ passage: _passage, ...hit }) => hit),
                   };
                 }
                 return {
@@ -2040,16 +2075,39 @@ async function runProductionTutorTurnRegistered(
                   snippet: chunk.chunkText.slice(0, 750),
                 }));
 
-                const compactHits = modelSearchEvidence(results);
-                const seenHandles = new Set(verifiedSearchEvidence.map((item) => item.handle));
-                for (const hit of compactHits) {
-                  if (!seenHandles.has(hit.handle) && verifiedSearchEvidence.length < MAX_MERGED_SEARCH_HITS) {
-                    verifiedSearchEvidence.push(hit);
-                    seenHandles.add(hit.handle);
+                const hits = new Map<number, SourcePassagePart[]>();
+                for (const { chunk, citation } of upserted.resolvedByChunk.slice(
+                  0,
+                  MAX_MODEL_SEARCH_HITS
+                )) {
+                  const part = upserted.passages
+                    .get(citation.index)
+                    ?.find((stored) => stored.chunkId === chunk.id);
+                  if (part) hits.set(citation.index, [...(hits.get(citation.index) ?? []), part]);
+                }
+                const admitted = sourceBudget.admit(
+                  [...hits].map(([index, parts]) => ({ index, parts }))
+                );
+                const evidence = [...admitted].map(([index, parts]): SearchEvidence => {
+                  const result = results.find((r) => r.citationIndex === index)!;
+                  return {
+                    handle: result.handle,
+                    heading: result.headingPath.slice(0, 140),
+                    scopeStatus: result.scopeStatus,
+                    passage: joinPassage(parts),
+                  };
+                });
+                searchEvidenceByCall.set(toolCallId, evidence);
+                for (const hit of evidence) {
+                  const known = verifiedSearchEvidence.find((item) => item.handle === hit.handle);
+                  if (!known) {
+                    verifiedSearchEvidence.push({ ...hit });
+                  } else if (hit.passage) {
+                    known.passage = [known.passage, hit.passage].filter(Boolean).join('\n\n');
                   }
                 }
 
-                const citationHandles = compactHits.map((hit) => hit.handle);
+                const citationHandles = evidence.map((hit) => hit.handle);
                 return {
                   ok: true as const,
                   alreadyLoaded: false as const,
@@ -2112,7 +2170,7 @@ async function runProductionTutorTurnRegistered(
             );
             return nextRun;
           },
-          toModelOutput: ({ output }) =>
+          toModelOutput: ({ toolCallId, output }) =>
             output.ok
               ? {
                   type: 'json',
@@ -2124,7 +2182,8 @@ async function runProductionTutorTurnRegistered(
                     instruction: output.instruction,
                     results: output.alreadyLoaded
                       ? output.results
-                      : modelSearchEvidence(output.results),
+                      : (searchEvidenceByCall.get(toolCallId)?.map(toModelEvidence) ??
+                        shortSearchEvidence(output.results)),
                   },
                 }
               : { type: 'json', value: output },
@@ -3129,12 +3188,14 @@ async function runProductionTutorTurnRegistered(
         if (activeShowAnotherWayDirective) {
           compactParts.push({ type: 'text', text: activeShowAnotherWayDirective });
         }
+        const stepSources = renderStepSources();
+        if (stepSources) compactParts.push({ type: 'text', text: stepSources });
         compactParts.push({
           type: 'text',
           text:
             '[VERIFIED_CURRENT_TURN_TOOL_CONTEXT] ' +
             JSON.stringify({
-              officialEvidence: verifiedSearchEvidence,
+              officialEvidence: verifiedSearchEvidence.map(({ passage: _passage, ...hit }) => hit),
               openedWidgets: [...openedWidgetKinds],
               configInspectorSources: [...configSources],
               ...(lastWidgetRepairNote
@@ -3149,6 +3210,13 @@ async function runProductionTutorTurnRegistered(
                 : {}),
             }),
         });
+        for (const hit of verifiedSearchEvidence) {
+          if (!hit.passage) continue;
+          compactParts.push({
+            type: 'text',
+            text: searchedSource(hit.handle, hit.heading, hit.passage),
+          });
+        }
         return [
           {
             role: 'user',
@@ -3157,11 +3225,34 @@ async function runProductionTutorTurnRegistered(
         ];
       }
 
+      const renderStepSources = () => stepSourcesLines(sourceBudget.current().stepSources).join('\n');
+      const stepSourcesAtStart = renderStepSources();
+
+      /** What a search found takes the place of the Step's least close passages. */
+      function withCurrentStepSources(messages: readonly ModelMessage[]): ModelMessage[] {
+        const stepSources = renderStepSources();
+        if (stepSources === stepSourcesAtStart) return [...messages];
+        return messages.map((message) =>
+          message === latestModelRequest &&
+          message.role === 'user' &&
+          typeof message.content !== 'string'
+            ? {
+                ...message,
+                content: message.content.map((part) =>
+                  part.type === 'text'
+                    ? { ...part, text: part.text.replace(stepSourcesAtStart, () => stepSources) }
+                    : part
+                ),
+              }
+            : message
+        );
+      }
+
       function promptCandidates(
         steps: readonly StepResult<typeof tools>[],
         responses: readonly ModelMessage[]
       ): ModelMessage[][] {
-        const paired = recentTurnMessages(modelMessages, responses);
+        const paired = recentTurnMessages(modelMessages, responses).map(withCurrentStepSources);
         const compact = compactToolContext(steps);
         // Prefer paired exchanges. If those do not fit, retain current verified evidence
         // and widget outcomes together instead of keeping only the most recent tool.
@@ -3191,13 +3282,25 @@ async function runProductionTutorTurnRegistered(
         })
       ));
       const systemInputTokens =
-        estimateModelInputTokens(compacted.immutableSystemPrompt) + MODEL_INPUT_FRAMING_TOKENS;
+        estimateModelInputTokens(withShortSources(compacted.immutableSystemPrompt)) +
+        MODEL_INPUT_FRAMING_TOKENS;
       const stepInputEstimates: number[] = [];
+      /** The same with the full passages, to compare with what the provider reports. */
+      const stepFullInputEstimates: number[] = [];
       let inputBudgetExhausted = false;
 
+      const estimatedTools = (activeTools: string[]) =>
+        activeTools.reduce((sum, name) => sum + (toolInputTokens.get(name) ?? 0), 0);
+
       function estimatedInput(messages: ModelMessage[], activeTools: string[]): number {
-        return systemInputTokens + estimateModelInputTokens(messages) +
-          activeTools.reduce((sum, name) => sum + (toolInputTokens.get(name) ?? 0), 0);
+        return systemInputTokens + estimateModelInputTokens(withShortSources(messages)) +
+          estimatedTools(activeTools);
+      }
+
+      function estimatedFullInput(messages: ModelMessage[], activeTools: string[]): number {
+        return estimateModelInputTokens(compacted.immutableSystemPrompt) +
+          MODEL_INPUT_FRAMING_TOKENS + estimateModelInputTokens(messages) +
+          estimatedTools(activeTools);
       }
 
       function budgetAfter(steps: readonly StepResult<typeof tools>[]) {
@@ -3206,11 +3309,15 @@ async function runProductionTutorTurnRegistered(
         let completionUsed = 0;
         for (const [index, step] of steps.entries()) {
           const estimate = stepInputEstimates[index];
+          const fullEstimate = stepFullInputEstimates[index];
           const observed = step.usage.inputTokens;
-          remaining -= observed ?? estimate;
           completionUsed += step.usage.outputTokens ?? stepCompletionCaps[index];
-          if (observed !== undefined && estimate > 0) {
-            maxObservedRatio = Math.max(maxObservedRatio, observed / estimate);
+          if (observed !== undefined && fullEstimate > 0) {
+            const ratio = observed / fullEstimate;
+            remaining -= ratio * estimate;
+            maxObservedRatio = Math.max(maxObservedRatio, ratio);
+          } else {
+            remaining -= observed ?? estimate;
           }
         }
         const scale =
@@ -3246,7 +3353,7 @@ async function runProductionTutorTurnRegistered(
       }
 
       // Reserve anchor_seq + persist sanitized question & initial input token estimate (#146)
-      latestInitialInputEst = estimatedInput(modelMessages, availableToolNames());
+      latestInitialInputEst = estimatedFullInput(modelMessages, availableToolNames());
       const tracking = await startRunningTurnTracking({
         turnId: turn.id,
         sessionId,
@@ -3349,6 +3456,7 @@ async function runProductionTutorTurnRegistered(
           }
           finalResponseOnly = activeTools.length === 0;
           stepInputEstimates[stepNumber] = estimatedInput(messages, activeTools);
+          stepFullInputEstimates[stepNumber] = estimatedFullInput(messages, activeTools);
           return { messages, activeTools };
         },
         stopWhen: ({ steps }) => {
