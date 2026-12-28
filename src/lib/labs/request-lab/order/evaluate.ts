@@ -49,15 +49,16 @@ export function partsOnScreen(
   });
 }
 
-/** See `LabForm.cleanDraft`. */
-export function cleanOrderDraft(screen: OrderScreen, raw: unknown): OrderDraft {
-  const movableIds = screen.parts.filter((part) => !part.fixed).map((part) => part.id);
-  const allowed = new Set(movableIds);
+function cleanMovableOrder(
+  rawOrder: unknown,
+  fallback: readonly string[],
+  allowed: ReadonlySet<string>
+): string[] {
   const seen = new Set<string>();
   const order: string[] = [];
 
-  if (isRecord(raw) && Array.isArray(raw.order)) {
-    for (const item of raw.order) {
+  if (Array.isArray(rawOrder)) {
+    for (const item of rawOrder) {
       if (typeof item === 'string' && allowed.has(item) && !seen.has(item)) {
         seen.add(item);
         order.push(item);
@@ -65,15 +66,28 @@ export function cleanOrderDraft(screen: OrderScreen, raw: unknown): OrderDraft {
     }
   }
 
-  for (const id of movableIds) {
+  for (const id of fallback) {
     if (!seen.has(id)) {
       seen.add(id);
       order.push(id);
     }
   }
 
-  const orderChangedSinceSend =
-    screen.sends > 0 && Array.isArray(screen.sentOrder) && !sameOrder(order, screen.sentOrder);
+  return order;
+}
+
+/** See `LabForm.cleanDraft`. */
+export function cleanOrderDraft(screen: OrderScreen, raw: unknown): OrderDraft {
+  const movableIds = screen.parts.filter((part) => !part.fixed).map((part) => part.id);
+  const allowed = new Set(movableIds);
+  const sentOrder =
+    screen.sends > 0 && Array.isArray(screen.sentOrder)
+      ? cleanMovableOrder(screen.sentOrder, movableIds, allowed)
+      : null;
+  const defaultOrder = sentOrder ?? movableIds;
+  const order = cleanMovableOrder(isRecord(raw) ? raw.order : null, defaultOrder, allowed);
+
+  const orderChangedSinceSend = sentOrder !== null && !sameOrder(order, sentOrder);
   const moved =
     screen.sends > 0 && ((isRecord(raw) && raw.moved === true) || orderChangedSinceSend);
   return { order, moved };
