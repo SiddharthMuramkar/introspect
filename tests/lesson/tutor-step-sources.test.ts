@@ -579,4 +579,77 @@ describe('Sources of the Step in a Tutor message', () => {
     }
     expect(lastUserText(requests.at(-1)!)).toContain(full[12].parts[0].text);
   });
+
+  it('leaves the marks of an old conversation as they are and uses the new sources in new replies', async () => {
+    const partOne = chunk('agent-sdk/hooks#outputs', 0, passage('Part one'));
+    const partTwo = chunk('agent-sdk/hooks#outputs', 1, passage('Part two'));
+    const outdated = chunk('claude-code/hooks#posttooluse', 0, passage('Outdated'));
+    useIndex([partOne, partTwo, outdated]);
+    const lesson = await openLesson();
+    // As a session from before this change: one number for each stored part, and no full text.
+    await dbQuery('DELETE FROM citations WHERE session_id = $1', [lesson.sessionId]);
+    for (const [i, c] of [partOne, partTwo, outdated].entries()) {
+      await dbQuery(
+        `INSERT INTO citations (session_id, citation_index, chunk_id, content_sha256, doc_slug,
+           section_key, doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'preload')`,
+        [lesson.sessionId, i + 1, c.id, computeChunkSha256(c.chunkText), c.docSlug, c.sectionKey,
+          c.docTitle, c.headingPath, c.citationUrl, c.chunkText.slice(0, 380), c.docVersion]
+      );
+    }
+    await dbQuery(
+      `INSERT INTO messages (session_id, seq, role, message_text) VALUES ($1, 2, 'assistant', $2)`,
+      [lesson.sessionId, JSON.stringify({ id: 'old', role: 'assistant', parts: [{ type: 'text', text: 'It blocks [1][2] and logs [3].' }] })]
+    );
+    const before = await lesson.load();
+
+    const renewed = chunk('claude-code/hooks#posttooluse', 0, passage('Renewed'), { docVersion: '2026-12-27' });
+    await storeStepSources(0, [
+      stepSource(1, 'docs', [partOne, partTwo], partTwo),
+      stepSource(2, 'docs', [renewed]),
+    ]);
+    const requests = useModel(() => reply('Yes [1].'));
+    await lesson.ask('What does it do now?');
+    await lesson.ask('And again?');
+
+    const after = await lesson.load();
+    expect(after.citations.slice(0, 3)).toEqual(before.citations);
+    expect(after.citations.slice(3).map((c) => [c.index, c.chunkId, c.excerpt.slice(0, 7)])).toEqual([
+      [4, renewed.id, 'Renewed'],
+    ]);
+    for (const request of requests) {
+      expect(numberOf(lastUserText(request), 'Part one')).toBe(1);
+      expect(numberOf(lastUserText(request), 'Part two')).toBe(1);
+      expect(numberOf(lastUserText(request), 'Renewed')).toBe(4);
+    }
+  });
+
+  it('makes no call to the search service for a Step, an old session or a question', async () => {
+    const index = createInMemoryPineconeAdapter([listedA, listedB], { namespace: NAMESPACE });
+    const calls: string[] = [];
+    setPineconeAdapter({
+      fetchCoreLessonSources: (...args) => {
+        calls.push('fetch');
+        return index.fetchCoreLessonSources(...args);
+      },
+      searchDocs: (...args) => {
+        calls.push('search');
+        return index.searchDocs(...args);
+      },
+    });
+    for (const step of [0, 1]) {
+      await storeStepSources(step, [
+        stepSource(1, 'docs', [chunk(`claude-code/hooks#quiet-${step}`, 0, passage('Quiet'))]),
+      ]);
+    }
+    useModel(() => reply('Yes [1].'));
+
+    const lesson = await openLesson();
+    expect(calls).toEqual(['fetch']);
+    await lesson.load();
+    await lesson.ask('First Step?', { beatIndex: 0 });
+    await lesson.ask('Second Step?', { beatIndex: 1 });
+    await lesson.load();
+    expect(calls).toEqual(['fetch']);
+  });
 });
