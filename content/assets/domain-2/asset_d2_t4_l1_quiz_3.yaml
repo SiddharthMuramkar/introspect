@@ -12,9 +12,9 @@ source_refs:
     ref_value: "claude-code/tools-reference"
     scope_constraint: standard
 tutor_notes: >
-  Confirm the learner combines Read(...) permission scoping for read-only discovery with a
-  dedicated file tool for a brand-new file and Bash for running the test, rather than shell
-  commands for searching or for writing files.
+  Confirm the learner gives a reviewer that must not change files only the tools `Read`, `Grep`,
+  and `Glob` (without editing or shell access), uses `Write` for a brand-new file, and uses
+  `Bash` for running the test, rather than shell commands for searching or writing files.
 prompt_markdown: >-
   A team sets up two Claude Code workflows for a train app written in Kotlin. The first is a
   reviewer that searches and reads code and must not be able to change it. The second adds a test
@@ -22,9 +22,9 @@ prompt_markdown: >-
   project's test command. Which tool and permission setup fits both workflows?
 options:
   - option_id: opt_gkgg8kw5
-    label: "Scope the reviewer with `Read(...)` for `Glob`, `Grep`, and `Read`; have the second create the file with `Write` and run `./gradlew test` via `Bash`"
+    label: "Give the reviewer only the tools `Read`, `Grep`, and `Glob`; have the second create the file with `Write` and run `./gradlew test` via `Bash`"
   - option_id: opt_9wd944gc
-    label: "Scope the reviewer with `Read(...)` for `Glob`, `Grep`, and `Read`; have the second create the file with `Bash` `cat >` and run `./gradlew test` via `Bash`"
+    label: "Give the reviewer only the tools `Read`, `Grep`, and `Glob`; have the second create the file with `Bash` `cat >` and run `./gradlew test` via `Bash`"
   - option_id: opt_25xjfzkk
     label: "Scope the reviewer with `Bash(...)` for `find`, `grep`, and `cat`; have the second create the file with `Write` and run `./gradlew test` via `Bash`"
   - option_id: opt_wtbb4cs9
@@ -33,16 +33,15 @@ server_only:
   correct_option_ids:
     - opt_gkgg8kw5
   per_option_rationales:
-    opt_gkgg8kw5: "`Read(...)` covers `Read`, `Grep`, `Glob`, and `LSP` without shell access. `Write` is made for new files, and running tests is the kind of job `Bash` is for."
-    opt_9wd944gc: "The reviewer's half is right. `cat >` can create a file, but an `Edit(...)` rule for the test folder covers `Write` and gives a clearer limit on where new files can go."
-    opt_25xjfzkk: "The second half is right. But the reviewer gets shell access that it doesn't need, when `Read(...)` covers searching and reading."
-    opt_wtbb4cs9: "Both halves use the shell for work that has its own tools. The reviewer gets shell access, and the new file is written without `Write`."
+    opt_gkgg8kw5: "A reviewer that must not change files gets only the tools `Read`, `Grep`, and `Glob`, leaving out editing and shell access. `Write` is made for new files, and running tests is the kind of job `Bash` is for."
+    opt_9wd944gc: "The reviewer's half is right: giving it only the tools `Read`, `Grep`, and `Glob` keeps it from changing files. `cat >` can create a file, but `Write` is the dedicated tool for a new file and pairs cleanly with an `Edit(...)` permission rule."
+    opt_25xjfzkk: "The second half is right. But the reviewer gets shell access it doesn't need, when a reviewer that must not change files gets only the tools `Read`, `Grep`, and `Glob`."
+    opt_wtbb4cs9: "Both halves use the shell for work that has its own tools. A reviewer that must not change files gets only the tools `Read`, `Grep`, and `Glob`, and the new file belongs in `Write`."
   explanation_summary: >
-    Use path-based `Read(...)` permissions for read-only `Glob`, `Grep`, `Read`, and `LSP`
-    discovery. Create new files with `Write`, make small changes with `Edit`, and reserve `Bash`
-    for targeted tests, typechecks, builds, linters, and `git`. A `Read(...)` rule allows reading
-    but does not block changes, so also leave `Edit`, `Write`, and `Bash` out of the reviewer's
-    tools.
+    A reviewer that must not change files gets only the tools `Read`, `Grep`, and `Glob`—leaving
+    out `Edit`, `Write`, and `Bash`. Create new files with `Write`, make small changes with
+    `Edit`, and reserve `Bash` for targeted tests, typechecks, builds, linters, and `git`. To
+    block specific paths from reading, add a deny rule such as `Read(secrets/**)`.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/tools-reference"

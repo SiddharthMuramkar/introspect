@@ -20,6 +20,9 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "claude-code/tools-reference"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
 
 out_of_scope_guardrails:
   - rule_id: sec17_vision_computer_use
@@ -29,7 +32,8 @@ out_of_scope_guardrails:
 
 widget_asset_ids:
   - asset_d2_t4_l1_nav_walkthrough
-  - asset_d2_t4_l1_concept_check
+  - asset_d2_t4_l1_follow_name_lab
+  - asset_d2_t4_l1_cafe_hours_lab
 
 quiz_asset_ids:
   - asset_d2_t4_l1_quiz_1
@@ -57,13 +61,13 @@ teaching_beats:
     learner:
       title: "Use Glob for file names, Grep for file contents"
       explain: |
-        In a large codebase, opening files one by one fills Claude's working memory (its **context window**). Narrow down first with a search tool:
+        Opening files one by one fills Claude's working memory (its **context window**). Narrow down first with a search tool:
 
-        - **`Glob`** matches file paths and names. In `docs/**/*.md`, `**` means any folder depth and `*` means any name. It includes files listed in `.gitignore` (such as build output).
-        - **`Grep`** searches inside files for text such as a function name (`parseWebhookHeader`), an import, or an error message. It skips `.gitignore` files.
+        - **`Glob`** matches file paths and names. In `docs/**/*.md`, `**` is any folder depth and `*` is any name. It includes `.gitignore` files (such as build output).
+        - **`Grep`** searches inside files for text like a function name (`parseWebhookHeader`), an import, or an error message. It skips `.gitignore` files.
 
-        Windows has both on by default. On macOS, Linux, and WSL (Linux inside Windows), Claude searches with `find` and `grep` through **`Bash`**, its shell command tool, unless you turn `Glob` and `Grep` on, for example with `--allowedTools`. This lesson assumes they are on.
-      try_it: "In Decision 1 below, pick the first tool call for finding the code behind an error message, click Choose, and compare all three outcomes. Then stop and go to Step 2 before you answer Decision 2."
+        The exam guide says: `Grep` for contents, `Glob` for paths. Today both are off by default on macOS, Linux, and WSL—there Claude runs `find` and `grep` through **`Bash`** (its shell tool) unless enabled, such as with `--allowedTools`. (Windows has them on.) In the exam, choose them.
+      try_it: "In Decision 1 below, pick the first tool call for the error message, click Choose, and compare all three outcomes. Leave Decision 2 for Step 4."
       opener: "In Decision 1, all you have is a message that customers see. What does it tell you about the file you are looking for, and what doesn't it tell you?"
       starters:
         - "What output modes does Grep support?"
@@ -81,23 +85,23 @@ teaching_beats:
       thousands of unrelated lines.
     exam_traps:
       - "Loading every file in a module or dumping an entire 2,500-line file before checking `Grep` match line numbers"
-    check_goal: "Learner matches the amount to `Read` to the length of the file and the reach of the change in the walkthrough, and picks a sliced `Read` for a long file in Quiz 2."
+    check_goal: "Learner reaches the goal in the gym booking site lab by starting with `Grep`, reading 20 lines around each match, noting the wrapper's new name, and searching again, and picks a sliced `Read` in Quiz 2."
     asset_ids:
-      - asset_d2_t4_l1_nav_walkthrough
+      - asset_d2_t4_l1_follow_name_lab
     learner:
       title: "Read small line ranges, not whole giant files"
       explain: |
-        Once `Grep` points to a file and line, load only the part you need.
+        In a gym's booking site of 90,000 lines, `sendReceipt` will need one more input.
 
-        Call **`Read`** with `offset` (the first line) and `limit` (how many lines) to see lines 300 to 350. `Read` opens one file at a time, not a folder, and returns line numbers. Small slices keep working memory focused and stay within its size limit.
+        **`Read`** opens one file at a time (not a folder) and returns line numbers. Pass `offset` (the starting line) and `limit` (how many lines) to inspect just part of a file, keeping working memory focused. Read a short file whole if it changes in many places.
 
-        Some code reaches its callers through a **wrapper module**: a file that passes on (re-exports) code from other files, sometimes under a new name. Searching for the original name misses those callers. Read the wrapper, list every name it exports, and `Grep` for each. If importers pick their own names (a default export), `Grep` for the path they import, such as `/labels`.
-      try_it: "In Decision 2 below, choose how Claude should look at holdSeat.ts before it changes the code, click Choose, and compare all three outcomes. Leave Decision 3 for Step 4. (If you already finished, review Decision 2 at the top or click Start over.)"
-      opener: "In Decision 2, you know the file, its length, and where the changes go. What does Claude need to see before it edits anything?"
+        Some code reaches callers through a helper file (a **wrapper module**): a file that wraps or re-exports code from another file under a new name. In PHP, a facade or a class alias also hides a name. If files pick their own names on import, search for the import path.
+      try_it: "Choose a first call, a read amount, and a next step below. Pick a guess, click Run, and test until you reach the goal."
+      opener: "Before you click Run with the opening choices, what do you expect to happen to the number of lines Claude reads and the pages it finds?"
       starters:
-        - "What happens if a file exceeds Read's size limit?"
-        - "How many lines should I read around a Grep match?"
-        - "What if a wrapper re-exports everything with a star?"
+        - "What happens if a file is larger than Read's size limit?"
+        - "When is it better to read a whole file instead of a slice?"
+        - "How can a PHP facade or class alias hide a function call?"
 
   - beat_id: beat_3_edit_vs_write
     title: "Targeted `Edit` Replacements vs Full-File `Write` and Recovery"
@@ -110,26 +114,26 @@ teaching_beats:
     exam_traps:
       - "Using `Write` to overwrite a 600-line existing file just to fix a 3-line bug"
       - "Retrying an ambiguous `Edit` with the exact same non-unique snippet"
-    check_goal: "Learner recovers from a rejected `Edit` by copying the exact text from the file, over a full-file `Write`, a loose `replace_all`, or `sed -i`."
+    check_goal: "Learner identifies which fact decides the simplest edit in the café closing-time case and switches facts to see when plain `Edit`, `Edit` with nearby lines, `Read` then `Write`, or `Edit` with `replace_all: true` fits best."
     asset_ids:
-      - asset_d2_t4_l1_concept_check
+      - asset_d2_t4_l1_cafe_hours_lab
     pinned_source_refs:
       - "claude-code/tools-reference#edit-tool-behavior"
       - "exam-guide/ccar-f-v1.2#page-11-task-statement-25-select-and-apply-built"
     learner:
       title: "Use Edit for small fixes; add context if it repeats"
       explain: |
-        For a small change in an existing file, use **`Edit`**. It replaces an exact `old_string` with a `new_string` and leaves the rest alone. `old_string` must match the spacing exactly and appear **once**, unless you pass `replace_all: true` to change every match on purpose.
+        **`Edit`** replaces an exact `old_string` in an existing file with a `new_string`. It requires the spacing to match and refuses if `old_string` appears more than once, unless `replace_all: true` is set. **`Write`** creates a file or replaces the entire contents of an existing file.
 
-        Use **`Write`** for new files or deliberate full rewrites, because it overwrites the entire file.
+        The exam guide says: if `Edit` fails because the text isn't unique, use `Read`, then `Write`. Today the docs advise a longer text or `replace_all`. In the exam, answer as the guide does.
 
-        If `Edit` rejects a snippet because it appears more than once, look at the nearby lines with `Read`. Add enough of them to `old_string` to make it unique. That unique text is called an **anchor**. If a file repeats itself so much that no unique anchor exists, `Read` the full file and then `Write` it.
-      try_it: "In the quick check below, decide how to recover when `Edit` says that the text isn't in the file. Click Check answer, then read why each alternative fails."
-      opener: "Before you pick an answer in the quick check: what must stay unchanged in this file, and which options would put it at risk?"
+        If `Edit` doesn't find the text at all, tabs or spaces may differ, so `Read` the line and copy it.
+      try_it: "Read the five facts below and click the sentence that decides. Then work through each round to see how changing one fact shifts the best answer."
+      opener: "Look at the five sentences about the cafés and the four ways to change the file. If you hid one sentence at a time, which one would leave A no longer certain?"
       starters:
         - "Does Edit require calling Read on the file first?"
-        - "Can one Edit change several lines at once?"
-        - "When would I use replace_all on purpose?"
+        - "Can one Edit call change several lines at once?"
+        - "Why would Edit fail to find text that looks right on screen?"
 
   - beat_id: beat_4_scoped_bash
     title: "Reserving `Bash` for Execution, Tests, and Git Operations"
@@ -146,17 +150,18 @@ teaching_beats:
       - asset_d2_t4_l1_nav_walkthrough
     pinned_source_refs:
       - "claude-code/tools-reference#glob-tool-behavior"
+      - "claude-code/permissions#manage-permissions"
       - "exam-guide/ccar-f-v1.2#page-11-task-statement-25-select-and-apply-built"
     learner:
       title: "Save Bash for running tests, builds, and git"
       explain: |
-        Dedicated file tools (`Glob`, `Grep`, `Read`, `Edit`, `Write`) return structured results. You can limit them by path without giving shell access: `Read(src/**)` covers `Read`, `Grep`, `Glob`, and `LSP` (code intelligence). `Edit(src/**)` covers `Edit`, `Write`, and `NotebookEdit` (Jupyter notebooks). Keep results small; they fill working memory.
+        Dedicated file tools (`Glob`, `Grep`, `Read`, `Edit`, `Write`) return structured results. `Read(...)` and `Edit(...)` are permission rules: `Read` covers `Read`, `Grep`, `Glob`, `LSP` (code intelligence); `Edit` covers `Edit`, `Write`, `NotebookEdit` (Jupyter notebooks). Reading in the project needs no permission, so allowing it limits nothing; a deny rule like `Read(secrets/**)` does. Keep results small—they fill working memory.
 
-        Keep **`Bash`** for targeted tests, typechecks, linters, builds, and `git`. Shell commands can also handle files: `find` and `grep` search, `cat` prints a file, and `sed -i` replaces text. Searching through `Bash` is normal where `Glob` and `Grep` are off. Removing `Bash` turns them on.
+        Keep **`Bash`** for targeted tests, typechecks, linters, builds, and `git`. Shell commands (`find`, `grep`, `cat`, `sed -i`) also handle files; searching via `Bash` is normal where `Glob` and `Grep` are off, and removing `Bash` turns them on.
 
-        Long `Bash` output is cut. A success past roughly 30,000 characters goes to a file, with a preview of up to 2,000. A failure returns about 10,000 and no file.
-      try_it: "In Decision 3 below, choose how to check that the fix works, click Choose, and compare all three outcomes. (If you already finished, review Decision 3 at the top or click Start over.)"
-      opener: "In Decision 3, the fix is in place. What would each choice tell Claude about it?"
+        Long `Bash` output is cut: success past ~30,000 characters saves to a file (2,000-character preview); failure returns ~10,000 and no file.
+      try_it: "In Decision 2 below, choose how to check that the fix works, click Choose, and compare all three outcomes. (If you already finished, review Decision 2 at the top or click Start over.)"
+      opener: "In Decision 2, the fix is in place. What would each choice tell Claude about it?"
       starters:
         - "Can I raise the limit on Bash output?"
         - "How can I restrict Bash to only safe test or git commands?"
@@ -173,20 +178,21 @@ checked_facts:
     steps:
       - beat_3_edit_vs_write
   - id: grep_and_glob_not_on_everywhere
-    wrong_belief: "`Grep` and `Glob` are always on in Claude Code, on every computer."
-    fact: "The exam guide says to use `Grep` for text inside files and `Glob` for file names, but today both are on by default only on Windows, and on macOS, Linux and WSL Claude searches with the commands `grep` and `find` through `Bash`."
+    wrong_belief: "`Grep` and `Glob` are always on in Claude Code, and `Grep` always returns line numbers."
+    fact: "The exam guide says to use `Grep` for contents and `Glob` for paths, but today both are off by default on macOS, Linux, and WSL (where Claude searches with `grep` and `find` through `Bash`); when `Grep` runs, it gives line numbers only in `content` mode."
     sources:
       - "claude-code/tools-reference#glob-tool-behavior"
+      - "claude-code/tools-reference#grep-tool-behavior"
       - "exam-guide/ccar-f-v1.2#page-11-task-statement-25-select-and-apply-built"
     official_url: "https://code.claude.com/docs/en/tools-reference#glob-tool-behavior"
     steps:
       - beat_1_glob_vs_grep
       - beat_4_scoped_bash
-  - id: no_match_is_no_proof
-    wrong_belief: "If `Grep` finds nothing, the text does not exist, or Claude can never search in a file that is listed in `.gitignore`."
-    fact: "If `Grep` finds nothing, the text can still exist, because `Grep` skips files that are listed in `.gitignore`, but Claude can search such a file when it gives `Grep` the path of that file."
+  - id: read_allow_rule_limits_nothing
+    wrong_belief: "Allowing `Read(src/**)` restricts Claude to reading only inside `src/` and stops it from editing files."
+    fact: "`Read(...)` and `Edit(...)` are permission rules, and reading in the project needs no permission, so allowing it limits nothing; a deny rule such as `Read(secrets/**)` blocks paths, while a read-only reviewer gets only the tools `Read`, `Grep`, and `Glob`."
     sources:
-      - "claude-code/tools-reference#grep-tool-behavior"
-    official_url: "https://code.claude.com/docs/en/tools-reference#grep-tool-behavior"
+      - "claude-code/permissions#manage-permissions"
+    official_url: "https://code.claude.com/docs/en/permissions#manage-permissions"
     steps:
-      - beat_1_glob_vs_grep
+      - beat_4_scoped_bash

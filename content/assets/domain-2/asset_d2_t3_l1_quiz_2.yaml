@@ -36,13 +36,13 @@ server_only:
     - opt_8tkfmptg
   per_option_rationales:
     opt_643n7368: 'Project `.mcp.json` supports remote `https://` endpoints directly when `"type": "http"` is declared; `"type": "remote"` is invalid and moving the shared team server to `~/.claude.json` breaks team sharing.'
-    opt_mnc4tmdk: 'Each server entry must define one transport: adding `"command"` alongside `"url"` creates an invalid dual-transport entry instead of declaring a remote HTTP server.'
+    opt_mnc4tmdk: 'Without `"type"`, an entry is read as a local program (`stdio`), so adding `"command"` alongside `"url"` would treat the server as a local process instead of connecting to the remote HTTP endpoint; each entry should define one transport.'
     opt_r94x75vw: 'Claude Code expands `${VAR}` inside `"headers"` on HTTP servers; `"type": "stdio"` is for local `command` processes and still leaves the remote `url` entry invalid.'
-    opt_8tkfmptg: 'Without `"type": "http"`, Claude Code treats the entry as local `stdio` and skips a `url`-only server as a configuration error; adding `"type": "http"` resolves it.'
+    opt_8tkfmptg: 'Without `"type"`, an entry is read as a local program (`stdio`), so Claude Code skips a `url`-only server as a configuration error; adding `"type": "http"` resolves it.'
   explanation_summary: >
-    Remote MCP entries in `.mcp.json` must declare `"type": "http"` alongside `"url"` (without
-    mixing in `stdio` fields like `"command"` or `"args"`), because omitting `"type"` defaults
-    to `stdio` and causes Claude Code to skip the entry.
+    Without `"type"`, an entry in `.mcp.json` is read as a local program (`stdio`), so Claude Code
+    skips a `url`-only server. Remote MCP entries must declare `"type": "http"` alongside `"url"`,
+    without mixing in local `command` or `args` fields.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/mcp"
