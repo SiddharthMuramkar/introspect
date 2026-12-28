@@ -14,6 +14,7 @@ import {
   type NewConceptCheck,
   type NewConfigExercise,
 } from './view-authored-checks';
+import { checkViewText, describeFinishedView, type OpenQuestion } from './view-controls';
 import { checkDiagram, type NewDiagram } from './view-diagram-checks';
 import { estimateOpeningHeight } from './view-height';
 
@@ -66,6 +67,8 @@ export type NewView =
 export interface NewViewContext {
   /** Topics that the published syllabus leaves out, next to the ones built into the scanner. */
   syllabusRules?: readonly SyllabusOutOfScopeRuleLike[];
+  /** Checks on the page that the Learner hasn't answered yet. No text of the view may answer them. */
+  openQuestions?: readonly OpenQuestion[];
 }
 
 export const MAX_NEW_WALKTHROUGH_DECISIONS = 2;
@@ -164,9 +167,21 @@ function checkHeight(view: NewView): ViewProblem[] {
 }
 
 /** Everything that is wrong with a new view. An empty list means it may be shown. */
+/** The box "From your tutor" stands above the view, so it is read before anything is answered. */
+function checkTutorNote(view: NewView, openQuestions?: readonly OpenQuestion[]): ViewProblem[] {
+  const { tutorAnnotation, explanationNote, hint } = view.input as TutorNoteTexts;
+  const finished = describeFinishedView(view);
+  return [
+    ...checkViewText(tutorAnnotation, finished, '"tutorAnnotation"', openQuestions),
+    ...checkViewText(explanationNote, finished, '"explanationNote"', openQuestions),
+    ...checkViewText(hint, finished, '"hint"', openQuestions),
+  ];
+}
+
 export function checkNewView(view: NewView, context: NewViewContext = {}): ViewProblem[] {
   return [
     ...checkOwnRules(view),
+    ...checkTutorNote(view, context.openQuestions),
     ...checkLikeAuthoredWidget(view),
     ...checkScope(view, context.syllabusRules),
     ...checkHeight(view),
