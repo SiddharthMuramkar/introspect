@@ -41,6 +41,7 @@ import {
   makeStageSurfaceId,
 } from '@/lib/a2ui/ccaf-catalog-shared';
 import { buildSurfaceProjections, mergeCitations } from '@/lib/a2ui/client-surface-utils';
+import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
 import {
   applyNestedDraftPatch,
   clearLocalSurfaceDraft,
@@ -1048,6 +1049,7 @@ export function ProductionLessonWorkspace({
   const composerDraftWriteSeqRef = useRef<number>(0);
   const hasRestoredComposerDraftRef = useRef<boolean>(false);
   const programmaticLessonScrollRef = useRef<boolean>(false);
+  const programmaticLessonScrollSeqRef = useRef<number>(0);
   const pendingAutoViewScrollRef = useRef<{
     logicalTurnId: string;
     originBeatIndex: number;
@@ -1187,6 +1189,7 @@ export function ProductionLessonWorkspace({
   // Persist all active in-memory edits right before navigating to Sign in so work stays intact
   // even if another tab clicked Sign out and purged browser storage.
   const handlePrepareSignIn = useCallback(() => {
+    if (isBrowserDraftStorageLocked()) return;
     const {
       sessionId: sid,
       learnerId: lid,
@@ -1938,6 +1941,7 @@ export function ProductionLessonWorkspace({
         resolvingConflict?: boolean;
       }
     ): Promise<void> => {
+      if (isBrowserDraftStorageLocked()) return;
       if (draftConflictsRef.current[surfaceId] && !options?.resolvingConflict) return;
       const { sessionId: sid, surfaces: curSurfaces, dirtyDraftOverlay: curOverlay } =
         stateRef.current;
@@ -1981,6 +1985,11 @@ export function ProductionLessonWorkspace({
                   : {}),
               }),
             });
+
+        if (isBrowserDraftStorageLocked()) {
+          cancelDraftSave(surfaceId);
+          return;
+        }
 
         if (res.ok) {
           const okBody = (await res.json()) as SurfaceStatePatchResponse;
@@ -2252,6 +2261,7 @@ export function ProductionLessonWorkspace({
   // Skip surfaces with unresolved conflicts or whose current version is already in flight.
   useEffect(() => {
     const flushAllDirty = () => {
+      if (isBrowserDraftStorageLocked()) return;
       const { sessionId: sid, surfaces: curSurfaces, dirtyDraftOverlay: curOverlay } =
         stateRef.current;
       if (!sid) return;
@@ -3940,10 +3950,13 @@ export function ProductionLessonWorkspace({
     pendingHeadingFocusRef.current = false;
     if (pendingManualViewScrollRef.current) return;
     if (lessonScrollRef.current) {
+      const scrollSeq = ++programmaticLessonScrollSeqRef.current;
       programmaticLessonScrollRef.current = true;
       lessonScrollRef.current.scrollTop = 0;
       requestAnimationFrame(() => {
-        programmaticLessonScrollRef.current = false;
+        if (programmaticLessonScrollSeqRef.current === scrollSeq) {
+          programmaticLessonScrollRef.current = false;
+        }
       });
     }
     const target =
@@ -4221,6 +4234,7 @@ export function ProductionLessonWorkspace({
         topPaddingPx: 12,
       });
 
+      const scrollSeq = ++programmaticLessonScrollSeqRef.current;
       programmaticLessonScrollRef.current = true;
       container.scrollTop = nextTop;
       if (!hasFocusedTarget) {
@@ -4229,7 +4243,9 @@ export function ProductionLessonWorkspace({
       }
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          programmaticLessonScrollRef.current = false;
+          if (programmaticLessonScrollSeqRef.current === scrollSeq) {
+            programmaticLessonScrollRef.current = false;
+          }
         });
       });
 

@@ -37,6 +37,7 @@ import {
   type DebriefSummaryDTO,
 } from '@/lib/debrief/types';
 import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import {
   applyDataA2uiToSurfaces,
@@ -932,6 +933,7 @@ export function DebriefWorkspace({
         resolvingConflict?: boolean;
       }
     ): Promise<void> => {
+      if (isBrowserDraftStorageLocked()) return;
       if (draftConflictsRef.current[surfaceId] && !options?.resolvingConflict) return;
       const { sessionId: sid, surfaces: curSurfaces, dirtyDraftOverlay: curOverlay } =
         stateRef.current;
@@ -973,6 +975,11 @@ export function DebriefWorkspace({
                 })
               ),
             });
+
+        if (isBrowserDraftStorageLocked()) {
+          cancelDraftSync(surfaceId);
+          return;
+        }
 
         if (res.ok) {
           const okBody = (await res.json()) as SurfaceStatePatchResponse;
@@ -1219,6 +1226,7 @@ export function DebriefWorkspace({
 
   useEffect(() => {
     const flushAllDirty = () => {
+      if (isBrowserDraftStorageLocked()) return;
       const { sessionId: sid, surfaces: curSurfaces, dirtyDraftOverlay: curOverlay } =
         stateRef.current;
       if (!sid) return;
