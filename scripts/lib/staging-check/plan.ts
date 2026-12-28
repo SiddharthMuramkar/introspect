@@ -27,7 +27,11 @@ export interface PlannedTurn {
   missedIndex?: number;
 }
 
-const LESSONS_DIR = path.resolve(import.meta.dirname, '../../../content/lessons');
+// Playwright loads test imports as CommonJS, where `import.meta` is a syntax error.
+const LESSONS_DIR =
+  typeof __dirname === 'string'
+    ? path.resolve(__dirname, '../../../content/lessons')
+    : path.resolve(process.cwd(), 'content/lessons');
 
 function publicLessonIds(): string[] {
   return fs

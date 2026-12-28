@@ -54,41 +54,55 @@ async function parsePageResponse(
 
 declare global {
   interface Window {
-    __viewOnScreenMs?: number | null;
+    __viewTimesMs?: Record<string, number>;
+    __stopWatchingViews?: () => void;
   }
 }
 
 /**
- * Times, inside the page, from the press until a view that wasn't there before is in sight.
- * IntersectionObserver also respects the scrolling pane around the view, so a view below the fold
- * or in a hidden tab does not count.
+ * Times, inside the page, from the press until each newly mounted view is in sight, keyed by its
+ * surfaceId. Matching against the surfaceIds that this turn's response emitted ensures an
+ * already-existing surface that finishes hydrating after the click can never be mistaken for the
+ * new view. IntersectionObserver also respects the scrolling pane around the view, so a view below
+ * the fold or in a hidden tab does not count.
  */
 async function watchForNewView(page: Page): Promise<void> {
   // tsx wraps named functions in a helper that exists only in Node, so the page needs a stand-in.
   await page.evaluate('globalThis.__name ??= (fn) => fn');
   await page.evaluate(() => {
+    window.__stopWatchingViews?.();
     const selector = '.a2ui-surface[data-surface-id]';
     const idOf = (el: Element) => el.getAttribute('data-surface-id');
     const known = new Set([...document.querySelectorAll(selector)].map(idOf));
     const watched = new WeakSet<Element>();
-    window.__viewOnScreenMs = null;
+    const times: Record<string, number> = {};
+    window.__viewTimesMs = times;
     let pressedAt: number | null = null;
-    document.addEventListener('click', () => (pressedAt ??= performance.now()), {
-      capture: true,
-      once: true,
-    });
+    let stopped = false;
+    const onClick = () => {
+      pressedAt ??= performance.now();
+    };
+    document.addEventListener('click', onClick, { capture: true, once: true });
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const { intersectionRect, boundingClientRect } of entries) {
+        for (const { target, intersectionRect, boundingClientRect } of entries) {
           const enough = Math.min(100, boundingClientRect.height);
           if (enough < 20 || intersectionRect.height < enough || pressedAt === null) continue;
-          window.__viewOnScreenMs ??= Math.round(performance.now() - pressedAt);
+          const id = idOf(target);
+          if (id && times[id] === undefined) {
+            times[id] = Math.round(performance.now() - pressedAt);
+          }
         }
       },
       { threshold: Array.from({ length: 21 }, (_, i) => i / 20) }
     );
+    window.__stopWatchingViews = () => {
+      stopped = true;
+      document.removeEventListener('click', onClick, { capture: true });
+      observer.disconnect();
+    };
     const look = () => {
-      if (window.__viewOnScreenMs !== null) return observer.disconnect();
+      if (stopped) return;
       for (const el of document.querySelectorAll(selector)) {
         if (known.has(idOf(el)) || watched.has(el)) continue;
         watched.add(el);
@@ -131,23 +145,37 @@ export async function openViewBrowser(options: ViewBrowserOptions): Promise<View
         await press.click({ trial: true });
         await turn.beforePress();
         await watchForNewView(page);
+        try {
+          const replied = page.waitForResponse(
+            (r) => new URL(r.url()).pathname === '/api/tutor' && r.request().method() === 'POST',
+            { timeout: TURN_TIMEOUT_MS }
+          );
+          await press.click();
+          const response = await replied;
+          await response.finished();
+          const parsed = await parsePageResponse(response, options);
 
-        const replied = page.waitForResponse(
-          (r) => new URL(r.url()).pathname === '/api/tutor' && r.request().method() === 'POST',
-          { timeout: TURN_TIMEOUT_MS }
-        );
-        await press.click();
-        const response = await replied;
-        await response.finished();
-        const parsed = await parsePageResponse(response, options);
-
-        if (parsed.a2uiParts.length > 0) {
-          await page
-            .waitForFunction(() => window.__viewOnScreenMs !== null, undefined, { timeout: VIEW_GRACE_MS })
-            .catch(() => {});
+          const emittedIds = [...new Set(parsed.a2uiParts.map((part) => part.surfaceId))];
+          let viewOnScreenMs: number | null = null;
+          if (emittedIds.length > 0) {
+            await page
+              .waitForFunction(
+                (ids: string[]) => ids.some((id) => window.__viewTimesMs?.[id] !== undefined),
+                emittedIds,
+                { timeout: VIEW_GRACE_MS }
+              )
+              .catch(() => {});
+            viewOnScreenMs = await page.evaluate((ids: string[]) => {
+              const seen = ids
+                .map((id) => window.__viewTimesMs?.[id])
+                .filter((ms): ms is number => typeof ms === 'number');
+              return seen.length > 0 ? Math.min(...seen) : null;
+            }, emittedIds);
+          }
+          return { ...readTurnFacts(parsed), viewOnScreenMs };
+        } finally {
+          await page.evaluate(() => window.__stopWatchingViews?.()).catch(() => {});
         }
-        const viewOnScreenMs = await page.evaluate(() => window.__viewOnScreenMs ?? null);
-        return { ...readTurnFacts(parsed), viewOnScreenMs };
       },
       close: () => context.close(),
     };
