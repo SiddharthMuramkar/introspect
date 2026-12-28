@@ -4,6 +4,7 @@ import { redactSecretsDeep } from '@/lib/a2ui/redaction';
 import {
   ReleaseChangedError,
   backfillSurfaceAuthoredMetadataInTx,
+  clearConfigInspectorValidationInTx,
   deleteProductionSurfaceInTx,
   ensureActiveStageTabInTx,
   insertFreshSurfaceInTx,
@@ -30,18 +31,21 @@ import type {
   PersistedSurfaceDTO,
   SessionStateResponse,
   StepWidgetLoadErrorDTO,
+  StoredMessageStatus,
   TeachingBeatDTO,
   TurnSummaryDTO,
 } from '@/lib/contracts';
+import { getActiveAssessmentAttempt } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import {
   CURRENT_LESSON_PRELOAD_VERSION,
   applyLessonProgressMutation,
+  buildMessageStatusMaps,
   createOrGetPinnedLessonSession,
   findLessonSessionByLearnerAndLesson,
-  getLatestIncompleteTurnForSession,
   getLessonProgress,
   getRunningTurnForSession,
+  getSessionUnfinishedTurns,
   getTutorSessionForLearner,
   listTutorSessionCitations,
   listTutorSessionCitationsInTx,
@@ -50,7 +54,6 @@ import {
   migrateUnfinishedLessonSession,
   refreshTutorSessionPreloadCitations,
   refreshTutorSessionPreloadCitationsInTx,
-  stopRunningTutorTurn,
   type LessonProgressAction,
   type StoredMessageRow,
   type TutorSessionRow,
@@ -106,6 +109,7 @@ export interface LoadedTutorSessionContext {
   outOfScopeRules: OutOfScopeRuleSummary[];
   runningTurn: TurnSummaryDTO | null;
   latestIncompleteTurn: TurnSummaryDTO | null;
+  unfinishedTurns: TurnSummaryDTO[];
   widgetErrors: StepWidgetLoadErrorDTO[];
   quizQuestions: LessonQuizQuestionMetaDTO[];
   nextStep: LessonNextStepDTO | null;
@@ -694,7 +698,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     citations,
     existingProgress,
     runningTurn,
-    latestIncompleteTurn,
+    unfinishedState,
     outOfScopeRules,
   ] = await Promise.all([
     listTutorSessionMessages(finalSession.id),
@@ -704,9 +708,10 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
       ? Promise.resolve(migrated.progress)
       : getLessonProgress(learnerId, effectiveLesson.lessonId),
     getRunningTurnForSession(finalSession.id),
-    getLatestIncompleteTurnForSession(finalSession.id),
+    getSessionUnfinishedTurns(finalSession.id),
     loadOutOfScopeRulesForRelease(finalSession.pinnedContentReleaseId, pool),
   ]);
+  const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
   const progress = buildLessonProgress({
     learnerId,
@@ -784,6 +789,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
     outOfScopeRules,
     runningTurn,
     latestIncompleteTurn,
+    unfinishedTurns,
     widgetErrors,
     quizQuestions,
     nextStep,
@@ -800,6 +806,65 @@ interface StartOrResumeLessonSessionParams {
   activeReleasePair?: ActiveReleasePairDTO | null;
   forTutorTurn?: boolean;
   deferPreload?: boolean;
+  /** Optional on-screen beat to ensure authored widgets are opened for (e.g. post-test tab focus). */
+  ensureBeatId?: string | null;
+  ensureBeatIndex?: number | null;
+}
+
+async function maybeEnsureRequestedBeatWidgets(params: {
+  ensureBeatId?: string | null;
+  ensureBeatIndex?: number | null;
+  currentBeat: TeachingBeatDTO | undefined;
+  beats: TeachingBeatDTO[];
+  session: TutorSessionRow;
+  learnerId: string;
+  lessonId: string;
+  existingSurfaces: PersistedSurfaceDTO[];
+  citations: CitationRecord[];
+  lessonTaskStatementIds: string[];
+  pool: Awaited<ReturnType<typeof getDbPool>>;
+}): Promise<{ surfaces: PersistedSurfaceDTO[]; widgetErrors: StepWidgetLoadErrorDTO[] }> {
+  const hasExplicitBeat =
+    (typeof params.ensureBeatId === 'string' && params.ensureBeatId.trim().length > 0) ||
+    (typeof params.ensureBeatIndex === 'number' && Number.isInteger(params.ensureBeatIndex));
+  if (!hasExplicitBeat || params.beats.length === 0) {
+    return { surfaces: params.existingSurfaces, widgetErrors: [] };
+  }
+
+  let requestedBeat: TeachingBeatDTO | undefined;
+  if (params.ensureBeatId) {
+    requestedBeat = params.beats.find((b) => b.beatId === params.ensureBeatId);
+  }
+  if (
+    !requestedBeat &&
+    typeof params.ensureBeatIndex === 'number' &&
+    params.ensureBeatIndex >= 0 &&
+    params.ensureBeatIndex < params.beats.length
+  ) {
+    requestedBeat = params.beats[params.ensureBeatIndex];
+  }
+  if (!requestedBeat || requestedBeat.beatId === params.currentBeat?.beatId) {
+    return { surfaces: params.existingSurfaces, widgetErrors: [] };
+  }
+
+  // Only open authored widgets for an explicit non-current on-screen Step when no assessment is open.
+  const activeLock = await getActiveAssessmentAttempt(params.learnerId);
+  if (activeLock) {
+    return { surfaces: params.existingSurfaces, widgetErrors: [] };
+  }
+
+  const opened = await ensureStepWidgetsOpened({
+    sessionId: params.session.id,
+    learnerId: params.learnerId,
+    lessonId: params.lessonId,
+    pinnedContentReleaseId: params.session.pinnedContentReleaseId,
+    beat: requestedBeat,
+    existingSurfaces: params.existingSurfaces,
+    citations: params.citations,
+    lessonTaskStatementIds: params.lessonTaskStatementIds,
+    pool: params.pool,
+  });
+  return { surfaces: opened.surfaces, widgetErrors: opened.widgetErrors };
 }
 
 /**
@@ -860,7 +925,7 @@ async function loadLessonSession(
         citations,
         existingProgress,
         runningTurn,
-        latestIncompleteTurn,
+        unfinishedState,
         outOfScopeRules,
         resolvedActivePair,
       ] = await Promise.all([
@@ -870,12 +935,15 @@ async function loadLessonSession(
         listTutorSessionCitations(session.id),
         getLessonProgress(params.learnerId, session.lessonId),
         forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
-        forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
+        forTutorTurn
+          ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
+          : getSessionUnfinishedTurns(session.id),
         loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
         params.activeReleasePair !== undefined
           ? Promise.resolve(params.activeReleasePair)
           : getActiveReleasePair(pool),
       ]);
+      const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
       if (
         !forTutorTurn &&
@@ -943,6 +1011,23 @@ async function loadLessonSession(
 
       let finalSurfaces = opened.surfaces;
       const widgetErrors = [...opened.widgetErrors];
+      if (!forTutorTurn) {
+        const ensuredRequested = await maybeEnsureRequestedBeatWidgets({
+          ensureBeatId: params.ensureBeatId,
+          ensureBeatIndex: params.ensureBeatIndex,
+          currentBeat,
+          beats,
+          session,
+          learnerId: params.learnerId,
+          lessonId: fetchedLesson.lessonId,
+          existingSurfaces: finalSurfaces,
+          citations,
+          lessonTaskStatementIds,
+          pool,
+        });
+        finalSurfaces = ensuredRequested.surfaces;
+        widgetErrors.push(...ensuredRequested.widgetErrors);
+      }
       if (!forTutorTurn && session.lessonView === 'quiz' && quizAssetIds.length > 0) {
         const openedQuiz = await ensureQuizSurfacesOpened({
           sessionId: session.id,
@@ -973,6 +1058,7 @@ async function loadLessonSession(
           outOfScopeRules,
           runningTurn,
           latestIncompleteTurn,
+          unfinishedTurns,
           widgetErrors,
           quizQuestions,
           nextStep,
@@ -1035,7 +1121,7 @@ async function loadLessonSession(
           citations,
           existingProgress,
           runningTurn,
-          latestIncompleteTurn,
+          unfinishedState,
           outOfScopeRules,
           resolvedActivePair,
         ] = await Promise.all([
@@ -1045,12 +1131,15 @@ async function loadLessonSession(
           listTutorSessionCitations(session.id),
           getLessonProgress(params.learnerId, targetLessonId),
           forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
-          forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
+          forTutorTurn
+            ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
+            : getSessionUnfinishedTurns(session.id),
           loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
           params.activeReleasePair !== undefined
             ? Promise.resolve(params.activeReleasePair)
             : getActiveReleasePair(pool),
         ]);
+        const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
         if (
           !forTutorTurn &&
@@ -1118,6 +1207,23 @@ async function loadLessonSession(
 
         let finalSurfaces = opened.surfaces;
         const widgetErrors = [...opened.widgetErrors];
+        if (!forTutorTurn) {
+          const ensuredRequested = await maybeEnsureRequestedBeatWidgets({
+            ensureBeatId: params.ensureBeatId,
+            ensureBeatIndex: params.ensureBeatIndex,
+            currentBeat,
+            beats,
+            session,
+            learnerId: params.learnerId,
+            lessonId: fetchedLesson.lessonId,
+            existingSurfaces: finalSurfaces,
+            citations,
+            lessonTaskStatementIds,
+            pool,
+          });
+          finalSurfaces = ensuredRequested.surfaces;
+          widgetErrors.push(...ensuredRequested.widgetErrors);
+        }
         if (!forTutorTurn && session.lessonView === 'quiz' && quizAssetIds.length > 0) {
           const openedQuiz = await ensureQuizSurfacesOpened({
             sessionId: session.id,
@@ -1148,6 +1254,7 @@ async function loadLessonSession(
             outOfScopeRules,
             runningTurn,
             latestIncompleteTurn,
+            unfinishedTurns,
             widgetErrors,
             quizQuestions,
             nextStep,
@@ -1189,7 +1296,7 @@ async function loadLessonSession(
         return {
           ok: false,
           code: 'LESSON_NOT_FOUND',
-          error: `Pinned lesson "${targetLessonId}" not found in release "${session.pinnedContentReleaseId}"`,
+          error: 'This lesson is not in the current course.',
         };
       }
       if (deferPreload) {
@@ -1215,7 +1322,7 @@ async function loadLessonSession(
         return {
           ok: false,
           code: 'LESSON_NOT_FOUND',
-          error: `Lesson "${targetLessonId}" was not found in active release "${activePair.contentReleaseId}".`,
+          error: 'This lesson is not in the current course.',
         };
       }
 
@@ -1279,7 +1386,7 @@ async function loadLessonSession(
     citations,
     existingProgress,
     runningTurn,
-    latestIncompleteTurn,
+    unfinishedState,
     outOfScopeRules,
     resolvedActivePair,
   ] = await Promise.all([
@@ -1288,12 +1395,15 @@ async function loadLessonSession(
     listTutorSessionCitations(session.id),
     getLessonProgress(params.learnerId, lesson.lessonId),
     forTutorTurn ? Promise.resolve(null) : getRunningTurnForSession(session.id),
-    forTutorTurn ? Promise.resolve(null) : getLatestIncompleteTurnForSession(session.id),
+    forTutorTurn
+      ? Promise.resolve({ latestIncompleteTurn: null, unfinishedTurns: [] as TurnSummaryDTO[] })
+      : getSessionUnfinishedTurns(session.id),
     loadOutOfScopeRulesForRelease(session.pinnedContentReleaseId, pool),
     activePair !== null || params.activeReleasePair !== undefined
       ? Promise.resolve(activePair)
       : getActiveReleasePair(pool),
   ]);
+  const { latestIncompleteTurn, unfinishedTurns } = unfinishedState;
 
   const progress = buildLessonProgress({
     learnerId: params.learnerId,
@@ -1337,6 +1447,23 @@ async function loadLessonSession(
 
   let finalSurfaces = opened.surfaces;
   const widgetErrors = [...opened.widgetErrors];
+  if (!forTutorTurn) {
+    const ensuredRequested = await maybeEnsureRequestedBeatWidgets({
+      ensureBeatId: params.ensureBeatId,
+      ensureBeatIndex: params.ensureBeatIndex,
+      currentBeat,
+      beats,
+      session,
+      learnerId: params.learnerId,
+      lessonId: lesson.lessonId,
+      existingSurfaces: finalSurfaces,
+      citations: preloadFresh ? citations : [],
+      lessonTaskStatementIds,
+      pool,
+    });
+    finalSurfaces = ensuredRequested.surfaces;
+    widgetErrors.push(...ensuredRequested.widgetErrors);
+  }
   if (!forTutorTurn && session.lessonView === 'quiz' && quizAssetIds.length > 0) {
     const openedQuiz = await ensureQuizSurfacesOpened({
       sessionId: session.id,
@@ -1367,6 +1494,7 @@ async function loadLessonSession(
       outOfScopeRules,
       runningTurn,
       latestIncompleteTurn,
+      unfinishedTurns,
       widgetErrors,
       quizQuestions,
       nextStep,
@@ -1374,6 +1502,39 @@ async function loadLessonSession(
       ...(preloadPending ? { preloadPending: true } : {}),
     },
   };
+}
+
+/**
+ * Checks whether `lessonId` resolves in the active release (or in an existing pinned session for
+ * `learnerId`) so `/lessons/[lessonId]` can answer HTTP 404 before rendering the workspace.
+ * Returns `true` when no release is published yet so infrastructure errors aren't misreported as 404.
+ */
+export async function doesLessonExistForLearner(
+  pool: DbQueryable,
+  params: { lessonId: string; learnerId: string | null }
+): Promise<boolean> {
+  const activePair = await getActiveReleasePair(pool);
+  if (!activePair) return true;
+
+  const activeLesson = await getPublicLesson(pool, params.lessonId, activePair.contentReleaseId);
+  if (activeLesson) return true;
+
+  if (params.learnerId) {
+    const existingSession = await findLessonSessionByLearnerAndLesson(
+      params.learnerId,
+      params.lessonId
+    );
+    if (existingSession) {
+      const pinnedLesson = await getPublicLesson(
+        pool,
+        params.lessonId,
+        existingSession.pinnedContentReleaseId
+      );
+      if (pinnedLesson) return true;
+    }
+  }
+
+  return false;
 }
 
 export function buildProductionSessionStateResponse(
@@ -1389,6 +1550,7 @@ export function buildProductionSessionStateResponse(
   const safeMessages = messages.map((m) =>
     redactSecretsDeep(m.message, { scrubStrings: true })
   );
+  const { messageSeqs, messageStatuses } = buildMessageStatusMaps(messages);
   const safeSurfaces = surfaces.map((s) =>
     redactSecretsDeep(s, {
       allowGradedFeedbackSlice: s.widgetKind === 'concept_check',
@@ -1451,6 +1613,9 @@ export function buildProductionSessionStateResponse(
     compactionVersion: session.compactionVersion,
     latestIncompleteTurn: context.latestIncompleteTurn,
     runningTurn: context.runningTurn,
+    ...(context.unfinishedTurns.length > 0 ? { unfinishedTurns: context.unfinishedTurns } : {}),
+    ...(Object.keys(messageSeqs).length > 0 ? { messageSeqs } : {}),
+    ...(Object.keys(messageStatuses).length > 0 ? { messageStatuses } : {}),
     ...(context.widgetErrors.length > 0 ? { widgetErrors: context.widgetErrors } : {}),
     lessonView: effectiveLessonView,
     quizQuestionIndex: effectiveQuizQuestionIndex,
@@ -1467,22 +1632,8 @@ export async function applyLessonProgressActionForLearner(params: {
 }) {
   const pool = await getDbPool();
 
-  // Direct learner navigation / quiz transitions immediately stop & fence any in-flight Tutor turn
-  // so stale tools/stream output from the previous step or view cannot overwrite the new state.
-  if (!params.fencedTurn) {
-    const stopped = await stopRunningTutorTurn({
-      sessionId: params.sessionId,
-      learnerId: params.learnerId,
-    });
-    if (stopped) {
-      try {
-        const { abortActiveTurnInProcess } = await import('@/lib/ai/tutor-turn-engine');
-        abortActiveTurnInProcess(stopped.id);
-      } catch {
-        // Best-effort local abort; DB generation fence guarantees late writes cannot commit.
-      }
-    }
-  }
+  // Step & Quiz navigation MUST NOT stop an in-flight Tutor reply (#146):
+  // the reply finishes in the background and commits at its reserved anchor_seq above the new Step opener.
 
   const redactSurfaces = (list: PersistedSurfaceDTO[]) =>
     list.map((s) =>
@@ -1571,6 +1722,7 @@ export async function applyLessonProgressActionForLearner(params: {
       mutation: params.mutation,
       quizCount: quizAssetIds.length,
       quizSurfaceIds,
+      quizQuestions,
       expectedPinnedContentReleaseId: session.pinnedContentReleaseId,
       fencedTurn: params.fencedTurn,
       onLockedBeforeCommit:
@@ -1589,6 +1741,10 @@ export async function applyLessonProgressActionForLearner(params: {
                   await appendStepOpenerMessageInTx(client, {
                     sessionId: session.id,
                     beat: beats[txState.nextBeatIndex] ?? beats[0],
+                    now: txState.now,
+                  });
+                  await clearConfigInspectorValidationInTx(client, {
+                    sessionId: session.id,
                     now: txState.now,
                   });
                 }
@@ -1708,6 +1864,7 @@ export async function applyLessonProgressActionForLearner(params: {
         return { ok: false as const, code: 'SESSION_NOT_FOUND' as const, error: reloaded.error };
       }
       const { context } = reloaded;
+      const reloadedMaps = buildMessageStatusMaps(context.messages);
       return {
         ok: true as const,
         progress: context.progress,
@@ -1720,10 +1877,13 @@ export async function applyLessonProgressActionForLearner(params: {
         messages: context.messages.map((m) =>
           redactSecretsDeep(m.message, { scrubStrings: true })
         ),
+        messageSeqs: reloadedMaps.messageSeqs,
+        messageStatuses: reloadedMaps.messageStatuses,
         widgetErrors: context.widgetErrors ?? ([] as StepWidgetLoadErrorDTO[]),
       };
     }
 
+    const updatedMaps = buildMessageStatusMaps(updatedMessages);
     return {
       ok: true as const,
       progress: res.progress,
@@ -1736,6 +1896,8 @@ export async function applyLessonProgressActionForLearner(params: {
       messages: updatedMessages.map((m) =>
         redactSecretsDeep(m.message, { scrubStrings: true })
       ),
+      messageSeqs: updatedMaps.messageSeqs,
+      messageStatuses: updatedMaps.messageStatuses,
       widgetErrors: opened.widgetErrors,
     };
   }

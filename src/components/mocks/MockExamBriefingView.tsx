@@ -3,6 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ChevronDown } from 'lucide-react';
+import { markAttemptFreshStart } from '@/lib/assessments/offline-buffer';
+import {
+  ABANDON_NO_REPLY_MESSAGE,
+  START_CHECKING_MESSAGE,
+  TEST_REQUEST_TIMEOUT_MS,
+  computeSaveRetryDelayMs,
+  fetchWithTimeout,
+} from '@/lib/assessments/offline-save';
+import { checkStartOutcomeOnce } from '@/components/assessments/briefing-recovery';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -11,6 +21,11 @@ import type {
 } from '@/lib/assessments/types';
 import { formatMockExamName } from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
+import {
+  computeBriefingRemainingSeconds,
+  formatRemainingTime,
+  isSameFormActiveAttempt,
+} from '@/lib/mocks/format-remaining';
 import type { MockExamBriefingDTO } from '@/lib/mocks/types';
 
 export interface MockExamBriefingViewProps {
@@ -49,13 +64,33 @@ function formatTimestamp(iso: string | null): string {
  * on first attempts of Mock Exams 2–4 when gaps exist, omits warnings on Mock Exam 1,
  * and clearly labels subsequent retakes as `Practice`.
  */
+function resolveServerOffsetMs(serverNow: string | undefined): number | null {
+  if (!serverNow) return null;
+  const parsed = Date.parse(serverNow);
+  if (!Number.isFinite(parsed)) return null;
+  return parsed - Date.now();
+}
+
 export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewProps) {
   const router = useRouter();
+  const [briefing, setBriefing] = useState<MockExamBriefingDTO>(initialBriefing);
   const [activeAttempt, setActiveAttempt] = useState<ActiveAssessmentAttemptSummary | null>(
     initialBriefing.activeAttempt
   );
   const [activeTutorTurn, setActiveTutorTurn] = useState<ActiveTutorTurnHint | null>(
     initialBriefing.activeTutorTurn
+  );
+
+  const serverOffsetMsRef = useRef<number | null>(
+    resolveServerOffsetMs(initialBriefing.serverNow)
+  );
+  const [runningRemainingSeconds, setRunningRemainingSeconds] = useState<number>(() =>
+    initialBriefing.activeAttempt
+      ? computeBriefingRemainingSeconds(
+          initialBriefing.activeAttempt,
+          resolveServerOffsetMs(initialBriefing.serverNow)
+        )
+      : 0
   );
 
   const [waitingForTutor, setWaitingForTutor] = useState(false);
@@ -65,9 +100,34 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
   const [abandonBusy, setAbandonBusy] = useState(false);
 
   const [startBusy, setStartBusy] = useState(false);
+  const [checkingStartOutcome, setCheckingStartOutcome] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const startRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startRecoveryAbortRef = useRef<AbortController | null>(null);
+  const startRecoveryAttemptRef = useRef<number>(0);
+  const startRecoveryInFlightRef = useRef<boolean>(false);
+  const isMountedRef = useRef<boolean>(true);
+  const waitingForTutorRef = useRef(waitingForTutor);
+  waitingForTutorRef.current = waitingForTutor;
+  const checkingStartOutcomeRef = useRef(checkingStartOutcome);
+  checkingStartOutcomeRef.current = checkingStartOutcome;
+  const expiryRefreshAttemptsRef = useRef(0);
+  const lastExpiryRefreshAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setBriefing(initialBriefing);
+    setActiveAttempt(initialBriefing.activeAttempt);
+    setActiveTutorTurn(initialBriefing.activeTutorTurn);
+    const offset = resolveServerOffsetMs(initialBriefing.serverNow);
+    serverOffsetMsRef.current = offset;
+    if (initialBriefing.activeAttempt) {
+      setRunningRemainingSeconds(
+        computeBriefingRemainingSeconds(initialBriefing.activeAttempt, offset)
+      );
+    }
+  }, [initialBriefing]);
 
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current) {
@@ -76,12 +136,237 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
     }
   }, []);
 
+  const stopStartRecovery = useCallback(() => {
+    if (startRecoveryTimerRef.current) {
+      clearTimeout(startRecoveryTimerRef.current);
+      startRecoveryTimerRef.current = null;
+    }
+    if (startRecoveryAbortRef.current) {
+      startRecoveryAbortRef.current.abort();
+      startRecoveryAbortRef.current = null;
+    }
+    startRecoveryInFlightRef.current = false;
+    startRecoveryAttemptRef.current = 0;
+  }, []);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      stopPolling();
+      stopStartRecovery();
+    };
+  }, [stopPolling, stopStartRecovery]);
+
+  const runStartOutcomeCheckRef = useRef<() => Promise<void>>(async () => {});
+
+  const scheduleNextStartOutcomeCheck = useCallback(() => {
+    if (startRecoveryTimerRef.current) {
+      clearTimeout(startRecoveryTimerRef.current);
+      startRecoveryTimerRef.current = null;
+    }
+    if (!isMountedRef.current || !checkingStartOutcomeRef.current) return;
+    const delayMs = computeSaveRetryDelayMs(startRecoveryAttemptRef.current);
+    startRecoveryAttemptRef.current += 1;
+    startRecoveryTimerRef.current = setTimeout(() => {
+      startRecoveryTimerRef.current = null;
+      void runStartOutcomeCheckRef.current();
+    }, delayMs);
+  }, []);
+
+  const runStartOutcomeCheck = useCallback(async () => {
+    if (!isMountedRef.current || !checkingStartOutcomeRef.current) return;
+    if (startRecoveryInFlightRef.current) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      scheduleNextStartOutcomeCheck();
+      return;
+    }
+
+    startRecoveryInFlightRef.current = true;
+    const controller = new AbortController();
+    startRecoveryAbortRef.current = controller;
+
+    try {
+      const outcome = await checkStartOutcomeOnce(
+        {
+          formId: briefing.formId,
+          stableFormId: briefing.stableFormId,
+          formKind: 'mock_exam',
+        },
+        controller.signal
+      );
+
+      if (!isMountedRef.current || controller.signal.aborted || !checkingStartOutcomeRef.current) {
+        return;
+      }
+
+      if (outcome.kind === 'open_attempt') {
+        stopStartRecovery();
+        stopPolling();
+        setCheckingStartOutcome(false);
+        markAttemptFreshStart(outcome.attemptId);
+        router.push(outcome.resumeUrl);
+        return;
+      }
+
+      if (outcome.kind === 'other_attempt') {
+        stopStartRecovery();
+        setCheckingStartOutcome(false);
+        setErrorMessage(null);
+        setActiveAttempt(outcome.activeAttempt);
+        setWaitingForTutor(false);
+        setReadyAfterWait(false);
+        return;
+      }
+
+      if (outcome.kind === 'tutor_active') {
+        stopStartRecovery();
+        setCheckingStartOutcome(false);
+        setErrorMessage(null);
+        setActiveTutorTurn(outcome.activeTutorTurn);
+        setReadyAfterWait(false);
+        return;
+      }
+
+      if (outcome.kind === 'not_running' || outcome.kind === 'unauthorized') {
+        stopStartRecovery();
+        setCheckingStartOutcome(false);
+        setErrorMessage(outcome.message);
+        return;
+      }
+
+      scheduleNextStartOutcomeCheck();
+    } finally {
+      startRecoveryInFlightRef.current = false;
+    }
+  }, [
+    briefing.formId,
+    briefing.stableFormId,
+    router,
+    scheduleNextStartOutcomeCheck,
+    stopPolling,
+    stopStartRecovery,
+  ]);
+  runStartOutcomeCheckRef.current = runStartOutcomeCheck;
+
+  useEffect(() => {
+    if (!checkingStartOutcome) {
+      stopStartRecovery();
+      return;
+    }
+
+    startRecoveryAttemptRef.current = 0;
+    scheduleNextStartOutcomeCheck();
+
+    const triggerImmediateCheck = () => {
+      if (!checkingStartOutcomeRef.current) return;
+      if (startRecoveryTimerRef.current) {
+        clearTimeout(startRecoveryTimerRef.current);
+        startRecoveryTimerRef.current = null;
+      }
+      startRecoveryAttemptRef.current = 0;
+      void runStartOutcomeCheckRef.current();
+    };
+
+    window.addEventListener('online', triggerImmediateCheck);
+    window.addEventListener('focus', triggerImmediateCheck);
+    return () => {
+      window.removeEventListener('online', triggerImmediateCheck);
+      window.removeEventListener('focus', triggerImmediateCheck);
+      stopStartRecovery();
+    };
+  }, [checkingStartOutcome, scheduleNextStartOutcomeCheck, stopStartRecovery]);
+
+  const refreshBriefingFromServer = useCallback(async () => {
+    if (checkingStartOutcomeRef.current) return;
+    try {
+      const res = await fetchWithTimeout(
+        `/api/mocks/${encodeURIComponent(initialBriefing.formId)}`,
+        {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        },
+        TEST_REQUEST_TIMEOUT_MS
+      );
+      if (!res.ok) return;
+      const fresh = (await res.json()) as MockExamBriefingDTO;
+      if (checkingStartOutcomeRef.current) return;
+      const offset = resolveServerOffsetMs(fresh.serverNow);
+      if (offset !== null) {
+        serverOffsetMsRef.current = offset;
+      }
+      setBriefing(fresh);
+      setActiveAttempt(fresh.activeAttempt);
+      if (fresh.activeAttempt) {
+        const nextRem = computeBriefingRemainingSeconds(
+          fresh.activeAttempt,
+          serverOffsetMsRef.current
+        );
+        setRunningRemainingSeconds(nextRem);
+        if (nextRem > 0) {
+          expiryRefreshAttemptsRef.current = 0;
+          lastExpiryRefreshAtRef.current = null;
+        }
+      } else {
+        expiryRefreshAttemptsRef.current = 0;
+        lastExpiryRefreshAtRef.current = null;
+      }
+      if (fresh.activeTutorTurn) {
+        setActiveTutorTurn(fresh.activeTutorTurn);
+      } else {
+        setActiveTutorTurn(null);
+        if (waitingForTutorRef.current) {
+          setWaitingForTutor(false);
+          setReadyAfterWait(true);
+          stopPolling();
+        }
+      }
+    } catch {
+      // Transient errors keep current briefing state
+    }
+  }, [initialBriefing.formId, stopPolling]);
+
+  // Re-check the server every time this start page appears (mount, Back/bfcache, focus, tab return)
+  useEffect(() => {
+    void refreshBriefingFromServer();
+
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setStartBusy(false);
+        setCheckingStartOutcome(false);
+        stopStartRecovery();
+      }
+      void refreshBriefingFromServer();
+    };
+    const onFocus = () => {
+      void refreshBriefingFromServer();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshBriefingFromServer();
+      }
+    };
+
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [refreshBriefingFromServer, stopStartRecovery]);
+
   const checkGateStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/assessments/gate-status', {
-        cache: 'no-store',
-        credentials: 'same-origin',
-      });
+      const res = await fetchWithTimeout(
+        '/api/assessments/gate-status',
+        {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        },
+        TEST_REQUEST_TIMEOUT_MS
+      );
       if (!res.ok) return;
       const status = (await res.json()) as AssessmentGateStatusDTO;
       setActiveAttempt(status.activeAttempt);
@@ -123,19 +408,20 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
   }, [waitingForTutor, checkGateStatus, stopPolling]);
 
   const handleStart = async (action: 'start' | 'stop_tutor_and_start') => {
-    if (startBusy || !initialBriefing.isPublished) return;
+    if (startBusy || checkingStartOutcome || !initialBriefing.isPublished) return;
     setStartBusy(true);
     setErrorMessage(null);
     let didNavigate = false;
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `/api/assessments/${encodeURIComponent(initialBriefing.formId)}/start`,
         {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action }),
-        }
+        },
+        TEST_REQUEST_TIMEOUT_MS
       );
 
       const body = (await res.json().catch(() => null)) as
@@ -152,6 +438,10 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
 
       if (res.ok && body?.resumeUrl) {
         stopPolling();
+        stopStartRecovery();
+        if (body.attemptId) {
+          markAttemptFreshStart(body.attemptId);
+        }
         didNavigate = true;
         router.push(body.resumeUrl);
         return;
@@ -173,8 +463,9 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
       setErrorMessage(
         extractClientErrorMessage(body, `Could not start mock exam (${res.status})`, res.status)
       );
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to start mock exam');
+    } catch {
+      setErrorMessage(START_CHECKING_MESSAGE);
+      setCheckingStartOutcome(true);
     } finally {
       if (!didNavigate) {
         setStartBusy(false);
@@ -187,14 +478,15 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
     setAbandonBusy(true);
     setErrorMessage(null);
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `/api/attempts/${encodeURIComponent(activeAttempt.attemptId)}/abandon`,
         {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ confirmed: true }),
-        }
+        },
+        TEST_REQUEST_TIMEOUT_MS
       );
       const body = (await res.json().catch(() => null)) as {
         ok?: boolean;
@@ -211,33 +503,66 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
 
       setActiveAttempt(null);
       setAbandonConfirmOpen(false);
+      await refreshBriefingFromServer();
       router.refresh();
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to abandon active attempt');
+    } catch {
+      setErrorMessage(ABANDON_NO_REPLY_MESSAGE);
     } finally {
       setAbandonBusy(false);
     }
   };
 
   const plainTitle = formatMockExamName({
-    displayOrder: initialBriefing.displayOrder,
-    stableFormId: initialBriefing.stableFormId,
-    formId: initialBriefing.formId,
-    rawTitle: initialBriefing.title,
+    displayOrder: briefing.displayOrder,
+    stableFormId: briefing.stableFormId,
+    formId: briefing.formId,
+    rawTitle: briefing.title,
   });
   const isActiveAttemptGate = Boolean(activeAttempt);
+  const isThisTestRunning = isSameFormActiveAttempt(
+    { formId: briefing.formId, stableFormId: briefing.stableFormId, formKind: 'mock_exam' },
+    activeAttempt
+  );
   const isTutorTurnGate = !isActiveAttemptGate && (Boolean(activeTutorTurn) || waitingForTutor);
   const isReadyManualStart = !isActiveAttemptGate && !isTutorTurnGate && readyAfterWait;
-  const isPracticeRetake = initialBriefing.nextAttemptKind === 'practice';
+  const isPracticeRetake = briefing.nextAttemptKind === 'practice';
   const showReadinessNote =
-    !initialBriefing.isColdBaselineForm && initialBriefing.showReadinessWarning;
+    !briefing.isColdBaselineForm && briefing.showReadinessWarning;
+
+  // Live countdown when THIS Mock Exam is running; auto-updates into Attempt history when time runs out
+  useEffect(() => {
+    if (!isThisTestRunning || !activeAttempt) return;
+
+    const tick = () => {
+      const next = computeBriefingRemainingSeconds(activeAttempt, serverOffsetMsRef.current);
+      setRunningRemainingSeconds(next);
+
+      if (next <= 0) {
+        const nowMs = Date.now();
+        if (
+          expiryRefreshAttemptsRef.current < 8 &&
+          (lastExpiryRefreshAtRef.current === null || nowMs - lastExpiryRefreshAtRef.current >= 1_500)
+        ) {
+          expiryRefreshAttemptsRef.current += 1;
+          lastExpiryRefreshAtRef.current = nowMs;
+          void refreshBriefingFromServer().then(() => {
+            router.refresh();
+          });
+        }
+      }
+    };
+
+    tick();
+    const timerId = setInterval(tick, 1_000);
+    return () => clearInterval(timerId);
+  }, [isThisTestRunning, activeAttempt, refreshBriefingFromServer, router]);
 
   return (
     <main
       id="main-content"
       tabIndex={-1}
       data-testid="mock-briefing-view"
-      data-attempt-kind={initialBriefing.nextAttemptKind}
+      data-attempt-kind={briefing.nextAttemptKind}
       className="page flex-1 py-10 sm:py-14 focus:outline-none"
     >
       <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
@@ -327,7 +652,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
         </dl>
 
         {/* Practice Retake Notice (when first attempt already exists) */}
-        {isPracticeRetake && initialBriefing.firstAttemptScore && (
+        {isPracticeRetake && briefing.firstAttemptScore && (
           <section
             aria-label="Practice retake notice"
             data-testid="mock-practice-notice"
@@ -340,19 +665,19 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
               Your saved first-attempt score is{' '}
               <span
                 className={`font-semibold tabular-nums ${getAccuracyColor(
-                  initialBriefing.firstAttemptScore.overallAccuracyPct
+                  briefing.firstAttemptScore.overallAccuracyPct
                 )}`}
               >
-                {formatAccuracyPct(initialBriefing.firstAttemptScore.overallAccuracyPct)} (
-                {initialBriefing.firstAttemptScore.overallCorrect}/
-                {initialBriefing.firstAttemptScore.overallTotal})
+                {formatAccuracyPct(briefing.firstAttemptScore.overallAccuracyPct)} (
+                {briefing.firstAttemptScore.overallCorrect}/
+                {briefing.firstAttemptScore.overallTotal})
               </span>
               . Starting a practice retake will not overwrite your first-attempt score, change your
               topic test progress, or alter your review suggestions.
             </p>
             <div className="mt-3">
               <Link
-                href={initialBriefing.firstAttemptScore.resultsUrl}
+                href={briefing.firstAttemptScore.resultsUrl}
                 className="btn-quiet"
               >
                 View first-attempt results
@@ -362,7 +687,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
         )}
 
         {/* Cold Baseline Note on Mock exam 1 (zero readiness warning!) */}
-        {initialBriefing.isColdBaselineForm && !isPracticeRetake && (
+        {briefing.isColdBaselineForm && !isPracticeRetake && (
           <p
             data-testid="mock-cold-baseline-note"
             className="mt-6 text-ui text-ink-muted"
@@ -391,21 +716,29 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           </div>
         )}
 
-        {/* Gate 1: Another assessment attempt is already in_progress */}
+        {/* Gate 1: This mock exam or another assessment attempt is already in_progress */}
         {isActiveAttemptGate && activeAttempt && (
           <section
-            aria-label="Active assessment conflict"
+            aria-label={isThisTestRunning ? 'Running mock exam' : 'Active assessment conflict'}
             data-testid="attempt-active-gate"
             className="panel mt-8 border-warn/50 bg-warn/[0.04] p-6"
           >
-            <h2 className="text-title text-ink">
-              Another assessment is already in progress
-            </h2>
-            <p className="mt-2 text-ui text-ink-muted">
-              Only one active assessment can run at a time. Resume{' '}
-              <span className="font-medium text-ink">{activeAttempt.title}</span> or explicitly
-              abandon it before starting a new timed mock exam.
-            </p>
+            {isThisTestRunning ? (
+              <h2 className="text-title text-ink tabular-nums">
+                {plainTitle} is running. {formatRemainingTime(runningRemainingSeconds)}.
+              </h2>
+            ) : (
+              <>
+                <h2 className="text-title text-ink">
+                  Another assessment is already in progress
+                </h2>
+                <p className="mt-2 text-ui text-ink-muted">
+                  Only one active assessment can run at a time. Resume{' '}
+                  <span className="font-medium text-ink">{activeAttempt.title}</span> or explicitly
+                  abandon it before starting a new timed mock exam.
+                </p>
+              </>
+            )}
 
             <div className="action-row mt-5">
               <Link
@@ -413,7 +746,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 data-testid="gate-resume-attempt"
                 className="btn-primary btn-lg"
               >
-                Resume active attempt
+                {isThisTestRunning ? 'Resume' : 'Resume active attempt'}
               </Link>
               {!abandonConfirmOpen && (
                 <button
@@ -486,7 +819,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 <div className="action-row">
                   <button
                     type="button"
-                    disabled={startBusy || !initialBriefing.isPublished}
+                    disabled={startBusy || checkingStartOutcome || !initialBriefing.isPublished}
                     onClick={() => void handleStart('stop_tutor_and_start')}
                     data-testid="gate-stop-and-start"
                     className="btn-primary"
@@ -507,7 +840,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
               <div className="action-row mt-5">
                 <button
                   type="button"
-                  disabled={startBusy || !initialBriefing.isPublished}
+                  disabled={startBusy || checkingStartOutcome || !initialBriefing.isPublished}
                   onClick={() => void handleStart('stop_tutor_and_start')}
                   data-testid="gate-stop-and-start"
                   className="btn-primary btn-lg"
@@ -516,7 +849,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 </button>
                 <button
                   type="button"
-                  disabled={startBusy}
+                  disabled={startBusy || checkingStartOutcome}
                   onClick={() => {
                     setWaitingForTutor(true);
                     setReadyAfterWait(false);
@@ -546,7 +879,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             <div className="action-row mt-5">
               <button
                 type="button"
-                disabled={startBusy || !initialBriefing.isPublished}
+                disabled={startBusy || checkingStartOutcome || !initialBriefing.isPublished}
                 onClick={() => void handleStart('start')}
                 data-testid="gate-start-now"
                 className="btn-primary btn-lg"
@@ -560,94 +893,89 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           </section>
         )}
 
-        {/* Readiness Note on first attempts of Mock Exams 2–4 when gaps exist */}
+        {/* Start CTA (Mock Exam 1, Mock 2–4 with or without readiness note, or Practice retakes) */}
+        {!isActiveAttemptGate && !isTutorTurnGate && !isReadyManualStart && (
+          <div className="action-row mt-8">
+            <button
+              type="button"
+              disabled={startBusy || checkingStartOutcome || !initialBriefing.isPublished}
+              onClick={() => void handleStart('start')}
+              data-testid="start-mock-button"
+              className="btn-primary btn-lg"
+            >
+              {startBusy
+                ? 'Starting mock exam…'
+                : isPracticeRetake
+                  ? 'Start Practice retake'
+                  : `Start ${plainTitle}`}
+            </button>
+            <Link href="/mocks" className="btn-quiet">
+              Back to mock exams
+            </Link>
+          </div>
+        )}
+
+        {/* Readiness Note on first attempts of Mock Exams 2–4 when gaps exist (closed accordion below buttons) */}
         {!isActiveAttemptGate &&
           !isTutorTurnGate &&
           !isReadyManualStart &&
           showReadinessNote && (
-            <section
-              aria-labelledby="mock-readiness-heading"
-              data-testid="mock-readiness-warning"
-              className="panel mt-8 border-warn/50 bg-warn/[0.04] p-6"
-            >
-              <h2 id="mock-readiness-heading" className="text-title text-warn">
-                Readiness note before starting {plainTitle}
-              </h2>
-              <p className="mt-2 text-ui text-ink-muted">
-                You still have exam areas below 80% or open review suggestions. Save fresh mock
-                exams for when you are ready, or start anyway if you prefer to test now.
-              </p>
-
-              <ul
-                data-testid="mock-readiness-gaps-list"
-                className="mt-4 divide-y divide-line border-y border-line"
+            <div className="mt-7">
+              <details
+                data-testid="mock-readiness-warning"
+                className="group panel overflow-hidden transition-colors hover:border-ink-faint/35"
               >
-                {initialBriefing.readinessGaps.map((gap) => (
-                  <li
-                    key={gap.id}
-                    data-testid={`readiness-gap-${gap.id}`}
-                    className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-ui font-medium text-ink break-words">{gap.label}</p>
-                      <p className="text-note text-ink-muted">{gap.detail}</p>
-                    </div>
-                    <Link
-                      href={gap.href}
-                      data-testid={`readiness-gap-link-${gap.id}`}
-                      className="btn-quiet shrink-0"
-                    >
-                      Study topic
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="action-row mt-6">
-                <button
-                  type="button"
-                  disabled={startBusy || !initialBriefing.isPublished}
-                  onClick={() => void handleStart('start')}
-                  data-testid="mock-start-anyway-button"
-                  className="btn-primary btn-lg"
+                <summary
+                  data-testid="mock-readiness-summary"
+                  className="flex min-h-12 items-center justify-between gap-4 rounded-xl px-4 py-3 sm:px-5 text-ui sm:text-body font-medium text-ink select-none list-none transition-colors hover:bg-raised/60 group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent [&::-webkit-details-marker]:hidden"
                 >
-                  {startBusy ? 'Starting mock exam…' : 'Start anyway'}
-                </button>
-                <Link href="/mocks" className="btn-quiet">
-                  Back to mock exams
-                </Link>
-              </div>
-            </section>
-          )}
+                  <span>
+                    Readiness note: {briefing.readinessGaps.length}{' '}
+                    {briefing.readinessGaps.length === 1 ? 'thing' : 'things'} to review first
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                  />
+                </summary>
+                <div className="border-t border-line/70 px-4 pt-3.5 pb-5 sm:px-5">
+                  <p className="text-ui text-ink-muted">
+                    You still have exam areas below 80% or open review suggestions. Save fresh mock
+                    exams for when you are ready, or start anyway if you prefer to test now.
+                  </p>
 
-        {/* Default Ready CTA (Mock Exam 1, Mock 2–4 with zero gaps, or Practice retakes) */}
-        {!isActiveAttemptGate &&
-          !isTutorTurnGate &&
-          !isReadyManualStart &&
-          !showReadinessNote && (
-            <div className="action-row mt-8">
-              <button
-                type="button"
-                disabled={startBusy || !initialBriefing.isPublished}
-                onClick={() => void handleStart('start')}
-                data-testid="start-mock-button"
-                className="btn-primary btn-lg"
-              >
-                {startBusy
-                  ? 'Starting mock exam…'
-                  : isPracticeRetake
-                    ? `Start Practice retake`
-                    : `Start ${plainTitle}`}
-              </button>
-              <Link href="/mocks" className="btn-quiet">
-                Back to mock exams
-              </Link>
+                  <ul
+                    data-testid="mock-readiness-gaps-list"
+                    className="mt-4 divide-y divide-line border-y border-line"
+                  >
+                    {briefing.readinessGaps.map((gap) => (
+                      <li
+                        key={gap.id}
+                        data-testid={`readiness-gap-${gap.id}`}
+                        className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-ui font-medium text-ink break-words">{gap.label}</p>
+                          <p className="text-note text-ink-muted">{gap.detail}</p>
+                        </div>
+                        <Link
+                          href={gap.href}
+                          data-testid={`readiness-gap-link-${gap.id}`}
+                          className="btn-quiet shrink-0"
+                        >
+                          Study topic
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </details>
             </div>
           )}
       </section>
 
       {/* Past Submitted / Expired Attempts History (Only shown once attempts exist; abandoned attempts NEVER appear) */}
-      {initialBriefing.pastAttempts.length > 0 && (
+      {briefing.pastAttempts.length > 0 && (
         <section
           aria-labelledby="mock-history-heading"
           data-testid="mock-briefing-history"
@@ -662,7 +990,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           </p>
 
           <ul className="mt-5 divide-y divide-line border-y border-line">
-            {initialBriefing.pastAttempts.map((item) => (
+            {briefing.pastAttempts.map((item) => (
               <li
                 key={item.attemptId}
                 data-testid={`mock-history-attempt-${item.attemptId}`}

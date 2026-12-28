@@ -53,6 +53,7 @@ import {
 import type {
   CitationRecord,
   DataA2uiPayload,
+  DataNewViewPayload,
   DataTurnStatusPayload,
   DataWidgetFallbackPayload,
   PersistedSurfaceDTO,
@@ -68,6 +69,8 @@ import {
   finalizeTutorTurnFenced,
   getTutorSessionForLearner,
   hasCommittedUserMessageForLogicalTurn,
+  saveRunningTurnProgressFenced,
+  startRunningTurnTracking,
   upsertTutorSessionCitations,
   type StoredMessageRow,
   type TutorSessionRow,
@@ -85,6 +88,9 @@ import {
 import {
   DEFAULT_SIMULATION_CONFIG,
   HOOK_LIFECYCLE_EXAM_DOMAIN as LESSON_EXAM_DOMAIN,
+  isSimulationArchetype,
+  resolveActiveSimulationMachine,
+  usesPerStepSimulationRuns,
 } from '@/lib/a2ui/simulations';
 import {
   startOrResumeLessonSession,
@@ -110,6 +116,7 @@ import {
   buildDebriefImmutableSystemPrompt,
   buildLessonImmutableSystemPrompt,
   estimateModelInputTokens,
+  estimateTokens,
   extractPlainTextFromMessage,
   sanitizeMessageForPersistence,
   wrapUntrustedLearnerTextForPrompt,
@@ -124,6 +131,7 @@ import {
   createLithosChatModel,
   getActiveTutorTurnContext,
   getLithosProviderOptions,
+  getLiveEstimatedTokens,
   type TutorTurnKind,
 } from './lithosai';
 import { repairTutorToolCall } from './tool-call-repair';
@@ -397,19 +405,116 @@ function extractFocusItemPositionFromRequest(requestBody: TutorRequestBody): num
   return null;
 }
 
-declare global {
-  var __introspectActiveTurnControllers: Map<string, AbortController> | undefined;
+export interface ActiveTurnVisibleSnapshot {
+  visibleAssistantText: string;
+  hasVisibleOutput: boolean;
+  userMessageJson: string | null;
 }
 
-function getActiveTurnRegistry(): Map<string, AbortController> {
+interface ActiveTurnEntry {
+  controller: AbortController;
+  sessionId?: string;
+  getVisibleSnapshot?: () => ActiveTurnVisibleSnapshot;
+  settledPromise?: Promise<void>;
+}
+
+declare global {
+  var __introspectActiveTurnControllers: Map<string, ActiveTurnEntry> | undefined;
+  var __introspectActiveTurnSettlements: Map<string, Promise<void>> | undefined;
+}
+
+function getActiveTurnRegistry(): Map<string, ActiveTurnEntry> {
   if (!globalThis.__introspectActiveTurnControllers) {
     globalThis.__introspectActiveTurnControllers = new Map();
   }
   return globalThis.__introspectActiveTurnControllers;
 }
 
-export function registerActiveTurnAbort(turnId: string, controller: AbortController): void {
-  getActiveTurnRegistry().set(turnId, controller);
+function getActiveTurnSettlements(): Map<string, Promise<void>> {
+  if (!globalThis.__introspectActiveTurnSettlements) {
+    globalThis.__introspectActiveTurnSettlements = new Map();
+  }
+  return globalThis.__introspectActiveTurnSettlements;
+}
+
+export function registerActiveTurnAbort(
+  turnId: string,
+  controller: AbortController,
+  sessionId?: string
+): void {
+  const existing = getActiveTurnRegistry().get(turnId);
+  getActiveTurnRegistry().set(turnId, {
+    ...existing,
+    controller,
+    ...(sessionId ? { sessionId } : {}),
+  });
+}
+
+export function attachActiveTurnSnapshotProvider(
+  turnId: string,
+  getVisibleSnapshot: () => ActiveTurnVisibleSnapshot
+): void {
+  const existing = getActiveTurnRegistry().get(turnId);
+  if (existing) {
+    existing.getVisibleSnapshot = getVisibleSnapshot;
+  }
+}
+
+export function attachActiveTurnSettledPromise(turnId: string, promise: Promise<void>): void {
+  const settlements = getActiveTurnSettlements();
+  settlements.set(turnId, promise);
+  void promise.finally(() => {
+    if (settlements.get(turnId) === promise) {
+      settlements.delete(turnId);
+    }
+  });
+  const existing = getActiveTurnRegistry().get(turnId);
+  if (existing) {
+    existing.settledPromise = promise;
+  }
+}
+
+export function getActiveTurnVisibleSnapshot(
+  turnId?: string | null,
+  sessionId?: string | null
+): ActiveTurnVisibleSnapshot | null {
+  const registry = getActiveTurnRegistry();
+  let entry = turnId ? registry.get(turnId) : undefined;
+  if (!entry && sessionId) {
+    for (const candidate of registry.values()) {
+      if (candidate.sessionId === sessionId) {
+        entry = candidate;
+        break;
+      }
+    }
+  }
+  if (!entry?.getVisibleSnapshot) return null;
+  try {
+    return entry.getVisibleSnapshot();
+  } catch {
+    return null;
+  }
+}
+
+export async function waitForActiveTurnSettlement(
+  turnId: string,
+  timeoutMs = 1_500
+): Promise<void> {
+  const promise =
+    getActiveTurnRegistry().get(turnId)?.settledPromise ??
+    getActiveTurnSettlements().get(turnId);
+  if (!promise) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      promise.catch(() => {}),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function makeAbortError(message: string): Error {
@@ -417,10 +522,10 @@ function makeAbortError(message: string): Error {
 }
 
 export function abortActiveTurnInProcess(turnId: string): boolean {
-  const ctrl = getActiveTurnRegistry().get(turnId);
-  if (!ctrl) return false;
+  const entry = getActiveTurnRegistry().get(turnId);
+  if (!entry) return false;
   try {
-    ctrl.abort(makeAbortError('Stopped by learner'));
+    entry.controller.abort(makeAbortError('Stopped by learner'));
   } catch {
     // ignore
   }
@@ -489,7 +594,7 @@ export async function runProductionTutorTurn(
   // Unified AbortController: register BEFORE session/Pinecone loading so /api/tutor/stop
   // and stop_tutor_and_start can abort this turn immediately in-process.
   const turnAbort = params.turnAbort ?? new AbortController();
-  registerActiveTurnAbort(params.turn.id, turnAbort);
+  registerActiveTurnAbort(params.turn.id, turnAbort, params.sessionId);
   try {
     return await runProductionTutorTurnRegistered(params, turnAbort);
   } catch (err) {
@@ -737,7 +842,15 @@ async function runProductionTutorTurnRegistered(
   }
 
   const isDebrief = sessionRow.sessionKind === 'debrief';
-  const isLessonStepView = !isDebrief && (loadedSession.lessonView ?? 'step') === 'step';
+  const effectiveLessonView = !isDebrief
+    ? (requestBody.lessonView ?? turn.lessonView ?? loadedSession.lessonView ?? 'step')
+    : 'step';
+  const effectiveQuizQuestionIndex = !isDebrief
+    ? (typeof requestBody.quizQuestionIndex === 'number'
+        ? requestBody.quizQuestionIndex
+        : loadedSession.quizQuestionIndex)
+    : 0;
+  const isLessonStepView = !isDebrief && effectiveLessonView === 'step';
 
   // Resolve Neon's active (content_release_id, pinecone_namespace) ONCE for this turn
   const resolvedNamespace =
@@ -750,6 +863,11 @@ async function runProductionTutorTurnRegistered(
   let incomingUserMessage = alreadyHasUserMessage
     ? null
     : extractIncomingUserMessage(requestBody);
+
+  // Restore saved question on retry of a stopped-early or interrupted turn when client omits messages
+  if (!alreadyHasUserMessage && !incomingUserMessage && turn.userMessage) {
+    incomingUserMessage = turn.userMessage;
+  }
 
   const showAnotherWayButtonRequested =
     isLessonStepView && (Boolean(requestBody.showAnotherWay) || params.turnKind === 'show_another_way');
@@ -773,8 +891,34 @@ async function runProductionTutorTurnRegistered(
       ? 'Show me another way'
       : '';
 
+  // Resolve the Step on screen when this question was sent (#146 explicit Step routing)
+  const resolvedBeatIndex = (() => {
+    const beats = lessonLoadedContext?.beats ?? [];
+    if (beats.length === 0) return lessonLoadedContext?.progress.currentBeatIndex ?? 0;
+    const requestedBeatId = requestBody.beatId ?? turn.beatId ?? null;
+    if (requestedBeatId) {
+      const idxById = beats.findIndex((b) => b.beatId === requestedBeatId);
+      if (idxById >= 0) return idxById;
+    }
+    const requestedBeatIndex =
+      typeof requestBody.beatIndex === 'number'
+        ? requestBody.beatIndex
+        : typeof turn.beatIndex === 'number'
+          ? turn.beatIndex
+          : null;
+    if (
+      requestedBeatIndex !== null &&
+      Number.isInteger(requestedBeatIndex) &&
+      requestedBeatIndex >= 0 &&
+      requestedBeatIndex < beats.length
+    ) {
+      return requestedBeatIndex;
+    }
+    return lessonLoadedContext?.progress.currentBeatIndex ?? 0;
+  })();
+
   // Partition Lesson surfaces into authored step widgets vs extra per-step widgets (#66)
-  const currentBeatIndex = lessonLoadedContext?.progress.currentBeatIndex ?? 0;
+  const currentBeatIndex = resolvedBeatIndex;
   const currentBeat =
     lessonLoadedContext?.beats[currentBeatIndex] ?? lessonLoadedContext?.beats[0];
   const currentStepTitle =
@@ -948,7 +1092,36 @@ async function runProductionTutorTurnRegistered(
   // - Redact client summaries with `allowGradedFeedbackSlice: false`
   // - Overlay ONLY strictly learner-owned draft keys onto server-persisted state, keeping server
   //   revision and server-computed fields (`grading`, `diagnostics`, `lastValidation`, etc.) authoritative.
-  const orderedSurfaces = [...initialSurfaces].sort((a, b) => {
+  const explicitStepRequested = Boolean(
+    requestBody.beatId ||
+      typeof requestBody.beatIndex === 'number' ||
+      turn.beatId ||
+      typeof turn.beatIndex === 'number'
+  );
+  const routedToDifferentStep =
+    !isDebrief &&
+    isLessonStepView &&
+    Boolean(lessonLoadedContext) &&
+    explicitStepRequested &&
+    resolvedBeatIndex !== lessonLoadedContext!.progress.currentBeatIndex;
+  const scopedInitialSurfaces = routedToDifferentStep
+    ? initialSurfaces.filter((s) => {
+        if (quizSurfaceIds.has(s.surfaceId)) return false;
+        if (
+          otherBeatAuthoredSurfaceIds.has(s.surfaceId) &&
+          !currentStepAuthoredSurfaceIds.has(s.surfaceId)
+        ) {
+          return false;
+        }
+        const belongsExplicitlyToOtherStep =
+          (s.beatId != null && s.beatId !== currentBeat?.beatId) ||
+          (s.beatId == null && s.beatIndex != null && s.beatIndex !== currentBeatIndex);
+        if (belongsExplicitlyToOtherStep) return false;
+        return true;
+      })
+    : initialSurfaces;
+
+  const orderedSurfaces = [...scopedInitialSurfaces].sort((a, b) => {
     const activeDiff = Number(Boolean(b.isActiveStageTab)) - Number(Boolean(a.isActiveStageTab));
     if (activeDiff !== 0) return activeDiff;
     return (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
@@ -983,6 +1156,27 @@ async function runProductionTutorTurnRegistered(
           ),
         }
       : persistedSummary;
+    if (
+      s.widgetKind === 'simulation_lab' &&
+      !isDebrief &&
+      currentBeat?.beatId &&
+      isSimulationArchetype(mergedSummary.archetype) &&
+      usesPerStepSimulationRuns(mergedSummary.archetype)
+    ) {
+      const firstBeatForAsset = lessonLoadedContext?.beats.find((b) =>
+        b.assetIds.some(
+          (aid) => s.assetId === aid || s.surfaceId === makeStageSurfaceId(aid)
+        )
+      )?.beatId;
+      const resolvedMachine = resolveActiveSimulationMachine({
+        archetype: mergedSummary.archetype,
+        state: mergedSummary,
+        beatId: currentBeat.beatId,
+        firstBeatId: firstBeatForAsset ?? null,
+      });
+      mergedSummary.machine = resolvedMachine;
+      delete mergedSummary.machinesByBeat;
+    }
     return {
       surfaceId: s.surfaceId,
       widgetKind: s.widgetKind,
@@ -997,6 +1191,11 @@ async function runProductionTutorTurnRegistered(
   const historyInputBudget = Math.floor(maxInputTokens * 3 / 8);
   const dynamicCitations = initialCitations.filter((c) => c.sourceStage === 'search_docs');
   let compacted: CompactedPromptResult;
+
+  const lastNonOpenerAssistant = [...committedMessages]
+    .reverse()
+    .find((m) => m.role === 'assistant' && !m.message.id.startsWith('step_opener_'));
+  const previousReplyStopped = lastNonOpenerAssistant?.messageStatus === 'stopped';
 
   if (isDebrief && debriefContext) {
     const immutableSystemPrompt = buildDebriefImmutableSystemPrompt({
@@ -1017,6 +1216,7 @@ async function runProductionTutorTurnRegistered(
       focusedScenario: debriefContext.focusedScenario,
       dynamicCitations,
       surfaceProjections: effectiveProjections,
+      previousReplyStopped,
       maxInputTokens: historyInputBudget,
     });
   } else if (lessonLoadedContext) {
@@ -1026,17 +1226,22 @@ async function runProductionTutorTurnRegistered(
       preloadedCitations: lessonLoadedContext.citations,
       outOfScopeRules: lessonLoadedContext.outOfScopeRules,
     });
+    const effectiveProgress = {
+      ...lessonLoadedContext.progress,
+      currentBeatIndex,
+    };
     compacted = buildCompactedPromptContext({
       immutableSystemPrompt,
       committedMessages,
       pendingUserMessage: incomingUserMessage,
       existingSummary: loadedSession.compactionSummary,
       beats: lessonLoadedContext.beats,
-      progress: lessonLoadedContext.progress,
-      lessonView: loadedSession.lessonView,
-      quizQuestionIndex: loadedSession.quizQuestionIndex,
+      progress: effectiveProgress,
+      lessonView: effectiveLessonView,
+      quizQuestionIndex: effectiveQuizQuestionIndex,
       dynamicCitations,
       surfaceProjections: effectiveProjections,
+      previousReplyStopped,
       maxInputTokens: historyInputBudget,
     });
   } else {
@@ -1080,10 +1285,87 @@ async function runProductionTutorTurnRegistered(
   const stepCompletionCaps: number[] = [];
   let currentCitations: CitationRecord[] = [...initialCitations];
   let accumulatedAssistantText = '';
+  let hasVisibleWord = false;
   let finalized = false;
 
   // Per-turn widget & redaction guards
   const redactionState = createSseRedactionState();
+  const buildSanitizedUserMessageJson = (): string | null => {
+    const msg = incomingUserMessage ?? turn.userMessage ?? null;
+    if (!msg) return null;
+    return JSON.stringify(
+      sanitizeMessageForPersistence(msg, redactionState.knownSecretLiterals) ?? msg
+    );
+  };
+  const initialUserMessageJson = buildSanitizedUserMessageJson();
+  const currentCleanVisibleText = (): string => {
+    const stripped = DSML_ARTIFACT_RE.test(accumulatedAssistantText)
+      ? accumulatedAssistantText.replace(DSML_ARTIFACT_RE, '').trimEnd()
+      : accumulatedAssistantText;
+    return scrubSecretText(stripped, redactionState.knownSecretLiterals);
+  };
+  attachActiveTurnSnapshotProvider(turn.id, () => ({
+    visibleAssistantText: currentCleanVisibleText(),
+    hasVisibleOutput: hasVisibleWord,
+    userMessageJson: buildSanitizedUserMessageJson(),
+  }));
+
+  let latestInitialInputEst: number | null = null;
+  let lastProgressFlushAtMs = 0;
+  let scheduledProgressTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingProgressFlush: Promise<void> = Promise.resolve();
+  const PROGRESS_FLUSH_INTERVAL_MS = 250;
+
+  const runProgressSave = () => {
+    if (finalized || turnAbort.signal.aborted) return;
+    lastProgressFlushAtMs = performance.now();
+    const text = currentCleanVisibleText();
+    const liveEst = activeTurnCtx ? getLiveEstimatedTokens(activeTurnCtx) : null;
+    const estCompletion = Math.max(
+      liveEst?.completionTokens ?? 0,
+      text ? estimateTokens(text) : 0
+    );
+    const estInput = liveEst?.inputTokens ?? latestInitialInputEst;
+    pendingProgressFlush = pendingProgressFlush
+      .catch(() => {})
+      .then(async () => {
+        if (finalized || turnAbort.signal.aborted) return;
+        await saveRunningTurnProgressFenced({
+          turnId: turn.id,
+          sessionId,
+          expectedGeneration: turn.generation,
+          partialAssistantText: text || null,
+          hasVisibleOutput: hasVisibleWord,
+          estimatedCompletionTokens: estCompletion > 0 ? estCompletion : null,
+          estimatedInputTokens: estInput,
+        }).catch(() => {});
+      });
+  };
+
+  const flushProgress = (immediate: boolean) => {
+    if (finalized || turnAbort.signal.aborted) return;
+    if (immediate) {
+      if (scheduledProgressTimer) {
+        clearTimeout(scheduledProgressTimer);
+        scheduledProgressTimer = null;
+      }
+      runProgressSave();
+      return;
+    }
+    const elapsed = performance.now() - lastProgressFlushAtMs;
+    if (elapsed >= PROGRESS_FLUSH_INTERVAL_MS) {
+      if (scheduledProgressTimer) {
+        clearTimeout(scheduledProgressTimer);
+        scheduledProgressTimer = null;
+      }
+      runProgressSave();
+    } else if (!scheduledProgressTimer) {
+      scheduledProgressTimer = setTimeout(() => {
+        scheduledProgressTimer = null;
+        runProgressSave();
+      }, Math.max(25, PROGRESS_FLUSH_INTERVAL_MS - elapsed));
+    }
+  };
   const widgetFailuresByKind = new Map<WidgetKind, number>();
   let lastWidgetRepairNote: { widgetKind: WidgetKind; error: string } | null = null;
   let searchDocsCalledThisTurn = false;
@@ -1095,6 +1377,8 @@ async function runProductionTutorTurnRegistered(
   let inlineConceptChecksThisTurn = 0;
   const emittedA2uiForMessage: DataA2uiPayload[] = [];
   const emittedFallbacksForMessage: DataWidgetFallbackPayload[] = [];
+  const createdLessonViewsThisTurn: DataNewViewPayload[] = [];
+  const pendingNewViewEmitBySurfaceId = new Map<string, DataNewViewPayload>();
 
   // Unified "Show me another way" state shared by BOTH the button and typed widget requests (#66)
   let showAnotherWayCapReached =
@@ -1134,6 +1418,10 @@ async function runProductionTutorTurnRegistered(
 
   const cleanupTimers = () => {
     clearTimeout(deadlineTimer);
+    if (scheduledProgressTimer) {
+      clearTimeout(scheduledProgressTimer);
+      scheduledProgressTimer = null;
+    }
     unregisterActiveTurnAbort(turn.id);
     if (abortSignal) {
       abortSignal.removeEventListener('abort', onExternalAbort);
@@ -1151,6 +1439,9 @@ async function runProductionTutorTurnRegistered(
     if (finalized) return { committed: false, fenced: false };
     finalized = true;
     cleanupTimers();
+
+    // Let any in-flight incremental progress save finish before committing terminal state
+    await pendingProgressFlush.catch(() => {});
 
     const userMessageText = incomingUserMessage
       ? JSON.stringify(
@@ -1201,6 +1492,14 @@ async function runProductionTutorTurnRegistered(
         ? JSON.stringify(sanitizedAssistant)
         : null;
 
+    const cleanPartial = currentCleanVisibleText();
+    const liveEst = activeTurnCtx ? getLiveEstimatedTokens(activeTurnCtx) : null;
+    const estInput = liveEst?.inputTokens ?? latestInitialInputEst;
+    const estCompletion = Math.max(
+      liveEst?.completionTokens ?? 0,
+      cleanPartial ? estimateTokens(cleanPartial) : 0
+    );
+
     const res = await finalizeTutorTurnFenced({
       turnId: turn.id,
       sessionId,
@@ -1214,6 +1513,10 @@ async function runProductionTutorTurnRegistered(
       cachedTokens: finalParams.cachedTokens,
       userMessageText,
       assistantMessageText,
+      partialAssistantText: cleanPartial || null,
+      hasVisibleOutput: hasVisibleWord || Boolean(assistantMessageText),
+      estimatedInputTokens: estInput,
+      estimatedCompletionTokens: estCompletion > 0 ? estCompletion : null,
       compactionSummary: compacted.compacted ? compacted.updatedSummary : null,
     });
     return { committed: res.committed, fenced: res.fenced };
@@ -1276,6 +1579,14 @@ async function runProductionTutorTurnRegistered(
             type: 'data-a2ui',
             data: redactedPayload,
           });
+          const pendingNewView = pendingNewViewEmitBySurfaceId.get(redactedPayload.surfaceId);
+          if (pendingNewView) {
+            pendingNewViewEmitBySurfaceId.delete(redactedPayload.surfaceId);
+            writer.write({
+              type: 'data-new-view',
+              data: pendingNewView,
+            });
+          }
         }
         if (redactedPayload.placement === 'inline') {
           emittedA2uiForMessage.push(redactedPayload);
@@ -1478,12 +1789,24 @@ async function runProductionTutorTurnRegistered(
         surfaceId: string;
         widgetKind: WidgetKind;
         assetId?: string | null;
+        beatIndex?: number | null;
+        beatId?: string | null;
       }) => {
         if (!isDebrief && !persisted.assetId) {
           if (!currentStepExtraSurfaceIds.has(persisted.surfaceId)) {
             currentStepExtraSurfaceIds.add(persisted.surfaceId);
             currentStepExtraWidgetKinds.push(persisted.widgetKind);
             extraWidgetsCreatedThisTurn += 1;
+            const viewInfo: DataNewViewPayload = {
+              surfaceId: persisted.surfaceId,
+              beatIndex:
+                typeof persisted.beatIndex === 'number' && Number.isInteger(persisted.beatIndex)
+                  ? persisted.beatIndex
+                  : currentBeatIndex,
+              beatId: persisted.beatId ?? currentBeat?.beatId ?? null,
+            };
+            createdLessonViewsThisTurn.push(viewInfo);
+            pendingNewViewEmitBySurfaceId.set(persisted.surfaceId, viewInfo);
           }
         }
       };
@@ -2923,6 +3246,25 @@ async function runProductionTutorTurnRegistered(
         throw fenceErr;
       }
 
+      // Reserve anchor_seq + persist sanitized question & initial input token estimate (#146)
+      latestInitialInputEst = estimatedInput(modelMessages, availableToolNames());
+      const tracking = await startRunningTurnTracking({
+        turnId: turn.id,
+        sessionId,
+        learnerId,
+        expectedGeneration: turn.generation,
+        userMessageJson: initialUserMessageJson,
+        estimatedInputTokens: latestInitialInputEst,
+      });
+      if (!tracking.ok) {
+        cleanupTimers();
+        writer.setOutcome({ status: 'aborted' });
+        return;
+      }
+      if (activeTurnCtx) {
+        activeTurnCtx.anchorSeq = tracking.anchorSeq;
+      }
+
       const result = streamText({
         model,
         system: compacted.immutableSystemPrompt,
@@ -3051,10 +3393,22 @@ async function runProductionTutorTurnRegistered(
             delta = '\n'.repeat(missingNewlines) + withoutLeadingSpaces;
             needsParagraphBreak = false;
           }
+          const becameVisible = !hasVisibleWord && /\S/.test(delta);
           if (firstVisibleWordPerfMs === null && /\S/.test(delta)) {
             firstVisibleWordPerfMs = performance.now();
           }
+          if (becameVisible) {
+            hasVisibleWord = true;
+            if (activeTurnCtx) {
+              activeTurnCtx.hasVisibleWord = true;
+            }
+          }
           accumulatedAssistantText += delta;
+          if (becameVisible) {
+            flushProgress(true);
+          } else if (hasVisibleWord) {
+            flushProgress(false);
+          }
           writer.write({ ...chunk, delta });
         };
         try {
@@ -3115,6 +3469,9 @@ async function runProductionTutorTurnRegistered(
               }
               if (accumulatedAssistantText.trim().length > 0) {
                 needsParagraphBreak = true;
+                if (hasVisibleWord) {
+                  flushProgress(true);
+                }
               }
             }
 
@@ -3235,6 +3592,12 @@ async function runProductionTutorTurnRegistered(
             data: fbPayload,
           } as unknown as UIMessage['parts'][number]);
         }
+        for (const newView of createdLessonViewsThisTurn) {
+          assistantParts.push({
+            type: 'data-new-view',
+            data: newView,
+          } as unknown as UIMessage['parts'][number]);
+        }
 
         const assistantMessage: UIMessage | null =
           outcomeStatus === 'completed' && assistantParts.length > 0
@@ -3271,6 +3634,12 @@ async function runProductionTutorTurnRegistered(
               : `widget_intro_${turn.id}`;
           if (firstVisibleWordPerfMs === null && /\S/.test(appendedSyntheticText)) {
             firstVisibleWordPerfMs = performance.now();
+          }
+          if (/\S/.test(appendedSyntheticText)) {
+            hasVisibleWord = true;
+            if (activeTurnCtx) {
+              activeTurnCtx.hasVisibleWord = true;
+            }
           }
           writer.write({ type: 'text-start', id });
           writer.write({ type: 'text-delta', id, delta: appendedSyntheticText });

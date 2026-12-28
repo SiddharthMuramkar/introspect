@@ -1,5 +1,9 @@
 import crypto from 'node:crypto';
-import { abortActiveTurnInProcess } from '@/lib/ai/tutor-turn-engine';
+import {
+  abortActiveTurnInProcess,
+  getActiveTurnVisibleSnapshot,
+  waitForActiveTurnSettlement,
+} from '@/lib/ai/tutor-turn-engine';
 import {
   assertNoSecretFields,
   getActiveReleasePair,
@@ -21,11 +25,13 @@ import {
   withLearnerSerializationLock,
 } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
+import { stopRunningTutorTurnForAttemptStartInTx } from '@/lib/db/tutor-sessions';
 import {
   evaluateTopicTestReviewFlagClearanceInTx,
   recordMockResultAndReviewFlagsInTx,
 } from '@/lib/mocks/review-flags';
 import { ensureAttemptOutcomeInTx, gradeAttemptInTx } from './grading';
+import { isSameCalendarDate, type ClientCalendarContext } from './same-day-practice';
 import { cryptoShuffle, shuffleOptionsToDisplayLetters } from './shuffle';
 import type {
   ActiveAssessmentAttemptSummary,
@@ -147,7 +153,7 @@ export async function getAssessmentBriefing(
   const form = await getPublicAssessmentForm(pool, cleanFormId);
   if (!form) return null;
 
-  const [topicRes, siblingPosition, historyRes, activeAttempt, activeTutorTurn] = await Promise.all([
+  const [topicRes, siblingPosition, historyRes, lastEndedRes, activeAttempt, activeTutorTurn] = await Promise.all([
     form.topicId
       ? pool.query<{ title: string; learner_title: string | null }>(
           `SELECT t.title,
@@ -174,6 +180,7 @@ export async function getAssessmentBriefing(
     pool.query<{
       id: string;
       status: 'submitted' | 'expired';
+      is_practice: boolean;
       started_at: Date | string;
       submitted_at: Date | string | null;
       question_count: string;
@@ -185,6 +192,7 @@ export async function getAssessmentBriefing(
       `SELECT
          a.id,
          a.status,
+         a.is_practice,
          a.started_at,
          a.submitted_at,
          (SELECT count(*)::text FROM attempt_items ai WHERE ai.attempt_id = a.id) AS question_count,
@@ -204,13 +212,34 @@ export async function getAssessmentBriefing(
       LIMIT 25`,
       [learnerId, form.formId, form.stableFormId]
     ),
+    // Same-day practice rule (#148): latest submitted, expired, OR abandoned run of this exact Topic Test.
+    form.formKind === 'topic_test'
+      ? pool.query<{ ended_at: Date | string | null }>(
+          `SELECT COALESCE(a.submitted_at, a.abandoned_at, a.updated_at, a.started_at) AS ended_at
+             FROM attempts a
+             LEFT JOIN assessment_forms af
+               ON af.content_release_id = a.pinned_content_release_id
+              AND af.form_id = a.form_id
+            WHERE a.learner_id = $1
+              AND a.form_kind = 'topic_test'
+              AND (a.form_id = $2 OR af.stable_form_id = $3)
+              AND a.status IN ('submitted', 'expired', 'abandoned')
+            ORDER BY COALESCE(a.submitted_at, a.abandoned_at, a.updated_at, a.started_at) DESC,
+                     a.id DESC
+            LIMIT 1`,
+          [learnerId, form.formId, form.stableFormId]
+        )
+      : Promise.resolve({ rows: [] as Array<{ ended_at: Date | string | null }> }),
     getActiveAssessmentAttempt(learnerId, pool),
     queryActiveTutorTurn(pool, learnerId, now),
   ]);
 
+  const lastEndedAt = toIso(lastEndedRes.rows[0]?.ended_at);
+
   const pastAttempts: SubmittedAttemptHistoryItem[] = historyRes.rows.map((row) => ({
     attemptId: row.id,
     status: row.status,
+    isPractice: Boolean(row.is_practice),
     startedAt: toIso(row.started_at) ?? now.toISOString(),
     submittedAt: toIso(row.submitted_at),
     answeredCount: Number(row.answered_count),
@@ -260,6 +289,8 @@ export async function getAssessmentBriefing(
     unassistedPolicySummary: isMock
       ? `This mock exam has ${questionCount} ${questionWord} and a strict ${timeLimitMinutes ?? 120}-minute timer with no pause. The Tutor is off until you finish.`
       : `This topic test has ${questionCount} multiple-choice ${questionWord} with no time limit. The Tutor is off until you finish.`,
+    lastEndedAt,
+    serverNow: now.toISOString(),
     pastAttempts,
     activeAttempt,
     activeTutorTurn,
@@ -302,6 +333,7 @@ export type StartAssessmentResult =
       title: string;
       resumeUrl: string;
       pinnedContentReleaseId: string;
+      isPractice: boolean;
     }
   | {
       ok: false;
@@ -334,6 +366,7 @@ export async function startAssessmentAttempt(params: {
   learnerId: string;
   formId: string;
   action?: 'start' | 'stop_tutor_and_start';
+  clientCalendar?: ClientCalendarContext;
 }): Promise<StartAssessmentResult> {
   const cleanFormId = params.formId.trim();
   const action = params.action ?? 'start';
@@ -350,6 +383,7 @@ export async function startAssessmentAttempt(params: {
         topicId: string | null;
         rawTitle: string;
         pinnedContentReleaseId: string;
+        isPractice: boolean;
       }
     | Exclude<StartAssessmentResult, { ok: true }>;
 
@@ -376,22 +410,23 @@ export async function startAssessmentAttempt(params: {
         };
       }
 
+      // Pre-allocate attemptId so a stopped Tutor reply can be tagged `hidden_for_attempt_id`
+      // and stay hidden until this assessment finishes (ADR-0005, #146).
+      const attemptId = `att_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+
       // 3. Gate on active Tutor turn
       const activeTurn = await queryActiveTutorTurn(client, params.learnerId, now);
       if (activeTurn) {
         if (action === 'stop_tutor_and_start') {
-          const stoppedRes = await client.query<{ id: string }>(
-            `UPDATE turns
-                SET status = 'stopped',
-                    generation = generation + 1,
-                    finish_reason = 'stopped',
-                    updated_at = $2
-              WHERE learner_id = $1
-                AND status = 'running'
-              RETURNING id`,
-            [params.learnerId, now]
-          );
-          stoppedTurnIds = stoppedRes.rows.map((r) => r.id);
+          const snapshot = getActiveTurnVisibleSnapshot(activeTurn.turnId, activeTurn.sessionId);
+          stoppedTurnIds = await stopRunningTutorTurnForAttemptStartInTx(client, {
+            learnerId: params.learnerId,
+            sessionId: activeTurn.sessionId,
+            now,
+            visibleAssistantText: snapshot?.visibleAssistantText ?? null,
+            userMessageJson: snapshot?.userMessageJson ?? null,
+            hiddenForAttemptId: attemptId,
+          });
         } else {
           return {
             ok: false,
@@ -456,8 +491,33 @@ export async function startAssessmentAttempt(params: {
         ])
       );
 
+      // 4b. Same-day Topic Test practice rule (#148, ADR-0003):
+      //     A Topic Test run is practice iff the latest submitted, expired, or abandoned run
+      //     of this exact Topic Test ended on the same calendar date on the learner's device.
+      //     Mock Exams track first_attempt vs practice separately in mock_results.
+      let isPractice = false;
+      if (form.formKind === 'topic_test') {
+        const lastEndedRes = await client.query<{ ended_at: Date | string | null }>(
+          `SELECT COALESCE(a.submitted_at, a.abandoned_at, a.updated_at, a.started_at) AS ended_at
+             FROM attempts a
+             LEFT JOIN assessment_forms af
+               ON af.content_release_id = a.pinned_content_release_id
+              AND af.form_id = a.form_id
+            WHERE a.learner_id = $1
+              AND a.form_kind = 'topic_test'
+              AND (a.form_id = $2 OR af.stable_form_id = $3)
+              AND a.status IN ('submitted', 'expired', 'abandoned')
+            ORDER BY COALESCE(a.submitted_at, a.abandoned_at, a.updated_at, a.started_at) DESC,
+                     a.id DESC
+            LIMIT 1`,
+          [params.learnerId, form.formId, form.stableFormId]
+        );
+        const lastEndedAt = lastEndedRes.rows[0]?.ended_at ?? null;
+        isPractice =
+          lastEndedAt !== null && isSameCalendarDate(lastEndedAt, now, params.clientCalendar);
+      }
+
       // 5. Create attempts row pinned to (content_release_id, pinecone_namespace)
-      const attemptId = `att_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
       const mockLimitSeconds =
         typeof form.timeLimitSeconds === 'number' && form.timeLimitSeconds > 0
           ? form.timeLimitSeconds
@@ -471,9 +531,9 @@ export async function startAssessmentAttempt(params: {
         `INSERT INTO attempts (
            id, learner_id, form_id, form_kind, topic_id,
            pinned_content_release_id, pinned_corpus_namespace,
-           status, started_at, expires_at, updated_at
+           status, is_practice, started_at, expires_at, updated_at
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'in_progress', $8, $9, $8)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'in_progress', $8, $9, $10, $9)`,
         [
           attemptId,
           params.learnerId,
@@ -482,6 +542,7 @@ export async function startAssessmentAttempt(params: {
           form.topicId,
           activePair.contentReleaseId,
           activePair.pineconeNamespace,
+          isPractice,
           now,
           expiresAt,
         ]
@@ -584,13 +645,19 @@ export async function startAssessmentAttempt(params: {
         topicId: form.topicId,
         rawTitle: form.title,
         pinnedContentReleaseId: activePair.contentReleaseId,
+        isPractice,
       };
     }
   );
 
-  // Best-effort abort of any stopped in-process Tutor stream AFTER committing the DB fence
+  // Best-effort abort + settlement wait for any stopped in-process Tutor stream AFTER committing the DB fence
   for (const turnId of stoppedTurnIds) {
     abortActiveTurnInProcess(turnId);
+  }
+  if (stoppedTurnIds.length > 0) {
+    await Promise.all(
+      stoppedTurnIds.map((turnId) => waitForActiveTurnSettlement(turnId, 1_500))
+    );
   }
 
   if (!txOutcome.ok) {
@@ -689,6 +756,7 @@ export async function startAssessmentAttempt(params: {
     title: formattedTitle,
     resumeUrl: `/attempts/${encodeURIComponent(txOutcome.attemptId)}`,
     pinnedContentReleaseId: txOutcome.pinnedContentReleaseId,
+    isPractice: txOutcome.isPractice,
   };
 
   assertNoSecretFields(result, 'startAssessmentAttempt');
@@ -718,6 +786,7 @@ export async function getAttemptForLearner(
     topic_id: string | null;
     pinned_content_release_id: string;
     status: AttemptStatus;
+    is_practice: boolean;
     started_at: Date | string;
     expires_at: Date | string | null;
     submitted_at: Date | string | null;
@@ -740,6 +809,7 @@ export async function getAttemptForLearner(
        a.topic_id,
        a.pinned_content_release_id,
        a.status,
+       a.is_practice,
        a.started_at,
        a.expires_at,
        a.submitted_at,
@@ -831,6 +901,7 @@ export async function getAttemptForLearner(
       description: attempt.form_description ?? '',
       pinnedContentReleaseId: attempt.pinned_content_release_id,
       status: 'abandoned',
+      isPractice: Boolean(attempt.is_practice),
       startedAt: toIso(attempt.started_at) ?? new Date().toISOString(),
       expiresAt: toIso(attempt.expires_at),
       submittedAt: null,
@@ -902,8 +973,11 @@ export async function getAttemptForLearner(
       flagged: boolean;
       sequence_rev: number;
       updated_at: Date | string;
+      answer_updated_at_ms: string | number | null;
+      flag_updated_at_ms: string | number | null;
     }>(
-      `SELECT item_position, selected_option_id, flagged, sequence_rev, updated_at
+      `SELECT item_position, selected_option_id, flagged, sequence_rev, updated_at,
+              answer_updated_at_ms, flag_updated_at_ms
          FROM responses
         WHERE attempt_id = $1`,
       [attempt.id]
@@ -956,6 +1030,8 @@ export async function getAttemptForLearner(
       flagged: boolean;
       sequenceRev: number;
       updatedAt: string | null;
+      answerUpdatedAtMs: number | null;
+      flagUpdatedAtMs: number | null;
     }
   >();
   for (const r of responsesRes.rows) {
@@ -964,6 +1040,10 @@ export async function getAttemptForLearner(
       flagged: Boolean(r.flagged),
       sequenceRev: Number(r.sequence_rev),
       updatedAt: toIso(r.updated_at),
+      answerUpdatedAtMs:
+        r.answer_updated_at_ms != null ? Number(r.answer_updated_at_ms) : null,
+      flagUpdatedAtMs:
+        r.flag_updated_at_ms != null ? Number(r.flag_updated_at_ms) : null,
     });
   }
 
@@ -983,6 +1063,8 @@ export async function getAttemptForLearner(
         flagged: false,
         sequenceRev: 0,
         updatedAt: null,
+        answerUpdatedAtMs: null,
+        flagUpdatedAtMs: null,
       },
     };
   });
@@ -1012,6 +1094,7 @@ export async function getAttemptForLearner(
     description: attempt.form_description ?? '',
     pinnedContentReleaseId: attempt.pinned_content_release_id,
     status: attempt.status,
+    isPractice: Boolean(attempt.is_practice),
     startedAt: toIso(attempt.started_at) ?? new Date().toISOString(),
     expiresAt: toIso(attempt.expires_at),
     submittedAt: toIso(attempt.submitted_at),
@@ -1037,19 +1120,25 @@ export type SaveAttemptResponseOutcome =
 const MAX_ASSESSMENT_ITEM_POSITION = 10_000;
 
 /**
- * Atomically saves a learner's pick and/or flag for a single item position with
- * strictly monotonic per-item `sequence_rev`. Stale out-of-order writes with
- * `sequenceRev <= existing.sequence_rev` NEVER roll back newer picks.
- * When `selectedOptionId` is omitted (`undefined`), performs a flag-only update
- * that preserves any existing `responses.selected_option_id`.
+ * Atomically saves a learner's pick and/or flag for a single item position.
+ *
+ * - When `answerUpdatedAtMs` / `flagUpdatedAtMs` are supplied (server-clock-adjusted
+ *   click timestamps from the browser), last-clicked wins independently for answers
+ *   and flags across tabs and computers, even if an older click arrives later.
+ * - When timestamps are omitted (legacy callers), strictly monotonic per-item
+ *   `sequence_rev` applies so out-of-order writes never roll back newer picks.
+ * - Omitting `selectedOptionId` preserves existing answer state; omitting `flagged`
+ *   preserves existing flag state.
  */
 export async function saveAttemptResponse(params: {
   learnerId: string;
   attemptId: string;
   itemPosition: number;
   selectedOptionId?: string | null;
-  flagged: boolean;
+  flagged?: boolean;
   sequenceRev: number;
+  answerUpdatedAtMs?: number;
+  flagUpdatedAtMs?: number;
 }): Promise<SaveAttemptResponseOutcome> {
   if (
     !Number.isInteger(params.itemPosition) ||
@@ -1065,7 +1154,19 @@ export async function saveAttemptResponse(params: {
   }
 
   const hasSelectedOptionUpdate = params.selectedOptionId !== undefined;
+  const hasFlagUpdate = params.flagged !== undefined;
+  if (!hasSelectedOptionUpdate && !hasFlagUpdate) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'empty_response_update',
+      message: 'At least one of selectedOptionId or flagged must be provided.',
+    };
+  }
   const incomingSelectedOptionId = params.selectedOptionId ?? null;
+  const incomingFlagged = params.flagged ?? false;
+  const usesClickTimestamps =
+    params.answerUpdatedAtMs !== undefined || params.flagUpdatedAtMs !== undefined;
 
   return withLearnerSerializationLock(params.learnerId, async (client) => {
     const now = await resolveAuthoritativeTxNow(client);
@@ -1158,8 +1259,11 @@ export async function saveAttemptResponse(params: {
       flagged: boolean;
       sequence_rev: number;
       updated_at: Date | string;
+      answer_updated_at_ms: string | number | null;
+      flag_updated_at_ms: string | number | null;
     }>(
-      `SELECT selected_option_id, flagged, sequence_rev, updated_at
+      `SELECT selected_option_id, flagged, sequence_rev, updated_at,
+              answer_updated_at_ms, flag_updated_at_ms
          FROM responses
         WHERE attempt_id = $1
           AND item_position = $2
@@ -1168,46 +1272,213 @@ export async function saveAttemptResponse(params: {
     );
 
     const existing = existingRes.rows[0];
-    if (existing && params.sequenceRev <= Number(existing.sequence_rev)) {
+    const existingRev = existing ? Number(existing.sequence_rev) : 0;
+    const existingAnswerMs =
+      existing?.answer_updated_at_ms != null
+        ? Number(existing.answer_updated_at_ms)
+        : existing && existing.selected_option_id !== null
+          ? new Date(existing.updated_at).getTime()
+          : null;
+    const existingFlagMs =
+      existing?.flag_updated_at_ms != null
+        ? Number(existing.flag_updated_at_ms)
+        : existing && existing.flagged
+          ? new Date(existing.updated_at).getTime()
+          : null;
+
+    if (!usesClickTimestamps) {
+      if (existing && params.sequenceRev <= existingRev) {
+        return {
+          ok: true,
+          stale: true,
+          itemPosition: params.itemPosition,
+          selectedOptionId: existing.selected_option_id,
+          flagged: Boolean(existing.flagged),
+          sequenceRev: existingRev,
+          savedAt: toIso(existing.updated_at) ?? now.toISOString(),
+          answerUpdatedAtMs: existingAnswerMs,
+          flagUpdatedAtMs: existingFlagMs,
+          serverNow: now.toISOString(),
+        };
+      }
+
+      const nextSelectedOptionId = hasSelectedOptionUpdate
+        ? incomingSelectedOptionId
+        : (existing?.selected_option_id ?? null);
+      const nextFlagged = hasFlagUpdate ? incomingFlagged : Boolean(existing?.flagged);
+      const nextAnswerMs = hasSelectedOptionUpdate
+        ? now.getTime()
+        : (existing?.answer_updated_at_ms != null ? Number(existing.answer_updated_at_ms) : null);
+      const nextFlagMs = hasFlagUpdate
+        ? now.getTime()
+        : (existing?.flag_updated_at_ms != null ? Number(existing.flag_updated_at_ms) : null);
+
+      const upsertRes = await client.query<{
+        selected_option_id: string | null;
+        flagged: boolean;
+        sequence_rev: number;
+        updated_at: Date | string;
+        answer_updated_at_ms: string | number | null;
+        flag_updated_at_ms: string | number | null;
+      }>(
+        `INSERT INTO responses (
+           attempt_id, item_position, selected_option_id, flagged, sequence_rev, updated_at,
+           answer_updated_at_ms, flag_updated_at_ms
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (attempt_id, item_position) DO UPDATE
+            SET selected_option_id = EXCLUDED.selected_option_id,
+                flagged = EXCLUDED.flagged,
+                sequence_rev = EXCLUDED.sequence_rev,
+                updated_at = EXCLUDED.updated_at,
+                answer_updated_at_ms = EXCLUDED.answer_updated_at_ms,
+                flag_updated_at_ms = EXCLUDED.flag_updated_at_ms
+         RETURNING selected_option_id, flagged, sequence_rev, updated_at,
+                   answer_updated_at_ms, flag_updated_at_ms`,
+        [
+          params.attemptId,
+          params.itemPosition,
+          nextSelectedOptionId,
+          nextFlagged,
+          params.sequenceRev,
+          now,
+          nextAnswerMs,
+          nextFlagMs,
+        ]
+      );
+
+      await client.query(`UPDATE attempts SET updated_at = $2 WHERE id = $1`, [
+        params.attemptId,
+        now,
+      ]);
+
+      const saved = upsertRes.rows[0];
       return {
         ok: true,
-        stale: true,
+        stale: false,
         itemPosition: params.itemPosition,
-        selectedOptionId: existing.selected_option_id,
-        flagged: Boolean(existing.flagged),
-        sequenceRev: Number(existing.sequence_rev),
-        savedAt: toIso(existing.updated_at) ?? now.toISOString(),
+        selectedOptionId: saved.selected_option_id,
+        flagged: Boolean(saved.flagged),
+        sequenceRev: Number(saved.sequence_rev),
+        savedAt: toIso(saved.updated_at) ?? now.toISOString(),
+        answerUpdatedAtMs:
+          saved.answer_updated_at_ms != null ? Number(saved.answer_updated_at_ms) : null,
+        flagUpdatedAtMs:
+          saved.flag_updated_at_ms != null ? Number(saved.flag_updated_at_ms) : null,
+        serverNow: now.toISOString(),
       };
     }
+
+    // Timestamp-based independent last-click-wins resolution for answer and flag.
+    const incomingAnswerMs = hasSelectedOptionUpdate
+      ? (params.answerUpdatedAtMs ?? now.getTime())
+      : null;
+    const incomingFlagMs = hasFlagUpdate
+      ? (params.flagUpdatedAtMs ?? now.getTime())
+      : null;
+
+    let answerAccepted = false;
+    let answerIdempotent = false;
+    if (hasSelectedOptionUpdate && incomingAnswerMs !== null) {
+      if (existingAnswerMs === null || incomingAnswerMs > existingAnswerMs) {
+        answerAccepted = true;
+      } else if (
+        incomingAnswerMs === existingAnswerMs &&
+        existing?.selected_option_id === incomingSelectedOptionId
+      ) {
+        answerIdempotent = true;
+      } else if (
+        incomingAnswerMs === existingAnswerMs &&
+        params.sequenceRev > existingRev
+      ) {
+        answerAccepted = true;
+      }
+    }
+
+    let flagAccepted = false;
+    let flagIdempotent = false;
+    if (hasFlagUpdate && incomingFlagMs !== null) {
+      if (existingFlagMs === null || incomingFlagMs > existingFlagMs) {
+        flagAccepted = true;
+      } else if (
+        incomingFlagMs === existingFlagMs &&
+        Boolean(existing?.flagged) === incomingFlagged
+      ) {
+        flagIdempotent = true;
+      } else if (
+        incomingFlagMs === existingFlagMs &&
+        params.sequenceRev > existingRev
+      ) {
+        flagAccepted = true;
+      }
+    }
+
+    const answerStale = hasSelectedOptionUpdate && !answerAccepted && !answerIdempotent;
+    const flagStale = hasFlagUpdate && !flagAccepted && !flagIdempotent;
+    const anyAccepted = answerAccepted || flagAccepted;
+
+    if (!anyAccepted) {
+      return {
+        ok: true,
+        stale: answerStale || flagStale,
+        itemPosition: params.itemPosition,
+        selectedOptionId: existing?.selected_option_id ?? null,
+        flagged: Boolean(existing?.flagged),
+        sequenceRev: existingRev,
+        savedAt: toIso(existing?.updated_at) ?? now.toISOString(),
+        answerUpdatedAtMs:
+          existing?.answer_updated_at_ms != null ? Number(existing.answer_updated_at_ms) : existingAnswerMs,
+        flagUpdatedAtMs:
+          existing?.flag_updated_at_ms != null ? Number(existing.flag_updated_at_ms) : existingFlagMs,
+        serverNow: now.toISOString(),
+      };
+    }
+
+    const nextSelectedOptionId = answerAccepted
+      ? incomingSelectedOptionId
+      : (existing?.selected_option_id ?? null);
+    const nextFlagged = flagAccepted ? incomingFlagged : Boolean(existing?.flagged);
+    const nextAnswerMs = answerAccepted
+      ? incomingAnswerMs
+      : (existing?.answer_updated_at_ms != null ? Number(existing.answer_updated_at_ms) : null);
+    const nextFlagMs = flagAccepted
+      ? incomingFlagMs
+      : (existing?.flag_updated_at_ms != null ? Number(existing.flag_updated_at_ms) : null);
+    const nextSequenceRev = existing
+      ? Math.max(existingRev + 1, params.sequenceRev)
+      : params.sequenceRev;
 
     const upsertRes = await client.query<{
       selected_option_id: string | null;
       flagged: boolean;
       sequence_rev: number;
       updated_at: Date | string;
+      answer_updated_at_ms: string | number | null;
+      flag_updated_at_ms: string | number | null;
     }>(
       `INSERT INTO responses (
-         attempt_id, item_position, selected_option_id, flagged, sequence_rev, updated_at
+         attempt_id, item_position, selected_option_id, flagged, sequence_rev, updated_at,
+         answer_updated_at_ms, flag_updated_at_ms
        )
-       VALUES ($1, $2, $3, $4, $5, $6)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT (attempt_id, item_position) DO UPDATE
-          SET selected_option_id = CASE
-                WHEN $7::boolean THEN EXCLUDED.selected_option_id
-                ELSE responses.selected_option_id
-              END,
+          SET selected_option_id = EXCLUDED.selected_option_id,
               flagged = EXCLUDED.flagged,
               sequence_rev = EXCLUDED.sequence_rev,
-              updated_at = EXCLUDED.updated_at
-        WHERE responses.sequence_rev < EXCLUDED.sequence_rev
-       RETURNING selected_option_id, flagged, sequence_rev, updated_at`,
+              updated_at = EXCLUDED.updated_at,
+              answer_updated_at_ms = EXCLUDED.answer_updated_at_ms,
+              flag_updated_at_ms = EXCLUDED.flag_updated_at_ms
+       RETURNING selected_option_id, flagged, sequence_rev, updated_at,
+                 answer_updated_at_ms, flag_updated_at_ms`,
       [
         params.attemptId,
         params.itemPosition,
-        incomingSelectedOptionId,
-        params.flagged,
-        params.sequenceRev,
+        nextSelectedOptionId,
+        nextFlagged,
+        nextSequenceRev,
         now,
-        hasSelectedOptionUpdate,
+        nextAnswerMs,
+        nextFlagMs,
       ]
     );
 
@@ -1219,12 +1490,17 @@ export async function saveAttemptResponse(params: {
     const saved = upsertRes.rows[0];
     return {
       ok: true,
-      stale: false,
+      stale: answerStale || flagStale,
       itemPosition: params.itemPosition,
       selectedOptionId: saved.selected_option_id,
       flagged: Boolean(saved.flagged),
       sequenceRev: Number(saved.sequence_rev),
       savedAt: toIso(saved.updated_at) ?? now.toISOString(),
+      answerUpdatedAtMs:
+        saved.answer_updated_at_ms != null ? Number(saved.answer_updated_at_ms) : null,
+      flagUpdatedAtMs:
+        saved.flag_updated_at_ms != null ? Number(saved.flag_updated_at_ms) : null,
+      serverNow: now.toISOString(),
     };
   });
 }
@@ -1376,13 +1652,14 @@ export async function submitAttempt(params: {
         topic_id: string | null;
         pinned_content_release_id: string;
         status: AttemptStatus;
+        is_practice: boolean;
         started_at: Date | string;
         expires_at: Date | string | null;
         submitted_at: Date | string | null;
         updated_at: Date | string | null;
       }>(
         `SELECT id, form_id, form_kind, topic_id, pinned_content_release_id, status,
-                started_at, expires_at, submitted_at, updated_at
+                is_practice, started_at, expires_at, submitted_at, updated_at
            FROM attempts
           WHERE id = $1
             AND learner_id = $2
@@ -1461,6 +1738,7 @@ export async function submitAttempt(params: {
         startedAt: startedAtDate,
         finalizedAt,
         finalStatus,
+        isPractice: Boolean(attempt.is_practice),
       });
 
       if (attempt.form_kind === 'mock_exam') {
@@ -1472,7 +1750,7 @@ export async function submitAttempt(params: {
           finalizedAt,
           autoSubmittedOnExpiry: isExpiredNow,
         });
-      } else if (attempt.form_kind === 'topic_test') {
+      } else if (attempt.form_kind === 'topic_test' && !attempt.is_practice) {
         await evaluateTopicTestReviewFlagClearanceInTx(client, {
           attemptId: attempt.id,
           learnerId: params.learnerId,

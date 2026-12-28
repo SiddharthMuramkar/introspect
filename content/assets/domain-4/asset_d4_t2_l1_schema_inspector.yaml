@@ -18,12 +18,12 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Used in Step 3. Guide the learner to repair extract_vendor_contract.schema.json until
-  Check my work passes all structural and exercise rules (`input_schema`, adding
-  `covered_regions` to `required` with `items` and descriptions, and changing
-  `additionalProperties` from `true` to `false`). `renewal_notice_days` and
-  `termination_fee_usd` already accept `null`; they should stay nullable and in `required`. Then open Reference diff to compare `"strict": true` and
-  `"other"` plus nullable `billing_cadence_other_detail` (also in `required`), which Check
-  my work does not require.
+  Check my work passes all structural and exercise rules (`input_schema`, `"strict": true`,
+  adding `covered_regions` to `required` with `items` and descriptions, and setting
+  `additionalProperties` to `false` on the root and any nested object). `renewal_notice_days`
+  and `termination_fee_usd` already accept `null`; they should stay nullable and in `required`.
+  Then open Reference diff to compare `"other"` plus nullable `billing_cadence_other_detail`
+  (also in `required`), which Check my work does not require.
 tabs:
   - id: vendor_contract_schema
     label: "extract_vendor_contract.schema.json"
@@ -113,6 +113,9 @@ tabs:
           "additionalProperties": false
         }
       }
+steps:
+  - beat_id: beat_3_tool_schema_anatomy
+    step_number: 3
 validation_rules:
   - id: contract_input_schema_object
     type: value_present
@@ -120,6 +123,12 @@ validation_rules:
     path: input_schema.type
     equals: object
     message: "The API can't find the extraction schema where it expects it."
+  - id: contract_strict_mode
+    type: value_present
+    file_id: vendor_contract_schema
+    path: strict
+    equals: true
+    message: "Schema enforcement isn't turned on at the top of this tool definition."
   - id: contract_renewal_nullable
     type: value_present
     file_id: vendor_contract_schema
@@ -139,7 +148,9 @@ validation_rules:
   - id: contract_required_fields_kept
     type: value_present
     file_id: vendor_contract_schema
-    path: input_schema.required
+    any_of_paths:
+      - input_schema.required
+      - parameters.required
     contains:
       - vendor_name
       - billing_cadence
@@ -150,14 +161,47 @@ validation_rules:
   - id: contract_array_items_defined
     type: value_present
     file_id: vendor_contract_schema
-    path: input_schema.properties.covered_regions.items.type
+    any_of_paths:
+      - input_schema.properties.covered_regions.items.type
+      - input_schema.properties.covered_regions.items.enum
+      - input_schema.properties.covered_regions.items.anyOf
+      - input_schema.properties.covered_regions.items.oneOf
+      - input_schema.properties.covered_regions.items.const
+      - parameters.properties.covered_regions.items.type
+      - parameters.properties.covered_regions.items.enum
+      - parameters.properties.covered_regions.items.anyOf
+      - parameters.properties.covered_regions.items.oneOf
+      - parameters.properties.covered_regions.items.const
+      - inputSchema.properties.covered_regions.items.type
+      - inputSchema.properties.covered_regions.items.enum
+      - inputSchema.properties.covered_regions.items.anyOf
+      - inputSchema.properties.covered_regions.items.oneOf
+      - inputSchema.properties.covered_regions.items.const
     message: "The covered regions never say what kind of value they hold."
+  - id: contract_billing_cadence_enum
+    type: value_present
+    file_id: vendor_contract_schema
+    any_of_paths:
+      - input_schema.properties.billing_cadence.enum
+      - parameters.properties.billing_cadence.enum
+    contains:
+      - monthly
+      - quarterly
+      - annual
+    message: "Keep the standard billing schedule choices in the billing cadence list."
   - id: contract_no_additional_properties
     type: value_present
     file_id: vendor_contract_schema
-    path: input_schema.additionalProperties
+    any_of_paths:
+      - input_schema.additionalProperties
+      - parameters.additionalProperties
     equals: false
     message: "Claude can still add fields that aren't in this schema."
+  - id: contract_nested_objects_closed
+    type: tool_schema_check
+    file_id: vendor_contract_schema
+    check: nested_objects_closed
+    message: "A nested object still accepts fields that aren't listed in its schema."
 reference_solution:
   vendor_contract_schema: |
     {

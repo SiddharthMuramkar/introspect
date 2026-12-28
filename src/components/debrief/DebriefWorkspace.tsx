@@ -19,6 +19,7 @@ import type {
   RpcRequest,
   RpcResponse,
   SimulationConfigDraft,
+  StoredMessageStatus,
   SurfaceStatePatchResponse,
   TurnSummaryDTO,
   WidgetActionEvent,
@@ -36,11 +37,11 @@ import {
   type DebriefSummaryDTO,
 } from '@/lib/debrief/types';
 import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import {
   applyDataA2uiToSurfaces,
   extractClientSurfaceState,
-  formatConflictValue,
   mergeCitations,
   type DraftConflictState,
 } from '@/lib/a2ui/client-surface-utils';
@@ -51,19 +52,33 @@ import {
   ensureBrowserDraftScopeForLearner,
   flushSurfaceDraftKeepalive,
   readLocalSurfaceDraft,
-  threeWayMergeDraftState,
   writeLocalSurfaceDraft,
 } from '@/lib/a2ui/draft-sync';
 import {
+  DEFAULT_TUTOR_SILENCE_TIMEOUT_MS,
   TUTOR_REPLY_INTERRUPTED_MESSAGE,
+  TutorStreamSilenceError,
+  buildOrderedTutorTranscript,
+  createSurfaceSaveSerializer,
   describeRequestError,
   extractAssessmentLockFrom403,
   extractDegradationNotice,
+  getMaxKnownMessageSeq,
   readTutorStream,
   shouldApplyRevision,
   type DegradationNoticeState,
+  type LiveStreamingTurnItem,
+  type LocalInterruptedTurnState,
 } from '@/lib/a2ui/workspace-client';
+import {
+  DOUBLE_CLICK_GUARD_MS,
+  LessonActionError,
+  createDoubleClickGuard,
+  type UnconfirmedDraftSend,
+} from '@/lib/a2ui/step-resilience';
+import { DraftConflictBanner } from '@/components/a2ui/DraftConflictBanner';
 import { DynamicA2uiSurface } from '@/components/a2ui/DynamicA2uiSurface';
+import { resolveSaveConflict } from '@/components/lesson/lesson-workspace-logic';
 import {
   WidgetCallbacksContext,
   type WidgetCallbacksValue,
@@ -74,6 +89,26 @@ import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
 import { CitationText } from '@/components/lesson/CitationText';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
 import { SOURCE_CARD_ID, SourceCard } from '@/components/lesson/SourceCard';
+import {
+  clearComposerDraft,
+  decidePreparedPromptUpdate,
+  makeDebriefComposerDraftKey,
+  makeDebriefFocusStorageKey,
+  readActiveBrowserLearnerId,
+  readComposerDraft,
+  readDebriefFocusedItem,
+  urlWithDebriefFocusItem,
+  writeComposerDraft,
+  writeDebriefFocusedItem,
+} from '@/lib/tutor/composer-storage';
+import {
+  TUTOR_MESSAGE_TOO_LONG_MESSAGE,
+  isUserMessageWithinLimit,
+} from '@/lib/tutor/message-limits';
+import {
+  computeNextTutorPinnedState,
+  measureTutorScrolledNearEnd,
+} from '@/lib/tutor/scroll-helpers';
 import {
   buildCheckpointMessage,
   buildDebriefTutorBody,
@@ -186,6 +221,14 @@ export function DebriefWorkspace({
   const [focusedItem, setFocusedItem] = useState<DebriefPreloadedItemDTO | null>(null);
   const [focusedScenario, setFocusedScenario] = useState<DebriefFocusedScenarioDTO | null>(null);
   const [messages, setMessages] = useState<UIMessage[]>([]);
+  const [messageSeqs, setMessageSeqs] = useState<Record<string, number>>({});
+  const [messageStatuses, setMessageStatuses] = useState<Record<string, StoredMessageStatus>>({});
+  const [unfinishedTurns, setUnfinishedTurns] = useState<TurnSummaryDTO[]>([]);
+  const [latestRetryableTurnId, setLatestRetryableTurnId] = useState<string | null>(null);
+  const [liveTurn, setLiveTurn] = useState<LiveStreamingTurnItem | null>(null);
+  const [localInterruptedTurn, setLocalInterruptedTurn] =
+    useState<LocalInterruptedTurnState | null>(null);
+  const [retryDismissed, setRetryDismissed] = useState<boolean>(false);
   const [surfaces, setSurfaces] = useState<PersistedSurfaceDTO[]>([]);
   const [citations, setCitations] = useState<CitationRecord[]>([]);
   const [incompleteTurn, setIncompleteTurn] = useState<{
@@ -195,6 +238,9 @@ export function DebriefWorkspace({
   } | null>(null);
   // A reply the server is still working on that this page is not streaming (reload or another tab)
   const [runningTurn, setRunningTurn] = useState<TurnSummaryDTO | null>(null);
+  // True when a live reply went silent and we switched to polling while keeping "Tutor is thinking…"
+  const [pollingLiveReply, setPollingLiveReply] = useState<boolean>(false);
+  const [runningPollTick, setRunningPollTick] = useState(0);
 
   // Stage & Mobile Pane state (anchored by server-built DebriefSummary)
   const [activeStageSurfaceId, setActiveStageSurfaceId] = useState<string>(
@@ -229,35 +275,59 @@ export function DebriefWorkspace({
 
   // Refs for scroll preservation, timers, and latest state
   const activeAbortRef = useRef<AbortController | null>(null);
-  const activeTurnRef = useRef<{ logicalTurnId: string; turnId?: string } | null>(null);
+  const activeTurnRef = useRef<{
+    logicalTurnId: string;
+    turnId?: string;
+    stoppedByLearner?: boolean;
+  } | null>(null);
   const stillWorkingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wasLockedRef = useRef<boolean>(false);
+  const runningPollFailuresRef = useRef<number>(0);
+  const isMountedRef = useRef<boolean>(true);
   const citationPillRef = useRef<HTMLElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const mobileTutorTabRef = useRef<HTMLButtonElement | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const tutorScrollRef = useRef<HTMLDivElement | null>(null);
   const tutorScrollTopRef = useRef<number>(0);
+  const isTutorPinnedToBottomRef = useRef<boolean>(true);
+  const composerIsPreparedRef = useRef<boolean>(false);
+  const composerDraftWriteSeqRef = useRef<number>(0);
+  const hasRestoredComposerDraftRef = useRef<boolean>(false);
   const stagePanelRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const stageScrollTopsRef = useRef<Map<string, number>>(new Map());
   const prefilledInitialFocusRef = useRef<boolean>(false);
 
   const stopRequestRef = useRef<Promise<unknown> | null>(null);
+  const stopGuardRef = useRef(createDoubleClickGuard());
+  const sendGuardRef = useRef(createDoubleClickGuard());
 
   const draftBaseStateRef = useRef<Record<string, DraftBase>>({});
   const draftDebounceTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const draftRetryTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const draftRetryAttemptsRef = useRef<Record<string, number>>({});
   const draftVersionCounterRef = useRef<Record<string, number>>({});
+  const saveSerializerRef = useRef(createSurfaceSaveSerializer());
+  const unconfirmedDraftSendsRef = useRef<Record<string, UnconfirmedDraftSend[]>>({});
+  const draftConflictsRef = useRef<Record<string, DraftConflictState>>({});
+  draftConflictsRef.current = draftConflicts;
+  const pendingRetrySurfaceIdsRef = useRef<Set<string>>(new Set());
 
   const stateRef = useRef({
     sessionId,
     learnerId,
     pinnedReleaseId,
     messages,
+    messageSeqs,
     incompleteTurn,
+    runningTurn,
+    localInterruptedTurn,
     surfaces,
     dirtyDraftOverlay,
     focusItemPosition,
     composerInput,
     isStreaming,
+    pollingLiveReply,
     assessmentLock,
   });
   stateRef.current = {
@@ -265,12 +335,16 @@ export function DebriefWorkspace({
     learnerId,
     pinnedReleaseId,
     messages,
+    messageSeqs,
     incompleteTurn,
+    runningTurn,
+    localInterruptedTurn,
     surfaces,
     dirtyDraftOverlay,
     focusItemPosition,
     composerInput,
     isStreaming,
+    pollingLiveReply,
     assessmentLock,
   };
 
@@ -312,10 +386,42 @@ export function DebriefWorkspace({
     setStillWorking(false);
   }, []);
 
+  const syncDebriefFocusUrl = useCallback((itemPosition: number | null) => {
+    if (typeof window === 'undefined') return;
+    const nextUrl = urlWithDebriefFocusItem(window.location.href, itemPosition);
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(window.history.state, '', nextUrl);
+    }
+  }, []);
+
+  const applyPreparedPrompt = useCallback((prompt: string) => {
+    const decision = decidePreparedPromptUpdate({
+      currentText: stateRef.current.composerInput,
+      isPrepared: composerIsPreparedRef.current,
+      nextPreparedPrompt: prompt,
+    });
+    if (decision.replaced) {
+      composerIsPreparedRef.current = true;
+      setComposerInput(decision.text);
+    }
+  }, []);
+
   const hydrateFromDebriefResponse = useCallback(
     (data: DebriefSessionApiResponse, allowPrefillFocus: boolean) => {
+      let restoredTypedDraft: string | null = null;
       if (data.session.learnerId) {
         ensureBrowserDraftScopeForLearner(data.session.learnerId);
+        if (!hasRestoredComposerDraftRef.current) {
+          hasRestoredComposerDraftRef.current = true;
+          restoredTypedDraft = readComposerDraft(
+            makeDebriefComposerDraftKey(data.session.learnerId, attemptId)
+          );
+          if (restoredTypedDraft && stateRef.current.composerInput.length === 0) {
+            composerIsPreparedRef.current = false;
+            setComposerInput(restoredTypedDraft);
+          }
+        }
       }
 
       setSessionId(data.session.id);
@@ -323,21 +429,43 @@ export function DebriefWorkspace({
       setPinnedReleaseId(data.session.pinnedContentReleaseId);
       setDebriefSummary(data.debriefSummary);
       setMessages(data.messages ?? []);
+      setMessageSeqs(data.messageSeqs ?? {});
+      setMessageStatuses(data.messageStatuses ?? {});
+      setUnfinishedTurns(data.session.unfinishedTurns ?? []);
       setCitations(data.citations ?? []);
       setAssessmentLock(data.activeAssessmentLock ?? null);
+      wasLockedRef.current = Boolean(data.activeAssessmentLock);
 
       if (data.focusedItem) {
         setFocusItemPosition(data.focusedItem.itemPosition);
         setFocusedItem(data.focusedItem);
         setFocusedScenario(data.focusedScenario ?? null);
-        if (allowPrefillFocus && !prefilledInitialFocusRef.current) {
-          prefilledInitialFocusRef.current = true;
-          setComposerInput((prev) =>
-            prev.trim().length > 0 ? prev : buildFocusedPrompt(data.focusedItem!)
+        if (data.session.learnerId) {
+          writeDebriefFocusedItem(
+            makeDebriefFocusStorageKey(data.session.learnerId, attemptId),
+            data.focusedItem.itemPosition
           );
         }
-      } else if (data.focusedScenario === null) {
-        setFocusedScenario(null);
+        syncDebriefFocusUrl(data.focusedItem.itemPosition);
+        if (allowPrefillFocus && !prefilledInitialFocusRef.current) {
+          prefilledInitialFocusRef.current = true;
+          if (!restoredTypedDraft) {
+            const decision = decidePreparedPromptUpdate({
+              currentText: stateRef.current.composerInput,
+              isPrepared: composerIsPreparedRef.current,
+              nextPreparedPrompt: buildFocusedPrompt(data.focusedItem),
+            });
+            if (decision.replaced) {
+              composerIsPreparedRef.current = true;
+              setComposerInput(decision.text);
+            }
+          }
+        }
+      } else {
+        setFocusedItem(null);
+        if (data.focusedScenario === null) {
+          setFocusedScenario(null);
+        }
       }
 
       const restoredSurfaces = data.surfaces ?? [];
@@ -354,16 +482,61 @@ export function DebriefWorkspace({
       for (const surfaceId of plan.drop) {
         clearLocalSurfaceDraft(data.session.learnerId, data.session.id, surfaceId);
       }
-      setDirtyDraftOverlay((prev) => {
-        const next = { ...plan.overlay, ...prev };
-        for (const surfaceId of plan.drop) delete next[surfaceId];
-        // While a reply streams, an activity it just opened may not be saved yet, so keep its draft.
-        if (!activeTurnRef.current) {
-          for (const surfaceId of Object.keys(next)) {
-            if (!plan.bases[surfaceId]) delete next[surfaceId];
-          }
+      const nextOverlay: Record<string, Record<string, unknown>> = {
+        ...plan.overlay,
+        ...stateRef.current.dirtyDraftOverlay,
+      };
+      for (const surfaceId of plan.drop) delete nextOverlay[surfaceId];
+      // While a reply streams, an activity it just opened may not be saved yet, so keep its draft.
+      if (!activeTurnRef.current) {
+        for (const surfaceId of Object.keys(nextOverlay)) {
+          if (!plan.bases[surfaceId]) delete nextOverlay[surfaceId];
         }
-        return next;
+      }
+      stateRef.current = { ...stateRef.current, dirtyDraftOverlay: nextOverlay };
+      setDirtyDraftOverlay(nextOverlay);
+
+      // Restore unresolved real conflicts on reload without sending any save (#151)
+      const restoredConflicts: Record<string, DraftConflictState> = {};
+      for (const surface of restoredSurfaces) {
+        const sid = surface.surfaceId;
+        const patch = nextOverlay[sid];
+        const base = draftBaseStateRef.current[sid];
+        if (!patch || !base) continue;
+        if (base.revision < surface.revision) {
+          const serverBase = draftBaseFromSurface(surface);
+          const outcome = resolveSaveConflict({
+            base,
+            patch,
+            server: serverBase,
+            unconfirmedSends: unconfirmedDraftSendsRef.current[sid],
+          });
+          if (outcome.kind === 'conflict') {
+            restoredConflicts[sid] = {
+              surfaceId: sid,
+              currentRevision: serverBase.revision,
+              currentState: serverBase.state,
+              currentSurface: surface,
+              localPatch: patch,
+              conflicts: outcome.conflicts,
+            };
+          } else {
+            pendingRetrySurfaceIdsRef.current.add(sid);
+          }
+        } else {
+          pendingRetrySurfaceIdsRef.current.add(sid);
+        }
+      }
+      setDraftConflicts((prev) => {
+        const merged: Record<string, DraftConflictState> = {};
+        for (const [id, existing] of Object.entries(prev)) {
+          if (nextOverlay[id]) merged[id] = existing;
+        }
+        for (const [id, restored] of Object.entries(restoredConflicts)) {
+          merged[id] = restored;
+        }
+        draftConflictsRef.current = merged;
+        return merged;
       });
 
       const restoredStage = restoredSurfaces.filter((s) => s.placement === 'stage');
@@ -382,25 +555,56 @@ export function DebriefWorkspace({
           submissionId: inc.submissionId ?? undefined,
           status: inc.status,
         });
+        setLatestRetryableTurnId(null);
+      } else if (inc && (inc.status === 'stopped' || inc.status === 'failed')) {
+        setIncompleteTurn(null);
+        setLatestRetryableTurnId(inc.id);
+        setRetryDismissed(false);
       } else {
         setIncompleteTurn(null);
+        setLatestRetryableTurnId(null);
       }
       setRunningTurn(data.session.runningTurn ?? null);
+      if (!data.session.runningTurn) {
+        setPollingLiveReply(false);
+        runningPollFailuresRef.current = 0;
+      }
+
+      const existingLocal = stateRef.current.localInterruptedTurn;
+      if (existingLocal && !activeTurnRef.current) {
+        const coveredByServer =
+          data.session.runningTurn?.logicalTurnId === existingLocal.logicalTurnId ||
+          (data.session.unfinishedTurns ?? []).some(
+            (t) => t.logicalTurnId === existingLocal.logicalTurnId
+          );
+        if (coveredByServer) {
+          setLocalInterruptedTurn(null);
+        }
+      }
     },
-    []
+    [attemptId, syncDebriefFocusUrl]
   );
 
   /** Resolves to `null` when the review could not be reloaded. Never rejects. */
   const refreshExistingDebrief = useCallback(
     async (
       sid: string,
-      focusPos: number | null = stateRef.current.focusItemPosition
+      focusPos: number | null = stateRef.current.focusItemPosition,
+      options?: { timeoutMs?: number }
     ): Promise<DebriefSessionApiResponse | null> => {
       try {
         const qs = focusPos !== null ? `?focusItem=${encodeURIComponent(String(focusPos))}` : '';
+        const signal =
+          typeof options?.timeoutMs === 'number' &&
+          options.timeoutMs > 0 &&
+          typeof AbortSignal !== 'undefined' &&
+          typeof AbortSignal.timeout === 'function'
+            ? AbortSignal.timeout(options.timeoutMs)
+            : undefined;
         const res = await fetch(`/api/debrief/${encodeURIComponent(sid)}${qs}`, {
           cache: 'no-store',
           credentials: 'same-origin',
+          ...(signal ? { signal } : {}),
         });
         if (res.status === 401) {
           window.location.href = `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}/debrief`)}`;
@@ -423,6 +627,18 @@ export function DebriefWorkspace({
         setLoading(true);
         setSessionError(null);
       }
+      let requestedFocusPos: number | null = initialFocusItemPosition;
+      if (requestedFocusPos === null) {
+        const activeLid = readActiveBrowserLearnerId();
+        if (activeLid) {
+          const savedFocus = readDebriefFocusedItem(
+            makeDebriefFocusStorageKey(activeLid, attemptId)
+          );
+          if (typeof savedFocus === 'number') {
+            requestedFocusPos = savedFocus;
+          }
+        }
+      }
       try {
         const res = await fetch('/api/debrief', {
           method: 'POST',
@@ -430,8 +646,8 @@ export function DebriefWorkspace({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             attemptId,
-            ...(initialFocusItemPosition !== null
-              ? { focusItemPosition: initialFocusItemPosition }
+            ...(requestedFocusPos !== null
+              ? { focusItemPosition: requestedFocusPos }
               : {}),
           }),
         });
@@ -454,7 +670,7 @@ export function DebriefWorkspace({
             if (existsRes.ok) {
               const info = (await existsRes.json()) as { exists?: boolean; sessionId?: string | null };
               if (info.exists && info.sessionId) {
-                await refreshExistingDebrief(info.sessionId, initialFocusItemPosition);
+                await refreshExistingDebrief(info.sessionId, requestedFocusPos);
               }
             }
             return;
@@ -478,6 +694,19 @@ export function DebriefWorkspace({
 
         const data = (await res.json()) as DebriefSessionApiResponse;
         hydrateFromDebriefResponse(data, true);
+        // Fallback if activeLearnerId was not yet recorded in localStorage before POST /api/debrief
+        if (
+          requestedFocusPos === null &&
+          !data.focusedItem &&
+          data.session.learnerId
+        ) {
+          const savedFocus = readDebriefFocusedItem(
+            makeDebriefFocusStorageKey(data.session.learnerId, attemptId)
+          );
+          if (typeof savedFocus === 'number') {
+            await refreshExistingDebrief(data.session.id, savedFocus);
+          }
+        }
       } catch (err) {
         setSessionError(err instanceof Error ? err.message : 'Unable to open review');
       } finally {
@@ -501,25 +730,90 @@ export function DebriefWorkspace({
       });
       if (!res.ok) return;
       const status = (await res.json()) as AssessmentGateStatusDTO;
+      const wasLocked = wasLockedRef.current;
       const nextLock = status.activeAttempt ?? null;
       setAssessmentLock(nextLock);
-      // If lock cleared and session was blocked on initial mount, initialize Debrief now!
+      wasLockedRef.current = Boolean(nextLock);
+      // If lock cleared and session was blocked on initial mount, initialize Debrief now;
+      // otherwise refresh existing Debrief so any stopped reply hidden during the test appears!
       if (!nextLock && !stateRef.current.sessionId) {
         await openOrResumeDebrief(false);
+      } else if (wasLocked && !nextLock && stateRef.current.sessionId) {
+        await refreshExistingDebrief(stateRef.current.sessionId);
       }
     } catch {
       // Preserve current banner & drafts on transient network errors
     } finally {
       setCheckingLock(false);
     }
-  }, [openOrResumeDebrief]);
+  }, [openOrResumeDebrief, refreshExistingDebrief]);
 
   useEffect(() => {
+    wasLockedRef.current = Boolean(assessmentLock);
+  }, [assessmentLock]);
+
+  // Auto-poll every 2.5s while a reply is still running on the server so the banner disappears
+  // by itself as soon as the server finishes (and falls back cleanly if the server stops answering).
+  useEffect(() => {
+    if (!runningTurn || isStreaming || !sessionId) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void (async () => {
+        const refreshed = await refreshExistingDebrief(sessionId, stateRef.current.focusItemPosition, {
+          timeoutMs: 3_500,
+        });
+        if (cancelled) return;
+        if (refreshed) {
+          runningPollFailuresRef.current = 0;
+          if (refreshed.session.runningTurn) {
+            setRunningPollTick((n) => n + 1);
+          } else {
+            void checkAssessmentLockStatus();
+          }
+        } else {
+          runningPollFailuresRef.current += 1;
+          if (runningPollFailuresRef.current >= 3) {
+            runningPollFailuresRef.current = 0;
+            const stalled = stateRef.current.runningTurn;
+            setRunningTurn(null);
+            setPollingLiveReply(false);
+            if (stalled?.userMessage) {
+              setLocalInterruptedTurn({
+                logicalTurnId: stalled.logicalTurnId,
+                userMessage: stalled.userMessage,
+                partialAssistantText: stalled.partialAssistantText ?? '',
+                anchorSeq:
+                  stalled.anchorSeq ??
+                  getMaxKnownMessageSeq(stateRef.current.messages, stateRef.current.messageSeqs) + 1,
+                kind: 'interrupted',
+                submissionId: stalled.submissionId ?? undefined,
+              });
+            } else {
+              setTurnError(TUTOR_REPLY_INTERRUPTED_MESSAGE);
+            }
+          } else {
+            setRunningPollTick((n) => n + 1);
+          }
+        }
+      })();
+    }, 2_500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [runningTurn, runningPollTick, isStreaming, sessionId, refreshExistingDebrief, checkAssessmentLockStatus]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
     void openOrResumeDebrief(false);
     return () => {
+      isMountedRef.current = false;
       clearStillWorkingTimer();
       activeAbortRef.current?.abort();
       for (const timer of draftDebounceTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      for (const timer of draftRetryTimersRef.current.values()) {
         clearTimeout(timer);
       }
     };
@@ -556,11 +850,30 @@ export function DebriefWorkspace({
     }
   }, [activeStageSurfaceId, mobilePane]);
 
-  useEffect(() => {
-    if ((messages.length > 0 || isStreaming) && (!hasStage || mobilePane === 'tutor')) {
-      chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+  const scrollTutorToBottom = useCallback(() => {
+    chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+    if (tutorScrollRef.current) {
+      tutorScrollTopRef.current = tutorScrollRef.current.scrollTop;
     }
-  }, [messages.length, streamingAssistantText, isStreaming, hasStage, mobilePane]);
+  }, []);
+
+  useEffect(() => {
+    if (
+      (messages.length > 0 || isStreaming || Boolean(turnError)) &&
+      (!hasStage || mobilePane === 'tutor') &&
+      isTutorPinnedToBottomRef.current
+    ) {
+      scrollTutorToBottom();
+    }
+  }, [
+    messages.length,
+    streamingAssistantText,
+    isStreaming,
+    turnError,
+    hasStage,
+    mobilePane,
+    scrollTutorToBottom,
+  ]);
 
   // Auto-grow Debrief Tutor composer height so multi-line & prefilled prompts expand without clipping
   useEffect(() => {
@@ -572,25 +885,43 @@ export function DebriefWorkspace({
     }
   }, [composerInput, loading, mobilePane, isDesktop]);
 
-  const clearDraft = useCallback((surfaceId: string) => {
-    const { sessionId: sid, learnerId: lid } = stateRef.current;
-    setDirtyDraftOverlay((prev) => {
-      if (!prev[surfaceId]) return prev;
-      const next = { ...prev };
-      delete next[surfaceId];
-      return next;
-    });
-    setDraftConflicts((prev) => {
-      if (!prev[surfaceId]) return prev;
-      const next = { ...prev };
-      delete next[surfaceId];
-      return next;
-    });
-    if (lid && sid) clearLocalSurfaceDraft(lid, sid, surfaceId);
+  const cancelDraftSync = useCallback((surfaceId: string) => {
+    const timer = draftDebounceTimersRef.current.get(surfaceId);
+    if (timer) clearTimeout(timer);
+    draftDebounceTimersRef.current.delete(surfaceId);
+    const retryTimer = draftRetryTimersRef.current.get(surfaceId);
+    if (retryTimer) clearTimeout(retryTimer);
+    draftRetryTimersRef.current.delete(surfaceId);
   }, []);
 
-  // Optimistic Draft Synchronization ($0 PATCH + 409 deterministic 3-way merge)
-  const syncSurfaceDraft = useCallback(
+  const clearDraft = useCallback(
+    (surfaceId: string) => {
+      cancelDraftSync(surfaceId);
+      delete unconfirmedDraftSendsRef.current[surfaceId];
+      delete draftRetryAttemptsRef.current[surfaceId];
+      const { sessionId: sid, learnerId: lid } = stateRef.current;
+      setDirtyDraftOverlay((prev) => {
+        if (!prev[surfaceId]) return prev;
+        const next = { ...prev };
+        delete next[surfaceId];
+        stateRef.current = { ...stateRef.current, dirtyDraftOverlay: next };
+        return next;
+      });
+      setDraftConflicts((prev) => {
+        if (!prev[surfaceId]) return prev;
+        const next = { ...prev };
+        delete next[surfaceId];
+        draftConflictsRef.current = next;
+        return next;
+      });
+      if (lid && sid) clearLocalSurfaceDraft(lid, sid, surfaceId);
+    },
+    [cancelDraftSync]
+  );
+
+  const scheduleDraftRetryRef = useRef<(surfaceId: string) => void>(() => {});
+
+  const sendSurfaceDraftOnce = useCallback(
     async (
       surfaceId: string,
       options?: {
@@ -598,8 +929,11 @@ export function DebriefWorkspace({
         overridePatch?: Record<string, unknown>;
         activeStageTab?: boolean;
         keepalive?: boolean;
+        resolvingConflict?: boolean;
       }
-    ) => {
+    ): Promise<void> => {
+      if (isBrowserDraftStorageLocked()) return;
+      if (draftConflictsRef.current[surfaceId] && !options?.resolvingConflict) return;
       const { sessionId: sid, surfaces: curSurfaces, dirtyDraftOverlay: curOverlay } =
         stateRef.current;
       if (!sid) return;
@@ -641,8 +975,15 @@ export function DebriefWorkspace({
               ),
             });
 
+        if (isBrowserDraftStorageLocked()) {
+          cancelDraftSync(surfaceId);
+          return;
+        }
+
         if (res.ok) {
           const okBody = (await res.json()) as SurfaceStatePatchResponse;
+          delete unconfirmedDraftSendsRef.current[surfaceId];
+          delete draftRetryAttemptsRef.current[surfaceId];
           // A widget action may have saved a newer revision while this request was in flight.
           if (shouldApplyRevision(draftBaseStateRef.current[surfaceId]?.revision, okBody.revision)) {
             setSurfaces((prev) =>
@@ -661,9 +1002,32 @@ export function DebriefWorkspace({
               if (!prev[surfaceId]) return prev;
               const next = { ...prev };
               delete next[surfaceId];
+              draftConflictsRef.current = next;
               return next;
             });
+            if (stateRef.current.learnerId) {
+              const latestPatch = stateRef.current.dirtyDraftOverlay[surfaceId];
+              const nextBase = draftBaseStateRef.current[surfaceId];
+              if (latestPatch && nextBase) {
+                writeLocalSurfaceDraft({
+                  learnerId: stateRef.current.learnerId,
+                  sessionId: sid,
+                  surfaceId,
+                  baseRevision: nextBase.revision,
+                  baseState: nextBase.state,
+                  patch: latestPatch,
+                  authoredContentSha256: nextBase.authoredContentSha256,
+                  dirty: true,
+                  updatedAt: new Date().toISOString(),
+                });
+              }
+            }
           }
+          return;
+        }
+
+        if (res.status === 401) {
+          cancelDraftSync(surfaceId);
           return;
         }
 
@@ -682,101 +1046,194 @@ export function DebriefWorkspace({
           if (notice) {
             setDegradationNotice(notice);
           }
+          scheduleDraftRetryRef.current(surfaceId);
           return;
         }
 
         if (res.status === 409) {
           const conflictBody = (await res.json()) as SurfaceStatePatchResponse;
-          // The learner typed again meanwhile. That edit's own save is already scheduled.
-          if ((draftVersionCounterRef.current[surfaceId] ?? 0) !== versionAtStart) return;
           const serverRev = conflictBody.currentRevision ?? conflictBody.revision;
           const serverState =
             conflictBody.currentState ?? extractClientSurfaceState(conflictBody.surface);
-          const latestPatch =
-            options?.overridePatch ?? stateRef.current.dirtyDraftOverlay[surfaceId];
-          const decision = decideStoredDraft(
-            latestPatch
-              ? {
-                  patch: latestPatch,
-                  dirty: true,
-                  authoredContentSha256: baseEntry.authoredContentSha256,
-                }
-              : null,
-            {
-              state: serverState,
-              authoredContentSha256: conflictBody.surface.authoredContentSha256,
-            }
-          );
-          if (decision !== 'restore') {
+          const server: DraftBase = {
+            ...draftBaseFromSurface(conflictBody.surface),
+            revision: serverRev,
+            state: serverState,
+          };
+          const latestPatch = options?.resolvingConflict
+            ? (stateRef.current.dirtyDraftOverlay[surfaceId] ?? options.overridePatch)
+            : stateRef.current.dirtyDraftOverlay[surfaceId];
+          if (!latestPatch) {
             setSurfaces((prev) =>
               prev.map((s) => (s.surfaceId === surfaceId ? conflictBody.surface : s))
             );
-            draftBaseStateRef.current[surfaceId] = {
-              ...draftBaseFromSurface(conflictBody.surface),
-              revision: serverRev,
-              state: serverState,
-            };
-            clearDraft(surfaceId);
-            if (decision === 'purge') {
-              setDraftSyncNotice('This activity was updated. Here is the latest version.');
-            }
+            draftBaseStateRef.current[surfaceId] = server;
+            delete unconfirmedDraftSendsRef.current[surfaceId];
             return;
           }
 
-          const localState = applyNestedDraftPatch(baseEntry.state, latestPatch ?? {});
-
-          const merge = threeWayMergeDraftState({
-            baseState: baseEntry.state,
-            localState,
-            serverState,
+          const outcome = resolveSaveConflict({
+            base: baseEntry,
+            patch: latestPatch,
+            server,
+            unconfirmedSends: unconfirmedDraftSendsRef.current[surfaceId],
           });
 
-          if (!merge.hasConflicts) {
-            setSurfaces((prev) =>
-              prev.map((s) => (s.surfaceId === surfaceId ? conflictBody.surface : s))
-            );
-            draftBaseStateRef.current[surfaceId] = {
-              ...draftBaseFromSurface(conflictBody.surface),
-              revision: serverRev,
-              state: serverState,
-            };
-            if (Object.keys(merge.mergedPatch).length > 0) {
-              setDraftSyncNotice('Merged updates cleanly with latest saved state.');
-              await syncSurfaceDraft(surfaceId, {
-                overrideRevision: serverRev,
-                overridePatch: merge.mergedPatch,
-              });
-            } else {
-              clearDraft(surfaceId);
-            }
-          } else {
-            setDraftConflicts((prev) => ({
-              ...prev,
-              [surfaceId]: {
-                surfaceId,
-                currentRevision: serverRev,
-                currentState: serverState,
-                currentSurface: conflictBody.surface,
-                localPatch: latestPatch ?? {},
-                conflicts: merge.conflicts,
-              },
-            }));
+          if (outcome.kind === 'conflict') {
+            cancelDraftSync(surfaceId);
+            setDraftConflicts((prev) => {
+              const next = {
+                ...prev,
+                [surfaceId]: {
+                  surfaceId,
+                  currentRevision: serverRev,
+                  currentState: serverState,
+                  currentSurface: conflictBody.surface,
+                  localPatch: latestPatch,
+                  conflicts: outcome.conflicts,
+                },
+              };
+              draftConflictsRef.current = next;
+              return next;
+            });
+            return;
           }
+
+          delete unconfirmedDraftSendsRef.current[surfaceId];
+          setSurfaces((prev) =>
+            prev.map((s) => (s.surfaceId === surfaceId ? conflictBody.surface : s))
+          );
+          draftBaseStateRef.current[surfaceId] = server;
+          if (outcome.kind === 'resend') {
+            await sendSurfaceDraftOnce(surfaceId, {
+              overrideRevision: serverRev,
+              overridePatch: outcome.patch,
+              resolvingConflict: options?.resolvingConflict,
+            });
+            return;
+          }
+          clearDraft(surfaceId);
+          if (outcome.kind === 'content-replaced') {
+            setDraftSyncNotice('This activity was updated. Here is the latest version.');
+          }
+          return;
+        }
+
+        if (res.status >= 500) {
+          scheduleDraftRetryRef.current(surfaceId);
         }
       } catch {
-        // Keep local draft intact in browser storage for retry
+        // Remember this tab's unconfirmed save so a subsequent 409 recognizing our own lost-reply
+        // commit never self-conflicts, and schedule automatic retry.
+        if (patchToSend && Object.keys(patchToSend).length > 0) {
+          const prevList = unconfirmedDraftSendsRef.current[surfaceId] ?? [];
+          unconfirmedDraftSendsRef.current[surfaceId] = [
+            ...prevList.slice(-4),
+            {
+              baseRevision: expectedRevision,
+              patch: patchToSend,
+              expectedState: applyNestedDraftPatch(baseEntry.state, patchToSend),
+            },
+          ];
+        }
+        if (!draftConflictsRef.current[surfaceId]) {
+          scheduleDraftRetryRef.current(surfaceId);
+        }
       }
     },
-    [clearDraft]
+    [cancelDraftSync, clearDraft]
   );
+
+  // Optimistic Draft Synchronization (serialized per surface via `saveSerializerRef`)
+  const syncSurfaceDraft = useCallback(
+    (
+      surfaceId: string,
+      options?: {
+        overrideRevision?: number;
+        overridePatch?: Record<string, unknown>;
+        activeStageTab?: boolean;
+        keepalive?: boolean;
+        resolvingConflict?: boolean;
+      }
+    ): Promise<void> => {
+      if (draftConflictsRef.current[surfaceId] && !options?.resolvingConflict) {
+        return Promise.resolve();
+      }
+      const version = options?.resolvingConflict
+        ? undefined
+        : (draftVersionCounterRef.current[surfaceId] ?? 0);
+      return saveSerializerRef.current.request(
+        surfaceId,
+        () => sendSurfaceDraftOnce(surfaceId, options),
+        version
+      );
+    },
+    [sendSurfaceDraftOnce]
+  );
+
+  const scheduleDraftRetry = useCallback(
+    (surfaceId: string) => {
+      if (draftConflictsRef.current[surfaceId]) return;
+      if (draftRetryTimersRef.current.has(surfaceId)) return;
+      const attempt = draftRetryAttemptsRef.current[surfaceId] ?? 0;
+      const delays = [2_000, 4_000, 8_000];
+      const delayMs = delays[Math.min(attempt, delays.length - 1)];
+      draftRetryAttemptsRef.current[surfaceId] = attempt + 1;
+      const timer = setTimeout(() => {
+        draftRetryTimersRef.current.delete(surfaceId);
+        if (!isMountedRef.current || draftConflictsRef.current[surfaceId]) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          scheduleDraftRetryRef.current(surfaceId);
+          return;
+        }
+        if (stateRef.current.dirtyDraftOverlay[surfaceId]) {
+          void syncSurfaceDraft(surfaceId);
+        }
+      }, delayMs);
+      draftRetryTimersRef.current.set(surfaceId, timer);
+    },
+    [syncSurfaceDraft]
+  );
+  scheduleDraftRetryRef.current = scheduleDraftRetry;
+
+  useEffect(() => {
+    if (pendingRetrySurfaceIdsRef.current.size === 0 || !sessionId) return;
+    const ids = [...pendingRetrySurfaceIdsRef.current];
+    pendingRetrySurfaceIdsRef.current.clear();
+    for (const id of ids) {
+      if (!draftConflictsRef.current[id] && stateRef.current.dirtyDraftOverlay[id]) {
+        void syncSurfaceDraft(id);
+      }
+    }
+  }, [surfaces, sessionId, syncSurfaceDraft]);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      const { sessionId: sid, dirtyDraftOverlay: curOverlay } = stateRef.current;
+      if (!sid) return;
+      for (const [surfaceId, patch] of Object.entries(curOverlay)) {
+        if (!patch || Object.keys(patch).length === 0) continue;
+        if (draftConflictsRef.current[surfaceId]) continue;
+        cancelDraftSync(surfaceId);
+        draftRetryAttemptsRef.current[surfaceId] = 0;
+        void syncSurfaceDraft(surfaceId);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [cancelDraftSync, syncSurfaceDraft]);
 
   useEffect(() => {
     const flushAllDirty = () => {
+      if (isBrowserDraftStorageLocked()) return;
       const { sessionId: sid, surfaces: curSurfaces, dirtyDraftOverlay: curOverlay } =
         stateRef.current;
       if (!sid) return;
       for (const [surfaceId, patch] of Object.entries(curOverlay)) {
         if (!patch || Object.keys(patch).length === 0) continue;
+        if (draftConflictsRef.current[surfaceId]) continue;
+        const curVersion = draftVersionCounterRef.current[surfaceId] ?? 0;
+        if (saveSerializerRef.current.isSaving(surfaceId, curVersion)) continue;
         const target = curSurfaces.find((s) => s.surfaceId === surfaceId);
         if (!target) continue;
         const base = draftBaseStateRef.current[surfaceId] ?? draftBaseFromSurface(target);
@@ -804,17 +1261,13 @@ export function DebriefWorkspace({
     };
   }, []);
 
-  const cancelDraftSync = useCallback((surfaceId: string) => {
-    const timer = draftDebounceTimersRef.current.get(surfaceId);
-    if (timer) clearTimeout(timer);
-    draftDebounceTimersRef.current.delete(surfaceId);
-  }, []);
-
   const scheduleDraftSync = useCallback(
     (surfaceId: string) => {
+      if (draftConflictsRef.current[surfaceId]) return;
       cancelDraftSync(surfaceId);
       const timer = setTimeout(() => {
         draftDebounceTimersRef.current.delete(surfaceId);
+        if (draftConflictsRef.current[surfaceId]) return;
         void syncSurfaceDraft(surfaceId);
       }, 450);
       draftDebounceTimersRef.current.set(surfaceId, timer);
@@ -838,10 +1291,12 @@ export function DebriefWorkspace({
       draftVersionCounterRef.current[surfaceId] =
         (draftVersionCounterRef.current[surfaceId] ?? 0) + 1;
 
-      setDirtyDraftOverlay((prev) => ({
-        ...prev,
+      const nextOverlay = {
+        ...curOverlay,
         [surfaceId]: mergedPatch,
-      }));
+      };
+      stateRef.current = { ...stateRef.current, dirtyDraftOverlay: nextOverlay };
+      setDirtyDraftOverlay(nextOverlay);
       setDraftSyncNotice(null);
 
       if (lid && sid) {
@@ -858,26 +1313,29 @@ export function DebriefWorkspace({
         });
       }
 
-      scheduleDraftSync(surfaceId);
+      if (!draftConflictsRef.current[surfaceId]) {
+        scheduleDraftSync(surfaceId);
+      }
     },
     [scheduleDraftSync]
   );
 
   const handleResolveConflictKeepLocal = useCallback(
     async (surfaceId: string) => {
-      const conflict = draftConflicts[surfaceId];
+      const conflict = draftConflictsRef.current[surfaceId];
       if (!conflict) return;
       await syncSurfaceDraft(surfaceId, {
         overrideRevision: conflict.currentRevision,
-        overridePatch: conflict.localPatch,
+        overridePatch: stateRef.current.dirtyDraftOverlay[surfaceId] ?? conflict.localPatch,
+        resolvingConflict: true,
       });
     },
-    [draftConflicts, syncSurfaceDraft]
+    [syncSurfaceDraft]
   );
 
   const handleResolveConflictUseServer = useCallback(
     (surfaceId: string) => {
-      const conflict = draftConflicts[surfaceId];
+      const conflict = draftConflictsRef.current[surfaceId];
       if (!conflict) return;
       setSurfaces((prev) =>
         prev.map((s) => (s.surfaceId === surfaceId ? conflict.currentSurface : s))
@@ -889,7 +1347,7 @@ export function DebriefWorkspace({
       };
       clearDraft(surfaceId);
     },
-    [draftConflicts, clearDraft]
+    [clearDraft]
   );
 
   const handleSwitchStageTab = useCallback(
@@ -921,25 +1379,66 @@ export function DebriefWorkspace({
     [mobilePane, activeStageSurfaceId]
   );
 
+  const handleRefreshSurfaceState = useCallback(
+    async (surfaceId: string): Promise<PersistedSurfaceDTO | null> => {
+      const sid = stateRef.current.sessionId;
+      if (!sid) throw new LessonActionError('no_answer');
+      let res: Response;
+      try {
+        const qs =
+          stateRef.current.focusItemPosition !== null
+            ? `?focusItem=${encodeURIComponent(String(stateRef.current.focusItemPosition))}`
+            : '';
+        res = await fetch(`/api/debrief/${encodeURIComponent(sid)}${qs}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+      } catch {
+        throw new LessonActionError('no_answer');
+      }
+      if (res.status === 401) {
+        throw new LessonActionError('signed_out', undefined, 401);
+      }
+      if (!res.ok) {
+        throw new LessonActionError('no_answer');
+      }
+      const data = (await res.json()) as DebriefSessionApiResponse;
+      hydrateFromDebriefResponse(data, false);
+      return (data.surfaces ?? []).find((s) => s.surfaceId === surfaceId) ?? null;
+    },
+    [hydrateFromDebriefResponse]
+  );
+
   // Deterministic $0 RPC caller (`POST /api/a2ui/rpc`) for remedial Drills (ConceptCheck, ConfigInspector)
   const invokeSurfaceRpc = useCallback(
-    async (req: Omit<RpcRequest, 'sessionId'>): Promise<RpcResponse> => {
+    async (
+      req: Omit<RpcRequest, 'sessionId'>,
+      options?: { skipSurfaceCommit?: boolean }
+    ): Promise<RpcResponse> => {
       const sid = stateRef.current.sessionId;
-      if (!sid) throw new Error('Debrief session not initialized');
+      if (!sid) throw new LessonActionError('no_answer');
 
-      const res = await fetch('/api/a2ui/rpc', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          buildSurfaceRpcBody({
-            sessionId: sid,
-            contentReleaseId: stateRef.current.pinnedReleaseId,
-            surface: stateRef.current.surfaces.find((s) => s.surfaceId === req.surfaceId),
-            request: req,
-          })
-        ),
-      });
+      let res: Response;
+      try {
+        res = await fetch('/api/a2ui/rpc', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(
+            buildSurfaceRpcBody({
+              sessionId: sid,
+              contentReleaseId: stateRef.current.pinnedReleaseId,
+              surface: stateRef.current.surfaces.find((s) => s.surfaceId === req.surfaceId),
+              request: req,
+            })
+          ),
+        });
+      } catch {
+        throw new LessonActionError('no_answer');
+      }
+      if (res.status === 401) {
+        throw new LessonActionError('signed_out', undefined, 401);
+      }
       const body = (await res.json().catch(() => null)) as
         | (RpcResponse & { error?: string } & Record<string, unknown>)
         | null;
@@ -986,20 +1485,27 @@ export function DebriefWorkspace({
         if (!activeTurnRef.current) await refreshExistingDebrief(sid);
       }
       if (!res.ok || !body?.ok) {
-        throw new Error(
-          describeRequestError(body, 'That did not go through. Please try again.', res.status)
+        if (body === null && res.status >= 500) {
+          throw new LessonActionError('no_answer');
+        }
+        throw new LessonActionError(
+          'server_error',
+          describeRequestError(body, 'That did not go through. Please try again.', res.status),
+          res.status
         );
       }
       setDegradationNotice(null);
 
-      if (shouldApplyRevision(draftBaseStateRef.current[req.surfaceId]?.revision, body.revision)) {
-        setSurfaces((prev) =>
-          prev.map((s) => (s.surfaceId === req.surfaceId ? body.surface : s))
-        );
-        draftBaseStateRef.current[req.surfaceId] = {
-          ...draftBaseFromSurface(body.surface),
-          revision: body.revision,
-        };
+      if (!options?.skipSurfaceCommit) {
+        if (shouldApplyRevision(draftBaseStateRef.current[req.surfaceId]?.revision, body.revision)) {
+          setSurfaces((prev) =>
+            prev.map((s) => (s.surfaceId === req.surfaceId ? body.surface : s))
+          );
+          draftBaseStateRef.current[req.surfaceId] = {
+            ...draftBaseFromSurface(body.surface),
+            revision: body.revision,
+          };
+        }
       }
       return body;
     },
@@ -1013,26 +1519,30 @@ export function DebriefWorkspace({
   const runWidgetAction = useCallback(
     async (
       req: Omit<RpcRequest, 'sessionId'>,
-      options: { usesUpDraft: boolean }
+      options: { usesUpDraft: boolean; skipSurfaceCommit?: boolean }
     ): Promise<RpcResponse> => {
       const { surfaceId } = req;
       cancelDraftSync(surfaceId);
       const versionAtStart = draftVersionCounterRef.current[surfaceId] ?? 0;
       let cleared = false;
       try {
-        const body = await invokeSurfaceRpc(req);
-        cleared = shouldClearDraftAfterRpc({
-          usesUpDraft: options.usesUpDraft,
-          draftChangedSinceStart:
-            (draftVersionCounterRef.current[surfaceId] ?? 0) !== versionAtStart,
-          patch: stateRef.current.dirtyDraftOverlay[surfaceId],
-          serverState: extractClientSurfaceState(body.surface),
+        const body = await invokeSurfaceRpc(req, {
+          skipSurfaceCommit: options.skipSurfaceCommit,
         });
-        if (cleared) clearDraft(surfaceId);
+        if (!options.skipSurfaceCommit) {
+          cleared = shouldClearDraftAfterRpc({
+            usesUpDraft: options.usesUpDraft,
+            draftChangedSinceStart:
+              (draftVersionCounterRef.current[surfaceId] ?? 0) !== versionAtStart,
+            patch: stateRef.current.dirtyDraftOverlay[surfaceId],
+            serverState: extractClientSurfaceState(body.surface),
+          });
+          if (cleared) clearDraft(surfaceId);
+        }
         return body;
       } finally {
-        // Does nothing when no draft is left by the time it runs.
-        if (!cleared) scheduleDraftSync(surfaceId);
+        // Does nothing when no draft is left or a real conflict is active.
+        if (!cleared && !draftConflictsRef.current[surfaceId]) scheduleDraftSync(surfaceId);
       }
     },
     [cancelDraftSync, clearDraft, invokeSurfaceRpc, scheduleDraftSync]
@@ -1040,12 +1550,13 @@ export function DebriefWorkspace({
 
   const handleStepSimulation = useCallback<NonNullable<WidgetCallbacksValue['onStepSimulation']>>(
     async (surfaceId, args) => {
+      const { submissionId, ...rpcArgs } = args;
       await runWidgetAction(
         {
           surfaceId,
-          submissionId: makeClientId(args.action === 'run_config' ? 'sim_run' : 'sim_step'),
+          submissionId: submissionId ?? makeClientId(args.action === 'run_config' ? 'sim_run' : 'sim_step'),
           fn: 'stepSimulation',
-          args,
+          args: rpcArgs,
         },
         { usesUpDraft: false }
       );
@@ -1076,28 +1587,73 @@ export function DebriefWorkspace({
     [runWidgetAction]
   );
 
-  // Checking a configuration does not save the learner's files, so their draft stays.
+  // Checking a configuration does not save the learner's files. During a real conflict,
+  // run in dryRun mode so nothing in Postgres or conflict state changes (#151).
   const handleValidateConfig = useCallback<NonNullable<WidgetCallbacksValue['onValidateConfig']>>(
-    (surfaceId, args) =>
-      runWidgetAction(
-        { surfaceId, submissionId: makeClientId('cfg_val'), fn: 'validateConfig', args },
-        { usesUpDraft: false }
-      ),
+    (surfaceId, args) => {
+      const { submissionId, ...rpcArgs } = args;
+      const inConflict = Boolean(draftConflictsRef.current[surfaceId]);
+      return runWidgetAction(
+        {
+          surfaceId,
+          submissionId: submissionId ?? makeClientId('cfg_val'),
+          fn: 'validateConfig',
+          args: inConflict ? { ...rpcArgs, dryRun: true } : rpcArgs,
+        },
+        { usesUpDraft: false, skipSurfaceCommit: inConflict }
+      );
+    },
     [runWidgetAction]
   );
 
+  const handleResetConfigFile = useCallback<NonNullable<WidgetCallbacksValue['onResetConfigFile']>>(
+    async (surfaceId, args) => {
+      if (draftConflictsRef.current[surfaceId]) {
+        handleDraftChange(surfaceId, { draftFiles: args.files });
+        return null;
+      }
+      const { submissionId, ...rpcArgs } = args;
+      return runWidgetAction(
+        {
+          surfaceId,
+          submissionId: submissionId ?? makeClientId('cfg_rst'),
+          fn: 'validateConfig',
+          args: { ...rpcArgs, action: 'reset' },
+        },
+        { usesUpDraft: true }
+      );
+    },
+    [handleDraftChange, runWidgetAction]
+  );
+
   const handleScenarioAction = useCallback(
-    async (surfaceId: string, args: Record<string, unknown>) => {
+    async (surfaceId: string, args: { stageId: string; choiceId: string; submissionId?: string }) => {
+      const { submissionId, ...rpcArgs } = args;
       await runWidgetAction(
-        { surfaceId, submissionId: makeClientId('scn'), fn: 'commitScenarioStage', args },
+        {
+          surfaceId,
+          submissionId: submissionId ?? makeClientId('scn'),
+          fn: 'commitScenarioStage',
+          args: rpcArgs,
+        },
         { usesUpDraft: true }
       );
     },
     [runWidgetAction]
   );
   const handleResetScenario = useCallback(
-    (surfaceId: string) => handleScenarioAction(surfaceId, { action: 'reset' }),
-    [handleScenarioAction]
+    async (surfaceId: string, submissionId?: string) => {
+      await runWidgetAction(
+        {
+          surfaceId,
+          submissionId: submissionId ?? makeClientId('scn_rst'),
+          fn: 'commitScenarioStage',
+          args: { action: 'reset' },
+        },
+        { usesUpDraft: true }
+      );
+    },
+    [runWidgetAction]
   );
 
   const handleOpenCitation = useCallback((index: number, pill: HTMLElement) => {
@@ -1112,19 +1668,31 @@ export function DebriefWorkspace({
   const executeTutorTurn = useCallback(
     async (params: {
       userText?: string;
+      typed?: boolean;
       logicalTurnId: string;
       retry: boolean;
+      existingUserMessage?: UIMessage | null;
+      anchorSeq?: number;
       submissionId?: string;
       widgetEvent?: WidgetActionEvent;
     }) => {
       const { sessionId: sid, isStreaming: curStreaming } = stateRef.current;
-      if (!sid || curStreaming) return;
+      if (!sid || curStreaming || activeTurnRef.current) return;
 
       setTurnError(null);
       setStatusNotice(null);
+      setLocalInterruptedTurn(null);
+      setPollingLiveReply(false);
       setLiveFallbacks([]);
       setStreamingAssistantText('');
       setIsStreaming(true);
+      if (!params.retry) {
+        setRetryDismissed(true);
+        setIncompleteTurn(null);
+      } else {
+        setRetryDismissed(false);
+        setIncompleteTurn(null);
+      }
 
       clearStillWorkingTimer();
       stillWorkingTimerRef.current = setTimeout(() => {
@@ -1133,48 +1701,78 @@ export function DebriefWorkspace({
 
       const controller = new AbortController();
       activeAbortRef.current = controller;
-      const activeTurn: { logicalTurnId: string; turnId?: string } = { logicalTurnId: params.logicalTurnId };
+      const activeTurn: {
+        logicalTurnId: string;
+        turnId?: string;
+        stoppedByLearner?: boolean;
+      } = { logicalTurnId: params.logicalTurnId };
       activeTurnRef.current = activeTurn;
 
-      let optimisticUserMsg: UIMessage | null = null;
-      if (!params.retry && params.userText) {
-        optimisticUserMsg = {
-          id: makeClientId('usr'),
-          role: 'user',
-          parts: [{ type: 'text', text: params.userText }],
-        };
-        setMessages((prev) => [...prev, optimisticUserMsg!]);
-      }
+      const curState = stateRef.current;
+      let anchorSeq =
+        typeof params.anchorSeq === 'number' && params.anchorSeq > 0
+          ? params.anchorSeq
+          : getMaxKnownMessageSeq(curState.messages, curState.messageSeqs) + 1;
 
-      const idsBeforeSend = new Set(stateRef.current.messages.map((m) => m.id));
-      const turnBeforeRetry = params.retry ? stateRef.current.incompleteTurn : null;
-      if (params.retry) {
-        setIncompleteTurn(null);
-      }
+      const userMsgForTurn: UIMessage | null =
+        params.existingUserMessage ??
+        (!params.retry && params.userText
+          ? {
+              id: makeClientId('usr'),
+              role: 'user',
+              parts: [{ type: 'text', text: params.userText }],
+            }
+          : null);
+      const userTextForMatch =
+        params.userText ??
+        (userMsgForTurn ? getMessagePlainText(userMsgForTurn) : undefined);
 
-      // Nothing was saved: take the message back out of the conversation and return its text.
-      const rollBack = () => {
+      setLiveTurn({
+        logicalTurnId: params.logicalTurnId,
+        userMessage: userMsgForTurn,
+        assistantText: '',
+        anchorSeq,
+      });
+
+      const idsBeforeSend = new Set(curState.messages.map((m) => m.id));
+      const messagesCountBefore = curState.messages.length;
+      const turnBeforeRetry = params.retry ? curState.incompleteTurn : null;
+      const draftSeqAtSend = composerDraftWriteSeqRef.current;
+
+      // Sending a new message re-engages bottom auto-scroll as today (#147)
+      isTutorPinnedToBottomRef.current = true;
+
+      const clearTypedDraftIfUnchanged = () => {
+        if (
+          params.typed &&
+          draftSeqAtSend === composerDraftWriteSeqRef.current &&
+          stateRef.current.learnerId
+        ) {
+          clearComposerDraft(
+            makeDebriefComposerDraftKey(stateRef.current.learnerId, attemptId)
+          );
+        }
+      };
+
+      // Server explicitly refused the turn: restore text to composer without leaving it in chat.
+      const rollBackRefusal = () => {
         if (turnBeforeRetry) setIncompleteTurn(turnBeforeRetry);
-        if (!optimisticUserMsg) return;
-        const optimisticId = optimisticUserMsg.id;
-        setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
-        if (params.userText) {
+        if (params.typed && params.userText) {
+          composerIsPreparedRef.current = false;
           setComposerInput((prev) => (prev.trim().length > 0 ? prev : params.userText!));
         }
       };
-      // The save is unconfirmed: ask the server before removing anything.
-      const recoverUnconfirmedTurn = async (): Promise<boolean> => {
-        const data = await refreshExistingDebrief(sid);
-        // A retried message was saved by its first attempt; the reload brings back its Retry banner.
-        const saved = Boolean(
-          data &&
-            (params.retry || wasMessageSaved(data.messages, idsBeforeSend, params.userText ?? ''))
-        );
-        if (!saved) rollBack();
-        return saved;
-      };
+
+      let replyText = '';
+      let preHeaderSilenceTimer: ReturnType<typeof setTimeout> | null = null;
 
       try {
+        preHeaderSilenceTimer = setTimeout(() => {
+          if (!activeTurn.stoppedByLearner) {
+            controller.abort('pre_header_silence');
+          }
+        }, DEFAULT_TUTOR_SILENCE_TIMEOUT_MS);
+
         const res = await fetch('/api/tutor', {
           method: 'POST',
           credentials: 'same-origin',
@@ -1187,7 +1785,7 @@ export function DebriefWorkspace({
               retry: params.retry,
               submissionId: params.submissionId,
               widgetEvent: params.widgetEvent,
-              userMessage: optimisticUserMsg,
+              userMessage: userMsgForTurn,
               surfaces: stateRef.current.surfaces,
               dirtyDraftOverlay: stateRef.current.dirtyDraftOverlay,
               focusItemPosition: stateRef.current.focusItemPosition,
@@ -1195,10 +1793,19 @@ export function DebriefWorkspace({
             })
           ),
         });
+        if (preHeaderSilenceTimer) {
+          clearTimeout(preHeaderSilenceTimer);
+          preHeaderSilenceTimer = null;
+        }
 
         const serverTurnId = res.headers.get('X-Introspect-Turn-Id');
         if (serverTurnId) {
           activeTurn.turnId = serverTurnId;
+        }
+        const serverAnchorHeader = Number(res.headers.get('X-Introspect-Anchor-Seq'));
+        if (Number.isInteger(serverAnchorHeader) && serverAnchorHeader > 0) {
+          anchorSeq = serverAnchorHeader;
+          setLiveTurn((prev) => (prev ? { ...prev, anchorSeq: serverAnchorHeader } : prev));
         }
 
         if (!res.ok) {
@@ -1209,7 +1816,8 @@ export function DebriefWorkspace({
             const lockInfo = extractAssessmentLockFrom403(errJson);
             if (lockInfo) {
               setAssessmentLock(lockInfo);
-              rollBack();
+              wasLockedRef.current = true;
+              rollBackRefusal();
               return;
             }
           }
@@ -1234,32 +1842,107 @@ export function DebriefWorkspace({
                 : null);
             if (notice) {
               setDegradationNotice(notice);
-              rollBack();
+              rollBackRefusal();
               return;
             }
           }
           if (errJson?.code === 'TURN_FENCED') {
-            setStatusNotice('Reply stopped.');
-          } else {
+            clearTypedDraftIfUnchanged();
+            const refreshed = await refreshExistingDebrief(sid, stateRef.current.focusItemPosition, {
+              timeoutMs: 3_500,
+            });
+            const serverHasTurn = Boolean(
+              refreshed &&
+                ((userTextForMatch &&
+                  wasMessageSaved(refreshed.messages, idsBeforeSend, userTextForMatch)) ||
+                  refreshed.session.unfinishedTurns?.some(
+                    (t) => t.logicalTurnId === params.logicalTurnId
+                  ))
+            );
+            if (!serverHasTurn && userMsgForTurn) {
+              setLocalInterruptedTurn({
+                logicalTurnId: params.logicalTurnId,
+                userMessage: userMsgForTurn,
+                partialAssistantText: replyText,
+                anchorSeq,
+                kind: replyText.trim().length > 0 ? 'stopped_partial' : 'stopped_early',
+                submissionId: params.submissionId,
+              });
+              setRetryDismissed(false);
+            } else if (!serverHasTurn) {
+              setStatusNotice('Stopped before the reply began.');
+            }
+            return;
+          }
+          if (res.status >= 400 && res.status < 500) {
             setTurnError(
               describeRequestError(errJson, 'The Tutor could not reply. Try again.', res.status)
             );
+            rollBackRefusal();
+            return;
           }
-          await recoverUnconfirmedTurn();
-          return;
+          // 5xx unexpected error: treat as interrupted and check server state
+          throw new Error(`HTTP ${res.status}`);
         }
         setDegradationNotice(null);
+        clearTypedDraftIfUnchanged();
 
-        // 204: the turn was stopped before it started.
+        // 204: detached or stopped before stream headers
         if (res.status === 204) {
-          setStatusNotice('Reply stopped.');
-          await recoverUnconfirmedTurn();
+          if (activeTurn.stoppedByLearner) {
+            await stopRequestRef.current;
+          }
+          const refreshed = await refreshExistingDebrief(sid, stateRef.current.focusItemPosition, {
+            timeoutMs: 3_500,
+          });
+          if (activeTurn.stoppedByLearner) {
+            if (!refreshed && userMsgForTurn) {
+              setLocalInterruptedTurn({
+                logicalTurnId: params.logicalTurnId,
+                userMessage: userMsgForTurn,
+                partialAssistantText: replyText,
+                anchorSeq,
+                kind: 'stopped_early',
+                submissionId: params.submissionId,
+              });
+              setRetryDismissed(false);
+            }
+            return;
+          }
+          if (refreshed?.session.runningTurn?.logicalTurnId === params.logicalTurnId) {
+            setPollingLiveReply(true);
+            return;
+          }
+          if (
+            refreshed &&
+            ((userTextForMatch &&
+              wasMessageSaved(refreshed.messages, idsBeforeSend, userTextForMatch)) ||
+              (params.retry && refreshed.messages.length > messagesCountBefore))
+          ) {
+            return;
+          }
+          if (
+            !refreshed?.session.unfinishedTurns?.some(
+              (t) => t.logicalTurnId === params.logicalTurnId
+            ) &&
+            userMsgForTurn
+          ) {
+            setLocalInterruptedTurn({
+              logicalTurnId: params.logicalTurnId,
+              userMessage: userMsgForTurn,
+              partialAssistantText: replyText,
+              anchorSeq,
+              kind: 'interrupted',
+              submissionId: params.submissionId,
+            });
+            setRetryDismissed(false);
+          }
           return;
         }
 
         const contentType = res.headers.get('content-type') ?? '';
         if (contentType.includes('application/json')) {
-          await recoverUnconfirmedTurn();
+          await refreshExistingDebrief(sid);
           return;
         }
 
@@ -1267,32 +1950,58 @@ export function DebriefWorkspace({
           throw new Error('Empty response stream from tutor');
         }
 
-        let replyText = '';
-        const { turnStatus, errorText } = await readTutorStream(res.body, {
-          onText: (text) => {
-            replyText = text;
-            setStreamingAssistantText(text);
+        const { turnStatus, errorText } = await readTutorStream(
+          res.body,
+          {
+            onText: (text) => {
+              replyText = text;
+              setStreamingAssistantText(text);
+              setLiveTurn((prev) => (prev ? { ...prev, assistantText: text } : prev));
+            },
+            onCitations: (incoming) => setCitations((prev) => mergeCitations(prev, incoming)),
+            onSurface: (payload) => {
+              setSurfaces((prev) => applyDataA2uiToSurfaces(prev, payload));
+              if (payload.placement === 'stage') setActiveStageSurfaceId(payload.surfaceId);
+            },
+            onWidgetFallback: (fb) => setLiveFallbacks((prev) => [...prev, fb]),
           },
-          onCitations: (incoming) => setCitations((prev) => mergeCitations(prev, incoming)),
-          onSurface: (payload) => {
-            setSurfaces((prev) => applyDataA2uiToSurfaces(prev, payload));
-            if (payload.placement === 'stage') setActiveStageSurfaceId(payload.surfaceId);
-          },
-          onWidgetFallback: (fb) => setLiveFallbacks((prev) => [...prev, fb]),
-        });
+          { silenceTimeoutMs: DEFAULT_TUTOR_SILENCE_TIMEOUT_MS }
+        );
+
+        if (!isMountedRef.current) return;
 
         if (!turnStatus) {
-          const stopped = controller.signal.aborted;
-          if (stopped) await stopRequestRef.current;
-          const saved = await recoverUnconfirmedTurn();
-          if (stopped) {
-            setStatusNotice('Reply stopped.');
-          } else if (errorText) {
-            setTurnError(errorText);
-          } else if (!saved && !params.retry) {
-            setTurnError(TUTOR_REPLY_INTERRUPTED_MESSAGE);
+          if (activeTurn.stoppedByLearner) {
+            await stopRequestRef.current;
+            const refreshed = await refreshExistingDebrief(
+              sid,
+              stateRef.current.focusItemPosition,
+              { timeoutMs: 3_500 }
+            );
+            if (!refreshed && userMsgForTurn) {
+              setLocalInterruptedTurn({
+                logicalTurnId: params.logicalTurnId,
+                userMessage: userMsgForTurn,
+                partialAssistantText: replyText,
+                anchorSeq,
+                kind: replyText.trim().length > 0 ? 'stopped_partial' : 'stopped_early',
+                submissionId: params.submissionId,
+              });
+              setRetryDismissed(false);
+            }
+            return;
           }
-          return;
+
+          if (errorText) {
+            setTurnError(errorText);
+            await refreshExistingDebrief(sid, stateRef.current.focusItemPosition, {
+              timeoutMs: 3_500,
+            });
+            return;
+          }
+
+          // Stream ended unexpectedly without status -> recover via server check
+          throw new Error('Stream ended without turn status');
         }
 
         if (
@@ -1310,59 +2019,202 @@ export function DebriefWorkspace({
 
         const refreshed = await refreshExistingDebrief(sid);
         if (!refreshed) {
-          // Saved, but the reload failed. Keep the reply on screen.
+          // Saved, but the reload failed. Keep the question & reply on screen.
           setRunningTurn(null);
-          if (replyText) {
-            setMessages((prev) => [
-              ...prev,
-              {
-                id: makeClientId('asst'),
-                role: 'assistant',
-                parts: [{ type: 'text', text: replyText }],
-              },
-            ]);
+          setMessages((prev) => [
+            ...prev,
+            ...(userMsgForTurn ? [userMsgForTurn] : []),
+            ...(replyText
+              ? [
+                  {
+                    id: makeClientId('asst'),
+                    role: 'assistant' as const,
+                    parts: [{ type: 'text' as const, text: replyText }],
+                  },
+                ]
+              : []),
+          ]);
+        }
+      } catch (err) {
+        if (preHeaderSilenceTimer) {
+          clearTimeout(preHeaderSilenceTimer);
+          preHeaderSilenceTimer = null;
+        }
+        if (err instanceof TutorStreamSilenceError) {
+          controller.abort('stream_silence');
+        }
+        if (!isMountedRef.current) return;
+
+        if (activeTurn.stoppedByLearner) {
+          await stopRequestRef.current;
+          const refreshed = await refreshExistingDebrief(
+            sid,
+            stateRef.current.focusItemPosition,
+            { timeoutMs: 3_500 }
+          );
+          if (!refreshed && userMsgForTurn) {
+            setLocalInterruptedTurn({
+              logicalTurnId: params.logicalTurnId,
+              userMessage: userMsgForTurn,
+              partialAssistantText: replyText,
+              anchorSeq,
+              kind: replyText.trim().length > 0 ? 'stopped_partial' : 'stopped_early',
+              submissionId: params.submissionId,
+            });
+            setRetryDismissed(false);
+          }
+          return;
+        }
+
+        // Silence or dropped connection: check server status within bounded timeout
+        const refreshed = await refreshExistingDebrief(sid, stateRef.current.focusItemPosition, {
+          timeoutMs: 3_500,
+        });
+
+        const serverSaved = Boolean(
+          refreshed &&
+            ((userTextForMatch &&
+              wasMessageSaved(refreshed.messages, idsBeforeSend, userTextForMatch)) ||
+              (params.retry && refreshed.messages.length > messagesCountBefore))
+        );
+        const serverRunning = Boolean(
+          refreshed?.session.runningTurn?.logicalTurnId === params.logicalTurnId
+        );
+
+        if (!serverSaved && !serverRunning) {
+          try {
+            const gateRes = await fetch('/api/assessments/gate-status', {
+              cache: 'no-store',
+              credentials: 'same-origin',
+              signal:
+                typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+                  ? AbortSignal.timeout(2_500)
+                  : undefined,
+            });
+            if (gateRes.ok) {
+              const gateStatus = (await gateRes.json()) as AssessmentGateStatusDTO;
+              if (gateStatus.activeAttempt) {
+                setAssessmentLock(gateStatus.activeAttempt);
+                wasLockedRef.current = true;
+                return;
+              }
+            }
+          } catch {
+            // Server unreachable
           }
         }
-      } catch {
-        if (controller.signal.aborted) {
-          // Reload after the stop is recorded, or the stopped reply would still look like it's running.
-          await stopRequestRef.current;
-          setStatusNotice('Reply stopped.');
-          await recoverUnconfirmedTurn();
+
+        if (serverSaved) {
+          return;
+        }
+
+        if (serverRunning && refreshed?.session.runningTurn) {
+          setPollingLiveReply(true);
+          if (replyText.length > (refreshed.session.runningTurn.partialAssistantText?.length ?? 0)) {
+            setRunningTurn({
+              ...refreshed.session.runningTurn,
+              partialAssistantText: replyText,
+              hasVisibleOutput: replyText.trim().length > 0,
+            });
+          }
+          return;
+        }
+
+        const serverUnfinished = refreshed?.session.unfinishedTurns?.find(
+          (t) => t.logicalTurnId === params.logicalTurnId
+        );
+        if (serverUnfinished) {
+          if (replyText.length > (serverUnfinished.partialAssistantText?.length ?? 0)) {
+            setUnfinishedTurns((prev) =>
+              prev.map((t) =>
+                t.id === serverUnfinished.id ? { ...t, partialAssistantText: replyText } : t
+              )
+            );
+          }
+          return;
+        }
+
+        if (
+          refreshed?.session.latestIncompleteTurn &&
+          (refreshed.session.latestIncompleteTurn.status === 'incomplete_length' ||
+            refreshed.session.latestIncompleteTurn.status === 'incomplete_empty')
+        ) {
+          return;
+        }
+
+        if (params.retry && turnBeforeRetry) {
+          setIncompleteTurn(turnBeforeRetry);
+          setTurnError(TUTOR_REPLY_INTERRUPTED_MESSAGE);
+        } else if (userMsgForTurn) {
+          setLocalInterruptedTurn({
+            logicalTurnId: params.logicalTurnId,
+            userMessage: userMsgForTurn,
+            partialAssistantText: replyText,
+            anchorSeq,
+            kind: 'interrupted',
+            submissionId: params.submissionId,
+            widgetEvent: params.widgetEvent,
+          });
+          setRetryDismissed(false);
         } else {
-          const saved = await recoverUnconfirmedTurn();
-          if (!saved && !params.retry) setTurnError(TUTOR_REPLY_INTERRUPTED_MESSAGE);
+          setTurnError(TUTOR_REPLY_INTERRUPTED_MESSAGE);
         }
       } finally {
+        if (preHeaderSilenceTimer) {
+          clearTimeout(preHeaderSilenceTimer);
+          preHeaderSilenceTimer = null;
+        }
         clearStillWorkingTimer();
         activeAbortRef.current = null;
         activeTurnRef.current = null;
         stopRequestRef.current = null;
+        setLiveTurn(null);
         setStreamingAssistantText('');
         setLiveFallbacks([]);
         setIsStreaming(false);
       }
     },
-    [
-      stillWorkingDelayMs,
-      clearStillWorkingTimer,
-      refreshExistingDebrief,
-    ]
+    [attemptId, stillWorkingDelayMs, clearStillWorkingTimer, refreshExistingDebrief]
+  );
+
+  const handleComposerChange = useCallback(
+    (nextValue: string) => {
+      composerDraftWriteSeqRef.current += 1;
+      composerIsPreparedRef.current = false;
+      setComposerInput(nextValue);
+      const lid = stateRef.current.learnerId;
+      if (lid) {
+        writeComposerDraft(makeDebriefComposerDraftKey(lid, attemptId), nextValue);
+      }
+    },
+    [attemptId]
   );
 
   const handleSendMessage = useCallback(
     (overrideText?: string, extra?: { submissionId?: string; widgetEvent?: WidgetActionEvent }) => {
+      if (!overrideText && sendGuardRef.current.isGuarded()) return;
       const {
         composerInput: curInput,
         isStreaming: curStreaming,
         sessionId: curSessionId,
         assessmentLock: curLock,
+        runningTurn: curRunning,
       } = stateRef.current;
       const trimmed = (overrideText ?? curInput).trim();
-      if (!trimmed || curStreaming || !curSessionId || curLock) return;
-      if (!overrideText) setComposerInput('');
+      if (!trimmed || curStreaming || curRunning || !curSessionId || curLock) return;
+      if (!isUserMessageWithinLimit(trimmed)) {
+        isTutorPinnedToBottomRef.current = true;
+        setTurnError(TUTOR_MESSAGE_TOO_LONG_MESSAGE);
+        return;
+      }
+      stopGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
+      if (!overrideText) {
+        composerIsPreparedRef.current = false;
+        setComposerInput('');
+      }
       void executeTutorTurn({
         userText: trimmed,
+        typed: !overrideText,
         logicalTurnId: makeClientId('lt_debrief'),
         retry: false,
         submissionId: extra?.submissionId,
@@ -1375,14 +2227,21 @@ export function DebriefWorkspace({
   const handleFocusItemFromChip = useCallback(
     async (itemPosition: number, prompt: string) => {
       setFocusItemPosition(itemPosition);
-      setComposerInput(prompt);
+      if (stateRef.current.learnerId) {
+        writeDebriefFocusedItem(
+          makeDebriefFocusStorageKey(stateRef.current.learnerId, attemptId),
+          itemPosition
+        );
+      }
+      syncDebriefFocusUrl(itemPosition);
+      applyPreparedPrompt(prompt);
       setMobilePane('tutor');
       if (stateRef.current.sessionId) {
         await refreshExistingDebrief(stateRef.current.sessionId, itemPosition);
       }
       composerRef.current?.focus();
     },
-    [refreshExistingDebrief]
+    [attemptId, applyPreparedPrompt, refreshExistingDebrief, syncDebriefFocusUrl]
   );
 
   const handleAskTutorAboutElement = useCallback(
@@ -1394,7 +2253,7 @@ export function DebriefWorkspace({
       }
       // Scenario misses action inside MockTriagePanel -> prepare composer & switch to Tutor pane
       if (context.action === 'ask_scenario_misses') {
-        setComposerInput(prompt);
+        applyPreparedPrompt(prompt);
         showTutorPane('composer');
         return;
       }
@@ -1413,7 +2272,7 @@ export function DebriefWorkspace({
         },
       });
     },
-    [handleSendMessage, handleFocusItemFromChip, showTutorPane]
+    [applyPreparedPrompt, handleSendMessage, handleFocusItemFromChip, showTutorPane]
   );
 
   const handleTriggerCheckpoint = useCallback(
@@ -1428,9 +2287,18 @@ export function DebriefWorkspace({
   );
 
   const handleStopTurn = async () => {
+    if (stopGuardRef.current.isGuarded()) return;
+    sendGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
     const activeTurn = activeTurnRef.current;
-    if (!isStreaming || !sessionId || !activeTurn) return;
+    if (!sessionId) return;
+    if (!isStreaming || !activeTurn) {
+      if (runningTurn) {
+        await handleStopRunningTurn();
+      }
+      return;
+    }
     clearStillWorkingTimer();
+    activeTurn.stoppedByLearner = true;
 
     const stopRequest = fetch('/api/tutor/stop', {
       method: 'POST',
@@ -1438,20 +2306,19 @@ export function DebriefWorkspace({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         sessionId,
-        ...activeTurn,
+        logicalTurnId: activeTurn.logicalTurnId,
+        turnId: activeTurn.turnId,
       }),
     }).catch(() => {});
     stopRequestRef.current = stopRequest;
 
     activeAbortRef.current?.abort();
     await stopRequest;
-    if (activeTurnRef.current === activeTurn) {
-      setStatusNotice('Reply stopped.');
-    }
   };
 
   const handleStopRunningTurn = async () => {
     if (!runningTurn || !sessionId) return;
+    setPollingLiveReply(false);
     await fetch('/api/tutor/stop', {
       method: 'POST',
       credentials: 'same-origin',
@@ -1466,13 +2333,60 @@ export function DebriefWorkspace({
   };
 
   const handleRetryIncomplete = () => {
-    if (!incompleteTurn || isStreaming || !sessionId) return;
+    if (!incompleteTurn || isStreaming || runningTurn || !sessionId) return;
     void executeTutorTurn({
       logicalTurnId: incompleteTurn.logicalTurnId,
       submissionId: incompleteTurn.submissionId,
       retry: true,
     });
   };
+
+  const handleTryAgainTurn = useCallback(
+    (turn: TurnSummaryDTO) => {
+      if (
+        stateRef.current.isStreaming ||
+        stateRef.current.runningTurn ||
+        !stateRef.current.sessionId ||
+        stateRef.current.assessmentLock
+      ) {
+        return;
+      }
+      const promptText = turn.userMessage ? getMessagePlainText(turn.userMessage) : undefined;
+      void executeTutorTurn({
+        userText: promptText,
+        existingUserMessage: turn.userMessage ?? null,
+        logicalTurnId: turn.logicalTurnId,
+        retry: true,
+        anchorSeq: turn.anchorSeq ?? undefined,
+        submissionId: turn.submissionId ?? undefined,
+      });
+    },
+    [executeTutorTurn]
+  );
+
+  const handleTryAgainLocal = useCallback(
+    (local: LocalInterruptedTurnState) => {
+      if (
+        stateRef.current.isStreaming ||
+        stateRef.current.runningTurn ||
+        !stateRef.current.sessionId ||
+        stateRef.current.assessmentLock
+      ) {
+        return;
+      }
+      const promptText = getMessagePlainText(local.userMessage);
+      void executeTutorTurn({
+        userText: promptText,
+        existingUserMessage: local.userMessage,
+        logicalTurnId: local.logicalTurnId,
+        retry: true,
+        anchorSeq: local.anchorSeq,
+        submissionId: local.submissionId,
+        widgetEvent: local.widgetEvent,
+      });
+    },
+    [executeTutorTurn]
+  );
 
   const widgetCallbacks = useMemo<WidgetCallbacksValue>(
     () => ({
@@ -1481,8 +2395,12 @@ export function DebriefWorkspace({
       onStepSimulation: handleStepSimulation,
       onSubmitConceptCheck: handleSubmitConceptCheck,
       onValidateConfig: handleValidateConfig,
+      onResetConfigFile: handleResetConfigFile,
       onCommitScenarioStage: handleScenarioAction,
       onResetScenarioWalkthrough: handleResetScenario,
+      onRefreshSurfaceState: handleRefreshSurfaceState,
+      onClearSurfaceDraft: clearDraft,
+      signInHref: `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}/debrief`)}`,
       onAskTutorAboutElement: handleAskTutorAboutElement,
       onTriggerCheckpoint: handleTriggerCheckpoint,
       isTutorStreaming: isStreaming,
@@ -1491,13 +2409,17 @@ export function DebriefWorkspace({
       dirtyDraftOverlay,
     }),
     [
+      attemptId,
       handleDraftChange,
       handleRunSimulation,
       handleStepSimulation,
       handleSubmitConceptCheck,
       handleValidateConfig,
+      handleResetConfigFile,
       handleScenarioAction,
       handleResetScenario,
+      handleRefreshSurfaceState,
+      clearDraft,
       handleAskTutorAboutElement,
       handleTriggerCheckpoint,
       isStreaming,
@@ -1573,52 +2495,14 @@ export function DebriefWorkspace({
   ]);
 
   const renderConflictBanner = (surfaceId: string) => {
-    const conflict = draftConflicts[surfaceId];
-    if (!conflict) return null;
+    if (!draftConflicts[surfaceId]) return null;
     return (
-      <div
-        role="alert"
-        data-testid="draft-conflict-banner"
-        data-surface-id={surfaceId}
-        className="panel mb-4 border-warn p-4 text-ui"
-      >
-        <p className="font-medium text-ink">Draft conflict detected</p>
-        <p className="mt-1 text-ink-muted">
-          Another tab updated the same field while you were editing. Choose which version to keep:
-        </p>
-        <ul className="mt-2 space-y-1 text-note text-ink-muted">
-          {conflict.conflicts.map((c) => (
-            <li key={c.path}>
-              <span className="font-mono text-ink">{c.path}</span>: yours{' '}
-              <code className="rounded bg-raised px-1 text-accent">
-                {formatConflictValue(c.localValue)}
-              </code>{' '}
-              vs server{' '}
-              <code className="rounded bg-raised px-1 text-ink">
-                {formatConflictValue(c.serverValue)}
-              </code>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => void handleResolveConflictKeepLocal(surfaceId)}
-            data-testid="conflict-keep-local"
-            className="btn-secondary"
-          >
-            Keep my edit
-          </button>
-          <button
-            type="button"
-            onClick={() => handleResolveConflictUseServer(surfaceId)}
-            data-testid="conflict-use-server"
-            className="btn-quiet"
-          >
-            Use latest server state
-          </button>
-        </div>
-      </div>
+      <DraftConflictBanner
+        surfaceId={surfaceId}
+        variant="debrief"
+        onKeepLocal={() => void handleResolveConflictKeepLocal(surfaceId)}
+        onUseOther={() => handleResolveConflictUseServer(surfaceId)}
+      />
     );
   };
 
@@ -1650,12 +2534,53 @@ export function DebriefWorkspace({
     </div>
   );
 
+  const showLiveThinking = isStreaming || (pollingLiveReply && runningTurn !== null);
+  const tutorBusy = isStreaming || runningTurn !== null;
+
+  const orderedTranscript = useMemo(
+    () =>
+      buildOrderedTutorTranscript({
+        messages,
+        messageSeqs,
+        messageStatuses,
+        liveTurn,
+        runningTurn: isStreaming ? null : runningTurn,
+        unfinishedTurns,
+        latestRetryableTurnId,
+        localInterruptedTurn,
+        retryDismissed,
+      }),
+    [
+      messages,
+      messageSeqs,
+      messageStatuses,
+      liveTurn,
+      isStreaming,
+      runningTurn,
+      unfinishedTurns,
+      latestRetryableTurnId,
+      localInterruptedTurn,
+      retryDismissed,
+    ]
+  );
+
   const tutorColumn = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div
         ref={tutorScrollRef}
+        style={{ overflowAnchor: 'none' }}
         onScroll={(e) => {
-          tutorScrollTopRef.current = e.currentTarget.scrollTop;
+          const container = e.currentTarget;
+          const prevScrollTop = tutorScrollTopRef.current;
+          const nextScrollTop = container.scrollTop;
+          tutorScrollTopRef.current = nextScrollTop;
+          const nearEnd = measureTutorScrolledNearEnd(container, chatEndRef.current);
+          isTutorPinnedToBottomRef.current = computeNextTutorPinnedState({
+            wasPinned: isTutorPinnedToBottomRef.current,
+            prevScrollTop,
+            scrollTop: nextScrollTop,
+            nearEnd,
+          });
         }}
         data-testid="debrief-tutor-scroll"
         className="min-h-0 flex-1 overflow-y-auto"
@@ -1764,8 +2689,8 @@ export function DebriefWorkspace({
           )}
 
           {/* Conversation & Inline Extra Practice */}
-          <section aria-label="Tutor conversation" className="flex flex-col gap-6 pb-4">
-            {messages.length === 0 && !isStreaming && (
+          <section aria-label="Tutor conversation" className="flex min-w-0 flex-col gap-6 pb-4">
+            {orderedTranscript.length === 0 && !tutorBusy && (
               <div className="panel p-5">
                 <p className="text-ui text-ink-muted">
                   Ask about any missed or flagged question, or ask for extra practice.
@@ -1775,7 +2700,7 @@ export function DebriefWorkspace({
                     <button
                       key={prompt}
                       type="button"
-                      disabled={Boolean(assessmentLock) || isStreaming}
+                      disabled={Boolean(assessmentLock) || tutorBusy}
                       onClick={() => handleSendMessage(prompt)}
                       className="rounded-xl border border-line bg-raised px-3.5 py-2.5 text-left text-ui text-ink transition-colors hover:border-accent/50 hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
                     >
@@ -1786,51 +2711,269 @@ export function DebriefWorkspace({
               </div>
             )}
 
-            {messages.map((msg) => {
-              const isUser = msg.role === 'user';
-              const text = getMessagePlainText(msg);
-              const inlineIds = getMessageInlineSurfaceIds(msg);
-              const fallbacks = getMessageFallbacks(msg);
-              if (!text && inlineIds.length === 0 && fallbacks.length === 0) return null;
+            {orderedTranscript.map((item) => {
+              if (item.kind === 'message') {
+                const msg = item.message;
+                const isUser = msg.role === 'user';
+                const text = getMessagePlainText(msg);
+                const inlineIds = getMessageInlineSurfaceIds(msg);
+                const fallbacks = getMessageFallbacks(msg);
+                if (!text && inlineIds.length === 0 && fallbacks.length === 0) return null;
 
-              return (
-                <div
-                  key={msg.id}
-                  data-testid={isUser ? 'message-user' : 'message-assistant'}
-                  className={isUser ? 'flex justify-end' : 'flex flex-col gap-4'}
-                >
-                  <span className="sr-only">{isUser ? 'You said' : 'Tutor said'}</span>
-                  {isUser ? (
-                    <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
-                      {text}
-                    </p>
-                  ) : (
-                    <>
-                      {text && (
+                return (
+                  <div
+                    key={msg.id}
+                    data-testid={isUser ? 'message-user' : 'message-assistant'}
+                    className={isUser ? 'flex justify-end' : 'flex min-w-0 flex-col gap-4'}
+                  >
+                    <span className="sr-only">{isUser ? 'You said' : 'Tutor said'}</span>
+                    {isUser ? (
+                      <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                        {text}
+                      </p>
+                    ) : (
+                      <>
+                        {text && (
+                          <CitationText
+                            compact
+                            text={text}
+                            citations={citations}
+                            onOpenCitation={handleOpenCitation}
+                          />
+                        )}
+                        {item.status === 'stopped' && (
+                          <p
+                            role="status"
+                            data-testid="tutor-status-notice"
+                            className="text-note text-ink-faint"
+                          >
+                            Stopped
+                          </p>
+                        )}
+                        {fallbacks.map((fb, i) => renderFallbackBanner(fb, `${msg.id}-fb-${i}`))}
+                        {inlineIds.map((id) => {
+                          const liveSurface = inlineSurfaces.find((s) => s.surfaceId === id);
+                          if (!liveSurface) return null;
+                          return (
+                            <div key={id} data-testid={`inline-surface-${id}`}>
+                              {renderConflictBanner(id)}
+                              <DynamicA2uiSurface
+                                surface={liveSurface}
+                                onContinueInChat={() => setMobilePane('tutor')}
+                              />
+                            </div>
+                          );
+                        })}
+                      </>
+                    )}
+                  </div>
+                );
+              }
+
+              if (item.kind === 'live') {
+                const userText = item.userMessage ? getMessagePlainText(item.userMessage) : '';
+                return (
+                  <React.Fragment key={`live_${item.logicalTurnId}`}>
+                    {userText && (
+                      <div data-testid="message-user" className="flex justify-end">
+                        <span className="sr-only">You said</span>
+                        <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                          {userText}
+                        </p>
+                      </div>
+                    )}
+                    {item.assistantText && (
+                      <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-2">
                         <CitationText
                           compact
-                          text={text}
+                          text={item.assistantText}
                           citations={citations}
                           onOpenCitation={handleOpenCitation}
                         />
-                      )}
-                      {fallbacks.map((fb, i) => renderFallbackBanner(fb, `${msg.id}-fb-${i}`))}
-                      {inlineIds.map((id) => {
-                        const liveSurface = inlineSurfaces.find((s) => s.surfaceId === id);
-                        if (!liveSurface) return null;
-                        return (
-                          <div key={id} data-testid={`inline-surface-${id}`}>
-                            {renderConflictBanner(id)}
-                            <DynamicA2uiSurface
-                              surface={liveSurface}
-                              onContinueInChat={() => setMobilePane('tutor')}
-                            />
-                          </div>
-                        );
-                      })}
-                    </>
+                      </div>
+                    )}
+                  </React.Fragment>
+                );
+              }
+
+              if (item.kind === 'running') {
+                const userText = item.turn.userMessage
+                  ? getMessagePlainText(item.turn.userMessage)
+                  : '';
+                const partialText = item.turn.partialAssistantText ?? '';
+                return (
+                  <React.Fragment key={`running_${item.turn.id}`}>
+                    {userText && (
+                      <div data-testid="message-user" className="flex justify-end">
+                        <span className="sr-only">You said</span>
+                        <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                          {userText}
+                        </p>
+                      </div>
+                    )}
+                    {partialText && (
+                      <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-2">
+                        <CitationText
+                          compact
+                          text={partialText}
+                          citations={citations}
+                          onOpenCitation={handleOpenCitation}
+                        />
+                      </div>
+                    )}
+                  </React.Fragment>
+                );
+              }
+
+              if (item.kind === 'unfinished') {
+                const userText = item.turn.userMessage
+                  ? getMessagePlainText(item.turn.userMessage)
+                  : '';
+                const partialText = item.turn.partialAssistantText ?? '';
+                const isStoppedEarly = item.turn.status === 'stopped';
+                return (
+                  <React.Fragment key={`unfinished_${item.turn.id}`}>
+                    {userText && (
+                      <div data-testid="message-user" className="flex justify-end">
+                        <span className="sr-only">You said</span>
+                        <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                          {userText}
+                        </p>
+                      </div>
+                    )}
+                    {partialText && (
+                      <div data-testid="message-assistant" className="flex min-w-0 flex-col gap-2">
+                        <span className="sr-only">Tutor said</span>
+                        <CitationText
+                          compact
+                          text={partialText}
+                          citations={citations}
+                          onOpenCitation={handleOpenCitation}
+                        />
+                      </div>
+                    )}
+                    {isStoppedEarly ? (
+                      <div className="flex flex-col items-start gap-2">
+                        <p
+                          role="status"
+                          data-testid="tutor-status-notice"
+                          className="text-note text-ink-faint"
+                        >
+                          Stopped before the reply began.
+                        </p>
+                        {item.canTryAgain && !tutorBusy && (
+                          <button
+                            type="button"
+                            disabled={Boolean(assessmentLock) || tutorBusy}
+                            onClick={() => handleTryAgainTurn(item.turn)}
+                            className="btn-secondary"
+                            data-testid="tutor-try-again-button"
+                          >
+                            Try again
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      item.canTryAgain &&
+                      !tutorBusy && (
+                        <div
+                          role="alert"
+                          data-testid="tutor-turn-error"
+                          className="panel border-bad p-4 text-ui text-bad"
+                        >
+                          <p>{TUTOR_REPLY_INTERRUPTED_MESSAGE}</p>
+                          <button
+                            type="button"
+                            disabled={Boolean(assessmentLock) || tutorBusy}
+                            onClick={() => handleTryAgainTurn(item.turn)}
+                            className="btn-secondary mt-3"
+                            data-testid="tutor-try-again-button"
+                          >
+                            Try again
+                          </button>
+                        </div>
+                      )
+                    )}
+                  </React.Fragment>
+                );
+              }
+
+              // item.kind === 'local_interrupted'
+              const localUserText = getMessagePlainText(item.local.userMessage);
+              const localPartialText = item.local.partialAssistantText;
+              return (
+                <React.Fragment key={`local_${item.local.logicalTurnId}`}>
+                  {localUserText && (
+                    <div data-testid="message-user" className="flex justify-end">
+                      <span className="sr-only">You said</span>
+                      <p className="max-w-[85%] rounded-2xl bg-raised px-4 py-2.5 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                        {localUserText}
+                      </p>
+                    </div>
                   )}
-                </div>
+                  {localPartialText && (
+                    <div data-testid="message-assistant" className="flex min-w-0 flex-col gap-2">
+                      <span className="sr-only">Tutor said</span>
+                      <CitationText
+                        compact
+                        text={localPartialText}
+                        citations={citations}
+                        onOpenCitation={handleOpenCitation}
+                      />
+                      {item.local.kind === 'stopped_partial' && (
+                        <p
+                          role="status"
+                          data-testid="tutor-status-notice"
+                          className="text-note text-ink-faint"
+                        >
+                          Stopped
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {item.local.kind === 'stopped_early' ? (
+                    <div className="flex flex-col items-start gap-2">
+                      <p
+                        role="status"
+                        data-testid="tutor-status-notice"
+                        className="text-note text-ink-faint"
+                      >
+                        Stopped before the reply began.
+                      </p>
+                      {item.canTryAgain && !tutorBusy && (
+                        <button
+                          type="button"
+                          disabled={Boolean(assessmentLock) || tutorBusy}
+                          onClick={() => handleTryAgainLocal(item.local)}
+                          className="btn-secondary"
+                          data-testid="tutor-try-again-button"
+                        >
+                          Try again
+                        </button>
+                      )}
+                    </div>
+                  ) : item.local.kind === 'interrupted' ? (
+                    item.canTryAgain &&
+                    !tutorBusy && (
+                      <div
+                        role="alert"
+                        data-testid="tutor-turn-error"
+                        className="panel border-bad p-4 text-ui text-bad"
+                      >
+                        <p>{TUTOR_REPLY_INTERRUPTED_MESSAGE}</p>
+                        <button
+                          type="button"
+                          disabled={Boolean(assessmentLock) || tutorBusy}
+                          onClick={() => handleTryAgainLocal(item.local)}
+                          className="btn-secondary mt-3"
+                          data-testid="tutor-try-again-button"
+                        >
+                          Try again
+                        </button>
+                      </div>
+                    )
+                  ) : null}
+                </React.Fragment>
               );
             })}
 
@@ -1846,18 +2989,7 @@ export function DebriefWorkspace({
 
             {isStreaming && liveFallbacks.map((fb, i) => renderFallbackBanner(fb, `live-fb-${i}`))}
 
-            {isStreaming && streamingAssistantText && (
-              <div data-testid="message-assistant-streaming" className="flex flex-col gap-2">
-                <CitationText
-                  compact
-                  text={streamingAssistantText}
-                  citations={citations}
-                  onOpenCitation={handleOpenCitation}
-                />
-              </div>
-            )}
-
-            {isStreaming && (
+            {showLiveThinking && (
               <div className="flex flex-col gap-1.5">
                 <p
                   role="status"
@@ -1882,7 +3014,7 @@ export function DebriefWorkspace({
               </div>
             )}
 
-            {statusNotice && !isStreaming && (
+            {statusNotice && !tutorBusy && (
               <p
                 role="status"
                 data-testid="tutor-status-notice"
@@ -1898,7 +3030,7 @@ export function DebriefWorkspace({
               </p>
             )}
 
-            {runningTurn && !isStreaming && (
+            {runningTurn && !showLiveThinking && (
               <div
                 role="status"
                 data-testid="running-reply-banner"
@@ -1924,7 +3056,7 @@ export function DebriefWorkspace({
               </div>
             )}
 
-            {incompleteTurn && !isStreaming && (
+            {incompleteTurn && !tutorBusy && (
               <div
                 role="alert"
                 data-testid="incomplete-reply-banner"
@@ -1937,7 +3069,7 @@ export function DebriefWorkspace({
                 </p>
                 <button
                   type="button"
-                  disabled={Boolean(assessmentLock) || isStreaming}
+                  disabled={Boolean(assessmentLock) || tutorBusy}
                   onClick={handleRetryIncomplete}
                   className="btn-secondary mt-3"
                   data-testid="retry-reply-button"
@@ -1947,8 +3079,8 @@ export function DebriefWorkspace({
               </div>
             )}
 
-            {turnError && !isStreaming && (
-              <div role="alert" className="panel border-bad p-4 text-ui text-bad">
+            {turnError && !tutorBusy && (
+              <div role="alert" data-testid="tutor-turn-error" className="panel border-bad p-4 text-ui text-bad">
                 {turnError}
               </div>
             )}
@@ -2062,6 +3194,13 @@ export function DebriefWorkspace({
                     setFocusItemPosition(null);
                     setFocusedItem(null);
                     setFocusedScenario(null);
+                    if (stateRef.current.learnerId) {
+                      writeDebriefFocusedItem(
+                        makeDebriefFocusStorageKey(stateRef.current.learnerId, attemptId),
+                        null
+                      );
+                    }
+                    syncDebriefFocusUrl(null);
                   }}
                   className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-ink-faint transition-colors hover:bg-raised hover:text-ink"
                 >
@@ -2086,7 +3225,7 @@ export function DebriefWorkspace({
               id="debrief-tutor-composer"
               rows={1}
               value={composerInput}
-              onChange={(e) => setComposerInput(e.target.value)}
+              onChange={(e) => handleComposerChange(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -2097,7 +3236,7 @@ export function DebriefWorkspace({
               placeholder="Ask about a question"
               className="max-h-36 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-3.5 py-2 text-body leading-normal text-ink outline-none placeholder:text-ink-faint"
             />
-            {isStreaming ? (
+            {showLiveThinking ? (
               <button
                 type="button"
                 onClick={() => void handleStopTurn()}
@@ -2109,7 +3248,7 @@ export function DebriefWorkspace({
             ) : (
               <button
                 type="submit"
-                disabled={!composerInput.trim() || !sessionId || Boolean(assessmentLock)}
+                disabled={!composerInput.trim() || !sessionId || Boolean(assessmentLock) || tutorBusy}
                 className="btn-primary"
                 data-testid="tutor-send-button"
               >

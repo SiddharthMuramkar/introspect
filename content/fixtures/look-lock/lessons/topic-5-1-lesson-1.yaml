@@ -1,0 +1,48 @@
+lesson_id: topic-5-1-lesson-1
+topic_id: topic-5-1
+title: "Topic 5.1 · Lesson 1: Trace a stock-check loop"
+learner_title: Trace a stock-check loop
+slug: topic-5-1-lesson-1-stock-loop
+display_order: 1
+is_lab: true
+learning_goal: Step through loop transitions to verify clean stop_reason control and policy-violation detection.
+summary: Run the Cedar Point Warehouse stock-check simulator across normal and violation paths.
+task_statement_ids:
+  - "5.1"
+v1_2_flags:
+  - "5.1"
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: platform/handling-stop-reasons
+    scope_constraint: standard
+out_of_scope_guardrails: []
+widget_asset_ids:
+  - asset_ll_d5_simulator
+quiz_asset_ids:
+  - asset_ll_d5_quiz_1
+  - asset_ll_d5_quiz_2
+  - asset_ll_d5_quiz_3
+teaching_beats:
+  - beat_id: beat_1_run_loop_sim
+    title: Run the stock-check simulator
+    target_concept: Driving termination from stop_reason and catching prose-scanning faults.
+    exam_traps:
+      - Stopping via text search instead of stop_reason
+    check_goal: Learner runs both a clean completion and a violation trace.
+    asset_ids:
+      - asset_ll_d5_simulator
+    learner:
+      title: Step through a stock-check loop
+      explain: Cedar Point Warehouse reconciles shelf counts with its ledger. Run the loop below one event
+        at a time to see how `stop_reason` drives each transition.
+      try_it: Choose Send user request and click Step, then try both end_turn and the text-scanning
+        shortcut.
+      opener: Run one clean path to completion, then reset and test what happens when you stop by scanning
+        text.
+      starters:
+        - Why does scanning text for DONE fail?
+        - What happens when max_tokens cuts off a tool call?
+        - How many tool retries should a loop allow?

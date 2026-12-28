@@ -1,0 +1,52 @@
+scenario_id: mock-exam-3-s1
+archetype: A2
+title: "Scenario 1: Larkspur Library Catalog Helper"
+display_order: 1
+body_markdown: Larkspur Library’s desk helper checks branch shelves using `search_catalog`. Whenever
+  a patron mistypes a digit in an ISBN, the tool returns an empty list with no error marker.
+artifacts:
+  - artifact_id: art_m3s1_a2
+    title: Catalog Search Contract
+    kind: markdown
+    content: |-
+      - search_catalog(isbn, branch_code)
+      - Must distinguish invalid ISBN from zero copies on shelf
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m3s1_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "2.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: How should Larkspur Library revise `search_catalog` when a mistyped ISBN fails
+      checksum validation?
+    options:
+      - option_id: opt_m3s1k7m2p9
+        text_markdown: "Return `is_error: true` naming the malformed ISBN digit count so the helper asks the
+          patron to recheck."
+        distractor_flaw_type: null
+      - option_id: opt_m3s1r3v8n5
+        text_markdown: Return an empty shelf array silently so the helper reports the book is out of print.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m3s1m9c4w6
+        text_markdown: Strip the last four digits randomly until some unrelated catalog record matches.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m3s1z2h6b8
+        text_markdown: Dump raw database driver stack frames into the patron chat reply.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m3s1k7m2p9
+      per_option_rationales:
+        opt_m3s1k7m2p9: "Validation failures should return is_error: true with clear corrective guidance."
+        opt_m3s1r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m3s1m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m3s1z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: "Validation failures should return is_error: true with clear corrective guidance."
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: platform/handle-tool-calls
+          scope_constraint: standard

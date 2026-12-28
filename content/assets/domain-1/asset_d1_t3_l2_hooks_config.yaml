@@ -19,8 +19,8 @@ tutor_notes: >
   Step 1: the event name BeforeToolCall doesn't exist, so it becomes PreToolUse, and the matcher '.*'
   is narrowed to the full name of the billing server's issue_account_credit tool. Step 2: the echo
   command can't block anything, so it is replaced with a script that can. Step 4: the empty PostToolUse
-  command gets a cleanup script. Until step 4, an error about that empty command is expected.
-  The script files don't have to exist, and the reference's 5-second timeouts are optional.
+  command gets a cleanup script. The script files don't have to exist, and the reference's 5-second
+  timeouts are optional.
 tabs:
   - id: hooks_config
     label: ".claude/settings.json"
@@ -84,6 +84,22 @@ tabs:
           ]
         }
       }
+steps:
+  - beat_id: beat_1_hook_events_and_matchers
+    step_number: 1
+    format_checks:
+      - code: HOOKS_INVALID_EVENT_NAME
+      - code: HOOKS_OVERLY_BROAD_MATCHER
+      - code: HOOKS_INVALID_MATCHER_REGEX
+      - code: HOOKS_INVALID_MATCHER_TYPE
+  - beat_id: beat_2_pretooluse_deny_and_reason
+    step_number: 2
+    format_checks:
+      - code: HOOKS_NON_DETERMINISTIC_PRETOOL
+  - beat_id: beat_4_hook_config_audit
+    step_number: 4
+    format_checks:
+      - code: HOOKS_MISSING_COMMAND_OR_TYPE
 validation_rules:
   - id: pretooluse_credit_cap_matcher
     type: hook_exists
@@ -106,11 +122,8 @@ validation_rules:
       - beat_2_pretooluse_deny_and_reason
       - beat_4_hook_config_audit
     event: PreToolUse
-    matcher_must_match:
-      - mcp__billing__issue_account_credit
-    matcher_must_reject:
-      - mcp__billing__lookup_customer
-      - Read
+    fallback_events:
+      - BeforeToolCall
     require_command: true
     disallow_echo_only: true
     message: "Nothing stops a credit over the limit before it goes out. A check that only writes a message doesn't count."
@@ -126,6 +139,7 @@ validation_rules:
       - mcp__billing__issue_account_credit
       - Read
     require_command: true
+    disallow_echo_only: true
     message: "Nothing cleans up the ledger entry before Claude reads it."
 reference_solution:
   hooks_config: |

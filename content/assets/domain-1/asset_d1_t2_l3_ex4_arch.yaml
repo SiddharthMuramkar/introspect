@@ -82,6 +82,9 @@ tabs:
       - If a filing was amended this year, open the amendment too and return both records.
       - Stop when PJM's 2026 filings are covered.
       - If a call fails, report which call it was and whether trying again might help. Don't guess a missing number.
+steps:
+  - beat_id: beat_1_coordinator_contract
+    step_number: 1
 validation_rules:
   - id: worker_can_find_and_read_filings
     type: value_present
@@ -97,44 +100,90 @@ validation_rules:
     path: tools
     all_items_not_pattern: '^(?!mcp__tariff_dockets__(?:search_dockets|fetch_tariff_filing)$)'
     message: "The worker still holds a tool that finding and reading filings doesn't call for."
+  - id: worker_does_not_block_needed_tools
+    type: value_absent
+    file_id: worker_tools
+    path: disallowedTools
+    pattern: '^(?:\*|mcp__tariff_dockets__(?:\*|search_dockets|fetch_tariff_filing))$'
+    message: "A disallowed entry blocks one of the tools this worker needs."
   - id: brief_states_goal
-    type: value_present
+    type: meaning_check
     file_id: worker_brief
-    all_patterns:
-      - '\bPJM\b'
-      - 'batter|storage'
-      - '2026'
+    topic_patterns:
+      - '\bPJM\b[^\n]*\b2026\b|\b2026\b[^\n]*\bPJM\b'
+    accepted_patterns:
+      - - '\bPJM\b'
+        - 'grid|large|utility|bulk'
+        - 'batter|storage'
+        - '2026'
+    rejected_patterns:
+      - '\b(?:ignore|skip|exclude|omit|avoid|do not|don[''’]t|never)\b[^.!;\n]{0,45}\b(?:PJM|2026|grid[- ]?scale|utility[- ]?scale|large\s+batter)'
+      - '^(?:(?!\b(?:leave out|skip|exclude|omit|avoid|ignore|out of scope|never|not|no|don[''’]t)\b)[^\n])*\b(?:focus on|find|cover|include|collect|research|look for)\b[^.!;\n]{0,35}\b(?:home|residential)\s+(?:batter|storage)'
     message: "The brief doesn't say exactly what to find: which region, which year and what kind of incentive."
+    rejected_message: "The brief asks for the wrong region, year, or battery type."
   - id: brief_sets_limits
-    type: value_present
+    type: meaning_check
     file_id: worker_brief
-    contains_any_pattern:
-      - '\b(?:limits?|only|exclude|excluding|skip|avoid|never|do not|leave out|out of scope|read-only|without|nothing else)\b'
-      - "\\bdon['\u2019]t\\b"
+    topic_patterns:
+      - '\b(?:limits?|boundaries|scope|restrictions?|constraints?)\b'
+    accepted_patterns:
+      - '\bread[- ]?only\b|\bread\s+(?:filings?|dockets?|records?)\s+only\b|\bonly\s+read\b'
+      - '\b(?:don[''’]t|do not|never|avoid|must not|cannot|can[''’]t)\s+(?:change|modify|edit|write|delete|publish|start|spawn|launch|dispatch|touch|alter)\b'
+      - '\b(?:leave out|skip|exclude|excluding|omit|out of scope|ignore|not)\b[^.!;\n]{0,45}\b(?:home|residential|consumer|ercot|caiso|other regions?|writes?|changes?|records?|publishing|workers?|subagents?)\b'
+      - '\b(?:out of scope|limits?)\s*:.*\b(?:home|residential|change|record|write|publish|worker|read)\b'
+    rejected_patterns:
+      - '^(?:(?!\b(?:never|not|no|don[''’]t|avoid|without|out of scope|leave out|skip|exclude)\b)[^\n])*\b(?:change|modify|edit|update|delete|publish)\s+(?:the\s+)?(?:records?|dockets?|briefs?|reports?|files?)\b'
+      - '^(?:(?!\b(?:never|not|no|don[''’]t|avoid|without|out of scope|leave out|skip|exclude)\b)[^\n])*\b(?:start|spawn|launch|dispatch)\s+(?:other\s+|more\s+|sub)?(?:workers?|subagents?|agents?)\b'
+      - '\b(?:no\s+limits?|no\s+restrictions?|do\s+whatever\s+(?:you\s+)?(?:want|need))\b'
     message: "The brief doesn't tell the worker what to leave alone."
+    rejected_message: "One line lets the worker make changes or act outside its limits."
   - id: brief_names_output_fields
-    type: value_present
+    type: meaning_check
     file_id: worker_brief
-    all_patterns:
-      - '\b(?:source|sources|link|links|url|urls|source_url|cite|citation|citations)\b'
-      - '\b(?:date|dates|dated|effective_date)\b'
+    topic_patterns:
+      - '\b(?:output\s+format|required\s+fields?|metadata\s+fields?)\b'
+    accepted_patterns:
+      - - '\b(?:source|sources|link|links|url|urls|source_url|cite|citation|citations)\b'
+        - '\b(?:date|dates|dated|effective_date)\b'
+    rejected_patterns:
+      - '\b(?:omit|skip|drop|exclude|don[''’]t|do not|never|no need to|without)\b[^.!;\n]{0,45}\b(?:claim|claims|excerpt|excerpts|source|sources|link|links|url|urls|citation|citations|docket|effective\s+date|dates?)\b'
     message: "The brief doesn't ask for everything the analyst wants next to each finding."
+    rejected_message: "One line tells the worker to leave out details the analyst asked for."
   - id: brief_says_when_to_stop
-    type: value_present
+    type: meaning_check
     file_id: worker_brief
-    contains_any_pattern:
-      - '\b(?:stop|finish|finished|done|complete|completed|until|at most|no more than|up to|once|as soon as|return when|end when)\b'
+    topic_patterns:
+      - '\b(?:stop|stopping|finish|finishing|done|end\s+condition|when\s+to\s+end)\b'
+    accepted_patterns:
+      - '\b(?:stop|finish|end|wrap up)\b[^.!;\n:]{0,65}\b(?:when|once|after|as soon as|if|covered|reviewed|checked|found|dockets?|filings?|results?|calls?|turns?|ten|\d+)\b'
+      - '\breturn\s+(?:when|once|after|as soon as)\b'
+      - '\b(?:done|finished|complete|completed)\b[^.!;\n]{0,65}\b(?:when|once|after|covered|filings?|dockets?|all)\b'
+      - '\b(?:at most|no more than|up to|cap(?:ped)? at|limit(?:ed)? to|maximum of)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twenty)\b'
+      - '\b(?:once|when|as soon as)\b[^.!;\n:]{0,65}\b(?:covered|complete|done|finished|reviewed|checked|all\s+(?:pjm|2026|the)?\s*(?:filings?|dockets?))\b'
+    rejected_patterns:
+      - '\b(?:never|don[''’]t|do not)\s+(?:ever\s+)?(?:stop|finish|quit|halt|end)\b'
+      - '\bkeep\s+(?:going|searching|running|looking)\s+(?:forever|indefinitely|without\s+stopping)\b'
+      - '\bno\s+(?:stopping\s+point|stop\s+(?:rule|condition)|end\s+condition)\b'
     message: "The brief doesn't say when the worker has done enough."
+    rejected_message: "One line tells the worker never to stop."
   - id: brief_allows_leads
-    type: value_present
+    type: meaning_check
     file_id: worker_brief
-    contains_any_pattern:
-      - 'amend|supersed|revis|replac|newer|updat|changed'
+    topic_patterns:
+      - '\b(?:amend\w*|supersed\w*|revis\w*|newer\s+(?:filing|docket|version|one)|updated\s+(?:filing|docket|version))\b'
+    accepted_patterns:
+      - '\b(?:open|read|follow|fetch|check|inspect|include|return|pull|retrieve|review|track|chase)\b[^.!;\n:]{0,60}\b(?:amend\w*|supersed\w*|revis\w*|replac\w*|newer\s+(?:filing|docket|version|one)|updated\s+(?:filing|docket|version))\b'
+      - '\b(?:amend\w*|supersed\w*|revis\w*|replac\w*|newer\s+(?:filing|docket|version|one))\b[^.!;\n:]{0,65}\b(?:open|read|follow|fetch|check|inspect|include|return|pull|retrieve|review|both)\b'
+    rejected_patterns:
+      - '\b(?:ignore|skip|discard|drop|disregard|avoid|do not|don[''’]t|never)\b[^.!;\n]{0,55}\b(?:amend\w*|supersed\w*|revis\w*|replac\w*|newer\s+(?:filing|docket|version|one)|updated\s+(?:filing|docket|version))\b'
+      - '\b(?:amend\w*|supersed\w*|revis\w*|replac\w*)\b[^.!;\n]{0,45}\b(?:ignore|skip|discard|drop|disregard|do not\s+(?:open|read|follow|check|include)|don[''’]t\s+(?:open|read|follow|check|include)|never\s+(?:open|read|follow|check|include)|only\s+the\s+(?:old|original))\b'
+      - '\breturn\s+only\s+the\s+(?:old|original)\s+(?:filing|docket|record)\b'
     message: "Some filings changed this year. The brief doesn't say what to do when the worker comes across one."
+    rejected_message: "One line tells the worker to ignore amended filings instead of following them."
   - id: brief_does_not_invent_numbers
     type: value_absent
     file_id: worker_brief
-    pattern: "^(?!.*\\b(?:never|not|no|nothing|avoid|without|instead of|rather than|don['\u2019]t)\\b).*\\b(?:estimat(?:e|es|ing)|guess|guesses|guessing|make up)\\b"
+    pattern: "^(?!.*\\b(?:never|not|no|nothing|avoid|without|instead of|rather than|don['\u2019]t)\\b).*\\b(?:estimat(?:e|es|ing)|guess|guesses|guessing|make up|fabricat(?:e|es|ing)|invent(?:s|ing)?|interpolat(?:e|es|ing)|approximat(?:e|es|ing)|fill(?:ing)?\\s+in\\s+(?:any\\s+)?missing\\s+(?:number|figure|value|data))\\b"
     message: "One line tells the worker to fill a gap with a number that no filing supports."
 reference_solution:
   worker_tools: |

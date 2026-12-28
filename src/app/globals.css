@@ -105,6 +105,10 @@
     outline-offset: 2px;
   }
 
+  [data-pointer-focus="true"]:focus-visible {
+    outline: none;
+  }
+
   button:not(:disabled),
   summary {
     cursor: pointer;
@@ -281,7 +285,8 @@
 
   /* Tutor markdown */
   .prose-tutor {
-    max-width: 74ch;
+    min-width: 0;
+    max-width: min(74ch, 100%);
     color: var(--color-ink-body);
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
@@ -341,6 +346,52 @@
 
   .prose-tutor li::marker {
     color: rgb(252 224 177 / 0.75);
+  }
+
+  .prose-tutor .prose-table-wrap {
+    margin-block: 0.8em;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .prose-tutor-compact .prose-table-wrap {
+    margin-block: 0.65em;
+  }
+
+  .prose-tutor table {
+    width: 100%;
+    border: 0;
+    border-collapse: collapse;
+    background-color: transparent;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .prose-tutor :is(th, td) {
+    padding-block: 0.35em;
+    padding-inline: 0;
+    border: 0;
+    border-bottom: 1px solid var(--color-line);
+    background-color: transparent;
+    text-align: left;
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .prose-tutor :is(th, td):not(:last-child) {
+    padding-right: 0.75rem;
+  }
+
+  .prose-tutor th {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+
+  .prose-tutor :is(th, td) code {
+    overflow-wrap: normal;
+    word-break: normal;
   }
 
   .prose-tutor strong,

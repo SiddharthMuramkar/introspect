@@ -957,6 +957,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         });
       });
       try {
+        await page.waitForTimeout(550);
         await page.getByTestId('step-back-button').click();
         const barError = page
           .getByTestId('step-navigation')
@@ -1161,18 +1162,25 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     });
 
     const stopButton = page.getByTestId('tutor-stop-button');
+    await page.waitForTimeout(550);
     const [stopRequest] = await Promise.all([
       page.waitForRequest((request) => new URL(request.url()).pathname === '/api/tutor/stop'),
       stopButton.click(),
     ]);
     expect(stopRequest.postDataJSON().logicalTurnId).toBe(slowTurnId);
-    await expect(page.getByTestId('tutor-status-notice')).toContainText('Reply stopped.');
+    await expect(page.getByTestId('tutor-status-notice')).toContainText(
+      'Stopped before the reply began.'
+    );
+    await expect(page.getByTestId('tutor-try-again-button')).toBeVisible();
+    await expect(page.getByTestId('message-user')).toHaveCount(1);
     await expect(page.getByText('SHOULD_BE_STOPPED_BEFORE_COMMIT')).toHaveCount(0);
     await expect(page.getByText('SECRET_E2E_REASONING_NEVER_SHOWN')).toHaveCount(0);
 
-    // Turn 2 (length-stopped) -> Retry reply without duplicating user message!
+    // Turn 2 (length-stopped) -> clears prior Try again & retries without duplicating user message!
     await composer.fill('Explain PreToolUse permissionDecision deny.');
+    await page.waitForTimeout(550);
     await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('tutor-try-again-button')).toHaveCount(0);
 
     await expect(page.getByTestId('incomplete-reply-banner')).toBeVisible({ timeout: 5_000 });
     await page.getByTestId('retry-reply-button').click();
@@ -1182,7 +1190,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       { timeout: 5_000 }
     );
     await expect(page.getByTestId('incomplete-reply-banner')).toHaveCount(0);
-    await expect(page.getByTestId('message-user')).toHaveCount(1);
+    await expect(page.getByTestId('message-user')).toHaveCount(2);
     await expect(page.getByText('SECRET_RETRY_REASONING_NEVER_SHOWN')).toHaveCount(0);
 
     // Click inline [1] citation -> official source card & XSS-safe untrusted rendering!
@@ -1512,6 +1520,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('extra-widgets-region')).toHaveCount(0);
 
     // 5. Move back to Step 1 -> Step 1's 2 extra widgets under "Another way to see it" are still preserved!
+    await page.waitForTimeout(550);
     await page.getByTestId('step-back-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
     await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
@@ -1539,7 +1548,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
           reset: true,
           namespace,
           replies: [
-            { matchUserText: 'slow question', content: 'TOO_LATE', finishReason: 'stop', delayMs: 8_000 },
+            { matchUserText: 'slow question', content: 'Finished Step 1 reply.', finishReason: 'stop', delayMs: 2_500 },
           ],
         }),
       });
@@ -1551,7 +1560,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(sim).toBeVisible();
     const composer = page.locator('#lesson-tutor-composer');
 
-    // Dropped connection + failed refresh: the message goes back in the composer, the Lesson stays
+    // Dropped connection + failed refresh: the question stays with "The connection was interrupted." + "Try again", and the Lesson stays
     let offline = true;
     await page.route('**/api/tutor', (route) => (offline ? route.abort() : route.fallback()));
     await page.route('**/api/lesson/session*', (route) =>
@@ -1562,9 +1571,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await openTutorIfMobile(page, isMobile);
     await composer.fill('My long question');
     await page.getByTestId('tutor-send-button').click();
-    await expect(page.getByTestId('tutor-turn-error')).toContainText('try again');
-    await expect(composer).toHaveValue('My long question');
-    await expect(page.getByTestId('message-user')).toHaveCount(0);
+    await expect(page.getByTestId('tutor-turn-error')).toContainText(
+      'The connection was interrupted.'
+    );
+    await expect(page.getByTestId('tutor-try-again-button')).toBeVisible();
+    await expect(page.getByTestId('message-user')).toHaveCount(1);
+    await expect(page.getByTestId('message-user')).toContainText('My long question');
     await closeTutorIfMobile(page, isMobile);
     await expect(sim).toBeVisible();
     const refreshNotice = page.getByTestId('lesson-refresh-notice');
@@ -1580,7 +1592,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       /^[0-9a-f]{64}$/
     );
 
-    // Changing step during a reply stops it first, and its late refresh does not undo the change
+    // Changing step during a reply does NOT stop it (#146), and the reply finishes above Step 2's opener
     await openTutorIfMobile(page, isMobile);
     await composer.fill('A slow question');
     const [slowRequest] = await Promise.all([
@@ -1598,10 +1610,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     });
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
-    expect(order).toEqual(['/api/tutor/stop', '/api/lesson/progress']);
+    expect(order).toEqual(['/api/lesson/progress']);
     await openTutorIfMobile(page, isMobile);
-    await expect(composer).toHaveValue('A slow question');
-    await expect(page.getByTestId('tutor-send-button')).toBeEnabled();
+    await expect(
+      page.getByTestId('message-assistant').filter({ hasText: 'Finished Step 1 reply.' })
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('tutor-send-button')).toBeVisible();
     await closeTutorIfMobile(page, isMobile);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
     await page.getByTestId('step-back-button').click();
@@ -1729,10 +1743,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
     await expect(liveRegion).toContainText('The code in this step has a bug');
 
+    await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
     await expect(liveRegion).toContainText('was still running, so the program canceled the lookup');
 
+    await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
     await expect(liveRegion).toContainText('A loop that stops after 3 rounds');
@@ -1933,8 +1949,10 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('tutor-send-button')).toBeVisible();
     await closeTutorIfMobile(page, isMobile);
 
+    await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
+    await page.waitForTimeout(550);
     await page.getByTestId('step-back-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
 
@@ -2447,6 +2465,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     ]);
 
     // Returning to Step 1 and reloading keeps Step 1 collapsed with its 3 diagram sources
+    await page.waitForTimeout(550);
     await page.getByTestId('step-back-button').click();
     await expect(page.getByTestId('step-title')).toContainText('An agent is a loop');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');

@@ -138,19 +138,47 @@ tabs:
           "required": ["warehouse_code"]
         }
       }
+steps:
+  - beat_id: beat_2_strict_input_schema
+    step_number: 2
+    format_checks:
+      - code: TOOL_SCHEMA_INVALID_NAME
+      - code: TOOL_SCHEMA_MISSING_DESCRIPTION
+      - code: TOOL_SCHEMA_SPARSE_DESCRIPTION
+      - code: TOOL_SCHEMA_USE_INPUT_SCHEMA
+      - code: TOOL_SCHEMA_MISSING_INPUT_SCHEMA
+      - code: TOOL_SCHEMA_INVALID_INPUT_SCHEMA_TYPE
+      - code: TOOL_SCHEMA_MISSING_PROPERTIES
+      - code: TOOL_SCHEMA_INVALID_PROP
+      - code: TOOL_SCHEMA_MISSING_PROP_TYPE
+      - code: TOOL_SCHEMA_AMBIGUOUS_PROP_TYPE
+      - code: TOOL_SCHEMA_INVALID_PROP_TYPE
+      - code: TOOL_SCHEMA_ARRAY_MISSING_ITEMS
+      - code: TOOL_SCHEMA_INVALID_REQUIRED
+      - code: TOOL_SCHEMA_DUPLICATE_REQUIRED
+      - code: TOOL_SCHEMA_REQUIRED_NOT_IN_PROPERTIES
+  - beat_id: beat_3_format_and_units
+    step_number: 3
+    format_checks:
+      - code: TOOL_SCHEMA_MISSING_PROP_DESCRIPTION
 validation_rules:
   - id: credit_description_purpose_and_boundary
-    type: value_present
+    type: meaning_check
     file_id: issue_freight_credit
     beat_ids:
       - beat_2_strict_input_schema
       - beat_3_format_and_units
     path: description
     min_length: 45
-    all_patterns:
-      - 'credit|invoice|shipment'
-      - 'do not|don''t|instead|only|after|when|use this|not for|avoid'
+    topic_patterns:
+      - '\b(?:credit|invoice|shipment)\b'
+    accepted_patterns:
+      - - 'credit|invoice|shipment'
+        - 'do not|don''t|instead|only|after|when|use this|not for|avoid'
+    rejected_patterns:
+      - '^(?:(?!\b(?:do not|don''t|never|not\s+for|not\s+to|avoid)\b)[^\n])*\b(?:use\s+this(?:\s+tool)?|call\s+this(?:\s+tool)?)\b[^.!;\n]{0,40}\b(?:cancel\w*\s+(?:pending\s+)?pickups?|check\s+delivery\s+status)\b'
     message: "Expand the freight-credit tool description to explain what it does and when to use or avoid it."
+    rejected_message: "The freight-credit description tells Claude to use this tool for the wrong job."
   - id: credit_input_schema_object
     type: value_present
     file_id: issue_freight_credit
@@ -183,7 +211,19 @@ validation_rules:
     any_of_paths:
       - input_schema.properties.shipment_id.type
       - parameters.properties.shipment_id.type
+    equals: string
     message: "Keep the shipment ID among the inputs of the freight-credit tool."
+  - id: credit_amount_type
+    type: value_present
+    file_id: issue_freight_credit
+    beat_ids:
+      - beat_2_strict_input_schema
+      - beat_3_format_and_units
+    any_of_paths:
+      - input_schema.properties.amount_cents.type
+      - parameters.properties.amount_cents.type
+    equals: integer
+    message: "The credit amount must be an integer, not text or another type."
   - id: credit_pallet_numbers_items
     type: value_present
     file_id: issue_freight_credit
@@ -194,43 +234,77 @@ validation_rules:
       - input_schema.properties.pallet_numbers.items.type
       - input_schema.properties.pallet_numbers.items.enum
       - input_schema.properties.pallet_numbers.items.anyOf
+      - parameters.properties.pallet_numbers.items.type
+      - parameters.properties.pallet_numbers.items.enum
+      - parameters.properties.pallet_numbers.items.anyOf
     message: "The pallet list never says what kind of value it holds."
+  - id: credit_pallet_numbers_integer
+    type: value_present
+    file_id: issue_freight_credit
+    beat_ids:
+      - beat_3_format_and_units
+    path: input_schema.properties.pallet_numbers.items.type
+    equals: integer
+    message: "Each pallet label in the list must be a whole number."
   - id: credit_shipment_id_pattern
     type: value_present
     file_id: issue_freight_credit
     beat_ids:
       - beat_3_format_and_units
     path: input_schema.properties.shipment_id.pattern
-    min_length: 3
+    regex_must_match:
+      - "SHP-20481736"
+      - "SHP-00000001"
+    regex_must_reject:
+      - "20481736"
+      - "ABC-20481736"
+      - "shp-20481736"
+      - "SHP-ABCDEFGH"
+      - "not-an-id"
     message: "Add a rule that only accepts shipment IDs in the fixed format."
   - id: credit_amount_unit
-    type: value_present
+    type: meaning_check
     file_id: issue_freight_credit
     beat_ids:
       - beat_3_format_and_units
     path: input_schema.properties.amount_cents.description
-    pattern: 'cent|usd|dollar|penn|currency|\$'
+    topic_patterns:
+      - '\b(?:amount|credit|currency|unit|usd|dollar|\$)\b'
+    accepted_patterns:
+      - '\b(?:cents?|pennies|1/100)\b'
+    rejected_patterns:
+      - '^(?:(?!\bcents?\b)[^\n])*\b(?:in\s+(?:whole\s+)?(?:us\s+|usd\s+)?dollars?|dollar\s+amount)\b'
     message: "State the unit for the credit amount where Claude will read it."
+    rejected_message: "The credit amount description states the wrong unit."
   - id: credit_reason_code_enum
     type: value_present
     file_id: issue_freight_credit
     beat_ids:
       - beat_3_format_and_units
     path: input_schema.properties.reason_code.enum
-    min_length: 2
-    message: "The credit reason code still accepts any value."
+    contains:
+      - carrier_delay
+      - damaged_pallet
+      - billing_overcharge
+    message: "The credit reason code doesn't match the three accepted reasons."
   - id: holds_description_purpose_and_boundary
-    type: value_present
+    type: meaning_check
     file_id: query_customs_holds
     beat_ids:
       - beat_2_strict_input_schema
       - beat_3_format_and_units
     path: description
     min_length: 45
-    all_patterns:
-      - 'hold|customs|warehouse'
-      - 'do not|don''t|instead|only|when|use this|read-only|not for|avoid'
+    topic_patterns:
+      - '\b(?:hold|holds|customs|warehouse)\b'
+    accepted_patterns:
+      - - 'hold|customs|warehouse'
+        - 'do not|don''t|cannot|can''t|instead|only|when|use this|read-only|not for|avoid'
+    rejected_patterns:
+      - '^(?:(?!\b(?:do not|don''t|never|cannot|can''t|not\s+for|not\s+to|avoid)\b)[^\n])*\b(?:use\s+this(?:\s+tool)?|call\s+this(?:\s+tool)?|also|can)\b[^.!;\n]{0,30}\breleases?\s+(?:customs\s+)?holds?\b'
+      - '\blooks?\s+up\s+and\s+releases?\s+(?:customs\s+)?holds?\b'
     message: "Expand the customs-holds tool description to state what it retrieves and when to use or avoid it."
+    rejected_message: "The customs-holds description says this tool can release holds, but it is read-only."
   - id: holds_required_warehouse
     type: value_present
     file_id: query_customs_holds
@@ -250,6 +324,15 @@ validation_rules:
       - input_schema.properties.warehouse_code.pattern
       - input_schema.properties.warehouse_code.enum
     min_length: 2
+    regex_must_match:
+      - "LAX"
+      - "RTM"
+    regex_must_reject:
+      - "lax"
+      - "LA"
+      - "123"
+      - "not-a-code"
+    all_items_match_pattern: '^[A-Z]{3}$'
     message: "Limit the warehouse code to its fixed format or to the known codes."
   - id: holds_status_filters_items
     type: value_present
@@ -267,11 +350,12 @@ validation_rules:
     file_id: query_customs_holds
     beat_ids:
       - beat_3_format_and_units
-    any_of_paths:
-      - input_schema.properties.status_filters.items.enum
-      - input_schema.properties.status_filters.items.anyOf
-    min_length: 2
-    message: "The status filters accept hold statuses that don't exist."
+    path: input_schema.properties.status_filters.items.enum
+    contains:
+      - awaiting_invoice
+      - inspection_pending
+      - tariff_review
+    message: "The status filters don't match the three accepted hold statuses."
 reference_solution:
   issue_freight_credit: |
     {

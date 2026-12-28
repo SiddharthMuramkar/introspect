@@ -1,0 +1,41 @@
+asset_id: asset_ll_d1_quiz_3
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: Harbor Dispatch Check 3
+check_id: chk_ll_d1_q3
+check_kind: single_choice
+covers_beat_id: beat_2_stop_checks
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+tutor_notes: Sample comprehension check for topic-1-1-lesson-1.
+prompt_markdown: When should the Harbor Dispatch harness show the final note to the dock clerk?
+options:
+  - option_id: opt_d1q3m4k8p2
+    label: When response.stop_reason is "end_turn" with no pending tool call
+    detail: Driven directly by the structured API contract.
+  - option_id: opt_d1q3n7v3r9
+    label: As soon as the first assistant sentence contains a period
+    detail: Depends on free-form wording instead of structured fields.
+  - option_id: opt_d1q3c5x2w6
+    label: Right after the first tool request before reading the tool result
+    detail: Ignores the structured turn state.
+  - option_id: opt_d1q3h8q4b1
+    label: When response.stop_reason is "max_tokens" mid-request
+    detail: Adds arbitrary timing or truncation risk.
+server_only:
+  correct_option_ids:
+    - opt_d1q3m4k8p2
+  per_option_rationales:
+    opt_d1q3m4k8p2: Reading the structured stop_reason and appending tool_result keeps the loop reliable.
+    opt_d1q3n7v3r9: Free-form wording can vary across turns and does not guarantee safe branching.
+    opt_d1q3c5x2w6: Ignoring structured turn state breaks tool handoff ordering.
+    opt_d1q3h8q4b1: Arbitrary timing or truncated output must never drive tool execution.
+  explanation_summary: Branch strictly on stop_reason and return each tool output as a matched tool_result.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: agent-sdk/agent-loop
+      scope_constraint: standard

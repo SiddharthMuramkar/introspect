@@ -279,6 +279,9 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
     expect(text).toContain('Needs review');
     expect(text).toContain('Almost there');
     expect(text).toContain('Mastered');
+    expect(text).toContain(
+      "If you take a topic test again on the same day, that run is practice and doesn't change your status."
+    );
     expect(text).toContain('Mock exam scores stay separate');
     expect(text).toContain('Tutor stays off during topic tests and mock exams');
 
@@ -301,6 +304,11 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
     expect(text).toContain('100–1,000');
     expect(text).toContain('Credly');
     expect(text).toContain('12 months');
+    expect(text).toContain('English and Japanese only');
+    expect(text).toContain('closed book');
+    expect(text).toContain('English is your second language');
+    expect(text).toContain('3 to 5 business days');
+    expect(text).toContain('Checked on December 27, 2026');
     expect(text).toContain('48 hours');
     expect(text).toContain('1 hour');
     expect(text).toContain('14 days');

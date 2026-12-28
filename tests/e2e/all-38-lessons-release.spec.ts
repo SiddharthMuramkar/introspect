@@ -168,7 +168,7 @@ const TRY_IT_RUNS: Array<{
       3: [
         ['Send user request', 'Model returns stop_reason: "end_turn"'],
         ...[
-          'Stop retrying and explain the failure (end_turn)',
+          'Stop retrying and explain the failure',
           'Hand off to a human with error details',
         ].map((ending) => [
           'Send user request',
@@ -209,8 +209,14 @@ const TRY_IT_RUNS: Array<{
           'Set tool_choice: { type: "tool", name: "extract_invoice" }',
           'Enable manual extended thinking with forced tool_choice',
         ],
-        ['Set tool_choice: { type: "any" }'],
-        ['Set tool_choice: { type: "auto" }'],
+        [
+          'Set tool_choice: { type: "any" }',
+          'Enable manual extended thinking with tool_choice: "any"',
+        ],
+        [
+          'Set tool_choice: { type: "auto" }',
+          'Enable manual extended thinking with tool_choice: "auto"',
+        ],
       ],
     },
   },
@@ -221,18 +227,19 @@ const TRY_IT_RUNS: Array<{
       3: [
         [
           'Generate structured JSON candidate',
-          'Candidate fits schema, but line sum differs from total',
+          'Claude reads $700 where the manifest prints $1,200',
           'Send the $500 difference back for 1 repair',
+          'Retry 1 reconciles the line sum and total',
         ],
         [
           'Generate structured JSON candidate',
-          'Candidate fits schema, but line sum differs from total',
-          'Route to a person (source contradicts itself)',
+          'Claude leaves out the $500 storage fee stamped waived',
+          'Route to a person',
         ],
         [
           'Generate structured JSON candidate',
           'Candidate omits a required field or enum value',
-          'Retry 1 still fails schema -> route to quarantine',
+          'Retry 1 still fails schema',
         ],
       ],
     },
@@ -442,6 +449,7 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
       for (let stepIdx = 0; stepIdx < totalBeats; stepIdx++) {
         const beat = lesson.teaching_beats[stepIdx];
         if (stepIdx > 0) {
+          await page.waitForTimeout(550);
           await page.getByTestId('step-next-button').click();
           await expect(page.getByTestId('step-indicator')).toHaveText(
             `Step ${stepIdx + 1} of ${totalBeats}`,
@@ -563,14 +571,16 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
     await expect(choices).toHaveCount(firstStage.choices.length);
     expect(await orderOf(choices)).toEqual(shownOrder);
 
-    // 2. Walkthrough, after a choice: every outcome shows and the Learner's own is named in text
+    // 2. Walkthrough, after a choice: Learner's outcome shows immediately, other options open under disclosure
     const picked = firstStage.choices[0].choice_id;
     await widget.getByTestId(`scenario-choice-${picked}`).click();
     await widget.getByTestId('scenario-commit-choice').click();
     const latest = widget.getByTestId('scenario-latest-outcome');
     await expect(latest).toBeVisible();
+    await latest.getByTestId('scenario-latest-other-options-toggle').click();
     for (const choice of firstStage.choices) {
       const outcome = latest.getByTestId(`scenario-latest-choice-outcome-${choice.choice_id}`);
+      await expect(outcome).toBeVisible();
       await expect(outcome).toContainText(squash(choice.consequence_markdown).slice(0, 40));
       await expect(outcome.locator('[data-risk-level]')).toHaveCount(1);
       await expect(outcome.getByText('Your choice')).toHaveCount(
@@ -579,6 +589,7 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
     }
 
     // 3. Step check, before and after the answer
+    await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     const card = page.getByTestId('concept-check-card');
     const options = card.locator('[data-testid^="concept-check-option-"]');
@@ -619,6 +630,7 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
 
     // The last step asks for the whole repair.
     for (const step of [2, 3, 4]) {
+      await page.waitForTimeout(550);
       await page.getByTestId('step-next-button').click();
       await expect(page.getByTestId('step-indicator')).toHaveText(`Step ${step} of 4`);
     }
@@ -645,13 +657,13 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
     const emptied = await check('# Project notes\n');
     expect(emptied.valid).toBe(false);
     expect(emptied.diagnostics.some((d) => d.code.startsWith('CONFIG_RULE_'))).toBe(true);
-    await expect(summary).toContainText(/[1-9]\d* errors?/);
+    await expect(summary).toContainText(/[1-9]\d* things? to fix in this Step/);
 
     // Repaired file: passes with nothing left to fix
     const repaired = await check(asset.reference_solution.root_claude_md);
     expect(repaired.valid).toBe(true);
     expect(repaired.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-    await expect(summary).not.toContainText(/[1-9]\d* errors?/);
+    await expect(summary).toHaveText('Step 4 done.');
   });
 
   test('Issue #108: the Try it lines of Lessons 1.1.2, 2.1.2, 4.2.3 and 5.1.2 can be followed word for word by keyboard', async ({
@@ -719,12 +731,29 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
               .filter({ has: page.getByText(label, { exact: true }) });
             await expect(choice, `${where}: "${label}" is on screen`).toHaveCount(1);
             const radio = choice.getByRole('radio');
-            await sim.locator('input[type="radio"]:checked').focus();
-            for (let i = 0; i < 6 && !(await radio.isChecked()); i += 1) {
-              await page.keyboard.press('ArrowDown');
+            const totalChoices = await sim.locator('input[type="radio"]').count();
+            const stepBtn = sim.getByTestId('sim-step-button');
+            if (totalChoices >= 2) {
+              await expect(
+                sim.locator('input[type="radio"]:checked'),
+                `${where}: nothing pre-selected when ${totalChoices} choices exist`
+              ).toHaveCount(0);
+              await expect(stepBtn).toBeDisabled();
+              await sim.locator('input[type="radio"]').first().focus();
+              if (await radio.evaluate((el) => el === document.activeElement)) {
+                await page.keyboard.press('Space');
+              } else {
+                for (let i = 0; i < 8 && !(await radio.isChecked()); i += 1) {
+                  await page.keyboard.press('ArrowDown');
+                }
+              }
+            } else {
+              await sim.locator('input[type="radio"]:checked').focus();
             }
             await expect(radio, `${where}: "${label}" is picked`).toBeChecked();
-            await tabTo(sim.getByTestId('sim-step-button'));
+            await expect(stepBtn).toBeEnabled();
+            await tabTo(stepBtn);
+            await page.waitForTimeout(520);
             await page.keyboard.press('Enter');
             await expect(stepCount).toContainText(`Steps: ${index + 1}`);
           }
@@ -773,10 +802,12 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
 
     // 2. Step through all 4 steps and complete the 3-question quiz
     for (let stepIdx = 0; stepIdx < 3; stepIdx++) {
+      await page.waitForTimeout(550);
       await page.getByTestId('step-next-button').click();
       await expect(page.getByTestId('step-indicator')).toHaveText(`Step ${stepIdx + 2} of 4`);
     }
 
+    await page.waitForTimeout(550);
     await page.getByTestId('take-quiz-button').click();
     await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible();
 
@@ -785,6 +816,7 @@ test.describe('Ticket #73 — Full 38-Lesson v2 release verification & guest-to-
       await page.getByTestId(`concept-check-option-${quizAnswers[q]}`).click();
       await page.getByTestId('concept-check-submit').click();
       await expect(page.getByTestId('concept-check-feedback')).toBeVisible();
+      await page.waitForTimeout(550);
       if (q < quizAnswers.length - 1) {
         await page.getByTestId('quiz-next-button').click();
       } else {

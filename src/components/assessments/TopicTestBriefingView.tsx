@@ -3,9 +3,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { markAttemptFreshStart } from '@/lib/assessments/offline-buffer';
+import {
+  ABANDON_NO_REPLY_MESSAGE,
+  START_CHECKING_MESSAGE,
+  TEST_REQUEST_TIMEOUT_MS,
+  computeSaveRetryDelayMs,
+  fetchWithTimeout,
+} from '@/lib/assessments/offline-save';
+import { checkStartOutcomeOnce } from './briefing-recovery';
 import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
+import {
+  getBrowserCalendarContext,
+  getMsUntilNextLocalMidnight,
+  isSameCalendarDate,
+} from '@/lib/assessments/same-day-practice';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 import { formatAccuracyPct } from '@/lib/mastery/types';
+import { isSameFormActiveAttempt } from '@/lib/mocks/format-remaining';
 import type {
   ActiveAssessmentAttemptSummary,
   ActiveTutorTurnHint,
@@ -48,6 +63,7 @@ export function TopicTestBriefingView({
   topicId,
 }: TopicTestBriefingViewProps) {
   const router = useRouter();
+  const [briefing, setBriefing] = useState<AssessmentBriefingDTO>(initialBriefing);
   const [activeAttempt, setActiveAttempt] = useState<ActiveAssessmentAttemptSummary | null>(
     initialBriefing.activeAttempt
   );
@@ -62,9 +78,78 @@ export function TopicTestBriefingView({
   const [abandonBusy, setAbandonBusy] = useState(false);
 
   const [startBusy, setStartBusy] = useState(false);
+  const [checkingStartOutcome, setCheckingStartOutcome] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [wouldBePractice, setWouldBePractice] = useState(false);
 
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const startRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startRecoveryAbortRef = useRef<AbortController | null>(null);
+  const startRecoveryAttemptRef = useRef<number>(0);
+  const startRecoveryInFlightRef = useRef<boolean>(false);
+  const isMountedRef = useRef<boolean>(true);
+  const waitingForTutorRef = useRef(waitingForTutor);
+  waitingForTutorRef.current = waitingForTutor;
+  const checkingStartOutcomeRef = useRef(checkingStartOutcome);
+  checkingStartOutcomeRef.current = checkingStartOutcome;
+
+  useEffect(() => {
+    setBriefing(initialBriefing);
+    setActiveAttempt(initialBriefing.activeAttempt);
+    setActiveTutorTurn(initialBriefing.activeTutorTurn);
+  }, [initialBriefing]);
+
+  useEffect(() => {
+    const lastEndedAt = briefing.lastEndedAt ?? null;
+    if (!lastEndedAt) {
+      setWouldBePractice(false);
+      return;
+    }
+
+    const serverNowMs =
+      typeof briefing.serverNow === 'string' &&
+      !Number.isNaN(Date.parse(briefing.serverNow))
+        ? Date.parse(briefing.serverNow)
+        : null;
+    const mountClientMs = Date.now();
+    const getEffectiveNow = () =>
+      serverNowMs !== null ? new Date(serverNowMs + (Date.now() - mountClientMs)) : new Date();
+
+    let midnightTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearMidnightTimer = () => {
+      if (midnightTimer) {
+        clearTimeout(midnightTimer);
+        midnightTimer = null;
+      }
+    };
+
+    const recompute = () => {
+      clearMidnightTimer();
+      const ctx = getBrowserCalendarContext();
+      const effectiveNow = getEffectiveNow();
+      const isPracticeNow = isSameCalendarDate(lastEndedAt, effectiveNow, ctx);
+      setWouldBePractice(isPracticeNow);
+      if (isPracticeNow) {
+        const msUntilMidnight = getMsUntilNextLocalMidnight(effectiveNow, ctx);
+        midnightTimer = setTimeout(recompute, Math.min(msUntilMidnight + 500, 24 * 60 * 60 * 1000));
+      }
+    };
+
+    recompute();
+    const onFocusOrVisible = () => {
+      if (document.visibilityState !== 'hidden') {
+        recompute();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    return () => {
+      clearMidnightTimer();
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [briefing.lastEndedAt, briefing.serverNow]);
 
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current) {
@@ -73,12 +158,219 @@ export function TopicTestBriefingView({
     }
   }, []);
 
+  const stopStartRecovery = useCallback(() => {
+    if (startRecoveryTimerRef.current) {
+      clearTimeout(startRecoveryTimerRef.current);
+      startRecoveryTimerRef.current = null;
+    }
+    if (startRecoveryAbortRef.current) {
+      startRecoveryAbortRef.current.abort();
+      startRecoveryAbortRef.current = null;
+    }
+    startRecoveryInFlightRef.current = false;
+    startRecoveryAttemptRef.current = 0;
+  }, []);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      stopPolling();
+      stopStartRecovery();
+    };
+  }, [stopPolling, stopStartRecovery]);
+
+  const runStartOutcomeCheckRef = useRef<() => Promise<void>>(async () => {});
+
+  const scheduleNextStartOutcomeCheck = useCallback(() => {
+    if (startRecoveryTimerRef.current) {
+      clearTimeout(startRecoveryTimerRef.current);
+      startRecoveryTimerRef.current = null;
+    }
+    if (!isMountedRef.current || !checkingStartOutcomeRef.current) return;
+    const delayMs = computeSaveRetryDelayMs(startRecoveryAttemptRef.current);
+    startRecoveryAttemptRef.current += 1;
+    startRecoveryTimerRef.current = setTimeout(() => {
+      startRecoveryTimerRef.current = null;
+      void runStartOutcomeCheckRef.current();
+    }, delayMs);
+  }, []);
+
+  const runStartOutcomeCheck = useCallback(async () => {
+    if (!isMountedRef.current || !checkingStartOutcomeRef.current) return;
+    if (startRecoveryInFlightRef.current) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      scheduleNextStartOutcomeCheck();
+      return;
+    }
+
+    startRecoveryInFlightRef.current = true;
+    const controller = new AbortController();
+    startRecoveryAbortRef.current = controller;
+
+    try {
+      const outcome = await checkStartOutcomeOnce(
+        {
+          formId: briefing.formId,
+          stableFormId: briefing.stableFormId,
+          formKind: 'topic_test',
+        },
+        controller.signal
+      );
+
+      if (!isMountedRef.current || controller.signal.aborted || !checkingStartOutcomeRef.current) {
+        return;
+      }
+
+      if (outcome.kind === 'open_attempt') {
+        stopStartRecovery();
+        stopPolling();
+        setCheckingStartOutcome(false);
+        markAttemptFreshStart(outcome.attemptId);
+        router.push(outcome.resumeUrl);
+        return;
+      }
+
+      if (outcome.kind === 'other_attempt') {
+        stopStartRecovery();
+        setCheckingStartOutcome(false);
+        setErrorMessage(null);
+        setActiveAttempt(outcome.activeAttempt);
+        setWaitingForTutor(false);
+        setReadyAfterWait(false);
+        return;
+      }
+
+      if (outcome.kind === 'tutor_active') {
+        stopStartRecovery();
+        setCheckingStartOutcome(false);
+        setErrorMessage(null);
+        setActiveTutorTurn(outcome.activeTutorTurn);
+        setReadyAfterWait(false);
+        return;
+      }
+
+      if (outcome.kind === 'not_running' || outcome.kind === 'unauthorized') {
+        stopStartRecovery();
+        setCheckingStartOutcome(false);
+        setErrorMessage(outcome.message);
+        return;
+      }
+
+      scheduleNextStartOutcomeCheck();
+    } finally {
+      startRecoveryInFlightRef.current = false;
+    }
+  }, [
+    briefing.formId,
+    briefing.stableFormId,
+    router,
+    scheduleNextStartOutcomeCheck,
+    stopPolling,
+    stopStartRecovery,
+  ]);
+  runStartOutcomeCheckRef.current = runStartOutcomeCheck;
+
+  useEffect(() => {
+    if (!checkingStartOutcome) {
+      stopStartRecovery();
+      return;
+    }
+
+    startRecoveryAttemptRef.current = 0;
+    scheduleNextStartOutcomeCheck();
+
+    const triggerImmediateCheck = () => {
+      if (!checkingStartOutcomeRef.current) return;
+      if (startRecoveryTimerRef.current) {
+        clearTimeout(startRecoveryTimerRef.current);
+        startRecoveryTimerRef.current = null;
+      }
+      startRecoveryAttemptRef.current = 0;
+      void runStartOutcomeCheckRef.current();
+    };
+
+    window.addEventListener('online', triggerImmediateCheck);
+    window.addEventListener('focus', triggerImmediateCheck);
+    return () => {
+      window.removeEventListener('online', triggerImmediateCheck);
+      window.removeEventListener('focus', triggerImmediateCheck);
+      stopStartRecovery();
+    };
+  }, [checkingStartOutcome, scheduleNextStartOutcomeCheck, stopStartRecovery]);
+
+  const refreshBriefingFromServer = useCallback(async () => {
+    if (checkingStartOutcomeRef.current) return;
+    try {
+      const res = await fetchWithTimeout(
+        `/api/assessments/${encodeURIComponent(initialBriefing.formId)}/briefing`,
+        {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        },
+        TEST_REQUEST_TIMEOUT_MS
+      );
+      if (!res.ok) return;
+      const fresh = (await res.json()) as AssessmentBriefingDTO;
+      if (checkingStartOutcomeRef.current) return;
+      setBriefing(fresh);
+      setActiveAttempt(fresh.activeAttempt);
+      if (fresh.activeTutorTurn) {
+        setActiveTutorTurn(fresh.activeTutorTurn);
+      } else {
+        setActiveTutorTurn(null);
+        if (waitingForTutorRef.current) {
+          setWaitingForTutor(false);
+          setReadyAfterWait(true);
+          stopPolling();
+        }
+      }
+    } catch {
+      // Transient errors keep current briefing state
+    }
+  }, [initialBriefing.formId, stopPolling]);
+
+  // Re-check the server every time this start page appears (mount, Back/bfcache, focus, tab return)
+  useEffect(() => {
+    void refreshBriefingFromServer();
+
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setStartBusy(false);
+        setCheckingStartOutcome(false);
+        stopStartRecovery();
+      }
+      void refreshBriefingFromServer();
+    };
+    const onFocus = () => {
+      void refreshBriefingFromServer();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshBriefingFromServer();
+      }
+    };
+
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [refreshBriefingFromServer, stopStartRecovery]);
+
   const checkGateStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/assessments/gate-status', {
-        cache: 'no-store',
-        credentials: 'same-origin',
-      });
+      const res = await fetchWithTimeout(
+        '/api/assessments/gate-status',
+        {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        },
+        TEST_REQUEST_TIMEOUT_MS
+      );
       if (!res.ok) return;
       const status = (await res.json()) as AssessmentGateStatusDTO;
       setActiveAttempt(status.activeAttempt);
@@ -120,19 +412,27 @@ export function TopicTestBriefingView({
   }, [waitingForTutor, checkGateStatus, stopPolling]);
 
   const handleStart = async (action: 'start' | 'stop_tutor_and_start') => {
-    if (startBusy) return;
+    if (startBusy || checkingStartOutcome) return;
     setStartBusy(true);
     setErrorMessage(null);
     let didNavigate = false;
     try {
-      const res = await fetch(
+      const clientCalendar = getBrowserCalendarContext();
+      const res = await fetchWithTimeout(
         `/api/assessments/${encodeURIComponent(initialBriefing.formId)}/start`,
         {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action }),
-        }
+          body: JSON.stringify({
+            action,
+            ...(clientCalendar.timeZone ? { clientTimeZone: clientCalendar.timeZone } : {}),
+            ...(typeof clientCalendar.tzOffsetMinutes === 'number'
+              ? { clientTzOffsetMinutes: clientCalendar.tzOffsetMinutes }
+              : {}),
+          }),
+        },
+        TEST_REQUEST_TIMEOUT_MS
       );
 
       const body = (await res.json().catch(() => null)) as
@@ -149,6 +449,10 @@ export function TopicTestBriefingView({
 
       if (res.ok && body?.resumeUrl) {
         stopPolling();
+        stopStartRecovery();
+        if (body.attemptId) {
+          markAttemptFreshStart(body.attemptId);
+        }
         didNavigate = true;
         router.push(body.resumeUrl);
         return;
@@ -170,8 +474,9 @@ export function TopicTestBriefingView({
       setErrorMessage(
         extractClientErrorMessage(body, `Could not start assessment (${res.status})`, res.status)
       );
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to start assessment');
+    } catch {
+      setErrorMessage(START_CHECKING_MESSAGE);
+      setCheckingStartOutcome(true);
     } finally {
       if (!didNavigate) {
         setStartBusy(false);
@@ -184,14 +489,15 @@ export function TopicTestBriefingView({
     setAbandonBusy(true);
     setErrorMessage(null);
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `/api/attempts/${encodeURIComponent(activeAttempt.attemptId)}/abandon`,
         {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ confirmed: true }),
-        }
+        },
+        TEST_REQUEST_TIMEOUT_MS
       );
       const body = (await res.json().catch(() => null)) as {
         ok?: boolean;
@@ -208,18 +514,20 @@ export function TopicTestBriefingView({
 
       setActiveAttempt(null);
       setAbandonConfirmOpen(false);
+      await refreshBriefingFromServer();
       router.refresh();
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to abandon active attempt');
+    } catch {
+      setErrorMessage(ABANDON_NO_REPLY_MESSAGE);
     } finally {
       setAbandonBusy(false);
     }
   };
 
   const isActiveAttemptGate = Boolean(activeAttempt);
+  const isThisTestRunning = isSameFormActiveAttempt(briefing, activeAttempt);
   const isTutorTurnGate = !isActiveAttemptGate && (Boolean(activeTutorTurn) || waitingForTutor);
   const isReadyManualStart = !isActiveAttemptGate && !isTutorTurnGate && readyAfterWait;
-  const topicLabel = sanitizeHumanTitle(initialBriefing.topicTitle, 'Topic', {
+  const topicLabel = sanitizeHumanTitle(briefing.topicTitle, 'Topic', {
     forbiddenIds: [topicId],
   });
 
@@ -294,6 +602,16 @@ export function TopicTestBriefingView({
           </p>
         </div>
 
+        {wouldBePractice && !isActiveAttemptGate && (
+          <p
+            data-testid="topic-test-practice-notice"
+            className="mt-6 text-ui text-ink-muted"
+          >
+            You&apos;ve seen these questions today. This run is practice. From tomorrow it counts
+            again.
+          </p>
+        )}
+
         {errorMessage && (
           <div
             role="alert"
@@ -304,21 +622,29 @@ export function TopicTestBriefingView({
           </div>
         )}
 
-        {/* Gate 1: Another assessment attempt is already in_progress */}
+        {/* Gate 1: This topic test or another assessment attempt is already in_progress */}
         {isActiveAttemptGate && activeAttempt && (
           <section
-            aria-label="Active assessment conflict"
+            aria-label={isThisTestRunning ? 'Running topic test' : 'Active assessment conflict'}
             data-testid="attempt-active-gate"
             className="panel mt-8 border-warn/50 bg-warn/[0.04] p-6"
           >
-            <h2 className="text-body font-medium text-ink">
-              Another test is already in progress
-            </h2>
-            <p className="mt-2 text-ui text-ink-muted">
-              Only one test can run at a time. Resume{' '}
-              <span className="font-medium text-ink">{activeAttempt.title}</span> or abandon it
-              before starting a new attempt.
-            </p>
+            {isThisTestRunning ? (
+              <h2 className="text-body font-medium text-ink">
+                This topic test is running.
+              </h2>
+            ) : (
+              <>
+                <h2 className="text-body font-medium text-ink">
+                  Another test is already in progress
+                </h2>
+                <p className="mt-2 text-ui text-ink-muted">
+                  Only one test can run at a time. Resume{' '}
+                  <span className="font-medium text-ink">{activeAttempt.title}</span> or abandon it
+                  before starting a new attempt.
+                </p>
+              </>
+            )}
 
             <div className="action-row mt-5">
               <Link
@@ -326,7 +652,7 @@ export function TopicTestBriefingView({
                 data-testid="gate-resume-attempt"
                 className="btn-primary btn-lg"
               >
-                Resume active attempt
+                {isThisTestRunning ? 'Resume' : 'Resume active attempt'}
               </Link>
               {!abandonConfirmOpen && (
                 <button
@@ -398,7 +724,7 @@ export function TopicTestBriefingView({
                 <div className="action-row">
                   <button
                     type="button"
-                    disabled={startBusy}
+                    disabled={startBusy || checkingStartOutcome}
                     onClick={() => void handleStart('stop_tutor_and_start')}
                     data-testid="gate-stop-and-start"
                     className="btn-primary"
@@ -419,7 +745,7 @@ export function TopicTestBriefingView({
               <div className="action-row mt-5">
                 <button
                   type="button"
-                  disabled={startBusy}
+                  disabled={startBusy || checkingStartOutcome}
                   onClick={() => void handleStart('stop_tutor_and_start')}
                   data-testid="gate-stop-and-start"
                   className="btn-primary btn-lg"
@@ -428,7 +754,7 @@ export function TopicTestBriefingView({
                 </button>
                 <button
                   type="button"
-                  disabled={startBusy}
+                  disabled={startBusy || checkingStartOutcome}
                   onClick={() => {
                     setWaitingForTutor(true);
                     setReadyAfterWait(false);
@@ -458,7 +784,7 @@ export function TopicTestBriefingView({
             <div className="action-row mt-5">
               <button
                 type="button"
-                disabled={startBusy}
+                disabled={startBusy || checkingStartOutcome}
                 onClick={() => void handleStart('start')}
                 data-testid="gate-start-now"
                 className="btn-primary btn-lg"
@@ -477,7 +803,7 @@ export function TopicTestBriefingView({
           <div className="action-row mt-8">
             <button
               type="button"
-              disabled={startBusy}
+              disabled={startBusy || checkingStartOutcome}
               onClick={() => void handleStart('start')}
               data-testid="start-assessment-button"
               className="btn-primary btn-lg"
@@ -504,13 +830,13 @@ export function TopicTestBriefingView({
           Only submitted attempts are listed. Abandoned attempts are not saved.
         </p>
 
-        {initialBriefing.pastAttempts.length === 0 ? (
+        {briefing.pastAttempts.length === 0 ? (
           <p data-testid="briefing-history-empty" className="mt-5 text-ui text-ink-muted">
             No submitted attempts yet.
           </p>
         ) : (
           <ul className="mt-5 divide-y divide-line border-y border-line">
-            {initialBriefing.pastAttempts.map((item) => (
+            {briefing.pastAttempts.map((item) => (
               <li
                 key={item.attemptId}
                 data-testid={`history-attempt-${item.attemptId}`}
@@ -542,6 +868,14 @@ export function TopicTestBriefingView({
                     {item.answeredCount < item.questionCount && (
                       <span className="ml-2 text-warn tabular-nums">
                         · {item.questionCount - item.answeredCount} unanswered
+                      </span>
+                    )}
+                    {item.isPractice && (
+                      <span
+                        data-testid={`briefing-practice-tag-${item.attemptId}`}
+                        className="tag ml-2"
+                      >
+                        Practice
                       </span>
                     )}
                   </p>

@@ -194,6 +194,7 @@ export function mapActiveAttemptRow(
   return {
     attemptId: row.id,
     formId: row.form_id,
+    stableFormId: row.stable_form_id ?? null,
     formKind: row.form_kind,
     topicId: row.topic_id,
     title,

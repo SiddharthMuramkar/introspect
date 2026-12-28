@@ -50,6 +50,7 @@ export interface ConfigDiagnostic {
   code: string;
   message: string;
   suggestion?: string;
+  stepNumber?: number;
 }
 
 export interface ConfigDiffLine {
@@ -75,8 +76,14 @@ export interface ConfigValidationResult {
   passed: boolean;
   summary: string;
   diagnostics: ConfigDiagnostic[];
+  otherStepDiagnostics?: ConfigDiagnostic[];
   highlightLines: Record<string, number[]>;
   referenceDiff: ConfigFileDiff[];
+  beatId?: string;
+  stepNumber?: number;
+  isAuditOnly?: boolean;
+  otherStepNumbers?: number[];
+  checkedFiles?: Record<string, string>;
   checkedAt: string;
   validatedAt: string;
 }
@@ -99,6 +106,7 @@ export interface ScenarioChoiceOutcome {
 export interface ScenarioHistoryEntry {
   stageId: string;
   stageTitle: string;
+  beatId?: string;
   choiceId: string;
   choiceLabel: string;
   consequence: string;
@@ -161,6 +169,8 @@ export type TurnStatus =
   | 'incomplete_empty'
   | 'failed';
 
+export type StoredMessageStatus = 'stopped';
+
 export type LessonProgressStatus = 'not_started' | 'in_progress' | 'completed';
 
 export type LessonViewMode = 'step' | 'quiz' | 'complete';
@@ -211,6 +221,10 @@ export interface LessonProgressDTO {
   completedBeats: number[];
   completedAt: string | null;
   updatedAt: string;
+  lastQuizCorrectCount?: number | null;
+  lastQuizTotalCount?: number | null;
+  lastQuizMissedBeats?: number[];
+  quizRetakeInProgress?: boolean;
 }
 
 export interface TurnSummaryDTO {
@@ -226,6 +240,13 @@ export interface TurnSummaryDTO {
   resolvedNamespace: string | null;
   submissionId: string | null;
   showAnotherWay?: boolean;
+  userMessage?: UIMessage | null;
+  partialAssistantText?: string | null;
+  anchorSeq?: number | null;
+  hasVisibleOutput?: boolean;
+  beatIndex?: number | null;
+  beatId?: string | null;
+  lessonView?: LessonViewMode | null;
   leaseExpiresAt: string;
   createdAt: string;
   updatedAt: string;
@@ -335,6 +356,7 @@ export interface SimulationRunResult {
   runCount: number;
   lastSubmissionId: string;
   executedAt: string;
+  checkedConfig?: Omit<SimulationConfigDraft, 'learnerNotes'>;
 }
 
 export interface SimulationMachineEventOption {
@@ -356,9 +378,13 @@ export interface SimulationMachineTraceEntry {
     | 'escalate'
     | 'retry'
     | 'tool_error'
+    | 'check_error'
     | 'over_budget'
     | 'compact'
     | 'complete'
+    | 'safety_limit'
+    | 'api_error'
+    | 'bad_result'
     | 'violation';
   summary: string;
   detail: string;
@@ -499,6 +525,9 @@ export interface SessionStateResponse {
   compactionVersion?: number;
   latestIncompleteTurn?: TurnSummaryDTO | null;
   runningTurn?: TurnSummaryDTO | null;
+  unfinishedTurns?: TurnSummaryDTO[];
+  messageSeqs?: Record<string, number>;
+  messageStatuses?: Record<string, StoredMessageStatus>;
   widgetErrors?: StepWidgetLoadErrorDTO[];
   lessonView?: LessonViewMode;
   quizQuestionIndex?: number;
@@ -572,6 +601,10 @@ export interface TutorRequestBody {
   logicalTurnId?: string;
   retry?: boolean;
   showAnotherWay?: boolean;
+  beatIndex?: number;
+  beatId?: string;
+  lessonView?: LessonViewMode;
+  quizQuestionIndex?: number;
   submissionId?: string;
   widgetEvent?: WidgetActionEvent;
   surfaceProjections?: SurfaceProjection[];
@@ -602,6 +635,12 @@ export interface DataWidgetFallbackPayload {
   canRetry: boolean;
 }
 
+export interface DataNewViewPayload {
+  surfaceId: string;
+  beatIndex: number;
+  beatId: string | null;
+}
+
 export interface DataTelemetryPayload extends TelemetryEntry {
   phase: LessonPhase;
   turnId: string;
@@ -612,6 +651,7 @@ export type TutorDataParts = {
   citation: DataCitationPayload;
   telemetry: DataTelemetryPayload;
   'widget-fallback': DataWidgetFallbackPayload;
+  'new-view': DataNewViewPayload;
   'turn-status': DataTurnStatusPayload;
 };
 

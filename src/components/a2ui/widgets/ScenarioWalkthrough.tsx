@@ -1,9 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import {
   CheckCircle2,
+  ChevronDown,
   MessageSquare,
   RotateCcw,
   Scale,
@@ -12,8 +20,21 @@ import {
   ShieldQuestion,
 } from 'lucide-react';
 import type { RpcResponse, ScenarioCommitResult, ScenarioRiskLevel } from '@/lib/contracts';
-import { computeRemainingStageRange } from '@/lib/a2ui/scenario-walkthrough';
 import {
+  computeRemainingStageRange,
+  resolveScenarioWalkthroughPresentation,
+} from '@/lib/a2ui/scenario-walkthrough';
+import {
+  DOUBLE_CLICK_GUARD_MS,
+  LESSON_NO_ANSWER_MESSAGE,
+  createDoubleClickGuard,
+  findVerticalScrollContainer,
+  focusElementAfterAction,
+  normalizeLessonActionError,
+} from '@/lib/a2ui/step-resilience';
+import {
+  ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS,
+  ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS,
   InlineText,
   isRecord,
   makeSubmissionId,
@@ -27,6 +48,9 @@ import {
   WidgetError,
 } from './shared';
 
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 interface WalkthroughChoiceView {
   choiceId: string;
   label: string;
@@ -35,6 +59,7 @@ interface WalkthroughChoiceView {
 
 interface WalkthroughStageView {
   stageId: string;
+  beatId?: string;
   title: string;
   prompt: string;
   contextNote?: string;
@@ -54,6 +79,7 @@ interface RevealedChoiceOutcomeView {
 
 interface HistoryEntryView {
   stageId: string;
+  beatId?: string;
   stageTitle: string;
   contextNote?: string;
   choiceId: string;
@@ -74,6 +100,12 @@ function parseWalkthroughStage(raw: unknown, idx: number): WalkthroughStageView 
       : typeof raw.stage_id === 'string'
         ? raw.stage_id
         : `stage_${idx + 1}`;
+  const beatId =
+    typeof raw.beatId === 'string' && raw.beatId
+      ? raw.beatId
+      : typeof raw.beat_id === 'string' && raw.beat_id
+        ? raw.beat_id
+        : undefined;
   const prompt =
     typeof raw.prompt === 'string' && raw.prompt
       ? raw.prompt
@@ -110,6 +142,7 @@ function parseWalkthroughStage(raw: unknown, idx: number): WalkthroughStageView 
 
   return {
     stageId,
+    ...(beatId ? { beatId } : {}),
     title: stageTitle,
     prompt,
     ...(contextNote ? { contextNote } : {}),
@@ -122,6 +155,144 @@ const RISK_ICONS: Record<ScenarioRiskLevel, typeof ShieldCheck> = {
   medium: ShieldQuestion,
   high: ShieldAlert,
 };
+
+function ScenarioOptionOutcomeCard({
+  outcome,
+  variant,
+  asListItem = true,
+  testId,
+  yourChoiceBadgeTestId,
+  riskBadgeTestId,
+  tradeoffTestId,
+}: {
+  outcome: RevealedChoiceOutcomeView;
+  variant: 'featured' | 'timeline';
+  asListItem?: boolean;
+  testId?: string;
+  yourChoiceBadgeTestId?: string;
+  riskBadgeTestId?: string;
+  tradeoffTestId?: string;
+}) {
+  const oRiskMeta = outcome.riskLevel ? RISK_META[outcome.riskLevel] : null;
+  const ORiskIcon = outcome.riskLevel ? RISK_ICONS[outcome.riskLevel] : null;
+  const showSummary = Boolean(outcome.summary) && outcome.summary !== outcome.consequence;
+  const containerClass = `min-w-0 space-y-2 rounded-lg border p-3 text-ui ${
+    outcome.isSelected
+      ? variant === 'featured'
+        ? 'border-accent/55 border-l-2 border-l-accent bg-surface'
+        : 'border-accent/55 border-l-2 border-l-accent bg-accent/[0.06]'
+      : 'border-line bg-canvas/70'
+  }`;
+
+  const content = (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-start gap-2">
+          <span
+            aria-hidden="true"
+            className={`mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded border text-[0.75rem] font-semibold ${
+              outcome.isSelected
+                ? 'border-accent/60 bg-accent/20 text-accent'
+                : 'border-line bg-raised text-ink-faint'
+            }`}
+          >
+            {outcome.displayLetter}
+          </span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <p
+              className={`${
+                variant === 'timeline' ? 'text-body' : 'text-ui'
+              } leading-snug font-semibold break-words text-ink`}
+            >
+              <span className="sr-only">Option {outcome.displayLetter}: </span>
+              <InlineText text={outcome.label} />
+            </p>
+            {outcome.isSelected && (
+              <span
+                data-testid={yourChoiceBadgeTestId}
+                className="inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/15 px-1.5 py-0.5 text-note leading-none font-semibold text-accent"
+              >
+                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                Your choice
+              </span>
+            )}
+          </div>
+        </div>
+        {oRiskMeta && ORiskIcon && (
+          <span
+            data-testid={riskBadgeTestId}
+            data-risk-level={outcome.riskLevel}
+            className={`tag shrink-0 gap-1 ${oRiskMeta.badgeClass}`}
+          >
+            <ORiskIcon className="size-3.5" aria-hidden="true" />
+            {oRiskMeta.label}
+          </span>
+        )}
+      </div>
+
+      {showSummary && outcome.summary && (
+        <p className="text-note break-words text-ink-muted">
+          <InlineText text={outcome.summary} />
+        </p>
+      )}
+
+      <p className={`${variant === 'featured' ? 'text-ui ' : ''}break-words text-ink`}>
+        <InlineText text={outcome.consequence} />
+      </p>
+
+      {outcome.tradeoffNote &&
+        (variant === 'featured' ? (
+          <div
+            data-testid={tradeoffTestId}
+            className="rounded-md border border-warn/30 bg-warn/[0.07] px-3 py-1.5 text-note break-words text-ink-muted"
+          >
+            <span className="inline-flex items-center gap-1 font-semibold text-warn">
+              <Scale className="size-3.5 shrink-0" aria-hidden="true" />
+              Trade-off:
+            </span>{' '}
+            <InlineText text={outcome.tradeoffNote} />
+          </div>
+        ) : (
+          <div
+            data-testid={tradeoffTestId}
+            className="rounded-md border border-warn/30 bg-warn/[0.07] px-3 py-2 text-note break-words text-ink-muted"
+          >
+            <p className="inline-flex items-center gap-1.5 font-semibold text-warn">
+              <Scale className="size-3.5 shrink-0" aria-hidden="true" />
+              Trade-off
+            </p>
+            <p className="mt-1">
+              <InlineText text={outcome.tradeoffNote} />
+            </p>
+          </div>
+        ))}
+    </>
+  );
+
+  if (asListItem) {
+    return (
+      <li
+        data-testid={testId}
+        data-selected={outcome.isSelected ? 'true' : 'false'}
+        data-display-letter={outcome.displayLetter}
+        className={containerClass}
+      >
+        {content}
+      </li>
+    );
+  }
+
+  return (
+    <div
+      data-testid={testId}
+      data-selected={outcome.isSelected ? 'true' : 'false'}
+      data-display-letter={outcome.displayLetter}
+      className={containerClass}
+    >
+      {content}
+    </div>
+  );
+}
 
 export function buildScenarioDiscussTradeoffsPrompt(params: {
   title: string;
@@ -144,6 +315,7 @@ export function buildScenarioDiscussTradeoffsPrompt(params: {
 export function ScenarioWalkthroughView({ context }: { context: ComponentContext }) {
   const callbacks = useWidgetCallbacks();
   const hideHeader = Boolean(callbacks.hideHeader);
+  const currentBeatId = callbacks.activeBeatId ?? null;
   const props = context.componentModel.properties;
   const surfaceId = context.dataContext.surface?.id ?? 'stage_scenario_walkthrough';
   const statePath = resolveStatePath(props.statePath, '/scenarioWalkthrough');
@@ -153,20 +325,68 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
   const subtitle = resolveTextProp(context, props.subtitle, '');
 
   const [submitting, setSubmitting] = useState(false);
-  const [rpcError, setRpcError] = useState<string | null>(null);
+  const [rpcError, setRpcError] = useState<{
+    kind: 'signed_out' | 'no_answer' | 'server_error';
+    message: string;
+  } | null>(null);
   const [lastCommittedKey, setLastCommittedKey] = useState<string | null>(null);
   const [statusAnnouncement, setStatusAnnouncement] = useState('');
+  const [justCommitted, setJustCommitted] = useState<{
+    beatId: string | null;
+    historyIndex: number;
+    stageId: string;
+    scrollSeq: number;
+  } | null>(null);
+  const [openTimelineRowKey, setOpenTimelineRowKey] = useState<string | null>(null);
+
   const cachedSessionIdRef = useRef<string>('');
   const submittingRef = useRef(false);
   const latestOutcomeRef = useRef<HTMLElement | null>(null);
-  const completionHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const activeStageRef = useRef<HTMLElement | null>(null);
   const committedHereRef = useRef(false);
+  const lastActionFromPointerRef = useRef(false);
+  const pendingResetFocusRef = useRef<{
+    fromPointer: boolean;
+    waitForEmptyHistory: boolean;
+  } | null>(null);
+  const pendingScrollSeqRef = useRef<number | null>(null);
+  const scrollSeqCounterRef = useRef(0);
+  const rowRefs = useRef<Map<string, HTMLLIElement>>(new Map());
+  const pendingRowAnchorRef = useRef<{
+    rowKey: string;
+    beforeTop: number;
+    container: HTMLElement | null;
+  } | null>(null);
+  const prevBeatIdRef = useRef<string | null>(currentBeatId);
+  const swapGuardRef = useRef(createDoubleClickGuard());
+  const pendingCommitRef = useRef<{
+    submissionId: string;
+    stageId: string;
+    choiceId: string;
+    prevHistoryLen: number;
+    ambiguous: boolean;
+  } | null>(null);
+  const pendingResetRef = useRef<{
+    submissionId: string;
+    ambiguous: boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (typeof swState?.sessionId === 'string' && swState.sessionId) {
       cachedSessionIdRef.current = swState.sessionId;
     }
   }, [swState?.sessionId]);
+
+  // Clear local "just committed" and open-row state whenever the Learner moves to another Step
+  useEffect(() => {
+    if (prevBeatIdRef.current !== currentBeatId) {
+      prevBeatIdRef.current = currentBeatId;
+      setJustCommitted(null);
+      setOpenTimelineRowKey(null);
+      pendingScrollSeqRef.current = null;
+      pendingRowAnchorRef.current = null;
+    }
+  }, [currentBeatId]);
 
   const legacyStages = useMemo<WalkthroughStageView[]>(() => {
     if (!Array.isArray(swState?.stages)) return [];
@@ -203,6 +423,12 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         rawRisk === 'low' || rawRisk === 'medium' || rawRisk === 'high' ? rawRisk : undefined;
       const selectedChoiceId =
         typeof entry.choiceId === 'string' ? entry.choiceId : `choice_${idx + 1}`;
+      const beatId =
+        typeof entry.beatId === 'string' && entry.beatId
+          ? entry.beatId
+          : typeof entry.beat_id === 'string' && entry.beat_id
+            ? entry.beat_id
+            : undefined;
       const rawChoiceOutcomes = Array.isArray(entry.choiceOutcomes) ? entry.choiceOutcomes : [];
       const choiceOutcomes: RevealedChoiceOutcomeView[] = rawChoiceOutcomes
         .filter(isRecord)
@@ -240,6 +466,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
 
       return {
         stageId: typeof entry.stageId === 'string' ? entry.stageId : `stage_${idx + 1}`,
+        ...(beatId ? { beatId } : {}),
         stageTitle:
           typeof entry.stageTitle === 'string' && entry.stageTitle
             ? entry.stageTitle
@@ -311,22 +538,79 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
   }, [swState?.sessionId]);
 
   const handleSelectChoice = (choiceId: string) => {
+    if (swapGuardRef.current.isGuarded()) return;
     setLastCommittedKey(null);
     context.dataContext.dataModel.set(`${statePath}/selectedChoiceId`, choiceId);
     callbacks.onDraftChange(surfaceId, { selectedChoiceId: choiceId });
   };
 
-  const handleCommit = async () => {
+  const handleCommit = async (e?: React.MouseEvent<HTMLButtonElement>) => {
+    if (swapGuardRef.current.isGuarded()) return;
     if (!currentStage || !selectedChoiceId || submittingRef.current || submitting || completed) return;
+    const fromPointer = Boolean(e && e.detail > 0);
+    lastActionFromPointerRef.current = fromPointer;
     submittingRef.current = true;
     committedHereRef.current = true;
     setRpcError(null);
     setSubmitting(true);
     const stageId = currentStage.stageId;
     const choiceId = selectedChoiceId;
+    const prevHistoryLen = history.length;
+
+    const existingPending = pendingCommitRef.current;
+    let submissionId =
+      existingPending &&
+      existingPending.stageId === stageId &&
+      existingPending.choiceId === choiceId
+        ? existingPending.submissionId
+        : makeSubmissionId('scn_sub');
+
     try {
+      // After a lost request/reply, check server state FIRST so a dropped reply never double-commits
+      if (existingPending?.ambiguous && callbacks.onRefreshSurfaceState) {
+        const freshSurface = await callbacks.onRefreshSurfaceState(surfaceId);
+        const freshState = isRecord(freshSurface?.state) ? freshSurface.state : null;
+        const freshHistory = Array.isArray(freshState?.history)
+          ? freshState.history.filter(isRecord)
+          : Array.isArray(freshState?.committedHistory)
+            ? freshState.committedHistory.filter(isRecord)
+            : [];
+        const alreadyCommitted =
+          Boolean(freshState?.completed) ||
+          freshHistory.length > existingPending.prevHistoryLen ||
+          freshHistory.some(
+            (entry) =>
+              entry.submissionId === existingPending.submissionId ||
+              entry.stageId === existingPending.stageId
+          );
+        if (alreadyCommitted) {
+          pendingCommitRef.current = null;
+          callbacks.onClearSurfaceDraft?.(surfaceId);
+          setLastCommittedKey(`${existingPending.stageId}:${existingPending.choiceId}`);
+          context.dataContext.dataModel.set(`${statePath}/selectedChoiceId`, null);
+          return;
+        }
+        // Server confirmed the lost request was NOT carried out -> carry it out now
+        if (
+          existingPending.stageId === stageId &&
+          existingPending.choiceId === choiceId
+        ) {
+          submissionId = existingPending.submissionId;
+        } else {
+          submissionId = makeSubmissionId('scn_sub');
+        }
+      }
+
+      pendingCommitRef.current = {
+        submissionId,
+        stageId,
+        choiceId,
+        prevHistoryLen,
+        ambiguous: false,
+      };
+
       if (callbacks.onCommitScenarioStage) {
-        await callbacks.onCommitScenarioStage(surfaceId, { stageId, choiceId });
+        await callbacks.onCommitScenarioStage(surfaceId, { stageId, choiceId, submissionId });
       } else {
         const sid = await resolveSessionId();
         const res = await fetch('/api/a2ui/rpc', {
@@ -336,7 +620,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           body: JSON.stringify({
             sessionId: sid,
             surfaceId,
-            submissionId: makeSubmissionId('scn_sub'),
+            submissionId,
             fn: 'commitScenarioStage',
             args: { stageId, choiceId },
           }),
@@ -382,25 +666,71 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           context.dataContext.dataModel.set(`${statePath}/remainingStageRange`, nextRemaining);
         }
       }
+      pendingCommitRef.current = null;
       setLastCommittedKey(`${stageId}:${choiceId}`);
       context.dataContext.dataModel.set(`${statePath}/selectedChoiceId`, null);
     } catch (err) {
       committedHereRef.current = false;
-      setRpcError(err instanceof Error ? err.message : 'Failed to commit scenario choice');
+      const normalized = normalizeLessonActionError(err);
+      if (normalized.kind === 'no_answer') {
+        pendingCommitRef.current = {
+          submissionId: existingPending?.ambiguous ? existingPending.submissionId : submissionId,
+          stageId: existingPending?.ambiguous ? existingPending.stageId : stageId,
+          choiceId: existingPending?.ambiguous ? existingPending.choiceId : choiceId,
+          prevHistoryLen: existingPending?.ambiguous ? existingPending.prevHistoryLen : prevHistoryLen,
+          ambiguous: true,
+        };
+        setRpcError({ kind: 'no_answer', message: LESSON_NO_ANSWER_MESSAGE });
+      } else if (normalized.kind === 'signed_out') {
+        if (pendingCommitRef.current) pendingCommitRef.current.ambiguous = false;
+        setRpcError({ kind: 'signed_out', message: normalized.message });
+      } else {
+        setRpcError({ kind: 'server_error', message: normalized.message });
+      }
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
-  const handleResetWalkthrough = async () => {
+  const handleResetWalkthrough = async (e?: React.MouseEvent<HTMLButtonElement>) => {
+    if (swapGuardRef.current.isGuarded()) return;
     if (submittingRef.current || submitting) return;
+    const fromPointer = Boolean(e && e.detail > 0);
+    swapGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
     submittingRef.current = true;
     setRpcError(null);
     setSubmitting(true);
+    const existingPending = pendingResetRef.current;
+    const submissionId = existingPending?.submissionId ?? makeSubmissionId('scn_rst');
     try {
+      if (existingPending?.ambiguous && callbacks.onRefreshSurfaceState) {
+        const freshSurface = await callbacks.onRefreshSurfaceState(surfaceId);
+        const freshState = isRecord(freshSurface?.state) ? freshSurface.state : null;
+        const freshHistory = Array.isArray(freshState?.history)
+          ? freshState.history
+          : Array.isArray(freshState?.committedHistory)
+            ? freshState.committedHistory
+            : [];
+        if (freshHistory.length === 0 && !freshState?.completed) {
+          pendingResetRef.current = null;
+          pendingCommitRef.current = null;
+          setLastCommittedKey(null);
+          setJustCommitted(null);
+          setOpenTimelineRowKey(null);
+          pendingScrollSeqRef.current = null;
+          pendingResetFocusRef.current = {
+            fromPointer,
+            waitForEmptyHistory: history.length > 0,
+          };
+          context.dataContext.dataModel.set(`${statePath}/selectedChoiceId`, null);
+          return;
+        }
+      }
+
+      pendingResetRef.current = { submissionId, ambiguous: false };
       if (callbacks.onResetScenarioWalkthrough) {
-        await callbacks.onResetScenarioWalkthrough(surfaceId);
+        await callbacks.onResetScenarioWalkthrough(surfaceId, submissionId);
       } else {
         const sid = await resolveSessionId();
         const res = await fetch('/api/a2ui/rpc', {
@@ -410,7 +740,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           body: JSON.stringify({
             sessionId: sid,
             surfaceId,
-            submissionId: makeSubmissionId('scn_rst'),
+            submissionId,
             fn: 'commitScenarioStage',
             args: { action: 'reset' },
           }),
@@ -450,18 +780,42 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         context.dataContext.dataModel.set(`${statePath}/history`, []);
         context.dataContext.dataModel.set(`${statePath}/committedHistory`, []);
       }
+      pendingResetRef.current = null;
+      pendingCommitRef.current = null;
       setLastCommittedKey(null);
+      setJustCommitted(null);
+      setOpenTimelineRowKey(null);
+      pendingScrollSeqRef.current = null;
+      pendingResetFocusRef.current = {
+        fromPointer,
+        waitForEmptyHistory: history.length > 0,
+      };
       context.dataContext.dataModel.set(`${statePath}/selectedChoiceId`, null);
     } catch (err) {
-      setRpcError(err instanceof Error ? err.message : 'Failed to reset scenario walkthrough');
+      swapGuardRef.current.clear();
+      const normalized = normalizeLessonActionError(err);
+      if (normalized.kind === 'no_answer') {
+        pendingResetRef.current = { submissionId, ambiguous: true };
+        setRpcError({ kind: 'no_answer', message: LESSON_NO_ANSWER_MESSAGE });
+      } else if (normalized.kind === 'signed_out') {
+        pendingResetRef.current = null;
+        setRpcError({ kind: 'signed_out', message: normalized.message });
+      } else {
+        setRpcError({ kind: 'server_error', message: normalized.message });
+      }
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
-  const handleDiscussTradeoffs = (entry?: HistoryEntryView) => {
+  const handleDiscussTradeoffs = (
+    entry?: HistoryEntryView,
+    e?: React.MouseEvent<HTMLButtonElement>
+  ) => {
     if (callbacks.isTutorStreaming) return;
+    const buttonEl = e?.currentTarget ?? null;
+    const fromPointer = Boolean(e && e.detail > 0);
     const latest = entry ?? history[history.length - 1];
     const prompt = buildScenarioDiscussTradeoffsPrompt({
       title,
@@ -481,15 +835,16 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
 
     if (callbacks.onAskTutorAboutElement) {
       callbacks.onAskTutorAboutElement(prompt, ctxPayload);
-      return;
+    } else {
+      callbacks.onTriggerCheckpoint({
+        name: 'discuss_scenario_tradeoffs',
+        surfaceId,
+        sourceComponentId: context.componentModel.id,
+        submissionId: makeSubmissionId('scn_ask'),
+        context: { ...ctxPayload, prompt },
+      });
     }
-    callbacks.onTriggerCheckpoint({
-      name: 'discuss_scenario_tradeoffs',
-      surfaceId,
-      sourceComponentId: context.componentModel.id,
-      submissionId: makeSubmissionId('scn_ask'),
-      context: { ...ctxPayload, prompt },
-    });
+    focusElementAfterAction(buttonEl, { fromPointer });
   };
 
   const decisionNumber = history.length + 1;
@@ -538,7 +893,40 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     return { low, medium, high, total: low + medium + high };
   }, [history]);
 
-  const latestOutcome = history.length > 0 ? history[history.length - 1] : null;
+  const activeJustCommittedIndex =
+    justCommitted !== null &&
+    justCommitted.beatId === currentBeatId &&
+    history[justCommitted.historyIndex]?.stageId === justCommitted.stageId
+      ? justCommitted.historyIndex
+      : null;
+
+  const presentation = useMemo(
+    () =>
+      resolveScenarioWalkthroughPresentation({
+        history,
+        completed,
+        currentStageBeatId: currentStage?.beatId ?? null,
+        currentBeatId,
+        beatOrder: callbacks.beatOrder,
+        justCommittedIndex: activeJustCommittedIndex,
+      }),
+    [
+      history,
+      completed,
+      currentStage?.beatId,
+      currentBeatId,
+      callbacks.beatOrder,
+      activeJustCommittedIndex,
+    ]
+  );
+
+  const featuredOutcome =
+    presentation.featuredOutcomeIndex !== null
+      ? history[presentation.featuredOutcomeIndex] ?? null
+      : null;
+  const featuredOutcomeLabel = presentation.featuredOutcomeLabel;
+  const timelineIndices = presentation.timelineEntryIndices;
+
   const prevCommitMetaRef = useRef({ historyLen: history.length, completed });
 
   useEffect(() => {
@@ -550,6 +938,9 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
 
     if (wasReset) {
       committedHereRef.current = false;
+      pendingScrollSeqRef.current = null;
+      setJustCommitted(null);
+      setOpenTimelineRowKey(null);
       setStatusAnnouncement('Scenario walkthrough reset.');
       return;
     }
@@ -559,12 +950,8 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       const parts: string[] = [];
       if (latest) {
         const riskLabel = latest.riskLevel ? RISK_META[latest.riskLevel].label : '';
-        const allOptionsNote =
-          latest.choiceOutcomes && latest.choiceOutcomes.length > 1
-            ? ` Outcomes for all ${latest.choiceOutcomes.length} options are now shown.`
-            : '';
         parts.push(
-          `${latest.stageTitle}: ${latest.choiceLabel}.${riskLabel ? ` ${riskLabel}.` : ''}${latest.consequence ? ` ${latest.consequence}` : ''}${allOptionsNote}`
+          `${latest.stageTitle}: ${latest.choiceLabel}.${riskLabel ? ` ${riskLabel}.` : ''}${latest.consequence ? ` ${latest.consequence}` : ''}`
         );
       }
       if (completed) {
@@ -581,16 +968,96 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         setStatusAnnouncement(parts.join(' '));
       }
 
-      if (committedHereRef.current) {
+      if (committedHereRef.current && latest) {
         committedHereRef.current = false;
-        if (completed) {
-          completionHeadingRef.current?.focus();
-        } else {
-          latestOutcomeRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
-        }
+        const nextSeq = ++scrollSeqCounterRef.current;
+        pendingScrollSeqRef.current = nextSeq;
+        setOpenTimelineRowKey(null);
+        setJustCommitted({
+          beatId: currentBeatId,
+          historyIndex: history.length - 1,
+          stageId: latest.stageId,
+          scrollSeq: nextSeq,
+        });
       }
     }
-  }, [history, completed, riskTally]);
+  }, [history, completed, riskTally, currentBeatId]);
+
+  // After a choice (including the last choice), scroll the top of the outcome box into view and focus it (#142, #151).
+  useIsomorphicLayoutEffect(() => {
+    const seq = pendingScrollSeqRef.current;
+    if (seq === null || !featuredOutcome || !latestOutcomeRef.current) return;
+    if (justCommitted?.scrollSeq !== seq) return;
+    pendingScrollSeqRef.current = null;
+    latestOutcomeRef.current.scrollIntoView?.({ block: 'start', behavior: 'auto' });
+    focusElementAfterAction(latestOutcomeRef.current, {
+      fromPointer: lastActionFromPointerRef.current,
+      scroll: 'never',
+    });
+  }, [featuredOutcome, justCommitted?.scrollSeq]);
+
+  // After Start over completes, move focus to the first choice (scrolling only if out of view, #151).
+  useEffect(() => {
+    const req = pendingResetFocusRef.current;
+    if (!req || submitting || completed || !currentStage) return;
+    if (req.waitForEmptyHistory && history.length > 0) return;
+    const firstRadio = activeStageRef.current?.querySelector<HTMLInputElement>(
+      'input[type="radio"]:not(:disabled)'
+    );
+    if (!firstRadio) return;
+    pendingResetFocusRef.current = null;
+    focusElementAfterAction(firstRadio, { fromPointer: req.fromPointer });
+  }, [submitting, completed, currentStage, history.length]);
+
+  // Keep the clicked timeline row anchored in view when closing an earlier row above it.
+  const handleToggleTimelineRow = useCallback(
+    (rowKey: string, liEl: HTMLLIElement | null) => {
+      setOpenTimelineRowKey((prev) => {
+        if (prev === rowKey) {
+          pendingRowAnchorRef.current = null;
+          return null;
+        }
+        if (liEl && typeof window !== 'undefined') {
+          pendingRowAnchorRef.current = {
+            rowKey,
+            beforeTop: liEl.getBoundingClientRect().top,
+            container: findVerticalScrollContainer(liEl),
+          };
+        } else {
+          pendingRowAnchorRef.current = null;
+        }
+        return rowKey;
+      });
+    },
+    []
+  );
+
+  useIsomorphicLayoutEffect(() => {
+    const anchor = pendingRowAnchorRef.current;
+    if (!anchor || anchor.rowKey !== openTimelineRowKey) return;
+    pendingRowAnchorRef.current = null;
+    const liEl = rowRefs.current.get(anchor.rowKey);
+    if (!liEl) return;
+
+    const afterTop = liEl.getBoundingClientRect().top;
+    const delta = afterTop - anchor.beforeTop;
+    if (Math.abs(delta) > 0.5) {
+      if (anchor.container) {
+        anchor.container.scrollTop += delta;
+      } else {
+        window.scrollBy(0, delta);
+      }
+    }
+
+    // Ensure the clicked row header remains inside the visible container/viewport bounds.
+    const finalRect = liEl.getBoundingClientRect();
+    const bounds = anchor.container
+      ? anchor.container.getBoundingClientRect()
+      : { top: 0, bottom: window.innerHeight };
+    if (finalRect.top < bounds.top || finalRect.top > bounds.bottom - 48) {
+      liEl.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
+    }
+  }, [openTimelineRowKey]);
 
   const CompletionHeadingTag = hideHeader ? 'h3' : 'h4';
 
@@ -639,7 +1106,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       data-completed={completed ? 'true' : 'false'}
       {...(hideHeader ? { role: 'region', 'aria-label': 'Scenario walkthrough' } : {})}
     >
-      {/* Header */}
+      {/* 1. Progress dots (and header when shown outside a Lesson Step) */}
       {hideHeader ? (
         <div className="flex items-center">{progressCluster}</div>
       ) : (
@@ -671,131 +1138,58 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       {/* Calm Tutor Feedback (patched via allowlisted patch_widget fields) */}
       <TutorNote state={swState} />
 
-      {/* Immediate Latest Decision Outcome directly above active stage */}
-      {latestOutcome && !completed && (() => {
-        const riskMeta = latestOutcome.riskLevel ? RISK_META[latestOutcome.riskLevel] : null;
-        const RiskIcon = latestOutcome.riskLevel ? RISK_ICONS[latestOutcome.riskLevel] : null;
+      {/* 2. Outcome box (only when an outcome comes first) */}
+      {featuredOutcome && featuredOutcomeLabel && (() => {
+        const riskMeta = featuredOutcome.riskLevel ? RISK_META[featuredOutcome.riskLevel] : null;
+        const RiskIcon = featuredOutcome.riskLevel ? RISK_ICONS[featuredOutcome.riskLevel] : null;
         const borderTone =
-          latestOutcome.riskLevel === 'high'
+          featuredOutcome.riskLevel === 'high'
             ? 'border-bad/40 bg-bad/[0.06]'
-            : latestOutcome.riskLevel === 'medium'
+            : featuredOutcome.riskLevel === 'medium'
               ? 'border-warn/40 bg-warn/[0.06]'
-              : latestOutcome.riskLevel === 'low'
+              : featuredOutcome.riskLevel === 'low'
                 ? 'border-ok/40 bg-ok/[0.06]'
                 : 'border-accent/35 bg-surface';
-        const latestOutcomes = latestOutcome.choiceOutcomes ?? [];
+        const featuredOutcomes = featuredOutcome.choiceOutcomes ?? [];
+        const selectedOutcome = featuredOutcomes.find((o) => o.isSelected) ?? null;
+        const otherOutcomes = featuredOutcomes.filter((o) => !o.isSelected);
+
         return (
           <section
             ref={latestOutcomeRef}
-            aria-label="Latest decision outcome"
+            tabIndex={-1}
+            aria-label={featuredOutcomeLabel}
             data-testid="scenario-latest-outcome"
-            className={`min-w-0 space-y-3 rounded-xl border p-4 text-ui ${borderTone}`}
+            className={`min-w-0 scroll-mt-4 space-y-3 rounded-xl border p-4 text-ui outline-none focus:outline-none focus-visible:outline-none ${borderTone}`}
           >
             <div className="min-w-0 space-y-0.5">
-              <p className="text-note font-semibold tracking-wide text-accent uppercase">
-                Latest decision outcome
+              <p
+                data-testid="scenario-outcome-label"
+                className="text-note font-semibold tracking-wide text-accent uppercase"
+              >
+                {featuredOutcomeLabel}
               </p>
               <p className="text-note font-medium text-ink-faint">
-                <InlineText text={latestOutcome.stageTitle} />
+                <InlineText text={featuredOutcome.stageTitle} />
               </p>
             </div>
 
-            {latestOutcomes.length > 0 ? (
-              <ul
-                data-testid="scenario-latest-outcomes-list"
-                aria-label={`Latest decision: all option outcomes for ${latestOutcome.stageTitle}`}
-                className="min-w-0 space-y-2.5"
-              >
-                {latestOutcomes.map((outcome) => {
-                  const oRiskMeta = outcome.riskLevel ? RISK_META[outcome.riskLevel] : null;
-                  const ORiskIcon = outcome.riskLevel ? RISK_ICONS[outcome.riskLevel] : null;
-                  const showSummary =
-                    Boolean(outcome.summary) && outcome.summary !== outcome.consequence;
-                  return (
-                    <li
-                      key={outcome.choiceId}
-                      data-testid={`scenario-latest-choice-outcome-${outcome.choiceId}`}
-                      data-selected={outcome.isSelected ? 'true' : 'false'}
-                      data-display-letter={outcome.displayLetter}
-                      className={`min-w-0 space-y-2 rounded-lg border p-3 text-ui ${
-                        outcome.isSelected
-                          ? 'border-accent/55 border-l-2 border-l-accent bg-surface'
-                          : 'border-line bg-canvas/70'
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="flex min-w-0 flex-1 items-start gap-2">
-                          <span
-                            aria-hidden="true"
-                            className={`mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded border text-[0.75rem] font-semibold ${
-                              outcome.isSelected
-                                ? 'border-accent/60 bg-accent/20 text-accent'
-                                : 'border-line bg-raised text-ink-faint'
-                            }`}
-                          >
-                            {outcome.displayLetter}
-                          </span>
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <p className="text-ui leading-snug font-semibold break-words text-ink">
-                              <span className="sr-only">Option {outcome.displayLetter}: </span>
-                              <InlineText text={outcome.label} />
-                            </p>
-                            {outcome.isSelected && (
-                              <span
-                                data-testid="scenario-latest-your-choice-badge"
-                                className="inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/15 px-1.5 py-0.5 text-note leading-none font-semibold text-accent"
-                              >
-                                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
-                                Your choice
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        {oRiskMeta && ORiskIcon && (
-                          <span
-                            data-testid={
-                              outcome.isSelected ? 'scenario-latest-risk-badge' : undefined
-                            }
-                            data-risk-level={outcome.riskLevel}
-                            className={`tag shrink-0 gap-1 ${oRiskMeta.badgeClass}`}
-                          >
-                            <ORiskIcon className="size-3.5" aria-hidden="true" />
-                            {oRiskMeta.label}
-                          </span>
-                        )}
-                      </div>
-                      {showSummary && outcome.summary && (
-                        <p className="text-note break-words text-ink-muted">
-                          <InlineText text={outcome.summary} />
-                        </p>
-                      )}
-                      <p className="text-ui break-words text-ink">
-                        <InlineText text={outcome.consequence} />
-                      </p>
-                      {outcome.tradeoffNote && (
-                        <div
-                          data-testid={
-                            outcome.isSelected ? 'scenario-latest-tradeoff-note' : undefined
-                          }
-                          className="rounded-md border border-warn/30 bg-warn/[0.07] px-3 py-1.5 text-note break-words text-ink-muted"
-                        >
-                          <span className="inline-flex items-center gap-1 font-semibold text-warn">
-                            <Scale className="size-3.5 shrink-0" aria-hidden="true" />
-                            Trade-off:
-                          </span>{' '}
-                          <InlineText text={outcome.tradeoffNote} />
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+            {selectedOutcome ? (
+              <ScenarioOptionOutcomeCard
+                outcome={selectedOutcome}
+                variant="featured"
+                asListItem={false}
+                testId={`scenario-latest-choice-outcome-${selectedOutcome.choiceId}`}
+                yourChoiceBadgeTestId="scenario-latest-your-choice-badge"
+                riskBadgeTestId="scenario-latest-risk-badge"
+                tradeoffTestId="scenario-latest-tradeoff-note"
+              />
             ) : (
               <>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="text-ui leading-snug font-semibold break-words text-ink">
-                      <InlineText text={latestOutcome.choiceLabel} />
+                      <InlineText text={featuredOutcome.choiceLabel} />
                     </p>
                     <span
                       data-testid="scenario-latest-your-choice-badge"
@@ -808,7 +1202,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                   {riskMeta && RiskIcon && (
                     <span
                       data-testid="scenario-latest-risk-badge"
-                      data-risk-level={latestOutcome.riskLevel}
+                      data-risk-level={featuredOutcome.riskLevel}
                       className={`tag shrink-0 gap-1 ${riskMeta.badgeClass}`}
                     >
                       <RiskIcon className="size-3.5" aria-hidden="true" />
@@ -817,9 +1211,9 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                   )}
                 </div>
                 <p className="text-ui break-words text-ink">
-                  <InlineText text={latestOutcome.consequence} />
+                  <InlineText text={featuredOutcome.consequence} />
                 </p>
-                {latestOutcome.tradeoffNote && (
+                {featuredOutcome.tradeoffNote && (
                   <div
                     data-testid="scenario-latest-tradeoff-note"
                     className="rounded-md border border-warn/30 bg-warn/[0.07] px-3 py-1.5 text-note break-words text-ink-muted"
@@ -828,18 +1222,77 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                       <Scale className="size-3.5 shrink-0" aria-hidden="true" />
                       Trade-off:
                     </span>{' '}
-                    <InlineText text={latestOutcome.tradeoffNote} />
+                    <InlineText text={featuredOutcome.tradeoffNote} />
                   </div>
                 )}
               </>
             )}
+
+            <details
+              key={`others-${featuredOutcome.stageId}-${featuredOutcome.submissionId ?? presentation.featuredOutcomeIndex}`}
+              data-testid="scenario-latest-other-options"
+              className="group mt-2.5 border-t border-line/70 pt-2"
+            >
+              <summary
+                data-testid="scenario-latest-other-options-toggle"
+                className="flex cursor-pointer items-center justify-between gap-2 rounded py-1 text-note text-ink-faint select-none list-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:py-0.5 [&::-webkit-details-marker]:hidden"
+              >
+                <span>What the other options lead to</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                />
+              </summary>
+              <div className="mt-2.5 space-y-2.5">
+                {featuredOutcome.contextNote && (
+                  <div
+                    data-testid="scenario-latest-context"
+                    className="rounded-r-md border-l-2 border-role-user/50 bg-role-user/[0.05] px-3 py-1.5 text-note break-words text-ink-muted"
+                  >
+                    <span className="font-semibold text-role-user">Situation:</span>{' '}
+                    <InlineText text={featuredOutcome.contextNote} />
+                  </div>
+                )}
+
+                {otherOutcomes.length > 0 && (
+                  <ul
+                    data-testid="scenario-latest-outcomes-list"
+                    aria-label={`Other option outcomes for ${featuredOutcome.stageTitle}`}
+                    className="min-w-0 space-y-2.5"
+                  >
+                    {otherOutcomes.map((outcome) => (
+                      <ScenarioOptionOutcomeCard
+                        key={outcome.choiceId}
+                        outcome={outcome}
+                        variant="featured"
+                        testId={`scenario-latest-choice-outcome-${outcome.choiceId}`}
+                      />
+                    ))}
+                  </ul>
+                )}
+
+                <div className="pt-0.5">
+                  <button
+                    type="button"
+                    aria-disabled={callbacks.isTutorStreaming || undefined}
+                    onClick={(e) => handleDiscussTradeoffs(featuredOutcome, e)}
+                    data-testid="scenario-latest-ask-tutor"
+                    className={`btn-quiet inline-flex items-center gap-1.5 text-note text-accent ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+                  >
+                    <MessageSquare className="size-3.5" aria-hidden="true" />
+                    Ask Tutor about this decision
+                  </button>
+                </div>
+              </div>
+            </details>
           </section>
         );
       })()}
 
-      {/* Active Branching Decision */}
+      {/* 3. Open decision, or the "Scenario walkthrough complete" box when all are made */}
       {currentStage && !completed && (
         <section
+          ref={activeStageRef}
           aria-label={currentStage.title}
           data-testid="scenario-active-stage"
           className="panel min-w-0 space-y-4 p-4 sm:p-5"
@@ -912,7 +1365,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             <button
               type="button"
               disabled={!selectedChoiceId || submitting}
-              onClick={() => void handleCommit()}
+              onClick={(e) => void handleCommit(e)}
               data-testid="scenario-commit-choice"
               className="btn-primary"
             >
@@ -921,10 +1374,10 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
 
             <button
               type="button"
-              disabled={callbacks.isTutorStreaming}
-              onClick={() => handleDiscussTradeoffs()}
+              aria-disabled={callbacks.isTutorStreaming || undefined}
+              onClick={(e) => handleDiscussTradeoffs(undefined, e)}
               data-testid="scenario-discuss-tradeoffs"
-              className="btn-quiet inline-flex items-center gap-2"
+              className={`btn-quiet inline-flex items-center gap-2 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
             >
               <MessageSquare className="size-4" aria-hidden="true" />
               Discuss trade-offs with Tutor
@@ -934,7 +1387,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
               <button
                 type="button"
                 disabled={submitting}
-                onClick={() => void handleResetWalkthrough()}
+                onClick={(e) => void handleResetWalkthrough(e)}
                 data-testid="scenario-reset-walkthrough"
                 className="btn-quiet inline-flex items-center gap-1.5"
               >
@@ -946,7 +1399,6 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         </section>
       )}
 
-      {/* Completion Banner */}
       {completed && (
         <section
           aria-label="Scenario walkthrough complete"
@@ -958,7 +1410,6 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <CompletionHeadingTag
-                  ref={completionHeadingRef}
                   tabIndex={-1}
                   className="rounded-sm text-ui font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
@@ -994,7 +1445,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             <button
               type="button"
               disabled={submitting}
-              onClick={() => void handleResetWalkthrough()}
+              onClick={(e) => void handleResetWalkthrough(e)}
               data-testid="scenario-reset-walkthrough"
               className="btn-quiet inline-flex items-center gap-1.5"
             >
@@ -1003,10 +1454,10 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
             </button>
             <button
               type="button"
-              disabled={callbacks.isTutorStreaming}
-              onClick={() => handleDiscussTradeoffs()}
+              aria-disabled={callbacks.isTutorStreaming || undefined}
+              onClick={(e) => handleDiscussTradeoffs(undefined, e)}
               data-testid="scenario-discuss-tradeoffs"
-              className="btn-secondary inline-flex items-center gap-2"
+              className={`btn-secondary inline-flex items-center gap-2 ${ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS}`}
             >
               <MessageSquare className="size-4" aria-hidden="true" />
               Discuss trade-offs with Tutor
@@ -1015,10 +1466,14 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
         </section>
       )}
 
-      {rpcError && <WidgetError detail={rpcError}>Could not commit your choice.</WidgetError>}
+      {rpcError && (
+        <WidgetError signedOut={rpcError.kind === 'signed_out'} testId="scenario-rpc-error">
+          {rpcError.message}
+        </WidgetError>
+      )}
 
-      {/* Ordered Connected Decision Timeline */}
-      {history.length > 0 && (
+      {/* 4. Every other made decision as one closed row each (hidden completely when 0 rows) */}
+      {timelineIndices.length > 0 && (
         <section aria-label="Decision timeline" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-note font-medium text-ink-faint">Committed decision timeline</p>
@@ -1045,19 +1500,25 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
           <ol
             data-testid="scenario-decision-history"
             className={`relative space-y-3 pl-7 ${
-              history.length > 1
+              timelineIndices.length > 1
                 ? 'before:absolute before:top-6 before:bottom-6 before:left-[0.75rem] before:w-px before:bg-line'
                 : ''
             }`}
           >
-            {history.map((entry, idx) => {
+            {timelineIndices.map((origIdx) => {
+              const entry = history[origIdx];
               const riskMeta = entry.riskLevel ? RISK_META[entry.riskLevel] : null;
               const RiskIcon = entry.riskLevel ? RISK_ICONS[entry.riskLevel] : null;
-              const isLatest = idx === history.length - 1;
+              const rowKey = `${entry.stageId}-${entry.choiceId}-${origIdx}`;
+              const isRowOpen = openTimelineRowKey === rowKey;
               return (
                 <li
-                  key={`${entry.stageId}-${entry.choiceId}-${idx}`}
-                  data-testid={`scenario-history-entry-${idx}`}
+                  key={rowKey}
+                  ref={(node) => {
+                    if (node) rowRefs.current.set(rowKey, node);
+                    else rowRefs.current.delete(rowKey);
+                  }}
+                  data-testid={`scenario-history-entry-${origIdx}`}
                   className="relative"
                 >
                   <span
@@ -1066,152 +1527,30 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                       riskMeta ? riskMeta.className : 'bg-accent text-canvas'
                     }`}
                   >
-                    {idx + 1}
+                    {origIdx + 1}
                   </span>
 
-                  <div
-                    className={`min-w-0 space-y-2.5 rounded-xl border bg-surface p-4 text-ui ${
-                      isLatest ? 'border-accent/40' : 'border-line'
-                    }`}
+                  <details
+                    open={isRowOpen}
+                    data-testid={`scenario-history-details-${origIdx}`}
+                    className="group panel overflow-hidden transition-colors hover:border-ink-faint/35"
                   >
-                    <p className="text-note font-medium text-ink-faint">
-                      <InlineText text={entry.stageTitle} />
-                    </p>
-
-                    {entry.contextNote && (
-                      <div
-                        data-testid={`scenario-history-context-${idx}`}
-                        className="rounded-r-md border-l-2 border-role-user/50 bg-role-user/[0.05] px-3 py-1.5 text-note break-words text-ink-muted"
-                      >
-                        <span className="font-semibold text-role-user">Situation:</span>{' '}
-                        <InlineText text={entry.contextNote} />
-                      </div>
-                    )}
-
-                    {entry.choiceOutcomes && entry.choiceOutcomes.length > 0 ? (
-                      <ul
-                        data-testid={`scenario-outcomes-list-${idx}`}
-                        aria-label={`Timeline decision ${idx + 1}: all option outcomes for ${entry.stageTitle}`}
-                        className="min-w-0 space-y-2.5"
-                      >
-                        {entry.choiceOutcomes.map((outcome) => {
-                          const oRiskMeta = outcome.riskLevel ? RISK_META[outcome.riskLevel] : null;
-                          const ORiskIcon = outcome.riskLevel
-                            ? RISK_ICONS[outcome.riskLevel]
-                            : null;
-                          const showSummary =
-                            Boolean(outcome.summary) && outcome.summary !== outcome.consequence;
-                          return (
-                            <li
-                              key={outcome.choiceId}
-                              data-testid={`scenario-outcome-${idx}-${outcome.choiceId}`}
-                              data-selected={outcome.isSelected ? 'true' : 'false'}
-                              data-display-letter={outcome.displayLetter}
-                              className={`min-w-0 space-y-2 rounded-lg border p-3 text-ui ${
-                                outcome.isSelected
-                                  ? 'border-accent/55 border-l-2 border-l-accent bg-accent/[0.06]'
-                                  : 'border-line bg-canvas/70'
-                              }`}
-                            >
-                              <div className="flex flex-wrap items-start justify-between gap-2">
-                                <div className="flex min-w-0 flex-1 items-start gap-2">
-                                  <span
-                                    aria-hidden="true"
-                                    className={`mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded border text-[0.75rem] font-semibold ${
-                                      outcome.isSelected
-                                        ? 'border-accent/60 bg-accent/20 text-accent'
-                                        : 'border-line bg-raised text-ink-faint'
-                                    }`}
-                                  >
-                                    {outcome.displayLetter}
-                                  </span>
-                                  <div className="min-w-0 flex-1 space-y-1">
-                                    <p className="text-body leading-snug font-semibold break-words text-ink">
-                                      <span className="sr-only">
-                                        Option {outcome.displayLetter}:{' '}
-                                      </span>
-                                      <InlineText text={outcome.label} />
-                                    </p>
-                                    {outcome.isSelected && (
-                                      <span
-                                        data-testid={`scenario-your-choice-badge-${idx}`}
-                                        className="inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/15 px-1.5 py-0.5 text-note leading-none font-semibold text-accent"
-                                      >
-                                        <CheckCircle2
-                                          className="size-3.5 shrink-0"
-                                          aria-hidden="true"
-                                        />
-                                        Your choice
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                                {oRiskMeta && ORiskIcon && (
-                                  <span
-                                    data-testid={
-                                      outcome.isSelected
-                                        ? `scenario-risk-badge-${idx}`
-                                        : `scenario-outcome-risk-badge-${idx}-${outcome.choiceId}`
-                                    }
-                                    data-risk-level={outcome.riskLevel}
-                                    className={`tag shrink-0 gap-1 ${oRiskMeta.badgeClass}`}
-                                  >
-                                    <ORiskIcon className="size-3.5" aria-hidden="true" />
-                                    {oRiskMeta.label}
-                                  </span>
-                                )}
-                              </div>
-
-                              {showSummary && outcome.summary && (
-                                <p className="text-note break-words text-ink-muted">
-                                  <InlineText text={outcome.summary} />
-                                </p>
-                              )}
-
-                              <p className="break-words text-ink">
-                                <InlineText text={outcome.consequence} />
-                              </p>
-
-                              {outcome.tradeoffNote && (
-                                <div
-                                  data-testid={
-                                    outcome.isSelected
-                                      ? `scenario-tradeoff-note-${idx}`
-                                      : `scenario-outcome-tradeoff-${idx}-${outcome.choiceId}`
-                                  }
-                                  className="rounded-md border border-warn/30 bg-warn/[0.07] px-3 py-2 text-note break-words text-ink-muted"
-                                >
-                                  <p className="inline-flex items-center gap-1.5 font-semibold text-warn">
-                                    <Scale className="size-3.5 shrink-0" aria-hidden="true" />
-                                    Trade-off
-                                  </p>
-                                  <p className="mt-1">
-                                    <InlineText text={outcome.tradeoffNote} />
-                                  </p>
-                                </div>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : (
-                      <>
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <p className="text-body leading-snug font-semibold break-words text-ink">
-                              <InlineText text={entry.choiceLabel} />
-                            </p>
-                            <span
-                              data-testid={`scenario-your-choice-badge-${idx}`}
-                              className="inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/15 px-1.5 py-0.5 text-note leading-none font-semibold text-accent"
-                            >
-                              <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
-                              Your choice
-                            </span>
-                          </div>
+                    <summary
+                      data-testid={`scenario-history-toggle-${origIdx}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleToggleTimelineRow(rowKey, rowRefs.current.get(rowKey) ?? null);
+                      }}
+                      className="flex min-h-12 cursor-pointer items-center justify-between gap-4 rounded-xl px-4 py-3 text-ui font-medium text-ink select-none list-none transition-colors hover:bg-raised/60 group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-5 [&::-webkit-details-marker]:hidden"
+                    >
+                      <span className="min-w-0 flex-1 space-y-0.5">
+                        <span className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="min-w-0 break-words text-ui font-medium text-ink">
+                            <InlineText text={entry.stageTitle} />
+                          </span>
                           {riskMeta && RiskIcon && (
                             <span
-                              data-testid={`scenario-risk-badge-${idx}`}
+                              data-testid={`scenario-risk-badge-${origIdx}`}
                               data-risk-level={entry.riskLevel}
                               className={`tag shrink-0 gap-1 ${riskMeta.badgeClass}`}
                             >
@@ -1219,41 +1558,109 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
                               {riskMeta.label}
                             </span>
                           )}
+                        </span>
+                        <span
+                          data-testid={`scenario-history-choice-preview-${origIdx}`}
+                          className="block truncate text-note font-normal text-ink-muted"
+                        >
+                          <InlineText text={entry.choiceLabel} />
+                        </span>
+                      </span>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                      />
+                    </summary>
+
+                    <div className="min-w-0 space-y-2.5 border-t border-line/70 px-4 pt-3.5 pb-4 text-ui sm:px-5">
+                      {entry.contextNote && (
+                        <div
+                          data-testid={`scenario-history-context-${origIdx}`}
+                          className="rounded-r-md border-l-2 border-role-user/50 bg-role-user/[0.05] px-3 py-1.5 text-note break-words text-ink-muted"
+                        >
+                          <span className="font-semibold text-role-user">Situation:</span>{' '}
+                          <InlineText text={entry.contextNote} />
                         </div>
+                      )}
 
-                        <p className="break-words text-ink">
-                          <InlineText text={entry.consequence} />
-                        </p>
-
-                        {entry.tradeoffNote && (
-                          <div
-                            data-testid={`scenario-tradeoff-note-${idx}`}
-                            className="rounded-md border border-warn/30 bg-warn/[0.07] px-3 py-2 text-note break-words text-ink-muted"
-                          >
-                            <p className="inline-flex items-center gap-1.5 font-semibold text-warn">
-                              <Scale className="size-3.5 shrink-0" aria-hidden="true" />
-                              Trade-off
-                            </p>
-                            <p className="mt-1">
-                              <InlineText text={entry.tradeoffNote} />
-                            </p>
+                      {entry.choiceOutcomes && entry.choiceOutcomes.length > 0 ? (
+                        <ul
+                          data-testid={`scenario-outcomes-list-${origIdx}`}
+                          aria-label={`Timeline decision ${origIdx + 1}: all option outcomes for ${entry.stageTitle}`}
+                          className="min-w-0 space-y-2.5"
+                        >
+                          {entry.choiceOutcomes.map((outcome) => (
+                            <ScenarioOptionOutcomeCard
+                              key={outcome.choiceId}
+                              outcome={outcome}
+                              variant="timeline"
+                              testId={`scenario-outcome-${origIdx}-${outcome.choiceId}`}
+                              yourChoiceBadgeTestId={
+                                outcome.isSelected
+                                  ? `scenario-your-choice-badge-${origIdx}`
+                                  : undefined
+                              }
+                              riskBadgeTestId={`scenario-outcome-risk-badge-${origIdx}-${outcome.choiceId}`}
+                              tradeoffTestId={
+                                outcome.isSelected
+                                  ? `scenario-tradeoff-note-${origIdx}`
+                                  : `scenario-outcome-tradeoff-${origIdx}-${outcome.choiceId}`
+                              }
+                            />
+                          ))}
+                        </ul>
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <p className="text-body leading-snug font-semibold break-words text-ink">
+                                <InlineText text={entry.choiceLabel} />
+                              </p>
+                              <span
+                                data-testid={`scenario-your-choice-badge-${origIdx}`}
+                                className="inline-flex items-center gap-1 rounded border border-accent/40 bg-accent/15 px-1.5 py-0.5 text-note leading-none font-semibold text-accent"
+                              >
+                                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+                                Your choice
+                              </span>
+                            </div>
                           </div>
-                        )}
-                      </>
-                    )}
 
-                    <div className="pt-0.5">
-                      <button
-                        type="button"
-                        disabled={callbacks.isTutorStreaming}
-                        onClick={() => handleDiscussTradeoffs(entry)}
-                        className="btn-quiet inline-flex items-center gap-1.5 text-note text-accent"
-                      >
-                        <MessageSquare className="size-3.5" aria-hidden="true" />
-                        Ask Tutor about this decision
-                      </button>
+                          <p className="break-words text-ink">
+                            <InlineText text={entry.consequence} />
+                          </p>
+
+                          {entry.tradeoffNote && (
+                            <div
+                              data-testid={`scenario-tradeoff-note-${origIdx}`}
+                              className="rounded-md border border-warn/30 bg-warn/[0.07] px-3 py-2 text-note break-words text-ink-muted"
+                            >
+                              <p className="inline-flex items-center gap-1.5 font-semibold text-warn">
+                                <Scale className="size-3.5 shrink-0" aria-hidden="true" />
+                                Trade-off
+                              </p>
+                              <p className="mt-1">
+                                <InlineText text={entry.tradeoffNote} />
+                              </p>
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      <div className="pt-0.5">
+                        <button
+                          type="button"
+                          aria-disabled={callbacks.isTutorStreaming || undefined}
+                          onClick={(e) => handleDiscussTradeoffs(entry, e)}
+                          data-testid={`scenario-history-ask-tutor-${origIdx}`}
+                          className={`btn-quiet inline-flex items-center gap-1.5 text-note text-accent ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+                        >
+                          <MessageSquare className="size-3.5" aria-hidden="true" />
+                          Ask Tutor about this decision
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  </details>
                 </li>
               );
             })}

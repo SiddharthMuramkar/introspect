@@ -63,7 +63,8 @@ export function checkConfigAssetValidationRules(
     validationRules: asset.validation_rules,
   });
   const starterErrorCount = starterResult.diagnostics.filter((d) => d.severity === 'error').length;
-  if (starterResult.valid || starterErrorCount === 0) {
+  const starterFailedOverall = !starterResult.valid && starterErrorCount > 0;
+  if (!starterFailedOverall) {
     errors.push(
       `ConfigInspector "${asset.asset_id}" starting file(s) passed validation with 0 errors; starter state must fail until repaired.`
     );
@@ -83,14 +84,54 @@ export function checkConfigAssetValidationRules(
     tabs,
     validationRules: asset.validation_rules,
   });
-  const refErrors = refResult.diagnostics.filter((d) => d.severity === 'error');
-  if (!refResult.valid || refErrors.length > 0) {
-    const summary = refErrors
+  const refBlocking = refResult.diagnostics.filter(
+    (d) => d.severity === 'error' || d.code === 'CONFIG_LINE_TO_COMPARE'
+  );
+  if (!refResult.valid || !refResult.passed || refBlocking.length > 0) {
+    const summary = refBlocking
       .map((d) => `${d.path}:${d.line} [${d.code}] ${d.message}`)
       .join('; ');
     errors.push(
-      `ConfigInspector "${asset.asset_id}" reference solution failed validation_rules (${refErrors.length} error(s)): ${summary}`
+      `ConfigInspector "${asset.asset_id}" reference solution failed validation_rules (${refBlocking.length} diagnostic(s)): ${summary}`
     );
+  }
+
+  if (Array.isArray(asset.steps) && asset.steps.length > 0) {
+    for (const step of asset.steps) {
+      if (starterFailedOverall) {
+        const stepStarter = validateConfigFiles({
+          files: starterFiles,
+          tabs,
+          validationRules: asset.validation_rules,
+          beatId: step.beat_id,
+          exerciseSteps: asset.steps,
+        });
+        if (stepStarter.valid && stepStarter.diagnostics.length === 0) {
+          errors.push(
+            `ConfigInspector "${asset.asset_id}" starting file(s) already passed Step ${step.step_number} (${step.beat_id}); each Step must report its own starter problems.`
+          );
+        }
+      }
+
+      const stepRef = validateConfigFiles({
+        files: referenceFiles,
+        tabs,
+        validationRules: asset.validation_rules,
+        beatId: step.beat_id,
+        exerciseSteps: asset.steps,
+      });
+      const stepRefBlocking = stepRef.diagnostics.filter(
+        (d) => d.severity === 'error' || d.code === 'CONFIG_LINE_TO_COMPARE'
+      );
+      if (!stepRef.valid || !stepRef.passed || stepRefBlocking.length > 0) {
+        const summary = stepRefBlocking
+          .map((d) => `${d.path}:${d.line} [${d.code}] ${d.message}`)
+          .join('; ');
+        errors.push(
+          `ConfigInspector "${asset.asset_id}" reference solution failed Step ${step.step_number} (${step.beat_id}): ${summary}`
+        );
+      }
+    }
   }
 
   return {
@@ -113,7 +154,7 @@ export function runConfigRulesQaCheck(
   const exercises = loaded.lessons.flatMap((bundle) =>
     bundle.assets.flatMap(({ asset }) =>
       asset.widget_kind === 'config_inspector'
-        ? [{ asset, lessonId: bundle.lesson.lesson_id }]
+        ? [{ asset, lesson: bundle.lesson }]
         : []
     )
   );
@@ -122,8 +163,21 @@ export function runConfigRulesQaCheck(
     noneHasRules &&
     (options?.publishedBeforeChecks === true || loaded.syllabus.syllabus_scope === 'subset');
 
-  return exercises.flatMap(({ asset, lessonId }) =>
-    checkConfigAssetValidationRules(asset).errors.map((message) => ({
+  return exercises.flatMap(({ asset, lesson }) => {
+    const errors = [...checkConfigAssetValidationRules(asset).errors];
+    for (const step of asset.steps ?? []) {
+      const beatIndex = lesson.teaching_beats.findIndex((b) => b.beat_id === step.beat_id);
+      if (beatIndex === -1) {
+        errors.push(
+          `ConfigInspector "${asset.asset_id}" step "${step.beat_id}" does not exist in lesson "${lesson.lesson_id}".`
+        );
+      } else if (step.step_number !== beatIndex + 1) {
+        errors.push(
+          `ConfigInspector "${asset.asset_id}" step "${step.beat_id}" declares step_number ${step.step_number}, expected ${beatIndex + 1}.`
+        );
+      }
+    }
+    return errors.map((message) => ({
       code: noneHasRules
         ? 'CONFIG_VALIDATION_RULES_MISSING'
         : 'CONFIG_VALIDATION_RULES_CHECK_FAILED',
@@ -132,7 +186,7 @@ export function runConfigRulesQaCheck(
       targetType: 'lesson_asset' as const,
       targetId: asset.asset_id,
       message,
-      detail: { lessonId, widgetKind: 'config_inspector' },
-    }))
-  );
+      detail: { lessonId: lesson.lesson_id, widgetKind: 'config_inspector' },
+    }));
+  });
 }

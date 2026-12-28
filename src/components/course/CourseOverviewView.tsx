@@ -7,6 +7,7 @@ import { GUEST_LESSON_ID } from '@/lib/auth/guest';
 import { PRODUCT_NAME } from '@/lib/brand';
 import {
   ANTHROPIC_CERTIFICATION_LINKS,
+  ANTHROPIC_LOGISTICS_CHECKED_ON,
   CANONICAL_EXAM_DOMAINS,
   CANONICAL_EXAM_TOPICS,
   CCAR_F_EXAM_FORMAT,
@@ -428,7 +429,8 @@ export function CourseOverviewView({
                   <p className="mt-1.5 text-note text-ink-muted">
                     Your topic status comes only from your latest topic test answers taken without
                     the Tutor: Needs review (&lt; 65%), Almost there (65%–79%), and Mastered (≥ 80%
-                    once all topic test questions are answered).
+                    once all topic test questions are answered). If you take a topic test again on
+                    the same day, that run is practice and doesn&apos;t change your status.
                   </p>
                 </div>
               </div>
@@ -480,6 +482,10 @@ export function CourseOverviewView({
                     </a>
                   </span>
                 ))}
+                {' · '}
+                <span data-testid="overview-logistics-checked-on" className="text-ink-faint">
+                  Checked on {ANTHROPIC_LOGISTICS_CHECKED_ON}
+                </span>
               </div>
             </div>
           </details>

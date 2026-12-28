@@ -1,0 +1,2072 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { Pool } from 'pg';
+import { activateRelease, publishRelease } from '../../src/lib/content/release-cli';
+import {
+  LOOK_LOCK_FIXED_NOW_ISO,
+  LOOK_LOCK_FROZEN_SAMPLES_REL_DIR,
+  LOOK_LOCK_SCREENSHOT_NAMES,
+  type LookLockViewportId,
+} from '../../src/lib/look-lock/manifest';
+import {
+  LOOK_LOCK_NAMESPACE,
+  captureElement,
+  captureFullPage,
+  captureLessonWhole,
+  captureUnclippedWidget,
+  captureViewportPage,
+  configureVisualAdapters,
+  freezeBrowserClock,
+  measureLessonLayoutGeometry,
+  measurePageWidth,
+  measureResolvedSharedClasses,
+  resolveCaptureDir,
+  resolveLookLockReleaseId,
+  resolveVisualDbUrl,
+  runRegisteredFrozenSamples,
+  seedLookLockCourse,
+  signInVisualLearner,
+} from './helpers';
+
+const STEP_1_FIXED_CONFIG_JSON = `{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__orchard__dispatch_shipment$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/check-crate-limit.mjs"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__orchard__read_crate_scale$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ""
+          }
+        ]
+      }
+    ]
+  }
+}
+`;
+
+const PARTIALLY_EDITED_CONFIG_JSON = `{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/check-crate-limit.mjs"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__orchard__read_crate_scale$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ""
+          }
+        ]
+      }
+    ]
+  }
+}
+`;
+
+const REFERENCE_CONFIG_JSON = `{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__orchard__dispatch_shipment$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/check-crate-limit.mjs"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__orchard__read_crate_scale$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/clean-scale-weight.mjs"
+          }
+        ]
+      }
+    ]
+  }
+}
+`;
+
+const COMPARE_LINE_CONFIG_JSON = `{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__orchard__dispatch_shipment$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -e '.tool_input.crate_weight_kg <= 500'"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__orchard__read_crate_scale$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/clean-scale-weight.mjs"
+          }
+        ]
+      }
+    ]
+  }
+}
+`;
+
+const TUTOR_RICH_REPLY = [
+  'Follow these three steps when separating Birchwood Bakery tools [1]:',
+  '',
+  '1. Name the exact inputs and returned fields on `find_recipe` and `check_pantry`.',
+  '2. Add a one-line boundary telling Claude when not to call the neighboring tool.',
+  '3. Return `is_error: true` with the expected SKU format so the loop recovers cleanly [2].',
+  '',
+  '```json',
+  '{',
+  '  "is_error": true,',
+  '  "code": "UNKNOWN_SKU",',
+  '  "expected_pattern": "FLR-###"',
+  '}',
+  '```',
+].join('\n');
+
+const TUTOR_TABLE_REPLY = [
+  'Here is how the two Birchwood Bakery tools divide the work [1]:',
+  '',
+  '| Tool | Use it for | Returns |',
+  '| --- | --- | --- |',
+  '| `find_recipe` | Look up ingredients by dish name | Ingredient list and prep time |',
+  '| `check_pantry` | Count bags on hand by SKU | Stock count or `is_error: true` |',
+  '',
+  '1. Name the boundary right in each description.',
+  '',
+  '```json',
+  '{',
+  '  "is_error": true,',
+  '  "expected_pattern": "FLR-###"',
+  '}',
+  '```',
+  '',
+  '2. Keep error fields clear so the next turn recovers cleanly.',
+].join('\n');
+
+const ANOTHER_WAY_TOOL_CALL = {
+  id: 'call_ll_another_way_1',
+  name: 'open_architecture_diagram',
+  args: {
+    title: 'Tool Boundary & Error Flow',
+    subtitle: 'How clear tool descriptions and structured errors steer the next turn',
+    layout: 'dag_tb',
+    nodes: [
+      { id: 'baker_ask', label: 'Baker Request', role: 'user', detail: 'Asks for flour stock count.' },
+      { id: 'tool_picker', label: 'Tool Choice', role: 'agent', detail: 'Reads distinct tool descriptions.' },
+      { id: 'pantry_tool', label: 'check_pantry', role: 'tool', detail: 'Returns count or is_error: true.' },
+      { id: 'clean_reply', label: 'Clear Answer', role: 'user', detail: 'Reports stock or asks for valid SKU.' },
+    ],
+    edges: [
+      { from: 'baker_ask', to: 'tool_picker', label: 'Prompt + schemas', kind: 'data' },
+      { from: 'tool_picker', to: 'pantry_tool', label: 'Matched boundary', kind: 'allow' },
+      { from: 'pantry_tool', to: 'clean_reply', label: 'tool_result', kind: 'data' },
+    ],
+  },
+};
+
+async function openLessonQuiz(page: Page): Promise<void> {
+  const takeQuiz = page.getByTestId('take-quiz-button');
+  const nextStep = page.getByTestId('step-next-button');
+  for (let i = 0; i < 6; i += 1) {
+    if (await takeQuiz.isVisible()) {
+      await page.waitForTimeout(550);
+      await takeQuiz.click();
+      await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible({ timeout: 15_000 });
+      return;
+    }
+    const prevTitle = (await page.getByTestId('step-title').textContent()) ?? '';
+    await page.waitForTimeout(550);
+    await nextStep.click();
+    await expect
+      .poll(async () => {
+        if (await takeQuiz.isVisible()) return 'ready';
+        const cur = (await page.getByTestId('step-title').textContent()) ?? '';
+        return cur !== prevTitle ? 'advanced' : 'waiting';
+      })
+      .not.toBe('waiting');
+  }
+  await page.waitForTimeout(550);
+  await takeQuiz.click();
+  await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible({ timeout: 15_000 });
+}
+
+async function answerQuizQuestion(
+  page: Page,
+  optionIndex: number,
+  options?: { isLast?: boolean; captureAfterAnswer?: () => Promise<void> }
+): Promise<void> {
+  const card = page.getByTestId('lesson-quiz-panel').getByTestId('concept-check-card');
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  const optButtons = card.locator('[data-testid^="concept-check-option-"]');
+  await optButtons.nth(optionIndex).click();
+  await card.getByTestId('concept-check-submit').click();
+  await expect(card.getByTestId('concept-check-feedback')).toBeVisible({ timeout: 10_000 });
+
+  if (options?.captureAfterAnswer) {
+    await options.captureAfterAnswer();
+  }
+
+  await page.waitForTimeout(550);
+  if (options?.isLast) {
+    await page.getByTestId('quiz-finish-button').click();
+    await expect(page.getByTestId('lesson-end-screen')).toBeVisible({ timeout: 15_000 });
+  } else {
+    await page.getByTestId('quiz-next-button').click();
+  }
+}
+
+test.describe('Look-lock visual capture suite', () => {
+  test('captures all 93 canonical screenshots and runtime design geometry', async ({
+    page,
+    browser,
+  }, testInfo) => {
+    const viewportId = testInfo.project.name as LookLockViewportId;
+    const captureDir = resolveCaptureDir();
+    const dbUrl = resolveVisualDbUrl();
+
+    await seedLookLockCourse(dbUrl);
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    // Boot sessionless request to configure server adapters (fixed clock + deterministic shuffle)
+    await page.goto('/');
+    await configureVisualAdapters(page, {
+      reset: true,
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+
+    // =========================================================================
+    // 1. Visitor pages (7) — signed out, fullPage: true
+    // =========================================================================
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const resolvedSharedClasses = await measureResolvedSharedClasses(page);
+    await captureFullPage(page, captureDir, viewportId, 'landing');
+
+    await page.goto('/sign-in');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'sign-in');
+
+    await page.goto('/sign-up');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('form')).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'sign-up');
+
+    await page.goto('/reset-password?token=sample-reset-token');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('form')).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'reset-password');
+
+    await page.goto('/forgot-password');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'forgot-password');
+
+    await page.goto('/verify-email');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'verify-email');
+
+    await page.goto('/this-page-does-not-exist');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'page-not-found');
+
+    // =========================================================================
+    // 2. Course pages (5) — signed in, fullPage: true
+    // =========================================================================
+    await signInVisualLearner(page, {
+      workosUserId: `visual_new_${viewportId}`,
+      email: 'visual-learner@example.com',
+    });
+
+    await page.goto('/course');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const pageMetrics = await measurePageWidth(page);
+    await captureFullPage(page, captureDir, viewportId, 'course-new');
+
+    await page.goto('/course/overview');
+    await expect(page.getByTestId('course-overview-hero')).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'about-exam');
+
+    for (const sectionId of [
+      'overview-section-areas',
+      'overview-section-objectives',
+      'overview-section-exclusions',
+      'overview-section-scoring',
+      'overview-section-logistics',
+    ]) {
+      const details = page.getByTestId(sectionId);
+      const isOpen = await details.evaluate((el) => (el as HTMLDetailsElement).open);
+      if (!isOpen) {
+        await details.locator('summary').click();
+      }
+    }
+    await captureFullPage(page, captureDir, viewportId, 'about-exam-open');
+
+    // Part-way learner: completes Lesson 1.1.1 with 1 of 3 quiz right (for #152)
+    // and Lesson 3.1.1 with 3 of 3 quiz right, with NO Topic score in 65%-79%.
+    await signInVisualLearner(page, {
+      workosUserId: `visual_partway_${viewportId}`,
+      email: 'visual-partway@example.com',
+    });
+
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    await expect(page.getByTestId('architecture-diagram-widget')).toBeVisible({ timeout: 20_000 });
+    await openLessonQuiz(page);
+    await answerQuizQuestion(page, 0); // right
+    await answerQuizQuestion(page, 1); // wrong
+    await answerQuizQuestion(page, 1, { isLast: true }); // wrong -> 1 of 3 right!
+
+    await page.goto('/lessons/topic-3-1-lesson-1');
+    await expect(page.getByTestId('config-inspector-widget')).toBeVisible({ timeout: 20_000 });
+    await openLessonQuiz(page);
+    await answerQuizQuestion(page, 0);
+    await answerQuizQuestion(page, 0);
+    await answerQuizQuestion(page, 0, { isLast: true }); // 3 of 3 right
+
+    await page.goto('/course');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'course-part-way');
+
+    await page.goto('/topics/topic-1-1');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'topic');
+
+    // =========================================================================
+    // 3. Lesson page (6) + Quick check (3) + Tutor panel (3 signed-in) + New view (1)
+    // =========================================================================
+    await signInVisualLearner(page, {
+      workosUserId: `visual_lesson_${viewportId}`,
+      email: 'visual-lesson@example.com',
+    });
+
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+      replies: [
+        {
+          matchUserText: 'separate the two bakery tools',
+          content: TUTOR_RICH_REPLY,
+          finishReason: 'stop',
+        },
+        {
+          matchUserText: 'Show me another way',
+          steps: [
+            {
+              toolCalls: [ANOTHER_WAY_TOOL_CALL],
+              finishReason: 'tool_calls',
+            },
+            {
+              content:
+                'Here is a flow view showing how clear tool boundaries and `is_error: true` steer the next turn [1].',
+              finishReason: 'stop',
+            },
+          ],
+        },
+      ],
+    });
+
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('lesson-sources')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('message-assistant').first()).toBeVisible({ timeout: 10_000 });
+
+    const lessonLayout = await measureLessonLayoutGeometry(page);
+
+    // `lesson` (visible viewport) & `lesson-whole` (heading through sources)
+    await captureViewportPage(page, captureDir, viewportId, 'lesson');
+    await captureLessonWhole(page, captureDir, viewportId, 'lesson-whole');
+
+    // `tutor-start` (Tutor panel before sending any message)
+    await captureElement(
+      page,
+      page.getByTestId('workspace-tutor-pane'),
+      captureDir,
+      viewportId,
+      'tutor-start'
+    );
+
+    // Quick check states: unanswered -> wrong -> right
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="step-widget-region"] [data-testid="concept-check-card"]',
+      captureDir,
+      viewportId,
+      'quick-check'
+    );
+
+    const stepCheck = page.getByTestId('step-widget-region').getByTestId('concept-check-card');
+    await stepCheck.locator('[data-testid^="concept-check-option-"]').nth(1).click();
+    await stepCheck.getByTestId('concept-check-submit').click();
+    await expect(stepCheck.getByTestId('concept-check-feedback')).toBeVisible({ timeout: 10_000 });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="step-widget-region"] [data-testid="concept-check-card"]',
+      captureDir,
+      viewportId,
+      'quick-check-wrong'
+    );
+
+    await stepCheck.locator('[data-testid^="concept-check-option-"]').nth(0).click();
+    await stepCheck.getByTestId('concept-check-submit').click();
+    await expect(
+      stepCheck.locator('[data-testid^="concept-check-option-"]').nth(0)
+    ).toHaveAttribute('data-result', 'right', { timeout: 10_000 });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="step-widget-region"] [data-testid="concept-check-card"]',
+      captureDir,
+      viewportId,
+      'quick-check-right'
+    );
+
+    // `tutor-reply` (ordered list, code, two citation marks [1], [2])
+    await page.locator('#lesson-tutor-composer').fill('How should I separate the two bakery tools?');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('message-assistant').nth(1)).toContainText('UNKNOWN_SKU', {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 10_000 });
+    await captureElement(
+      page,
+      page.getByTestId('workspace-tutor-pane'),
+      captureDir,
+      viewportId,
+      'tutor-reply'
+    );
+
+    // `tutor-source-open` (visible Lesson page with source card popover open)
+    await page
+      .getByTestId('message-assistant')
+      .nth(1)
+      .locator('.citation-pill')
+      .first()
+      .click();
+    await expect(page.locator('#source-card')).toBeVisible({ timeout: 10_000 });
+    await captureViewportPage(page, captureDir, viewportId, 'tutor-source-open');
+
+    // Close source card before opening "Show me another way"
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#source-card')).toBeHidden({ timeout: 5_000 });
+
+    // `another-way` (area under the Step after "Show me another way")
+    await page.getByTestId('show-another-way-button').click();
+    await expect(page.getByTestId('extra-widgets-region')).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByTestId('extra-widgets-region').getByTestId('architecture-diagram-widget')
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 10_000 });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="extra-widgets-region"]',
+      captureDir,
+      viewportId,
+      'another-way'
+    );
+
+    // Isolate Lesson Quiz / End captures on a fresh learner so prior Tutor turns
+    // (e.g. "Show me another way") do not leak into the Tutor sidebar.
+    await signInVisualLearner(page, {
+      workosUserId: `visual_lesson_quiz_${viewportId}`,
+      email: 'visual-lesson-quiz@example.com',
+    });
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('message-assistant').first()).toBeVisible({ timeout: 10_000 });
+
+    // Lesson Quiz: `lesson-quiz`, `lesson-quiz-answered`, `lesson-end`, `lesson-end-missed`
+    await openLessonQuiz(page);
+    await captureViewportPage(page, captureDir, viewportId, 'lesson-quiz');
+
+    await answerQuizQuestion(page, 0, {
+      captureAfterAnswer: async () => {
+        await captureViewportPage(page, captureDir, viewportId, 'lesson-quiz-answered');
+      },
+    });
+    await answerQuizQuestion(page, 0);
+    await answerQuizQuestion(page, 0, { isLast: true });
+    await captureViewportPage(page, captureDir, viewportId, 'lesson-end');
+
+    // Retake quiz and miss 2 of 3 for `lesson-end-missed`
+    await page.getByTestId('lesson-quiz-retake-button').click();
+    await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible({ timeout: 15_000 });
+    await answerQuizQuestion(page, 0); // right
+    await answerQuizQuestion(page, 1); // wrong
+    await answerQuizQuestion(page, 1, { isLast: true }); // wrong
+    await captureViewportPage(page, captureDir, viewportId, 'lesson-end-missed');
+
+    // =========================================================================
+    // 4. Tutor limit states (2): `tutor-guest-limit` & `tutor-limit`
+    // =========================================================================
+    // 4a. `tutor-guest-limit`: isolated guest browser context with 5 used guest messages
+    const guestContext = await browser.newContext({
+      viewport: page.viewportSize()!,
+      deviceScaleFactor: 1,
+      locale: 'en-US',
+      timezoneId: 'UTC',
+      reducedMotion: 'reduce',
+      colorScheme: 'dark',
+    });
+    try {
+      const guestPage = await guestContext.newPage();
+      await freezeBrowserClock(guestPage, LOOK_LOCK_FIXED_NOW_ISO);
+      await guestPage.goto('/lessons/topic-1-1-lesson-1');
+      await expect(guestPage.getByTestId('guest-lesson-header')).toBeVisible({ timeout: 20_000 });
+      await expect(guestPage.getByTestId('guest-tutor-remaining')).toBeVisible({ timeout: 15_000 });
+
+      // Seed 5 settled guest turns directly for this guest learner so "0 of 5 free left" shows
+      const pool = new Pool({ connectionString: dbUrl });
+      try {
+        const guestRes = await pool.query<{ id: string }>(
+          `SELECT id FROM learners WHERE is_guest = TRUE ORDER BY created_at DESC LIMIT 1`
+        );
+        const guestId = guestRes.rows[0]?.id;
+        if (!guestId) throw new Error('Expected guest learner row to exist');
+        for (let i = 1; i <= 5; i += 1) {
+          await pool.query(
+            `INSERT INTO spend_reservations (
+               id, learner_id, turn_id, logical_turn_id, mode, attempt_number,
+               reserved_completion_tokens, actual_completion_tokens,
+               reserved_cost_microusd, actual_cost_microusd, status, is_guest, created_at, settled_at
+             ) VALUES ($1, $2, $3, $4, 'lesson', 1, 1000, 120, 1000, 120, 'settled', TRUE, $5, $5)`,
+            [
+              `resv_ll_guest_${viewportId}_${i}`,
+              guestId,
+              `turn_ll_guest_${viewportId}_${i}`,
+              `lturn_ll_guest_${viewportId}_${i}`,
+              LOOK_LOCK_FIXED_NOW_ISO,
+            ]
+          );
+        }
+      } finally {
+        await pool.end();
+      }
+
+      await guestPage.reload();
+      await expect(guestPage.getByTestId('guest-tutor-limit-prompt')).toBeVisible({
+        timeout: 15_000,
+      });
+      await captureElement(
+        guestPage,
+        guestPage.getByTestId('workspace-tutor-pane'),
+        captureDir,
+        viewportId,
+        'tutor-guest-limit'
+      );
+    } finally {
+      await guestContext.close();
+    }
+
+    // 4b. `tutor-limit`: signed-in learner hits Tutor daily limit (30 turns) -> DegradationNotice above lesson
+    const { learnerId: limitLearnerId } = await signInVisualLearner(page, {
+      workosUserId: `visual_limit_${viewportId}`,
+      email: 'visual-limit@example.com',
+    });
+    const limitPool = new Pool({ connectionString: dbUrl });
+    try {
+      for (let i = 1; i <= 30; i += 1) {
+        await limitPool.query(
+          `INSERT INTO spend_reservations (
+             id, learner_id, turn_id, logical_turn_id, mode, attempt_number,
+             reserved_completion_tokens, actual_completion_tokens,
+             reserved_cost_microusd, actual_cost_microusd, status, is_guest, created_at, settled_at
+           ) VALUES ($1, $2, $3, $4, 'lesson', 1, 1000, 120, 1000, 120, 'settled', FALSE, $5, $5)`,
+          [
+            `resv_ll_limit_${viewportId}_${i}`,
+            limitLearnerId,
+            `turn_ll_limit_${viewportId}_${i}`,
+            `lturn_ll_limit_${viewportId}_${i}`,
+            LOOK_LOCK_FIXED_NOW_ISO,
+          ]
+        );
+      }
+    } finally {
+      await limitPool.end();
+    }
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await page.locator('#lesson-tutor-composer').fill('Can you summarize tool descriptions?');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('degradation-notice')).toBeVisible({ timeout: 15_000 });
+    await captureViewportPage(page, captureDir, viewportId, 'tutor-limit');
+
+    // =========================================================================
+    // 5. Widget states: Walkthrough (6), Simulator (4), Config (6), Diagram (2)
+    // =========================================================================
+    await signInVisualLearner(page, {
+      workosUserId: `visual_widgets_${viewportId}`,
+      email: 'visual-widgets@example.com',
+    });
+
+    // 5a. Scenario Walkthrough (6)
+    await page.goto('/lessons/topic-4-1-lesson-1');
+    const walkthrough = page.getByTestId('scenario-walkthrough-widget');
+    await expect(walkthrough).toBeVisible({ timeout: 20_000 });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="scenario-walkthrough-widget"]',
+      captureDir,
+      viewportId,
+      'walkthrough'
+    );
+
+    await walkthrough.getByTestId('scenario-choice-choice_explicit_rubric').click();
+    await walkthrough.getByTestId('scenario-commit-choice').click();
+    await expect(walkthrough.getByTestId('scenario-latest-outcome')).toBeVisible({
+      timeout: 15_000,
+    });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="scenario-walkthrough-widget"]',
+      captureDir,
+      viewportId,
+      'walkthrough-outcome'
+    );
+
+    await walkthrough.getByTestId('scenario-latest-other-options-toggle').click();
+    await expect(walkthrough.getByTestId('scenario-latest-other-options')).toHaveAttribute(
+      'open',
+      ''
+    );
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="scenario-walkthrough-widget"]',
+      captureDir,
+      viewportId,
+      'walkthrough-others-open'
+    );
+
+    await page.getByTestId('step-next-button').click();
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 2', { timeout: 10_000 });
+    await expect(walkthrough.getByTestId('scenario-active-stage')).toBeVisible({ timeout: 10_000 });
+    await expect(walkthrough.getByTestId('scenario-latest-outcome')).toHaveCount(0);
+    await expect(walkthrough.getByTestId('scenario-decision-history')).toBeVisible({
+      timeout: 10_000,
+    });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="scenario-walkthrough-widget"]',
+      captureDir,
+      viewportId,
+      'walkthrough-next-step'
+    );
+
+    await walkthrough.getByTestId('scenario-choice-choice_typed_schema').click();
+    await walkthrough.getByTestId('scenario-commit-choice').click();
+    await expect(walkthrough.getByTestId('scenario-completed-banner')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(walkthrough.getByTestId('scenario-latest-outcome')).toBeVisible({
+      timeout: 15_000,
+    });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="scenario-walkthrough-widget"]',
+      captureDir,
+      viewportId,
+      'walkthrough-complete'
+    );
+
+    await walkthrough.getByTestId('scenario-history-toggle-0').click();
+    await expect(walkthrough.getByTestId('scenario-history-details-0')).toHaveAttribute('open', '');
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="scenario-walkthrough-widget"]',
+      captureDir,
+      viewportId,
+      'walkthrough-row-open'
+    );
+
+    // 5b. Simulator (5 on agentic_loop; 2 more on isolated frozen hook_lifecycle sample in Section 8)
+    await page.goto('/lessons/topic-5-1-lesson-1');
+    const simulator = page.getByTestId('simulation-lab-widget');
+    await expect(simulator).toBeVisible({ timeout: 20_000 });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="simulation-lab-widget"]',
+      captureDir,
+      viewportId,
+      'simulator'
+    );
+
+    const runSimEvent = async (eventId: string | null, expectedStepCount: number) => {
+      if (eventId) {
+        await simulator.getByTestId(`sim-event-${eventId}`).click();
+      }
+      await expect(simulator.getByTestId('sim-step-button')).toBeEnabled({ timeout: 5_000 });
+      await page.waitForTimeout(520);
+      await simulator.getByTestId('sim-step-button').click();
+      await expect(simulator.getByTestId('simulation-step-count')).toContainText(
+        `Steps: ${expectedStepCount}`,
+        { timeout: 10_000 }
+      );
+    };
+
+    await runSimEvent('send_user_request', 1);
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="simulation-lab-widget"]',
+      captureDir,
+      viewportId,
+      'simulator-running'
+    );
+
+    await runSimEvent('model_returns_end_turn', 2);
+    await expect(simulator.getByTestId('simulation-verdict')).toContainText(/completed/i, {
+      timeout: 10_000,
+    });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="simulation-lab-widget"]',
+      captureDir,
+      viewportId,
+      'simulator-pass'
+    );
+
+    await simulator.getByTestId('sim-reset-button').click();
+    await expect(simulator.getByTestId('sim-event-send_user_request')).toBeVisible({
+      timeout: 10_000,
+    });
+    await runSimEvent('send_user_request', 1);
+    await expect(simulator.getByTestId('sim-event-inject_parse_text_antipattern')).toBeVisible({
+      timeout: 10_000,
+    });
+    await runSimEvent('inject_parse_text_antipattern', 2);
+    await expect(simulator.getByTestId('simulation-verdict')).toContainText(
+      /The program stopped at the word DONE/i,
+      {
+        timeout: 10_000,
+      }
+    );
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="simulation-lab-widget"]',
+      captureDir,
+      viewportId,
+      'simulator-violation'
+    );
+
+    // `simulator-safety-stop`: hit maxIterations (6) via normal tool rounds
+    await simulator.getByTestId('sim-reset-button').click();
+    await expect(simulator.getByTestId('sim-event-send_user_request')).toBeVisible({
+      timeout: 10_000,
+    });
+    await runSimEvent('send_user_request', 1); // iter 1
+    let simStep = 1;
+    for (let round = 0; round < 5; round += 1) {
+      simStep += 1;
+      await runSimEvent('model_returns_tool_use', simStep);
+      simStep += 1;
+      await runSimEvent('execute_tool_success', simStep); // round 5 hits iter 6 -> safety limit
+    }
+    await expect(simulator.getByTestId('simulation-current-state')).toHaveAttribute(
+      'data-state-id',
+      'max_iterations_reached',
+      { timeout: 10_000 }
+    );
+    await expect(simulator.getByTestId('simulation-verdict')).toContainText(/Safety cap reached/i, {
+      timeout: 10_000,
+    });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="simulation-lab-widget"]',
+      captureDir,
+      viewportId,
+      'simulator-safety-stop'
+    );
+
+    // 5c. Config inspector (6)
+    await page.goto('/lessons/topic-3-1-lesson-1');
+    const configWidget = page.getByTestId('config-inspector-widget');
+    await expect(configWidget).toBeVisible({ timeout: 20_000 });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="config-inspector-widget"]',
+      captureDir,
+      viewportId,
+      'config'
+    );
+
+    await configWidget.getByTestId('config-inspector-validate-btn').click();
+    await expect(configWidget.getByTestId('config-inspector-diagnostics')).toBeVisible({
+      timeout: 10_000,
+    });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="config-inspector-widget"]',
+      captureDir,
+      viewportId,
+      'config-errors'
+    );
+
+    await configWidget.getByTestId('config-inspector-diff-toggle').click();
+    await expect(configWidget.getByTestId('config-inspector-reference-diff')).toBeVisible({
+      timeout: 10_000,
+    });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="config-inspector-widget"]',
+      captureDir,
+      viewportId,
+      'config-compare'
+    );
+
+    await configWidget.getByTestId('config-inspector-diff-toggle').click();
+    await expect(configWidget.getByTestId('config-inspector-reference-diff')).toBeHidden({
+      timeout: 5_000,
+    });
+
+    // Helper: fill editor and wait for the debounced draft PATCH to settle so no 409 merge notice races with capture
+    const configEditor = configWidget.getByTestId('config-inspector-editor');
+    const fillConfigAndSettle = async (text: string, scrollMode: 'top' | 'bottom') => {
+      const patchSettled = page.waitForResponse(
+        (res) =>
+          res.request().method() === 'PATCH' &&
+          res.url().includes('/api/a2ui/surfaces/') &&
+          res.status() === 200,
+        { timeout: 10_000 }
+      );
+      await configEditor.fill(text);
+      await patchSettled;
+      await configEditor.evaluate((el, mode) => {
+        el.scrollTop = mode === 'top' ? 0 : el.scrollHeight;
+        el.dispatchEvent(new Event('scroll'));
+      }, scrollMode);
+      await configEditor.blur();
+    };
+
+    // After any edit, result box stays in place with "Check again" in note grey and cleared line marks
+    await fillConfigAndSettle(PARTIALLY_EDITED_CONFIG_JSON, 'top');
+    await expect(configWidget.getByTestId('config-validation-summary')).toHaveText('Check again', {
+      timeout: 5_000,
+    });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="config-inspector-widget"]',
+      captureDir,
+      viewportId,
+      'config-check-again'
+    );
+
+    // Step 1 done with Step 2 still left, and the other-Step disclosure line OPEN
+    await fillConfigAndSettle(STEP_1_FIXED_CONFIG_JSON, 'bottom');
+    await configWidget.getByTestId('config-inspector-validate-btn').click();
+    await expect(configWidget.getByTestId('config-validation-summary')).toHaveClass(/text-ok/, {
+      timeout: 10_000,
+    });
+    await expect(configWidget.getByTestId('config-other-steps-summary')).toBeVisible({
+      timeout: 5_000,
+    });
+    await configWidget.getByTestId('config-other-steps-summary').click();
+    await expect(configWidget.getByTestId('config-other-steps-list')).toBeVisible({
+      timeout: 5_000,
+    });
+    await configWidget.getByTestId('config-other-steps-summary').blur();
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="config-inspector-widget"]',
+      captureDir,
+      viewportId,
+      'config-step-done'
+    );
+
+    await fillConfigAndSettle(REFERENCE_CONFIG_JSON, 'bottom');
+    await configWidget.getByTestId('config-inspector-validate-btn').click();
+    await expect(configWidget.getByTestId('config-validation-summary')).toHaveText('Step 1 done.', {
+      timeout: 10_000,
+    });
+    await configWidget.getByTestId('config-inspector-validate-btn').blur();
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="config-inspector-widget"]',
+      captureDir,
+      viewportId,
+      'config-pass'
+    );
+
+    // Yellow "1 line to compare" result when a command cannot be judged (#144)
+    await fillConfigAndSettle(COMPARE_LINE_CONFIG_JSON, 'top');
+    await configWidget.getByTestId('config-inspector-validate-btn').click();
+    await expect(configWidget.getByTestId('config-validation-summary')).toHaveText(
+      '1 line to compare',
+      { timeout: 10_000 }
+    );
+    await expect(configWidget.getByTestId('config-validation-summary')).toHaveClass(/text-warn/);
+    await configWidget.getByTestId('config-inspector-validate-btn').blur();
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="config-inspector-widget"]',
+      captureDir,
+      viewportId,
+      'config-compare-line'
+    );
+
+    // 5d. Diagram (2)
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    const diagram = page.getByTestId('architecture-diagram-widget');
+    await expect(diagram).toBeVisible({ timeout: 20_000 });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="architecture-diagram-widget"]',
+      captureDir,
+      viewportId,
+      'diagram'
+    );
+
+    await diagram.getByTestId('arch-node-stop_gate').click();
+    await expect(diagram.getByTestId('architecture-inspector')).toBeVisible({ timeout: 10_000 });
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="architecture-diagram-widget"]',
+      captureDir,
+      viewportId,
+      'diagram-part-open'
+    );
+
+    // =========================================================================
+    // 6. Topic Test (5) + Going over mistakes / Debrief (2)
+    // =========================================================================
+    await signInVisualLearner(page, {
+      workosUserId: `visual_test_pass_${viewportId}`,
+      email: 'visual-pass@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/topics/topic-1-1/tests/tt-1-1-end');
+    await expect(page.getByTestId('start-assessment-button')).toBeVisible({ timeout: 15_000 });
+    await captureFullPage(page, captureDir, viewportId, 'test-start');
+
+    await page.getByTestId('start-assessment-button').click();
+    await expect(page.getByTestId('topic-test-runner')).toBeVisible({ timeout: 15_000 });
+    // Option A is always the authored first (correct) option under deterministicShuffle
+    await page.getByTestId('option-A').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+    await captureFullPage(page, captureDir, viewportId, 'test-question');
+
+    for (let pos = 1; pos < 5; pos += 1) {
+      await page.getByTestId(`nav-item-${pos}`).click();
+      await page.getByTestId('option-A').click();
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+    }
+
+    await page.getByTestId('review-submit-button').click();
+    await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+    await captureFullPage(page, captureDir, viewportId, 'test-review');
+
+    const ttSubmitIso = '2026-06-15T14:04:15.000Z';
+    await configureVisualAdapters(page, {
+      fixedNowIso: ttSubmitIso,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, ttSubmitIso);
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page).toHaveURL(/\/attempts\/.+\/results$/, { timeout: 15_000 });
+    await captureFullPage(page, captureDir, viewportId, 'test-results-pass');
+
+    // Same-day practice Topic Test run (#148): test-results-practice (all right), test-start-practice, topic-practice
+    const ttPracticeStartIso = '2026-06-15T14:10:00.000Z';
+    await configureVisualAdapters(page, {
+      fixedNowIso: ttPracticeStartIso,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, ttPracticeStartIso);
+
+    await page.goto('/topics/topic-1-1/tests/tt-1-1-end');
+    await expect(page.getByTestId('start-assessment-button')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('topic-test-practice-notice')).toBeVisible({ timeout: 10_000 });
+
+    await page.getByTestId('start-assessment-button').click();
+    await expect(page.getByTestId('topic-test-runner')).toBeVisible({ timeout: 15_000 });
+    for (let pos = 0; pos < 5; pos += 1) {
+      await page.getByTestId(`nav-item-${pos}`).click();
+      await page.getByTestId('option-A').click();
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+    }
+
+    const ttPracticeSubmitIso = '2026-06-15T14:14:15.000Z';
+    await configureVisualAdapters(page, {
+      fixedNowIso: ttPracticeSubmitIso,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, ttPracticeSubmitIso);
+    await page.getByTestId('review-submit-button').click();
+    await page.waitForTimeout(550);
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page).toHaveURL(/\/attempts\/.+\/results$/, { timeout: 15_000 });
+    await expect(page.getByTestId('results-practice-badge')).toBeVisible({ timeout: 10_000 });
+    await captureFullPage(page, captureDir, viewportId, 'test-results-practice');
+
+    await page.goto('/topics/topic-1-1/tests/tt-1-1-end');
+    await expect(page.getByTestId('start-assessment-button')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('topic-test-practice-notice')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('[data-testid^="briefing-practice-tag-"]')).toHaveCount(1);
+    await captureFullPage(page, captureDir, viewportId, 'test-start-practice');
+
+    await page.goto('/topics/topic-1-1');
+    await expect(page.getByTestId('topic-past-attempts-section')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-testid^="topic-practice-tag-"]')).toHaveCount(1);
+    await captureFullPage(page, captureDir, viewportId, 'topic-practice');
+
+    // Failing Topic Test (2/5 = 40%, Needs review — NOT 65%-79%) -> Debrief (2)
+    await signInVisualLearner(page, {
+      workosUserId: `visual_test_fail_${viewportId}`,
+      email: 'visual-fail@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/topics/topic-1-1/tests/tt-1-1-end');
+    await page.getByTestId('start-assessment-button').click();
+    await expect(page.getByTestId('topic-test-runner')).toBeVisible({ timeout: 15_000 });
+    const failAttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+
+    for (let pos = 0; pos < 5; pos += 1) {
+      await page.getByTestId(`nav-item-${pos}`).click();
+      await page.getByTestId(pos < 2 ? 'option-A' : 'option-B').click();
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+    }
+
+    await configureVisualAdapters(page, {
+      fixedNowIso: ttSubmitIso,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, ttSubmitIso);
+    await page.getByTestId('review-submit-button').click();
+    await page.waitForTimeout(550);
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page).toHaveURL(new RegExp(`/attempts/${failAttemptId}/results$`), {
+      timeout: 15_000,
+    });
+    await captureFullPage(page, captureDir, viewportId, 'test-results-fail');
+
+    await page.goto(`/attempts/${failAttemptId}/debrief`);
+    await expect(page.getByTestId('debrief-workspace')).toHaveAttribute('data-session-id', /^dsess_/, {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('debrief-summary-widget')).toBeVisible({ timeout: 15_000 });
+    await captureViewportPage(page, captureDir, viewportId, 'debrief');
+
+    await page.goto(`/attempts/${failAttemptId}/debrief?focusItem=2`);
+    await expect(page.getByTestId('debrief-focused-item-card')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('debrief-summary-widget')).toBeVisible({ timeout: 15_000 });
+    await captureViewportPage(page, captureDir, viewportId, 'debrief-question');
+
+    // =========================================================================
+    // 7. Mock Exam (5) — fullPage: true
+    // =========================================================================
+    await signInVisualLearner(page, {
+      workosUserId: `visual_mock_${viewportId}`,
+      email: 'visual-mock@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/mocks');
+    await expect(page.getByTestId('mock-exams-index-view')).toBeVisible({ timeout: 15_000 });
+    await captureFullPage(page, captureDir, viewportId, 'mocks');
+
+    await page.goto('/mocks/mock-exam-1');
+    await expect(page.getByTestId('mock-briefing-view')).toBeVisible({ timeout: 15_000 });
+    await captureFullPage(page, captureDir, viewportId, 'mock-start');
+
+    await page.getByTestId('start-mock-button').click();
+    await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('mock-timer-display')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('option-A').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+    await captureFullPage(page, captureDir, viewportId, 'mock-question');
+
+    for (let pos = 1; pos < 4; pos += 1) {
+      await page.getByTestId(`nav-item-${pos}`).click();
+      await page.getByTestId(pos < 3 ? 'option-A' : 'option-B').click();
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+    }
+
+    await page.getByTestId('review-submit-button').click();
+    await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+    await captureFullPage(page, captureDir, viewportId, 'mock-review');
+
+    const mockSubmitIso = '2026-06-15T14:12:30.000Z';
+    await configureVisualAdapters(page, {
+      fixedNowIso: mockSubmitIso,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, mockSubmitIso);
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page).toHaveURL(/\/attempts\/.+\/results$/, { timeout: 15_000 });
+    await expect(page.getByTestId('mock-exam-results-view')).toBeVisible({ timeout: 15_000 });
+    await captureFullPage(page, captureDir, viewportId, 'mock-results');
+
+    // =========================================================================
+    // 7b. Ticket #149 new states (3): `test-start-running`, `mock-start-running`, `mock-question-waiting`
+    // Isolated learners after all 56 baseline captures so existing PNGs remain untouched.
+    // =========================================================================
+    await signInVisualLearner(page, {
+      workosUserId: `visual_test_running_${viewportId}`,
+      email: 'visual-test-running@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/topics/topic-1-1/tests/tt-1-1-end');
+    await expect(page.getByTestId('start-assessment-button')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('start-assessment-button').click();
+    await expect(page.getByTestId('topic-test-runner')).toBeVisible({ timeout: 15_000 });
+    await page.goBack();
+    await expect(page.getByTestId('attempt-active-gate')).toContainText(
+      'This topic test is running.',
+      { timeout: 15_000 }
+    );
+    await captureFullPage(page, captureDir, viewportId, 'test-start-running');
+
+    await signInVisualLearner(page, {
+      workosUserId: `visual_mock_running_${viewportId}`,
+      email: 'visual-mock-running@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/mocks/mock-exam-1');
+    await expect(page.getByTestId('start-mock-button')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('start-mock-button').click();
+    await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('option-A').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+
+    // Advance 48 minutes -> exact "Mock exam 1 is running. 1h 12m left."
+    const mockRunningIso = '2026-06-15T14:48:00.000Z';
+    await configureVisualAdapters(page, {
+      fixedNowIso: mockRunningIso,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, mockRunningIso);
+
+    await page.goBack();
+    await expect(page.getByTestId('attempt-active-gate')).toContainText(
+      'Mock exam 1 is running. 1h 12m left.',
+      { timeout: 15_000 }
+    );
+    await captureFullPage(page, captureDir, viewportId, 'mock-start-running');
+
+    // Hold GET /api/attempts/* while resuming so options/flag are off and clock shows "-:--:--"
+    const waitingHoldResolvers: Array<() => void> = [];
+    let holdWaiting = true;
+    await page.route('**/api/attempts/*', async (route) => {
+      if (route.request().method() === 'GET' && holdWaiting) {
+        await new Promise<void>((resolve) => {
+          waitingHoldResolvers.push(resolve);
+        });
+      }
+      await route.continue().catch(() => {});
+    });
+
+    await page.getByTestId('gate-resume-attempt').click();
+    await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('mock-timer-display')).toHaveText('-:--:--', { timeout: 10_000 });
+    await expect(page.getByTestId('option-A').locator('input[type="radio"]')).toBeChecked();
+    await expect(page.getByTestId('option-A').locator('input[type="radio"]')).toBeDisabled();
+    await expect(page.getByTestId('flag-toggle-button')).toBeDisabled();
+    await captureFullPage(page, captureDir, viewportId, 'mock-question-waiting');
+
+    holdWaiting = false;
+    while (waitingHoldResolvers.length > 0) {
+      waitingHoldResolvers.shift()?.();
+    }
+    await page.unroute('**/api/attempts/*');
+
+    // =========================================================================
+    // 7c. Ticket #150 new states (11): isolated learners after all 59 baseline
+    // captures so existing PNGs remain untouched.
+    // =========================================================================
+    const visualOrigin = new URL(page.url()).origin;
+
+    // 7c.1 mock-start-no-reply
+    await signInVisualLearner(page, {
+      workosUserId: `visual_150_mock_start_${viewportId}`,
+      email: 'visual-150-start@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/mocks/mock-exam-1');
+    await expect(page.getByTestId('start-mock-button')).toBeVisible({ timeout: 15_000 });
+    await page.route('**/api/assessments/mock-exam-1/start', async (route) => {
+      await route.abort('failed');
+    });
+    await page.route('**/api/assessments/gate-status', async (route) => {
+      await route.abort('failed');
+    });
+    await page.getByTestId('start-mock-button').click();
+    await expect(page.getByTestId('mock-briefing-error')).toHaveText(
+      "We can't reach the server. Your test may be running. Checking again…",
+      { timeout: 10_000 }
+    );
+    await expect(page.getByTestId('start-mock-button')).toBeDisabled();
+    await captureFullPage(page, captureDir, viewportId, 'mock-start-no-reply');
+    await page.unroute('**/api/assessments/mock-exam-1/start');
+    await page.unroute('**/api/assessments/gate-status');
+
+    // 7c.2 mock-not-saved, mock-offline, mock-submit-blocked, mock-time-up-offline, mock-results-blank
+    await signInVisualLearner(page, {
+      workosUserId: `visual_150_mock_offline_${viewportId}`,
+      email: 'visual-150-mock-offline@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/mocks/mock-exam-1');
+    await expect(page.getByTestId('start-mock-button')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('start-mock-button').click();
+    await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
+    const mockOfflineAttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+
+    // Save Q1 online as Option A so it has an earlier server-saved answer
+    await page.getByTestId('option-A').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+
+    // Fail Q2 save while online -> "Not saved yet. Trying again." in header (clock shifts left)
+    await page.route('**/api/attempts/*/responses/*', async (route) => {
+      await route.abort('failed');
+    });
+    await page.getByTestId('nav-item-1').click();
+    await page.getByTestId('option-A').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Not saved yet. Trying again.', {
+      timeout: 10_000,
+    });
+    await captureFullPage(page, captureDir, viewportId, 'mock-not-saved');
+
+    // Go offline, answer Q3 and Q4 -> 3 answers waiting in yellow bar (no status in header)
+    await page.context().setOffline(true);
+    await page.getByTestId('nav-item-2').click();
+    await page.getByTestId('option-A').click();
+    await page.getByTestId('nav-item-3').click();
+    await page.getByTestId('option-B').click();
+    await expect(page.getByTestId('mock-offline-bar')).toBeVisible();
+    await expect(page.getByTestId('save-status')).toHaveText(
+      "You're offline. 3 answers are waiting on this device."
+    );
+    await captureFullPage(page, captureDir, viewportId, 'mock-offline');
+
+    // Also change Q1 from earlier Option A to Option B offline, then try Submit -> blocked guard right above Submit
+    await page.getByTestId('nav-item-0').click();
+    await page.getByTestId('option-B').click();
+    await page.getByTestId('review-submit-button').click();
+    await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(550);
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page.getByTestId('pre-submit-flush-guard')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('pre-submit-flush-guard')).toContainText(
+      "Questions 2 to 4 aren't saved yet. If you submit now, they count as blank. For question 1, your earlier answer counts."
+    );
+    await page.evaluate(async () => {
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      window.scrollTo(0, 0);
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    });
+    await captureFullPage(page, captureDir, viewportId, 'mock-submit-blocked');
+
+    // Return to Q1 while offline and advance browser clock past 120m -> red time-up bar with unsaved answers
+    await page.getByTestId('back-to-questions-button').click();
+    await expect(page.getByTestId('active-question-panel')).toBeVisible({ timeout: 10_000 });
+    const mockExpiredIso = '2026-06-15T16:00:05.000Z';
+    await freezeBrowserClock(page, mockExpiredIso);
+    await expect(page.getByTestId('mock-expiry-lock-banner')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('mock-expiry-lock-banner')).toContainText(
+      "Time's up. Questions 2 to 4 weren't saved in time and count as blank. For question 1, your earlier answer counts. Your results open when you're online."
+    );
+    await captureFullPage(page, captureDir, viewportId, 'mock-time-up-offline');
+
+    // Come back online with server clock past 120m (refresh test-session cookie for +2h clock) ->
+    // results open with repeated sentence inside yellow expiry box
+    let holdPostExpiry = true;
+    await page.route('**/api/attempts/*', async (route) => {
+      if (holdPostExpiry) {
+        await route.abort('failed');
+        return;
+      }
+      await route.continue();
+    });
+    await page.unroute('**/api/attempts/*/responses/*');
+    await page.context().setOffline(false);
+    await configureVisualAdapters(page, {
+      fixedNowIso: mockExpiredIso,
+      deterministicShuffle: true,
+    });
+    await signInVisualLearner(page, {
+      workosUserId: `visual_150_mock_offline_${viewportId}`,
+      email: 'visual-150-mock-offline@example.com',
+    });
+    holdPostExpiry = false;
+    await page.unroute('**/api/attempts/*');
+    await page.getByTestId('expiry-retry-button').click().catch(() => {});
+    await expect(page).toHaveURL(new RegExp(`/attempts/${mockOfflineAttemptId}/results$`), {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('mock-results-unsaved-note')).toHaveText(
+      "Questions 2 to 4 weren't saved in time and count as blank. For question 1, your earlier answer counts.",
+      { timeout: 10_000 }
+    );
+    await captureFullPage(page, captureDir, viewportId, 'mock-results-blank');
+
+    // 7c.3 mock-submit-no-reply & mock-ended-elsewhere
+    await signInVisualLearner(page, {
+      workosUserId: `visual_150_mock_submit_nr_${viewportId}`,
+      email: 'visual-150-mock-submit@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/mocks/mock-exam-1');
+    await expect(page.getByTestId('start-mock-button')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('start-mock-button').click();
+    await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
+    const mockNrAttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+    await page.getByTestId('option-A').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+    await page.getByTestId('review-submit-button').click();
+    await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+
+    await page.route('**/api/attempts/*/submit', async (route) => {
+      await route.abort('failed');
+    });
+    await page.route('**/api/attempts/*', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.abort('failed');
+        return;
+      }
+      await route.continue();
+    });
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page.getByTestId('submit-error')).toHaveText(
+      'Your test may not be submitted yet. Check your connection and try again.',
+      { timeout: 10_000 }
+    );
+    await page.evaluate(async () => {
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      window.scrollTo(0, 0);
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    });
+    await captureFullPage(page, captureDir, viewportId, 'mock-submit-no-reply');
+    await page.unroute('**/api/attempts/*/submit');
+    await page.unroute('**/api/attempts/*');
+
+    // Return to Q1, submit attempt from server (simulating another tab/computer), focus -> mock-ended-elsewhere
+    await page.getByTestId('back-to-questions-button').click();
+    await expect(page.getByTestId('active-question-panel')).toBeVisible({ timeout: 10_000 });
+    const submitElsewhereRes = await page.request.post(
+      `/api/attempts/${encodeURIComponent(mockNrAttemptId)}/submit`,
+      { headers: { origin: visualOrigin } }
+    );
+    expect(submitElsewhereRes.status()).toBe(200);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.getByTestId('ended-elsewhere-banner')).toContainText(
+      'You submitted this test in another tab or on another computer.',
+      { timeout: 10_000 }
+    );
+    await expect(page.getByTestId('mock-timer-display')).toHaveText('-:--:--');
+    await captureFullPage(page, captureDir, viewportId, 'mock-ended-elsewhere');
+
+    // 7c.4 test-offline, test-submit-blocked, test-ended-elsewhere
+    await signInVisualLearner(page, {
+      workosUserId: `visual_150_test_${viewportId}`,
+      email: 'visual-150-test@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    await page.goto('/topics/topic-1-1/tests/tt-1-1-end');
+    await expect(page.getByTestId('start-assessment-button')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('start-assessment-button').click();
+    await expect(page.getByTestId('topic-test-runner')).toBeVisible({ timeout: 15_000 });
+    const tt150AttemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+
+    await page.getByTestId('option-A').click();
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+
+    await page.context().setOffline(true);
+    for (const pos of [1, 2, 3]) {
+      await page.getByTestId(`nav-item-${pos}`).click();
+      await page.getByTestId('option-A').click();
+    }
+    await expect(page.getByTestId('save-status')).toHaveText(
+      "You're offline. 3 answers are waiting on this device."
+    );
+    await captureFullPage(page, captureDir, viewportId, 'test-offline');
+
+    await page.getByTestId('review-submit-button').click();
+    await expect(page.getByTestId('review-before-submit')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(550);
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page.getByTestId('pre-submit-flush-guard')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('pre-submit-flush-guard')).toContainText(
+      "Questions 2 to 4 aren't saved yet. If you submit now, they count as blank."
+    );
+    await page.evaluate(async () => {
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      window.scrollTo(0, 0);
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    });
+    await captureFullPage(page, captureDir, viewportId, 'test-submit-blocked');
+
+    await page.getByTestId('review-back-button').click();
+    await expect(page.getByTestId('active-question-panel')).toBeVisible({ timeout: 10_000 });
+    await page.context().setOffline(false);
+    await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+
+    const abandonElsewhereRes = await page.request.post(
+      `/api/attempts/${encodeURIComponent(tt150AttemptId)}/abandon`,
+      {
+        headers: { origin: visualOrigin, 'content-type': 'application/json' },
+        data: { confirmed: true },
+      }
+    );
+    expect(abandonElsewhereRes.status()).toBe(200);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.getByTestId('ended-elsewhere-banner')).toContainText(
+      'You left this test in another tab or on another computer.',
+      { timeout: 10_000 }
+    );
+    await captureFullPage(page, captureDir, viewportId, 'test-ended-elsewhere');
+
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+
+    // =========================================================================
+    // 7c. Ticket #146 new states (3): `tutor-stopped`, `tutor-stopped-early`, `tutor-interrupted`
+    // =========================================================================
+    // `tutor-stopped`: stopped after partial text arrives
+    await signInVisualLearner(page, {
+      workosUserId: `visual_stopped_${viewportId}`,
+      email: 'visual-stopped@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+      replies: [
+        {
+          matchUserText: 'Why keep tool descriptions distinct?',
+          streamChunks: [
+            {
+              content:
+                'Clear tool descriptions stop Claude from guessing between overlapping tools [1].',
+              delayMs: 0,
+            },
+            { content: ' NEVER_SHOWN_TAIL', delayMs: 12_000 },
+          ],
+        },
+      ],
+    });
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await page.locator('#lesson-tutor-composer').fill('Why keep tool descriptions distinct?');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('message-assistant-streaming')).toContainText(
+      'Clear tool descriptions stop Claude from guessing between overlapping tools',
+      { timeout: 15_000 }
+    );
+    await page.waitForTimeout(550);
+    await page.getByTestId('tutor-stop-button').click();
+    await expect(page.getByTestId('tutor-status-notice')).toHaveText('Stopped', {
+      timeout: 10_000,
+    });
+    await expect(page.getByTestId('tutor-send-button')).toBeVisible();
+    await captureElement(
+      page,
+      page.getByTestId('workspace-tutor-pane'),
+      captureDir,
+      viewportId,
+      'tutor-stopped'
+    );
+
+    // `tutor-stopped-early`: stopped before first visible word
+    await signInVisualLearner(page, {
+      workosUserId: `visual_stopped_early_${viewportId}`,
+      email: 'visual-stopped-early@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+      replies: [
+        {
+          matchUserText: 'Why keep tool descriptions distinct?',
+          reasoning: 'Silent reasoning before visible output',
+          content: 'NEVER_SHOWN_EARLY',
+          delayMs: 12_000,
+        },
+      ],
+    });
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await page.locator('#lesson-tutor-composer').fill('Why keep tool descriptions distinct?');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('tutor-stop-button')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(550);
+    await page.getByTestId('tutor-stop-button').click();
+    await expect(page.getByTestId('tutor-status-notice')).toHaveText(
+      'Stopped before the reply began.',
+      { timeout: 10_000 }
+    );
+    await expect(page.getByTestId('tutor-try-again-button')).toBeVisible();
+    await captureElement(
+      page,
+      page.getByTestId('workspace-tutor-pane'),
+      captureDir,
+      viewportId,
+      'tutor-stopped-early'
+    );
+
+    // `tutor-interrupted`: connection drops mid-reply -> partial text + error box + Try again
+    await signInVisualLearner(page, {
+      workosUserId: `visual_interrupted_${viewportId}`,
+      email: 'visual-interrupted@example.com',
+    });
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await page.route(
+      '**/api/tutor',
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'text/event-stream',
+          body: 'data: {"type":"text-delta","id":"t","delta":"Clear tool descriptions stop Claude from guessing between"}\n\n',
+        }),
+      { times: 1 }
+    );
+    await page.locator('#lesson-tutor-composer').fill('Why keep tool descriptions distinct?');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('tutor-turn-error')).toContainText(
+      'The connection was interrupted.',
+      { timeout: 10_000 }
+    );
+    await expect(page.getByTestId('tutor-try-again-button')).toBeVisible();
+    await captureElement(
+      page,
+      page.getByTestId('workspace-tutor-pane'),
+      captureDir,
+      viewportId,
+      'tutor-interrupted'
+    );
+
+    // =========================================================================
+    // 7d. Ticket #152 new states (5): `lesson-quiz-done`, `course-test-failed`,
+    // `topic-test-failed`, `mock-start-readiness`, `mock-start-readiness-open`
+    // =========================================================================
+    // `lesson-quiz-done`: Step 2 (last step of sample Lesson 2.1.1) after a finished quiz
+    await signInVisualLearner(page, {
+      workosUserId: `visual_quiz_done_${viewportId}`,
+      email: 'visual-quiz-done@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await openLessonQuiz(page);
+    await answerQuizQuestion(page, 0);
+    await answerQuizQuestion(page, 0);
+    await answerQuizQuestion(page, 0, { isLast: true });
+    await page.getByTestId('step-indicator').click();
+    await page.getByTestId('step-menu-item-1').click();
+    await expect(page.getByTestId('take-quiz-button')).toHaveText('See your quiz result', {
+      timeout: 15_000,
+    });
+    await captureViewportPage(page, captureDir, viewportId, 'lesson-quiz-done');
+
+    // `course-test-failed` & `topic-test-failed`: all Lessons of Topic 1.1 finished + Topic Test 1.1 failed (40%)
+    await signInVisualLearner(page, {
+      workosUserId: `visual_tt_failed_${viewportId}`,
+      email: 'visual-tt-failed@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+    await page.goto('/lessons/topic-1-1-lesson-1');
+    await expect(page.getByTestId('architecture-diagram-widget')).toBeVisible({ timeout: 20_000 });
+    await openLessonQuiz(page);
+    await answerQuizQuestion(page, 0);
+    await answerQuizQuestion(page, 0);
+    await answerQuizQuestion(page, 0, { isLast: true });
+
+    await page.goto('/topics/topic-1-1/tests/tt-1-1-end');
+    await page.getByTestId('start-assessment-button').click();
+    await expect(page.getByTestId('topic-test-runner')).toBeVisible({ timeout: 15_000 });
+    for (let pos = 0; pos < 5; pos += 1) {
+      await page.getByTestId(`nav-item-${pos}`).click();
+      await page.getByTestId(pos < 2 ? 'option-A' : 'option-B').click();
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+    }
+    await configureVisualAdapters(page, {
+      fixedNowIso: ttSubmitIso,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, ttSubmitIso);
+    await page.getByTestId('review-submit-button').click();
+    await page.waitForTimeout(550);
+    await page.getByTestId('confirm-submit-button').click();
+    await expect(page).toHaveURL(/\/attempts\/.+\/results$/, { timeout: 15_000 });
+
+    await page.goto('/course');
+    await expect(page.getByTestId('primary-action-cta')).toContainText('Review Step:', {
+      timeout: 15_000,
+    });
+    await captureFullPage(page, captureDir, viewportId, 'course-test-failed');
+
+    await page.goto('/topics/topic-1-1');
+    await expect(page.getByTestId('topic-primary-cta')).toContainText('Review Step:', {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('topic-secondary-retake-cta')).toHaveText('Retake topic test');
+    await captureFullPage(page, captureDir, viewportId, 'topic-test-failed');
+
+    // `mock-start-readiness` & `mock-start-readiness-open`: Mock exam 2 of the sample Course with readiness note
+    await signInVisualLearner(page, {
+      workosUserId: `visual_mock_readiness_${viewportId}`,
+      email: 'visual-mock-readiness@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+    await page.goto('/mocks/mock-exam-2');
+    await expect(page.getByTestId('start-mock-button')).toHaveText('Start Mock exam 2', {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('mock-readiness-warning')).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'mock-start-readiness');
+
+    await page.getByTestId('mock-readiness-summary').click();
+    await expect(page.getByTestId('mock-readiness-gaps-list')).toBeVisible();
+    await captureFullPage(page, captureDir, viewportId, 'mock-start-readiness-open');
+
+    // =========================================================================
+    // 7e. Ticket #147 new states (2): `tutor-table`, `tutor-new-view-link`
+    // =========================================================================
+    await signInVisualLearner(page, {
+      workosUserId: `visual_table_${viewportId}`,
+      email: 'visual-table@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+      replies: [
+        {
+          matchUserText: 'Compare the two bakery tools in a table',
+          content: TUTOR_TABLE_REPLY,
+          finishReason: 'stop',
+        },
+      ],
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await page.locator('#lesson-tutor-composer').fill('Compare the two bakery tools in a table.');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('message-assistant').nth(1).locator('table')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 10_000 });
+    await captureElement(
+      page,
+      page.getByTestId('workspace-tutor-pane'),
+      captureDir,
+      viewportId,
+      'tutor-table'
+    );
+
+    await signInVisualLearner(page, {
+      workosUserId: `visual_new_view_link_${viewportId}`,
+      email: 'visual-new-view-link@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+      replies: [
+        {
+          matchUserText: 'Show me another way',
+          steps: [
+            {
+              toolCalls: [ANOTHER_WAY_TOOL_CALL],
+              finishReason: 'tool_calls',
+            },
+            {
+              content:
+                'Here is a flow view showing how clear tool boundaries and `is_error: true` steer the next turn [1].',
+              finishReason: 'stop',
+            },
+          ],
+        },
+      ],
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('show-another-way-button').click();
+    await expect(page.getByTestId('extra-widgets-region')).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByTestId('extra-widgets-region').getByTestId('architecture-diagram-widget')
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('tutor-go-to-new-view')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 10_000 });
+    await captureElement(
+      page,
+      page.getByTestId('workspace-tutor-pane'),
+      captureDir,
+      viewportId,
+      'tutor-new-view-link'
+    );
+
+    // =========================================================================
+    // 7f. Ticket #151 new states (5): `lesson-signed-out`, `lesson-not-found`,
+    // `config-conflict`, `simulator-no-answer`, `quick-check-no-answer`
+    // =========================================================================
+    // `lesson-signed-out` (after Next step while signed out)
+    await signInVisualLearner(page, {
+      workosUserId: `visual_151_signed_out_${viewportId}`,
+      email: 'visual-lesson@example.com',
+    });
+    await configureVisualAdapters(page, {
+      fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO,
+      deterministicShuffle: true,
+    });
+    await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('lesson-sources')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('message-assistant').first()).toBeVisible({ timeout: 10_000 });
+    const progress401Route = async (route: import('@playwright/test').Route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Unauthorized' }),
+        });
+        return;
+      }
+      await route.continue();
+    };
+    await page.route('**/api/lesson/progress', progress401Route);
+    try {
+      await page.getByTestId('step-next-button').click();
+      await expect(page.getByTestId('step-navigation-error')).toContainText(
+        "You're signed out. Sign in to go on.",
+        { timeout: 10_000 }
+      );
+      await captureViewportPage(page, captureDir, viewportId, 'lesson-signed-out');
+    } finally {
+      await page.unroute('**/api/lesson/progress', progress401Route);
+    }
+
+    // `lesson-not-found` (mistyped Lesson URL -> HTTP 404)
+    const missingLessonRes = await page.goto('/lessons/not-a-real-lesson');
+    expect(missingLessonRes?.status()).toBe(404);
+    await expect(page.getByTestId('lesson-not-found')).toBeVisible({ timeout: 10_000 });
+    await captureFullPage(page, captureDir, viewportId, 'lesson-not-found');
+
+    // `config-conflict` (conflict box + config exercise)
+    const conflictUid = `visual_151_conflict_${viewportId}`;
+    await signInVisualLearner(page, {
+      workosUserId: conflictUid,
+      email: 'visual-widgets@example.com',
+    });
+    await page.goto('/lessons/topic-3-1-lesson-1');
+    const conflictConfigWidget = page.getByTestId('config-inspector-widget');
+    await expect(conflictConfigWidget).toBeVisible({ timeout: 20_000 });
+
+    const otherTabContext = await browser.newContext({
+      viewport: page.viewportSize()!,
+      deviceScaleFactor: 1,
+      locale: 'en-US',
+      timezoneId: 'UTC',
+      reducedMotion: 'reduce',
+      colorScheme: 'dark',
+    });
+    try {
+      const otherTabPage = await otherTabContext.newPage();
+      await freezeBrowserClock(otherTabPage, LOOK_LOCK_FIXED_NOW_ISO);
+      await signInVisualLearner(otherTabPage, {
+        workosUserId: conflictUid,
+        email: 'visual-widgets@example.com',
+      });
+      await otherTabPage.goto('/lessons/topic-3-1-lesson-1');
+      const otherEditor = otherTabPage.getByTestId('config-inspector-editor');
+      await expect(otherEditor).toBeVisible({ timeout: 20_000 });
+      const otherPatch = otherTabPage.waitForResponse(
+        (res) =>
+          res.request().method() === 'PATCH' &&
+          res.url().includes('/api/a2ui/surfaces/') &&
+          res.status() === 200,
+        { timeout: 10_000 }
+      );
+      await otherEditor.fill(STEP_1_FIXED_CONFIG_JSON);
+      await otherPatch;
+    } finally {
+      await otherTabContext.close();
+    }
+
+    const conflictEditor = conflictConfigWidget.getByTestId('config-inspector-editor');
+    await conflictEditor.fill(PARTIALLY_EDITED_CONFIG_JSON);
+    await expect(page.getByTestId('draft-conflict-banner')).toBeVisible({ timeout: 10_000 });
+    await conflictEditor.evaluate((el) => {
+      el.scrollTop = 0;
+      el.dispatchEvent(new Event('scroll'));
+    });
+    await conflictEditor.blur();
+    await captureUnclippedWidget(
+      page,
+      '[data-testid="step-widget-region"]',
+      captureDir,
+      viewportId,
+      'config-conflict'
+    );
+
+    // `simulator-no-answer` (after Run event gets no answer)
+    await signInVisualLearner(page, {
+      workosUserId: `visual_151_sim_${viewportId}`,
+      email: 'visual-widgets@example.com',
+    });
+    await page.goto('/lessons/topic-5-1-lesson-1');
+    const noAnswerSim = page.getByTestId('simulation-lab-widget');
+    await expect(noAnswerSim).toBeVisible({ timeout: 20_000 });
+    const abortRpcRoute = async (route: import('@playwright/test').Route) => {
+      if (route.request().method() === 'POST') {
+        await route.abort('failed');
+        return;
+      }
+      await route.continue();
+    };
+    await page.route('**/api/a2ui/rpc', abortRpcRoute);
+    try {
+      await noAnswerSim.getByTestId('sim-step-button').click();
+      await expect(noAnswerSim.locator('[role="alert"]').last()).toContainText(
+        'No answer from the server. Press the button again.',
+        { timeout: 10_000 }
+      );
+      await captureUnclippedWidget(
+        page,
+        '[data-testid="simulation-lab-widget"]',
+        captureDir,
+        viewportId,
+        'simulator-no-answer'
+      );
+    } finally {
+      await page.unroute('**/api/a2ui/rpc', abortRpcRoute);
+    }
+
+    // `quick-check-no-answer` (while Quick check is checking again)
+    await signInVisualLearner(page, {
+      workosUserId: `visual_151_qc_${viewportId}`,
+      email: 'visual-lesson@example.com',
+    });
+    await page.goto('/lessons/topic-2-1-lesson-1');
+    const noAnswerQc = page.getByTestId('step-widget-region').getByTestId('concept-check-card');
+    await expect(noAnswerQc).toBeVisible({ timeout: 20_000 });
+    const abortSessionGetRoute = async (route: import('@playwright/test').Route) => {
+      if (route.request().method() === 'GET') {
+        await route.abort('failed');
+        return;
+      }
+      await route.continue();
+    };
+    await page.route('**/api/a2ui/rpc', abortRpcRoute);
+    await page.route('**/api/lesson/session*', abortSessionGetRoute);
+    try {
+      await noAnswerQc.locator('[data-testid^="concept-check-option-"]').first().click();
+      await noAnswerQc.getByTestId('concept-check-submit').click();
+      await expect(noAnswerQc.locator('[role="alert"]').last()).toContainText(
+        "We don't know yet if your answer arrived. Checking again.",
+        { timeout: 10_000 }
+      );
+      await captureUnclippedWidget(
+        page,
+        '[data-testid="step-widget-region"] [data-testid="concept-check-card"]',
+        captureDir,
+        viewportId,
+        'quick-check-no-answer'
+      );
+    } finally {
+      await page.unroute('**/api/a2ui/rpc', abortRpcRoute);
+      await page.unroute('**/api/lesson/session*', abortSessionGetRoute);
+    }
+
+    // =========================================================================
+    // 8. Frozen widget samples (isolated release, never on Course/Topic!)
+    // =========================================================================
+    await signInVisualLearner(page, {
+      workosUserId: `visual_frozen_rules_${viewportId}`,
+      email: 'visual-frozen-rules@example.com',
+    });
+    const rulesFixtureDir = path.resolve(
+      process.cwd(),
+      LOOK_LOCK_FROZEN_SAMPLES_REL_DIR,
+      'simulator-rules'
+    );
+    await publishRelease({
+      dir: rulesFixtureDir,
+      releaseId: 'rel-look-lock-frozen-simulator-rules-v1',
+      namespace: LOOK_LOCK_NAMESPACE,
+      databaseUrl: dbUrl,
+      releaseProfile: 'fixture_slice',
+      requireApprovals: false,
+      actor: 'look-lock-frozen-sample',
+    });
+    await activateRelease({
+      releaseId: 'rel-look-lock-frozen-simulator-rules-v1',
+      namespace: LOOK_LOCK_NAMESPACE,
+      databaseUrl: dbUrl,
+      releaseProfile: 'fixture_slice',
+      actor: 'look-lock-frozen-sample',
+    });
+    try {
+      await page.goto('/lessons/topic-1-3-lesson-1');
+      const rulesSim = page.getByTestId('simulation-lab-widget');
+      await expect(rulesSim).toBeVisible({ timeout: 20_000 });
+
+      await rulesSim.getByLabel('Verify the customer first').check();
+      await rulesSim.getByLabel('Clean up order data').check();
+      await rulesSim.getByRole('textbox', { name: 'When a refund is over $' }).fill('500');
+      await rulesSim.getByLabel('Deny and escalate').check();
+      await rulesSim.getByLabel('Root cause').check();
+      await rulesSim.getByLabel('Recommended action').check();
+      await rulesSim.getByTestId('sim-run-config-button').click();
+
+      await expect(rulesSim.getByTestId('simulation-score-badge')).toContainText(
+        '4/4 checks passed',
+        { timeout: 10_000 }
+      );
+      await expect(rulesSim.getByTestId('simulation-verdict')).toContainText(/PASS \(4\/4\)/, {
+        timeout: 10_000,
+      });
+      await captureUnclippedWidget(
+        page,
+        '[data-testid="simulation-lab-widget"]',
+        captureDir,
+        viewportId,
+        'simulator-rules-pass'
+      );
+
+      // Change one rule after passing -> neutral "Check again" without score tag; rows stay
+      await rulesSim.getByRole('textbox', { name: 'When a refund is over $' }).fill('400');
+      await expect(rulesSim.getByTestId('simulation-verdict')).toHaveText('Check again', {
+        timeout: 10_000,
+      });
+      await expect(rulesSim.getByTestId('simulation-score-badge')).toHaveCount(0);
+      await captureUnclippedWidget(
+        page,
+        '[data-testid="simulation-lab-widget"]',
+        captureDir,
+        viewportId,
+        'simulator-rules-changed'
+      );
+    } finally {
+      const mainReleaseId = await resolveLookLockReleaseId();
+      await activateRelease({
+        releaseId: mainReleaseId,
+        namespace: LOOK_LOCK_NAMESPACE,
+        databaseUrl: dbUrl,
+        releaseProfile: 'fixture_slice',
+        actor: 'look-lock-visual-suite',
+      });
+    }
+
+    await runRegisteredFrozenSamples({
+      page,
+      dbUrl,
+      captureDir,
+      viewportId,
+    });
+
+    // Save runtime design snapshot (resolved shared classes + layout widths for this viewport)
+    await fs.mkdir(captureDir, { recursive: true });
+    await fs.writeFile(
+      path.join(captureDir, `runtime-design-${viewportId}.json`),
+      JSON.stringify(
+        {
+          viewportId,
+          resolvedSharedClasses,
+          layoutGeometry: {
+            ...pageMetrics,
+            ...lessonLayout,
+          },
+        },
+        null,
+        2
+      ) + '\n',
+      'utf8'
+    );
+
+    // Verify all 93 canonical screenshots exist for this viewport
+    for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
+      const pngPath = path.join(captureDir, viewportId, `${name}.png`);
+      const stat = await fs.stat(pngPath);
+      expect(stat.size, `Missing or empty screenshot ${viewportId}/${name}.png`).toBeGreaterThan(0);
+    }
+  });
+});

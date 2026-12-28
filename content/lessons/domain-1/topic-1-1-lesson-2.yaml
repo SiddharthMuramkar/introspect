@@ -126,7 +126,7 @@ teaching_beats:
         Keep a generous round cap as a safety net for runaway runs. The simulator also has a smaller retry limit for a tool that keeps failing.
 
         At that limit, there are two good ways to stop. Explain the failure if the user can wait or fix it. Hand off to a person if someone on your side has to act.
-      try_it: "First run one tool round, then pick Model returns stop_reason: \"end_turn\" to finish. Click Reset and reach Tool invocation requested. Choose Return tool error (is_error: true), then Model adjusts arguments and retries tool_use, then the same error again. Predict what changes on the second failure. Then choose between Stop retrying and explain the failure (end_turn) and Hand off to a human with error details. Both can be right, so tell the Tutor why yours fits a store's stock check."
+      try_it: "First run one tool round, then pick Model returns stop_reason: \"end_turn\" to finish. Click Reset and reach Tool invocation requested. Choose Return tool error (is_error: true), then Model adjusts arguments and retries tool_use, then the same error again. Predict what changes on the second failure. Then choose between Stop retrying and explain the failure and Hand off to a human with error details. Both can be right, so tell the Tutor why yours fits a store's stock check."
       opener: "Finish one clean run, then make the same tool fail twice in a row. When the retry limit is reached, would you stop and explain, or hand off to a person? What would tip you one way or the other?"
       starters:
         - "What happens if a loop keeps going after end_turn?"

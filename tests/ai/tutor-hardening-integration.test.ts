@@ -1008,13 +1008,14 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
       }, { timeout: 5_000 })
       .toEqual({ status: 'failed', finish_reason: 'deadline_exceeded' });
 
-    // 3. Pre-response client abort returning 204 MUST finalize turns.status='stopped' BEFORE returning 204
+    // 3. Pre-response client disconnect returns 204 while keeping the reply running in the background (#146);
+    //    explicit /api/tutor/stop stops & settles it synchronously so an immediate next POST /api/tutor succeeds!
     const preAbortCtrl = new AbortController();
     setLithosAdapter({
       apiKey: 'test-key',
       baseUrl: 'https://lithosai.test/v1',
-      fetch: async () => {
-        preAbortCtrl.abort(new DOMException('Client aborted before 204', 'AbortError'));
+      fetch: async (_input, init) => {
+        preAbortCtrl.abort(new DOMException('Client disconnected before 204', 'AbortError'));
         return new Response(
           new ReadableStream<Uint8Array>({
             start(ctrl) {
@@ -1030,7 +1031,15 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
                   })}\n\n`
                 )
               );
-              // Keep stream open until cancelled
+              init?.signal?.addEventListener(
+                'abort',
+                () => {
+                  try {
+                    ctrl.error(new DOMException('Stopped', 'AbortError'));
+                  } catch {}
+                },
+                { once: true }
+              );
             },
           }),
           { status: 200, headers: { 'content-type': 'text/event-stream' } }
@@ -1050,11 +1059,26 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
       })
     );
     expect(preAbortRes.status).toBe(204);
-    const abortedTurn = await dbQuery<{ status: string; finish_reason: string | null }>(
-      `SELECT status, finish_reason FROM turns WHERE session_id = $1 AND logical_turn_id = 'lt_pre_response_204_abort' ORDER BY created_at DESC LIMIT 1`,
+    const detachedTurn = await dbQuery<{ id: string; status: string; finish_reason: string | null }>(
+      `SELECT id, status, finish_reason FROM turns WHERE session_id = $1 AND logical_turn_id = 'lt_pre_response_204_abort' ORDER BY created_at DESC LIMIT 1`,
       [sessionId]
     );
-    expect(abortedTurn.rows[0]?.status).toBe('stopped');
+    expect(detachedTurn.rows[0]?.status).toBe('running');
+
+    // Explicit /api/tutor/stop stops it synchronously and unblocks the next turn
+    const explicitStopRes = await tutorStopPost(
+      new Request(`${APP_ORIGIN}/api/tutor/stop`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ sessionId, turnId: detachedTurn.rows[0].id }),
+      })
+    );
+    expect(explicitStopRes.status).toBe(200);
+    const stoppedTurn = await dbQuery<{ status: string }>(
+      `SELECT status FROM turns WHERE id = $1`,
+      [detachedTurn.rows[0].id]
+    );
+    expect(stoppedTurn.rows[0]?.status).toBe('stopped');
 
     // Immediate next POST /api/tutor MUST NOT hit 409 TURN_LOCK_CONFLICT!
     setLithosAdapter({

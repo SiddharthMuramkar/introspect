@@ -485,11 +485,21 @@ describe('Ticket #33 — Atomic $0 Grading, Immutable Outcomes, Tutor Unlock & R
     expect(Number(outcomeCount.rows[0].count)).toBe(0);
 
     // 100% score -> defaultFilter === 'all' & cross-learner isolation returns 404
-    const perfectAttempt = await startAttempt(tokenA, 'tt-1-3-end');
+    // (Use a next-day clock after abandoning so this retake counts per #148 same-day practice rule.)
+    setServerClock(createFixedClock('2026-12-24T12:00:00.000Z'));
+    const tokenADay2 = mintTestSessionToken({
+      workosUserId: learnerA.workosUserId,
+      email: learnerA.email,
+    });
+    const tokenBDay2 = mintTestSessionToken({
+      workosUserId: learnerB.workosUserId,
+      email: learnerB.email,
+    });
+    const perfectAttempt = await startAttempt(tokenADay2, 'tt-1-3-end');
     const correctByItem = await loadCorrectOptionByItemId(RELEASE_ID);
     for (const item of perfectAttempt.items) {
       await saveAnswer(
-        tokenA,
+        tokenADay2,
         perfectAttempt.attemptId,
         item.itemPosition,
         correctByItem.get(item.itemId)!,
@@ -500,7 +510,7 @@ describe('Ticket #33 — Atomic $0 Grading, Immutable Outcomes, Tutor Unlock & R
     const submitPerfect = await attemptSubmitPost(
       new Request(`${APP_ORIGIN}/api/attempts/${perfectAttempt.attemptId}/submit`, {
         method: 'POST',
-        headers: { Cookie: cookieHeader(tokenA), Origin: APP_ORIGIN },
+        headers: { Cookie: cookieHeader(tokenADay2), Origin: APP_ORIGIN },
       }),
       { params: Promise.resolve({ attemptId: perfectAttempt.attemptId }) }
     );
@@ -508,7 +518,7 @@ describe('Ticket #33 — Atomic $0 Grading, Immutable Outcomes, Tutor Unlock & R
 
     const perfectRes = await attemptResultsGet(
       new Request(`${APP_ORIGIN}/api/attempts/${perfectAttempt.attemptId}/results`, {
-        headers: { Cookie: cookieHeader(tokenA) },
+        headers: { Cookie: cookieHeader(tokenADay2) },
       }),
       { params: Promise.resolve({ attemptId: perfectAttempt.attemptId }) }
     );
@@ -524,7 +534,7 @@ describe('Ticket #33 — Atomic $0 Grading, Immutable Outcomes, Tutor Unlock & R
     // Learner B MUST NOT read Learner A's Results
     const crossLearnerRes = await attemptResultsGet(
       new Request(`${APP_ORIGIN}/api/attempts/${perfectAttempt.attemptId}/results`, {
-        headers: { Cookie: cookieHeader(tokenB) },
+        headers: { Cookie: cookieHeader(tokenBDay2) },
       }),
       { params: Promise.resolve({ attemptId: perfectAttempt.attemptId }) }
     );

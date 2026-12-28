@@ -1,4 +1,7 @@
-import { purgeBrowserDraftStorage } from '@/lib/auth/client-storage';
+import {
+  isBrowserDraftStorageLocked,
+  purgeBrowserDraftStorage,
+} from '@/lib/auth/client-storage';
 
 /**
  * Shared prefix matched by `src/lib/auth/client-storage.ts` (`introspect:`)
@@ -14,8 +17,10 @@ export const ACTIVE_LEARNER_STORAGE_KEY = 'introspect:active_learner_id' as cons
 const SERVER_OWNED_MERGE_KEYS = new Set([
   'tutorAnnotation',
   'diagnostics',
+  'otherStepDiagnostics',
   'highlightLines',
   'referenceDiff',
+  'validationStale',
   'citations',
   'hint',
   'activeTraceNodeIds',
@@ -25,6 +30,7 @@ const SERVER_OWNED_MERGE_KEYS = new Set([
   'lastRun',
   'lastValidation',
   'machine',
+  'machinesByBeat',
   'grading',
   'firstAttempt',
   'maxAttempts',
@@ -263,6 +269,7 @@ export function ensureBrowserDraftScopeForLearner(
   learnerId: string,
   storageOverride?: Storage
 ): { purgedPreviousAccount: boolean } {
+  if (isBrowserDraftStorageLocked()) return { purgedPreviousAccount: false };
   const storage =
     storageOverride ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
   if (!storage || !learnerId) return { purgedPreviousAccount: false };
@@ -337,6 +344,7 @@ export function writeLocalSurfaceDraft(
   entry: StoredSurfaceDraft,
   storageOverride?: Storage
 ): void {
+  if (isBrowserDraftStorageLocked()) return;
   const storage =
     storageOverride ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
   if (!storage) return;

@@ -1,5 +1,21 @@
 const INTROSPECT_STORAGE_PREFIXES = ['introspect:', 'introspect_'] as const;
 
+let browserDraftStorageLocked = false;
+
+/**
+ * True from the moment a learner initiates Sign out until the sign-out request
+ * fails or the page unloads. Prevents in-flight draft saves (or their 401
+ * recovery callbacks) from re-creating `introspect:*` keys in localStorage or
+ * sessionStorage after sign-out begins or after `purgeBrowserDraftStorage()`.
+ */
+export function isBrowserDraftStorageLocked(): boolean {
+  return browserDraftStorageLocked;
+}
+
+export function resetBrowserDraftStorageLockForTests(): void {
+  browserDraftStorageLocked = false;
+}
+
 function purgeStorage(storage: Storage | undefined): number {
   if (!storage) return 0;
   let removed = 0;
@@ -63,6 +79,7 @@ export async function signOutAndPurgeDrafts(options?: {
   redirectTo?: string;
 }): Promise<{ ok: boolean; error?: string }> {
   let redirectTo = options?.redirectTo ?? '/';
+  browserDraftStorageLocked = true;
   let res: Response;
   try {
     res = await fetch('/sign-out', {
@@ -73,6 +90,7 @@ export async function signOutAndPurgeDrafts(options?: {
       },
     });
   } catch {
+    browserDraftStorageLocked = false;
     return {
       ok: false,
       error: 'Could not sign out. Check your connection and try again.',
@@ -81,6 +99,7 @@ export async function signOutAndPurgeDrafts(options?: {
 
   const data = (await res.json().catch(() => null)) as unknown;
   if (!res.ok) {
+    browserDraftStorageLocked = false;
     return {
       ok: false,
       error: extractSignOutErrorMessage(

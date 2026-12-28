@@ -1,0 +1,52 @@
+scenario_id: mock-exam-1-s4
+archetype: A4
+title: "Scenario 4: Oakridge Dairy Batch Reviews"
+display_order: 4
+body_markdown: Oakridge Dairy reviews daily pasteurizer logs before loading delivery trucks.
+  Free-form prose summaries often skipped the lot code or invented extra remarks.
+artifacts:
+  - artifact_id: art_m1s4_a4
+    title: Dairy Quality Checklist
+    kind: markdown
+    content: "- Required fields: lot_code, temperature_ok, cited_reading, note (nullable)"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/sub-agents
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m1s4_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "4.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: Which output layout keeps Oakridge Dairy’s pasteurizer records complete without
+      fabricated filler remarks?
+    options:
+      - option_id: opt_m1s4k7m2p9
+        text_markdown: Enforce a typed schema requiring `lot_code`, `temperature_ok`, and `cited_reading`,
+          while marking `note` nullable.
+        distractor_flaw_type: null
+      - option_id: opt_m1s4r3v8n5
+        text_markdown: Request three prose paragraphs and ask Claude not to forget the lot code.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m1s4m9c4w6
+        text_markdown: Require every field including `note` to contain at least forty words of prose.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m1s4z2h6b8
+        text_markdown: Emit only "PASS" or "HOLD" without citing any reading or lot code.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m1s4k7m2p9
+      per_option_rationales:
+        opt_m1s4k7m2p9: Typed schemas with nullable optional fields preserve required structure without
+          forcing filler.
+        opt_m1s4r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m1s4m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m1s4z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: Typed schemas with nullable optional fields preserve required structure without
+        forcing filler.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: claude-code/sub-agents
+          scope_constraint: standard

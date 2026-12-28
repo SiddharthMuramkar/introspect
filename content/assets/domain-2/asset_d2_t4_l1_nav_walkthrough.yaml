@@ -17,6 +17,7 @@ tutor_notes: >
   returns about 10,000 characters and no saved file).
 stages:
   - stage_id: stage_1_locate_symbol
+    beat_id: beat_1_glob_vs_grep
     title: "Decision 1: Find the Code Behind an Error Message"
     prompt_markdown: >
       Customers of a theater's ticket site see this message:
@@ -52,6 +53,7 @@ stages:
         next_stage_id: stage_2_inspect_context
 
   - stage_id: stage_2_inspect_context
+    beat_id: beat_2_incremental_read
     title: "Decision 2: Decide How Much of the File to Read"
     prompt_markdown: >
       `packages/box-office/src/holdSeat.ts` has 60 lines, and the message is on line 31. A teammate
@@ -86,6 +88,7 @@ stages:
         next_stage_id: stage_3_apply_and_verify
 
   - stage_id: stage_3_apply_and_verify
+    beat_id: beat_4_scoped_bash
     title: "Decision 3: Check That the Fix Works"
     prompt_markdown: >
       Claude corrected the five places in `packages/box-office/src/holdSeat.ts` with `Edit`. Now you

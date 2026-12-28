@@ -1,0 +1,189 @@
+form_id: tt-1-1-end
+stable_form_id: tt-1-1-end
+form_kind: topic_test
+form_role: end_of_topic
+topic_id: topic-1-1
+title: "Topic 1.1 Test: How agents loop"
+slug: tt-1-1-end
+display_order: 1
+description: Short sample topic test checking loop control, stop reasons, and tool-result pairing.
+items:
+  - item_id: item_ll_tt_01_v1
+    content_version: 1
+    slot_id: slot_ll_tt_01
+    primary_task_statement_id: "1.1"
+    secondary_task_statement_ids: []
+    difficulty: foundational
+    stem_markdown: A ferry-booking harness calls Claude with two schedule tools. Which response field
+      tells the harness to invoke a tool before showing text to the caller?
+    options:
+      - option_id: opt_tt1k7m2p9x
+        text_markdown: Check `response.stop_reason === "tool_use"` and dispatch each requested tool block.
+        distractor_flaw_type: null
+      - option_id: opt_tt1r3v8n5q
+        text_markdown: Search the assistant paragraph for the phrase "calling tool now" and parse the next line.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_tt1m9c4w6t
+        text_markdown: Read `response.model` and invoke the first tool whenever a version number is present.
+        distractor_flaw_type: invented_or_misnamed_mechanic
+      - option_id: opt_tt1z2h6b8j
+        text_markdown: Spawn a second agent to summarize every reply and vote on whether to call a tool.
+        distractor_flaw_type: over_engineering
+    answer_key:
+      correct_option_id: opt_tt1k7m2p9x
+      per_option_rationales:
+        opt_tt1k7m2p9x: Checking response.stop_reason === "tool_use" uses the exact structured loop signal.
+        opt_tt1r3v8n5q: Scanning prose wording is unreliable and breaks whenever phrasing shifts.
+        opt_tt1m9c4w6t: response.model names the model and never signals tool execution.
+        opt_tt1z2h6b8j: An extra voting agent adds cost and latency when stop_reason already answers the question.
+      explanation_summary: Always branch tool dispatch directly from response.stop_reason === "tool_use".
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: agent-sdk/agent-loop
+          scope_constraint: standard
+  - item_id: item_ll_tt_02_v1
+    content_version: 1
+    slot_id: slot_ll_tt_02
+    primary_task_statement_id: "1.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: 'During a harbor manifest check, a reply stops with `stop_reason: "max_tokens"`
+      halfway through a tool call’s JSON arguments. What should the harness do next?'
+    options:
+      - option_id: opt_tt2b4x9f2d
+        text_markdown: Do not run the partial tool request; drop the cut-off reply and retry with a higher
+          max_tokens cap or a narrower ask.
+        distractor_flaw_type: null
+      - option_id: opt_tt2n8q3l5v
+        text_markdown: Append a closing brace `}` to the partial JSON and execute the tool immediately.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_tt2w6j2c8p
+        text_markdown: Treat `max_tokens` the same as `end_turn` and display the cut-off text as complete.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_tt2g5t7y4m
+        text_markdown: "Set `auto_finish_json: true` on the tool schema so the server runs partial calls."
+        distractor_flaw_type: invented_or_misnamed_mechanic
+    answer_key:
+      correct_option_id: opt_tt2b4x9f2d
+      per_option_rationales:
+        opt_tt2b4x9f2d: Cut-off tool JSON is incomplete and unsafe to execute; retrying cleanly recovers.
+        opt_tt2n8q3l5v: Patching truncated arguments risks sending wrong or missing parameters to a live tool.
+        opt_tt2w6j2c8p: max_tokens signals truncation, not clean completion.
+        opt_tt2g5t7y4m: No auto_finish_json schema option exists.
+      explanation_summary: Never execute a tool_use block cut off by max_tokens; discard and retry cleanly.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: platform/handling-stop-reasons
+          scope_constraint: standard
+  - item_id: item_ll_tt_03_v1
+    content_version: 1
+    slot_id: slot_ll_tt_03
+    primary_task_statement_id: "1.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: A dock clerk cancels an in-progress lookup and types a fresh question after Claude
+      already emitted `tool_use` with ID `call_502`. What must the next user message contain so
+      history stays intact?
+    options:
+      - option_id: opt_tt3c6p2m8k
+        text_markdown: "Include a `tool_result` referencing `call_502` marked `is_error: true` before the
+          clerk’s new text in the same user turn."
+        distractor_flaw_type: null
+      - option_id: opt_tt3x9r4v7n
+        text_markdown: Append only the clerk’s new sentence and leave `call_502` unanswered.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_tt3f3w8q2b
+        text_markdown: Move `call_502` into the system prompt so it does not need a tool_result.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_tt3h7d5j9c
+        text_markdown: Erase the whole conversation history whenever a clerk interrupts a lookup.
+        distractor_flaw_type: context_sla_or_isolation_mismatch
+    answer_key:
+      correct_option_id: opt_tt3c6p2m8k
+      per_option_rationales:
+        opt_tt3c6p2m8k: Every tool_use block requires a paired tool_result before subsequent user text.
+        opt_tt3x9r4v7n: Leaving an open tool_use without a matching tool_result violates turn pairing.
+        opt_tt3f3w8q2b: System prompts cannot resolve pending tool_use IDs from assistant turns.
+        opt_tt3h7d5j9c: Wiping all history loses earlier context that the clerk still expects the agent to know.
+      explanation_summary: "Pair every emitted tool_use ID with a tool_result (marked is_error: true if
+        canceled) ahead of new user text."
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: platform/handle-tool-calls
+          scope_constraint: standard
+  - item_id: item_ll_tt_04_v1
+    content_version: 1
+    slot_id: slot_ll_tt_04
+    primary_task_statement_id: "1.1"
+    secondary_task_statement_ids: []
+    difficulty: foundational
+    stem_markdown: A dispatch loop calls a weather tool that times out three times in a row. Why should
+      the harness cap consecutive tool failures?
+    options:
+      - option_id: opt_tt4p8k3n6w
+        text_markdown: So the harness stops or hands off to a person instead of looping indefinitely on a
+          downed service.
+        distractor_flaw_type: null
+      - option_id: opt_tt4q2m9v4x
+        text_markdown: So the harness can silently fabricate a sunny forecast after the second timeout.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_tt4j5r7c1b
+        text_markdown: Because the API forbids calling the same tool name twice in one day.
+        distractor_flaw_type: invented_or_misnamed_mechanic
+      - option_id: opt_tt4d9w6h3f
+        text_markdown: To avoid sending a `tool_result` block after any failed call.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_tt4p8k3n6w
+      per_option_rationales:
+        opt_tt4p8k3n6w: Bounded retry limits prevent runaway loops when an external tool stays unavailable.
+        opt_tt4q2m9v4x: Fabricating tool data misleads the user about real conditions.
+        opt_tt4j5r7c1b: There is no daily per-tool-name ban in the Messages API.
+        opt_tt4d9w6h3f: "Failed calls still return a paired tool_result with is_error: true."
+      explanation_summary: Enforce bounded consecutive error caps so failed tools trigger a clean stop or escalation.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: agent-sdk/agent-loop
+          scope_constraint: standard
+    teaching_steps:
+      - lesson_id: topic-1-1-lesson-1
+        beat_id: beat_2_stop_checks
+  - item_id: item_ll_tt_05_v1
+    content_version: 1
+    slot_id: slot_ll_tt_05
+    primary_task_statement_id: "1.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: Why should an agent harness keep a safety maximum-turn cap even when it already
+      checks `stop_reason === "end_turn"`?
+    options:
+      - option_id: opt_tt5v3c8m2p
+        text_markdown: It serves as a fallback safeguard if the model keeps cycling through tools without
+          reaching end_turn.
+        distractor_flaw_type: null
+      - option_id: opt_tt5k9x4q7r
+        text_markdown: It replaces `stop_reason` completely so the loop always runs exactly six turns.
+        distractor_flaw_type: wrong_scope_or_precedence
+      - option_id: opt_tt5n6w2b8j
+        text_markdown: It tells the model to compress all tool schemas into a single paragraph.
+        distractor_flaw_type: invented_or_misnamed_mechanic
+      - option_id: opt_tt5h4f7d3t
+        text_markdown: It asks the user to confirm every individual JSON key before returning an answer.
+        distractor_flaw_type: over_engineering
+    answer_key:
+      correct_option_id: opt_tt5v3c8m2p
+      per_option_rationales:
+        opt_tt5v3c8m2p: stop_reason is the primary exit condition and a turn cap backs it up against endless
+          cycles.
+        opt_tt5k9x4q7r: Fixed iteration counts should never replace stop_reason as primary termination.
+        opt_tt5n6w2b8j: A harness turn counter does not alter tool schemas.
+        opt_tt5h4f7d3t: Turn caps guard runaway loops without adding unnecessary user prompts.
+      explanation_summary: Use stop_reason as the primary loop exit and a maximum-turn counter as a
+        secondary safety guard.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: agent-sdk/agent-loop
+          scope_constraint: standard
+    teaching_steps:
+      - lesson_id: topic-1-1-lesson-1
+        beat_id: beat_2_stop_checks

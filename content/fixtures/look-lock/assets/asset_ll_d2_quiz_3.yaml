@@ -1,0 +1,41 @@
+asset_id: asset_ll_d2_quiz_3
+lesson_id: topic-2-1-lesson-1
+widget_kind: concept_check
+title: Tool Design Quiz 3
+check_id: chk_ll_d2_q3
+check_kind: single_choice
+covers_beat_id: beat_1_tool_boundary
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+tutor_notes: Sample comprehension check for topic-2-1-lesson-1.
+prompt_markdown: What makes a tool schema easier for Claude to fill accurately on the first attempt?
+options:
+  - option_id: opt_d2q3m4p8x2
+    label: Named fields with clear types, constraints, and examples of valid values
+    detail: Directly supports accurate tool selection and recovery.
+  - option_id: opt_d2q3v7c3n9
+    label: One untyped string parameter that packs five fields together
+    detail: Leaves boundaries vague or contradicts how tool schemas work.
+  - option_id: opt_d2q3k5w2r6
+    label: Omitting required fields so every parameter is optional
+    detail: Hides errors or required structure from the model.
+  - option_id: opt_d2q3h9q4t1
+    label: Using abbreviations like p1, p2, and p3 for all arguments
+    detail: Drops useful context that guides the next turn.
+server_only:
+  correct_option_ids:
+    - opt_d2q3m4p8x2
+  per_option_rationales:
+    opt_d2q3m4p8x2: Explicit schemas, clear boundaries, and structured is_error payloads keep tool use dependable.
+    opt_d2q3v7c3n9: Vague descriptions and untyped blobs increase argument errors.
+    opt_d2q3k5w2r6: Hiding structure or errors causes silent mistakes.
+    opt_d2q3h9q4t1: Cryptic labels or dropped history hurt reliability.
+  explanation_summary: Clear descriptions, typed parameters, and explicit is_error hints make tool calls predictable.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: platform/handle-tool-calls
+      scope_constraint: standard

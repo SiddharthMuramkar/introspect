@@ -23,6 +23,7 @@ tutor_notes: >
   reviews across custom multi-phase riders and standard trade templates.
 stages:
   - stage_id: stage_confidence_calibration
+    beat_id: beat_1_uncalibrated_confidence_trap
     title: "Decision 1: The 88-Point Cutoff"
     prompt_markdown: >
       Your team extracts 14 structured fields from 6,000 construction subcontracts per quarter
@@ -63,6 +64,7 @@ stages:
         next_stage_id: stage_headline_accuracy
 
   - stage_id: stage_headline_accuracy
+    beat_id: beat_2_per_field_and_category_metrics
     title: "Decision 2: A 96% Score for Payment Dates"
     prompt_markdown: >
       The team has set a new cutoff for payment-release dates. On 520 labeled subcontracts,
@@ -100,6 +102,7 @@ stages:
         next_stage_id: stage_stratified_queue
 
   - stage_id: stage_stratified_queue
+    beat_id: beat_3_stratified_human_sampling
     title: "Decision 3: Splitting 360 Quarterly Reviews"
     prompt_markdown: >
       Contract analysts can review at most 360 of the 6,000 subcontracts processed each quarter.

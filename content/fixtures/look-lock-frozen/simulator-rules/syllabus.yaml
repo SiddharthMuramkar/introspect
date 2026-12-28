@@ -1,0 +1,43 @@
+syllabus_scope: subset
+course_id: ccar-f-v1.2
+title: Frozen Sample for Hook Rules Simulator
+exam_code: CCA-F
+exam_guide_version: "1.2"
+summary: Isolated invented sample Lesson for capturing hook-rules simulator screenshots without altering the main sample Course.
+exam_domains:
+  - domain_id: d1
+    title: Agentic Architecture & Orchestration
+    weight_percent: 27
+    display_order: 1
+task_statements:
+  - task_statement_id: "1.4"
+    domain_id: d1
+    title: Enforce prerequisite checks and structured handoffs
+    description: Gate downstream tools until caller verification succeeds and pass structured context on escalation.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 1
+  - task_statement_id: "1.5"
+    domain_id: d1
+    title: Apply code hooks around tool execution
+    description: Use PreToolUse and PostToolUse hooks to normalize payloads and block over-limit payouts in code.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 2
+topics:
+  - topic_id: topic-1-3
+    domain_id: d1
+    title: Hooks and safe handoffs
+    summary: Configure code hooks and structured handoffs for a kayak shop refund flow.
+    task_statement_ids:
+      - "1.4"
+      - "1.5"
+    display_order: 1
+out_of_scope_rules:
+  - rule_id: sample_scope_guard
+    title: Sample out-of-scope guardrail
+    section_ref: CCAR-F v1.2
+    description: Keep sample discussions focused on core hooks and escalation rules.
+    redirect_concept: PreToolUse and PostToolUse enforcement
+    keywords:
+      - unrelated_cloud_billing

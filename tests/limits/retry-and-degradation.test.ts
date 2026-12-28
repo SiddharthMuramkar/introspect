@@ -521,7 +521,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     expect(telem.rows[0].completion_tokens).toBe(55);
   });
 
-  it('retains the reservation ceiling when a stopped stream reports repeated provisional usage', async () => {
+  it('ignores repeated provisional usage on a stopped stream and books the app token estimate instead (#146)', async () => {
     setPineconeAdapter(createInMemoryPineconeAdapter(SAVED_CHUNKS, { namespace: NAMESPACE }));
     const token = mintTestSessionToken({
       workosUserId: 'wos_t37_stopped_provisional_usage',
@@ -589,16 +589,21 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     expect(stop.status).toBe(200);
     expect(await drain).toContain('Partial reply');
 
-    const reservation = await dbQuery(
+    // Ignores repeating provisional 28_000 usage and settles at app estimate for 'Partial reply' (ceil(13/4)=4)
+    const reservation = await dbQuery<{
+      status: string;
+      reserved_completion_tokens: number;
+      actual_completion_tokens: number | null;
+      actual_cost_microusd: string | null;
+    }>(
       `SELECT status, reserved_completion_tokens, actual_completion_tokens, actual_cost_microusd
          FROM spend_reservations WHERE logical_turn_id = 'lt_stopped_provisional_usage'`
     );
-    expect(reservation.rows).toEqual([{
-      status: 'ceiling_retained',
-      reserved_completion_tokens: 32_768,
-      actual_completion_tokens: null,
-      actual_cost_microusd: null,
-    }]);
+    expect(reservation.rows).toHaveLength(1);
+    expect(reservation.rows[0].status).toBe('settled');
+    expect(reservation.rows[0].reserved_completion_tokens).toBe(32_768);
+    expect(reservation.rows[0].actual_completion_tokens).toBe(Math.ceil(Buffer.byteLength('Partial reply', 'utf8') / 4));
+    expect(Number(reservation.rows[0].actual_cost_microusd)).toBeGreaterThan(0);
   });
 
   it.each([

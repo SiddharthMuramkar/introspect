@@ -828,7 +828,8 @@ describe('v2 DB hardening: migration 0017, pool/tx timeouts, learner read-only f
     );
   }
 
-  it('stops and fences an active running Tutor turn when learner advances lesson progress via POST /api/lesson/progress (area-show-another-way F1)', async () => {
+  it('keeps an active running Tutor turn running when learner advances lesson progress via POST /api/lesson/progress (#146) while still fencing explicit stop', async () => {
+    const { stopRunningTutorTurn } = await import('@/lib/db/tutor-sessions');
     await seedMinimalPublishedLesson({
       releaseId: 'rel_prog_fence_1',
       namespace: 'ns_prog_fence_1',
@@ -858,7 +859,7 @@ describe('v2 DB hardening: migration 0017, pool/tx timeouts, learner read-only f
     expect(adm.turn.status).toBe('running');
     expect(adm.turn.generation).toBe(1);
 
-    // Direct learner navigation via POST /api/lesson/progress MUST stop & fence the running turn
+    // Direct learner navigation via POST /api/lesson/progress MUST NOT stop the running turn (#146)
     const progressRes = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
         method: 'POST',
@@ -881,13 +882,18 @@ describe('v2 DB hardening: migration 0017, pool/tx timeouts, learner read-only f
     expect(progressBody.ok).toBe(true);
     expect(progressBody.progress.currentBeatIndex).toBe(1);
 
-    // Running turn must now be stopped with bumped generation so stale workers are fenced
-    const turnRow = await dbQuery<{ status: string; generation: string | number }>(
-      `SELECT status, generation FROM turns WHERE id = $1`,
-      [adm.turn.id]
-    );
-    expect(turnRow.rows[0].status).toBe('stopped');
-    expect(Number(turnRow.rows[0].generation)).toBeGreaterThan(adm.turn.generation);
+    const runningAfterNav = await getRunningTurnForSession(session.id);
+    expect(runningAfterNav?.id).toBe(adm.turn.id);
+    expect(runningAfterNav?.status).toBe('running');
+
+    // Explicit stop still bumps generation so stale workers are fenced
+    const stopped = await stopRunningTutorTurn({
+      sessionId: session.id,
+      learnerId: learner.id,
+      turnId: adm.turn.id,
+    });
+    expect(stopped?.status).toBe('stopped');
+    expect(Number(stopped?.generation)).toBeGreaterThan(adm.turn.generation);
     expect(await getRunningTurnForSession(session.id)).toBeNull();
 
     // Late writes from the stale turn generation MUST be rejected by the DB fence

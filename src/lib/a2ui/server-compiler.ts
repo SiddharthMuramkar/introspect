@@ -18,6 +18,7 @@ import {
 } from './redaction';
 import {
   inferConfigFileFormat,
+  type ConfigExerciseStep,
   type ConfigValidationRule,
 } from './config-inspector';
 import {
@@ -635,6 +636,7 @@ export function compileConceptCheckSurface(params: {
 export interface ConfigInspectorServerSecrets {
   referenceFiles: Record<string, string>;
   validationRules?: ConfigValidationRule[];
+  exerciseSteps?: ConfigExerciseStep[];
 }
 
 export function compileConfigInspectorSurface(params: {
@@ -651,6 +653,7 @@ export function compileConfigInspectorSurface(params: {
   tabs: ConfigInspectorTab[];
   referenceFiles?: Record<string, string>;
   validationRules?: readonly ConfigValidationRule[];
+  exerciseSteps?: readonly ConfigExerciseStep[];
   activeTab?: string;
   activeFileId?: string;
   tutorAnnotation?: string;
@@ -735,11 +738,18 @@ export function compileConfigInspectorSurface(params: {
       ? deepClone([...params.validationRules])
       : undefined;
 
-  const hasSecrets = Object.keys(referenceFiles).length > 0 || Boolean(validationRules);
+  const exerciseSteps =
+    Array.isArray(params.exerciseSteps) && params.exerciseSteps.length > 0
+      ? deepClone([...params.exerciseSteps])
+      : undefined;
+
+  const hasSecrets =
+    Object.keys(referenceFiles).length > 0 || Boolean(validationRules) || Boolean(exerciseSteps);
   const serverSecrets: ConfigInspectorServerSecrets | null = hasSecrets
     ? {
         referenceFiles,
         ...(validationRules ? { validationRules } : {}),
+        ...(exerciseSteps ? { exerciseSteps } : {}),
       }
     : null;
 
@@ -757,9 +767,11 @@ export function compileConfigInspectorSurface(params: {
     explanationNote: params.explanationNote ?? '',
     hint: params.hint ?? null,
     diagnostics: sanitizeDataModelKeysForA2ui(params.diagnostics ?? []),
+    otherStepDiagnostics: [],
     highlightLines: params.highlightLines ?? {},
     referenceDiff: sanitizeDataModelKeysForA2ui(params.referenceDiff ?? null),
     lastValidation: null,
+    validationStale: false,
     citations: params.citations ?? [],
   };
 
@@ -1463,6 +1475,34 @@ export function applyLearnerDraftMerge(
         throw new DraftValidationError('ConfigInspector draftFiles map exceeds maximum of 20 files');
       }
       stateObj.draftFiles = prevMap;
+
+      // After an edit on a checked ConfigInspector, keep the result list/counts but switch
+      // heading to "Check again" and clear line marks (persisted across reloads).
+      if (stateObj.lastValidation && typeof stateObj.lastValidation === 'object') {
+        const lastVal = stateObj.lastValidation as Record<string, unknown>;
+        const checkedFiles =
+          lastVal.checkedFiles &&
+          typeof lastVal.checkedFiles === 'object' &&
+          !Array.isArray(lastVal.checkedFiles)
+            ? (lastVal.checkedFiles as Record<string, unknown>)
+            : null;
+        let differsFromChecked = false;
+        if (checkedFiles) {
+          for (const [fileId, content] of Object.entries(prevMap)) {
+            if (typeof checkedFiles[fileId] === 'string' && checkedFiles[fileId] !== content) {
+              differsFromChecked = true;
+              break;
+            }
+          }
+        } else {
+          // Legacy validation snapshot without checkedFiles: any edited file marks stale
+          differsFromChecked = patchEntries.length > 0;
+        }
+        if (differsFromChecked) {
+          stateObj.validationStale = true;
+          stateObj.highlightLines = {};
+        }
+      }
     } else if (key === 'userInput' || key === 'selectedEventId') {
       if (value !== null && typeof value !== 'string') {
         throw new DraftValidationError(`Draft field "${key}" must be a string or null`);
@@ -1499,6 +1539,7 @@ export function applyRpcResultToSurface(
   options?: {
     config?: SimulationConfigDraft;
     machine?: SimulationMachineState;
+    machinesByBeat?: Record<string, SimulationMachineState>;
     lastRun?: SimulationRunResult | null;
   }
 ): Record<string, unknown> {
@@ -1522,6 +1563,9 @@ export function applyRpcResultToSurface(
       stateObj.machine = options.machine;
     } else if (result && typeof result === 'object' && 'currentState' in result) {
       stateObj.machine = result;
+    }
+    if (options?.machinesByBeat) {
+      stateObj.machinesByBeat = options.machinesByBeat;
     }
     if (options?.lastRun !== undefined) {
       stateObj.lastRun = options.lastRun;
@@ -1554,16 +1598,32 @@ export function applyRpcResultToSurface(
     }
   } else if (kind === 'config_inspector') {
     const r = result as Record<string, unknown>;
-    if (Array.isArray(r.diagnostics)) {
-      stateObj.diagnostics = sanitizeDataModelKeysForA2ui(r.diagnostics);
+    if (r.reset === true) {
+      if (r.draftFiles && typeof r.draftFiles === 'object' && !Array.isArray(r.draftFiles)) {
+        stateObj.draftFiles = deepClone(r.draftFiles);
+      }
+      stateObj.diagnostics = [];
+      stateObj.otherStepDiagnostics = [];
+      stateObj.highlightLines = {};
+      stateObj.referenceDiff = null;
+      stateObj.lastValidation = null;
+      stateObj.validationStale = false;
+    } else {
+      if (Array.isArray(r.diagnostics)) {
+        stateObj.diagnostics = sanitizeDataModelKeysForA2ui(r.diagnostics);
+      }
+      stateObj.otherStepDiagnostics = Array.isArray(r.otherStepDiagnostics)
+        ? sanitizeDataModelKeysForA2ui(r.otherStepDiagnostics)
+        : [];
+      if (r.highlightLines && typeof r.highlightLines === 'object') {
+        stateObj.highlightLines = r.highlightLines;
+      }
+      if (Array.isArray(r.referenceDiff)) {
+        stateObj.referenceDiff = sanitizeDataModelKeysForA2ui(r.referenceDiff);
+      }
+      stateObj.lastValidation = sanitizeDataModelKeysForA2ui(r);
+      stateObj.validationStale = false;
     }
-    if (r.highlightLines && typeof r.highlightLines === 'object') {
-      stateObj.highlightLines = r.highlightLines;
-    }
-    if (Array.isArray(r.referenceDiff)) {
-      stateObj.referenceDiff = sanitizeDataModelKeysForA2ui(r.referenceDiff);
-    }
-    stateObj.lastValidation = sanitizeDataModelKeysForA2ui(r);
   } else if (kind === 'scenario_walkthrough') {
     const r = result as Record<string, unknown>;
     if (typeof r.currentStageId === 'string') {
@@ -1600,4 +1660,57 @@ export function applyRpcResultToSurface(
 
   validateA2uiMessages([nextCreateSurfaceMessage]);
   return nextCreateSurfaceMessage;
+}
+
+/**
+ * Clears check results, line marks, and Reference diff on a ConfigInspector surface
+ * (used when switching Steps so old results never follow the Learner to another Step)
+ * while leaving all learner file edits (`draftFiles`) and `notes` completely intact.
+ */
+export function clearConfigInspectorValidationState(
+  existingCreateSurfaceMessage: Record<string, unknown>
+): { changed: boolean; nextCreateSurfaceMessage: Record<string, unknown>; nextState: Record<string, unknown> } {
+  const { rootKey } = getRootStateKey(existingCreateSurfaceMessage);
+  const nextCreateSurfaceMessage = deepClone(existingCreateSurfaceMessage);
+  const cs = nextCreateSurfaceMessage.createSurface as Record<string, unknown>;
+  const dataModel = (cs.dataModel ?? {}) as Record<string, unknown>;
+  const stateObj =
+    dataModel[rootKey] && typeof dataModel[rootKey] === 'object' && !Array.isArray(dataModel[rootKey])
+      ? (dataModel[rootKey] as Record<string, unknown>)
+      : {};
+  dataModel[rootKey] = stateObj;
+  cs.dataModel = dataModel;
+
+  const hasDiagnostics = Array.isArray(stateObj.diagnostics) && stateObj.diagnostics.length > 0;
+  const hasOtherDiags =
+    Array.isArray(stateObj.otherStepDiagnostics) && stateObj.otherStepDiagnostics.length > 0;
+  const hasHighlights =
+    stateObj.highlightLines &&
+    typeof stateObj.highlightLines === 'object' &&
+    Object.keys(stateObj.highlightLines as Record<string, unknown>).length > 0;
+  const hasDiff = stateObj.referenceDiff !== null && stateObj.referenceDiff !== undefined;
+  const hasLastValidation =
+    stateObj.lastValidation !== null && stateObj.lastValidation !== undefined;
+  const hasStale = stateObj.validationStale === true;
+
+  if (
+    !hasDiagnostics &&
+    !hasOtherDiags &&
+    !hasHighlights &&
+    !hasDiff &&
+    !hasLastValidation &&
+    !hasStale
+  ) {
+    return { changed: false, nextCreateSurfaceMessage, nextState: stateObj };
+  }
+
+  stateObj.diagnostics = [];
+  stateObj.otherStepDiagnostics = [];
+  stateObj.highlightLines = {};
+  stateObj.referenceDiff = null;
+  stateObj.lastValidation = null;
+  stateObj.validationStale = false;
+
+  validateA2uiMessages([nextCreateSurfaceMessage]);
+  return { changed: true, nextCreateSurfaceMessage, nextState: stateObj };
 }

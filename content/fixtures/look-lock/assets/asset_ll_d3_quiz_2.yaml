@@ -1,0 +1,43 @@
+asset_id: asset_ll_d3_quiz_2
+lesson_id: topic-3-1-lesson-1
+widget_kind: concept_check
+title: Hook Settings Quiz 2
+check_id: chk_ll_d3_q2
+check_kind: single_choice
+covers_beat_id: beat_1_fix_hook_event
+task_statement_ids:
+  - "3.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/hooks
+    scope_constraint: standard
+tutor_notes: Sample comprehension check for topic-3-1-lesson-1.
+prompt_markdown: 'Why should Sunburst Orchards narrow `"matcher": ".*"` to `"^mcp__orchard__dispatch_shipment$"`?'
+options:
+  - option_id: opt_d3q2m4p8x2
+    label: So the shipment limit check runs only for shipment dispatch instead of every read tool
+    detail: Matches the real Claude Code hook lifecycle.
+  - option_id: opt_d3q2v7c3n9
+    label: Because wildcard patterns are rejected as syntax errors in JSON
+    detail: Not the matching event or scope.
+  - option_id: opt_d3q2k5w2r6
+    label: So the hook skips MCP tools and only checks shell commands
+    detail: Misstates how hook matchers or events behave.
+  - option_id: opt_d3q2h9q4t1
+    label: Because narrow matchers skip checking the command string
+    detail: Targets the wrong phase of a session.
+server_only:
+  correct_option_ids:
+    - opt_d3q2m4p8x2
+  per_option_rationales:
+    opt_d3q2m4p8x2: PreToolUse guards before execution, narrow matchers target one tool, and PostToolUse
+      runs on outputs.
+    opt_d3q2v7c3n9: Using an invented or wrong lifecycle event prevents the guard from firing at the right moment.
+    opt_d3q2k5w2r6: Hook matchers filter which tool calls trigger the command.
+    opt_d3q2h9q4t1: Choose the event tied to the tool execution boundary.
+  explanation_summary: Use PreToolUse with a targeted matcher before risky actions and PostToolUse to
+    clean up raw tool results.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: claude-code/hooks
+      scope_constraint: standard

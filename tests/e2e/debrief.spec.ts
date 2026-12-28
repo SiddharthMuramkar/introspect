@@ -269,6 +269,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     }
 
     await page.getByTestId('review-submit-button').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
 
     // 4. Deterministic $0 Results -> verify opt-in Debrief CTA & click per-item "Ask Tutor in Debrief" on Q3 (pos 2)
@@ -349,7 +350,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     }
     await expect(tutorPane).not.toHaveAttribute('inert', '');
 
-    // A lost connection and a reply that ends without being saved both give the message back
+    // A lost connection, truncated stream, or early stop keeps the question with "Try again" (#146)
     const composer = page.locator('#debrief-tutor-composer');
     const focusedPrompt = await composer.inputValue();
     const failures = [
@@ -366,21 +367,32 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     ];
     for (const [index, fail] of failures.entries()) {
       await page.route('**/api/tutor', fail, { times: 1 });
-      await page.getByTestId('tutor-send-button').click();
+      if (index === 0) {
+        await page.getByTestId('tutor-send-button').click();
+      } else {
+        await page.getByTestId('tutor-try-again-button').click();
+      }
       await expect(
-        page.getByText(index < 2 ? /Your message wasn't sent/ : 'Reply stopped.')
+        page.getByText(
+          index < 3 ? 'The connection was interrupted.' : 'Stopped before the reply began.'
+        )
       ).toBeVisible();
-      await expect(composer).toHaveValue(focusedPrompt);
-      await expect(page.getByTestId('message-user')).toHaveCount(0);
+      await expect(page.getByTestId('tutor-try-again-button')).toBeVisible();
+      await expect(page.getByTestId('message-user')).toHaveCount(1);
+      await expect(page.getByTestId('message-user')).toContainText(focusedPrompt);
+      if (index === 1) {
+        await expect(page.getByTestId('message-assistant')).toContainText('Half a rep');
+      }
     }
 
-    // Send the focused Question 3 turn
-    await page.getByTestId('tutor-send-button').click();
+    // Retry the focused Question 3 turn -> replaces cut-off state with one question and one full reply
+    await page.getByTestId('tutor-try-again-button').click();
 
     await expect(page.getByTestId('message-assistant')).toContainText(
       'deterministic enforcement requires a PreToolUse hook',
       { timeout: 15_000 }
     );
+    await expect(page.getByTestId('message-user')).toHaveCount(1);
 
     // Verify clickable [1] official citation popover
     const citPill = page

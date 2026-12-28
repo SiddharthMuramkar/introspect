@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  ChevronDown,
   Copy,
   FileCode2,
   FileDiff,
@@ -26,7 +27,16 @@ import type {
   RpcResponse,
 } from '@/lib/contracts';
 import { sanitizeForA2uiDataModel } from '@/lib/a2ui/client-surface-utils';
+import { canonicalDeepEqual } from '@/lib/a2ui/draft-sync';
+import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
 import {
+  LESSON_NO_ANSWER_MESSAGE,
+  focusElementAfterAction,
+  normalizeLessonActionError,
+} from '@/lib/a2ui/step-resilience';
+import { formatStepNumbersList } from '@/lib/assessments/teaching-steps';
+import {
+  ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS,
   getFileKindMeta,
   highlightCodeLine,
   InlineText,
@@ -121,6 +131,25 @@ interface NormalizedDiagnostic {
   code: string;
   message: string;
   suggestion?: string;
+  stepNumber?: number;
+}
+
+/**
+ * Returns the exact 0-based character offset in `content` at the start of 1-based `line`.
+ */
+export function getLineStartOffset(content: string, line: number): number {
+  const targetLine = Math.max(1, Math.floor(line));
+  if (targetLine <= 1 || content.length === 0) return 0;
+  let currentLine = 1;
+  for (let i = 0; i < content.length; i += 1) {
+    if (content.charCodeAt(i) === 10) {
+      currentLine += 1;
+      if (currentLine === targetLine) {
+        return i + 1;
+      }
+    }
+  }
+  return content.length;
 }
 
 interface NormalizedFileDiff {
@@ -151,7 +180,9 @@ function readEditorScrollStorage(surfaceId: string, tabId: string): number | nul
 }
 
 function writeEditorScrollStorage(surfaceId: string, tabId: string, scrollTop: number): void {
-  if (typeof window === 'undefined' || !surfaceId || !tabId) return;
+  if (typeof window === 'undefined' || !surfaceId || !tabId || isBrowserDraftStorageLocked()) {
+    return;
+  }
   try {
     window.sessionStorage.setItem(
       `introspect:scroll:${surfaceId}:${tabId}`,
@@ -204,6 +235,11 @@ function normalizeDiagnosticItem(
     message: typeof item.message === 'string' ? item.message : JSON.stringify(item),
     ...(typeof item.suggestion === 'string' && item.suggestion
       ? { suggestion: item.suggestion }
+      : {}),
+    ...(typeof item.stepNumber === 'number' &&
+    Number.isInteger(item.stepNumber) &&
+    item.stepNumber >= 1
+      ? { stepNumber: item.stepNumber }
       : {}),
   };
 }
@@ -264,15 +300,20 @@ type ValidateConfigRpcBody =
 
 export async function runConfigValidationRpc(params: {
   surfaceId: string;
-  validateArgs: { files: Record<string, string>; activeFileId: string | null };
+  validateArgs: {
+    action?: 'reset';
+    files: Record<string, string>;
+    activeFileId: string | null;
+    submissionId?: string;
+  };
   onValidateConfig?: (
     surfaceId: string,
-    args: { files: Record<string, string>; activeFileId: string | null }
+    args: { files: Record<string, string>; activeFileId: string | null; submissionId?: string }
   ) => Promise<RpcResponse | { ok: false; error?: string } | null | undefined> | void;
   resolveSessionId: () => Promise<string>;
   fetchImpl?: typeof fetch;
 }): Promise<(RpcResponse & { error?: string }) | null> {
-  if (params.onValidateConfig) {
+  if (params.onValidateConfig && params.validateArgs.action !== 'reset') {
     const res = await params.onValidateConfig(params.surfaceId, params.validateArgs);
     if (res && typeof res === 'object') {
       const body = res as ValidateConfigRpcBody;
@@ -285,7 +326,8 @@ export async function runConfigValidationRpc(params: {
   }
 
   const sid = await params.resolveSessionId();
-  const submissionId = makeSubmissionId('cfg_val');
+  const submissionId = params.validateArgs.submissionId ?? makeSubmissionId('cfg_val');
+  const { submissionId: _unusedSubId, ...rpcArgs } = params.validateArgs;
   const fetchFn = params.fetchImpl ?? fetch;
   const res = await fetchFn('/api/a2ui/rpc', {
     method: 'POST',
@@ -296,7 +338,7 @@ export async function runConfigValidationRpc(params: {
       surfaceId: params.surfaceId,
       submissionId,
       fn: 'validateConfig',
-      args: params.validateArgs,
+      args: rpcArgs,
     }),
   });
   const body = (await res.json().catch(() => null)) as ValidateConfigRpcBody | null;
@@ -347,21 +389,40 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
   const [copied, setCopied] = useState(false);
   const [copyAnnouncement, setCopyAnnouncement] = useState('');
   const [validating, setValidating] = useState(false);
-  const [rpcError, setRpcError] = useState<string | null>(null);
+  const [rpcError, setRpcError] = useState<{
+    kind: 'signed_out' | 'no_answer' | 'server_error';
+    message: string;
+  } | null>(null);
   const [showDiff, setShowDiff] = useState(false);
   const [focusedLine, setFocusedLine] = useState<number | null>(null);
+  const [jumpRequest, setJumpRequest] = useState<{
+    fileId: string;
+    line: number;
+    seq: number;
+  } | null>(null);
+  const [checkSeq, setCheckSeq] = useState(0);
   const [editorOverflowX, setEditorOverflowX] = useState(false);
   const [editorScrolledRightEnd, setEditorScrolledRightEnd] = useState(false);
 
   const cachedSessionIdRef = useRef<string>('');
+  const prevActiveBeatIdRef = useRef<string | null | undefined>(callbacks.activeBeatId);
+  const lastAnnouncedCheckKeyRef = useRef<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
   const backdropRef = useRef<HTMLPreElement | null>(null);
   const diffSectionRef = useRef<HTMLElement | null>(null);
+  const validateBtnRef = useRef<HTMLButtonElement | null>(null);
   const diffJustOpenedRef = useRef(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const prevActiveTabIdRef = useRef<string>('');
+  const pendingFocusValidateRef = useRef<{ fromPointer: boolean } | null>(null);
+  const [focusValidateTick, setFocusValidateTick] = useState(0);
+  const pendingValidateRef = useRef<{
+    submissionId: string;
+    filesSnapshot: Record<string, string>;
+    ambiguous: boolean;
+  } | null>(null);
   const editorScrollMapRef = useRef<
     Map<string, { scrollTop: number; selectionStart: number; selectionEnd: number }>
   >(new Map());
@@ -465,19 +526,83 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         ? cfgState.notes
         : '';
 
-  // Diagnostics & highlighted lines
+  const rawLastValidation = isRecord(cfgState?.lastValidation)
+    ? (cfgState.lastValidation as Record<string, unknown>)
+    : null;
+  const isValidationForDifferentBeat =
+    typeof callbacks.activeBeatId === 'string' &&
+    callbacks.activeBeatId.length > 0 &&
+    typeof rawLastValidation?.beatId === 'string' &&
+    rawLastValidation.beatId !== callbacks.activeBeatId;
+
+  const lastValidation = isValidationForDifferentBeat ? null : rawLastValidation;
+  const validationSummary =
+    typeof lastValidation?.summary === 'string' ? lastValidation.summary : null;
+  const validationValid =
+    typeof lastValidation?.valid === 'boolean'
+      ? lastValidation.valid
+      : typeof lastValidation?.passed === 'boolean'
+        ? lastValidation.passed
+        : null;
+
+  // Diagnostics & highlighted lines (only this Step's problems belong in diagnostics & counts)
   const diagnostics = useMemo<NormalizedDiagnostic[]>(() => {
-    if (!Array.isArray(cfgState?.diagnostics)) return [];
+    if (isValidationForDifferentBeat || !Array.isArray(cfgState?.diagnostics)) return [];
     const fallbackId = activeTab?.id ?? 'file';
     const fallbackPath = activeTab?.filePath ?? fallbackId;
     return cfgState.diagnostics
       .map((item) => normalizeDiagnosticItem(item, fallbackId, fallbackPath))
       .filter((d): d is NormalizedDiagnostic => d !== null);
-  }, [cfgState?.diagnostics, activeTab?.id, activeTab?.filePath]);
+  }, [isValidationForDifferentBeat, cfgState?.diagnostics, activeTab?.id, activeTab?.filePath]);
+
+  const otherStepDiagnostics = useMemo<NormalizedDiagnostic[]>(() => {
+    if (isValidationForDifferentBeat) return [];
+    const rawOther = Array.isArray(cfgState?.otherStepDiagnostics)
+      ? cfgState.otherStepDiagnostics
+      : Array.isArray(lastValidation?.otherStepDiagnostics)
+        ? lastValidation.otherStepDiagnostics
+        : [];
+    const fallbackId = activeTab?.id ?? 'file';
+    const fallbackPath = activeTab?.filePath ?? fallbackId;
+    return rawOther
+      .map((item) => normalizeDiagnosticItem(item, fallbackId, fallbackPath))
+      .filter((d): d is NormalizedDiagnostic => d !== null);
+  }, [
+    isValidationForDifferentBeat,
+    cfgState?.otherStepDiagnostics,
+    lastValidation?.otherStepDiagnostics,
+    activeTab?.id,
+    activeTab?.filePath,
+  ]);
+
+  const hasValidationResult = Boolean(
+    validationSummary || diagnostics.length > 0 || otherStepDiagnostics.length > 0
+  );
+
+  const checkedFiles = isRecord(lastValidation?.checkedFiles)
+    ? (lastValidation.checkedFiles as Record<string, unknown>)
+    : null;
+
+  const filesDifferFromChecked = useMemo(() => {
+    if (!checkedFiles) return false;
+    for (const tab of tabs) {
+      const checked = checkedFiles[tab.id];
+      if (
+        typeof checked === 'string' &&
+        (fileContents[tab.id] ?? tab.originalContent) !== checked
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }, [checkedFiles, tabs, fileContents]);
+
+  const isCheckAgain =
+    hasValidationResult && (cfgState?.validationStale === true || filesDifferFromChecked);
 
   const activeLineSeverityMap = useMemo(() => {
     const map = new Map<number, 'error' | 'warning' | 'info'>();
-    if (!activeTab) return map;
+    if (!activeTab || isCheckAgain || isValidationForDifferentBeat) return map;
     const setSeverity = (line: number, severity: 'error' | 'warning' | 'info') => {
       const current = map.get(line);
       if (!current || SEVERITY_PRIORITY[severity] > SEVERITY_PRIORITY[current]) {
@@ -500,7 +625,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       }
     }
     return map;
-  }, [cfgState?.highlightLines, activeTab, diagnostics]);
+  }, [cfgState?.highlightLines, activeTab, diagnostics, isCheckAgain, isValidationForDifferentBeat]);
 
   const activeFileMeta = useMemo(
     () => (activeTab ? getFileKindMeta(activeTab.format, activeTab.filePath) : null),
@@ -530,21 +655,12 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     [activeTab]
   );
 
-  const lastValidation = isRecord(cfgState?.lastValidation)
-    ? (cfgState.lastValidation as Record<string, unknown>)
-    : null;
-  const validationSummary =
-    typeof lastValidation?.summary === 'string' ? lastValidation.summary : null;
-  const validationValid =
-    typeof lastValidation?.valid === 'boolean'
-      ? lastValidation.valid
-      : typeof lastValidation?.passed === 'boolean'
-        ? lastValidation.passed
-        : null;
-
   const parsedDiff = useMemo(
-    () => normalizeFileDiffList(cfgState?.referenceDiff),
-    [cfgState?.referenceDiff]
+    () =>
+      isValidationForDifferentBeat
+        ? { structured: [], rawText: null }
+        : normalizeFileDiffList(cfgState?.referenceDiff),
+    [isValidationForDifferentBeat, cfgState?.referenceDiff]
   );
   const activeStructuredDiff = useMemo(() => {
     if (!activeTab) return parsedDiff.structured[0] ?? null;
@@ -591,6 +707,41 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     }
     updateEditorOverflow();
   }, [surfaceId, activeTab?.id, activeCode, cfgState, updateEditorOverflow]);
+
+  // Move caret synchronously to the start of the clicked diagnostic's exact line (same-tab or cross-tab)
+  useLayoutEffect(() => {
+    if (!jumpRequest || !activeTab || activeTab.id !== jumpRequest.fileId) return;
+    const el = textareaRef.current;
+    if (!el) return;
+    const offset = getLineStartOffset(activeCode, jumpRequest.line);
+    const targetLineHeight = 24;
+    const targetScroll = Math.max(0, (jumpRequest.line - 3) * targetLineHeight);
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(offset, offset);
+    el.scrollTop = targetScroll;
+    el.scrollLeft = 0;
+    const clampedScrollTop = el.scrollTop;
+    if (gutterRef.current) {
+      gutterRef.current.scrollTop = clampedScrollTop;
+    }
+    if (backdropRef.current) {
+      backdropRef.current.scrollTop = clampedScrollTop;
+      backdropRef.current.scrollLeft = el.scrollLeft;
+    }
+    editorScrollMapRef.current.set(activeTab.id, {
+      scrollTop: clampedScrollTop,
+      selectionStart: offset,
+      selectionEnd: offset,
+    });
+    writeEditorScrollStorage(surfaceId, activeTab.id, clampedScrollTop);
+    setJumpRequest(null);
+  }, [jumpRequest, activeTab, activeCode, surfaceId]);
+
+  useEffect(() => {
+    if (!hasAnyDiff) {
+      setShowDiff(false);
+    }
+  }, [hasAnyDiff]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -678,15 +829,73 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       ...fileContents,
       [activeTab.id]: nextContent,
     };
+    setFocusedLine(null);
     context.dataContext.dataModel.set(`${statePath}/draftFiles`, updatedMap);
+    if (hasValidationResult) {
+      context.dataContext.dataModel.set(`${statePath}/validationStale`, true);
+      context.dataContext.dataModel.set(`${statePath}/highlightLines`, {});
+    }
     callbacks.onDraftChange(surfaceId, {
       draftFiles: { [activeTab.id]: nextContent },
     });
   };
 
-  const handleResetActiveFile = () => {
+  // Keep focus on "Check my work" after Check my work or Reset settles (#151).
+  useEffect(() => {
+    const req = pendingFocusValidateRef.current;
+    if (!req || validating) return;
+    pendingFocusValidateRef.current = null;
+    focusElementAfterAction(validateBtnRef.current, { fromPointer: req.fromPointer });
+  }, [focusValidateTick, validating]);
+
+  const handleResetActiveFile = async (e?: React.MouseEvent<HTMLButtonElement>) => {
     if (!activeTab) return;
-    handleEditorChange(activeTab.originalContent);
+    const fromPointer = Boolean(e && e.detail > 0);
+    const updatedMap = {
+      ...fileContents,
+      [activeTab.id]: activeTab.originalContent,
+    };
+    setShowDiff(false);
+    setFocusedLine(null);
+    setJumpRequest(null);
+    setRpcError(null);
+    setValidationAnnouncement('');
+    lastAnnouncedCheckKeyRef.current = null;
+    pendingValidateRef.current = null;
+
+    context.dataContext.dataModel.set(`${statePath}/draftFiles`, updatedMap);
+    context.dataContext.dataModel.set(`${statePath}/diagnostics`, []);
+    context.dataContext.dataModel.set(`${statePath}/otherStepDiagnostics`, []);
+    context.dataContext.dataModel.set(`${statePath}/highlightLines`, {});
+    context.dataContext.dataModel.set(`${statePath}/referenceDiff`, null);
+    context.dataContext.dataModel.set(`${statePath}/lastValidation`, null);
+    context.dataContext.dataModel.set(`${statePath}/validationStale`, false);
+
+    if (callbacks.onResetConfigFile) {
+      try {
+        await callbacks.onResetConfigFile(surfaceId, {
+          files: updatedMap,
+          activeFileId: activeTab.id,
+          submissionId: makeSubmissionId('cfg_rst'),
+        });
+      } catch (err) {
+        const normalized = normalizeLessonActionError(err);
+        setRpcError({
+          kind: normalized.kind,
+          message:
+            normalized.kind === 'no_answer' ? LESSON_NO_ANSWER_MESSAGE : normalized.message,
+        });
+      }
+      pendingFocusValidateRef.current = { fromPointer };
+      setFocusValidateTick((n) => n + 1);
+      return;
+    }
+
+    callbacks.onDraftChange(surfaceId, {
+      draftFiles: { [activeTab.id]: activeTab.originalContent },
+    });
+    pendingFocusValidateRef.current = { fromPointer };
+    setFocusValidateTick((n) => n + 1);
   };
 
   const handleNotesChange = (nextNotes: string) => {
@@ -714,15 +923,77 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     updateEditorOverflow();
   };
 
-  const handleValidateConfig = async () => {
+  const handleValidateConfig = async (e?: React.MouseEvent<HTMLButtonElement>) => {
     if (validating || tabs.length === 0) return;
+    const fromPointer = Boolean(e && e.detail > 0);
     setRpcError(null);
     setValidationAnnouncement('');
     setValidating(true);
+
+    const existingPending = pendingValidateRef.current;
+    const filesSnapshot = { ...fileContents };
+    const sameFilesAsPending = Boolean(
+      existingPending && canonicalDeepEqual(existingPending.filesSnapshot, filesSnapshot)
+    );
+    let submissionId =
+      existingPending && sameFilesAsPending
+        ? existingPending.submissionId
+        : makeSubmissionId('cfg_val');
+
     try {
+      // After a lost request/reply, ask the server for its state FIRST so a dropped reply
+      // displays its saved result without running a second validation RPC.
+      if (existingPending?.ambiguous && callbacks.onRefreshSurfaceState) {
+        const freshSurface = await callbacks.onRefreshSurfaceState(surfaceId);
+        const freshState = isRecord(freshSurface?.state) ? freshSurface.state : null;
+        const freshLastVal = isRecord(freshState?.lastValidation)
+          ? (freshState.lastValidation as Record<string, unknown>)
+          : null;
+        if (
+          sameFilesAsPending &&
+          freshLastVal &&
+          freshLastVal.submissionId === existingPending.submissionId
+        ) {
+          const safeDiags = sanitizeForA2uiDataModel<ConfigDiagnostic[]>(
+            Array.isArray(freshState?.diagnostics) ? freshState.diagnostics : []
+          );
+          const safeOtherDiags = sanitizeForA2uiDataModel<ConfigDiagnostic[]>(
+            Array.isArray(freshState?.otherStepDiagnostics) ? freshState.otherStepDiagnostics : []
+          );
+          const safeDiff = sanitizeForA2uiDataModel<ConfigFileDiff[]>(
+            Array.isArray(freshState?.referenceDiff) ? freshState.referenceDiff : []
+          );
+          const safeValidation = sanitizeForA2uiDataModel(freshLastVal);
+          context.dataContext.dataModel.set(`${statePath}/diagnostics`, safeDiags);
+          context.dataContext.dataModel.set(`${statePath}/otherStepDiagnostics`, safeOtherDiags);
+          context.dataContext.dataModel.set(
+            `${statePath}/highlightLines`,
+            isRecord(freshState?.highlightLines) ? freshState.highlightLines : {}
+          );
+          context.dataContext.dataModel.set(`${statePath}/referenceDiff`, safeDiff);
+          context.dataContext.dataModel.set(`${statePath}/lastValidation`, safeValidation);
+          context.dataContext.dataModel.set(`${statePath}/validationStale`, false);
+          pendingValidateRef.current = null;
+          setCheckSeq((n) => n + 1);
+          pendingFocusValidateRef.current = { fromPointer };
+          setFocusValidateTick((n) => n + 1);
+          return;
+        }
+        if (!sameFilesAsPending) {
+          submissionId = makeSubmissionId('cfg_val');
+        }
+      }
+
+      pendingValidateRef.current = {
+        submissionId,
+        filesSnapshot,
+        ambiguous: false,
+      };
+
       const validateArgs = {
-        files: fileContents,
+        files: filesSnapshot,
         activeFileId: activeTab?.id ?? null,
+        submissionId,
       };
       const body = await runConfigValidationRpc({
         surfaceId,
@@ -734,46 +1005,74 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       if (body?.ok && body.result) {
         const result = body.result as ConfigValidationResult;
         const safeDiags = sanitizeForA2uiDataModel<ConfigDiagnostic[]>(result.diagnostics ?? []);
+        const safeOtherDiags = sanitizeForA2uiDataModel<ConfigDiagnostic[]>(
+          result.otherStepDiagnostics ?? []
+        );
         const safeDiff = sanitizeForA2uiDataModel<ConfigFileDiff[]>(result.referenceDiff ?? []);
         const safeValidation = sanitizeForA2uiDataModel(result);
 
         context.dataContext.dataModel.set(`${statePath}/diagnostics`, safeDiags);
+        context.dataContext.dataModel.set(`${statePath}/otherStepDiagnostics`, safeOtherDiags);
         context.dataContext.dataModel.set(`${statePath}/highlightLines`, result.highlightLines ?? {});
         context.dataContext.dataModel.set(`${statePath}/referenceDiff`, safeDiff);
         context.dataContext.dataModel.set(`${statePath}/lastValidation`, safeValidation);
+        context.dataContext.dataModel.set(`${statePath}/validationStale`, false);
+        setCheckSeq((n) => n + 1);
       }
+      pendingValidateRef.current = null;
+      pendingFocusValidateRef.current = { fromPointer };
+      setFocusValidateTick((n) => n + 1);
     } catch (err) {
-      setRpcError(err instanceof Error ? err.message : 'Config validation failed');
+      const normalized = normalizeLessonActionError(err);
+      if (normalized.kind === 'no_answer') {
+        pendingValidateRef.current = {
+          submissionId: existingPending?.ambiguous && sameFilesAsPending
+            ? existingPending.submissionId
+            : submissionId,
+          filesSnapshot: existingPending?.ambiguous && sameFilesAsPending
+            ? existingPending.filesSnapshot
+            : filesSnapshot,
+          ambiguous: true,
+        };
+        setRpcError({ kind: 'no_answer', message: LESSON_NO_ANSWER_MESSAGE });
+      } else if (normalized.kind === 'signed_out') {
+        if (pendingValidateRef.current) pendingValidateRef.current.ambiguous = false;
+        setRpcError({ kind: 'signed_out', message: normalized.message });
+      } else {
+        setRpcError({ kind: 'server_error', message: normalized.message });
+      }
+      pendingFocusValidateRef.current = { fromPointer };
+      setFocusValidateTick((n) => n + 1);
     } finally {
       setValidating(false);
     }
   };
 
   const handleJumpToDiagnostic = (diag: NormalizedDiagnostic) => {
-    if (diag.fileId && tabs.some((t) => t.id === diag.fileId) && diag.fileId !== activeTab?.id) {
-      handleSelectTab(diag.fileId);
+    const targetFileId =
+      diag.fileId && tabs.some((t) => t.id === diag.fileId)
+        ? diag.fileId
+        : activeTab?.id ?? '';
+    if (targetFileId && targetFileId !== activeTab?.id) {
+      handleSelectTab(targetFileId);
     }
     setFocusedLine(diag.line);
-    const targetLineHeight = 24;
-    const targetScroll = Math.max(0, (diag.line - 3) * targetLineHeight);
-    requestAnimationFrame(() => {
-      const el = textareaRef.current;
-      if (!el) return;
-      el.scrollTop = targetScroll;
-      el.focus({ preventScroll: true });
-      const clampedScrollTop = el.scrollTop;
-      if (gutterRef.current) {
-        gutterRef.current.scrollTop = clampedScrollTop;
-      }
-      if (backdropRef.current) {
-        backdropRef.current.scrollTop = clampedScrollTop;
-        backdropRef.current.scrollLeft = el.scrollLeft;
-      }
-    });
+    if (targetFileId) {
+      setJumpRequest((prev) => ({
+        fileId: targetFileId,
+        line: diag.line,
+        seq: (prev?.seq ?? 0) + 1,
+      }));
+    }
   };
 
-  const handleAskTutor = (diag?: NormalizedDiagnostic) => {
+  const handleAskTutor = (
+    diag?: NormalizedDiagnostic,
+    e?: React.MouseEvent<HTMLButtonElement>
+  ) => {
     if (callbacks.isTutorStreaming) return;
+    const buttonEl = e?.currentTarget ?? null;
+    const fromPointer = Boolean(e && e.detail > 0);
     const targetFile =
       diag?.filePath ?? activeTab?.filePath ?? (hideHeader ? 'this configuration file' : title);
     const targetFormat = diag?.format ?? activeTab?.format ?? configFormat;
@@ -804,15 +1103,16 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
 
     if (callbacks.onAskTutorAboutElement) {
       callbacks.onAskTutorAboutElement(prompt, ctxPayload);
-      return;
+    } else {
+      callbacks.onTriggerCheckpoint({
+        name: 'inspect_config_checkpoint',
+        surfaceId,
+        sourceComponentId: context.componentModel.id,
+        submissionId: makeSubmissionId('cfg_ask'),
+        context: { ...ctxPayload, prompt },
+      });
     }
-    callbacks.onTriggerCheckpoint({
-      name: 'inspect_config_checkpoint',
-      surfaceId,
-      sourceComponentId: context.componentModel.id,
-      submissionId: makeSubmissionId('cfg_ask'),
-      context: { ...ctxPayload, prompt },
-    });
+    focusElementAfterAction(buttonEl, { fromPointer });
   };
 
   const handleCopy = async () => {
@@ -885,16 +1185,74 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
     () => diagnostics.map((d) => `${d.fileId}:${d.line}:${d.severity}:${d.code}`).join('|'),
     [diagnostics]
   );
-  const [validationAnnouncement, setValidationAnnouncement] = useState<string>(
-    () => effectiveValidationSummary ?? ''
+  const [validationAnnouncement, setValidationAnnouncement] = useState<string>(() =>
+    isCheckAgain ? '' : (effectiveValidationSummary ?? '')
   );
 
+  // Reset transient local UI state when switching Steps
   useEffect(() => {
-    if (validating || rpcError) return;
-    if (effectiveValidationSummary) {
-      setValidationAnnouncement(effectiveValidationSummary);
+    if (prevActiveBeatIdRef.current === callbacks.activeBeatId) return;
+    prevActiveBeatIdRef.current = callbacks.activeBeatId;
+    setShowDiff(false);
+    setFocusedLine(null);
+    setJumpRequest(null);
+    setRpcError(null);
+    setValidationAnnouncement('');
+    lastAnnouncedCheckKeyRef.current = null;
+  }, [callbacks.activeBeatId]);
+
+  useEffect(() => {
+    if (!hasValidationResult) {
+      setValidationAnnouncement('');
+      lastAnnouncedCheckKeyRef.current = null;
+      return;
     }
-  }, [validating, rpcError, effectiveValidationSummary, validationStamp, diagnosticsSignature]);
+    if (validating || rpcError || isCheckAgain) return;
+    if (effectiveValidationSummary) {
+      const key = `${checkSeq}|${validationStamp}|${effectiveValidationSummary}|${diagnosticsSignature}`;
+      if (lastAnnouncedCheckKeyRef.current === key) return;
+      lastAnnouncedCheckKeyRef.current = key;
+      setValidationAnnouncement((prev) =>
+        prev === effectiveValidationSummary
+          ? `${effectiveValidationSummary}\u200B`
+          : effectiveValidationSummary
+      );
+    }
+  }, [
+    hasValidationResult,
+    validating,
+    rpcError,
+    isCheckAgain,
+    effectiveValidationSummary,
+    checkSeq,
+    validationStamp,
+    diagnosticsSignature,
+  ]);
+
+  const otherStepNumbers = useMemo(() => {
+    const fromItems = Array.from(
+      new Set(
+        otherStepDiagnostics
+          .map((d) => d.stepNumber)
+          .filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1)
+      )
+    ).sort((a, b) => a - b);
+    if (fromItems.length > 0) return fromItems;
+    if (Array.isArray(lastValidation?.otherStepNumbers)) {
+      return (lastValidation.otherStepNumbers as unknown[])
+        .filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1)
+        .sort((a, b) => a - b);
+    }
+    return [];
+  }, [otherStepDiagnostics, lastValidation?.otherStepNumbers]);
+
+  const otherStepsDisclosureLabel = useMemo(() => {
+    const count = otherStepDiagnostics.length;
+    if (count === 0) return '';
+    const stepsPhrase = formatStepNumbersList(otherStepNumbers);
+    const word = count === 1 ? 'thing' : 'things';
+    return stepsPhrase ? `${count} ${word} left for ${stepsPhrase}` : `${count} ${word} left for another Step`;
+  }, [otherStepDiagnostics.length, otherStepNumbers]);
 
   return (
     <div
@@ -1122,7 +1480,7 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                     {isActiveFileModified && (
                       <button
                         type="button"
-                        onClick={handleResetActiveFile}
+                        onClick={(e) => void handleResetActiveFile(e)}
                         data-testid="config-reset-file"
                         className="btn-quiet inline-flex items-center gap-1 text-note"
                       >
@@ -1264,9 +1622,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
           {/* Action Row: Check my work + quiet actions */}
           <div className="action-row">
             <button
+              ref={validateBtnRef}
               type="button"
               disabled={validating || tabs.length === 0}
-              onClick={() => void handleValidateConfig()}
+              onClick={(e) => void handleValidateConfig(e)}
               data-testid="config-inspector-validate-btn"
               className="btn-primary inline-flex items-center gap-2"
             >
@@ -1295,10 +1654,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
 
             <button
               type="button"
-              disabled={callbacks.isTutorStreaming}
-              onClick={() => handleAskTutor()}
+              aria-disabled={callbacks.isTutorStreaming || undefined}
+              onClick={(e) => handleAskTutor(undefined, e)}
               data-testid="config-inspector-ask-tutor"
-              className="btn-quiet inline-flex items-center gap-2"
+              className={`btn-quiet inline-flex items-center gap-2 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
             >
               <MessageSquare className="size-4" aria-hidden="true" />
               Ask Tutor about this file
@@ -1312,11 +1671,13 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
       )}
 
       {rpcError && (
-        <WidgetError detail={rpcError}>Could not validate configuration files.</WidgetError>
+        <WidgetError signedOut={rpcError.kind === 'signed_out'} testId="config-rpc-error">
+          {rpcError.message}
+        </WidgetError>
       )}
 
       {/* Validation Status Summary & Line-Indexed Diagnostics */}
-      {(validationSummary || diagnostics.length > 0) && (
+      {hasValidationResult && (
         <section
           aria-label="Configuration validation results"
           data-testid="config-inspector-diagnostics"
@@ -1324,33 +1685,40 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
         >
           <div
             className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 ${
-              validationValid === true && warningCount === 0
-                ? 'bg-ok/[0.06]'
-                : errorCount > 0
-                  ? 'bg-bad/[0.06]'
-                  : 'bg-warn/[0.06]'
+              isCheckAgain
+                ? ''
+                : validationValid === true && errorCount === 0 && warningCount === 0
+                  ? 'bg-ok/[0.06]'
+                  : errorCount > 0
+                    ? 'bg-bad/[0.06]'
+                    : 'bg-warn/[0.06]'
             }`}
           >
             <div className="flex items-center gap-2 text-ui">
-              {validationValid === true && warningCount === 0 ? (
-                <CheckCircle2 className="size-4 shrink-0 text-ok" aria-hidden="true" />
-              ) : errorCount > 0 ? (
-                <AlertCircle className="size-4 shrink-0 text-bad" aria-hidden="true" />
-              ) : (
-                <AlertTriangle className="size-4 shrink-0 text-warn" aria-hidden="true" />
-              )}
+              {!isCheckAgain &&
+                (validationValid === true && errorCount === 0 && warningCount === 0 ? (
+                  <CheckCircle2 className="size-4 shrink-0 text-ok" aria-hidden="true" />
+                ) : errorCount > 0 ? (
+                  <AlertCircle className="size-4 shrink-0 text-bad" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle className="size-4 shrink-0 text-warn" aria-hidden="true" />
+                ))}
               <span
                 data-testid="config-validation-summary"
                 className={
-                  validationValid === true && warningCount === 0
-                    ? 'font-medium text-ok'
-                    : errorCount > 0
-                      ? 'font-medium text-bad'
-                      : 'font-medium text-warn'
+                  isCheckAgain
+                    ? 'font-medium text-ink-faint'
+                    : validationValid === true && errorCount === 0 && warningCount === 0
+                      ? 'font-medium text-ok'
+                      : errorCount > 0
+                        ? 'font-medium text-bad'
+                        : 'font-medium text-warn'
                 }
               >
-                {validationSummary ??
-                  `${errorCount} ${errorCount === 1 ? 'error' : 'errors'}, ${warningCount} ${warningCount === 1 ? 'warning' : 'warnings'}`}
+                {isCheckAgain
+                  ? 'Check again'
+                  : (validationSummary ??
+                    `${errorCount} ${errorCount === 1 ? 'error' : 'errors'}, ${warningCount} ${warningCount === 1 ? 'warning' : 'warnings'}`)}
               </span>
             </div>
             {(errorCount > 0 || warningCount > 0) && (
@@ -1423,10 +1791,10 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
 
                     <button
                       type="button"
-                      disabled={callbacks.isTutorStreaming}
-                      onClick={() => handleAskTutor(diag)}
+                      aria-disabled={callbacks.isTutorStreaming || undefined}
+                      onClick={(e) => handleAskTutor(diag, e)}
                       data-testid={`ask-tutor-diagnostic-${idx}`}
-                      className="btn-quiet inline-flex shrink-0 items-center gap-1.5 self-start text-note text-accent"
+                      className={`btn-quiet inline-flex shrink-0 items-center gap-1.5 self-start text-note text-accent ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
                     >
                       <MessageSquare className="size-3.5" aria-hidden="true" />
                       Ask Tutor
@@ -1435,6 +1803,48 @@ export function ConfigInspectorView({ context }: { context: ComponentContext }) 
                 );
               })}
             </ul>
+          )}
+
+          {otherStepDiagnostics.length > 0 && (
+            <details
+              data-testid="config-other-steps-details"
+              className="group px-4 py-2"
+            >
+              <summary
+                data-testid="config-other-steps-summary"
+                className="flex items-center justify-between gap-2 py-1 text-note text-ink-faint select-none list-none hover:text-ink sm:py-0.5 [&::-webkit-details-marker]:hidden"
+              >
+                <span>{otherStepsDisclosureLabel}</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-ink-faint transition-transform group-open:rotate-180"
+                />
+              </summary>
+              <ul
+                aria-label={otherStepsDisclosureLabel}
+                data-testid="config-other-steps-list"
+                className="mt-2 divide-y divide-line/70 pb-1 text-note"
+              >
+                {otherStepDiagnostics.map((diag, idx) => (
+                  <li
+                    key={`${diag.fileId}-${diag.line}-${diag.code}-${idx}`}
+                    data-testid={`config-other-step-diagnostic-${idx}`}
+                    data-line={diag.line}
+                    data-step={diag.stepNumber}
+                    className="py-2 first:pt-1 last:pb-0"
+                  >
+                    <div className="font-mono text-note text-ink-faint">
+                      <span>{diag.filePath}</span>
+                      <span aria-hidden="true"> · </span>
+                      <span className="tabular-nums">Line {diag.line}</span>
+                    </div>
+                    <p className="mt-0.5 break-words text-ui text-ink-muted">
+                      <InlineText text={diag.message} />
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </section>
       )}

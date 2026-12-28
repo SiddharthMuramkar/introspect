@@ -248,7 +248,9 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
     primaryAction.kind === 'next_lesson' ||
     primaryAction.kind === 'all_lessons_completed'
       ? primaryAction.lessonId
-      : null;
+      : primaryAction.listNextStep?.kind === 'lesson'
+        ? primaryAction.listNextStep.id
+        : null;
 
   const activeTopicTestFormId =
     activeAttempt?.formKind === 'topic_test'
@@ -261,7 +263,9 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
     primaryAction.kind === 'take_topic_test' ||
     (primaryAction.kind === 'all_lessons_completed' && !nextLessonId)
       ? (primaryAction.formId ?? extractTopicTestFormIdFromHref(primaryAction.ctaHref))
-      : null;
+      : primaryAction.listNextStep?.kind === 'topic_test'
+        ? primaryAction.listNextStep.id
+        : null;
 
   const nextStepTarget = nextLessonId
     ? { kind: 'lesson' as const, id: nextLessonId }
@@ -296,6 +300,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
         title: lesson.title,
         href: lesson.href,
         status: lesson.status === 'not_started' ? 'upcoming' : lesson.status,
+        ...(lesson.quizNeedsReview ? { quizNeedsReview: true } : {}),
         isLab: lesson.isLab,
       })),
       topicTests: topic.topicTests.map((test) => ({

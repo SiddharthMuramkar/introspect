@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, type ReactNode, type RefObject } from 'react';
+import { Fragment, useMemo, type ReactNode, type RefObject } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -19,6 +19,7 @@ import type {
   PersistedSurfaceDTO,
   StepWidgetLoadErrorDTO,
 } from '@/lib/contracts';
+import { formatStepNumbersList } from '@/lib/assessments/teaching-steps';
 import { DynamicA2uiSurface } from '@/components/a2ui/DynamicA2uiSurface';
 import {
   InlineText,
@@ -229,6 +230,7 @@ export interface LessonQuizPanelProps {
   widgetErrors: StepWidgetLoadErrorDTO[];
   faultedSurfaceIds: Record<string, boolean>;
   headingRef?: RefObject<HTMLHeadingElement | null>;
+  questionProgressRef?: RefObject<HTMLParagraphElement | null>;
   onSelectQuestion: (questionIndex: number) => void;
   onGoToStep: (beatIndex: number) => void;
   onRetryLoad: () => void;
@@ -245,6 +247,7 @@ export function LessonQuizPanel({
   widgetErrors,
   faultedSurfaceIds,
   headingRef,
+  questionProgressRef,
   onSelectQuestion,
   onGoToStep,
   onRetryLoad,
@@ -285,8 +288,10 @@ export function LessonQuizPanel({
             Quiz
           </h2>
           <p
+            ref={questionProgressRef}
+            tabIndex={-1}
             data-testid="quiz-progress-indicator"
-            className="tag bg-surface text-ink-muted tabular-nums"
+            className="tag bg-surface text-ink-muted tabular-nums outline-none focus:outline-none focus-visible:outline-none"
           >
             Question {safeIndex + 1} of {quizQuestions.length}
             {gradedCount > 0 ? ` · ${correctCount} of ${quizQuestions.length} right` : ''}
@@ -409,9 +414,87 @@ export function LessonQuizPanel({
   );
 }
 
+const UNCOVERED_STEP_LINK_CLASS =
+  'text-accent underline underline-offset-4 hover:text-accent-hover cursor-pointer disabled:cursor-default disabled:opacity-60';
+
+export interface LessonQuizStepCoverage {
+  coveredSteps: number[];
+  uncoveredSteps: number[];
+}
+
+export function computeLessonQuizStepCoverage(
+  totalBeats: number,
+  quizQuestions: ReadonlyArray<Pick<LessonQuizQuestionMetaDTO, 'coversBeatIndex'>>
+): LessonQuizStepCoverage {
+  const safeTotal = Math.max(0, Math.floor(totalBeats));
+  const coveredSet = new Set<number>();
+  for (const q of quizQuestions) {
+    const stepNum = q.coversBeatIndex + 1;
+    if (Number.isInteger(stepNum) && stepNum >= 1 && (safeTotal === 0 || stepNum <= safeTotal)) {
+      coveredSet.add(stepNum);
+    }
+  }
+  const coveredSteps = [...coveredSet].sort((a, b) => a - b);
+  const uncoveredSteps: number[] = [];
+  for (let stepNum = 1; stepNum <= safeTotal; stepNum += 1) {
+    if (!coveredSet.has(stepNum)) {
+      uncoveredSteps.push(stepNum);
+    }
+  }
+  return { coveredSteps, uncoveredSteps };
+}
+
+function renderUncoveredStepsSentence(params: {
+  uncoveredSteps: readonly number[];
+  tail: 'in it.' | 'in the quiz.';
+  busy: boolean;
+  onGoToStep: (beatIndex: number) => void;
+}): ReactNode {
+  const { uncoveredSteps, tail, busy, onGoToStep } = params;
+  if (uncoveredSteps.length === 0) return null;
+  if (uncoveredSteps.length === 1) {
+    const stepNum = uncoveredSteps[0];
+    return (
+      <>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onGoToStep(stepNum - 1)}
+          data-testid={`end-uncovered-step-link-${stepNum}`}
+          className={UNCOVERED_STEP_LINK_CLASS}
+        >
+          Step {stepNum}
+        </button>
+        {` wasn't ${tail}`}
+      </>
+    );
+  }
+  return (
+    <>
+      {'Steps '}
+      {uncoveredSteps.map((stepNum, idx) => (
+        <Fragment key={stepNum}>
+          {idx > 0 ? (idx === uncoveredSteps.length - 1 ? ' and ' : ', ') : null}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onGoToStep(stepNum - 1)}
+            data-testid={`end-uncovered-step-link-${stepNum}`}
+            className={UNCOVERED_STEP_LINK_CLASS}
+          >
+            {stepNum}
+          </button>
+        </Fragment>
+      ))}
+      {` weren't ${tail}`}
+    </>
+  );
+}
+
 export interface LessonEndScreenProps {
   quizQuestions: LessonQuizQuestionMetaDTO[];
   surfaces: PersistedSurfaceDTO[];
+  totalBeats?: number;
   nextStep: LessonNextStepDTO | null;
   busy: boolean;
   isGuest?: boolean;
@@ -423,6 +506,7 @@ export interface LessonEndScreenProps {
 export function LessonEndScreen({
   quizQuestions,
   surfaces,
+  totalBeats,
   nextStep,
   busy,
   isGuest = false,
@@ -499,12 +583,40 @@ export function LessonEndScreen({
           };
   const ScoreIcon = scoreBanner.Icon;
 
-  const scoreSummaryText =
-    correctCount === totalQuestions
-      ? 'Nice work. Everything from this lesson stuck.'
-      : correctCount > 0
-        ? 'This lesson is complete. Jump back to any step below if you want another look.'
-        : 'This lesson is complete. Revisit any step below whenever you want another pass.';
+  const effectiveTotalBeats =
+    typeof totalBeats === 'number' && totalBeats > 0
+      ? totalBeats
+      : quizQuestions.reduce((max, q) => Math.max(max, q.coversBeatIndex + 1), 0);
+  const { coveredSteps, uncoveredSteps } = computeLessonQuizStepCoverage(
+    effectiveTotalBeats,
+    quizQuestions
+  );
+
+  const isPerfectScore = totalQuestions > 0 && correctCount === totalQuestions;
+  const scoreSummaryNode: ReactNode = isPerfectScore ? (
+    <>
+      {coveredSteps.length > 0
+        ? `Nice work. The quiz covered ${formatStepNumbersList(coveredSteps)}.`
+        : 'Nice work.'}
+      {uncoveredSteps.length > 0 ? (
+        <>
+          {' '}
+          {renderUncoveredStepsSentence({
+            uncoveredSteps,
+            tail: 'in it.',
+            busy,
+            onGoToStep,
+          })}
+        </>
+      ) : null}
+    </>
+  ) : totalQuestions === 0 ? (
+    'This lesson is complete.'
+  ) : correctCount > 0 ? (
+    'This lesson is complete. Jump back to any step below if you want another look.'
+  ) : (
+    'This lesson is complete. Revisit any step below whenever you want another pass.'
+  );
 
   return (
     <section
@@ -535,7 +647,7 @@ export function LessonEndScreen({
           >
             You got {correctCount} out of {totalQuestions}
           </h2>
-          <p className="max-w-[60ch] text-body text-ink-muted">{scoreSummaryText}</p>
+          <p className="max-w-[60ch] text-body text-ink-muted">{scoreSummaryNode}</p>
         </div>
 
         <div data-testid="lesson-end-actions" className="flex flex-col gap-3 pt-1">
@@ -604,64 +716,79 @@ export function LessonEndScreen({
       </div>
 
       {reviewItems.length > 0 && (
-        <ul
-          data-testid="lesson-end-quiz-review"
-          className="divide-y divide-line border-y border-line"
-        >
-          {reviewItems.map(({ meta, prompt, grading }) => {
-            const isCorrect = Boolean(grading?.isCorrect);
-            return (
-              <li
-                key={meta.assetId}
-                data-testid={`end-quiz-item-${meta.questionIndex}`}
-                className="flex flex-col gap-2 py-4"
-              >
-                <div className="flex items-start gap-3">
-                  <span
-                    aria-hidden="true"
-                    className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                      isCorrect
-                        ? 'border-ok/35 bg-ok/15 text-ok'
-                        : 'border-bad/40 bg-bad/15 text-bad'
-                    }`}
-                  >
-                    {isCorrect ? <Check className="size-3.5" /> : <X className="size-3.5" />}
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <p className="text-ui font-medium break-words text-ink">
-                      <span className="mr-2 text-note text-ink-faint tabular-nums">
-                        Q{meta.questionIndex + 1}
-                      </span>
-                      <InlineText text={prompt || `Question ${meta.questionIndex + 1}`} />
-                    </p>
-                    <p className={`text-note font-medium ${isCorrect ? 'text-ok' : 'text-bad'}`}>
-                      {isCorrect ? 'Correct' : 'Missed'}
-                    </p>
-                    {!isCorrect && grading?.rationale && (
-                      <p className="text-note break-words text-ink-muted">
-                        <InlineText text={grading.rationale} />
+        <div>
+          <ul
+            data-testid="lesson-end-quiz-review"
+            className="divide-y divide-line border-y border-line"
+          >
+            {reviewItems.map(({ meta, prompt, grading }) => {
+              const isCorrect = Boolean(grading?.isCorrect);
+              return (
+                <li
+                  key={meta.assetId}
+                  data-testid={`end-quiz-item-${meta.questionIndex}`}
+                  className="flex flex-col gap-2 py-4"
+                >
+                  <div className="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                        isCorrect
+                          ? 'border-ok/35 bg-ok/15 text-ok'
+                          : 'border-bad/40 bg-bad/15 text-bad'
+                      }`}
+                    >
+                      {isCorrect ? <Check className="size-3.5" /> : <X className="size-3.5" />}
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <p className="text-ui font-medium break-words text-ink">
+                        <span className="mr-2 text-note text-ink-faint tabular-nums">
+                          Q{meta.questionIndex + 1}
+                        </span>
+                        <InlineText text={prompt || `Question ${meta.questionIndex + 1}`} />
                       </p>
-                    )}
-                    {!isCorrect && (
-                      <div className="pt-1">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => onGoToStep(meta.coversBeatIndex)}
-                          data-testid={`end-missed-step-link-${meta.questionIndex}`}
-                          className="btn-quiet text-accent"
-                        >
-                          Review Step {meta.coversBeatIndex + 1}:{' '}
-                          <InlineText text={meta.coversStepTitle} />
-                        </button>
-                      </div>
-                    )}
+                      <p className={`text-note font-medium ${isCorrect ? 'text-ok' : 'text-bad'}`}>
+                        {isCorrect ? 'Correct' : 'Missed'}
+                      </p>
+                      {!isCorrect && grading?.rationale && (
+                        <p className="text-note break-words text-ink-muted">
+                          <InlineText text={grading.rationale} />
+                        </p>
+                      )}
+                      {!isCorrect && (
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => onGoToStep(meta.coversBeatIndex)}
+                            data-testid={`end-missed-step-link-${meta.questionIndex}`}
+                            className="btn-quiet text-accent"
+                          >
+                            Review Step {meta.coversBeatIndex + 1}:{' '}
+                            <InlineText text={meta.coversStepTitle} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+          {!isPerfectScore && uncoveredSteps.length > 0 && (
+            <p
+              data-testid="lesson-end-uncovered-steps"
+              className="mt-3 text-note text-ink-muted"
+            >
+              {renderUncoveredStepsSentence({
+                uncoveredSteps,
+                tail: 'in the quiz.',
+                busy,
+                onGoToStep,
+              })}
+            </p>
+          )}
+        </div>
       )}
     </section>
   );

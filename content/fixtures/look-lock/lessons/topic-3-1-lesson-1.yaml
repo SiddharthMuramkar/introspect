@@ -1,0 +1,67 @@
+lesson_id: topic-3-1-lesson-1
+topic_id: topic-3-1
+title: "Topic 3.1 · Lesson 1: Fix a project hook file"
+learner_title: Fix a project hook file
+slug: topic-3-1-lesson-1-hook-settings
+display_order: 1
+is_lab: true
+learning_goal: Repair event names, matchers, and commands inside a project .claude/settings.json hook file.
+summary: Fix two broken hooks for Sunburst Orchards across two short steps.
+task_statement_ids:
+  - "3.1"
+v1_2_flags:
+  - "3.1"
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/hooks
+    scope_constraint: standard
+out_of_scope_guardrails: []
+widget_asset_ids:
+  - asset_ll_d3_config
+quiz_asset_ids:
+  - asset_ll_d3_quiz_1
+  - asset_ll_d3_quiz_2
+  - asset_ll_d3_quiz_3
+teaching_beats:
+  - beat_id: beat_1_fix_hook_event
+    title: Fix the PreToolUse event and matcher
+    target_concept: Using PreToolUse with a targeted matcher on the shipment dispatch tool.
+    exam_traps:
+      - Using invented event names or broad .* matchers
+    check_goal: Learner updates BeforeDispatch to PreToolUse and narrows the matcher.
+    asset_ids:
+      - asset_ll_d3_config
+    learner:
+      title: Fix the PreToolUse event and matcher
+      explain: >-
+        Sunburst Orchards wants `check-crate-limit.mjs` to run right before
+        `mcp__orchard__dispatch_shipment` executes.
+
+
+        Right now the file uses an invented event name (`BeforeDispatch`) and a wildcard matcher
+        (`.*`). Fix both in the editor below.
+      try_it: Rename BeforeDispatch to PreToolUse, narrow the matcher to
+        ^mcp__orchard__dispatch_shipment$, and click Check my work.
+      opener: Click Check my work first to see what fails, then fix the PreToolUse event name and matcher.
+      starters:
+        - Why does BeforeDispatch never fire?
+        - Why narrow .* to one tool name?
+        - Does the script file need to exist on disk?
+  - beat_id: beat_2_add_post_hook
+    title: Complete the PostToolUse command
+    target_concept: Adding a real cleanup command to PostToolUse so raw scale output is formatted.
+    exam_traps:
+      - Leaving an empty command string in PostToolUse
+    check_goal: Learner adds the cleanup command and passes all validation rules.
+    asset_ids:
+      - asset_ll_d3_config
+    learner:
+      title: Add the PostToolUse cleanup command
+      explain: Next, finish the second hook in the same file. The `PostToolUse` block already matches
+        `mcp__orchard__read_crate_scale`, but its `command` field is blank.
+      try_it: Set the PostToolUse command to node scripts/clean-scale-weight.mjs and click Check my work.
+      opener: Add the cleanup script under PostToolUse and run Check my work. Do both rules pass now?
+      starters:
+        - Why does scale cleanup belong in PostToolUse?
+        - Can one settings file hold both PreToolUse and PostToolUse?
+        - How does Reference diff help compare changes?

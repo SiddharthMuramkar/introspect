@@ -20,6 +20,7 @@ tutor_notes: >
   session.
 stages:
   - stage_id: stage_1_triage
+    beat_id: beat_1_plan_mode_readonly_boundary
     title: "Decision 1: Choose How to Start"
     prompt_markdown: >
       Every night, Northstar Logistics writes a delivery file, and 40 customers load it into their
@@ -59,6 +60,7 @@ stages:
         next_stage_id: stage_2_recovery_review
 
   - stage_id: stage_2_plan_review
+    beat_id: beat_4_challenging_and_executing_plan
     title: "Decision 2: Claude's Draft Plan"
     prompt_markdown: |
       Claude has looked around in Plan Mode and presents this draft:
@@ -101,6 +103,7 @@ stages:
         next_stage_id: stage_3_execute_handoff
 
   - stage_id: stage_2_recovery_review
+    beat_id: beat_4_challenging_and_executing_plan
     title: "Decision 2: Half-Finished Edits"
     prompt_markdown: >
       Three apps now have partial edits, and the invoice tests are failing. Nobody has decided
@@ -126,6 +129,7 @@ stages:
         next_stage_id: null
 
   - stage_id: stage_3_execute_handoff
+    beat_id: beat_4_challenging_and_executing_plan
     title: "Decision 3: A Small Request Arrives"
     prompt_markdown: >
       The plan now has the new column, the two readers in the repo, and the note to customers.

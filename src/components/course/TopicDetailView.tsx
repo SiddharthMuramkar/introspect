@@ -163,6 +163,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
       : null;
 
   const targetTopicTest =
+    !primaryAction.secondaryAction &&
     topicTests.length > 1 &&
     (primaryAction.kind === 'take_topic_test' || primaryAction.kind === 'retake_topic_test') &&
     primaryAction.formId
@@ -278,21 +279,33 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
             >
               {primaryAction.ctaLabel}
             </Link>
-            {targetLesson && (
-              <p
-                data-testid="topic-primary-lesson-title"
-                className="min-w-0 text-ui text-ink-muted break-words"
+            {primaryAction.secondaryAction ? (
+              <Link
+                href={primaryAction.secondaryAction.href}
+                data-testid="topic-secondary-retake-cta"
+                className="btn-quiet"
               >
-                {targetLesson.title}
-              </p>
-            )}
-            {targetTopicTest && (
-              <p
-                data-testid="topic-primary-test-title"
-                className="min-w-0 text-ui text-ink-muted break-words"
-              >
-                {targetTopicTest.title}
-              </p>
+                {primaryAction.secondaryAction.label}
+              </Link>
+            ) : (
+              <>
+                {targetLesson && (
+                  <p
+                    data-testid="topic-primary-lesson-title"
+                    className="min-w-0 text-ui text-ink-muted break-words"
+                  >
+                    {targetLesson.title}
+                  </p>
+                )}
+                {targetTopicTest && (
+                  <p
+                    data-testid="topic-primary-test-title"
+                    className="min-w-0 text-ui text-ink-muted break-words"
+                  >
+                    {targetTopicTest.title}
+                  </p>
+                )}
+              </>
             )}
           </div>
         </section>
@@ -410,6 +423,14 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                       <p className="mt-0.5 text-note text-ink-faint tabular-nums">
                         {formatAttemptDate(attempt.submittedAt)} ·{' '}
                         {formatElapsedShort(attempt.elapsedSeconds)}
+                        {attempt.isPractice && (
+                          <span
+                            data-testid={`topic-practice-tag-${attempt.attemptId}`}
+                            className="tag ml-2"
+                          >
+                            Practice
+                          </span>
+                        )}
                       </p>
                     </div>
 

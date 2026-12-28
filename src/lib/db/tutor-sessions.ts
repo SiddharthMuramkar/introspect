@@ -6,7 +6,9 @@ import type {
   CompactionSummary,
   LessonProgressDTO,
   LessonProgressStatus,
+  LessonQuizQuestionMetaDTO,
   LessonViewMode,
+  StoredMessageStatus,
   TeachingBeatDTO,
   TurnStatus,
   TurnSummaryDTO,
@@ -124,6 +126,8 @@ export interface StoredMessageRow {
   role: 'user' | 'assistant';
   messageText: string;
   message: UIMessage;
+  messageStatus?: StoredMessageStatus | null;
+  hiddenForAttemptId?: string | null;
   createdAt: string;
 }
 
@@ -161,6 +165,16 @@ interface RawTurnRow {
   resolved_namespace: string | null;
   submission_id: string | null;
   show_another_way?: boolean;
+  user_message_json?: string | null;
+  partial_assistant_text?: string | null;
+  anchor_seq?: number | null;
+  has_visible_output?: boolean;
+  estimated_input_tokens?: number | null;
+  estimated_completion_tokens?: number | null;
+  hidden_for_attempt_id?: string | null;
+  beat_index?: number | null;
+  beat_id?: string | null;
+  lesson_view?: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -172,6 +186,8 @@ interface RawMessageRow {
   seq: number;
   role: 'user' | 'assistant';
   message_text: string;
+  message_status?: string | null;
+  hidden_for_attempt_id?: string | null;
   created_at: Date | string;
 }
 
@@ -198,6 +214,10 @@ interface RawLessonProgressRow {
   completed_beats_json: string;
   completed_at: Date | string | null;
   updated_at: Date | string;
+  last_quiz_correct_count?: number | string | null;
+  last_quiz_total_count?: number | string | null;
+  last_quiz_missed_beats_json?: string | null;
+  quiz_retake_in_progress?: boolean | null;
 }
 
 function toIso(val: Date | string | null | undefined): string | null {
@@ -245,7 +265,40 @@ function mapTutorSessionRow(row: RawTutorSessionRow): TutorSessionRow {
   };
 }
 
+function parseOptionalUiMessage(raw: string | null | undefined, fallbackId: string): UIMessage | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      !Array.isArray(parsed) &&
+      typeof (parsed as Record<string, unknown>).id === 'string' &&
+      Array.isArray((parsed as Record<string, unknown>).parts)
+    ) {
+      return parsed as UIMessage;
+    }
+  } catch {
+    // Fall through to plain text wrapper
+  }
+  return {
+    id: fallbackId,
+    role: 'user',
+    parts: [{ type: 'text', text: raw }],
+  };
+}
+
+function normalizeOptionalLessonView(raw: unknown): LessonViewMode | null {
+  return raw === 'quiz' || raw === 'complete' || raw === 'step' ? raw : null;
+}
+
 function mapTurnRow(row: RawTurnRow): TurnSummaryDTO {
+  const userMessage = parseOptionalUiMessage(row.user_message_json, `usr_${row.id}`);
+  const beatIndex =
+    row.beat_index !== null && row.beat_index !== undefined ? Number(row.beat_index) : null;
+  const anchorSeq =
+    row.anchor_seq !== null && row.anchor_seq !== undefined ? Number(row.anchor_seq) : null;
+  const lessonView = normalizeOptionalLessonView(row.lesson_view);
   return {
     id: row.id,
     sessionId: row.session_id,
@@ -259,6 +312,15 @@ function mapTurnRow(row: RawTurnRow): TurnSummaryDTO {
     resolvedNamespace: row.resolved_namespace,
     submissionId: row.submission_id,
     ...(row.show_another_way ? { showAnotherWay: true } : {}),
+    ...(userMessage ? { userMessage } : {}),
+    ...(row.partial_assistant_text !== undefined && row.partial_assistant_text !== null
+      ? { partialAssistantText: row.partial_assistant_text }
+      : {}),
+    ...(anchorSeq !== null ? { anchorSeq } : {}),
+    ...(row.has_visible_output !== undefined ? { hasVisibleOutput: Boolean(row.has_visible_output) } : {}),
+    ...(beatIndex !== null ? { beatIndex } : {}),
+    ...(row.beat_id ? { beatId: row.beat_id } : {}),
+    ...(lessonView ? { lessonView } : {}),
     leaseExpiresAt: toIso(row.lease_expires_at) ?? new Date().toISOString(),
     createdAt: toIso(row.created_at) ?? new Date().toISOString(),
     updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
@@ -305,6 +367,7 @@ function parseStoredUiMessage(row: RawMessageRow): UIMessage {
 }
 
 function mapStoredMessageRow(row: RawMessageRow): StoredMessageRow {
+  const status = row.message_status === 'stopped' ? 'stopped' : null;
   return {
     id: Number(row.id),
     sessionId: row.session_id,
@@ -313,6 +376,8 @@ function mapStoredMessageRow(row: RawMessageRow): StoredMessageRow {
     role: row.role,
     messageText: row.message_text,
     message: parseStoredUiMessage(row),
+    ...(status ? { messageStatus: status } : {}),
+    ...(row.hidden_for_attempt_id ? { hiddenForAttemptId: row.hidden_for_attempt_id } : {}),
     createdAt: toIso(row.created_at) ?? new Date().toISOString(),
   };
 }
@@ -322,6 +387,23 @@ function mapLessonProgressRow(row: RawLessonProgressRow): LessonProgressDTO {
     .map(Number)
     .filter((n) => Number.isInteger(n) && n >= 0)
     .sort((a, b) => a - b);
+  const lastQuizMissedBeats = [
+    ...new Set(
+      safeParseJson<number[]>(row.last_quiz_missed_beats_json ?? '[]', [])
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n >= 0)
+    ),
+  ].sort((a, b) => a - b);
+  const rawCorrect = row.last_quiz_correct_count;
+  const parsedCorrect =
+    rawCorrect !== null && rawCorrect !== undefined && Number.isFinite(Number(rawCorrect))
+      ? Number(rawCorrect)
+      : null;
+  const rawTotal = row.last_quiz_total_count;
+  const parsedTotal =
+    rawTotal !== null && rawTotal !== undefined && Number.isFinite(Number(rawTotal))
+      ? Number(rawTotal)
+      : null;
 
   return {
     learnerId: row.learner_id,
@@ -332,6 +414,10 @@ function mapLessonProgressRow(row: RawLessonProgressRow): LessonProgressDTO {
     completedBeats,
     completedAt: toIso(row.completed_at),
     updatedAt: toIso(row.updated_at) ?? new Date().toISOString(),
+    lastQuizCorrectCount: parsedCorrect,
+    lastQuizTotalCount: parsedTotal,
+    lastQuizMissedBeats,
+    quizRetakeInProgress: Boolean(row.quiz_retake_in_progress),
   };
 }
 
@@ -451,7 +537,9 @@ export async function createOrGetPinnedLessonSession(params: {
                 ELSE lesson_progress.updated_at
               END
        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                 completed_beats_json, completed_at, updated_at`,
+                 completed_beats_json, completed_at, updated_at,
+                 last_quiz_correct_count, last_quiz_total_count,
+                 last_quiz_missed_beats_json, quiz_retake_in_progress`,
       [params.learnerId, params.lessonId, safeTotalBeats, now]
     );
 
@@ -1007,14 +1095,43 @@ export async function refreshTutorSessionPreloadCitations(params: {
 }
 
 export async function listTutorSessionMessages(sessionId: string): Promise<StoredMessageRow[]> {
+  const now = getServerClock().now();
   const res = await dbQuery<RawMessageRow>(
-    `SELECT id, session_id, turn_id, seq, role, message_text, created_at
-       FROM messages
-      WHERE session_id = $1
-      ORDER BY seq ASC`,
-    [sessionId]
+    `SELECT id, session_id, turn_id, seq, role, message_text,
+            message_status, hidden_for_attempt_id, created_at
+       FROM messages m
+      WHERE m.session_id = $1
+        AND (
+          m.hidden_for_attempt_id IS NULL
+          OR NOT EXISTS (
+            SELECT 1
+              FROM attempts a
+             WHERE a.id = m.hidden_for_attempt_id
+               AND a.status = 'in_progress'
+               AND (a.expires_at IS NULL OR a.expires_at > $2)
+          )
+        )
+      ORDER BY m.seq ASC`,
+    [sessionId, now]
   );
   return res.rows.map(mapStoredMessageRow);
+}
+
+export function buildMessageStatusMaps(messages: ReadonlyArray<StoredMessageRow>): {
+  messageSeqs: Record<string, number>;
+  messageStatuses: Record<string, StoredMessageStatus>;
+} {
+  const messageSeqs: Record<string, number> = {};
+  const messageStatuses: Record<string, StoredMessageStatus> = {};
+  for (const row of messages) {
+    if (row.message.id) {
+      messageSeqs[row.message.id] = row.seq;
+      if (row.messageStatus) {
+        messageStatuses[row.message.id] = row.messageStatus;
+      }
+    }
+  }
+  return { messageSeqs, messageStatuses };
 }
 
 export async function getLessonProgress(
@@ -1023,7 +1140,9 @@ export async function getLessonProgress(
 ): Promise<LessonProgressDTO | null> {
   const res = await dbQuery<RawLessonProgressRow>(
     `SELECT learner_id, lesson_id, status, current_beat_index, total_beats,
-            completed_beats_json, completed_at, updated_at
+            completed_beats_json, completed_at, updated_at,
+            last_quiz_correct_count, last_quiz_total_count,
+            last_quiz_missed_beats_json, quiz_retake_in_progress
        FROM lesson_progress
       WHERE learner_id = $1 AND lesson_id = $2
       LIMIT 1`,
@@ -1105,7 +1224,9 @@ export async function migrateUnfinishedLessonSession(params: {
 
     const progRes = await client.query<RawLessonProgressRow>(
       `SELECT learner_id, lesson_id, status, current_beat_index, total_beats,
-              completed_beats_json, completed_at, updated_at
+              completed_beats_json, completed_at, updated_at,
+              last_quiz_correct_count, last_quiz_total_count,
+              last_quiz_missed_beats_json, quiz_retake_in_progress
          FROM lesson_progress
         WHERE learner_id = $1 AND lesson_id = $2
         FOR UPDATE`,
@@ -1208,7 +1329,9 @@ export async function migrateUnfinishedLessonSession(params: {
               completed_beats_json = EXCLUDED.completed_beats_json,
               updated_at = EXCLUDED.updated_at
        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                 completed_beats_json, completed_at, updated_at`,
+                 completed_beats_json, completed_at, updated_at,
+                 last_quiz_correct_count, last_quiz_total_count,
+                 last_quiz_missed_beats_json, quiz_retake_in_progress`,
       [
         params.learnerId,
         lessonId,
@@ -1292,20 +1415,30 @@ export type UpdateLessonProgressResult =
       currentContentReleaseId: string;
     };
 
+function extractRawQuizSurfaceGrading(row: {
+  widget_kind: string;
+  state_json: string;
+}): { isCorrect: boolean } | null {
+  if (row.widget_kind !== 'concept_check') return null;
+  const parsed = safeParseJson<Record<string, unknown>>(row.state_json, {});
+  const raw = parsed.grading ?? parsed.result ?? parsed.lastResult;
+  if (
+    raw &&
+    typeof raw === 'object' &&
+    !Array.isArray(raw) &&
+    typeof (raw as Record<string, unknown>).submissionId === 'string' &&
+    typeof (raw as Record<string, unknown>).isCorrect === 'boolean'
+  ) {
+    return { isCorrect: Boolean((raw as Record<string, unknown>).isCorrect) };
+  }
+  return null;
+}
+
 function isRawQuizSurfaceRowGraded(row: {
   widget_kind: string;
   state_json: string;
 }): boolean {
-  if (row.widget_kind !== 'concept_check') return false;
-  const parsed = safeParseJson<Record<string, unknown>>(row.state_json, {});
-  const raw = parsed.grading ?? parsed.result ?? parsed.lastResult;
-  return Boolean(
-    raw &&
-      typeof raw === 'object' &&
-      !Array.isArray(raw) &&
-      typeof (raw as Record<string, unknown>).submissionId === 'string' &&
-      typeof (raw as Record<string, unknown>).isCorrect === 'boolean'
-  );
+  return extractRawQuizSurfaceGrading(row) !== null;
 }
 
 export async function applyLessonProgressMutation(params: {
@@ -1315,6 +1448,7 @@ export async function applyLessonProgressMutation(params: {
   mutation: LessonProgressAction;
   quizCount?: number;
   quizSurfaceIds?: ReadonlyArray<string>;
+  quizQuestions?: ReadonlyArray<Pick<LessonQuizQuestionMetaDTO, 'surfaceId' | 'coversBeatIndex'>>;
   allQuizQuestionsGraded?: boolean;
   expectedPinnedContentReleaseId?: string;
   fencedTurn?: { turnId: string; expectedGeneration: number };
@@ -1393,7 +1527,9 @@ export async function applyLessonProgressMutation(params: {
        ON CONFLICT (learner_id, lesson_id) DO UPDATE
           SET total_beats = EXCLUDED.total_beats
        RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                 completed_beats_json, completed_at, updated_at`,
+                 completed_beats_json, completed_at, updated_at,
+                 last_quiz_correct_count, last_quiz_total_count,
+                 last_quiz_missed_beats_json, quiz_retake_in_progress`,
       [params.learnerId, lessonId, totalBeats, now]
     );
 
@@ -1406,6 +1542,10 @@ export async function applyLessonProgressMutation(params: {
     let completedAt: Date | null = current.completedAt ? new Date(current.completedAt) : null;
     let nextLessonView: LessonViewMode = lockedSession.lessonView;
     let nextQuizQuestionIndex = lockedSession.quizQuestionIndex;
+    let nextLastQuizCorrectCount: number | null = current.lastQuizCorrectCount ?? null;
+    let nextLastQuizTotalCount: number | null = current.lastQuizTotalCount ?? null;
+    let nextLastQuizMissedBeats: number[] = current.lastQuizMissedBeats ?? [];
+    let nextQuizRetakeInProgress = Boolean(current.quizRetakeInProgress);
 
     const closingBeatIndex = totalBeats - 1;
     const mutation = params.mutation;
@@ -1497,6 +1637,7 @@ export async function applyLessonProgressMutation(params: {
       }
       nextLessonView = 'quiz';
       nextQuizQuestionIndex = 0;
+      nextQuizRetakeInProgress = true;
     } else if (mutation.action === 'complete_lesson') {
       if (!hasQuiz) {
         return {
@@ -1520,10 +1661,33 @@ export async function applyLessonProgressMutation(params: {
           [params.sessionId, [...quizSurfaceIds]]
         );
         const byId = new Map(surfRes.rows.map((r) => [r.surface_id, r]));
-        allGraded = quizSurfaceIds.every((sid) => {
+        const beatIndexBySurfaceId = new Map(
+          (params.quizQuestions ?? []).map((q) => [q.surfaceId, q.coversBeatIndex])
+        );
+        let gradedCorrectCount = 0;
+        const missedBeatsSet = new Set<number>();
+        allGraded = true;
+        for (const sid of quizSurfaceIds) {
           const row = byId.get(sid);
-          return Boolean(row && isRawQuizSurfaceRowGraded(row));
-        });
+          const grading = row ? extractRawQuizSurfaceGrading(row) : null;
+          if (!grading) {
+            allGraded = false;
+            break;
+          }
+          if (grading.isCorrect) {
+            gradedCorrectCount += 1;
+          } else {
+            const coversIdx = beatIndexBySurfaceId.get(sid);
+            if (typeof coversIdx === 'number' && Number.isInteger(coversIdx) && coversIdx >= 0) {
+              missedBeatsSet.add(coversIdx);
+            }
+          }
+        }
+        if (allGraded) {
+          nextLastQuizCorrectCount = gradedCorrectCount;
+          nextLastQuizTotalCount = quizSurfaceIds.length;
+          nextLastQuizMissedBeats = [...missedBeatsSet].sort((a, b) => a - b);
+        }
       } else {
         allGraded = Boolean(params.allQuizQuestionsGraded);
       }
@@ -1538,6 +1702,7 @@ export async function applyLessonProgressMutation(params: {
       nextStatus = 'completed';
       completedAt = completedAt ?? now;
       nextLessonView = 'complete';
+      nextQuizRetakeInProgress = false;
     }
 
     const sortedCompleted = [...completedSet].sort((a, b) => a - b);
@@ -1549,10 +1714,16 @@ export async function applyLessonProgressMutation(params: {
               total_beats = $5,
               completed_beats_json = $6,
               completed_at = $7,
-              updated_at = $8
+              updated_at = $8,
+              last_quiz_correct_count = $9,
+              last_quiz_total_count = $10,
+              last_quiz_missed_beats_json = $11,
+              quiz_retake_in_progress = $12
         WHERE learner_id = $1 AND lesson_id = $2
         RETURNING learner_id, lesson_id, status, current_beat_index, total_beats,
-                  completed_beats_json, completed_at, updated_at`,
+                  completed_beats_json, completed_at, updated_at,
+                  last_quiz_correct_count, last_quiz_total_count,
+                  last_quiz_missed_beats_json, quiz_retake_in_progress`,
       [
         params.learnerId,
         lessonId,
@@ -1562,6 +1733,10 @@ export async function applyLessonProgressMutation(params: {
         JSON.stringify(sortedCompleted),
         completedAt,
         now,
+        nextLastQuizCorrectCount,
+        nextLastQuizTotalCount,
+        JSON.stringify(nextLastQuizMissedBeats),
+        nextQuizRetakeInProgress,
       ]
     );
 
@@ -1620,6 +1795,31 @@ export type AdmitTurnResult =
       existingTurn: TurnSummaryDTO;
     };
 
+const TURN_SELECT_COLUMNS = `id, session_id, learner_id, logical_turn_id, generation, status,
+                lease_expires_at, finish_reason, input_tokens, completion_tokens,
+                cached_tokens, resolved_namespace, submission_id, show_another_way,
+                user_message_json, partial_assistant_text, anchor_seq, has_visible_output,
+                estimated_input_tokens, estimated_completion_tokens, hidden_for_attempt_id,
+                beat_index, beat_id, lesson_view,
+                created_at, updated_at`;
+
+const PRE_EXECUTION_FAILURE_REASONS = [
+  'session_load_failed',
+  'reservation_error',
+  'submission_link_error',
+  'submission_link_conflict',
+  'guest_message_limit_reached',
+  'starts_per_minute_exceeded',
+  'daily_logical_turns_exceeded',
+  'daily_completion_tokens_exceeded',
+  'guest_daily_spend_cap_reached',
+  'aggregate_daily_spend_cap_reached',
+  'aggregate_monthly_spend_cap_reached',
+  'assessment_lock_active',
+  'turn_fenced',
+  'in_flight_turn_exceeded',
+] as const;
+
 export async function admitTutorTurn(params: {
   sessionId: string;
   learnerId: string;
@@ -1627,6 +1827,10 @@ export async function admitTutorTurn(params: {
   resolvedNamespace: string;
   submissionId?: string | null;
   showAnotherWay?: boolean;
+  userMessageJson?: string | null;
+  beatIndex?: number | null;
+  beatId?: string | null;
+  lessonView?: LessonViewMode | null;
   leaseDurationMs?: number;
   allowIncompleteRetry?: boolean;
 }): Promise<AdmitTurnResult> {
@@ -1644,7 +1848,7 @@ export async function admitTutorTurn(params: {
     }
 
     // Collapse stale-turn expiry, active/overdue assessment check, running-turn check,
-    // completed logical-turn check, prior incomplete show_another_way inheritance, and
+    // completed logical-turn check, prior incomplete metadata inheritance, and
     // next-generation computation into ONE round trip inside the learner row lock.
     const preflightRes = await client.query<{
       active_attempt_json: RawActiveAttemptRow | null;
@@ -1652,8 +1856,16 @@ export async function admitTutorTurn(params: {
       running_turn_json: RawTurnRow | null;
       completed_turn_json: RawTurnRow | null;
       reused_turn_json: RawTurnRow | null;
-      prior_incomplete_show_another_way: boolean;
+      prior_incomplete_json: {
+        show_another_way?: boolean;
+        anchor_seq?: number | null;
+        user_message_json?: string | null;
+        beat_index?: number | null;
+        beat_id?: string | null;
+        lesson_view?: string | null;
+      } | null;
       max_gen: string | number | null;
+      next_anchor_seq: string | number | null;
     }>(
       `WITH expired AS (
          UPDATE turns
@@ -1725,10 +1937,7 @@ export async function admitTutorTurn(params: {
           LIMIT 1
        ),
        running_turn AS (
-         SELECT id, session_id, learner_id, logical_turn_id, generation, status,
-                lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                cached_tokens, resolved_namespace, submission_id, show_another_way,
-                created_at, updated_at
+         SELECT ${TURN_SELECT_COLUMNS}
            FROM turns
           WHERE learner_id = $1
             AND status = 'running'
@@ -1736,10 +1945,7 @@ export async function admitTutorTurn(params: {
           LIMIT 1
        ),
        completed_turn AS (
-         SELECT id, session_id, learner_id, logical_turn_id, generation, status,
-                lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                cached_tokens, resolved_namespace, submission_id, show_another_way,
-                created_at, updated_at
+         SELECT ${TURN_SELECT_COLUMNS}
            FROM turns
           WHERE session_id = $2
             AND logical_turn_id = $4
@@ -1748,20 +1954,18 @@ export async function admitTutorTurn(params: {
           LIMIT 1
        ),
        reused_turn AS (
-         SELECT id, session_id, learner_id, logical_turn_id, generation, status,
-                lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                cached_tokens, resolved_namespace, submission_id, show_another_way,
-                created_at, updated_at
+         SELECT ${TURN_SELECT_COLUMNS}
            FROM turns
           WHERE learner_id = $1
             AND logical_turn_id = $4
             AND NOT (status = 'running' AND lease_expires_at <= $3)
             AND (
               session_id <> $2
-              OR status = 'stopped'
+              OR (status = 'stopped' AND (has_visible_output = TRUE OR $5::boolean = FALSE))
               OR (status IN ('incomplete_length', 'incomplete_empty') AND $5::boolean = FALSE)
               OR (
                 status = 'failed'
+                AND $5::boolean = FALSE
                 AND COALESCE(finish_reason, '') <> 'lease_expired'
                 AND (
                   EXISTS (
@@ -1782,11 +1986,15 @@ export async function admitTutorTurn(params: {
           LIMIT 1
        ),
        prior_incomplete AS (
-         SELECT show_another_way
+         SELECT show_another_way, anchor_seq, user_message_json, beat_index, beat_id, lesson_view
            FROM turns
           WHERE session_id = $2
             AND logical_turn_id = $4
-            AND status IN ('incomplete_length', 'incomplete_empty')
+            AND (
+              status IN ('incomplete_length', 'incomplete_empty', 'failed')
+              OR (status = 'stopped' AND has_visible_output = FALSE)
+              OR (status = 'running' AND lease_expires_at <= $3)
+            )
           ORDER BY generation DESC, created_at DESC
           LIMIT 1
        ),
@@ -1815,8 +2023,12 @@ export async function admitTutorTurn(params: {
          (SELECT row_to_json(running_turn) FROM running_turn) AS running_turn_json,
          (SELECT row_to_json(completed_turn) FROM completed_turn) AS completed_turn_json,
          (SELECT row_to_json(reused_turn) FROM reused_turn) AS reused_turn_json,
-         COALESCE((SELECT show_another_way FROM prior_incomplete), FALSE) AS prior_incomplete_show_another_way,
-         (SELECT max_gen FROM gen_calc) AS max_gen`,
+         (SELECT row_to_json(prior_incomplete) FROM prior_incomplete) AS prior_incomplete_json,
+         (SELECT max_gen FROM gen_calc) AS max_gen,
+         GREATEST(
+           COALESCE((SELECT MAX(seq) FROM messages WHERE session_id = $2), 0),
+           COALESCE((SELECT MAX(anchor_seq + 1) FROM turns WHERE session_id = $2 AND anchor_seq IS NOT NULL), 0)
+         ) + 1 AS next_anchor_seq`,
       [params.learnerId, params.sessionId, now, params.logicalTurnId, allowIncompleteRetry]
     );
 
@@ -1866,23 +2078,34 @@ export async function admitTutorTurn(params: {
       };
     }
 
+    const prior = allowIncompleteRetry ? preflight?.prior_incomplete_json : null;
     const nextGeneration = Number(preflight?.max_gen ?? 0) + 1;
     const effectiveShowAnotherWay =
-      Boolean(params.showAnotherWay) ||
-      (allowIncompleteRetry && Boolean(preflight?.prior_incomplete_show_another_way));
+      Boolean(params.showAnotherWay) || Boolean(prior?.show_another_way);
+    const effectiveAnchorSeq =
+      prior?.anchor_seq !== null && prior?.anchor_seq !== undefined
+        ? Number(prior.anchor_seq)
+        : Number(preflight?.next_anchor_seq ?? 1);
+    const effectiveUserMessageJson = params.userMessageJson ?? prior?.user_message_json ?? null;
+    const effectiveBeatIndex =
+      params.beatIndex !== undefined && params.beatIndex !== null
+        ? params.beatIndex
+        : prior?.beat_index !== undefined && prior?.beat_index !== null
+          ? Number(prior.beat_index)
+          : null;
+    const effectiveBeatId = params.beatId ?? prior?.beat_id ?? null;
+    const effectiveLessonView = params.lessonView ?? prior?.lesson_view ?? null;
     const turnId = `turn_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
     const insertRes = await client.query<RawTurnRow>(
       `INSERT INTO turns (
          id, session_id, learner_id, logical_turn_id, generation, status,
          lease_expires_at, resolved_namespace, submission_id, show_another_way,
+         user_message_json, anchor_seq, beat_index, beat_id, lesson_view,
          created_at, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, 'running', $6, $7, $8, $9, $10, $10)
-       RETURNING id, session_id, learner_id, logical_turn_id, generation, status,
-                 lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                 cached_tokens, resolved_namespace, submission_id, show_another_way,
-                 created_at, updated_at`,
+       VALUES ($1, $2, $3, $4, $5, 'running', $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+       RETURNING ${TURN_SELECT_COLUMNS}`,
       [
         turnId,
         params.sessionId,
@@ -1893,6 +2116,11 @@ export async function admitTutorTurn(params: {
         params.resolvedNamespace,
         params.submissionId ?? null,
         effectiveShowAnotherWay,
+        effectiveUserMessageJson,
+        effectiveAnchorSeq,
+        effectiveBeatIndex,
+        effectiveBeatId,
+        effectiveLessonView,
         now,
       ]
     );
@@ -1901,19 +2129,273 @@ export async function admitTutorTurn(params: {
   });
 }
 
+async function allocateNextTurnAnchorSeqInTx(
+  client: PoolClient,
+  sessionId: string
+): Promise<number> {
+  const res = await client.query<{ max_seq: number | null }>(
+    `SELECT GREATEST(
+       COALESCE((SELECT MAX(seq) FROM messages WHERE session_id = $1), 0),
+       COALESCE((SELECT MAX(anchor_seq + 1) FROM turns WHERE session_id = $1 AND anchor_seq IS NOT NULL), 0)
+     ) AS max_seq`,
+    [sessionId]
+  );
+  return Number(res.rows[0]?.max_seq ?? 0) + 1;
+}
+
+/**
+ * Reserves `anchor_seq` (keeping the Q&A strictly above any later concurrent Step openers)
+ * and persists the sanitized user question + input token estimate on the running `turns` row.
+ */
+export async function startRunningTurnTracking(params: {
+  turnId: string;
+  sessionId: string;
+  learnerId: string;
+  expectedGeneration: number;
+  userMessageJson: string | null;
+  estimatedInputTokens?: number | null;
+}): Promise<{ ok: boolean; anchorSeq: number | null }> {
+  return withTransaction(async (client) => {
+    await client.query(
+      `SELECT id FROM tutor_sessions WHERE id = $1 AND learner_id = $2 FOR NO KEY UPDATE`,
+      [params.sessionId, params.learnerId]
+    );
+    const now = await resolveAuthoritativeTxNow(client);
+
+    const existingRes = await client.query<{ anchor_seq: number | null }>(
+      `SELECT anchor_seq
+         FROM turns
+        WHERE id = $1
+          AND session_id = $2
+          AND status = 'running'
+          AND generation = $3
+        LIMIT 1`,
+      [params.turnId, params.sessionId, params.expectedGeneration]
+    );
+    if (existingRes.rows.length === 0) {
+      return { ok: false, anchorSeq: null };
+    }
+
+    const anchorSeq =
+      existingRes.rows[0].anchor_seq !== null && existingRes.rows[0].anchor_seq !== undefined
+        ? Number(existingRes.rows[0].anchor_seq)
+        : await allocateNextTurnAnchorSeqInTx(client, params.sessionId);
+
+    const upd = await client.query<{ anchor_seq: number | null }>(
+      `UPDATE turns
+          SET anchor_seq = $4,
+              user_message_json = COALESCE($5, user_message_json),
+              estimated_input_tokens = COALESCE($6, estimated_input_tokens),
+              updated_at = $7
+        WHERE id = $1
+          AND session_id = $2
+          AND status = 'running'
+          AND generation = $3
+        RETURNING anchor_seq`,
+      [
+        params.turnId,
+        params.sessionId,
+        params.expectedGeneration,
+        anchorSeq,
+        params.userMessageJson,
+        params.estimatedInputTokens ?? null,
+        now,
+      ]
+    );
+    if (upd.rows.length === 0) {
+      return { ok: false, anchorSeq: null };
+    }
+    return { ok: true, anchorSeq: Number(upd.rows[0].anchor_seq) };
+  });
+}
+
+/**
+ * Incrementally persists the running turn's visible assistant text and estimated token counts,
+ * strictly fenced by `(status = 'running' AND generation = expectedGeneration)`.
+ */
+export async function saveRunningTurnProgressFenced(params: {
+  turnId: string;
+  sessionId: string;
+  expectedGeneration: number;
+  partialAssistantText?: string | null;
+  hasVisibleOutput?: boolean;
+  estimatedCompletionTokens?: number | null;
+  estimatedInputTokens?: number | null;
+}): Promise<boolean> {
+  const now = getServerClock().now();
+  const res = await dbQuery<{ id: string }>(
+    `UPDATE turns
+        SET partial_assistant_text = COALESCE($4, partial_assistant_text),
+            has_visible_output = (has_visible_output OR $5::boolean),
+            estimated_completion_tokens = CASE
+              WHEN $6::integer IS NULL THEN estimated_completion_tokens
+              ELSE GREATEST(COALESCE(estimated_completion_tokens, 0), $6::integer)
+            END,
+            estimated_input_tokens = COALESCE($7, estimated_input_tokens),
+            updated_at = $8
+      WHERE id = $1
+        AND session_id = $2
+        AND status = 'running'
+        AND generation = $3
+      RETURNING id`,
+    [
+      params.turnId,
+      params.sessionId,
+      params.expectedGeneration,
+      params.partialAssistantText ?? null,
+      Boolean(params.hasVisibleOutput),
+      params.estimatedCompletionTokens ?? null,
+      params.estimatedInputTokens ?? null,
+      now,
+    ]
+  );
+  return res.rows.length > 0;
+}
+
+async function allocateSafeMessageSeqInTx(
+  client: PoolClient,
+  sessionId: string,
+  preferredSeq: number | null | undefined
+): Promise<number> {
+  if (typeof preferredSeq === 'number' && Number.isInteger(preferredSeq) && preferredSeq >= 1) {
+    const taken = await client.query<{ ok: number }>(
+      `SELECT 1 AS ok FROM messages WHERE session_id = $1 AND seq = $2 LIMIT 1`,
+      [sessionId, preferredSeq]
+    );
+    if (taken.rows.length === 0) {
+      return preferredSeq;
+    }
+  }
+  const maxRes = await client.query<{ max_seq: number | null }>(
+    `SELECT MAX(seq) AS max_seq FROM messages WHERE session_id = $1`,
+    [sessionId]
+  );
+  return Number(maxRes.rows[0]?.max_seq ?? 0) + 1;
+}
+
+/**
+ * Commits the user question + partial assistant reply (`message_status = 'stopped'`) into
+ * `messages` when a turn is stopped AFTER visible text has arrived. Caller MUST already hold
+ * `tutor_sessions FOR NO KEY UPDATE` (or `FOR UPDATE`).
+ */
+export async function commitStoppedTurnMessagesInTx(
+  client: PoolClient,
+  params: {
+    turnRow: RawTurnRow;
+    now: Date;
+    hiddenForAttemptId?: string | null;
+  }
+): Promise<boolean> {
+  const { turnRow, now } = params;
+  const visibleText = turnRow.partial_assistant_text ?? '';
+  if (!turnRow.has_visible_output || visibleText.trim().length === 0) {
+    return false;
+  }
+
+  const hiddenAttemptId = params.hiddenForAttemptId ?? turnRow.hidden_for_attempt_id ?? null;
+  const baseAnchor =
+    turnRow.anchor_seq !== null && turnRow.anchor_seq !== undefined
+      ? Number(turnRow.anchor_seq)
+      : null;
+
+  // Insert user message (idempotent per logical_turn_id)
+  if (turnRow.user_message_json) {
+    const existingUserMsg = await client.query<{ ok: number }>(
+      `SELECT 1 AS ok
+         FROM messages m
+         JOIN turns t ON t.id = m.turn_id
+        WHERE m.session_id = $1
+          AND t.session_id = $1
+          AND t.logical_turn_id = $2
+          AND m.role = 'user'
+        LIMIT 1`,
+      [turnRow.session_id, turnRow.logical_turn_id]
+    );
+    if (existingUserMsg.rows.length === 0) {
+      const userSeq = await allocateSafeMessageSeqInTx(client, turnRow.session_id, baseAnchor);
+      await client.query(
+        `INSERT INTO messages (session_id, turn_id, seq, role, message_text, message_status, hidden_for_attempt_id, created_at)
+         VALUES ($1, $2, $3, 'user', $4, NULL, $5, $6)`,
+        [turnRow.session_id, turnRow.id, userSeq, turnRow.user_message_json, hiddenAttemptId, now]
+      );
+    }
+  }
+
+  // Insert partial assistant message with message_status = 'stopped'
+  const existingAsstMsg = await client.query<{ ok: number }>(
+    `SELECT 1 AS ok
+       FROM messages
+      WHERE session_id = $1
+        AND turn_id = $2
+        AND role = 'assistant'
+      LIMIT 1`,
+    [turnRow.session_id, turnRow.id]
+  );
+  if (existingAsstMsg.rows.length === 0) {
+    const asstSeq = await allocateSafeMessageSeqInTx(
+      client,
+      turnRow.session_id,
+      baseAnchor !== null ? baseAnchor + 1 : null
+    );
+    const partialUiMessage: UIMessage = {
+      id: `asst_stop_${turnRow.id.slice(-10)}_${crypto.randomUUID().replace(/-/g, '').slice(0, 6)}`,
+      role: 'assistant',
+      parts: [{ type: 'text', text: visibleText }],
+    };
+    await client.query(
+      `INSERT INTO messages (session_id, turn_id, seq, role, message_text, message_status, hidden_for_attempt_id, created_at)
+       VALUES ($1, $2, $3, 'assistant', $4, 'stopped', $5, $6)`,
+      [
+        turnRow.session_id,
+        turnRow.id,
+        asstSeq,
+        JSON.stringify(partialUiMessage),
+        hiddenAttemptId,
+        now,
+      ]
+    );
+  }
+
+  await client.query(`UPDATE tutor_sessions SET updated_at = $2 WHERE id = $1`, [
+    turnRow.session_id,
+    now,
+  ]);
+  return true;
+}
+
 /**
  * Atomically stops a running turn and increments its generation counter under the
- * learner row lock so any in-flight/stalled worker is fenced and cannot commit late writes.
+ * learner -> tutor_sessions lock hierarchy so any in-flight/stalled worker is fenced
+ * and cannot commit late writes. If visible assistant text had already arrived, keeps
+ * the question + partial reply in `messages` (`message_status = 'stopped'`).
  */
 export async function stopRunningTutorTurn(params: {
   sessionId: string;
   learnerId: string;
   turnId?: string;
   logicalTurnId?: string;
+  visibleAssistantText?: string | null;
+  userMessageJson?: string | null;
+  hiddenForAttemptId?: string | null;
 }): Promise<TurnSummaryDTO | null> {
+  const snapshotText =
+    typeof params.visibleAssistantText === 'string' && params.visibleAssistantText.trim().length > 0
+      ? params.visibleAssistantText
+      : null;
+  const snapshotHasVisible = snapshotText !== null;
+
   return withTransaction(async (client) => {
+    // Acyclic global lock hierarchy: learners -> tutor_sessions -> turns -> messages
     await client.query(`SELECT id FROM learners WHERE id = $1 FOR NO KEY UPDATE`, [params.learnerId]);
+    await client.query(
+      `SELECT id FROM tutor_sessions WHERE id = $1 AND learner_id = $2 FOR NO KEY UPDATE`,
+      [params.sessionId, params.learnerId]
+    );
     const now = await resolveAuthoritativeTxNow(client);
+    const fallbackAnchorSeq =
+      params.userMessageJson || snapshotHasVisible
+        ? await allocateNextTurnAnchorSeqInTx(client, params.sessionId)
+        : null;
 
     const res = params.turnId
       ? await client.query<RawTurnRow>(
@@ -1921,36 +2403,137 @@ export async function stopRunningTutorTurn(params: {
               SET status = 'stopped',
                   generation = generation + 1,
                   finish_reason = 'stopped',
+                  partial_assistant_text = COALESCE($5, partial_assistant_text),
+                  has_visible_output = (has_visible_output OR $6::boolean),
+                  user_message_json = COALESCE($7, user_message_json),
+                  hidden_for_attempt_id = COALESCE($8, hidden_for_attempt_id),
+                  anchor_seq = COALESCE(anchor_seq, $9),
                   updated_at = $4
             WHERE id = $1
               AND session_id = $2
               AND learner_id = $3
               AND status = 'running'
-            RETURNING id, session_id, learner_id, logical_turn_id, generation, status,
-                      lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                      cached_tokens, resolved_namespace, submission_id, show_another_way,
-                      created_at, updated_at`,
-          [params.turnId, params.sessionId, params.learnerId, now]
+            RETURNING ${TURN_SELECT_COLUMNS}`,
+          [
+            params.turnId,
+            params.sessionId,
+            params.learnerId,
+            now,
+            snapshotText,
+            snapshotHasVisible,
+            params.userMessageJson ?? null,
+            params.hiddenForAttemptId ?? null,
+            fallbackAnchorSeq,
+          ]
         )
       : await client.query<RawTurnRow>(
           `UPDATE turns
               SET status = 'stopped',
                   generation = generation + 1,
                   finish_reason = 'stopped',
+                  partial_assistant_text = COALESCE($5, partial_assistant_text),
+                  has_visible_output = (has_visible_output OR $6::boolean),
+                  user_message_json = COALESCE($7, user_message_json),
+                  hidden_for_attempt_id = COALESCE($8, hidden_for_attempt_id),
+                  anchor_seq = COALESCE(anchor_seq, $9),
                   updated_at = $3
             WHERE session_id = $1
               AND learner_id = $2
               AND status = 'running'
               AND ($4::text IS NULL OR logical_turn_id = $4)
-            RETURNING id, session_id, learner_id, logical_turn_id, generation, status,
-                      lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                      cached_tokens, resolved_namespace, submission_id, show_another_way,
-                      created_at, updated_at`,
-          [params.sessionId, params.learnerId, now, params.logicalTurnId ?? null]
+            RETURNING ${TURN_SELECT_COLUMNS}`,
+          [
+            params.sessionId,
+            params.learnerId,
+            now,
+            params.logicalTurnId ?? null,
+            snapshotText,
+            snapshotHasVisible,
+            params.userMessageJson ?? null,
+            params.hiddenForAttemptId ?? null,
+            fallbackAnchorSeq,
+          ]
         );
 
-    return res.rows.length > 0 ? mapTurnRow(res.rows[0]) : null;
+    if (res.rows.length === 0) return null;
+    const stoppedRow = res.rows[0];
+    await commitStoppedTurnMessagesInTx(client, {
+      turnRow: stoppedRow,
+      now,
+      hiddenForAttemptId: params.hiddenForAttemptId ?? null,
+    });
+    return mapTurnRow(stoppedRow);
   });
+}
+
+/**
+ * Stops any running Tutor turn for `learnerId` inside an active assessment-start transaction
+ * (caller MUST already hold `learners FOR UPDATE`), persisting visible partial text into
+ * `messages` tagged with `hiddenForAttemptId` so it stays hidden while the assessment is open
+ * and appears automatically once the assessment ends (ADR-0005, #146).
+ */
+export async function stopRunningTutorTurnForAttemptStartInTx(
+  client: PoolClient,
+  params: {
+    learnerId: string;
+    sessionId: string;
+    now: Date;
+    visibleAssistantText?: string | null;
+    userMessageJson?: string | null;
+    hiddenForAttemptId: string;
+  }
+): Promise<string[]> {
+  const snapshotText =
+    typeof params.visibleAssistantText === 'string' && params.visibleAssistantText.trim().length > 0
+      ? params.visibleAssistantText
+      : null;
+  const snapshotHasVisible = snapshotText !== null;
+
+  // Preserve global lock hierarchy: learners (already held) -> tutor_sessions -> turns -> messages
+  await client.query(
+    `SELECT id FROM tutor_sessions WHERE id = $1 AND learner_id = $2 FOR NO KEY UPDATE`,
+    [params.sessionId, params.learnerId]
+  );
+
+  const fallbackAnchorSeq =
+    params.userMessageJson || snapshotHasVisible
+      ? await allocateNextTurnAnchorSeqInTx(client, params.sessionId)
+      : null;
+
+  const stoppedRes = await client.query<RawTurnRow>(
+    `UPDATE turns
+        SET status = 'stopped',
+            generation = generation + 1,
+            finish_reason = 'stopped',
+            partial_assistant_text = COALESCE($3, partial_assistant_text),
+            has_visible_output = (has_visible_output OR $4::boolean),
+            user_message_json = COALESCE($5, user_message_json),
+            hidden_for_attempt_id = $6,
+            anchor_seq = COALESCE(anchor_seq, $7),
+            updated_at = $2
+      WHERE learner_id = $1
+        AND status = 'running'
+      RETURNING ${TURN_SELECT_COLUMNS}`,
+    [
+      params.learnerId,
+      params.now,
+      snapshotText,
+      snapshotHasVisible,
+      params.userMessageJson ?? null,
+      params.hiddenForAttemptId,
+      fallbackAnchorSeq,
+    ]
+  );
+
+  for (const row of stoppedRes.rows) {
+    await commitStoppedTurnMessagesInTx(client, {
+      turnRow: row,
+      now: params.now,
+      hiddenForAttemptId: params.hiddenForAttemptId,
+    });
+  }
+
+  return stoppedRes.rows.map((r) => r.id);
 }
 
 export async function hasCommittedUserMessageForLogicalTurn(
@@ -1984,6 +2567,10 @@ export async function finalizeTutorTurnFenced(params: {
   cachedTokens: number | null;
   userMessageText: string | null;
   assistantMessageText: string | null;
+  partialAssistantText?: string | null;
+  hasVisibleOutput?: boolean;
+  estimatedInputTokens?: number | null;
+  estimatedCompletionTokens?: number | null;
   compactionSummary?: CompactionSummary | null;
 }): Promise<{ committed: boolean; fenced: boolean; turn: TurnSummaryDTO | null }> {
   return withTransaction(async (client) => {
@@ -2000,15 +2587,20 @@ export async function finalizeTutorTurnFenced(params: {
               input_tokens = $6,
               completion_tokens = $7,
               cached_tokens = $8,
+              partial_assistant_text = COALESCE($10, partial_assistant_text),
+              has_visible_output = (has_visible_output OR $11::boolean),
+              estimated_input_tokens = COALESCE($12, estimated_input_tokens),
+              estimated_completion_tokens = CASE
+                WHEN $13::integer IS NULL THEN estimated_completion_tokens
+                ELSE GREATEST(COALESCE(estimated_completion_tokens, 0), $13::integer)
+              END,
+              user_message_json = COALESCE(user_message_json, $14),
               updated_at = $9
         WHERE id = $1
           AND session_id = $2
           AND status = 'running'
           AND generation = $3
-        RETURNING id, session_id, learner_id, logical_turn_id, generation, status,
-                  lease_expires_at, finish_reason, input_tokens, completion_tokens,
-                  cached_tokens, resolved_namespace, submission_id, show_another_way,
-                  created_at, updated_at`,
+        RETURNING ${TURN_SELECT_COLUMNS}`,
       [
         params.turnId,
         params.sessionId,
@@ -2019,6 +2611,11 @@ export async function finalizeTutorTurnFenced(params: {
         params.completionTokens,
         params.cachedTokens,
         now,
+        params.partialAssistantText ?? null,
+        Boolean(params.hasVisibleOutput),
+        params.estimatedInputTokens ?? null,
+        params.estimatedCompletionTokens ?? null,
+        params.userMessageText,
       ]
     );
 
@@ -2026,21 +2623,23 @@ export async function finalizeTutorTurnFenced(params: {
       return { committed: false, fenced: true, turn: null };
     }
 
+    const committedTurnRow = turnRes.rows[0];
+    const baseAnchor =
+      committedTurnRow.anchor_seq !== null && committedTurnRow.anchor_seq !== undefined
+        ? Number(committedTurnRow.anchor_seq)
+        : null;
+
+    const effectiveUserText = params.userMessageText ?? committedTurnRow.user_message_json ?? null;
     const shouldCommitUserMessage =
-      params.userMessageText !== null &&
+      effectiveUserText !== null &&
       (params.status === 'completed' ||
         params.status === 'incomplete_length' ||
         params.status === 'incomplete_empty');
 
-    const seqRes = await client.query<{ max_seq: number | null }>(
-      `SELECT MAX(seq) AS max_seq FROM messages WHERE session_id = $1`,
-      [params.sessionId]
-    );
-    let nextSeq = Number(seqRes.rows[0]?.max_seq ?? 0) + 1;
-
+    let userSeqUsed: number | null = null;
     if (shouldCommitUserMessage) {
-      const existingUserMsg = await client.query<{ ok: number }>(
-        `SELECT 1 AS ok
+      const existingUserMsg = await client.query<{ seq: number }>(
+        `SELECT m.seq
            FROM messages m
            JOIN turns t ON t.id = m.turn_id
           WHERE m.session_id = $1
@@ -2051,20 +2650,29 @@ export async function finalizeTutorTurnFenced(params: {
         [params.sessionId, params.logicalTurnId]
       );
       if (existingUserMsg.rows.length === 0) {
+        userSeqUsed = await allocateSafeMessageSeqInTx(client, params.sessionId, baseAnchor);
         await client.query(
           `INSERT INTO messages (session_id, turn_id, seq, role, message_text, created_at)
            VALUES ($1, $2, $3, 'user', $4, $5)`,
-          [params.sessionId, params.turnId, nextSeq, params.userMessageText, now]
+          [params.sessionId, params.turnId, userSeqUsed, effectiveUserText, now]
         );
-        nextSeq += 1;
+      } else {
+        userSeqUsed = Number(existingUserMsg.rows[0].seq);
       }
     }
 
     if (params.status === 'completed' && params.assistantMessageText !== null) {
+      const preferredAsstSeq =
+        baseAnchor !== null
+          ? baseAnchor + 1
+          : userSeqUsed !== null
+            ? userSeqUsed + 1
+            : null;
+      const asstSeq = await allocateSafeMessageSeqInTx(client, params.sessionId, preferredAsstSeq);
       await client.query(
         `INSERT INTO messages (session_id, turn_id, seq, role, message_text, created_at)
          VALUES ($1, $2, $3, 'assistant', $4, $5)`,
-        [params.sessionId, params.turnId, nextSeq, params.assistantMessageText, now]
+        [params.sessionId, params.turnId, asstSeq, params.assistantMessageText, now]
       );
     }
 
@@ -2089,17 +2697,14 @@ export async function finalizeTutorTurnFenced(params: {
       ]);
     }
 
-    return { committed: true, fenced: false, turn: mapTurnRow(turnRes.rows[0]) };
+    return { committed: true, fenced: false, turn: mapTurnRow(committedTurnRow) };
   });
 }
 
 export async function getRunningTurnForSession(sessionId: string): Promise<TurnSummaryDTO | null> {
   const now = getServerClock().now();
   const res = await dbQuery<RawTurnRow>(
-    `SELECT id, session_id, learner_id, logical_turn_id, generation, status,
-            lease_expires_at, finish_reason, input_tokens, completion_tokens,
-            cached_tokens, resolved_namespace, submission_id, show_another_way,
-            created_at, updated_at
+    `SELECT ${TURN_SELECT_COLUMNS}
        FROM turns
       WHERE session_id = $1
         AND status = 'running'
@@ -2112,30 +2717,137 @@ export async function getRunningTurnForSession(sessionId: string): Promise<TurnS
 }
 
 /**
- * Returns the most recent incomplete (`incomplete_length` | `incomplete_empty`) turn
- * for a session ONLY if that logical_turn_id has not subsequently completed.
+ * Returns unfinished turns for a session in ONE `FROM turns` query:
+ * - `latestIncompleteTurn`: retryable turn (`incomplete_length`, `incomplete_empty`,
+ *   stopped-before-first-word, or failed/crashed with user question) ONLY when no newer
+ *   logical turn has been started/completed after it and no active assessment hides it.
+ * - `unfinishedTurns`: all non-completed stopped-early / failed turns with saved questions
+ *   not yet committed to `messages`, hidden while their stopping assessment is `in_progress`.
+ */
+export async function getSessionUnfinishedTurns(sessionId: string): Promise<{
+  latestIncompleteTurn: TurnSummaryDTO | null;
+  unfinishedTurns: TurnSummaryDTO[];
+}> {
+  const now = getServerClock().now();
+  const res = await dbQuery<RawTurnRow & { is_latest_learner_turn: boolean }>(
+    `WITH ranked AS (
+       SELECT DISTINCT ON (t.logical_turn_id)
+              t.id, t.session_id, t.learner_id, t.logical_turn_id, t.generation,
+              CASE
+                WHEN t.status = 'running' AND t.lease_expires_at <= $2 THEN 'failed'
+                ELSE t.status
+              END AS status,
+              t.lease_expires_at,
+              CASE
+                WHEN t.status = 'running' AND t.lease_expires_at <= $2 THEN 'lease_expired'
+                ELSE t.finish_reason
+              END AS finish_reason,
+              t.input_tokens, t.completion_tokens, t.cached_tokens,
+              t.resolved_namespace, t.submission_id, t.show_another_way,
+              t.user_message_json, t.partial_assistant_text, t.anchor_seq,
+              t.has_visible_output, t.estimated_input_tokens,
+              t.estimated_completion_tokens, t.hidden_for_attempt_id,
+              t.beat_index, t.beat_id, t.lesson_view,
+              t.created_at, t.updated_at,
+              NOT EXISTS (
+                SELECT 1
+                  FROM turns newer
+                 WHERE newer.session_id = t.session_id
+                   AND newer.logical_turn_id <> t.logical_turn_id
+                   AND newer.created_at > t.created_at
+                   AND COALESCE(newer.finish_reason, '') <> ALL($3::text[])
+              ) AS is_latest_learner_turn
+         FROM turns t
+        WHERE t.session_id = $1
+          AND NOT EXISTS (
+            SELECT 1
+              FROM turns t2
+             WHERE t2.session_id = t.session_id
+               AND t2.logical_turn_id = t.logical_turn_id
+               AND (
+                 t2.status = 'completed'
+                 OR (t2.status = 'running' AND t2.lease_expires_at > $2)
+               )
+          )
+          AND NOT EXISTS (
+            SELECT 1
+              FROM messages m
+              JOIN turns t3 ON t3.id = m.turn_id
+             WHERE m.session_id = t.session_id
+               AND t3.logical_turn_id = t.logical_turn_id
+               AND m.role = 'assistant'
+          )
+          AND (
+            t.hidden_for_attempt_id IS NULL
+            OR NOT EXISTS (
+              SELECT 1
+                FROM attempts a
+               WHERE a.id = t.hidden_for_attempt_id
+                 AND a.status = 'in_progress'
+                 AND (a.expires_at IS NULL OR a.expires_at > $2)
+            )
+          )
+          AND (
+            t.status IN ('incomplete_length', 'incomplete_empty')
+            OR (t.status = 'stopped' AND t.has_visible_output = FALSE AND t.user_message_json IS NOT NULL)
+            OR (
+              t.status = 'failed'
+              AND t.user_message_json IS NOT NULL
+              AND COALESCE(t.finish_reason, '') <> ALL($3::text[])
+            )
+            OR (
+              t.status = 'running'
+              AND t.lease_expires_at <= $2
+              AND t.user_message_json IS NOT NULL
+            )
+          )
+        ORDER BY t.logical_turn_id, t.generation DESC, t.created_at DESC
+     )
+     SELECT *
+       FROM ranked
+      ORDER BY created_at DESC, generation DESC
+      LIMIT 20`,
+    [sessionId, now, [...PRE_EXECUTION_FAILURE_REASONS]]
+  );
+
+  if (res.rows.length === 0) {
+    return { latestIncompleteTurn: null, unfinishedTurns: [] };
+  }
+
+  const mapped = res.rows.map((row) => ({
+    turn: mapTurnRow(row),
+    isLatest: Boolean(row.is_latest_learner_turn),
+  }));
+
+  const top = mapped[0];
+  const latestIncompleteTurn =
+    top &&
+    (top.turn.status === 'incomplete_length' ||
+      top.turn.status === 'incomplete_empty' ||
+      top.isLatest)
+      ? top.turn
+      : null;
+
+  const unfinishedTurns = mapped
+    .filter(
+      (item) =>
+        item.turn.status === 'stopped' ||
+        item.turn.status === 'failed'
+    )
+    .map((item) => item.turn)
+    .reverse();
+
+  return { latestIncompleteTurn, unfinishedTurns };
+}
+
+/**
+ * Returns the most recent incomplete (`incomplete_length` | `incomplete_empty` |
+ * stopped-before-first-word | interrupted/failed) turn for a session ONLY if that
+ * logical_turn_id has not subsequently completed.
  */
 export async function getLatestIncompleteTurnForSession(
   sessionId: string
 ): Promise<TurnSummaryDTO | null> {
-  const res = await dbQuery<RawTurnRow>(
-    `SELECT t.id, t.session_id, t.learner_id, t.logical_turn_id, t.generation, t.status,
-            t.lease_expires_at, t.finish_reason, t.input_tokens, t.completion_tokens,
-            t.cached_tokens, t.resolved_namespace, t.submission_id, t.show_another_way,
-            t.created_at, t.updated_at
-       FROM turns t
-      WHERE t.session_id = $1
-        AND t.status IN ('incomplete_length', 'incomplete_empty')
-        AND NOT EXISTS (
-          SELECT 1
-            FROM turns t2
-           WHERE t2.session_id = t.session_id
-             AND t2.logical_turn_id = t.logical_turn_id
-             AND t2.status = 'completed'
-        )
-      ORDER BY t.created_at DESC, t.generation DESC
-      LIMIT 1`,
-    [sessionId]
-  );
-  return res.rows.length > 0 ? mapTurnRow(res.rows[0]) : null;
+  const { latestIncompleteTurn } = await getSessionUnfinishedTurns(sessionId);
+  return latestIncompleteTurn;
 }

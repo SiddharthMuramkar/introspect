@@ -17,6 +17,7 @@ import type { UIMessage } from 'ai';
 import type {
   CitationRecord,
   DataA2uiPayload,
+  DataNewViewPayload,
   DataTurnStatusPayload,
   LessonNextStepDTO,
   LessonProgressDTO,
@@ -28,6 +29,7 @@ import type {
   SessionStateResponse,
   SimulationConfigDraft,
   StepWidgetLoadErrorDTO,
+  StoredMessageStatus,
   SurfaceStatePatchResponse,
   TeachingBeatDTO,
   TurnSummaryDTO,
@@ -39,6 +41,7 @@ import {
   makeStageSurfaceId,
 } from '@/lib/a2ui/ccaf-catalog-shared';
 import { buildSurfaceProjections } from '@/lib/a2ui/client-surface-utils';
+import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
 import {
   applyNestedDraftPatch,
   clearLocalSurfaceDraft,
@@ -49,23 +52,44 @@ import {
   type DraftFieldConflict,
 } from '@/lib/a2ui/draft-sync';
 import {
+  DEFAULT_TUTOR_SILENCE_TIMEOUT_MS,
+  TUTOR_REPLY_INTERRUPTED_MESSAGE,
+  TutorStreamSilenceError,
+  buildOrderedTutorTranscript,
+  createSurfaceSaveSerializer,
   describeRequestError,
+  getMaxKnownMessageSeq,
   readTutorStream,
   shouldApplyRevision,
-  TUTOR_REPLY_INTERRUPTED_MESSAGE,
+  type LiveStreamingTurnItem,
+  type LocalInterruptedTurnState,
 } from '@/lib/a2ui/workspace-client';
+import {
+  BUSY_GREY_DELAY_MS,
+  DOUBLE_CLICK_GUARD_MS,
+  LESSON_NO_ANSWER_MESSAGE,
+  LessonActionError,
+  computeLessonPaneScrollTopForKey,
+  createDoubleClickGuard,
+  normalizeLessonActionError,
+  type UnconfirmedDraftSend,
+} from '@/lib/a2ui/step-resilience';
+import { DraftConflictBanner } from '@/components/a2ui/DraftConflictBanner';
 import { DynamicA2uiSurface } from '@/components/a2ui/DynamicA2uiSurface';
 import {
   WidgetCallbacksContext,
   type WidgetCallbacksValue,
 } from '@/components/a2ui/ccaf-catalog-react';
-import { InlineText } from '@/components/a2ui/widgets/shared';
+import { InlineText, SignedOutInlineMessage } from '@/components/a2ui/widgets/shared';
 import { trapDialogTabKey } from '@/components/assessments/runner-sync';
 import type {
   ActiveAssessmentAttemptSummary,
   AssessmentGateStatusDTO,
 } from '@/lib/assessments/types';
-import { resolveDeepLinkBeatIndex } from '@/lib/assessments/teaching-steps';
+import {
+  buildLessonReturnTo,
+  resolveDeepLinkBeatIndex,
+} from '@/lib/assessments/teaching-steps';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import {
   extractStepOpenerBeatId,
@@ -73,12 +97,28 @@ import {
 } from '@/lib/lesson/visible-tutor-messages';
 import { partitionStepSources } from '@/lib/lesson/step-sources';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
+import {
+  clearComposerDraft,
+  makeLessonComposerDraftKey,
+  readComposerDraft,
+  writeComposerDraft,
+} from '@/lib/tutor/composer-storage';
+import {
+  TUTOR_MESSAGE_TOO_LONG_MESSAGE,
+  isUserMessageWithinLimit,
+} from '@/lib/tutor/message-limits';
+import {
+  computeNextTutorPinnedState,
+  computeScrollTopToTopOfTarget,
+  measureTutorScrolledNearEnd,
+} from '@/lib/tutor/scroll-helpers';
 import { Logo } from '@/components/chrome/Logo';
 import { TopNav } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from './AssessmentLockBanner';
 import { CitationText } from './CitationText';
 import { DegradationNotice } from './DegradationNotice';
 import {
+  computeLessonQuizProgress,
   LessonEndScreen,
   LessonQuizNavButtons,
   LessonQuizPanel,
@@ -198,6 +238,26 @@ function getMessagePlainText(msg: UIMessage): string {
     .filter((p): p is Extract<typeof p, { type: 'text' }> => p?.type === 'text')
     .map((p) => p.text)
     .join('\n');
+}
+
+function extractMessageNewView(msg: UIMessage): DataNewViewPayload | null {
+  if (!Array.isArray(msg.parts)) return null;
+  for (let i = msg.parts.length - 1; i >= 0; i -= 1) {
+    const part = msg.parts[i];
+    if (!isRecord(part) || part.type !== 'data-new-view' || !isRecord(part.data)) continue;
+    const d = part.data;
+    if (typeof d.surfaceId === 'string' && d.surfaceId.trim().length > 0) {
+      return {
+        surfaceId: d.surfaceId.trim(),
+        beatIndex:
+          typeof d.beatIndex === 'number' && Number.isInteger(d.beatIndex) && d.beatIndex >= 0
+            ? d.beatIndex
+            : 0,
+        beatId: typeof d.beatId === 'string' && d.beatId.trim().length > 0 ? d.beatId.trim() : null,
+      };
+    }
+  }
+  return null;
 }
 
 function mergeCitations(
@@ -340,12 +400,6 @@ function applyDataA2uiToSurfaces(
   return [...prev, updatedDto];
 }
 
-function formatConflictValue(value: unknown): string {
-  if (value === undefined || value === null || value === '') return '(empty)';
-  if (typeof value === 'string') return value;
-  return JSON.stringify(value);
-}
-
 function matchesAuthoredAsset(surface: PersistedSurfaceDTO, assetId: string): boolean {
   return (
     surface.assetId === assetId ||
@@ -374,6 +428,7 @@ interface ActiveTurn {
   logicalTurnId: string;
   turnId?: string;
   stopRequest?: Promise<unknown>;
+  stoppedByLearner?: boolean;
 }
 
 export interface LessonWorkspaceHeaderProps {
@@ -486,6 +541,11 @@ export interface LessonPersistentBottomBarProps {
   totalBeats: number;
   progressBusy: boolean;
   progressError: string | null;
+  progressSignedOut?: boolean;
+  signInHref?: string;
+  onPrepareSignIn?: () => void;
+  lessonCompleted?: boolean;
+  quizRetakeInProgress?: boolean;
   assessmentLocked?: boolean;
   openTutorSheetBtnRef?: React.RefObject<HTMLButtonElement | null>;
   onOpenTutorSheet: () => void;
@@ -505,6 +565,11 @@ export function LessonPersistentBottomBar({
   totalBeats,
   progressBusy,
   progressError,
+  progressSignedOut = false,
+  signInHref = '/sign-in',
+  onPrepareSignIn,
+  lessonCompleted = false,
+  quizRetakeInProgress = false,
   assessmentLocked = false,
   openTutorSheetBtnRef,
   onOpenTutorSheet,
@@ -516,10 +581,21 @@ export function LessonPersistentBottomBar({
 }: LessonPersistentBottomBarProps) {
   const isQuizView = lessonView === 'quiz' && quizQuestions.length > 0;
   const isCompleteView = lessonView === 'complete';
+  const { allGraded: allQuizGraded } = computeLessonQuizProgress(
+    quizQuestions,
+    quizQuestionIndex,
+    surfaces
+  );
+  const showSeeQuizResult =
+    lessonCompleted && !quizRetakeInProgress && quizQuestions.length > 0 && allQuizGraded;
   const bottomBarShellClass =
     'shrink-0 border-t border-line bg-surface/95 shadow-[inset_0_1px_0_rgb(252_224_177/0.09),0_-10px_24px_-12px_rgba(0,0,0,0.85)] backdrop-blur-sm';
 
-  const errorBanner = progressError ? (
+  const errorBanner = progressSignedOut ? (
+    <p role="alert" data-testid="step-navigation-error" className="text-note text-bad">
+      <SignedOutInlineMessage signInHref={signInHref} onPrepareSignIn={onPrepareSignIn} />
+    </p>
+  ) : progressError ? (
     <p role="alert" data-testid="step-navigation-error" className="text-note text-bad">
       {progressError}
     </p>
@@ -569,7 +645,7 @@ export function LessonPersistentBottomBar({
     return (
       <div
         data-testid="lesson-bottom-bar"
-        className={`${bottomBarShellClass} ${progressError ? '' : 'lg:hidden'}`}
+        className={`${bottomBarShellClass} ${progressError || progressSignedOut ? '' : 'lg:hidden'}`}
       >
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-3.5 py-2.5 sm:px-7">
           {errorBanner}
@@ -642,11 +718,12 @@ export function LessonPersistentBottomBar({
                     : undefined
                 }
                 aria-describedby={assessmentLocked ? 'take-quiz-lock-helper' : undefined}
-                onClick={onStartQuiz}
+                onClick={showSeeQuizResult ? onCompleteLesson : onStartQuiz}
                 data-testid="take-quiz-button"
+                data-quiz-action={showSeeQuizResult ? 'see-result' : 'take-quiz'}
                 className="btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5"
               >
-                <span>Take the quiz</span>
+                <span>{showSeeQuizResult ? 'See your quiz result' : 'Take the quiz'}</span>
                 <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
               </button>
             )}
@@ -682,6 +759,7 @@ export interface LessonStepContentProps {
   onOpenCitation: (index: number, pill: HTMLElement) => void;
   onRetryLoad: () => void;
   onContinueInChat: () => void;
+  onExtraSurfaceReady?: (surfaceId: string) => void;
   renderConflictBanner: (surfaceId: string) => React.ReactNode;
 }
 
@@ -701,6 +779,7 @@ export function LessonStepContent({
   onOpenCitation,
   onRetryLoad,
   onContinueInChat,
+  onExtraSurfaceReady,
   renderConflictBanner,
 }: LessonStepContentProps) {
   return (
@@ -786,6 +865,7 @@ export function LessonStepContent({
               hideHeader
               simulateRenderError={Boolean(faultedSurfaceIds[surface.surfaceId])}
               onContinueInChat={onContinueInChat}
+              onReady={onExtraSurfaceReady}
             />
           </div>
         ))}
@@ -798,22 +878,27 @@ export function LessonStepContent({
           >
             <h3
               id="another-way-heading"
+              tabIndex={-1}
               data-testid="another-way-heading"
-              className="text-lead font-semibold text-ink"
+              className="text-lead font-semibold text-ink outline-none"
             >
               Another way to see it
             </h3>
             {extraSurfaces.map((surface) => (
               <div
                 key={surface.surfaceId}
+                id={`lesson-surface-${surface.surfaceId}`}
+                tabIndex={-1}
                 data-testid={`lesson-surface-${surface.surfaceId}`}
                 data-surface-id={surface.surfaceId}
+                className="outline-none"
               >
                 {renderConflictBanner(surface.surfaceId)}
                 <DynamicA2uiSurface
                   surface={surface}
                   simulateRenderError={Boolean(faultedSurfaceIds[surface.surfaceId])}
                   onContinueInChat={onContinueInChat}
+                  onReady={onExtraSurfaceReady}
                 />
               </div>
             ))}
@@ -848,6 +933,8 @@ export interface ProductionLessonWorkspaceProps {
   stillWorkingDelayMs?: number;
   initialBeatId?: string | null;
   initialStepNumber?: number | null;
+  initialView?: 'quiz' | 'complete' | null;
+  initialQuizQuestionNumber?: number | null;
 }
 
 export function ProductionLessonWorkspace({
@@ -857,6 +944,8 @@ export function ProductionLessonWorkspace({
   stillWorkingDelayMs = 10_000,
   initialBeatId = null,
   initialStepNumber = null,
+  initialView = null,
+  initialQuizQuestionNumber = null,
 }: ProductionLessonWorkspaceProps) {
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
@@ -881,6 +970,14 @@ export function ProductionLessonWorkspace({
   const [nextStep, setNextStep] = useState<LessonNextStepDTO | null>(null);
   const [quizRetakeEpoch, setQuizRetakeEpoch] = useState<number>(0);
   const [messages, setMessages] = useState<UIMessage[]>([]);
+  const [messageSeqs, setMessageSeqs] = useState<Record<string, number>>({});
+  const [messageStatuses, setMessageStatuses] = useState<Record<string, StoredMessageStatus>>({});
+  const [unfinishedTurns, setUnfinishedTurns] = useState<TurnSummaryDTO[]>([]);
+  const [latestRetryableTurnId, setLatestRetryableTurnId] = useState<string | null>(null);
+  const [liveTurn, setLiveTurn] = useState<LiveStreamingTurnItem | null>(null);
+  const [localInterruptedTurn, setLocalInterruptedTurn] =
+    useState<LocalInterruptedTurnState | null>(null);
+  const [retryDismissed, setRetryDismissed] = useState<boolean>(false);
   const visibleMessages = useMemo(
     () => filterVisibleTutorMessages(messages),
     [messages]
@@ -898,6 +995,7 @@ export function ProductionLessonWorkspace({
 
   // A reply the server is still writing that this page did not start (after a reload)
   const [runningTurn, setRunningTurn] = useState<TurnSummaryDTO | null>(null);
+  const [runningPollTick, setRunningPollTick] = useState(0);
 
   // Responsive mobile sheet state (< 1024px)
   const [isDesktop, setIsDesktop] = useState(true);
@@ -925,11 +1023,14 @@ export function ProductionLessonWorkspace({
   const [streamingAssistantText, setStreamingAssistantText] = useState('');
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [turnError, setTurnError] = useState<string | null>(null);
+  const [turnSignedOut, setTurnSignedOut] = useState(false);
 
-  // Step navigation busy, error & heading focus states
+  // Step navigation busy (greyed only after > 300ms), error & heading focus states
   const [progressBusy, setProgressBusy] = useState(false);
   const [progressError, setProgressError] = useState<string | null>(null);
+  const [progressSignedOut, setProgressSignedOut] = useState(false);
   const [focusRequestSeq, setFocusRequestSeq] = useState(0);
+  const [viewScrollTriggerSeq, setViewScrollTriggerSeq] = useState(0);
 
   // Citation popover
   const [activeCitationIndex, setActiveCitationIndex] = useState<number | null>(null);
@@ -942,16 +1043,39 @@ export function ProductionLessonWorkspace({
   const activeTurnRef = useRef<ActiveTurn | null>(null);
   // Goes up when a step or quiz change is applied, so an older refresh cannot undo it
   const navigationEpochRef = useRef(0);
+  const serverBeatIndexRef = useRef<number>(0);
+  const wasLockedRef = useRef<boolean>(false);
+  const runningPollFailuresRef = useRef<number>(0);
+  const isMountedRef = useRef<boolean>(true);
   const stillWorkingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const citationPillRef = useRef<HTMLElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
   const lessonScrollRef = useRef<HTMLDivElement | null>(null);
   const tutorScrollRef = useRef<HTMLDivElement | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const lastTutorScrollTopRef = useRef<number>(0);
+  const isTutorPinnedToBottomRef = useRef<boolean>(true);
+  const composerDraftWriteSeqRef = useRef<number>(0);
+  const hasRestoredComposerDraftRef = useRef<boolean>(false);
+  const programmaticLessonScrollRef = useRef<boolean>(false);
+  const programmaticLessonScrollSeqRef = useRef<number>(0);
+  const pendingAutoViewScrollRef = useRef<{
+    logicalTurnId: string;
+    originBeatIndex: number;
+    originBeatId: string | null;
+    cancelled: boolean;
+    targetSurfaceId: string | null;
+  } | null>(null);
+  const pendingManualViewScrollRef = useRef<{
+    surfaceId: string;
+    targetBeatIndex: number;
+  } | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const openTutorSheetBtnRef = useRef<HTMLButtonElement | null>(null);
   const tutorSheetRef = useRef<HTMLDivElement | null>(null);
   const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const quizHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const quizProgressRef = useRef<HTMLParagraphElement | null>(null);
   const endHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const pendingHeadingFocusRef = useRef<boolean>(false);
   const savedLessonScrollTopRef = useRef<number>(0);
@@ -961,21 +1085,45 @@ export function ProductionLessonWorkspace({
   const appliedDeepLinkKeyRef = useRef<string | null>(null);
   const linkedStepRequestRef = useRef<Promise<LinkedStepOutcome> | null>(null);
 
+  // Double-click guards (500ms) & delayed visual busy indicator (>300ms) (#151)
+  const bottomBarGuardRef = useRef(createDoubleClickGuard());
+  const navInFlightRef = useRef<boolean>(false);
+  const busyGreyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopGuardRef = useRef(createDoubleClickGuard());
+  const sendGuardRef = useRef(createDoubleClickGuard());
+
   // Also true while the server is still writing a reply that was started before a reload
   const tutorBusy = isStreaming || runningTurn !== null;
   const guestTutorLimitReached = guestMode && guestMessagesUsed >= guestMessageLimit;
 
   const draftBaseStateRef = useRef<Record<string, DraftBase>>({});
   const draftDebounceTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const draftRetryTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const draftRetryAttemptsRef = useRef<Record<string, number>>({});
   const draftVersionCounterRef = useRef<Record<string, number>>({});
+  const saveSerializerRef = useRef(createSurfaceSaveSerializer());
+  const unconfirmedDraftSendsRef = useRef<Record<string, UnconfirmedDraftSend[]>>({});
+  const draftConflictsRef = useRef<Record<string, DraftConflictState>>({});
+  draftConflictsRef.current = draftConflicts;
+  const pendingRetrySurfaceIdsRef = useRef<Set<string>>(new Set());
   const latestState = {
     sessionId,
     learnerId,
     pinnedReleaseId,
+    beats,
+    progress,
+    lessonView,
+    quizQuestionIndex,
     messages,
+    messageSeqs,
+    messageStatuses,
+    unfinishedTurns,
+    latestRetryableTurnId,
+    localInterruptedTurn,
     surfaces,
     widgetErrors,
     dirtyDraftOverlay,
+    draftConflicts,
     incompleteTurn,
     runningTurn,
     isDesktop,
@@ -993,24 +1141,50 @@ export function ProductionLessonWorkspace({
     setDirtyDraftOverlay(next);
   }, []);
 
+  const replaceDraftConflicts = useCallback(
+    (
+      updater:
+        | Record<string, DraftConflictState>
+        | ((prev: Record<string, DraftConflictState>) => Record<string, DraftConflictState>)
+    ) => {
+      setDraftConflicts((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        draftConflictsRef.current = next;
+        stateRef.current = { ...stateRef.current, draftConflicts: next };
+        return next;
+      });
+    },
+    []
+  );
+
   const cancelDraftSave = useCallback((surfaceId: string): boolean => {
     const timer = draftDebounceTimersRef.current.get(surfaceId);
-    if (!timer) return false;
-    clearTimeout(timer);
-    draftDebounceTimersRef.current.delete(surfaceId);
-    return true;
+    let cancelled = false;
+    if (timer) {
+      clearTimeout(timer);
+      draftDebounceTimersRef.current.delete(surfaceId);
+      cancelled = true;
+    }
+    const retryTimer = draftRetryTimersRef.current.get(surfaceId);
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      draftRetryTimersRef.current.delete(surfaceId);
+    }
+    return cancelled;
   }, []);
 
   const clearDraft = useCallback(
     (surfaceId: string) => {
       cancelDraftSave(surfaceId);
+      delete unconfirmedDraftSendsRef.current[surfaceId];
+      delete draftRetryAttemptsRef.current[surfaceId];
       const { sessionId: sid, learnerId: lid, dirtyDraftOverlay: overlay } = stateRef.current;
       if (overlay[surfaceId]) {
         const next = { ...overlay };
         delete next[surfaceId];
         replaceDraftOverlay(next);
       }
-      setDraftConflicts((prev) => {
+      replaceDraftConflicts((prev) => {
         if (!prev[surfaceId]) return prev;
         const next = { ...prev };
         delete next[surfaceId];
@@ -1018,8 +1192,47 @@ export function ProductionLessonWorkspace({
       });
       if (lid && sid) clearLocalSurfaceDraft(lid, sid, surfaceId);
     },
-    [cancelDraftSave, replaceDraftOverlay]
+    [cancelDraftSave, replaceDraftOverlay, replaceDraftConflicts]
   );
+
+  // Persist all active in-memory edits right before navigating to Sign in so work stays intact
+  // even if another tab clicked Sign out and purged browser storage.
+  const handlePrepareSignIn = useCallback(() => {
+    if (isBrowserDraftStorageLocked()) return;
+    const {
+      sessionId: sid,
+      learnerId: lid,
+      surfaces: curSurfaces,
+      dirtyDraftOverlay: curOverlay,
+      composerInput: curComposer,
+    } = stateRef.current;
+    if (lid) {
+      ensureBrowserDraftScopeForLearner(lid);
+      if (curComposer.length > 0) {
+        writeComposerDraft(makeLessonComposerDraftKey(lid, lessonId), curComposer);
+      }
+      if (sid) {
+        for (const [surfaceId, patch] of Object.entries(curOverlay)) {
+          if (!patch || Object.keys(patch).length === 0) continue;
+          const target = curSurfaces.find((s) => s.surfaceId === surfaceId);
+          const baseEntry =
+            draftBaseStateRef.current[surfaceId] ??
+            (target ? draftBaseFromSurface(target) : { revision: 1, state: {} });
+          writeLocalSurfaceDraft({
+            learnerId: lid,
+            sessionId: sid,
+            surfaceId,
+            baseRevision: baseEntry.revision,
+            baseState: baseEntry.state,
+            patch,
+            dirty: true,
+            updatedAt: new Date().toISOString(),
+            authoredContentSha256: baseEntry.authoredContentSha256,
+          });
+        }
+      }
+    }
+  }, [lessonId]);
 
   // A save and an answer can finish in any order. Only the newest saved version is shown.
   const isNewestSurface = useCallback((surfaceId: string, revision: number): boolean => {
@@ -1043,6 +1256,7 @@ export function ProductionLessonWorkspace({
         failedSurfaceIds: new Set(
           errors.flatMap((e) => [makeStageSurfaceId(e.assetId), makeInlineSurfaceId(e.assetId)])
         ),
+        unconfirmedSendsBySurfaceId: unconfirmedDraftSendsRef.current,
       });
       for (const id of drafts.discarded) {
         clearDraft(id);
@@ -1050,11 +1264,29 @@ export function ProductionLessonWorkspace({
       }
       draftBaseStateRef.current = drafts.bases;
       replaceDraftOverlay(drafts.overlay);
+      replaceDraftConflicts((prev) => {
+        const merged: Record<string, DraftConflictState> = {};
+        for (const [id, existing] of Object.entries(prev)) {
+          if (drafts.overlay[id]) {
+            merged[id] = existing;
+          }
+        }
+        for (const [id, restored] of Object.entries(drafts.conflicts)) {
+          merged[id] = restored;
+          cancelDraftSave(id);
+        }
+        return merged;
+      });
+      for (const id of Object.keys(drafts.overlay)) {
+        if (!drafts.conflicts[id] && !draftConflictsRef.current[id]) {
+          pendingRetrySurfaceIdsRef.current.add(id);
+        }
+      }
       setSurfaces(next);
       setWidgetErrors(errors);
       if (drafts.contentReplaced) setDraftSyncNotice(CONTENT_REPLACED_NOTICE);
     },
-    [clearDraft, replaceDraftOverlay]
+    [cancelDraftSave, clearDraft, replaceDraftOverlay, replaceDraftConflicts]
   );
 
   // Track 1024px desktop vs mobile breakpoint cleanly
@@ -1099,6 +1331,13 @@ export function ProductionLessonWorkspace({
     setStillWorking(false);
   }, []);
 
+  const scrollTutorToBottom = useCallback(() => {
+    chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+    if (tutorScrollRef.current) {
+      lastTutorScrollTopRef.current = tutorScrollRef.current.scrollTop;
+    }
+  }, []);
+
   const openTutorSheet = useCallback(() => {
     if (stateRef.current.isDesktop) return;
     savedLessonScrollTopRef.current = lessonScrollRef.current?.scrollTop ?? 0;
@@ -1107,9 +1346,11 @@ export function ProductionLessonWorkspace({
     setTutorSheetOpen(true);
     requestAnimationFrame(() => {
       (composerRef.current ?? tutorSheetRef.current)?.focus({ preventScroll: true });
-      chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+      if (isTutorPinnedToBottomRef.current) {
+        scrollTutorToBottom();
+      }
     });
-  }, []);
+  }, [scrollTutorToBottom]);
 
   const closeTutorSheet = useCallback(() => {
     setTutorSheetOpen(false);
@@ -1143,66 +1384,123 @@ export function ProductionLessonWorkspace({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [tutorSheetOpen, isDesktop, closeTutorSheet]);
 
-  const hydrateFromSession = useCallback((data: SessionStateResponse) => {
-    if (data.learnerId) {
-      ensureBrowserDraftScopeForLearner(data.learnerId);
-    }
+  const hydrateFromSession = useCallback(
+    (data: SessionStateResponse, options?: { preserveLocalView?: boolean }) => {
+      if (data.learnerId) {
+        ensureBrowserDraftScopeForLearner(data.learnerId);
+        if (!hasRestoredComposerDraftRef.current) {
+          hasRestoredComposerDraftRef.current = true;
+          const savedDraft = readComposerDraft(
+            makeLessonComposerDraftKey(data.learnerId, lessonId)
+          );
+          if (savedDraft && stateRef.current.composerInput.length === 0) {
+            setComposerInput(savedDraft);
+          }
+        }
+      }
 
-    setSessionId(data.sessionId);
-    setLearnerId(data.learnerId);
-    if (typeof data.isGuest === 'boolean') {
-      setGuestMode(data.isGuest);
-    }
-    if (typeof data.guestTutorMessagesUsed === 'number') {
-      setGuestMessagesUsed(data.guestTutorMessagesUsed);
-    }
-    if (typeof data.guestTutorMessageLimit === 'number') {
-      setGuestMessageLimit(data.guestTutorMessageLimit);
-    }
-    setLessonTitle(data.lessonTitle);
-    setLessonLearnerTitle(data.lessonLearnerTitle ?? null);
-    setTopicId(data.topicId ?? '');
-    setTopicTitle(data.topicTitle ?? '');
-    setLessonPositionInTopic(
-      typeof data.lessonPositionInTopic === 'number' ? data.lessonPositionInTopic : null
-    );
-    setTopicLessonCount(
-      typeof data.topicLessonCount === 'number' ? data.topicLessonCount : null
-    );
-    setPinnedReleaseId(data.pinnedContentReleaseId ?? '');
-    setBeats(data.beats ?? []);
-    setProgress(data.progress ?? null);
-    setLessonView(data.lessonView ?? 'step');
-    setQuizQuestionIndex(data.quizQuestionIndex ?? 0);
-    setQuizQuestions(data.quizQuestions ?? []);
-    setNextStep(data.nextStep ?? null);
+      setSessionId(data.sessionId);
+      setLearnerId(data.learnerId);
+      if (typeof data.isGuest === 'boolean') {
+        setGuestMode(data.isGuest);
+      }
+      if (typeof data.guestTutorMessagesUsed === 'number') {
+        setGuestMessagesUsed(data.guestTutorMessagesUsed);
+      }
+      if (typeof data.guestTutorMessageLimit === 'number') {
+        setGuestMessageLimit(data.guestTutorMessageLimit);
+      }
+      setLessonTitle(data.lessonTitle);
+      setLessonLearnerTitle(data.lessonLearnerTitle ?? null);
+      setTopicId(data.topicId ?? '');
+      setTopicTitle(data.topicTitle ?? '');
+      setLessonPositionInTopic(
+        typeof data.lessonPositionInTopic === 'number' ? data.lessonPositionInTopic : null
+      );
+      setTopicLessonCount(
+        typeof data.topicLessonCount === 'number' ? data.topicLessonCount : null
+      );
+      setPinnedReleaseId(data.pinnedContentReleaseId ?? '');
+      setBeats(data.beats ?? []);
 
-    const hydratedMessages = data.messages ?? [];
-    if (!hasHydratedRef.current) {
-      hasHydratedRef.current = true;
-      const lastAssistant = [...filterVisibleTutorMessages(hydratedMessages)]
-        .reverse()
-        .find((m) => m.role === 'assistant' && getMessagePlainText(m).trim().length > 0);
-      lastAnnouncedMessageIdRef.current = lastAssistant?.id ?? null;
-    }
-    setMessages(hydratedMessages);
-    setCitations(data.citations ?? []);
+      if (data.progress) {
+        serverBeatIndexRef.current = data.progress.currentBeatIndex;
+      }
+      const preserveLocalView = Boolean(options?.preserveLocalView && hasHydratedRef.current);
+      if (preserveLocalView) {
+        if (data.progress) {
+          setProgress((prev) =>
+            prev
+              ? {
+                  ...data.progress!,
+                  currentBeatIndex: Math.min(
+                    prev.currentBeatIndex,
+                    Math.max(0, (data.beats?.length ?? data.progress!.totalBeats) - 1)
+                  ),
+                }
+              : data.progress!
+          );
+        }
+      } else {
+        setProgress(data.progress ?? null);
+        setLessonView(data.lessonView ?? 'step');
+        setQuizQuestionIndex(data.quizQuestionIndex ?? 0);
+      }
+      setQuizQuestions(data.quizQuestions ?? []);
+      setNextStep(data.nextStep ?? null);
 
-    applyServerSurfaces(data.surfaces ?? [], data.widgetErrors ?? [], data);
-    setRunningTurn(data.runningTurn ?? null);
+      const hydratedMessages = data.messages ?? [];
+      if (!hasHydratedRef.current) {
+        hasHydratedRef.current = true;
+        const lastAssistant = [...filterVisibleTutorMessages(hydratedMessages)]
+          .reverse()
+          .find((m) => m.role === 'assistant' && getMessagePlainText(m).trim().length > 0);
+        lastAnnouncedMessageIdRef.current = lastAssistant?.id ?? null;
+      }
+      setMessages(hydratedMessages);
+      setMessageSeqs(data.messageSeqs ?? {});
+      setMessageStatuses(data.messageStatuses ?? {});
+      setUnfinishedTurns(data.unfinishedTurns ?? []);
+      setCitations(data.citations ?? []);
 
-    const inc: TurnSummaryDTO | null | undefined = data.latestIncompleteTurn;
-    if (inc && (inc.status === 'incomplete_length' || inc.status === 'incomplete_empty')) {
-      setIncompleteTurn({
-        logicalTurnId: inc.logicalTurnId,
-        submissionId: inc.submissionId ?? undefined,
-        showAnotherWay: Boolean(inc.showAnotherWay),
-        status: inc.status,
-      });
-    } else {
-      setIncompleteTurn(null);
-    }
-  }, [applyServerSurfaces]);
+      applyServerSurfaces(data.surfaces ?? [], data.widgetErrors ?? [], data);
+      setRunningTurn(data.runningTurn ?? null);
+      if (!data.runningTurn) {
+        runningPollFailuresRef.current = 0;
+      }
+
+      const inc: TurnSummaryDTO | null | undefined = data.latestIncompleteTurn;
+      if (inc && (inc.status === 'incomplete_length' || inc.status === 'incomplete_empty')) {
+        setIncompleteTurn({
+          logicalTurnId: inc.logicalTurnId,
+          submissionId: inc.submissionId ?? undefined,
+          showAnotherWay: Boolean(inc.showAnotherWay),
+          status: inc.status,
+        });
+        setLatestRetryableTurnId(null);
+      } else if (inc && (inc.status === 'stopped' || inc.status === 'failed')) {
+        setIncompleteTurn(null);
+        setLatestRetryableTurnId(inc.id);
+        setRetryDismissed(false);
+      } else {
+        setIncompleteTurn(null);
+        setLatestRetryableTurnId(null);
+      }
+
+      const existingLocal = stateRef.current.localInterruptedTurn;
+      if (existingLocal && !activeTurnRef.current) {
+        const coveredByServer =
+          data.runningTurn?.logicalTurnId === existingLocal.logicalTurnId ||
+          (data.unfinishedTurns ?? []).some(
+            (t) => t.logicalTurnId === existingLocal.logicalTurnId
+          );
+        if (coveredByServer) {
+          setLocalInterruptedTurn(null);
+        }
+      }
+    },
+    [applyServerSurfaces]
+  );
 
   // Announce newly committed visible Tutor messages (replies or step openers) politely to screen readers
   useEffect(() => {
@@ -1248,7 +1546,16 @@ export function ProductionLessonWorkspace({
 
   /** A silent refresh that fails leaves the Lesson on screen and only shows a notice. */
   const fetchSession = useCallback(
-    async (silent = false): Promise<SessionStateResponse | 'failed' | 'superseded'> => {
+    async (
+      silent = false,
+      options?: {
+        preserveLocalView?: boolean;
+        ensureBeatId?: string | null;
+        ensureBeatIndex?: number | null;
+        timeoutMs?: number;
+        suppressRefreshError?: boolean;
+      }
+    ): Promise<SessionStateResponse | 'failed' | 'superseded'> => {
       const epoch = navigationEpochRef.current;
       let failure = silent
         ? "We couldn't refresh this lesson. You can keep working."
@@ -1259,7 +1566,11 @@ export function ProductionLessonWorkspace({
       }
       try {
         const { status, body } = silent
-          ? await requestLessonSession(lessonId, 'GET')
+          ? await requestLessonSession(lessonId, 'GET', {
+              ensureBeatId: options?.ensureBeatId,
+              ensureBeatIndex: options?.ensureBeatIndex,
+              timeoutMs: options?.timeoutMs,
+            })
           : await fetchLessonSessionOnce(lessonId, isGuest);
         if (epoch !== navigationEpochRef.current) return 'superseded';
         if (status === 401) {
@@ -1269,18 +1580,88 @@ export function ProductionLessonWorkspace({
         }
         if (status >= 200 && status < 300 && body) {
           const sessionData = body as SessionStateResponse;
-          hydrateFromSession(sessionData);
+          hydrateFromSession(sessionData, {
+            preserveLocalView: options?.preserveLocalView ?? silent,
+          });
           setRefreshError(null);
 
-          // Open the step named by `?beat=<beatId>` or `?step=<1..N>` once, on the first load
-          const deepLinkKey = `${lessonId}::${initialBeatId ?? ''}::${initialStepNumber ?? ''}`;
+          // Open the step or quiz question named by `?beat=`, `?step=`, or `?view=quiz&question=` once
+          const deepLinkKey = `${lessonId}::${initialBeatId ?? ''}::${initialStepNumber ?? ''}::${initialView ?? ''}::${initialQuizQuestionNumber ?? ''}`;
           const targetBeatIndex =
-            silent || appliedDeepLinkKeyRef.current === deepLinkKey
+            silent || appliedDeepLinkKeyRef.current === deepLinkKey || initialView === 'quiz' || initialView === 'complete'
               ? null
               : resolveDeepLinkBeatIndex(sessionData.beats ?? [], {
                   beatId: initialBeatId,
                   stepNumber: initialStepNumber,
                 });
+          const wantsQuizDeepLink =
+            !silent &&
+            appliedDeepLinkKeyRef.current !== deepLinkKey &&
+            initialView === 'quiz' &&
+            (sessionData.quizQuestions?.length ?? 0) > 0;
+          const wantsCompleteDeepLink =
+            !silent &&
+            appliedDeepLinkKeyRef.current !== deepLinkKey &&
+            initialView === 'complete';
+
+          if (wantsQuizDeepLink) {
+            const maxQIdx = Math.max(0, (sessionData.quizQuestions?.length ?? 1) - 1);
+            const targetQuizIdx =
+              typeof initialQuizQuestionNumber === 'number'
+                ? Math.max(0, Math.min(maxQIdx, initialQuizQuestionNumber - 1))
+                : 0;
+            const alreadyOnQuizTarget =
+              sessionData.lessonView === 'quiz' &&
+              (sessionData.quizQuestionIndex ?? 0) === targetQuizIdx;
+            if (!alreadyOnQuizTarget && !stateRef.current.assessmentLock) {
+              const res = await fetch('/api/lesson/progress', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  sessionId: sessionData.sessionId,
+                  action: 'start_quiz',
+                  questionIndex: targetQuizIdx,
+                }),
+              }).catch(() => null);
+              if (epoch !== navigationEpochRef.current) return 'superseded';
+              if (res?.ok) {
+                const moved = (await res.json().catch(() => null)) as {
+                  progress?: LessonProgressDTO;
+                  lessonView?: LessonViewMode;
+                  quizQuestionIndex?: number;
+                  quizQuestions?: LessonQuizQuestionMetaDTO[];
+                  nextStep?: LessonNextStepDTO | null;
+                  surfaces?: PersistedSurfaceDTO[];
+                  widgetErrors?: StepWidgetLoadErrorDTO[];
+                  pinnedContentReleaseId?: string;
+                } | null;
+                if (moved) {
+                  if (moved.progress) {
+                    serverBeatIndexRef.current = moved.progress.currentBeatIndex;
+                    setProgress(moved.progress);
+                  }
+                  if (moved.lessonView) setLessonView(moved.lessonView);
+                  if (typeof moved.quizQuestionIndex === 'number') {
+                    setQuizQuestionIndex(moved.quizQuestionIndex);
+                  }
+                  if (Array.isArray(moved.quizQuestions)) setQuizQuestions(moved.quizQuestions);
+                  if (moved.nextStep !== undefined) setNextStep(moved.nextStep);
+                  if (Array.isArray(moved.surfaces)) {
+                    applyServerSurfaces(moved.surfaces, moved.widgetErrors ?? [], sessionData);
+                  }
+                  if (moved.pinnedContentReleaseId) setPinnedReleaseId(moved.pinnedContentReleaseId);
+                }
+              }
+            }
+            appliedDeepLinkKeyRef.current = deepLinkKey;
+            navigationEpochRef.current += 1;
+            removeLinkedStepFromAddress();
+          } else if (wantsCompleteDeepLink) {
+            appliedDeepLinkKeyRef.current = deepLinkKey;
+            removeLinkedStepFromAddress();
+          }
+
           if (targetBeatIndex !== null) {
             const alreadyOnTarget =
               (sessionData.lessonView ?? 'step') === 'step' &&
@@ -1337,14 +1718,17 @@ export function ProductionLessonWorkspace({
             }
             if (outcome?.kind === 'moved') {
               const { body: moved } = outcome;
-              // Changing the step stops a reply the server was still writing
-              setRunningTurn(null);
-              if (moved.progress) setProgress(moved.progress);
+              if (moved.progress) {
+                serverBeatIndexRef.current = moved.progress.currentBeatIndex;
+                setProgress(moved.progress);
+              }
               setLessonView(moved.lessonView ?? 'step');
               if (typeof moved.quizQuestionIndex === 'number') {
                 setQuizQuestionIndex(moved.quizQuestionIndex);
               }
               if (Array.isArray(moved.messages)) setMessages(moved.messages);
+              if (moved.messageSeqs) setMessageSeqs(moved.messageSeqs);
+              if (moved.messageStatuses) setMessageStatuses(moved.messageStatuses);
               if (Array.isArray(moved.surfaces)) {
                 applyServerSurfaces(moved.surfaces, moved.widgetErrors ?? [], sessionData);
               } else if (moved.widgetErrors !== undefined) {
@@ -1369,8 +1753,11 @@ export function ProductionLessonWorkspace({
       } finally {
         if (!silent) setLoading(false);
       }
-      if (silent) setRefreshError(failure);
-      else setSessionError(failure);
+      if (silent) {
+        if (!options?.suppressRefreshError) setRefreshError(failure);
+      } else {
+        setSessionError(failure);
+      }
       return 'failed';
     },
     [
@@ -1378,19 +1765,14 @@ export function ProductionLessonWorkspace({
       isGuest,
       initialBeatId,
       initialStepNumber,
+      initialView,
+      initialQuizQuestionNumber,
       hydrateFromSession,
       applyServerSurfaces,
       extractAssessmentLockFrom403,
       removeLinkedStepFromAddress,
     ]
   );
-
-  // After a reload during a reply, check back until the server has finished it
-  useEffect(() => {
-    if (!runningTurn || isStreaming) return;
-    const timer = setTimeout(() => void fetchSession(true), 4_000);
-    return () => clearTimeout(timer);
-  }, [runningTurn, isStreaming, fetchSession]);
 
   const checkAssessmentLockStatus = useCallback(async () => {
     setCheckingLock(true);
@@ -1401,13 +1783,90 @@ export function ProductionLessonWorkspace({
       });
       if (!res.ok) return;
       const status = (await res.json()) as AssessmentGateStatusDTO;
-      setAssessmentLock(status.activeAttempt ?? null);
+      const wasLocked = wasLockedRef.current;
+      const nextLock = status.activeAttempt ?? null;
+      setAssessmentLock(nextLock);
+      wasLockedRef.current = Boolean(nextLock);
+      // After a test ends, refresh the on-screen Step (revealing any stopped reply + Step activity)
+      // without moving the learner to another Step (#146).
+      if (wasLocked && !nextLock && stateRef.current.sessionId) {
+        const curBeats = stateRef.current.beats;
+        const curIdx = stateRef.current.progress?.currentBeatIndex ?? 0;
+        const curBeat = curBeats[curIdx] ?? curBeats[0];
+        void fetchSession(true, {
+          preserveLocalView: true,
+          ensureBeatId: curBeat?.beatId ?? null,
+          ensureBeatIndex: curIdx,
+        });
+      }
     } catch {
       // Ignore transient network errors; existing banner/draft stays intact
     } finally {
       setCheckingLock(false);
     }
-  }, []);
+  }, [fetchSession]);
+
+  useEffect(() => {
+    wasLockedRef.current = Boolean(assessmentLock);
+  }, [assessmentLock]);
+
+  // After a reload, silence check, or return to the Lesson during a reply, poll every 2.5s
+  // until the server finishes it (or fall back to interrupted state if the server stops answering).
+  useEffect(() => {
+    if (!runningTurn || isStreaming) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void (async () => {
+        const outcome = await fetchSession(true, {
+          preserveLocalView: true,
+          timeoutMs: 3_500,
+          suppressRefreshError: true,
+        });
+        if (cancelled) return;
+        if (typeof outcome === 'object') {
+          runningPollFailuresRef.current = 0;
+          if (outcome.runningTurn) {
+            setRunningPollTick((n) => n + 1);
+          } else if (!guestMode) {
+            void checkAssessmentLockStatus();
+          }
+        } else if (outcome === 'superseded') {
+          setRunningPollTick((n) => n + 1);
+        } else if (outcome === 'failed') {
+          runningPollFailuresRef.current += 1;
+          if (runningPollFailuresRef.current >= 3) {
+            runningPollFailuresRef.current = 0;
+            const stalled = stateRef.current.runningTurn;
+            setRunningTurn(null);
+            if (stalled?.userMessage) {
+              setLocalInterruptedTurn({
+                logicalTurnId: stalled.logicalTurnId,
+                userMessage: stalled.userMessage,
+                partialAssistantText: stalled.partialAssistantText ?? '',
+                anchorSeq:
+                  stalled.anchorSeq ??
+                  getMaxKnownMessageSeq(stateRef.current.messages, stateRef.current.messageSeqs) + 1,
+                kind: 'interrupted',
+                showAnotherWay: Boolean(stalled.showAnotherWay),
+                submissionId: stalled.submissionId ?? undefined,
+                beatId: stalled.beatId ?? null,
+                beatIndex: stalled.beatIndex ?? null,
+                lessonView: stalled.lessonView ?? null,
+              });
+            } else {
+              setTurnError(TUTOR_REPLY_INTERRUPTED_MESSAGE);
+            }
+          } else {
+            setRunningPollTick((n) => n + 1);
+          }
+        }
+      })();
+    }, 2_500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [runningTurn, runningPollTick, isStreaming, guestMode, fetchSession, checkAssessmentLockStatus]);
 
   useEffect(() => {
     if (guestMode) return;
@@ -1431,28 +1890,39 @@ export function ProductionLessonWorkspace({
   }, [guestMode, checkAssessmentLockStatus]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     void fetchSession(false);
     return () => {
+      isMountedRef.current = false;
       clearStillWorkingTimer();
       activeAbortRef.current?.abort();
+      if (busyGreyTimerRef.current) {
+        clearTimeout(busyGreyTimerRef.current);
+        busyGreyTimerRef.current = null;
+      }
       for (const timer of draftDebounceTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      for (const timer of draftRetryTimersRef.current.values()) {
         clearTimeout(timer);
       }
     };
   }, [fetchSession, clearStillWorkingTimer]);
 
-  // Keep latest Tutor message scrolled into view inside the Tutor pane
+  // Keep latest Tutor message scrolled into view inside the Tutor pane ONLY while pinned to bottom
   useEffect(() => {
-    if (isDesktop || tutorSheetOpen) {
-      chatEndRef.current?.scrollIntoView({ block: 'nearest' });
+    if ((isDesktop || tutorSheetOpen) && isTutorPinnedToBottomRef.current) {
+      scrollTutorToBottom();
     }
   }, [
     visibleMessages.length,
     lastVisibleMessageId,
     streamingAssistantText,
     isStreaming,
+    turnError,
     isDesktop,
     tutorSheetOpen,
+    scrollTutorToBottom,
   ]);
 
   // Auto-grow Tutor composer height so multi-line questions expand cleanly without clipping
@@ -1465,8 +1935,11 @@ export function ProductionLessonWorkspace({
     }
   }, [composerInput, isDesktop, tutorSheetOpen, guestTutorLimitReached, loading]);
 
-  // Optimistic Draft Synchronization (PATCH + 409 3-way merge / conflict UI)
-  const syncSurfaceDraft = useCallback(
+  const scheduleDraftRetryRef = useRef<(surfaceId: string) => void>(() => {});
+
+  // Inner single-attempt PATCH worker; always invoked inside `saveSerializerRef` so one page's
+  // saves go out one after another and never self-conflict (not even after a lost reply).
+  const sendSurfaceDraftOnce = useCallback(
     async (
       surfaceId: string,
       options?: {
@@ -1474,8 +1947,11 @@ export function ProductionLessonWorkspace({
         overridePatch?: Record<string, unknown>;
         activeStageTab?: boolean;
         keepalive?: boolean;
+        resolvingConflict?: boolean;
       }
-    ) => {
+    ): Promise<void> => {
+      if (isBrowserDraftStorageLocked()) return;
+      if (draftConflictsRef.current[surfaceId] && !options?.resolvingConflict) return;
       const { sessionId: sid, surfaces: curSurfaces, dirtyDraftOverlay: curOverlay } =
         stateRef.current;
       if (!sid) return;
@@ -1519,8 +1995,15 @@ export function ProductionLessonWorkspace({
               }),
             });
 
+        if (isBrowserDraftStorageLocked()) {
+          cancelDraftSave(surfaceId);
+          return;
+        }
+
         if (res.ok) {
           const okBody = (await res.json()) as SurfaceStatePatchResponse;
+          delete unconfirmedDraftSendsRef.current[surfaceId];
+          delete draftRetryAttemptsRef.current[surfaceId];
           if (isNewestSurface(surfaceId, okBody.revision)) {
             setSurfaces((prev) =>
               prev.map((s) => (s.surfaceId === surfaceId ? okBody.surface : s))
@@ -1531,7 +2014,7 @@ export function ProductionLessonWorkspace({
               ...(okBody.state ? { state: okBody.state } : {}),
             };
           }
-          setDraftConflicts((prev) => {
+          replaceDraftConflicts((prev) => {
             if (!prev[surfaceId]) return prev;
             const next = { ...prev };
             delete next[surfaceId];
@@ -1540,7 +2023,30 @@ export function ProductionLessonWorkspace({
 
           if ((draftVersionCounterRef.current[surfaceId] ?? 0) === versionAtStart) {
             clearDraft(surfaceId);
+          } else if (stateRef.current.learnerId) {
+            const latestPatch = stateRef.current.dirtyDraftOverlay[surfaceId];
+            const nextBase = draftBaseStateRef.current[surfaceId];
+            if (latestPatch && nextBase) {
+              writeLocalSurfaceDraft({
+                learnerId: stateRef.current.learnerId,
+                sessionId: sid,
+                surfaceId,
+                baseRevision: nextBase.revision,
+                baseState: nextBase.state,
+                patch: latestPatch,
+                dirty: true,
+                updatedAt: new Date().toISOString(),
+                authoredContentSha256: nextBase.authoredContentSha256,
+              });
+            }
           }
+          return;
+        }
+
+        if (res.status === 401) {
+          // Signed out: keep local draft intact for sign-in return and stop retrying
+          handlePrepareSignIn();
+          cancelDraftSave(surfaceId);
           return;
         }
 
@@ -1559,6 +2065,7 @@ export function ProductionLessonWorkspace({
           if (notice) {
             setDegradationNotice(notice);
           }
+          scheduleDraftRetryRef.current(surfaceId);
           return;
         }
 
@@ -1570,14 +2077,18 @@ export function ProductionLessonWorkspace({
             ...(conflictBody.currentState ? { state: conflictBody.currentState } : {}),
           };
           // The learner may have typed more while this save was on its way
-          const latestPatch = stateRef.current.dirtyDraftOverlay[surfaceId];
+          const latestPatch =
+            options?.resolvingConflict
+              ? (stateRef.current.dirtyDraftOverlay[surfaceId] ?? options.overridePatch)
+              : stateRef.current.dirtyDraftOverlay[surfaceId];
           const baseNow = draftBaseStateRef.current[surfaceId] ?? baseEntry;
           if (
+            !options?.resolvingConflict &&
             baseNow.revision > baseEntry.revision &&
             !isNewestSurface(surfaceId, server.revision)
           ) {
             // An answer saved after this conflict is already on screen. Save what is left on top.
-            if (latestPatch) await syncSurfaceDraft(surfaceId);
+            if (latestPatch) await sendSurfaceDraftOnce(surfaceId);
             return;
           }
           if (!latestPatch) {
@@ -1586,12 +2097,19 @@ export function ProductionLessonWorkspace({
               prev.map((s) => (s.surfaceId === surfaceId ? conflictBody.surface : s))
             );
             draftBaseStateRef.current[surfaceId] = server;
+            delete unconfirmedDraftSendsRef.current[surfaceId];
             return;
           }
-          const outcome = resolveSaveConflict({ base: baseEntry, patch: latestPatch, server });
+          const outcome = resolveSaveConflict({
+            base: baseEntry,
+            patch: latestPatch,
+            server,
+            unconfirmedSends: unconfirmedDraftSendsRef.current[surfaceId],
+          });
 
           if (outcome.kind === 'conflict') {
-            setDraftConflicts((prev) => ({
+            cancelDraftSave(surfaceId);
+            replaceDraftConflicts((prev) => ({
               ...prev,
               [surfaceId]: {
                 surfaceId,
@@ -1605,33 +2123,113 @@ export function ProductionLessonWorkspace({
             return;
           }
 
+          delete unconfirmedDraftSendsRef.current[surfaceId];
           setSurfaces((prev) =>
             prev.map((s) => (s.surfaceId === surfaceId ? conflictBody.surface : s))
           );
           draftBaseStateRef.current[surfaceId] = server;
           if (outcome.kind === 'resend') {
-            setDraftSyncNotice('Merged updates cleanly with latest saved state.');
-            await syncSurfaceDraft(surfaceId, {
+            await sendSurfaceDraftOnce(surfaceId, {
               overrideRevision: server.revision,
               overridePatch: outcome.patch,
+              resolvingConflict: options?.resolvingConflict,
             });
             return;
           }
           clearDraft(surfaceId);
           if (outcome.kind === 'content-replaced') setDraftSyncNotice(CONTENT_REPLACED_NOTICE);
+          return;
+        }
+
+        if (res.status >= 500) {
+          scheduleDraftRetryRef.current(surfaceId);
         }
       } catch {
-        // Keep local draft intact in browser storage for retry
+        // Network error / offline / lost reply: remember what THIS tab sent so a subsequent 409
+        // recognizing our own commit never triggers a false conflict, and schedule a retry.
+        if (patchToSend && Object.keys(patchToSend).length > 0) {
+          const prevList = unconfirmedDraftSendsRef.current[surfaceId] ?? [];
+          const nextEntry: UnconfirmedDraftSend = {
+            baseRevision: expectedRevision,
+            patch: patchToSend,
+            expectedState: applyNestedDraftPatch(baseEntry.state, patchToSend),
+          };
+          unconfirmedDraftSendsRef.current[surfaceId] = [...prevList.slice(-4), nextEntry];
+        }
+        if (!draftConflictsRef.current[surfaceId]) {
+          scheduleDraftRetryRef.current(surfaceId);
+        }
       }
     },
-    [extractAssessmentLockFrom403, clearDraft, isNewestSurface]
+    [
+      cancelDraftSave,
+      clearDraft,
+      extractAssessmentLockFrom403,
+      handlePrepareSignIn,
+      isNewestSurface,
+      replaceDraftConflicts,
+    ]
   );
+
+  // Optimistic Draft Synchronization (serialized per surface via `saveSerializerRef`)
+  const syncSurfaceDraft = useCallback(
+    (
+      surfaceId: string,
+      options?: {
+        overrideRevision?: number;
+        overridePatch?: Record<string, unknown>;
+        activeStageTab?: boolean;
+        keepalive?: boolean;
+        resolvingConflict?: boolean;
+      }
+    ): Promise<void> => {
+      if (draftConflictsRef.current[surfaceId] && !options?.resolvingConflict) {
+        return Promise.resolve();
+      }
+      const version = options?.resolvingConflict
+        ? undefined
+        : (draftVersionCounterRef.current[surfaceId] ?? 0);
+      return saveSerializerRef.current.request(
+        surfaceId,
+        () => sendSurfaceDraftOnce(surfaceId, options),
+        version
+      );
+    },
+    [sendSurfaceDraftOnce]
+  );
+
+  const scheduleDraftRetry = useCallback(
+    (surfaceId: string) => {
+      if (draftConflictsRef.current[surfaceId]) return;
+      if (draftRetryTimersRef.current.has(surfaceId)) return;
+      const attempt = draftRetryAttemptsRef.current[surfaceId] ?? 0;
+      const delays = [2_000, 4_000, 8_000];
+      const delayMs = delays[Math.min(attempt, delays.length - 1)];
+      draftRetryAttemptsRef.current[surfaceId] = attempt + 1;
+      const timer = setTimeout(() => {
+        draftRetryTimersRef.current.delete(surfaceId);
+        if (!isMountedRef.current || draftConflictsRef.current[surfaceId]) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          scheduleDraftRetryRef.current(surfaceId);
+          return;
+        }
+        if (stateRef.current.dirtyDraftOverlay[surfaceId]) {
+          void syncSurfaceDraft(surfaceId);
+        }
+      }, delayMs);
+      draftRetryTimersRef.current.set(surfaceId, timer);
+    },
+    [syncSurfaceDraft]
+  );
+  scheduleDraftRetryRef.current = scheduleDraftRetry;
 
   const scheduleDraftSave = useCallback(
     (surfaceId: string) => {
+      if (draftConflictsRef.current[surfaceId]) return;
       cancelDraftSave(surfaceId);
       const timer = setTimeout(() => {
         draftDebounceTimersRef.current.delete(surfaceId);
+        if (draftConflictsRef.current[surfaceId]) return;
         void syncSurfaceDraft(surfaceId);
       }, 450);
       draftDebounceTimersRef.current.set(surfaceId, timer);
@@ -1639,14 +2237,48 @@ export function ProductionLessonWorkspace({
     [cancelDraftSave, syncSurfaceDraft]
   );
 
+  // Flush any non-conflicted restored offline drafts after hydration
+  useEffect(() => {
+    if (pendingRetrySurfaceIdsRef.current.size === 0 || !sessionId) return;
+    const ids = [...pendingRetrySurfaceIdsRef.current];
+    pendingRetrySurfaceIdsRef.current.clear();
+    for (const id of ids) {
+      if (!draftConflictsRef.current[id] && stateRef.current.dirtyDraftOverlay[id]) {
+        void syncSurfaceDraft(id);
+      }
+    }
+  }, [surfaces, sessionId, syncSurfaceDraft]);
+
+  // Retry failed/offline draft saves immediately when the connection returns (#151)
+  useEffect(() => {
+    const handleOnline = () => {
+      const { sessionId: sid, dirtyDraftOverlay: curOverlay } = stateRef.current;
+      if (!sid) return;
+      for (const [surfaceId, patch] of Object.entries(curOverlay)) {
+        if (!patch || Object.keys(patch).length === 0) continue;
+        if (draftConflictsRef.current[surfaceId]) continue;
+        cancelDraftSave(surfaceId);
+        draftRetryAttemptsRef.current[surfaceId] = 0;
+        void syncSurfaceDraft(surfaceId);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [cancelDraftSave, syncSurfaceDraft]);
+
   // Flush dirty drafts via `fetch(..., { keepalive: true })` on visibilitychange (hidden) & pagehide
+  // Skip surfaces with unresolved conflicts or whose current version is already in flight.
   useEffect(() => {
     const flushAllDirty = () => {
+      if (isBrowserDraftStorageLocked()) return;
       const { sessionId: sid, surfaces: curSurfaces, dirtyDraftOverlay: curOverlay } =
         stateRef.current;
       if (!sid) return;
       for (const [surfaceId, patch] of Object.entries(curOverlay)) {
         if (!patch || Object.keys(patch).length === 0) continue;
+        if (draftConflictsRef.current[surfaceId]) continue;
+        const curVersion = draftVersionCounterRef.current[surfaceId] ?? 0;
+        if (saveSerializerRef.current.isSaving(surfaceId, curVersion)) continue;
         const target = curSurfaces.find((s) => s.surfaceId === surfaceId);
         if (!target) continue;
         const base = draftBaseStateRef.current[surfaceId] ?? draftBaseFromSurface(target);
@@ -1711,26 +2343,31 @@ export function ProductionLessonWorkspace({
         });
       }
 
-      scheduleDraftSave(surfaceId);
+      // During an unresolved real conflict, keep local edits on screen & in localStorage
+      // without sending any save until the learner chooses which version to keep (#151).
+      if (!draftConflictsRef.current[surfaceId]) {
+        scheduleDraftSave(surfaceId);
+      }
     },
     [replaceDraftOverlay, scheduleDraftSave]
   );
 
   const handleResolveConflictKeepLocal = useCallback(
     async (surfaceId: string) => {
-      const conflict = draftConflicts[surfaceId];
+      const conflict = draftConflictsRef.current[surfaceId];
       if (!conflict) return;
       await syncSurfaceDraft(surfaceId, {
         overrideRevision: conflict.currentRevision,
         overridePatch: stateRef.current.dirtyDraftOverlay[surfaceId] ?? conflict.localPatch,
+        resolvingConflict: true,
       });
     },
-    [draftConflicts, syncSurfaceDraft]
+    [syncSurfaceDraft]
   );
 
   const handleResolveConflictUseServer = useCallback(
     (surfaceId: string) => {
-      const conflict = draftConflicts[surfaceId];
+      const conflict = draftConflictsRef.current[surfaceId];
       if (!conflict) return;
       setSurfaces((prev) =>
         prev.map((s) => (s.surfaceId === surfaceId ? conflict.currentSurface : s))
@@ -1742,40 +2379,76 @@ export function ProductionLessonWorkspace({
       };
       clearDraft(surfaceId);
     },
-    [draftConflicts, clearDraft]
+    [clearDraft]
+  );
+
+  // Refreshes server state for a specific surface after a lost request/reply without reloading.
+  const handleRefreshSurfaceState = useCallback(
+    async (surfaceId: string): Promise<PersistedSurfaceDTO | null> => {
+      let outcome: { status: number; body: unknown };
+      try {
+        outcome = await requestLessonSession(lessonId, 'GET', { timeoutMs: 8_000 });
+      } catch {
+        throw new LessonActionError('no_answer');
+      }
+      if (outcome.status === 401) {
+        handlePrepareSignIn();
+        throw new LessonActionError('signed_out', undefined, 401);
+      }
+      if (outcome.status < 200 || outcome.status >= 300 || !outcome.body) {
+        throw new LessonActionError('no_answer');
+      }
+      const sessionData = outcome.body as SessionStateResponse;
+      hydrateFromSession(sessionData, { preserveLocalView: true });
+      return (sessionData.surfaces ?? []).find((s) => s.surfaceId === surfaceId) ?? null;
+    },
+    [lessonId, handlePrepareSignIn, hydrateFromSession]
   );
 
   // Server-evaluated interactive widget RPC caller (`POST /api/a2ui/rpc`).
   // `usesDraft`: the request carries the learner's unsaved edit, so a success replaces that edit.
+  // `skipSurfaceCommit`: dryRun check during a real conflict — evaluates screen text without saving.
   const invokeSurfaceRpc = useCallback(
     async (
       req: Omit<RpcRequest, 'sessionId'>,
-      options?: { usesDraft?: boolean }
+      options?: { usesDraft?: boolean; skipSurfaceCommit?: boolean }
     ): Promise<RpcResponse> => {
       const { sessionId: sid, pinnedReleaseId: releaseId, surfaces: curSurfaces } =
         stateRef.current;
-      if (!sid) throw new Error('Lesson session not initialized');
+      if (!sid) throw new LessonActionError('no_answer');
 
       const { surfaceId } = req;
       const authoredSha =
         draftBaseStateRef.current[surfaceId]?.authoredContentSha256 ??
         curSurfaces.find((s) => s.surfaceId === surfaceId)?.authoredContentSha256;
       const versionAtStart = draftVersionCounterRef.current[surfaceId] ?? 0;
-      const heldSave = options?.usesDraft ? cancelDraftSave(surfaceId) : false;
+      const heldSave =
+        options?.usesDraft && !options?.skipSurfaceCommit ? cancelDraftSave(surfaceId) : false;
       let succeeded = false;
 
       try {
-        const res = await fetch('/api/a2ui/rpc', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sessionId: sid,
-            ...req,
-            ...(authoredSha ? { expectedAuthoredContentSha256: authoredSha } : {}),
-            ...(releaseId ? { expectedContentReleaseId: releaseId } : {}),
-          }),
-        });
+        let res: Response;
+        try {
+          res = await fetch('/api/a2ui/rpc', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sessionId: sid,
+              ...req,
+              ...(authoredSha ? { expectedAuthoredContentSha256: authoredSha } : {}),
+              ...(releaseId ? { expectedContentReleaseId: releaseId } : {}),
+            }),
+          });
+        } catch {
+          throw new LessonActionError('no_answer');
+        }
+
+        if (res.status === 401) {
+          handlePrepareSignIn();
+          throw new LessonActionError('signed_out', undefined, 401);
+        }
+
         const body = (await res.json().catch(() => null)) as
           | (RpcResponse & { error?: string } & Record<string, unknown>)
           | null;
@@ -1798,28 +2471,37 @@ export function ProductionLessonWorkspace({
           void fetchSession(true);
         }
         if (!res.ok || !body?.ok) {
-          throw new Error(
-            describeRequestError(body, "That didn't go through. Try again.", res.status)
+          if (body === null && res.status >= 500) {
+            throw new LessonActionError('no_answer');
+          }
+          throw new LessonActionError(
+            'server_error',
+            describeRequestError(body, "That didn't go through. Try again.", res.status),
+            res.status
           );
         }
 
         succeeded = true;
-        if (isNewestSurface(surfaceId, body.revision)) {
-          setSurfaces((prev) => prev.map((s) => (s.surfaceId === surfaceId ? body.surface : s)));
-          draftBaseStateRef.current[surfaceId] = {
-            ...draftBaseFromSurface(body.surface),
-            revision: body.revision,
-          };
-        }
-        if (
-          options?.usesDraft &&
-          (draftVersionCounterRef.current[surfaceId] ?? 0) === versionAtStart
-        ) {
-          clearDraft(surfaceId);
+        if (!options?.skipSurfaceCommit) {
+          if (isNewestSurface(surfaceId, body.revision)) {
+            setSurfaces((prev) => prev.map((s) => (s.surfaceId === surfaceId ? body.surface : s)));
+            draftBaseStateRef.current[surfaceId] = {
+              ...draftBaseFromSurface(body.surface),
+              revision: body.revision,
+            };
+          }
+          if (
+            options?.usesDraft &&
+            (draftVersionCounterRef.current[surfaceId] ?? 0) === versionAtStart
+          ) {
+            clearDraft(surfaceId);
+          }
         }
         return body;
       } finally {
-        if (heldSave && !succeeded) scheduleDraftSave(surfaceId);
+        if (heldSave && !succeeded && !draftConflictsRef.current[surfaceId]) {
+          scheduleDraftSave(surfaceId);
+        }
       }
     },
     [
@@ -1828,6 +2510,7 @@ export function ProductionLessonWorkspace({
       fetchSession,
       cancelDraftSave,
       clearDraft,
+      handlePrepareSignIn,
       isNewestSurface,
       scheduleDraftSave,
     ]
@@ -1840,14 +2523,18 @@ export function ProductionLessonWorkspace({
         action: 'step' | 'inject' | 'reset' | 'run_config';
         event?: string;
         config?: SimulationConfigDraft;
+        beatId?: string;
+        firstBeatId?: string;
+        submissionId?: string;
       }
     ) => {
+      const { submissionId, ...rpcArgs } = args;
       await invokeSurfaceRpc(
         {
           surfaceId,
-          submissionId: makeClientId('sim_sub'),
+          submissionId: submissionId ?? makeClientId('sim_sub'),
           fn: 'stepSimulation',
-          args: args as unknown as Record<string, unknown>,
+          args: rpcArgs as unknown as Record<string, unknown>,
         },
         { usesDraft: args.action === 'run_config' }
       );
@@ -1904,26 +2591,69 @@ export function ProductionLessonWorkspace({
 
   const currentBeatIdRef = useRef<string | null>(null);
 
-  // The server checks these files but does not save them, so the draft stays and saves as usual
+  // The server checks these files without saving them. During a real draft conflict, run with
+  // `dryRun: true` + `skipSurfaceCommit: true` so nothing in the DB or conflict state changes.
   const handleValidateConfig = useCallback(
-    (surfaceId: string, args: { files: Record<string, string>; activeFileId: string | null }) =>
-      invokeSurfaceRpc({
-        surfaceId,
-        submissionId: makeClientId('cfg_val'),
-        fn: 'validateConfig',
-        args: currentBeatIdRef.current ? { ...args, beatId: currentBeatIdRef.current } : args,
-      }),
+    (
+      surfaceId: string,
+      args: { files: Record<string, string>; activeFileId: string | null; submissionId?: string }
+    ) => {
+      const { submissionId, ...rpcArgs } = args;
+      const inConflict = Boolean(draftConflictsRef.current[surfaceId]);
+      return invokeSurfaceRpc(
+        {
+          surfaceId,
+          submissionId: submissionId ?? makeClientId('cfg_val'),
+          fn: 'validateConfig',
+          args: {
+            ...rpcArgs,
+            ...(currentBeatIdRef.current ? { beatId: currentBeatIdRef.current } : {}),
+            ...(inConflict ? { dryRun: true } : {}),
+          },
+        },
+        inConflict ? { skipSurfaceCommit: true } : undefined
+      );
+    },
     [invokeSurfaceRpc]
   );
 
+  // Reset restores the active file on the server and clears prior check results, marks, and Reference diff.
+  // During a real conflict, update only local unsaved text without writing to the server.
+  const handleResetConfigFile = useCallback(
+    async (
+      surfaceId: string,
+      args: { files: Record<string, string>; activeFileId: string | null; submissionId?: string }
+    ) => {
+      if (draftConflictsRef.current[surfaceId]) {
+        handleDraftChange(surfaceId, { draftFiles: args.files });
+        return null;
+      }
+      const { submissionId, ...rpcArgs } = args;
+      return invokeSurfaceRpc(
+        {
+          surfaceId,
+          submissionId: submissionId ?? makeClientId('cfg_rst'),
+          fn: 'validateConfig',
+          args: { ...rpcArgs, action: 'reset' },
+        },
+        { usesDraft: true }
+      );
+    },
+    [handleDraftChange, invokeSurfaceRpc]
+  );
+
   const handleCommitScenarioStage = useCallback(
-    async (surfaceId: string, args: { stageId: string; choiceId: string }) => {
+    async (
+      surfaceId: string,
+      args: { stageId: string; choiceId: string; submissionId?: string }
+    ) => {
+      const { submissionId, ...rpcArgs } = args;
       await invokeSurfaceRpc(
         {
           surfaceId,
-          submissionId: makeClientId('scn_sub'),
+          submissionId: submissionId ?? makeClientId('scn_sub'),
           fn: 'commitScenarioStage',
-          args,
+          args: rpcArgs,
         },
         { usesDraft: true }
       );
@@ -1932,11 +2662,11 @@ export function ProductionLessonWorkspace({
   );
 
   const handleResetScenarioWalkthrough = useCallback(
-    async (surfaceId: string) => {
+    async (surfaceId: string, submissionId?: string) => {
       await invokeSurfaceRpc(
         {
           surfaceId,
-          submissionId: makeClientId('scn_rst'),
+          submissionId: submissionId ?? makeClientId('scn_rst'),
           fn: 'commitScenarioStage',
           args: { action: 'reset' },
         },
@@ -1958,20 +2688,47 @@ export function ProductionLessonWorkspace({
   const executeTutorTurn = useCallback(
     async (params: {
       userText?: string;
-      /** The learner typed `userText`, so it goes back in the composer if it is not saved. */
+      /** The learner typed `userText`, so it goes back in the composer if the server refuses it. */
       typed?: boolean;
       logicalTurnId: string;
       retry: boolean;
+      existingUserMessage?: UIMessage | null;
+      anchorSeq?: number;
+      beatId?: string | null;
+      beatIndex?: number | null;
+      lessonView?: LessonViewMode | null;
+      quizQuestionIndex?: number | null;
       showAnotherWay?: boolean;
       submissionId?: string;
       widgetEvent?: WidgetActionEvent;
     }) => {
       if (!sessionId || activeTurnRef.current) return;
 
+      const curState = stateRef.current;
+      const curBeatIdx =
+        typeof params.beatIndex === 'number'
+          ? params.beatIndex
+          : (curState.progress?.currentBeatIndex ?? 0);
+      const curBeatId = params.beatId ?? curState.beats[curBeatIdx]?.beatId ?? null;
+      const curLessonView = params.lessonView ?? curState.lessonView;
+      const curQuizIdx =
+        typeof params.quizQuestionIndex === 'number'
+          ? params.quizQuestionIndex
+          : curState.quizQuestionIndex;
+
       setTurnError(null);
+      setTurnSignedOut(false);
       setStatusNotice(null);
+      setLocalInterruptedTurn(null);
       setStreamingAssistantText('');
       setIsStreaming(true);
+      if (!params.retry) {
+        setRetryDismissed(true);
+        setIncompleteTurn(null);
+      } else {
+        setRetryDismissed(false);
+        setIncompleteTurn(null);
+      }
 
       clearStillWorkingTimer();
       stillWorkingTimerRef.current = setTimeout(() => {
@@ -1985,34 +2742,77 @@ export function ProductionLessonWorkspace({
       };
       activeTurnRef.current = activeTurn;
 
-      const { messages: messagesBefore, incompleteTurn: incompleteBefore } = stateRef.current;
-      let optimisticUserMsg: UIMessage | null = null;
-      if (!params.retry && params.userText) {
-        optimisticUserMsg = {
-          id: makeClientId('usr'),
-          role: 'user',
-          parts: [{ type: 'text', text: params.userText }],
-        };
-        setMessages((prev) => [...prev, optimisticUserMsg!]);
-      }
+      const { messages: messagesBefore, incompleteTurn: incompleteBefore } = curState;
+      const draftSeqAtSend = composerDraftWriteSeqRef.current;
 
-      if (params.retry) {
-        setIncompleteTurn(null);
-      }
+      // Sending a new message re-engages bottom auto-scroll as today (#147)
+      isTutorPinnedToBottomRef.current = true;
+      pendingAutoViewScrollRef.current = {
+        logicalTurnId: params.logicalTurnId,
+        originBeatIndex: curBeatIdx,
+        originBeatId: curBeatId,
+        cancelled: false,
+        targetSurfaceId: null,
+      };
+
+      let anchorSeq =
+        typeof params.anchorSeq === 'number' && params.anchorSeq > 0
+          ? params.anchorSeq
+          : getMaxKnownMessageSeq(curState.messages, curState.messageSeqs) + 1;
+
+      const userMsgForTurn: UIMessage | null =
+        params.existingUserMessage ??
+        (!params.retry && params.userText
+          ? {
+              id: makeClientId('usr'),
+              role: 'user',
+              parts: [{ type: 'text', text: params.userText }],
+            }
+          : null);
+      const userTextForMatch =
+        params.userText ??
+        (userMsgForTurn ? getMessagePlainText(userMsgForTurn) : undefined);
+
+      setLiveTurn({
+        logicalTurnId: params.logicalTurnId,
+        userMessage: userMsgForTurn,
+        assistantText: '',
+        anchorSeq,
+        newView: null,
+      });
 
       const projections = buildSurfaceProjections(
-        stateRef.current.surfaces,
-        stateRef.current.dirtyDraftOverlay
+        curState.surfaces,
+        curState.dirtyDraftOverlay
       );
 
       let reply = '';
+      let createdNewView: DataNewViewPayload | null = null;
       let turnStatus: DataTurnStatusPayload | null = null;
       let saved = false;
       let stopped = false;
+      let refused = false;
       let failure: string | null = null;
       let refresh = true;
+      let preHeaderSilenceTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const clearTypedDraftIfUnchanged = () => {
+        if (
+          params.typed &&
+          draftSeqAtSend === composerDraftWriteSeqRef.current &&
+          stateRef.current.learnerId
+        ) {
+          clearComposerDraft(makeLessonComposerDraftKey(stateRef.current.learnerId, lessonId));
+        }
+      };
 
       try {
+        preHeaderSilenceTimer = setTimeout(() => {
+          if (!activeTurn.stoppedByLearner) {
+            controller.abort('pre_header_silence');
+          }
+        }, DEFAULT_TUTOR_SILENCE_TIMEOUT_MS);
+
         const res = await fetch('/api/tutor', {
           method: 'POST',
           credentials: 'same-origin',
@@ -2022,30 +2822,52 @@ export function ProductionLessonWorkspace({
             sessionId,
             logicalTurnId: params.logicalTurnId,
             retry: params.retry,
+            beatIndex: curBeatIdx,
+            ...(curBeatId ? { beatId: curBeatId } : {}),
+            lessonView: curLessonView === 'quiz' ? 'quiz' : 'step',
+            quizQuestionIndex: curQuizIdx,
             ...(params.showAnotherWay ? { showAnotherWay: true } : {}),
             ...(params.submissionId ? { submissionId: params.submissionId } : {}),
             ...(params.widgetEvent ? { widgetEvent: params.widgetEvent } : {}),
             ...(projections.length > 0 ? { surfaceProjections: projections } : {}),
-            messages: optimisticUserMsg ? [optimisticUserMsg] : [],
+            messages: userMsgForTurn ? [userMsgForTurn] : [],
           }),
         });
+        if (preHeaderSilenceTimer) {
+          clearTimeout(preHeaderSilenceTimer);
+          preHeaderSilenceTimer = null;
+        }
 
         const serverTurnId = res.headers.get('X-Introspect-Turn-Id');
         if (serverTurnId) {
           activeTurn.turnId = serverTurnId;
         }
+        const serverAnchorHeader = Number(res.headers.get('X-Introspect-Anchor-Seq'));
+        if (Number.isInteger(serverAnchorHeader) && serverAnchorHeader > 0) {
+          anchorSeq = serverAnchorHeader;
+          setLiveTurn((prev) => (prev ? { ...prev, anchorSeq: serverAnchorHeader } : prev));
+        }
 
         if (res.status === 204) {
-          stopped = true;
+          clearTypedDraftIfUnchanged();
+          stopped = Boolean(activeTurn.stoppedByLearner);
+        } else if (res.status === 401) {
+          handlePrepareSignIn();
+          setTurnSignedOut(true);
+          refused = true;
+          refresh = false;
         } else if (!res.ok) {
           const errJson = (await res.json().catch(() => null)) as Record<string, unknown> | null;
           const lockInfo = res.status === 403 ? extractAssessmentLockFrom403(errJson) : null;
           const notice =
             res.status === 429 || res.status === 503 ? extractDegradationNotice(errJson) : null;
           if (errJson?.code === 'TURN_FENCED') {
+            clearTypedDraftIfUnchanged();
             stopped = true;
           } else if (lockInfo) {
             setAssessmentLock(lockInfo);
+            wasLockedRef.current = true;
+            refused = true;
             refresh = false;
           } else if (
             isGuestMessageLimitPayload(errJson) ||
@@ -2054,32 +2876,57 @@ export function ProductionLessonWorkspace({
             setGuestMode(true);
             setGuestMessagesUsed((prev) => Math.max(prev, guestMessageLimit));
             setDegradationNotice(null);
+            refused = true;
             refresh = false;
           } else if (notice) {
             setDegradationNotice(notice);
+            refused = true;
             refresh = false;
-          } else {
+          } else if (res.status >= 400 && res.status < 500) {
             failure = describeRequestError(
               errJson,
               "The Tutor couldn't reply. Try again.",
               res.status
             );
+            refused = true;
+            refresh = false;
+          } else {
+            failure = describeRequestError(
+              errJson,
+              TUTOR_REPLY_INTERRUPTED_MESSAGE,
+              res.status
+            );
           }
         } else {
+          clearTypedDraftIfUnchanged();
           setDegradationNotice(null);
           if ((res.headers.get('content-type') ?? '').includes('application/json')) {
             saved = true;
           } else if (res.body) {
             // A widget that can't be built shows only the Tutor's plain explanation (#66)
-            const result = await readTutorStream(res.body, {
-              onText: (replySoFar) => {
-                reply = replySoFar;
-                setStreamingAssistantText(replySoFar);
+            const result = await readTutorStream(
+              res.body,
+              {
+                onText: (replySoFar) => {
+                  reply = replySoFar;
+                  setStreamingAssistantText(replySoFar);
+                  setLiveTurn((prev) => (prev ? { ...prev, assistantText: replySoFar } : prev));
+                },
+                onCitations: (incoming) => setCitations((prev) => mergeCitations(prev, incoming)),
+                onSurface: (payload) =>
+                  setSurfaces((prev) => applyDataA2uiToSurfaces(prev, payload)),
+                onNewView: (payload) => {
+                  createdNewView = payload;
+                  setLiveTurn((prev) => (prev ? { ...prev, newView: payload } : prev));
+                  const guard = pendingAutoViewScrollRef.current;
+                  if (guard && guard.logicalTurnId === params.logicalTurnId && !guard.cancelled) {
+                    guard.targetSurfaceId = payload.surfaceId;
+                    setViewScrollTriggerSeq((n) => n + 1);
+                  }
+                },
               },
-              onCitations: (incoming) => setCitations((prev) => mergeCitations(prev, incoming)),
-              onSurface: (payload) =>
-                setSurfaces((prev) => applyDataA2uiToSurfaces(prev, payload)),
-            });
+              { silenceTimeoutMs: DEFAULT_TUTOR_SILENCE_TIMEOUT_MS }
+            );
             turnStatus = result.turnStatus;
             saved = turnStatus !== null;
             if (result.errorText?.includes('GUEST_MESSAGE_LIMIT_REACHED')) {
@@ -2087,6 +2934,7 @@ export function ProductionLessonWorkspace({
               setGuestMessagesUsed((prev) => Math.max(prev, guestMessageLimit));
               setDegradationNotice(null);
               failure = null;
+              refused = true;
               refresh = false;
             } else {
               failure = result.errorText ?? (saved ? null : TUTOR_REPLY_INTERRUPTED_MESSAGE);
@@ -2095,12 +2943,27 @@ export function ProductionLessonWorkspace({
             failure = TUTOR_REPLY_INTERRUPTED_MESSAGE;
           }
         }
-      } catch {
+      } catch (err) {
+        if (err instanceof TutorStreamSilenceError) {
+          controller.abort('stream_silence');
+        }
         failure = TUTOR_REPLY_INTERRUPTED_MESSAGE;
+      } finally {
+        if (preHeaderSilenceTimer) {
+          clearTimeout(preHeaderSilenceTimer);
+          preHeaderSilenceTimer = null;
+        }
+      }
+
+      if (!isMountedRef.current) {
+        clearStillWorkingTimer();
+        activeAbortRef.current = null;
+        activeTurnRef.current = null;
+        return;
       }
 
       try {
-        if (controller.signal.aborted && !saved) stopped = true;
+        if (activeTurn.stoppedByLearner && !saved) stopped = true;
         await activeTurn.stopRequest;
 
         if (
@@ -2115,55 +2978,224 @@ export function ProductionLessonWorkspace({
           });
         }
 
-        const session = refresh ? await fetchSession(true) : 'failed';
-        if (typeof session === 'object') {
-          // The connection can drop after the save, so the saved conversation decides
-          if (
-            !saved &&
-            params.userText &&
-            learnerMessageWasSaved(messagesBefore, session.messages ?? [], params.userText)
-          ) {
-            saved = true;
-            failure = null;
+        if (refused) {
+          if (params.typed && params.userText) {
+            setComposerInput((prev) => (prev.trim().length > 0 ? prev : params.userText!));
           }
-          // The Retry banner or the "still replying" state already covers these
-          if (
-            failure === TUTOR_REPLY_INTERRUPTED_MESSAGE &&
-            (params.retry || session.runningTurn?.logicalTurnId === params.logicalTurnId)
-          ) {
-            failure = null;
+          if (params.retry && incompleteBefore) {
+            setIncompleteTurn(incompleteBefore);
           }
-        } else if (session === 'failed') {
-          if (saved && reply) {
-            setMessages((prev) => [
-              ...prev,
-              { id: makeClientId('ast'), role: 'assistant', parts: [{ type: 'text', text: reply }] },
-            ]);
-          } else if (!saved && optimisticUserMsg) {
-            setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg!.id));
-          }
-          if (!saved && params.retry) setIncompleteTurn(incompleteBefore);
+          if (failure) setTurnError(failure);
+          return;
         }
 
-        if (!saved && params.typed && params.userText) {
-          setComposerInput((prev) => (prev.trim().length > 0 ? prev : params.userText!));
+        const session = refresh
+          ? await fetchSession(true, {
+              preserveLocalView: true,
+              timeoutMs: saved ? undefined : 3_500,
+              suppressRefreshError: stopped,
+            })
+          : 'failed';
+
+        if (stopped) {
+          const serverHasStoppedTurn =
+            typeof session === 'object' &&
+            ((userTextForMatch &&
+              learnerMessageWasSaved(messagesBefore, session.messages ?? [], userTextForMatch)) ||
+              (session.unfinishedTurns ?? []).some(
+                (t) => t.logicalTurnId === params.logicalTurnId
+              ));
+          if (!serverHasStoppedTurn) {
+            if (userMsgForTurn) {
+              setLocalInterruptedTurn({
+                logicalTurnId: params.logicalTurnId,
+                userMessage: userMsgForTurn,
+                partialAssistantText: reply,
+                anchorSeq,
+                kind: reply.trim().length > 0 ? 'stopped_partial' : 'stopped_early',
+                showAnotherWay: params.showAnotherWay,
+                submissionId: params.submissionId,
+                beatId: curBeatId,
+                beatIndex: curBeatIdx,
+                lessonView: curLessonView,
+                quizQuestionIndex: curQuizIdx,
+                widgetEvent: params.widgetEvent,
+              });
+              setRetryDismissed(false);
+            } else {
+              setStatusNotice(
+                reply.trim().length > 0 ? 'Stopped' : 'Stopped before the reply began.'
+              );
+            }
+          }
+          return;
         }
-        if (stopped) setStatusNotice('Reply stopped.');
-        else if (failure) setTurnError(failure);
+
+        if (saved) {
+          if (session === 'failed') {
+            const assistantParts: UIMessage['parts'] = [
+              ...(reply ? [{ type: 'text' as const, text: reply }] : []),
+              ...(createdNewView
+                ? [
+                    {
+                      type: 'data-new-view',
+                      data: createdNewView,
+                    } as unknown as UIMessage['parts'][number],
+                  ]
+                : []),
+            ];
+            if (userMsgForTurn) {
+              setMessages((prev) => [
+                ...prev,
+                userMsgForTurn,
+                ...(assistantParts.length > 0
+                  ? [
+                      {
+                        id: makeClientId('ast'),
+                        role: 'assistant' as const,
+                        parts: assistantParts,
+                      },
+                    ]
+                  : []),
+              ]);
+            } else if (assistantParts.length > 0) {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: makeClientId('ast'),
+                  role: 'assistant',
+                  parts: assistantParts,
+                },
+              ]);
+            }
+          }
+          return;
+        }
+
+        // Unconfirmed / interrupted / silent stream: check whether an assessment lock stopped it
+        if (!guestMode) {
+          const serverStillRunning =
+            typeof session === 'object' &&
+            session.runningTurn?.logicalTurnId === params.logicalTurnId;
+          const serverSavedReply =
+            typeof session === 'object' &&
+            ((userTextForMatch &&
+              learnerMessageWasSaved(messagesBefore, session.messages ?? [], userTextForMatch)) ||
+              (params.retry && (session.messages ?? []).length > messagesBefore.length));
+          if (!serverStillRunning && !serverSavedReply) {
+            try {
+              const gateRes = await fetch('/api/assessments/gate-status', {
+                cache: 'no-store',
+                credentials: 'same-origin',
+                signal:
+                  typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+                    ? AbortSignal.timeout(2_500)
+                    : undefined,
+              });
+              if (gateRes.ok) {
+                const gateStatus = (await gateRes.json()) as AssessmentGateStatusDTO;
+                if (gateStatus.activeAttempt) {
+                  setAssessmentLock(gateStatus.activeAttempt);
+                  wasLockedRef.current = true;
+                  return;
+                }
+              }
+            } catch {
+              // Ignore gate check timeout when server itself is unreachable
+            }
+          }
+        }
+
+        if (typeof session === 'object') {
+          // 1. Server already finished and committed the turn
+          const completedOnServer =
+            (userTextForMatch &&
+              learnerMessageWasSaved(messagesBefore, session.messages ?? [], userTextForMatch)) ||
+            (params.retry && (session.messages ?? []).length > messagesBefore.length);
+          if (completedOnServer) {
+            return;
+          }
+
+          // 2. Server is STILL generating this reply -> keep "Tutor is thinking…" and poll every 2.5s
+          if (session.runningTurn?.logicalTurnId === params.logicalTurnId) {
+            if (
+              reply.length > (session.runningTurn.partialAssistantText?.length ?? 0)
+            ) {
+              setRunningTurn({
+                ...session.runningTurn,
+                partialAssistantText: reply,
+                hasVisibleOutput: reply.trim().length > 0,
+              });
+            }
+            return;
+          }
+
+          // 3. Server recorded an unfinished turn (failed/stopped-early) -> keep any longer local partial text
+          const serverUnfinished = (session.unfinishedTurns ?? []).find(
+            (t) => t.logicalTurnId === params.logicalTurnId
+          );
+          if (serverUnfinished) {
+            if (reply.length > (serverUnfinished.partialAssistantText?.length ?? 0)) {
+              setUnfinishedTurns((prev) =>
+                prev.map((t) =>
+                  t.id === serverUnfinished.id ? { ...t, partialAssistantText: reply } : t
+                )
+              );
+            }
+            return;
+          }
+
+          // 4. Server has an incomplete_length / incomplete_empty banner
+          if (
+            session.latestIncompleteTurn &&
+            (session.latestIncompleteTurn.status === 'incomplete_length' ||
+              session.latestIncompleteTurn.status === 'incomplete_empty')
+          ) {
+            return;
+          }
+        }
+
+        // 5. Turn never started on server, ended without full text, or server didn't answer:
+        //    keep question + any partial text received so far with "The connection was interrupted." + "Try again"
+        if (params.retry && incompleteBefore) {
+          setIncompleteTurn(incompleteBefore);
+          if (failure) setTurnError(failure);
+        } else if (userMsgForTurn) {
+          setLocalInterruptedTurn({
+            logicalTurnId: params.logicalTurnId,
+            userMessage: userMsgForTurn,
+            partialAssistantText: reply,
+            anchorSeq,
+            kind: 'interrupted',
+            showAnotherWay: params.showAnotherWay,
+            submissionId: params.submissionId,
+            beatId: curBeatId,
+            beatIndex: curBeatIdx,
+            lessonView: curLessonView,
+            quizQuestionIndex: curQuizIdx,
+            widgetEvent: params.widgetEvent,
+          });
+          setRetryDismissed(false);
+        } else if (failure) {
+          setTurnError(failure);
+        }
       } finally {
         clearStillWorkingTimer();
         activeAbortRef.current = null;
         activeTurnRef.current = null;
+        setLiveTurn(null);
         setStreamingAssistantText('');
         setIsStreaming(false);
       }
     },
     [
       sessionId,
+      guestMode,
       stillWorkingDelayMs,
       guestMessageLimit,
       clearStillWorkingTimer,
       fetchSession,
+      handlePrepareSignIn,
       extractAssessmentLockFrom403,
     ]
   );
@@ -2171,8 +3203,24 @@ export function ProductionLessonWorkspace({
   const guestReturnTo =
     lessonView === 'complete' && nextStep?.href ? nextStep.href : `/lessons/${lessonId}`;
 
+  const handleComposerChange = useCallback(
+    (nextValue: string) => {
+      composerDraftWriteSeqRef.current += 1;
+      if (pendingAutoViewScrollRef.current) {
+        pendingAutoViewScrollRef.current.cancelled = true;
+      }
+      setComposerInput(nextValue);
+      const lid = stateRef.current.learnerId;
+      if (lid) {
+        writeComposerDraft(makeLessonComposerDraftKey(lid, lessonId), nextValue);
+      }
+    },
+    [lessonId]
+  );
+
   const handleSendMessage = useCallback(
     (overrideText?: string, extra?: { widgetEvent?: WidgetActionEvent }) => {
+      if (!overrideText && sendGuardRef.current.isGuarded()) return;
       const {
         composerInput: curInput,
         tutorBusy: curTutorBusy,
@@ -2183,6 +3231,13 @@ export function ProductionLessonWorkspace({
       const trimmed = (overrideText ?? curInput).trim();
       if (!trimmed || curTutorBusy || !curSessionId || curLock || curGuestLimit) return;
       if (activeTurnRef.current) return;
+      if (!isUserMessageWithinLimit(trimmed)) {
+        isTutorPinnedToBottomRef.current = true;
+        setTurnSignedOut(false);
+        setTurnError(TUTOR_MESSAGE_TOO_LONG_MESSAGE);
+        return;
+      }
+      stopGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
       if (!overrideText) setComposerInput('');
       void executeTutorTurn({
         userText: trimmed,
@@ -2275,6 +3330,10 @@ export function ProductionLessonWorkspace({
     if (!sid || !target) return false;
     clearStillWorkingTimer();
 
+    if (activeTurn) {
+      activeTurn.stoppedByLearner = true;
+    }
+
     const stopRequest = fetch('/api/tutor/stop', {
       method: 'POST',
       credentials: 'same-origin',
@@ -2284,21 +3343,29 @@ export function ProductionLessonWorkspace({
         logicalTurnId: target.logicalTurnId,
         turnId: target.turnId,
       }),
-    }).catch(() => {});
+    })
+      .then((res) => {
+        if (res.status === 401) {
+          handlePrepareSignIn();
+          setTurnSignedOut(true);
+        }
+      })
+      .catch(() => {});
     if (activeTurn) {
       activeTurn.stopRequest = stopRequest;
       activeAbortRef.current?.abort();
     }
     await stopRequest;
     return true;
-  }, [clearStillWorkingTimer]);
+  }, [clearStillWorkingTimer, handlePrepareSignIn]);
 
   const handleStopTurn = async () => {
+    if (stopGuardRef.current.isGuarded()) return;
+    sendGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
     const startedHere = activeTurnRef.current !== null;
     // A turn started here finishes its own cleanup in executeTutorTurn
     if (!(await stopRunningReply()) || startedHere) return;
-    setStatusNotice('Reply stopped.');
-    await fetchSession(true);
+    await fetchSession(true, { preserveLocalView: true });
   };
 
   const handleRetryIncomplete = () => {
@@ -2311,19 +3378,63 @@ export function ProductionLessonWorkspace({
     });
   };
 
-  // Shared part of a successful step or quiz change
+  const handleTryAgainTurn = useCallback(
+    (turn: TurnSummaryDTO) => {
+      if (stateRef.current.tutorBusy || !stateRef.current.sessionId || stateRef.current.assessmentLock) {
+        return;
+      }
+      const promptText = turn.userMessage ? getMessagePlainText(turn.userMessage) : undefined;
+      void executeTutorTurn({
+        userText: promptText,
+        existingUserMessage: turn.userMessage ?? null,
+        logicalTurnId: turn.logicalTurnId,
+        retry: true,
+        anchorSeq: turn.anchorSeq ?? undefined,
+        showAnotherWay: Boolean(turn.showAnotherWay),
+        submissionId: turn.submissionId ?? undefined,
+        beatId: turn.beatId ?? null,
+        beatIndex: turn.beatIndex ?? null,
+        lessonView: turn.lessonView ?? null,
+      });
+    },
+    [executeTutorTurn]
+  );
+
+  const handleTryAgainLocal = useCallback(
+    (local: LocalInterruptedTurnState) => {
+      if (stateRef.current.tutorBusy || !stateRef.current.sessionId || stateRef.current.assessmentLock) {
+        return;
+      }
+      const promptText = getMessagePlainText(local.userMessage);
+      void executeTutorTurn({
+        userText: promptText,
+        existingUserMessage: local.userMessage,
+        logicalTurnId: local.logicalTurnId,
+        retry: true,
+        anchorSeq: local.anchorSeq,
+        showAnotherWay: local.showAnotherWay,
+        submissionId: local.submissionId,
+        beatId: local.beatId ?? null,
+        beatIndex: local.beatIndex ?? null,
+        lessonView: local.lessonView ?? null,
+        quizQuestionIndex: local.quizQuestionIndex ?? null,
+        widgetEvent: local.widgetEvent,
+      });
+    },
+    [executeTutorTurn]
+  );
+
+  // Shared part of a successful step or quiz change (never stops a running Tutor reply, #146)
   const applyNavigation = useCallback(
     (
       body: {
         surfaces?: PersistedSurfaceDTO[];
         widgetErrors?: StepWidgetLoadErrorDTO[];
         pinnedContentReleaseId?: string;
-      } | null,
-      stoppedReply: boolean
+      } | null
     ) => {
       navigationEpochRef.current += 1;
       removeLinkedStepFromAddress();
-      setRunningTurn(null);
       const { sessionId: sid, learnerId: lid, pinnedReleaseId: releaseId } = stateRef.current;
       if (Array.isArray(body?.surfaces)) {
         applyServerSurfaces(body.surfaces, body.widgetErrors ?? [], {
@@ -2335,13 +3446,16 @@ export function ProductionLessonWorkspace({
       }
       const nextReleaseId = body?.pinnedContentReleaseId || releaseId;
       setPinnedReleaseId(nextReleaseId);
-      if (stoppedReply || nextReleaseId !== releaseId) void fetchSession(true);
+      if (nextReleaseId !== releaseId) void fetchSession(true, { preserveLocalView: true });
     },
     [applyServerSurfaces, fetchSession, removeLinkedStepFromAddress]
   );
 
   const applyLocalReadOnlyStep = useCallback(
-    (targetBeatIndex: number) => {
+    (targetBeatIndex: number, options?: { skipHeadingFocus?: boolean }) => {
+      if (pendingAutoViewScrollRef.current) {
+        pendingAutoViewScrollRef.current.cancelled = true;
+      }
       const safeTotal = Math.max(1, beats.length);
       const clamped = Math.max(0, Math.min(targetBeatIndex, safeTotal - 1));
       navigationEpochRef.current += 1;
@@ -2362,53 +3476,106 @@ export function ProductionLessonWorkspace({
           updatedAt: new Date().toISOString(),
         };
       });
-      pendingHeadingFocusRef.current = true;
-      setFocusRequestSeq((n) => n + 1);
+      if (!options?.skipHeadingFocus) {
+        pendingManualViewScrollRef.current = null;
+        pendingHeadingFocusRef.current = true;
+        setFocusRequestSeq((n) => n + 1);
+      }
     },
     [beats.length, lessonId]
   );
+
+  const beginBottomBarBusy = useCallback((armCooldown = true) => {
+    navInFlightRef.current = true;
+    if (armCooldown) {
+      bottomBarGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
+    }
+    if (busyGreyTimerRef.current) clearTimeout(busyGreyTimerRef.current);
+    // Buttons that turn grey today do so only if navigation takes more than 300 ms (#151).
+    busyGreyTimerRef.current = setTimeout(() => {
+      busyGreyTimerRef.current = null;
+      if (navInFlightRef.current && isMountedRef.current) {
+        setProgressBusy(true);
+      }
+    }, BUSY_GREY_DELAY_MS);
+  }, []);
+
+  const endBottomBarBusy = useCallback((clearCooldown = false) => {
+    navInFlightRef.current = false;
+    if (busyGreyTimerRef.current) {
+      clearTimeout(busyGreyTimerRef.current);
+      busyGreyTimerRef.current = null;
+    }
+    setProgressBusy(false);
+    if (clearCooldown) {
+      bottomBarGuardRef.current.clear();
+    }
+  }, []);
 
   const runStepNavigationAction = useCallback(
     async (
       payload:
         | { action: 'go_to_beat'; beatIndex: number }
-        | { action: 'advance_beat'; beatIndex: number }
+        | { action: 'advance_beat'; beatIndex: number },
+      options?: { skipHeadingFocus?: boolean; ignoreCooldown?: boolean; skipArmCooldown?: boolean }
     ) => {
-      if (progressBusy) return;
+      if (navInFlightRef.current) return;
+      if (!options?.ignoreCooldown && bottomBarGuardRef.current.isGuarded()) return;
       const safeTotal = Math.max(1, beats.length);
       if (payload.beatIndex < 0 || payload.beatIndex >= safeTotal) return;
       const targetBeatIndex =
         payload.action === 'advance_beat'
           ? Math.min(safeTotal - 1, payload.beatIndex + 1)
           : payload.beatIndex;
+      if (pendingAutoViewScrollRef.current) {
+        pendingAutoViewScrollRef.current.cancelled = true;
+      }
+      if (!options?.skipHeadingFocus) {
+        pendingManualViewScrollRef.current = null;
+      }
       if (
         payload.action === 'go_to_beat' &&
         lessonView === 'step' &&
         targetBeatIndex === (progress?.currentBeatIndex ?? 0)
       ) {
-        pendingHeadingFocusRef.current = true;
-        setFocusRequestSeq((n) => n + 1);
+        if (!options?.skipHeadingFocus) {
+          pendingHeadingFocusRef.current = true;
+          setFocusRequestSeq((n) => n + 1);
+        }
         return;
       }
       // Keep the lesson genuinely readable while an assessment lock is active without firing 403 mutations
       if (stateRef.current.assessmentLock) {
-        applyLocalReadOnlyStep(targetBeatIndex);
+        if (!options?.skipArmCooldown) {
+          bottomBarGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
+        }
+        applyLocalReadOnlyStep(targetBeatIndex, options);
         return;
       }
       if (!sessionId) return;
-      setProgressBusy(true);
+      beginBottomBarBusy(!options?.skipArmCooldown);
       setProgressError(null);
+      setProgressSignedOut(false);
+      let failed = false;
       try {
-        const stoppedReply = await stopRunningReply();
-        const res = await fetch('/api/lesson/progress', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sessionId,
-            ...payload,
-          }),
-        });
+        let res: Response;
+        try {
+          res = await fetch('/api/lesson/progress', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sessionId,
+              ...payload,
+            }),
+          });
+        } catch {
+          throw new LessonActionError('no_answer');
+        }
+        if (res.status === 401) {
+          handlePrepareSignIn();
+          throw new LessonActionError('signed_out', undefined, 401);
+        }
         const body = (await res.json().catch(() => null)) as
           | ({
               progress?: LessonProgressDTO;
@@ -2417,6 +3584,8 @@ export function ProductionLessonWorkspace({
               pinnedContentReleaseId?: string;
               surfaces?: PersistedSurfaceDTO[];
               messages?: UIMessage[];
+              messageSeqs?: Record<string, number>;
+              messageStatuses?: Record<string, StoredMessageStatus>;
               widgetErrors?: StepWidgetLoadErrorDTO[];
               error?: string;
             } & Record<string, unknown>)
@@ -2425,17 +3594,24 @@ export function ProductionLessonWorkspace({
           const lockInfo = extractAssessmentLockFrom403(body);
           if (lockInfo) {
             setAssessmentLock(lockInfo);
-            applyLocalReadOnlyStep(targetBeatIndex);
+            wasLockedRef.current = true;
+            applyLocalReadOnlyStep(targetBeatIndex, options);
             return;
           }
         }
         if (!res.ok) {
-          throw new Error(
-            describeRequestError(body, "We couldn't change the step. Try again.", res.status)
+          if (body === null && res.status >= 500) {
+            throw new LessonActionError('no_answer');
+          }
+          throw new LessonActionError(
+            'server_error',
+            describeRequestError(body, "We couldn't change the step. Try again.", res.status),
+            res.status
           );
         }
-        applyNavigation(body, stoppedReply);
+        applyNavigation(body);
         if (body?.progress) {
+          serverBeatIndexRef.current = body.progress.currentBeatIndex;
           setProgress(body.progress);
         }
         setLessonView(body?.lessonView ?? 'step');
@@ -2445,36 +3621,57 @@ export function ProductionLessonWorkspace({
         if (Array.isArray(body?.messages)) {
           setMessages(body.messages);
         }
-        pendingHeadingFocusRef.current = true;
-        setFocusRequestSeq((n) => n + 1);
+        if (body?.messageSeqs) {
+          setMessageSeqs(body.messageSeqs);
+        }
+        if (body?.messageStatuses) {
+          setMessageStatuses(body.messageStatuses);
+        }
+        if (!options?.skipHeadingFocus) {
+          pendingHeadingFocusRef.current = true;
+          setFocusRequestSeq((n) => n + 1);
+        } else {
+          setViewScrollTriggerSeq((n) => n + 1);
+        }
       } catch (err) {
-        setProgressError(err instanceof Error ? err.message : 'Unable to change step');
+        failed = true;
+        const normalized = normalizeLessonActionError(err);
+        if (normalized.kind === 'signed_out') {
+          setProgressSignedOut(true);
+          setProgressError(null);
+        } else {
+          setProgressSignedOut(false);
+          setProgressError(
+            normalized.kind === 'no_answer' ? LESSON_NO_ANSWER_MESSAGE : normalized.message
+          );
+        }
         if (
           typeof document !== 'undefined' &&
           (!document.activeElement || document.activeElement === document.body)
         ) {
           const fallbackTarget =
             lessonView === 'quiz' && quizQuestions.length > 0
-              ? quizHeadingRef.current
+              ? quizProgressRef.current ?? quizHeadingRef.current
               : lessonView === 'complete'
                 ? endHeadingRef.current
                 : stepHeadingRef.current;
           fallbackTarget?.focus({ preventScroll: true });
         }
       } finally {
-        setProgressBusy(false);
+        endBottomBarBusy(failed);
       }
     },
     [
       sessionId,
-      progressBusy,
       beats.length,
       lessonView,
       quizQuestions.length,
       progress?.currentBeatIndex,
+      beginBottomBarBusy,
+      endBottomBarBusy,
+      handlePrepareSignIn,
       applyLocalReadOnlyStep,
       extractAssessmentLockFrom403,
-      stopRunningReply,
       applyNavigation,
     ]
   );
@@ -2485,10 +3682,27 @@ export function ProductionLessonWorkspace({
     [runStepNavigationAction]
   );
 
-  const handleAdvanceStep = useCallback(
-    (fromBeatIndex: number) =>
-      runStepNavigationAction({ action: 'advance_beat', beatIndex: fromBeatIndex }),
+  const handleGoToStepOutsideBar = useCallback(
+    (targetBeatIndex: number) =>
+      runStepNavigationAction(
+        { action: 'go_to_beat', beatIndex: targetBeatIndex },
+        { ignoreCooldown: true, skipArmCooldown: true }
+      ),
     [runStepNavigationAction]
+  );
+
+  const handleAdvanceStep = useCallback(
+    (fromBeatIndex: number) => {
+      const safeTotal = Math.max(1, beats.length);
+      if (fromBeatIndex !== serverBeatIndexRef.current) {
+        return runStepNavigationAction({
+          action: 'go_to_beat',
+          beatIndex: Math.min(safeTotal - 1, fromBeatIndex + 1),
+        });
+      }
+      return runStepNavigationAction({ action: 'advance_beat', beatIndex: fromBeatIndex });
+    },
+    [beats.length, runStepNavigationAction]
   );
 
   const runQuizProgressAction = useCallback(
@@ -2497,11 +3711,24 @@ export function ProductionLessonWorkspace({
         | { action: 'start_quiz'; questionIndex?: number }
         | { action: 'go_to_quiz_question'; questionIndex: number }
         | { action: 'complete_lesson' }
-        | { action: 'retake_quiz' }
+        | { action: 'retake_quiz' },
+      options?: { ignoreCooldown?: boolean; skipArmCooldown?: boolean }
     ) => {
-      if (!sessionId || progressBusy || stateRef.current.assessmentLock) return;
-      setProgressBusy(true);
+      if (
+        !sessionId ||
+        navInFlightRef.current ||
+        (!options?.ignoreCooldown && bottomBarGuardRef.current.isGuarded()) ||
+        stateRef.current.assessmentLock
+      ) {
+        return;
+      }
+      if (pendingAutoViewScrollRef.current) {
+        pendingAutoViewScrollRef.current.cancelled = true;
+      }
+      pendingManualViewScrollRef.current = null;
+      beginBottomBarBusy(!options?.skipArmCooldown);
       setProgressError(null);
+      setProgressSignedOut(false);
 
       if (payload.action === 'retake_quiz') {
         for (const { surfaceId } of quizQuestions) {
@@ -2510,14 +3737,23 @@ export function ProductionLessonWorkspace({
         }
       }
 
+      let failed = false;
       try {
-        const stoppedReply = await stopRunningReply();
-        const res = await fetch('/api/lesson/progress', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId, ...payload }),
-        });
+        let res: Response;
+        try {
+          res = await fetch('/api/lesson/progress', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessionId, ...payload }),
+          });
+        } catch {
+          throw new LessonActionError('no_answer');
+        }
+        if (res.status === 401) {
+          handlePrepareSignIn();
+          throw new LessonActionError('signed_out', undefined, 401);
+        }
         const body = (await res.json().catch(() => null)) as
           | ({
               progress?: LessonProgressDTO;
@@ -2536,16 +3772,25 @@ export function ProductionLessonWorkspace({
           const lockInfo = extractAssessmentLockFrom403(body);
           if (lockInfo) {
             setAssessmentLock(lockInfo);
+            wasLockedRef.current = true;
             return;
           }
         }
         if (!res.ok) {
-          throw new Error(
-            describeRequestError(body, "We couldn't update the quiz. Try again.", res.status)
+          if (body === null && res.status >= 500) {
+            throw new LessonActionError('no_answer');
+          }
+          throw new LessonActionError(
+            'server_error',
+            describeRequestError(body, "We couldn't update the quiz. Try again.", res.status),
+            res.status
           );
         }
-        applyNavigation(body, stoppedReply);
-        if (body?.progress) setProgress(body.progress);
+        applyNavigation(body);
+        if (body?.progress) {
+          serverBeatIndexRef.current = body.progress.currentBeatIndex;
+          setProgress(body.progress);
+        }
         if (body?.lessonView) setLessonView(body.lessonView);
         if (typeof body?.quizQuestionIndex === 'number') {
           setQuizQuestionIndex(body.quizQuestionIndex);
@@ -2558,17 +3803,28 @@ export function ProductionLessonWorkspace({
         pendingHeadingFocusRef.current = true;
         setFocusRequestSeq((n) => n + 1);
       } catch (err) {
-        setProgressError(err instanceof Error ? err.message : 'Unable to update quiz state');
+        failed = true;
+        const normalized = normalizeLessonActionError(err);
+        if (normalized.kind === 'signed_out') {
+          setProgressSignedOut(true);
+          setProgressError(null);
+        } else {
+          setProgressSignedOut(false);
+          setProgressError(
+            normalized.kind === 'no_answer' ? LESSON_NO_ANSWER_MESSAGE : normalized.message
+          );
+        }
       } finally {
-        setProgressBusy(false);
+        endBottomBarBusy(failed);
       }
     },
     [
       sessionId,
-      progressBusy,
       quizQuestions,
+      beginBottomBarBusy,
+      endBottomBarBusy,
+      handlePrepareSignIn,
       extractAssessmentLockFrom403,
-      stopRunningReply,
       applyNavigation,
       clearDraft,
     ]
@@ -2590,8 +3846,54 @@ export function ProductionLessonWorkspace({
   }, [runQuizProgressAction]);
 
   const handleRetakeQuiz = useCallback(() => {
-    void runQuizProgressAction({ action: 'retake_quiz' });
+    void runQuizProgressAction(
+      { action: 'retake_quiz' },
+      { ignoreCooldown: true, skipArmCooldown: true }
+    );
   }, [runQuizProgressAction]);
+
+  const currentBeatIndex = progress?.currentBeatIndex ?? 0;
+  const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
+  const currentBeat = beats[currentBeatIndex] ?? beats[0];
+  const currentBeatId = currentBeat?.beatId ?? null;
+  currentBeatIdRef.current = currentBeatId;
+  const beatOrder = useMemo(() => beats.map((b) => b.beatId), [beats]);
+
+  const firstBeatIdBySurfaceId = useMemo<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const beat of beats) {
+      for (const aid of beat.assetIds) {
+        const stageId = makeStageSurfaceId(aid);
+        if (!(stageId in map)) {
+          map[stageId] = beat.beatId;
+        }
+      }
+    }
+    return map;
+  }, [beats]);
+
+  const currentSignInHref = useMemo(() => {
+    const returnTo =
+      lessonView === 'quiz'
+        ? buildLessonReturnTo(lessonId, {
+            initialBeatId: null,
+            initialStepNumber: null,
+            initialView: 'quiz',
+            initialQuizQuestionNumber: quizQuestionIndex + 1,
+          })
+        : lessonView === 'complete'
+          ? buildLessonReturnTo(lessonId, {
+              initialBeatId: null,
+              initialStepNumber: null,
+              initialView: 'complete',
+              initialQuizQuestionNumber: null,
+            })
+          : buildLessonReturnTo(lessonId, {
+              initialBeatId: currentBeatId,
+              initialStepNumber: currentBeatIndex + 1,
+            });
+    return `/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
+  }, [lessonId, lessonView, quizQuestionIndex, currentBeatId, currentBeatIndex]);
 
   const widgetCallbacks = useMemo<WidgetCallbacksValue>(
     () => ({
@@ -2601,8 +3903,14 @@ export function ProductionLessonWorkspace({
       onSubmitConceptCheck: handleSubmitConceptCheck,
       onRevealConceptAnswer: handleRevealConceptAnswer,
       onValidateConfig: handleValidateConfig,
+      onResetConfigFile: handleResetConfigFile,
+      activeBeatId: currentBeatId,
       onCommitScenarioStage: handleCommitScenarioStage,
       onResetScenarioWalkthrough: handleResetScenarioWalkthrough,
+      onRefreshSurfaceState: handleRefreshSurfaceState,
+      onClearSurfaceDraft: clearDraft,
+      signInHref: currentSignInHref,
+      onPrepareSignIn: handlePrepareSignIn,
       onAskTutorAboutElement: handleAskTutorAboutElement,
       onTriggerCheckpoint: handleTriggerCheckpoint,
       isTutorStreaming: tutorBusy,
@@ -2610,6 +3918,8 @@ export function ProductionLessonWorkspace({
       onOpenCitation: handleOpenCitation,
       dirtyDraftOverlay,
       hideInlineSources: true,
+      firstBeatIdBySurfaceId,
+      beatOrder,
     }),
     [
       handleDraftChange,
@@ -2618,41 +3928,117 @@ export function ProductionLessonWorkspace({
       handleSubmitConceptCheck,
       handleRevealConceptAnswer,
       handleValidateConfig,
+      handleResetConfigFile,
+      currentBeatId,
       handleCommitScenarioStage,
       handleResetScenarioWalkthrough,
+      handleRefreshSurfaceState,
+      clearDraft,
+      currentSignInHref,
+      handlePrepareSignIn,
       handleAskTutorAboutElement,
       handleTriggerCheckpoint,
       tutorBusy,
       citations,
       handleOpenCitation,
       dirtyDraftOverlay,
+      firstBeatIdBySurfaceId,
+      beatOrder,
     ]
   );
 
-  const currentBeatIndex = progress?.currentBeatIndex ?? 0;
-  const totalBeats = progress?.totalBeats ?? Math.max(1, beats.length);
-  const currentBeat = beats[currentBeatIndex] ?? beats[0];
-  currentBeatIdRef.current = currentBeat?.beatId ?? null;
   const displayLessonTitle = useMemo(
     () => formatLearnerTitle(lessonTitle, lessonLearnerTitle),
     [lessonTitle, lessonLearnerTitle]
   );
 
-  // Move focus to the active step / quiz / end heading and scroll top after user-initiated navigation
+  // Move focus to the active step / quiz question counter / end heading and scroll top after navigation (#151)
   useEffect(() => {
     if (!pendingHeadingFocusRef.current) return;
     pendingHeadingFocusRef.current = false;
+    if (pendingManualViewScrollRef.current) return;
     if (lessonScrollRef.current) {
+      const scrollSeq = ++programmaticLessonScrollSeqRef.current;
+      programmaticLessonScrollRef.current = true;
       lessonScrollRef.current.scrollTop = 0;
+      requestAnimationFrame(() => {
+        if (programmaticLessonScrollSeqRef.current === scrollSeq) {
+          programmaticLessonScrollRef.current = false;
+        }
+      });
     }
     const target =
       lessonView === 'quiz' && quizQuestions.length > 0
-        ? quizHeadingRef.current
+        ? quizProgressRef.current ?? quizHeadingRef.current
         : lessonView === 'complete'
           ? endHeadingRef.current
           : stepHeadingRef.current;
     target?.focus({ preventScroll: true });
   }, [focusRequestSeq, lessonView, currentBeatIndex, quizQuestionIndex, quizQuestions.length]);
+
+  // Allow Page Down, Space, arrow keys, Home and End to scroll the Lesson right after page open
+  // without moving focus away from document.body (so the first Tab still goes to "Skip to main content"),
+  // AND right after activating "Skip to main content" (#151).
+  useEffect(() => {
+    const focusLessonPane = () => {
+      const pane = lessonScrollRef.current;
+      if (!pane || pane.closest('[inert]')) return;
+      pane.focus({ preventScroll: true });
+    };
+
+    const onDocumentClick = (e: MouseEvent) => {
+      const target = e.target instanceof Element ? e.target.closest('a[href="#main-content"]') : null;
+      if (target) {
+        // Focus the scrollable Lesson pane after activating "Skip to main content" (even on repeat presses)
+        requestAnimationFrame(focusLessonPane);
+      }
+    };
+
+    const onHashChange = () => {
+      if (window.location.hash === '#main-content') {
+        focusLessonPane();
+      }
+    };
+
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const pane = lessonScrollRef.current;
+      if (!pane || pane.closest('[inert]')) return;
+      const active = document.activeElement;
+      const isScrollableContainerOrHeading =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        active === mainRef.current ||
+        active === pane ||
+        active === stepHeadingRef.current ||
+        active === quizHeadingRef.current ||
+        active === quizProgressRef.current ||
+        active === endHeadingRef.current;
+      if (!isScrollableContainerOrHeading) return;
+      const nextTop = computeLessonPaneScrollTopForKey(
+        {
+          scrollTop: pane.scrollTop,
+          scrollHeight: pane.scrollHeight,
+          clientHeight: pane.clientHeight,
+        },
+        e.key,
+        e.shiftKey
+      );
+      if (nextTop === null) return;
+      e.preventDefault();
+      pane.scrollTop = nextTop;
+    };
+
+    document.addEventListener('click', onDocumentClick);
+    window.addEventListener('hashchange', onHashChange);
+    window.addEventListener('keydown', onWindowKeyDown);
+    return () => {
+      document.removeEventListener('click', onDocumentClick);
+      window.removeEventListener('hashchange', onHashChange);
+      window.removeEventListener('keydown', onWindowKeyDown);
+    };
+  }, []);
 
   // Partition persisted surfaces into:
   // 1) Current step's authored widget(s)
@@ -2707,6 +4093,224 @@ export function ProductionLessonWorkspace({
     return { stepSurfaces: matchedStep, extraSurfaces: extra };
   }, [beats, currentBeat, currentBeatIndex, surfaces, quizQuestions]);
 
+  const handleExtraSurfaceReady = useCallback(() => {
+    setViewScrollTriggerSeq((n) => n + 1);
+  }, []);
+
+  const handleGoToNewView = useCallback(
+    (view: DataNewViewPayload) => {
+      const curState = stateRef.current;
+      let targetBeatIndex: number | null = null;
+      if (view.beatId) {
+        const idx = curState.beats.findIndex((b) => b.beatId === view.beatId);
+        if (idx >= 0) targetBeatIndex = idx;
+      }
+      if (targetBeatIndex === null && typeof view.beatIndex === 'number' && view.beatIndex >= 0) {
+        targetBeatIndex = Math.min(Math.max(0, curState.beats.length - 1), view.beatIndex);
+      }
+      if (targetBeatIndex === null) {
+        const surface = curState.surfaces.find((s) => s.surfaceId === view.surfaceId);
+        if (surface?.beatId) {
+          const idx = curState.beats.findIndex((b) => b.beatId === surface.beatId);
+          if (idx >= 0) targetBeatIndex = idx;
+        } else if (typeof surface?.beatIndex === 'number' && surface.beatIndex >= 0) {
+          targetBeatIndex = Math.min(Math.max(0, curState.beats.length - 1), surface.beatIndex);
+        }
+      }
+      const resolvedBeatIndex = targetBeatIndex ?? (curState.progress?.currentBeatIndex ?? 0);
+
+      if (!curState.isDesktop) {
+        setTutorSheetOpen(false);
+      }
+      if (pendingAutoViewScrollRef.current) {
+        pendingAutoViewScrollRef.current.cancelled = true;
+      }
+      pendingManualViewScrollRef.current = {
+        surfaceId: view.surfaceId,
+        targetBeatIndex: resolvedBeatIndex,
+      };
+      setViewScrollTriggerSeq((n) => n + 1);
+
+      const curBeatIdx = curState.progress?.currentBeatIndex ?? 0;
+      if (curState.lessonView !== 'step' || curBeatIdx !== resolvedBeatIndex) {
+        void runStepNavigationAction(
+          { action: 'go_to_beat', beatIndex: resolvedBeatIndex },
+          { skipHeadingFocus: true, ignoreCooldown: true, skipArmCooldown: true }
+        );
+      }
+    },
+    [runStepNavigationAction]
+  );
+
+  // Scroll the Lesson side to a newly arrived "Show me another way" view (when not cancelled)
+  // or to the view targeted by clicking "Go to the new view" (#147).
+  useEffect(() => {
+    if (lessonView !== 'step') return;
+    const manualTarget = pendingManualViewScrollRef.current;
+    const autoGuard = pendingAutoViewScrollRef.current;
+
+    let targetSurfaceId: string | null = null;
+    let mode: 'manual' | 'auto' | null = null;
+
+    if (manualTarget && manualTarget.targetBeatIndex === currentBeatIndex) {
+      targetSurfaceId = manualTarget.surfaceId;
+      mode = 'manual';
+    } else if (
+      autoGuard &&
+      !autoGuard.cancelled &&
+      autoGuard.targetSurfaceId &&
+      autoGuard.originBeatIndex === currentBeatIndex &&
+      (isDesktop || !tutorSheetOpen)
+    ) {
+      targetSurfaceId = autoGuard.targetSurfaceId;
+      mode = 'auto';
+    }
+
+    if (!targetSurfaceId || !mode) return;
+    const extraIdx = extraSurfaces.findIndex((s) => s.surfaceId === targetSurfaceId);
+    if (extraIdx < 0) return;
+
+    const requiredSurfaceIds = [
+      ...stepSurfaces.map((s) => s.surfaceId),
+      ...extraSurfaces.slice(0, extraIdx + 1).map((s) => s.surfaceId),
+    ];
+
+    let cancelled = false;
+    let rafId: number | null = null;
+    let settleTimerId: ReturnType<typeof setTimeout> | null = null;
+    let maxWaitTimerId: ReturnType<typeof setTimeout> | null = null;
+    let observer: ResizeObserver | null = null;
+    let hasFocusedTarget = false;
+
+    const finishPending = () => {
+      if (cancelled) return;
+      cancelled = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (settleTimerId !== null) clearTimeout(settleTimerId);
+      if (maxWaitTimerId !== null) clearTimeout(maxWaitTimerId);
+      observer?.disconnect();
+      if (mode === 'manual') {
+        if (pendingManualViewScrollRef.current?.surfaceId === targetSurfaceId) {
+          pendingManualViewScrollRef.current = null;
+        }
+      } else if (pendingAutoViewScrollRef.current?.targetSurfaceId === targetSurfaceId) {
+        pendingAutoViewScrollRef.current.targetSurfaceId = null;
+      }
+    };
+
+    const isCancelledByLearner = () => {
+      if (cancelled) return true;
+      if (mode === 'auto') {
+        const latestAuto = pendingAutoViewScrollRef.current;
+        return !latestAuto || latestAuto.cancelled || latestAuto.targetSurfaceId !== targetSurfaceId;
+      }
+      return pendingManualViewScrollRef.current?.surfaceId !== targetSurfaceId;
+    };
+
+    const applyScrollIfReady = () => {
+      if (isCancelledByLearner()) {
+        finishPending();
+        return;
+      }
+      const container = lessonScrollRef.current;
+      const surfaceEl = document.getElementById(`lesson-surface-${targetSurfaceId}`);
+      if (!container || !surfaceEl) return;
+
+      for (const reqId of requiredSurfaceIds) {
+        const wrapper = container.querySelector<HTMLElement>(
+          `[data-testid="lesson-surface-${reqId}"]`
+        );
+        if (!wrapper) return;
+        const mounted = wrapper.querySelector<HTMLElement>(
+          '.a2ui-surface, [data-testid="surface-error-fallback"]'
+        );
+        if (!mounted || mounted.getBoundingClientRect().height < 24) {
+          return;
+        }
+      }
+
+      const targetEl =
+        extraIdx === 0
+          ? document.getElementById('another-way-heading') ?? surfaceEl
+          : surfaceEl;
+      const nextTop = computeScrollTopToTopOfTarget({
+        scrollTop: container.scrollTop,
+        scrollHeight: container.scrollHeight,
+        clientHeight: container.clientHeight,
+        containerTop: container.getBoundingClientRect().top,
+        targetTop: targetEl.getBoundingClientRect().top,
+        topPaddingPx: 12,
+      });
+
+      const scrollSeq = ++programmaticLessonScrollSeqRef.current;
+      programmaticLessonScrollRef.current = true;
+      container.scrollTop = nextTop;
+      if (!hasFocusedTarget) {
+        hasFocusedTarget = true;
+        targetEl.focus({ preventScroll: true });
+      }
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          if (programmaticLessonScrollSeqRef.current === scrollSeq) {
+            programmaticLessonScrollRef.current = false;
+          }
+        });
+      });
+
+      // Keep following brief initial layout expansion (e.g. widgets above finishing first paint),
+      // then finish once height is stable for 120ms.
+      if (settleTimerId !== null) clearTimeout(settleTimerId);
+      settleTimerId = setTimeout(() => {
+        finishPending();
+      }, 120);
+    };
+
+    const scheduleCheck = () => {
+      if (cancelled) return;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        applyScrollIfReady();
+      });
+    };
+
+    scheduleCheck();
+
+    const container = lessonScrollRef.current;
+    const contentEl = container?.firstElementChild;
+    if (typeof ResizeObserver !== 'undefined' && contentEl) {
+      observer = new ResizeObserver(() => {
+        if (isCancelledByLearner()) {
+          finishPending();
+          return;
+        }
+        scheduleCheck();
+      });
+      observer.observe(contentEl);
+    }
+
+    // Hard safety cap so an unmounted/error surface never leaves an observer running
+    maxWaitTimerId = setTimeout(() => {
+      finishPending();
+    }, 1_500);
+
+    return () => {
+      cancelled = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (settleTimerId !== null) clearTimeout(settleTimerId);
+      if (maxWaitTimerId !== null) clearTimeout(maxWaitTimerId);
+      observer?.disconnect();
+    };
+  }, [
+    viewScrollTriggerSeq,
+    lessonView,
+    currentBeatIndex,
+    stepSurfaces,
+    extraSurfaces,
+    isDesktop,
+    tutorSheetOpen,
+  ]);
+
   // Partition verified official documents into sources cited by the current step's
   // widget(s) and remaining lesson sources tucked behind "N more from this lesson" (#99)
   const { visibleSources: namedStepSources, foldedSources: foldedStepSources } = useMemo(
@@ -2717,10 +4321,34 @@ export function ProductionLessonWorkspace({
   const stepSourcesKey = `${lessonId}:${currentBeat?.beatId ?? `beat-${currentBeatIndex}`}:${currentBeatIndex}`;
 
   const stepStarters = currentBeat?.learner?.starters ?? [];
-  const hasAskedOnCurrentStep = useMemo(
-    () => hasLearnerAskedOnCurrentStep(messages),
-    [messages]
-  );
+  const hasAskedOnCurrentStep = useMemo(() => {
+    if (hasLearnerAskedOnCurrentStep(messages)) return true;
+    // Also treat an in-flight, stopped-early, or interrupted question on the current step as asked
+    const lastOpenerSeq = (() => {
+      let maxOpener = 0;
+      for (let i = 0; i < messages.length; i += 1) {
+        const m = messages[i];
+        if (m.role === 'assistant' && isOpenerMessage(m)) {
+          const seq = messageSeqs[m.id] ?? i + 1;
+          if (seq > maxOpener) maxOpener = seq;
+        }
+      }
+      return maxOpener;
+    })();
+    if (liveTurn?.userMessage && liveTurn.anchorSeq > lastOpenerSeq) return true;
+    if (runningTurn?.userMessage && (runningTurn.anchorSeq ?? Infinity) > lastOpenerSeq) return true;
+    if (
+      unfinishedTurns.some(
+        (t) => Boolean(t.userMessage) && (t.anchorSeq ?? Infinity) > lastOpenerSeq
+      )
+    ) {
+      return true;
+    }
+    if (localInterruptedTurn?.userMessage && localInterruptedTurn.anchorSeq > lastOpenerSeq) {
+      return true;
+    }
+    return false;
+  }, [messages, messageSeqs, liveTurn, runningTurn, unfinishedTurns, localInterruptedTurn]);
 
   const activeCitation = useMemo(
     () =>
@@ -2731,53 +4359,14 @@ export function ProductionLessonWorkspace({
   );
 
   const renderConflictBanner = (surfaceId: string) => {
-    const conflict = draftConflicts[surfaceId];
-    if (!conflict) return null;
+    if (!draftConflicts[surfaceId]) return null;
     return (
-      <div
-        role="alert"
-        data-testid="draft-conflict-banner"
-        data-surface-id={surfaceId}
-        className="panel mb-4 border-warn p-4 text-ui"
-      >
-        <p className="font-medium text-ink">Draft conflict detected</p>
-        <p className="mt-1 text-ink-muted">
-          Another tab or device updated the same field while you were editing. Choose which version
-          to keep:
-        </p>
-        <ul className="mt-2 space-y-1 text-note text-ink-muted">
-          {conflict.conflicts.map((c) => (
-            <li key={c.path}>
-              <span className="font-mono text-ink">{c.path}</span>: yours{' '}
-              <code className="rounded bg-raised px-1 text-accent">
-                {formatConflictValue(c.localValue)}
-              </code>{' '}
-              vs server{' '}
-              <code className="rounded bg-raised px-1 text-ink">
-                {formatConflictValue(c.serverValue)}
-              </code>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => void handleResolveConflictKeepLocal(surfaceId)}
-            data-testid="conflict-keep-local"
-            className="btn-primary"
-          >
-            Keep my edit
-          </button>
-          <button
-            type="button"
-            onClick={() => handleResolveConflictUseServer(surfaceId)}
-            data-testid="conflict-use-server"
-            className="btn-secondary"
-          >
-            Use latest server state
-          </button>
-        </div>
-      </div>
+      <DraftConflictBanner
+        surfaceId={surfaceId}
+        variant="lesson"
+        onKeepLocal={() => void handleResolveConflictKeepLocal(surfaceId)}
+        onUseOther={() => handleResolveConflictUseServer(surfaceId)}
+      />
     );
   };
 
@@ -2791,8 +4380,30 @@ export function ProductionLessonWorkspace({
     >
       <div
         ref={lessonScrollRef}
+        tabIndex={-1}
         data-testid="lesson-teaching-pane"
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+        onScroll={() => {
+          if (!programmaticLessonScrollRef.current && pendingAutoViewScrollRef.current) {
+            pendingAutoViewScrollRef.current.cancelled = true;
+          }
+        }}
+        onWheel={() => {
+          if (pendingAutoViewScrollRef.current) {
+            pendingAutoViewScrollRef.current.cancelled = true;
+          }
+          if (pendingManualViewScrollRef.current) {
+            pendingManualViewScrollRef.current = null;
+          }
+        }}
+        onTouchMove={() => {
+          if (pendingAutoViewScrollRef.current) {
+            pendingAutoViewScrollRef.current.cancelled = true;
+          }
+          if (pendingManualViewScrollRef.current) {
+            pendingManualViewScrollRef.current = null;
+          }
+        }}
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none focus:outline-none focus-visible:outline-none"
       >
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 pt-2.5 pb-8 sm:px-7 sm:pt-3 sm:pb-8">
           <LessonWorkspaceHeader
@@ -2808,7 +4419,7 @@ export function ProductionLessonWorkspace({
             currentBeatIndex={currentBeatIndex}
             lessonView={lessonView}
             progressBusy={progressBusy}
-            onGoToStep={(idx) => void handleGoToStep(idx)}
+            onGoToStep={(idx) => void handleGoToStepOutsideBar(idx)}
           />
 
           {lessonView === 'quiz' && quizQuestions.length > 0 ? (
@@ -2821,8 +4432,9 @@ export function ProductionLessonWorkspace({
               widgetErrors={widgetErrors}
               faultedSurfaceIds={faultedSurfaceIds}
               headingRef={quizHeadingRef}
+              questionProgressRef={quizProgressRef}
               onSelectQuestion={handleSelectQuizQuestion}
-              onGoToStep={(beatIndex) => void handleGoToStep(beatIndex)}
+              onGoToStep={(beatIndex) => void handleGoToStepOutsideBar(beatIndex)}
               onRetryLoad={() => void fetchSession(true)}
               onContinueInChat={handleContinueInChat}
               renderConflictBanner={renderConflictBanner}
@@ -2831,11 +4443,12 @@ export function ProductionLessonWorkspace({
             <LessonEndScreen
               quizQuestions={quizQuestions}
               surfaces={surfaces}
+              totalBeats={totalBeats}
               nextStep={nextStep}
               busy={progressBusy}
               isGuest={guestMode}
               headingRef={endHeadingRef}
-              onGoToStep={(beatIndex) => void handleGoToStep(beatIndex)}
+              onGoToStep={(beatIndex) => void handleGoToStepOutsideBar(beatIndex)}
               onRetakeQuiz={handleRetakeQuiz}
             />
           ) : (
@@ -2855,6 +4468,7 @@ export function ProductionLessonWorkspace({
               onOpenCitation={handleOpenCitation}
               onRetryLoad={() => void fetchSession(true)}
               onContinueInChat={handleContinueInChat}
+              onExtraSurfaceReady={handleExtraSurfaceReady}
               renderConflictBanner={renderConflictBanner}
             />
           )}
@@ -2871,6 +4485,11 @@ export function ProductionLessonWorkspace({
         totalBeats={totalBeats}
         progressBusy={progressBusy}
         progressError={progressError}
+        progressSignedOut={progressSignedOut}
+        signInHref={currentSignInHref}
+        onPrepareSignIn={handlePrepareSignIn}
+        lessonCompleted={progress?.status === 'completed'}
+        quizRetakeInProgress={Boolean(progress?.quizRetakeInProgress)}
         assessmentLocked={Boolean(assessmentLock)}
         openTutorSheetBtnRef={openTutorSheetBtnRef}
         onOpenTutorSheet={openTutorSheet}
@@ -2898,8 +4517,37 @@ export function ProductionLessonWorkspace({
     return map;
   }, [beats]);
 
+  const orderedTranscript = useMemo(
+    () =>
+      buildOrderedTutorTranscript({
+        messages: visibleMessages,
+        messageSeqs,
+        messageStatuses,
+        liveTurn,
+        runningTurn: isStreaming ? null : runningTurn,
+        unfinishedTurns,
+        latestRetryableTurnId,
+        localInterruptedTurn,
+        retryDismissed,
+      }),
+    [
+      visibleMessages,
+      messageSeqs,
+      messageStatuses,
+      liveTurn,
+      isStreaming,
+      runningTurn,
+      unfinishedTurns,
+      latestRetryableTurnId,
+      localInterruptedTurn,
+      retryDismissed,
+    ]
+  );
+
   // RIGHT COLUMN (>= 1024px, ~400px) / MODAL SHEET (< 1024px): Tutor
-  const hasLearnerMessages = visibleMessages.some((m) => m.role === 'user');
+  const hasLearnerMessages = orderedTranscript.some(
+    (item) => item.kind !== 'message' || item.message.role === 'user'
+  );
   const tutorInner = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-pane">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-2">
@@ -2962,70 +4610,349 @@ export function ProductionLessonWorkspace({
       <div
         ref={tutorScrollRef}
         data-testid="tutor-scroll-container"
+        style={{ overflowAnchor: 'none' }}
+        onScroll={(e) => {
+          const container = e.currentTarget;
+          const prevScrollTop = lastTutorScrollTopRef.current;
+          const nextScrollTop = container.scrollTop;
+          lastTutorScrollTopRef.current = nextScrollTop;
+          const nearEnd = measureTutorScrolledNearEnd(container, chatEndRef.current);
+          isTutorPinnedToBottomRef.current = computeNextTutorPinnedState({
+            wasPinned: isTutorPinnedToBottomRef.current,
+            prevScrollTop,
+            scrollTop: nextScrollTop,
+            nearEnd,
+          });
+        }}
         className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
       >
-        <div aria-label="Tutor conversation" className="flex flex-col gap-4">
+        <div aria-label="Tutor conversation" className="flex min-w-0 flex-col gap-4">
           {(() => {
             let lastStepBeatId: string | null = null;
             let renderedCount = 0;
 
-            return visibleMessages.map((msg) => {
-              const isUser = msg.role === 'user';
-              const text = getMessagePlainText(msg);
-              if (!text) return null;
+            return orderedTranscript.map((item) => {
+              if (item.kind === 'message') {
+                const msg = item.message;
+                const isUser = msg.role === 'user';
+                const text = getMessagePlainText(msg);
+                if (!text) return null;
 
-              const opener = msg.role === 'assistant' && isOpenerMessage(msg);
-              const openerBeatId = opener ? extractStepOpenerBeatId(msg) : null;
-              const matchedBeat = openerBeatId ? beatById.get(openerBeatId) : undefined;
-              let hiddenPriorStepBeforeFirst = false;
-              if (renderedCount === 0 && openerBeatId && matchedBeat && matchedBeat.index === 0) {
-                for (const rawMsg of messages) {
-                  if (rawMsg.id === msg.id) break;
-                  if (rawMsg.role === 'assistant' && isOpenerMessage(rawMsg)) {
-                    const rawBeatId = extractStepOpenerBeatId(rawMsg);
-                    if (rawBeatId && rawBeatId !== openerBeatId) {
-                      hiddenPriorStepBeforeFirst = true;
-                      break;
+                const opener = msg.role === 'assistant' && isOpenerMessage(msg);
+                const openerBeatId = opener ? extractStepOpenerBeatId(msg) : null;
+                const matchedBeat = openerBeatId ? beatById.get(openerBeatId) : undefined;
+                let hiddenPriorStepBeforeFirst = false;
+                if (renderedCount === 0 && openerBeatId && matchedBeat && matchedBeat.index === 0) {
+                  for (const rawMsg of messages) {
+                    if (rawMsg.id === msg.id) break;
+                    if (rawMsg.role === 'assistant' && isOpenerMessage(rawMsg)) {
+                      const rawBeatId = extractStepOpenerBeatId(rawMsg);
+                      if (rawBeatId && rawBeatId !== openerBeatId) {
+                        hiddenPriorStepBeforeFirst = true;
+                        break;
+                      }
                     }
                   }
                 }
-              }
-              const showStepDivider = Boolean(
-                openerBeatId &&
-                  matchedBeat &&
-                  openerBeatId !== lastStepBeatId &&
-                  (renderedCount > 0 || matchedBeat.index > 0 || hiddenPriorStepBeforeFirst)
-              );
+                const showStepDivider = Boolean(
+                  openerBeatId &&
+                    matchedBeat &&
+                    openerBeatId !== lastStepBeatId &&
+                    (renderedCount > 0 || matchedBeat.index > 0 || hiddenPriorStepBeforeFirst)
+                );
 
-              if (openerBeatId) {
-                lastStepBeatId = openerBeatId;
-              } else {
+                if (openerBeatId) {
+                  lastStepBeatId = openerBeatId;
+                } else {
+                  lastStepBeatId = null;
+                }
+                renderedCount += 1;
+
+                return (
+                  <React.Fragment key={msg.id}>
+                    {showStepDivider && matchedBeat && (
+                      <div
+                        data-testid="tutor-step-divider"
+                        className="flex items-center gap-2.5 py-0.5"
+                      >
+                        <span aria-hidden="true" className="h-px flex-1 bg-line" />
+                        <span className="max-w-[78%] truncate rounded-full border border-line bg-surface px-2.5 py-0.5 text-note text-ink-faint tabular-nums">
+                          Step {matchedBeat.index + 1}
+                          {matchedBeat.title ? (
+                            <>
+                              {' '}
+                              · <InlineText text={matchedBeat.title} />
+                            </>
+                          ) : null}
+                        </span>
+                        <span aria-hidden="true" className="h-px flex-1 bg-line" />
+                      </div>
+                    )}
+
+                    {isUser ? (
+                      <div
+                        data-testid="message-user"
+                        data-message-kind="user"
+                        className="flex justify-end"
+                      >
+                        <span className="sr-only">You said</span>
+                        <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                          {text}
+                        </p>
+                      </div>
+                    ) : opener ? (
+                      <div
+                        data-testid="message-assistant"
+                        data-message-kind="opener"
+                        className="min-w-0 rounded-xl bg-surface px-4 py-3.5"
+                      >
+                        <span className="sr-only">Tutor said</span>
+                        {hasLearnerMessages && (
+                          <p aria-hidden="true" className="mb-1.5 text-note font-semibold text-accent/90">
+                            Tutor
+                          </p>
+                        )}
+                        <CitationText
+                          text={text}
+                          citations={citations}
+                          onOpenCitation={handleOpenCitation}
+                          compact
+                        />
+                      </div>
+                    ) : (
+                      <div
+                        data-testid="message-assistant"
+                        data-message-kind="reply"
+                        className="flex min-w-0 flex-col gap-1"
+                      >
+                        <span className="sr-only">Tutor said</span>
+                        <p aria-hidden="true" className="text-note font-medium text-accent/80">
+                          Tutor
+                        </p>
+                        <CitationText
+                          text={text}
+                          citations={citations}
+                          onOpenCitation={handleOpenCitation}
+                          compact
+                        />
+                        {(() => {
+                          const newView = extractMessageNewView(msg);
+                          if (!newView) return null;
+                          return (
+                            <p className="mt-1 text-ui">
+                              <a
+                                href={`#lesson-surface-${newView.surfaceId}`}
+                                data-testid="tutor-go-to-new-view"
+                                data-surface-id={newView.surfaceId}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  handleGoToNewView(newView);
+                                }}
+                                className="font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover"
+                              >
+                                Go to the new view
+                              </a>
+                            </p>
+                          );
+                        })()}
+                        {item.status === 'stopped' && (
+                          <p
+                            role="status"
+                            data-testid="tutor-status-notice"
+                            className="text-note text-ink-faint"
+                          >
+                            Stopped
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </React.Fragment>
+                );
+              }
+
+              if (item.kind === 'live') {
                 lastStepBeatId = null;
+                renderedCount += 1;
+                const userText = item.userMessage ? getMessagePlainText(item.userMessage) : '';
+                return (
+                  <React.Fragment key={`live_${item.logicalTurnId}`}>
+                    {userText && (
+                      <div
+                        data-testid="message-user"
+                        data-message-kind="user"
+                        className="flex justify-end"
+                      >
+                        <span className="sr-only">You said</span>
+                        <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                          {userText}
+                        </p>
+                      </div>
+                    )}
+                    {item.assistantText && (
+                      <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-1">
+                        <p aria-hidden="true" className="text-note font-medium text-accent/80">
+                          Tutor
+                        </p>
+                        <CitationText
+                          text={item.assistantText}
+                          citations={citations}
+                          onOpenCitation={handleOpenCitation}
+                          compact
+                        />
+                        {item.newView && (
+                          <p className="mt-1 text-ui">
+                            <a
+                              href={`#lesson-surface-${item.newView.surfaceId}`}
+                              data-testid="tutor-go-to-new-view"
+                              data-surface-id={item.newView.surfaceId}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                handleGoToNewView(item.newView!);
+                              }}
+                              className="font-medium text-accent underline underline-offset-4 transition-colors hover:text-accent-hover"
+                            >
+                              Go to the new view
+                            </a>
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </React.Fragment>
+                );
               }
+
+              if (item.kind === 'running') {
+                lastStepBeatId = null;
+                renderedCount += 1;
+                const userText = item.turn.userMessage
+                  ? getMessagePlainText(item.turn.userMessage)
+                  : '';
+                const partialText = item.turn.partialAssistantText ?? '';
+                return (
+                  <React.Fragment key={`running_${item.turn.id}`}>
+                    {userText && (
+                      <div
+                        data-testid="message-user"
+                        data-message-kind="user"
+                        className="flex justify-end"
+                      >
+                        <span className="sr-only">You said</span>
+                        <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                          {userText}
+                        </p>
+                      </div>
+                    )}
+                    {partialText && (
+                      <div data-testid="message-assistant-streaming" className="flex min-w-0 flex-col gap-1">
+                        <p aria-hidden="true" className="text-note font-medium text-accent/80">
+                          Tutor
+                        </p>
+                        <CitationText
+                          text={partialText}
+                          citations={citations}
+                          onOpenCitation={handleOpenCitation}
+                          compact
+                        />
+                      </div>
+                    )}
+                  </React.Fragment>
+                );
+              }
+
+              if (item.kind === 'unfinished') {
+                lastStepBeatId = null;
+                renderedCount += 1;
+                const userText = item.turn.userMessage
+                  ? getMessagePlainText(item.turn.userMessage)
+                  : '';
+                const partialText = item.turn.partialAssistantText ?? '';
+                const isStoppedEarly = item.turn.status === 'stopped';
+                return (
+                  <React.Fragment key={`unfinished_${item.turn.id}`}>
+                    {userText && (
+                      <div
+                        data-testid="message-user"
+                        data-message-kind="user"
+                        className="flex justify-end"
+                      >
+                        <span className="sr-only">You said</span>
+                        <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
+                          {userText}
+                        </p>
+                      </div>
+                    )}
+                    {partialText && (
+                      <div
+                        data-testid="message-assistant"
+                        data-message-kind="reply"
+                        className="flex min-w-0 flex-col gap-1"
+                      >
+                        <span className="sr-only">Tutor said</span>
+                        <p aria-hidden="true" className="text-note font-medium text-accent/80">
+                          Tutor
+                        </p>
+                        <CitationText
+                          text={partialText}
+                          citations={citations}
+                          onOpenCitation={handleOpenCitation}
+                          compact
+                        />
+                      </div>
+                    )}
+                    {isStoppedEarly ? (
+                      <div className="flex flex-col items-start gap-2">
+                        <p
+                          role="status"
+                          data-testid="tutor-status-notice"
+                          className="text-note text-ink-faint"
+                        >
+                          Stopped before the reply began.
+                        </p>
+                        {item.canTryAgain && !tutorBusy && (
+                          <button
+                            type="button"
+                            disabled={Boolean(assessmentLock) || tutorBusy}
+                            onClick={() => handleTryAgainTurn(item.turn)}
+                            className="btn-secondary"
+                            data-testid="tutor-try-again-button"
+                          >
+                            Try again
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      item.canTryAgain &&
+                      !tutorBusy && (
+                        <div
+                          role="alert"
+                          data-testid="tutor-turn-error"
+                          className="panel border-bad p-4 text-ui text-bad"
+                        >
+                          <p>{TUTOR_REPLY_INTERRUPTED_MESSAGE}</p>
+                          <button
+                            type="button"
+                            disabled={Boolean(assessmentLock) || tutorBusy}
+                            onClick={() => handleTryAgainTurn(item.turn)}
+                            className="btn-secondary mt-3"
+                            data-testid="tutor-try-again-button"
+                          >
+                            Try again
+                          </button>
+                        </div>
+                      )
+                    )}
+                  </React.Fragment>
+                );
+              }
+
+              // item.kind === 'local_interrupted'
+              lastStepBeatId = null;
               renderedCount += 1;
-
+              const localUserText = getMessagePlainText(item.local.userMessage);
+              const localPartialText = item.local.partialAssistantText;
               return (
-                <React.Fragment key={msg.id}>
-                  {showStepDivider && matchedBeat && (
-                    <div
-                      data-testid="tutor-step-divider"
-                      className="flex items-center gap-2.5 py-0.5"
-                    >
-                      <span aria-hidden="true" className="h-px flex-1 bg-line" />
-                      <span className="max-w-[78%] truncate rounded-full border border-line bg-surface px-2.5 py-0.5 text-note text-ink-faint tabular-nums">
-                        Step {matchedBeat.index + 1}
-                        {matchedBeat.title ? (
-                          <>
-                            {' '}
-                            · <InlineText text={matchedBeat.title} />
-                          </>
-                        ) : null}
-                      </span>
-                      <span aria-hidden="true" className="h-px flex-1 bg-line" />
-                    </div>
-                  )}
-
-                  {isUser ? (
+                <React.Fragment key={`local_${item.local.logicalTurnId}`}>
+                  {localUserText && (
                     <div
                       data-testid="message-user"
                       data-message-kind="user"
@@ -3033,64 +4960,83 @@ export function ProductionLessonWorkspace({
                     >
                       <span className="sr-only">You said</span>
                       <p className="max-w-[85%] rounded-2xl border border-line/60 bg-raised px-3.5 py-2 text-ui leading-normal break-words whitespace-pre-wrap text-ink">
-                        {text}
+                        {localUserText}
                       </p>
                     </div>
-                  ) : opener ? (
-                    <div
-                      data-testid="message-assistant"
-                      data-message-kind="opener"
-                      className="rounded-xl bg-surface px-4 py-3.5"
-                    >
-                      <span className="sr-only">Tutor said</span>
-                      {hasLearnerMessages && (
-                        <p aria-hidden="true" className="mb-1.5 text-note font-semibold text-accent/90">
-                          Tutor
-                        </p>
-                      )}
-                      <CitationText
-                        text={text}
-                        citations={citations}
-                        onOpenCitation={handleOpenCitation}
-                        compact
-                      />
-                    </div>
-                  ) : (
+                  )}
+                  {localPartialText && (
                     <div
                       data-testid="message-assistant"
                       data-message-kind="reply"
-                      className="flex flex-col gap-1"
+                      className="flex min-w-0 flex-col gap-1"
                     >
                       <span className="sr-only">Tutor said</span>
                       <p aria-hidden="true" className="text-note font-medium text-accent/80">
                         Tutor
                       </p>
                       <CitationText
-                        text={text}
+                        text={localPartialText}
                         citations={citations}
                         onOpenCitation={handleOpenCitation}
                         compact
                       />
+                      {item.local.kind === 'stopped_partial' && (
+                        <p
+                          role="status"
+                          data-testid="tutor-status-notice"
+                          className="text-note text-ink-faint"
+                        >
+                          Stopped
+                        </p>
+                      )}
                     </div>
                   )}
+                  {item.local.kind === 'stopped_early' ? (
+                    <div className="flex flex-col items-start gap-2">
+                      <p
+                        role="status"
+                        data-testid="tutor-status-notice"
+                        className="text-note text-ink-faint"
+                      >
+                        Stopped before the reply began.
+                      </p>
+                      {item.canTryAgain && !tutorBusy && (
+                        <button
+                          type="button"
+                          disabled={Boolean(assessmentLock) || tutorBusy}
+                          onClick={() => handleTryAgainLocal(item.local)}
+                          className="btn-secondary"
+                          data-testid="tutor-try-again-button"
+                        >
+                          Try again
+                        </button>
+                      )}
+                    </div>
+                  ) : item.local.kind === 'interrupted' ? (
+                    item.canTryAgain &&
+                    !tutorBusy && (
+                      <div
+                        role="alert"
+                        data-testid="tutor-turn-error"
+                        className="panel border-bad p-4 text-ui text-bad"
+                      >
+                        <p>{TUTOR_REPLY_INTERRUPTED_MESSAGE}</p>
+                        <button
+                          type="button"
+                          disabled={Boolean(assessmentLock) || tutorBusy}
+                          onClick={() => handleTryAgainLocal(item.local)}
+                          className="btn-secondary mt-3"
+                          data-testid="tutor-try-again-button"
+                        >
+                          Try again
+                        </button>
+                      </div>
+                    )
+                  ) : null}
                 </React.Fragment>
               );
             });
           })()}
-
-          {isStreaming && streamingAssistantText && (
-            <div data-testid="message-assistant-streaming" className="flex flex-col gap-1">
-              <p aria-hidden="true" className="text-note font-medium text-accent/80">
-                Tutor
-              </p>
-              <CitationText
-                text={streamingAssistantText}
-                citations={citations}
-                onOpenCitation={handleOpenCitation}
-                compact
-              />
-            </div>
-          )}
 
           {tutorBusy && (
             <div className="flex flex-col gap-1.5">
@@ -3146,9 +5092,14 @@ export function ProductionLessonWorkspace({
             </div>
           )}
 
-          {turnError && !tutorBusy && (
+          {(turnSignedOut || turnError) && !tutorBusy && (
             <div role="alert" data-testid="tutor-turn-error" className="panel border-bad p-4 text-ui text-bad">
-              {turnError.includes('GUEST_MESSAGE_LIMIT_REACHED') ? (
+              {turnSignedOut ? (
+                <SignedOutInlineMessage
+                  signInHref={currentSignInHref}
+                  onPrepareSignIn={handlePrepareSignIn}
+                />
+              ) : turnError?.includes('GUEST_MESSAGE_LIMIT_REACHED') ? (
                 <div className="space-y-3 text-ink">
                   <p>{GUEST_MESSAGE_LIMIT_COPY}</p>
                   <div className="flex flex-wrap items-center gap-3">
@@ -3241,7 +5192,7 @@ export function ProductionLessonWorkspace({
                   id="lesson-tutor-composer"
                   rows={1}
                   value={composerInput}
-                  onChange={(e) => setComposerInput(e.target.value)}
+                  onChange={(e) => handleComposerChange(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -3362,8 +5313,16 @@ export function ProductionLessonWorkspace({
         </div>
 
         <main
+          ref={mainRef}
           id="main-content"
           tabIndex={-1}
+          onFocus={(e) => {
+            // "Skip to main content" targets #main-content; move focus to the scrollable Lesson pane
+            // without any outline so Page Down / Space / arrow keys / End work immediately (#151).
+            if (e.target === e.currentTarget && lessonScrollRef.current && !sheetCoversLesson) {
+              lessonScrollRef.current.focus({ preventScroll: true });
+            }
+          }}
           className="relative flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
         >
           {loading ? (

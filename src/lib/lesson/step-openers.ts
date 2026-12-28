@@ -102,25 +102,50 @@ export async function appendStepOpenerMessageInTx(
     seq: number;
     role: 'user' | 'assistant';
     message_text: string;
+    max_reserved_seq: number | null;
   }>(
-    `SELECT seq, role, message_text
-       FROM messages
-      WHERE session_id = $1
-      ORDER BY seq DESC
+    `SELECT
+       m.seq,
+       m.role,
+       m.message_text,
+       (
+         SELECT MAX(t.anchor_seq + 1)
+           FROM turns t
+          WHERE t.session_id = $1
+            AND t.anchor_seq IS NOT NULL
+       ) AS max_reserved_seq
+       FROM messages m
+      WHERE m.session_id = $1
+      ORDER BY m.seq DESC
       LIMIT 1`,
     [params.sessionId]
   );
 
   const latest = latestRes.rows[0];
+  let maxReservedSeq = Number(latest?.max_reserved_seq ?? 0);
+  if (!latest) {
+    const turnMaxRes = await client.query<{ max_reserved_seq: number | null }>(
+      `SELECT MAX(anchor_seq + 1) AS max_reserved_seq
+         FROM turns
+        WHERE session_id = $1
+          AND anchor_seq IS NOT NULL`,
+      [params.sessionId]
+    );
+    maxReservedSeq = Number(turnMaxRes.rows[0]?.max_reserved_seq ?? 0);
+  }
+  const latestSeq = Number(latest?.seq ?? 0);
+  const hasTurnAfterLatestMessage = maxReservedSeq > latestSeq;
+
   if (
     latest &&
+    !hasTurnAfterLatestMessage &&
     latest.role === 'assistant' &&
     extractMessageText(latest.message_text) === openerText
   ) {
     return false;
   }
 
-  const nextSeq = Number(latest?.seq ?? 0) + 1;
+  const nextSeq = Math.max(latestSeq, maxReservedSeq) + 1;
   const msg = buildStepOpenerUiMessage(params.beat.beatId, nextSeq, openerText);
   await client.query(
     `INSERT INTO messages (session_id, turn_id, seq, role, message_text, created_at)

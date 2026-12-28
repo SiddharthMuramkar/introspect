@@ -21,6 +21,7 @@ export interface LessonTeachingBeatEntry {
 export interface LessonTeachingCatalogEntry {
   lessonId: string;
   lessonTitle: string;
+  displayOrder?: number;
   beatsById: ReadonlyMap<string, LessonTeachingBeatEntry>;
 }
 
@@ -46,6 +47,15 @@ export interface ItemTeachingStepPlan {
 
 export function buildTeachingStepHref(lessonId: string, beatId: string): string {
   return `/lessons/${encodeURIComponent(lessonId)}?beat=${encodeURIComponent(beatId)}`;
+}
+
+/** Formats 1-based step numbers into learner prose (`"Step 1"`, `"Steps 1 and 2"`, `"Steps 1, 2 and 3"`). */
+export function formatStepNumbersList(stepNumbers: readonly number[]): string {
+  const unique = [...new Set(stepNumbers)].sort((a, b) => a - b);
+  if (unique.length === 0) return '';
+  if (unique.length === 1) return `Step ${unique[0]}`;
+  if (unique.length === 2) return `Steps ${unique[0]} and ${unique[1]}`;
+  return `Steps ${unique.slice(0, -1).join(', ')} and ${unique[unique.length - 1]}`;
 }
 
 export function getTeachingStepKey(
@@ -91,6 +101,7 @@ export function buildLessonTeachingCatalogEntry(row: {
   lessonId: string;
   title: string;
   learnerTitle?: string | null;
+  displayOrder?: number;
   blueprint: Record<string, unknown> | null | undefined;
 }): LessonTeachingCatalogEntry {
   const rawBeats = Array.isArray(row.blueprint?.teaching_beats)
@@ -130,6 +141,9 @@ export function buildLessonTeachingCatalogEntry(row: {
   return {
     lessonId: row.lessonId,
     lessonTitle: formatLearnerTitle(row.title, row.learnerTitle ?? null),
+    ...(typeof row.displayOrder === 'number' && Number.isFinite(row.displayOrder)
+      ? { displayOrder: row.displayOrder }
+      : {}),
     beatsById,
   };
 }
@@ -279,27 +293,110 @@ export function buildItemTeachingStepPlan(
   return planByPosition;
 }
 
-/**
- * On Topic Tests below 80%, returns the first missed question's teaching step so the
- * primary CTA opens that step with Retake beside it. At >= 80% or when no missed steps
- * are recorded, returns `null` so existing results CTA behavior is preserved unchanged.
- */
-export function selectTopicTestPrimaryStepCta(
-  results: Pick<AttemptResultsDTO, 'accuracyPct' | 'items'>
-): ResultsTeachingStepDTO | null {
-  if (results.accuracyPct >= 80) return null;
-  const uniqueMissed = deduplicateMissedTeachingSteps(results.items);
-  return uniqueMissed[0]?.step ?? null;
+function parseLessonSortTuple(lessonId: string): [number, number, number] {
+  const match = /^topic-(\d+)-(\d+)-lesson-(\d+)$/i.exec(lessonId.trim());
+  if (match) {
+    return [Number(match[1]), Number(match[2]), Number(match[3])];
+  }
+  return [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER];
+}
+
+function compareStepsTaughtFirst(
+  a: ResultsTeachingStepDTO,
+  b: ResultsTeachingStepDTO,
+  lessonOrderById?: ReadonlyMap<string, number>
+): number {
+  const orderA = lessonOrderById?.get(a.lessonId);
+  const orderB = lessonOrderById?.get(b.lessonId);
+  if (typeof orderA === 'number' && typeof orderB === 'number' && orderA !== orderB) {
+    return orderA - orderB;
+  }
+  if (a.lessonId !== b.lessonId) {
+    const tupleA = parseLessonSortTuple(a.lessonId);
+    const tupleB = parseLessonSortTuple(b.lessonId);
+    for (let i = 0; i < 3; i += 1) {
+      if (tupleA[i] !== tupleB[i]) return tupleA[i] - tupleB[i];
+    }
+    return a.lessonId.localeCompare(b.lessonId);
+  }
+  if (a.beatIndex !== b.beatIndex) return a.beatIndex - b.beatIndex;
+  return a.beatId.localeCompare(b.beatId);
 }
 
 /**
- * Parses `/lessons/[lessonId]?beat=<beatId>` and `?step=<1..N>` search parameters cleanly.
+ * Picks the teaching Step behind the most wrong or blank answers (`!item.isCorrect`).
+ * Ties are broken by the Step taught first (Lesson order, then beatIndex ascending).
+ * Returns `null` when no wrong/blank answer has a mapped teaching Step.
+ */
+export function selectMostMissedTeachingStep(
+  items: ReadonlyArray<Pick<ResultsItemDTO, 'isCorrect' | 'itemPosition' | 'teachingSteps'>>,
+  lessonOrderById?: ReadonlyMap<string, number>
+): ResultsTeachingStepDTO | null {
+  const statsByKey = new Map<
+    string,
+    { step: ResultsTeachingStepDTO; missCount: number; firstItemPosition: number }
+  >();
+
+  for (const item of items) {
+    if (item.isCorrect) continue;
+    const steps = item.teachingSteps ?? [];
+    const seenInItem = new Set<string>();
+    for (const step of steps) {
+      if (!step?.lessonId || !step?.beatId || !step?.href) continue;
+      const key = getTeachingStepKey(step);
+      if (seenInItem.has(key)) continue;
+      seenInItem.add(key);
+
+      const existing = statsByKey.get(key);
+      if (existing) {
+        existing.missCount += 1;
+      } else {
+        statsByKey.set(key, {
+          step,
+          missCount: 1,
+          firstItemPosition: item.itemPosition,
+        });
+      }
+    }
+  }
+
+  if (statsByKey.size === 0) return null;
+
+  const sorted = [...statsByKey.values()].sort((a, b) => {
+    if (a.missCount !== b.missCount) return b.missCount - a.missCount;
+    const taughtCmp = compareStepsTaughtFirst(a.step, b.step, lessonOrderById);
+    if (taughtCmp !== 0) return taughtCmp;
+    return a.firstItemPosition - b.firstItemPosition;
+  });
+
+  return sorted[0]?.step ?? null;
+}
+
+/**
+ * On Topic Tests below 80%, returns the teaching step behind the most wrong or blank
+ * answers (tie-breaking by step taught first) so the primary CTA opens that step with
+ * Retake beside it. At >= 80% or when no missed steps are recorded, returns `null` so
+ * existing results CTA behavior is preserved unchanged.
+ */
+export function selectTopicTestPrimaryStepCta(
+  results: Pick<AttemptResultsDTO, 'accuracyPct' | 'items'>,
+  lessonOrderById?: ReadonlyMap<string, number>
+): ResultsTeachingStepDTO | null {
+  if (results.accuracyPct >= 80) return null;
+  return selectMostMissedTeachingStep(results.items, lessonOrderById);
+}
+
+/**
+ * Parses `/lessons/[lessonId]?beat=<beatId>`, `?step=<1..N>`, and `?view=quiz&question=<1..N>`
+ * search parameters cleanly.
  */
 export function parseLessonDeepLinkSearchParams(
   searchParams: Record<string, string | string[] | undefined>
 ): {
   initialBeatId: string | null;
   initialStepNumber: number | null;
+  initialView?: 'quiz' | 'complete' | null;
+  initialQuizQuestionNumber?: number | null;
 } {
   const rawBeat = Array.isArray(searchParams.beat)
     ? searchParams.beat[0]
@@ -318,18 +415,54 @@ export function parseLessonDeepLinkSearchParams(
     }
   }
 
-  return { initialBeatId, initialStepNumber };
+  const rawView = Array.isArray(searchParams.view)
+    ? searchParams.view[0]
+    : searchParams.view;
+  const trimmedView = typeof rawView === 'string' ? rawView.trim().toLowerCase() : '';
+  const initialView: 'quiz' | 'complete' | null =
+    trimmedView === 'quiz' || trimmedView === 'complete' ? trimmedView : null;
+
+  const rawQuestion = Array.isArray(searchParams.question)
+    ? searchParams.question[0]
+    : searchParams.question;
+  let initialQuizQuestionNumber: number | null = null;
+  if (typeof rawQuestion === 'string' && /^\d+$/.test(rawQuestion.trim())) {
+    const parsed = Number.parseInt(rawQuestion.trim(), 10);
+    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 20) {
+      initialQuizQuestionNumber = parsed;
+    }
+  }
+
+  return {
+    initialBeatId,
+    initialStepNumber,
+    ...(initialView !== null || initialQuizQuestionNumber !== null
+      ? { initialView, initialQuizQuestionNumber }
+      : {}),
+  };
 }
 
-/** The Lesson address to return to after sign-in, with the linked step kept. */
+/** The Lesson address to return to after sign-in, with the linked step or quiz question kept. */
 export function buildLessonReturnTo(
   lessonId: string,
-  link: { initialBeatId: string | null; initialStepNumber: number | null }
+  link: {
+    initialBeatId: string | null;
+    initialStepNumber: number | null;
+    initialView?: 'quiz' | 'complete' | null;
+    initialQuizQuestionNumber?: number | null;
+  }
 ): string {
   const params = new URLSearchParams();
-  if (link.initialBeatId) params.set('beat', link.initialBeatId);
-  // `step` is also the fallback for a `beat` that no longer exists, so keep both
-  if (link.initialStepNumber !== null) params.set('step', String(link.initialStepNumber));
+  if (link.initialView === 'quiz' || link.initialView === 'complete') {
+    params.set('view', link.initialView);
+    if (link.initialView === 'quiz' && link.initialQuizQuestionNumber !== null && link.initialQuizQuestionNumber !== undefined) {
+      params.set('question', String(link.initialQuizQuestionNumber));
+    }
+  } else {
+    if (link.initialBeatId) params.set('beat', link.initialBeatId);
+    // `step` is also the fallback for a `beat` that no longer exists, so keep both
+    if (link.initialStepNumber !== null) params.set('step', String(link.initialStepNumber));
+  }
   const query = params.toString();
   return `/lessons/${encodeURIComponent(lessonId)}${query ? `?${query}` : ''}`;
 }

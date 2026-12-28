@@ -413,10 +413,14 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     await notesBox.fill('My local unsaved phone note');
     const conflictBanner = simPanel.getByTestId('draft-conflict-banner');
     await expect(conflictBanner).toBeVisible({ timeout: 5_000 });
-    await expect(conflictBanner).toContainText('My local unsaved phone note');
-    await expect(conflictBanner).toContainText('Server edit from laptop device');
+    await expect(conflictBanner).toContainText(
+      'You changed this in another tab or on another computer.'
+    );
+    await expect(conflictBanner).toContainText(
+      "The version you see here isn't saved yet. Choose which one to keep."
+    );
 
-    // Learner clicks "Keep my edit" -> resolves cleanly at new revision without losing text!
+    // Learner clicks "Keep this version" -> resolves cleanly at new revision without losing text!
     await conflictBanner.getByTestId('conflict-keep-local').click();
     await expect(conflictBanner).toHaveCount(0);
     await expect(notesBox).toHaveValue('My local unsaved phone note');
@@ -526,6 +530,7 @@ test.describe('A2UI Stage Host, Persistent Tabs, Optimistic Drafts, Widgets & Is
     // 2. Move Step 1 -> Step 2 -> Step 3 -> Step 3's authored Concept Check opens with zero model calls
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
+    await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
     expect(tutorCalls).toBe(0);

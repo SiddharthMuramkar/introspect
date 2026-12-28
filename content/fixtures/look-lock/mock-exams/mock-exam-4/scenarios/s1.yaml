@@ -1,0 +1,52 @@
+scenario_id: mock-exam-4-s1
+archetype: A1
+title: "Scenario 1: Summit Parcel Counter"
+display_order: 1
+body_markdown: At Summit Parcel Counter, an agent emitted `tool_use` (`call_804`) to check postal
+  zones, and the clerk canceled the lookup and entered a different city right away.
+artifacts:
+  - artifact_id: art_m4s1_a1
+    title: Interrupted Lookup Rule
+    kind: markdown
+    content: |-
+      - Assistant emitted tool_use id call_804
+      - Counter clerk typed a new address before tool finished
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m4s1_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "1.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: How must Summit Parcel Counter construct the next user turn so conversation history
+      remains valid after canceling `call_804`?
+    options:
+      - option_id: opt_m4s1k7m2p9
+        text_markdown: "Place a `tool_result` for `call_804` with `is_error: true` ahead of the clerk’s new
+          city text in the same user message."
+        distractor_flaw_type: null
+      - option_id: opt_m4s1r3v8n5
+        text_markdown: Send only the clerk’s new city text and leave `call_804` with no paired result.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m4s1m9c4w6
+        text_markdown: Copy `call_804` into the system prompt and delete the previous assistant turn.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m4s1z2h6b8
+        text_markdown: Restart the entire workstation session and discard all earlier parcel details.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m4s1k7m2p9
+      per_option_rationales:
+        opt_m4s1k7m2p9: Every emitted tool_use ID requires a paired tool_result before subsequent user text.
+        opt_m4s1r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m4s1m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m4s1z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: Every emitted tool_use ID requires a paired tool_result before subsequent user text.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: platform/handle-tool-calls
+          scope_constraint: standard

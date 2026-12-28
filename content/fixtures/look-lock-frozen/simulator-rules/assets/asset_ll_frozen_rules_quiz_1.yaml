@@ -1,0 +1,37 @@
+asset_id: asset_ll_frozen_rules_quiz_1
+lesson_id: topic-1-3-lesson-1
+widget_kind: concept_check
+title: Harborline Rules Quiz 1
+check_id: chk_ll_fr_q1
+check_kind: single_choice
+covers_beat_id: beat_1_configure_rules
+task_statement_ids:
+  - "1.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: claude-code/hooks
+    scope_constraint: standard
+tutor_notes: Sample quiz 1 for frozen simulator-rules fixture.
+prompt_markdown: At Harborline Kayaks, why must `get_customer` succeed in code before `lookup_order` runs?
+options:
+  - option_id: opt_frq1k4m8x2
+    label: So unverified callers cannot read another buyer's kayak order
+  - option_id: opt_frq1v7n3p9
+    label: Because kayak orders expire after one minute without a lookup
+  - option_id: opt_frq1w2c5r6
+    label: To shorten the JSON schema sent with every prompt
+  - option_id: opt_frq1h9t4b1
+    label: So refunds bypass human review automatically
+server_only:
+  correct_option_ids:
+    - opt_frq1k4m8x2
+  per_option_rationales:
+    opt_frq1k4m8x2: A code gate blocks downstream order reads until the caller is verified.
+    opt_frq1v7n3p9: Order records do not expire in one minute.
+    opt_frq1w2c5r6: Calling get_customer does not shrink tool schemas.
+    opt_frq1h9t4b1: Verification protects orders; it never removes payout caps.
+  explanation_summary: Gate order and refund tools in code until caller verification succeeds.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: claude-code/hooks
+      scope_constraint: standard

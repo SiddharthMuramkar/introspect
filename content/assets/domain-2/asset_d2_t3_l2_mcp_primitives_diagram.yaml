@@ -27,6 +27,7 @@ tutor_notes: >
   slots, plus an index Resource that lists the valid values for each slot.
 stages:
   - stage_id: stage_1_resource_vs_tool
+    beat_id: beat_1_resources_vs_tools
     title: "Decision 1: Attaching and Searching a Trail Guide"
     context_note: "Leaders attach a page or two when they plan a walk. Questions such as \"Which trails cross a river?\" come up in the middle of a chat, and nobody knows in advance which pages answer them."
     prompt_markdown: >
@@ -61,6 +62,7 @@ stages:
         next_stage_id: stage_2_discovery_and_read
 
   - stage_id: stage_2_discovery_and_read
+    beat_id: beat_2_discovery_and_read_flow
     title: "Decision 2: Discovering 25 Hut Guides"
     context_note: "The club adds 25 guides to mountain huts (about four pages of Markdown each). A leader usually needs one guide per trip."
     prompt_markdown: >
@@ -93,6 +95,7 @@ stages:
         next_stage_id: stage_3_uri_templates
 
   - stage_id: stage_3_uri_templates
+    beat_id: beat_3_resource_templates
     title: "Decision 3: Scaling to 7,200 Trail Reports"
     context_note: "The club has 120 trails. For five years, it has written one report on each trail every month. A leader usually reads one or two reports before a trip."
     prompt_markdown: >

@@ -1,0 +1,55 @@
+scenario_id: mock-exam-4-s4
+archetype: A5
+title: "Scenario 4: Driftwood Boatyard Parts Tracker"
+display_order: 4
+body_markdown: Driftwood Boatyard runs a multi-step parts lookup loop across four supplier catalogs.
+  Even though the harness checks `stop_reason`, a broken supplier catalog once caused twenty
+  circular queries.
+artifacts:
+  - artifact_id: art_m4s4_a5
+    title: Long-Run Loop Safeguard
+    kind: markdown
+    content: |-
+      - Primary exit: stop_reason === "end_turn"
+      - Secondary guard: maxIterations = 8
+source_refs:
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+items:
+  - item_id: item_ll_m4s4_01_v1
+    content_version: 1
+    slot_id: null
+    primary_task_statement_id: "5.1"
+    secondary_task_statement_ids: []
+    difficulty: applied
+    stem_markdown: How do `stop_reason` and a maximum-turn limit work together inside Driftwood
+      Boatyard’s parts harness?
+    options:
+      - option_id: opt_m4s4k7m2p9
+        text_markdown: Use `stop_reason` as the primary branching and exit rule, backed by a turn limit that
+          stops runaway loops safely.
+        distractor_flaw_type: null
+      - option_id: opt_m4s4r3v8n5
+        text_markdown: Remove `stop_reason` checks and always execute exactly eight turns per query.
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_m4s4m9c4w6
+        text_markdown: Disable turn limits so the loop can query catalogs all night without stopping.
+        distractor_flaw_type: broken_error_or_escalation_handling
+      - option_id: opt_m4s4z2h6b8
+        text_markdown: Replace both checks with a string match looking for the word "complete" in prose.
+        distractor_flaw_type: wrong_scope_or_precedence
+    answer_key:
+      correct_option_id: opt_m4s4k7m2p9
+      per_option_rationales:
+        opt_m4s4k7m2p9: Pair primary stop_reason control with a secondary turn cap to stop circular tool
+          loops cleanly.
+        opt_m4s4r3v8n5: Relying on informal text cues or silent defaults breaks under real edge cases.
+        opt_m4s4m9c4w6: Unbounded retries, crashes, or oversized dumps degrade reliability.
+        opt_m4s4z2h6b8: Misplaced guards or dropped evidence prevent dependable recovery.
+      explanation_summary: Pair primary stop_reason control with a secondary turn cap to stop circular
+        tool loops cleanly.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: agent-sdk/agent-loop
+          scope_constraint: standard

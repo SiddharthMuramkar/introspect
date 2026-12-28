@@ -210,9 +210,11 @@ test.describe('Issue #112 — the main button leads through a Topic with a mid-t
     await expect(indicator).toContainText('Step 1 of', { timeout: 20_000 });
     const total = Number((await indicator.innerText()).match(/of (\d+)/)![1]);
     for (let step = 2; step <= total; step += 1) {
+      if (step > 2) await page.waitForTimeout(550);
       await page.getByTestId('step-next-button').click();
       await expect(indicator).toHaveText(`Step ${step} of ${total}`);
     }
+    await page.waitForTimeout(550);
     await page.getByTestId('take-quiz-button').click();
     for (let question = 1; question <= 3; question += 1) {
       await expect(page.getByTestId('quiz-progress-indicator')).toContainText(
@@ -221,6 +223,7 @@ test.describe('Issue #112 — the main button leads through a Topic with a mid-t
       const quiz = page.getByTestId('lesson-quiz-panel');
       await quiz.locator('[data-testid^="concept-check-option-"]').first().click();
       await quiz.getByTestId('concept-check-submit').click();
+      await page.waitForTimeout(550);
       await page.getByTestId(question < 3 ? 'quiz-next-button' : 'quiz-finish-button').click();
     }
     await expect(page.getByTestId('lesson-end-screen')).toBeVisible();
@@ -235,6 +238,7 @@ test.describe('Issue #112 — the main button leads through a Topic with a mid-t
     await page.locator('[data-testid^="option-"]').filter({ hasText: QUESTIONS[which].options[0] }).click();
     await expect(page.getByTestId('save-status')).toHaveText('Saved');
     await page.getByTestId('review-submit-button').click();
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
     await expect(page).toHaveURL(/\/results$/, { timeout: 20_000 });
     await expect(page.getByTestId('results-accuracy-pct')).toHaveText('100%');

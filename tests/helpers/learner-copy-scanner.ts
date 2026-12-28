@@ -35,7 +35,9 @@ export const LEARNER_FACING_LIB_FILES = [
   'src/lib/a2ui/config-inspector.ts',
   'src/lib/a2ui/scenario-walkthrough.ts',
   'src/lib/a2ui/server-compiler.ts',
+  'src/lib/a2ui/step-resilience.ts',
   'src/lib/assessments/grading.ts',
+  'src/lib/assessments/offline-save.ts',
   'src/lib/assessments/types.ts',
   'src/lib/assessments/service.ts',
   'src/lib/auth/form-state.ts',
@@ -52,7 +54,9 @@ export const LEARNER_FACING_LIB_FILES = [
   'src/lib/limits/quotas.ts',
   'src/lib/limits/spend.ts',
   'src/lib/mastery/types.ts',
+  'src/lib/mocks/format-remaining.ts',
   'src/lib/mocks/service.ts',
+  'src/lib/tutor/message-limits.ts',
   'src/app/(auth)/actions.ts',
 ];
 
@@ -686,6 +690,7 @@ const ASSET_NON_LEARNER_KEYS = new Set([
   'stage_id',
   'choice_id',
   'check_kind',
+  'format_checks',
 ]);
 
 function extractLearnerStringsFromAssetYaml(file: string, rawYaml: string): ExtractedString[] {

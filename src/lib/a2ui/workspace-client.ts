@@ -2,15 +2,22 @@
  * React-free helpers shared by the Lesson and Debrief workspaces: reading a Tutor reply, turning
  * error responses into learner text, and saving widget drafts in order.
  */
+import type { UIMessage } from 'ai';
 import type { ActiveAssessmentAttemptSummary } from '@/lib/assessments/types';
 import type {
   CitationRecord,
   DataA2uiPayload,
+  DataNewViewPayload,
   DataTurnStatusPayload,
   DataWidgetFallbackPayload,
+  LessonViewMode,
+  StoredMessageStatus,
+  TurnSummaryDTO,
+  WidgetActionEvent,
 } from '@/lib/contracts';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
+import { TUTOR_MESSAGE_TOO_LONG_MESSAGE } from '@/lib/tutor/message-limits';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -26,6 +33,7 @@ export interface TutorStreamHandlers {
   onCitations?: (citations: CitationRecord[]) => void;
   onSurface?: (payload: DataA2uiPayload) => void;
   onWidgetFallback?: (payload: DataWidgetFallbackPayload) => void;
+  onNewView?: (payload: DataNewViewPayload) => void;
 }
 
 export interface TutorStreamResult {
@@ -42,20 +50,41 @@ export interface TutorStreamResult {
   errorText: string | null;
 }
 
+export const DEFAULT_TUTOR_SILENCE_TIMEOUT_MS = 15_000;
+
+export class TutorStreamSilenceError extends Error {
+  constructor(message = 'Tutor reply stream went silent') {
+    super(message);
+    this.name = 'TutorStreamSilenceError';
+  }
+}
+
+export interface ReadTutorStreamOptions {
+  /** Reject with `TutorStreamSilenceError` when no bytes arrive for this many ms. */
+  silenceTimeoutMs?: number;
+}
+
 /**
  * Reads a `POST /api/tutor` event stream to its end, including a last frame with no trailing
  * newline.
  *
  * A malformed frame, or a handler that throws, is skipped: one bad frame must not hide the turn
- * status. Rejects when the connection fails or is aborted before the status arrives. After the
- * status the turn is saved, so a later failure is ignored.
+ * status. Rejects when the connection fails, goes silent for `silenceTimeoutMs`, or is aborted
+ * before the status arrives. After the status the turn is saved, so a later failure is ignored.
  */
 export async function readTutorStream(
   body: ReadableStream<Uint8Array>,
-  handlers: TutorStreamHandlers = {}
+  handlers: TutorStreamHandlers = {},
+  options: ReadTutorStreamOptions = {}
 ): Promise<TutorStreamResult> {
   const result: TutorStreamResult = { turnStatus: null, errorText: null };
   let reply = '';
+  const silenceTimeoutMs =
+    typeof options.silenceTimeoutMs === 'number' &&
+    Number.isFinite(options.silenceTimeoutMs) &&
+    options.silenceTimeoutMs > 0
+      ? options.silenceTimeoutMs
+      : null;
 
   const handleLine = (line: string) => {
     if (!line.startsWith('data:')) return;
@@ -79,6 +108,8 @@ export async function readTutorStream(
         handlers.onSurface?.(chunk.data as unknown as DataA2uiPayload);
       } else if (chunk.type === 'data-widget-fallback') {
         handlers.onWidgetFallback?.(chunk.data as unknown as DataWidgetFallbackPayload);
+      } else if (chunk.type === 'data-new-view') {
+        handlers.onNewView?.(chunk.data as unknown as DataNewViewPayload);
       }
     } catch {
       // Skip this frame and keep reading.
@@ -91,7 +122,26 @@ export async function readTutorStream(
   let buffer = '';
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      let readResult: ReadableStreamReadResult<Uint8Array>;
+      if (silenceTimeoutMs !== null) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          readResult = await Promise.race([
+            reader.read(),
+            new Promise<never>((_resolve, reject) => {
+              timer = setTimeout(() => {
+                reject(new TutorStreamSilenceError());
+                void reader.cancel('stream_silence').catch(() => {});
+              }, silenceTimeoutMs);
+            }),
+          ]);
+        } finally {
+          if (timer !== undefined) clearTimeout(timer);
+        }
+      } else {
+        readResult = await reader.read();
+      }
+      const { done, value } = readResult;
       buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
       buffer = done ? '' : (lines.pop() ?? '');
@@ -107,16 +157,202 @@ export async function readTutorStream(
 }
 
 // ============================================================================
+// Ordered Tutor transcript (committed messages + live/running/unfinished turns)
+// ============================================================================
+
+export interface LiveStreamingTurnItem {
+  logicalTurnId: string;
+  userMessage: UIMessage | null;
+  assistantText: string;
+  anchorSeq: number;
+  newView?: DataNewViewPayload | null;
+}
+
+export interface LocalInterruptedTurnState {
+  logicalTurnId: string;
+  userMessage: UIMessage;
+  partialAssistantText: string;
+  anchorSeq: number;
+  kind: 'interrupted' | 'stopped_early' | 'stopped_partial';
+  showAnotherWay?: boolean;
+  submissionId?: string;
+  beatId?: string | null;
+  beatIndex?: number | null;
+  lessonView?: LessonViewMode | null;
+  quizQuestionIndex?: number | null;
+  widgetEvent?: WidgetActionEvent;
+}
+
+export type OrderedTranscriptItem =
+  | {
+      kind: 'message';
+      seq: number;
+      orderIndex: number;
+      message: UIMessage;
+      status: StoredMessageStatus | null;
+    }
+  | {
+      kind: 'live';
+      seq: number;
+      orderIndex: number;
+      logicalTurnId: string;
+      userMessage: UIMessage | null;
+      assistantText: string;
+      newView?: DataNewViewPayload | null;
+    }
+  | {
+      kind: 'running';
+      seq: number;
+      orderIndex: number;
+      turn: TurnSummaryDTO;
+    }
+  | {
+      kind: 'unfinished';
+      seq: number;
+      orderIndex: number;
+      turn: TurnSummaryDTO;
+      canTryAgain: boolean;
+    }
+  | {
+      kind: 'local_interrupted';
+      seq: number;
+      orderIndex: number;
+      local: LocalInterruptedTurnState;
+      canTryAgain: boolean;
+    };
+
+export function getMaxKnownMessageSeq(
+  messages: ReadonlyArray<UIMessage>,
+  messageSeqs?: Readonly<Record<string, number>>
+): number {
+  let maxSeq = 0;
+  for (let i = 0; i < messages.length; i += 1) {
+    const seq = messageSeqs?.[messages[i].id] ?? i + 1;
+    if (seq > maxSeq) maxSeq = seq;
+  }
+  return maxSeq;
+}
+
+/**
+ * Interleaves committed conversation messages with any live streaming turn, detached running
+ * turn, server-saved unfinished turns, or client-side interrupted turn in exact `seq` order
+ * so a reply sent on Step 1 always stays together above Step 2's opening message (#146).
+ */
+export function buildOrderedTutorTranscript(params: {
+  messages: ReadonlyArray<UIMessage>;
+  messageSeqs?: Readonly<Record<string, number>>;
+  messageStatuses?: Readonly<Record<string, StoredMessageStatus>>;
+  liveTurn?: LiveStreamingTurnItem | null;
+  runningTurn?: TurnSummaryDTO | null;
+  unfinishedTurns?: ReadonlyArray<TurnSummaryDTO>;
+  latestRetryableTurnId?: string | null;
+  localInterruptedTurn?: LocalInterruptedTurnState | null;
+  retryDismissed?: boolean;
+}): OrderedTranscriptItem[] {
+  const items: OrderedTranscriptItem[] = [];
+  const suppressedLogicalTurnIds = new Set<string>();
+  let orderCounter = 0;
+
+  let maxSeq = 0;
+  for (let i = 0; i < params.messages.length; i += 1) {
+    const msg = params.messages[i];
+    const seq = params.messageSeqs?.[msg.id] ?? i + 1;
+    if (seq > maxSeq) maxSeq = seq;
+    items.push({
+      kind: 'message',
+      seq,
+      orderIndex: orderCounter++,
+      message: msg,
+      status: params.messageStatuses?.[msg.id] ?? null,
+    });
+  }
+
+  if (params.liveTurn) {
+    suppressedLogicalTurnIds.add(params.liveTurn.logicalTurnId);
+    const seq = params.liveTurn.anchorSeq > 0 ? params.liveTurn.anchorSeq : maxSeq + 1;
+    if (seq > maxSeq) maxSeq = seq;
+    items.push({
+      kind: 'live',
+      seq,
+      orderIndex: orderCounter++,
+      logicalTurnId: params.liveTurn.logicalTurnId,
+      userMessage: params.liveTurn.userMessage,
+      assistantText: params.liveTurn.assistantText,
+      newView: params.liveTurn.newView ?? null,
+    });
+  }
+
+  if (
+    params.runningTurn &&
+    !suppressedLogicalTurnIds.has(params.runningTurn.logicalTurnId)
+  ) {
+    suppressedLogicalTurnIds.add(params.runningTurn.logicalTurnId);
+    if (params.runningTurn.userMessage || params.runningTurn.partialAssistantText) {
+      const seq =
+        typeof params.runningTurn.anchorSeq === 'number' && params.runningTurn.anchorSeq > 0
+          ? params.runningTurn.anchorSeq
+          : maxSeq + 1;
+      if (seq > maxSeq) maxSeq = seq;
+      items.push({
+        kind: 'running',
+        seq,
+        orderIndex: orderCounter++,
+        turn: params.runningTurn,
+      });
+    }
+  }
+
+  const retryDismissed = Boolean(params.retryDismissed);
+  for (const turn of params.unfinishedTurns ?? []) {
+    if (suppressedLogicalTurnIds.has(turn.logicalTurnId)) continue;
+    if (!turn.userMessage) continue;
+    suppressedLogicalTurnIds.add(turn.logicalTurnId);
+    const seq =
+      typeof turn.anchorSeq === 'number' && turn.anchorSeq > 0
+        ? turn.anchorSeq
+        : maxSeq + 1;
+    if (seq > maxSeq) maxSeq = seq;
+    items.push({
+      kind: 'unfinished',
+      seq,
+      orderIndex: orderCounter++,
+      turn,
+      canTryAgain: Boolean(
+        !retryDismissed &&
+          params.latestRetryableTurnId &&
+          turn.id === params.latestRetryableTurnId
+      ),
+    });
+  }
+
+  if (
+    params.localInterruptedTurn &&
+    !suppressedLogicalTurnIds.has(params.localInterruptedTurn.logicalTurnId)
+  ) {
+    const local = params.localInterruptedTurn;
+    const seq = local.anchorSeq > 0 ? local.anchorSeq : maxSeq + 1;
+    items.push({
+      kind: 'local_interrupted',
+      seq,
+      orderIndex: orderCounter++,
+      local,
+      canTryAgain: !retryDismissed && local.kind !== 'stopped_partial',
+    });
+  }
+
+  items.sort((a, b) => (a.seq !== b.seq ? a.seq - b.seq : a.orderIndex - b.orderIndex));
+  return items;
+}
+
+// ============================================================================
 // Error responses
 // ============================================================================
 
 /**
  * `turnError` text when `readTutorStream` returned neither `turnStatus` nor `errorText` and the
- * learner did not stop the reply. Written for a first send. On a Retry the message is already
- * saved, so bring back the Retry banner instead.
+ * learner did not stop the reply (#146).
  */
-export const TUTOR_REPLY_INTERRUPTED_MESSAGE =
-  "The connection was interrupted before the Tutor finished. Your message wasn't sent — try again.";
+export const TUTOR_REPLY_INTERRUPTED_MESSAGE = 'The connection was interrupted.';
 
 const CONTENT_CHANGED_MESSAGE =
   'This activity changed since you opened it. Check the latest version, then try again.';
@@ -133,12 +369,13 @@ const ERROR_TEXT_BY_CODE = new Map<unknown, string>([
   ['submission_payload_mismatch', 'An answer was already saved for this activity.'],
   [
     'TURN_LOCK_CONFLICT',
-    'The Tutor is already working on a reply. Wait for it to finish, or stop it, then try again.',
+    'The Tutor is already working on a reply. Wait for it to finish, then try again.',
   ],
   ['SUBMISSION_ALREADY_LINKED', ALREADY_SENT_MESSAGE],
   ['LOGICAL_TURN_ALREADY_LINKED', ALREADY_SENT_MESSAGE],
   ['LOGICAL_TURN_ALREADY_USED', ALREADY_SENT_MESSAGE],
-  ['PAYLOAD_TOO_LARGE', 'That message is too long. Shorten it, then try again.'],
+  ['MESSAGE_TOO_LONG', TUTOR_MESSAGE_TOO_LONG_MESSAGE],
+  ['PAYLOAD_TOO_LARGE', TUTOR_MESSAGE_TOO_LONG_MESSAGE],
 ]);
 
 const MACHINE_CODE_RE = /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+$/;

@@ -215,6 +215,14 @@ export async function POST(request: Request) {
       ...(result.nextStep !== undefined ? { nextStep: result.nextStep } : {}),
       ...(result.surfaces !== undefined ? { surfaces: result.surfaces } : {}),
       ...(result.messages !== undefined ? { messages: result.messages } : {}),
+      ...('messageSeqs' in result && result.messageSeqs
+        ? { messageSeqs: result.messageSeqs }
+        : {}),
+      ...('messageStatuses' in result &&
+      result.messageStatuses &&
+      Object.keys(result.messageStatuses).length > 0
+        ? { messageStatuses: result.messageStatuses }
+        : {}),
       ...(result.widgetErrors && result.widgetErrors.length > 0
         ? { widgetErrors: result.widgetErrors }
         : {}),
