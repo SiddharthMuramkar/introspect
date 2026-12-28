@@ -104,6 +104,7 @@ test('the Staging check measures a real run in a real browser (#157)', async ({ 
     data: {
       reset: true,
       namespace: RELEASE.namespace,
+      quotaOverride: { maxStartsPerMinute: 60 },
       chunks: [
         {
           id: 'agent-sdk/hooks#outputs#000',

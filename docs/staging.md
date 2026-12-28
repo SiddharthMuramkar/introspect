@@ -12,7 +12,7 @@ This document records the Staging/Preview topology, private graded-content Git s
 | --- | --- |
 | Vercel Team / Project | `acme-ef4b` / `introspect` (`prj_EGxNQfAyxwtb6BvCGIYYKreAnOgV`) |
 | Connected Git Repository | `SiddharthMuramkar/introspect` (GitHub) |
-| Long-lived Staging Branch | `staging` (created from `main` at `2c7589ce9a6ab41013c2703e61e0849d46d27fcb`) |
+| Staging Branch | `staging`. **It does not exist on GitHub right now** (checked 2026-12-28). Vercel serves the domain below from a branch of this name, so pushing it brings Staging back: see [section 7](#7-check-ultra-on-staging-157). The last deployment from it is `1a5952f` of 2026-12-24 |
 | Fixed Staging Domain | `https://introspect-staging.vercel.app` (`gitBranch: "staging"`, verified) |
 | Other Project Domains | Left untouched (`introspect-psi.vercel.app`, `idead-to-shipped.app`, `www.idead-to-shipped.app`) |
 | Compute Mode | Node.js Fluid Compute (`resourceConfig.fluid = true`) |
@@ -65,6 +65,7 @@ Both local temporary private key files were shredded and deleted immediately aft
   - `GUEST_IP_HASH_SALT` (salted hash key for daily guest-IP buckets; falls back to `TELEMETRY_PSEUDONYM_SALT` / `WORKOS_COOKIE_PASSWORD` when omitted)
   - `TELEMETRY_PSEUDONYM_SALT`
   - `PINECONE_MONTHLY_RU_BUDGET`
+  - `TUTOR_ULTRA_ENABLED` (only the exact value `1` turns it on; set it for the branch `staging` alone, see section 7)
   - _(`AUTH_SIGN_UP_ENABLED` is intentionally left unset in Staging so account creation stays closed.)_
 
 ### Vercel Development (`target: development`)
@@ -123,7 +124,7 @@ WorkOS project `introspect` (**Staging environment only**) was configured and ve
 
 1. **Private content repo:** `SiddharthMuramkar/introspect-content` created as `PRIVATE`, seeded at commit `b971ec7` with `README.md` and `topic-tests/`, `mock-exams/`, `approvals/`, `fingerprints/`. Unauthenticated `GET https://api.github.com/repos/SiddharthMuramkar/introspect-content` returned HTTP `404`.
 2. **Read-only deploy keys:** Both `ci-qa-ro` (ID `174217226`) and `staging-publish-ro` (ID `174217228`) verified `read_only: true` via GitHub API and directly via SSH (`git ls-remote` and `git clone` succeeded; both `git push --dry-run` and `git push` failed with exit code `128`: `ERROR: The key you are authenticating with has been marked as read only.`). Temporary local key files were shredded and deleted.
-3. **Staging branch & domain:** `origin/staging` pushed from `origin/main` (`2c7589ce9a6ab41013c2703e61e0849d46d27fcb`). Preview deployment `dpl_B3KQ2GGG89cjKQyN2Q7f3nq7NMUi` built `staging` and aliased `https://introspect-staging.vercel.app`. Unauthenticated request returned HTTP `302` (Deployment Protection active); `vercel curl` bypass request to `/CLAUDE.md` returned HTTP `200`.
+3. **Staging branch & domain** (the branch was deleted later)**:** `origin/staging` pushed from `origin/main` (`2c7589ce9a6ab41013c2703e61e0849d46d27fcb`). Preview deployment `dpl_B3KQ2GGG89cjKQyN2Q7f3nq7NMUi` built `staging` and aliased `https://introspect-staging.vercel.app`. Unauthenticated request returned HTTP `302` (Deployment Protection active); `vercel curl` bypass request to `/CLAUDE.md` returned HTTP `200`.
 4. **Preview 5-provider probe** (executed on a throwaway Preview deployment, then removed along with its temp directory):
    - `neonPooled`: `pass` (`SELECT 1`, `1053 ms`)
    - `neonUnpooled`: `pass` (`SELECT 1`, `616 ms`)
@@ -203,3 +204,141 @@ curl -sS -o /dev/null -w "Unauth HTTP %{http_code}\n" https://introspect-staging
 The weekly workflow runs from `main` using `DRIFT_DATABASE_URL` in the separate main-only `drift-monitor` environment. The credential can read the Staging content reference metadata needed for the report. Keep release publishing and deploy keys in their protected environments.
 
 Run the workflow manually on `main` with issue creation turned off to verify the active release and its captured baselines. The public artifact and scheduled errata issue list official source changes and affected Lessons, Topic Tests and Mock Exams. Run a local dry run with `scripts/drift-monitor.ts` and the same scoped database role to investigate assessment item-level impact privately.
+
+---
+
+## 7. Check Ultra on Staging (#157)
+
+`TUTOR_ULTRA_ENABLED` decides whether "Show me another way", going over mistakes and extra practice run on Ultra. This check runs the same 188 questions with the setting off and then on, and compares them. Two scripts do the work:
+
+- `scripts/staging-learners.ts` creates and deletes the test Learners. It refuses every WorkOS environment that is not introspect Staging.
+- `scripts/staging-ultra-check.ts` runs the questions, reads the server's own first-word times, and times each new view in a real browser. It refuses every site that is not Staging.
+
+Each run needs seven Learners who have sent nothing in the last 24 hours. Each of them sends at most 27 messages, at most five a minute. So 14 Learners cover both runs on one day. A run takes about ten minutes or more, depending on how fast the Tutor answers.
+
+**State found on 2026-12-28 (read-only checks):**
+
+| Needed | Found |
+| --- | --- |
+| Branch `staging` | Missing |
+| Migrations | Only `0001` to `0009` are applied. Every later file in `migrations/` is missing |
+| Active content release | `cca-f-knowledge-v1-2-rc-57a5896`, an old one with 38 Lessons. Its Pinecone namespace exists |
+| `TUTOR_ULTRA_ENABLED` | Not set anywhere |
+| Test Learners | None of the 14 exist |
+| `STAGING_CONTENT_RC_SHA` in the GitHub environment `staging` | Points at the old private content `57a5896`. The Content QA workflow of a push to `staging` checks that commit and may fail. It does not stop the Vercel deployment |
+
+Run everything from the root of a checkout of the commit you want to check. The commands use this:
+
+```bash
+umask 077
+V=(--project introspect --scope acme-ef4b)
+CHECK=~/.local/state/introspect-staging-check; mkdir -p "$CHECK"
+STAGING_ENV=/path/to/.env          # holds WORKOS_CLIENT_ID and WORKOS_API_KEY of Staging
+BYPASS_ENV=/path/to/bypass.env     # holds VERCEL_PROTECTION_BYPASS
+```
+
+### A. Apply the migrations
+
+Do this before the first deployment, because the new code reads the new columns. `blue-paper-06904292` is the Neon project of Staging. Production is `flat-king-41613786`: never use it here.
+
+```bash
+export DATABASE_URL_UNPOOLED="$(neon connection-string --project-id blue-paper-06904292 --role-name neondb_owner --database-name neondb)"
+pnpm db:migrate     # lists the files it applied
+pnpm db:migrate     # must say "applied":[]
+```
+
+### B. Check the active content release
+
+```bash
+pnpm content:cli status
+unset DATABASE_URL_UNPOOLED
+```
+
+It must show one active release whose Lessons are the ones you want to measure. With the old release, the two runs can still be compared with each other, but the numbers describe old Lessons. **Publishing the current content changes Staging for everyone, so ask the owner first.** The publish and activate commands are in [`docs/production.md`](production.md); use the Staging database and a namespace that Pinecone already holds, and set `STAGING_CONTENT_RC_SHA` to the same private commit.
+
+### C. Create the branch and deploy with the setting off
+
+```bash
+git ls-remote --heads origin staging          # must print nothing
+vercel env list --environment preview --git-branch staging "${V[@]}"   # must not list TUTOR_ULTRA_ENABLED
+git push origin HEAD:refs/heads/staging
+vercel inspect introspect-staging.vercel.app --scope acme-ef4b --wait --timeout 10m
+```
+
+If the branch exists by then, look at what is on it before you replace it. `vercel inspect` must show a deployment that was created after your push. If it still shows an old one, wait and run it again.
+
+### D. Create the Learners
+
+```bash
+pnpm exec tsx scripts/staging-learners.ts create --env-file "$STAGING_ENV" --dry-run
+pnpm exec tsx scripts/staging-learners.ts create --env-file "$STAGING_ENV"
+```
+
+It is safe to run twice. The passwords are only in `~/.local/state/introspect-staging-check/learners.json`, which only you can read. No emails are sent.
+
+### E. First run, setting off
+
+Close other heavy programs, because the browser on this computer is part of the measurement.
+
+```bash
+pnpm exec playwright install chromium
+pnpm exec tsx scripts/staging-ultra-check.ts plan
+pnpm exec tsx scripts/staging-ultra-check.ts run --ultra off --learners 1-7 \
+  --env-file "$STAGING_ENV" --env-file "$BYPASS_ENV" --out "$CHECK/off.jsonl"
+```
+
+The run first submits a Topic Test for each Learner, with the same picks every time, so there are mistakes to go over. If it stops, add `--resume` to the same command: it asks only what is still open. It stops by itself when a turn shows the other state of the setting.
+
+### F. Turn the setting on for Staging only, and redeploy
+
+A changed variable reaches new deployments only.
+
+```bash
+vercel env add TUTOR_ULTRA_ENABLED --environment preview --git-branch staging \
+  --value 1 --no-sensitive --yes "${V[@]}"
+vercel env list --environment preview --git-branch staging "${V[@]}"
+vercel env list --environment production "${V[@]}" | grep TUTOR_ULTRA_ENABLED   # must print nothing
+vercel redeploy introspect-staging.vercel.app --scope acme-ef4b
+vercel inspect introspect-staging.vercel.app --scope acme-ef4b   # must show the new deployment
+```
+
+### G. Second run, setting on
+
+```bash
+pnpm exec tsx scripts/staging-ultra-check.ts run --ultra on --learners 8-14 \
+  --env-file "$STAGING_ENV" --env-file "$BYPASS_ENV" --out "$CHECK/on.jsonl"
+pnpm exec tsx scripts/staging-ultra-check.ts compare "$CHECK/off.jsonl" "$CHECK/on.jsonl" | tee "$CHECK/result.md"
+```
+
+`compare` ends with exit code 1 if a criterion fails. Its text holds IDs, times and counts only, so it can go on the issue.
+
+To repeat a run, use Learners who have rested for 24 hours, or create more with `--count 21`. All runs of a day share the app's spend cap of $10 a day.
+
+### H. Clean up
+
+```bash
+vercel env remove TUTOR_ULTRA_ENABLED --environment preview --git-branch staging \
+  --confirm-name TUTOR_ULTRA_ENABLED "${V[@]}"
+vercel redeploy introspect-staging.vercel.app --scope acme-ef4b
+pnpm exec tsx scripts/staging-learners.ts delete --env-file "$STAGING_ENV" --dry-run
+pnpm exec tsx scripts/staging-learners.ts delete --env-file "$STAGING_ENV"
+```
+
+`delete` removes only accounts that the script created. Their test attempts and messages stay in the Staging database. Keep the branch if Staging should stay online.
+
+### I. Switch the setting in Production (owner only)
+
+Do this only after the check passed and the code is on `main`. It takes one setting and a redeploy, and no code.
+
+```bash
+# On
+vercel env add TUTOR_ULTRA_ENABLED --environment production --value 1 --no-sensitive --yes "${V[@]}"
+# Off
+vercel env remove TUTOR_ULTRA_ENABLED --environment production --confirm-name TUTOR_ULTRA_ENABLED "${V[@]}"
+
+# After either one
+vercel list introspect --environment production --status READY --limit 1 --scope acme-ef4b
+vercel redeploy <the deployment URL from that list> --scope acme-ef4b
+```
+
+To confirm it, open a Lesson, press "Show me another way", and look at the reply of `/api/tutor` in the browser's network panel. The header `X-Introspect-Model` ends in `-ultra` when the setting is on.
