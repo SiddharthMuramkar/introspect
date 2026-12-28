@@ -83,6 +83,6 @@ Runs repeated the same messages, so prompt caching makes some costs look lower t
 
 - The limit of 1.5 s at p95 for first words stays and counts for Lesson chat only, as in the release check.
 - Turning Ultra off again takes one change of the setting and a redeploy, and no new code.
-- A **Debrief** turn starts as `debrief` and becomes `drill` once it opens an activity, so the two rows must stay equal unless the engine also raises the reservation at that point. Telemetry records such a turn with mode `drill`.
+- Extra practice runs as a **Debrief** turn, and the server learns which one it is only when the turn opens an activity. So the rows `debrief` and `drill` must stay equal, which a test checks. Telemetry records a **Debrief** turn that opened an activity with mode `drill`.
 - A turn that a server crash left open doesn't store its tier. It is booked at Ultra prices when it reserved more than Base could cost.
 - Everything else in ADR-0006 and ADR-0007 stays: the stack, `tool_choice: "auto"`, no switch for Learners, and an explicit error instead of a downgrade.

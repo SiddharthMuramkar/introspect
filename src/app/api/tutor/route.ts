@@ -1056,9 +1056,11 @@ export async function POST(request: Request) {
     let settledAndLogged = false;
     let observedTurnStatus: DataTurnStatusPayload | null = null;
     let observedErrorChunk = false;
+    let openedActivity = false;
     let firstVisibleWordPerfMs: number | null = null;
 
-    const observeVisibleWord = (chunk: UIMessageChunk) => {
+    const observeChunk = (chunk: UIMessageChunk) => {
+      openedActivity ||= chunk.type === 'data-a2ui';
       if (firstVisibleWordPerfMs === null && isFirstVisibleWordChunk(chunk)) {
         firstVisibleWordPerfMs = performance.now();
       }
@@ -1241,7 +1243,7 @@ export async function POST(request: Request) {
             traceId: turnCtx.lastTraceresponse || traceId,
             learnerId: learner.learnerId,
             // A Debrief turn counts as extra practice once it has opened an activity.
-            mode: turnCtx.effectiveTurnKind === 'drill' ? 'drill' : mode,
+            mode: mode === 'debrief' && openedActivity ? 'drill' : mode,
             provider: 'lithosai',
             providerStatus: finalState.providerStatus,
             httpStatus: finalState.httpStatus ?? turnCtx.lastHttpStatus,
@@ -1331,7 +1333,7 @@ export async function POST(request: Request) {
           streamDone = true;
           break;
         }
-        observeVisibleWord(value);
+        observeChunk(value);
         const statusChunk = extractTurnStatusChunk(value);
         if (statusChunk) {
           observedTurnStatus = statusChunk;
@@ -1405,7 +1407,7 @@ export async function POST(request: Request) {
             let nextResult = firstPending ? await firstPending : await activeReader.read();
             while (!nextResult.done) {
               const value = nextResult.value;
-              observeVisibleWord(value);
+              observeChunk(value);
               const statusChunk = extractTurnStatusChunk(value);
               if (statusChunk) observedTurnStatus = statusChunk;
               if (isErrorChunk(value)) observedErrorChunk = true;
@@ -1538,7 +1540,7 @@ export async function POST(request: Request) {
                 streamDone = true;
                 break;
               }
-              observeVisibleWord(value);
+              observeChunk(value);
               const statusChunk = extractTurnStatusChunk(value);
               if (statusChunk) {
                 observedTurnStatus = statusChunk;

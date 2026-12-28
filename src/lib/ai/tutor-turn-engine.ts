@@ -567,7 +567,7 @@ export interface RunProductionTutorTurnParams {
   requestStartMs: number;
   maxInputTokens?: number;
   deadlineMs?: number;
-  /** Server-resolved turn kind. It decides tier, effort and output limit (ADR-0009). */
+  /** Server-resolved turn kind controlling reasoning_effort (ADR-0007). */
   turnKind?: TutorTurnKind;
   /** Pre-verified session row from route handler to avoid duplicate DB lookups. */
   existingSession?: TutorSessionRow;
@@ -577,8 +577,9 @@ export interface RunProductionTutorTurnParams {
 
 /**
  * Executes a single production Tutor turn against a pinned `tutor_sessions` row:
- * - Tier, `reasoning_effort` and output limit from the turn-kind table (ADR-0009), and `tool_choice="auto"` (ADR-0006)
- * - 32,768 input tokens and the turn kind's output tokens across <= 4 steps with final-reply reserve
+ * - Locked LithosAI Base 1214 / turn-scoped `reasoning_effort` (`"none"` for normal Lesson chat,
+ *   `"low"` for "Show me another way" and Debrief/Drill; never `"max"`, ADR-0007) / `tool_choice="auto"` (ADR-0006)
+ * - 32,768 input & 32,768 completion token budgets across <= 4 steps with final-reply reserve
  * - 120s application deadline inside 150s function ceiling
  * - Byte-identical immutable system prefix + prompt-only compaction (never mutating Neon history)
  * - Active `(content_release_id, pinecone_namespace)` resolved ONCE per turn for search_docs
@@ -1401,11 +1402,9 @@ async function runProductionTutorTurnRegistered(
     : !isLessonStepView
       ? 'lesson_chat'
       : params.turnKind ?? (showAnotherWayButtonRequested ? 'show_another_way' : 'lesson_chat');
-  const enterTurnKind = (turnKind: TutorTurnKind) => {
-    currentTurnKind = turnKind;
-    if (activeTurnCtx) activeTurnCtx.effectiveTurnKind = turnKind;
-  };
-  enterTurnKind(currentTurnKind);
+  if (activeTurnCtx) {
+    activeTurnCtx.effectiveTurnKind = currentTurnKind;
+  }
 
   // Output limit of the whole turn. It grows when a chat turn becomes a new view.
   const turnCompletionLimit = () => resolveTutorTurnPolicy(currentTurnKind).maxCompletionTokens;
@@ -1770,9 +1769,7 @@ async function runProductionTutorTurnRegistered(
               if (released) return;
               released = true;
               pendingDebriefWidgetSlots = Math.max(0, pendingDebriefWidgetSlots - 1);
-              if (!succeeded) return;
-              debriefWidgetsCreatedThisTurn += 1;
-              enterTurnKind('drill');
+              if (succeeded) debriefWidgetsCreatedThisTurn += 1;
             },
           };
         }
@@ -1885,10 +1882,13 @@ async function runProductionTutorTurnRegistered(
             }
             showAnotherWayMode = true;
             showAnotherWayCapReached = false;
-            enterTurnKind('show_another_way');
-            // The handoff itself is hidden. If the next request fails, for example because only
-            // Ultra is down, the Learner still gets the outage notice and not a broken reply.
-            if (activeTurnCtx && !hasVisibleWord) activeTurnCtx.hasPublicOutput = false;
+            currentTurnKind = 'show_another_way';
+            if (activeTurnCtx) {
+              activeTurnCtx.effectiveTurnKind = 'show_another_way';
+              // The handoff itself is hidden. If the next request fails, for example because only
+              // Ultra is down, the Learner still gets the outage notice and not a broken reply.
+              if (!hasVisibleWord) activeTurnCtx.hasPublicOutput = false;
+            }
             return {
               ok: true,
               mode: 'show_another_way',
