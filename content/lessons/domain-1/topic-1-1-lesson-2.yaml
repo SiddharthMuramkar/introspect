@@ -40,6 +40,8 @@ out_of_scope_guardrails:
 widget_asset_ids:
   - asset_d1_t1_l2_loop_sim
   - asset_d1_t1_l2_recovery_check
+  - asset_d1_t1_l2_broken_tool_lab
+  - asset_d1_t1_l2_shortcuts_lab
 
 quiz_asset_ids:
   - asset_d1_t1_l2_quiz_1
@@ -55,8 +57,10 @@ teaching_beats:
     exam_traps:
       - "Assuming the model executes tools itself rather than returning a tool_use block to the harness"
     check_goal: >
-      Learner executes send_user_request -> model_returns_tool_use ->
-      execute_tool_success.
+      Learner gets a finished answer that uses at least one tool result
+      (send_user_request -> model_returns_tool_use -> execute_tool_success ->
+      model_returns_end_turn), predicting Stop reason and Tool results appended
+      before each event.
     asset_ids:
       - asset_d1_t1_l2_loop_sim
     pinned_source_refs:
@@ -68,9 +72,9 @@ teaching_beats:
 
         A block is one piece of a message: some text, a tool request or a tool result. Your program runs the tool, puts the output in a `tool_result` block with the matching ID, and sends it back in the next message.
 
-        The simulator runs one loop event at a time and counts rounds as it goes. Watch `Stop reason` and `Tool results appended`.
-      try_it: "Predict what `Stop reason` and `Tool results appended` will show after each event. Then use Run event to step through Send user request, Model returns stop_reason: \"tool_use\", and Execute tool and append tool_result, and compare."
-      opener: "Run one full tool round in the simulator. You'll be back at Awaiting model response, the same place you were before the tool ran. What does Claude have now that it didn't have then?"
+        There is no fixed plan of what comes next (the exam calls that a *decision tree*). Claude decides after each result.
+      try_it: "Get a finished answer that uses at least one tool result. Before each event, predict `Stop reason` and `Tool results appended`."
+      opener: "Step through the simulator until Claude finishes using at least one tool result. After the tool runs, what does Claude have now that it didn't have before?"
       starters:
         - "What fields sit inside a tool_use block?"
         - "Where does the ID in a tool_use block come from?"
@@ -112,66 +116,77 @@ teaching_beats:
     title: "Verifying Clean end_turn Completion"
     target_concept: >
       Confirming that the loop exits cleanly when Claude has sufficient tool evidence and
-      returns stop_reason: 'end_turn'.
+      returns stop_reason: 'end_turn', while per-tool consecutive failure counting stops a
+      persistently broken tool cleanly (resetting on success) and leaves working tools open
+      when other parts of the request can still be answered.
     exam_traps:
       - "Continuing to call the API in a fixed loop even after stop_reason === 'end_turn'"
+      - "Letting one broken tool exhaust the loop or disabling working tools when part of the request can still be answered"
     check_goal: >
-      Learner reaches the completed terminal state via model_returns_end_turn, then
-      injects two consecutive tool errors (inject_tool_error ->
-      model_retries_with_fixed_args -> inject_tool_error) and decides between
-      stop_after_repeated_errors and escalate_repeated_tool_error.
+      Learner predicts and runs combinations for the hardware-shop broken shelf scanner until
+      the customer gets the 10 mm bolt price now with at most two scanner calls, comparing
+      when the last stop_reason is end_turn versus tool_use.
     asset_ids:
-      - asset_d1_t1_l2_loop_sim
+      - asset_d1_t1_l2_broken_tool_lab
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-5-task-statement-11-design-and-implement-a"
+      - "platform/how-tool-use-works#the-agentic-loop-client-tools"
+    another_way_simulators:
+      - "agentic_loop"
     learner:
       title: "When the work is finished"
       explain: |
-        Claude sends a final reply with no tool requests when it has enough tool output, or when it decides an error can't be fixed. That reply carries `stop_reason: "end_turn"`. Your loop returns it and exits. Once a clinic lookup finds an open appointment, for example, your code stops and shows the patient the answer.
+        Claude sends a final reply with no tool requests when it has enough tool output, or when it decides an error can't be fixed. That reply carries `stop_reason: "end_turn"`. Your loop returns it and exits.
 
-        Keep a generous round cap as a safety net for runaway runs. The simulator also has a smaller retry limit for a tool that keeps failing.
+        Keep a generous round cap as a safety net for runaway runs. A single broken tool can still burn rounds if nothing tracks it in your code. A working call sets that tool's failure count back to zero.
 
-        At that limit, there are two good ways to stop. Explain the failure if the user can wait or fix it. Hand off to a person if someone on your side has to act.
-      try_it: "First run one tool round, then pick Model returns stop_reason: \"end_turn\" to finish. Click Reset and reach Tool invocation requested. Choose Return tool error (is_error: true), then Model adjusts arguments and retries tool_use, then the same error again. Predict what changes on the second failure. Then choose between Stop retrying and explain the failure and Hand off to a human with error details. Both can be right, so tell the Tutor why yours fits a store's stock check."
-      opener: "Finish one clean run, then make the same tool fail twice in a row. When the retry limit is reached, would you stop and explain, or hand off to a person? What would tip you one way or the other?"
+        Below, a customer asks a hardware shop if 10 mm bolts are on the shelf, and the price. The shelf scanner is broken; the price list works.
+      try_it: "Read the settings below and pick your guess. Click **Run**, then change the settings until you reach the goal."
+      opener: "Look at the starting settings for the hardware shop and pick your guess before clicking **Run**. Once you reach the goal, what changed between the options after two failures?"
       starters:
         - "What happens if a loop keeps going after end_turn?"
-        - "How does Claude judge whether an error is worth retrying?"
-        - "What should a handoff to a person include?"
+        - "Why track failures per tool instead of one total count?"
+        - "When should a failure hand over to a person?"
 
   - beat_id: beat_4_diagnose_prose_trap
     title: "Injecting & Diagnosing the Prose-Parsing Fault"
     target_concept: >
-      Triggering the inject_parse_text_antipattern branch to see why regex-matching prose
-      breaks when Claude narrates intermediate reasoning alongside tool calls.
+      Testing prose-parsing ("DONE") and text-presence stopping shortcuts against realistic
+      mixed text + tool_use replies to see why stop_reason is the reliable API control signal.
     exam_traps:
-      - "Treating natural-language text as an authoritative loop control signal"
+      - "Treating natural-language text or marker words like DONE as an authoritative loop control signal"
     check_goal: >
-      Learner explains why stop_reason is deterministic whereas prose markers are not, and
-      why a tool_use request cut off by max_tokens must be discarded rather than run.
+      Learner finds the aisle-checking reply that makes DONE stop the loop too early and
+      selects stop_reason as the rule that handles it cleanly.
     asset_ids:
-      - asset_d1_t1_l2_loop_sim
+      - asset_d1_t1_l2_shortcuts_lab
     pinned_source_refs:
       - "exam-guide/ccar-f-v1.2#page-5-task-statement-11-design-and-implement-a"
       - "platform/how-tool-use-works#the-agentic-loop-client-tools"
+    another_way_simulators:
+      - "agentic_loop"
     learner:
       title: "Test two tempting shortcuts"
       explain: |
         Some loops skip `stop_reason` and take a shortcut. You'll meet these two in real code:
 
         - **Read the words.** Tell Claude to write `"DONE"` at the end, and stop as soon as a reply contains it.
-        - **Act first.** If a reply contains a tool request, run it, and look at why Claude stopped later.
+        - **When the reply has text.** Stop as soon as a reply includes any text, assuming Claude is talking to the user.
 
-        Both can work in a quick demo. Before you test them, keep two things in mind. Claude often writes a short sentence about its plan in the same reply as a tool request. And `stop_reason` is a separate field with a fixed set of values, so Claude's wording can't change it.
-      try_it: "Click Reset if needed and step to Awaiting model response. Predict what goes wrong with Stop loop by scanning reply text for \"DONE\", then run it and read Why. Next, Reset, run Send user request, and pick Model returns stop_reason: \"max_tokens\" mid-tool-call. Decide between Run the partial tool_use request as-is and Raise max_tokens and re-send the turn, then test your choice."
-      opener: "Before you run Stop loop by scanning reply text for \"DONE\", write down one reply from Claude that would fool it. Then run it and read Why in the trace timeline. Was your reply close?"
+        Both look fine in a quick demo. Remember that Claude often writes a short sentence about its next step in the same reply as a tool request.
+
+        Below, Claude checks aisles 3 and 4 and reports to the manager.
+      try_it: "Pick a reply and a stopping rule, choose your guess, and click **Run**. Test combinations until you reach the goal."
+      opener: "Pick your guess for the starting reply and rule, then click **Run**. Which reply trips up each shortcut, and why?"
       starters:
         - "Should I show Claude's planning text to the user while tools run?"
-        - "What can go wrong if a cut-off tool request runs?"
+        - "Why would someone check for a word like DONE?"
         - "How should my loop handle an unexpected stop_reason value?"
 
 checked_facts:
   - id: claude_only_asks
     wrong_belief: "Claude runs the tool itself when it replies with a tool request."
-    fact: "Claude can't run your code: it asks for a tool, your program runs it and sends back the result, and then Claude goes on."
+    fact: "Claude can't run your code: it asks for a tool, your program runs it and sends back the result, and then Claude decides what comes next."
     sources:
       - "platform/how-tool-use-works#the-agentic-loop-client-tools"
     official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#the-agentic-loop-client-tools"
@@ -186,11 +201,12 @@ checked_facts:
     steps:
       - beat_2_error_recovery_loop
   - id: done_is_no_stop_signal
-    wrong_belief: "The loop can stop as soon as Claude writes a word such as DONE."
-    fact: "Your program should decide from the `stop_reason` field whether to go on or stop, never from a word such as DONE in Claude's text."
+    wrong_belief: "The loop can stop as soon as Claude writes text or a word such as DONE."
+    fact: "Your program should decide from the `stop_reason` field whether to continue on `tool_use` or finish on `end_turn`, never from a word such as DONE or plain text in Claude's reply."
     sources:
       - "exam-guide/ccar-f-v1.2#page-5-task-statement-11-design-and-implement-a"
       - "platform/how-tool-use-works#the-agentic-loop-client-tools"
     official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#the-agentic-loop-client-tools"
     steps:
+      - beat_3_clean_end_turn
       - beat_4_diagnose_prose_trap

@@ -1,0 +1,123 @@
+asset_id: asset_d1_t1_l2_shortcuts_lab
+lesson_id: topic-1-1-lesson-2
+widget_kind: what_if_lab
+title: "Two tempting shortcuts"
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they test three example replies from an aisle-checking agent (aisles 3 and
+  4) against three loop-stopping rules: scanning text for the word DONE, stopping when a reply has
+  any text, and checking stop_reason. Do not reveal which reply fools DONE or which rule handles it
+  before the learner runs the lab. Emphasize that Claude often writes short progress notes beside a
+  tool request, that stopping on text fails on both replies with a tool request, that scanning for
+  DONE fails on the third reply ("Aisle 3 is DONE. Now I'll check aisle 4. (+ tool request)"), and
+  that stop_reason is a separate API field with a fixed set of values so Claude's wording cannot
+  change it.
+lab:
+  form: guess_and_run
+  goal: 'Find the reply that makes "DONE" stop the loop too early, and a rule that handles it.'
+  controls:
+    - type: options
+      id: reply
+      label: "Claude's reply"
+      start: done_final
+      options:
+        - { id: done_final, label: "Both aisles match. DONE" }
+        - { id: check_aisle_4, label: "Now I'll check aisle 4. (+ tool request)" }
+        - { id: aisle_3_done, label: "Aisle 3 is DONE. Now I'll check aisle 4. (+ tool request)" }
+    - type: options
+      id: stop_rule
+      label: "The loop stops"
+      start: word_done
+      options:
+        - { id: word_done, label: "At the word DONE" }
+        - { id: has_text, label: "When the reply has text" }
+        - { id: stop_reason, label: "By `stop_reason`" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: too_early, label: "It stops too early" }
+      - { id: right_thing, label: "It does the right thing" }
+  rows:
+    - id: the_loop
+      title: "The loop"
+      outcomes:
+        - when:
+            - { reply: aisle_3_done, stop_rule: word_done }
+            - { reply: [check_aisle_4, aisle_3_done], stop_rule: has_text }
+          right: false
+          text: "Stops too early, before the aisle 4 tool request runs."
+        - when:
+            - { reply: done_final }
+            - { reply: check_aisle_4, stop_rule: [word_done, stop_reason] }
+            - { reply: aisle_3_done, stop_rule: stop_reason }
+          right: true
+          text: "Does the right thing—runs every requested tool and exits only when finished."
+    - id: the_report
+      title: "The report"
+      outcomes:
+        - when:
+            - { reply: aisle_3_done, stop_rule: word_done }
+            - { reply: [check_aisle_4, aisle_3_done], stop_rule: has_text }
+          right: false
+          text: "Aisle 4 is missing from the report to the manager."
+        - when:
+            - { reply: done_final }
+            - { reply: check_aisle_4, stop_rule: [word_done, stop_reason] }
+            - { reply: aisle_3_done, stop_rule: stop_reason }
+          right: true
+          text: "Includes both aisles 3 and 4 for the manager."
+    - id: done_test
+      title: 'Can this reply fool "DONE"?'
+      outcomes:
+        - when: { reply: done_final }
+          right: false
+          text: 'No—this reply has no tool request left, so "DONE" appears at the end.'
+        - when: { reply: check_aisle_4 }
+          right: false
+          text: 'No—this reply does not contain the word "DONE".'
+        - when: { reply: aisle_3_done }
+          right: true
+          text: 'Yes—this reply writes "DONE" about aisle 3 while still asking to check aisle 4.'
+  results:
+    - when: { reply: done_final, stop_rule: word_done }
+      line: "It does the right thing."
+      why: 'Both aisles are already checked, so stopping at "DONE" exits at the right moment; all three rules agree on this final reply, so "The loop stops" has no effect on the outcome here.'
+      note: "This reply can't fool DONE."
+    - when: { reply: done_final, stop_rule: has_text }
+      line: "It does the right thing."
+      why: 'Both aisles are already checked, so stopping when the reply has text exits at the right moment; all three rules agree on this final reply, so "The loop stops" has no effect on the outcome here.'
+      note: "This reply can't fool DONE."
+    - when: { reply: done_final, stop_rule: stop_reason }
+      line: "It does the right thing."
+      why: 'This final reply carries `stop_reason: "end_turn"`, a separate field with a fixed set of values that Claude''s wording can''t change; all three rules agree here, so "The loop stops" has no effect on this reply.'
+      note: "This reply can't fool DONE."
+    - when: { reply: check_aisle_4, stop_rule: word_done }
+      line: "It does the right thing."
+      why: 'Claude asks for aisle 4 without writing "DONE", so the loop runs the tool and finishes both aisles.'
+      note: "This reply can't fool DONE."
+    - when: { reply: check_aisle_4, stop_rule: has_text }
+      line: "It stops too early."
+      why: "Claude wrote a progress note alongside its aisle 4 tool request, so stopping when the reply has text exits before aisle 4 runs."
+      note: "This reply can't fool DONE."
+    - when: { reply: check_aisle_4, stop_rule: stop_reason }
+      line: "It does the right thing."
+      why: "This reply carries `stop_reason: \"tool_use\"`—a separate field with a fixed set of values that Claude's wording can't change—so the loop runs aisle 4."
+      note: "This reply can't fool DONE."
+    - when: { reply: aisle_3_done, stop_rule: word_done }
+      line: "It stops too early."
+      why: 'Claude wrote "DONE" about aisle 3 in the same reply as its aisle 4 tool request, so stopping at "DONE" exits with aisle 4 missing.'
+    - when: { reply: aisle_3_done, stop_rule: has_text }
+      line: "It stops too early."
+      why: "Claude wrote text beside its aisle 4 tool request, so stopping when the reply has text exits with aisle 4 missing."
+    - when: { reply: aisle_3_done, stop_rule: stop_reason }
+      line: "It does the right thing."
+      why: 'This reply fools both "DONE" and "has text", yet carries `stop_reason: "tool_use"`, so the loop runs aisle 4 and reports both aisles.'
+      note: "`stop_reason` is a separate field with a fixed set of values, so Claude's wording can't change it."
