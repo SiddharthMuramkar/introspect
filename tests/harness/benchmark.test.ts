@@ -46,6 +46,54 @@ describe('Live Preview 64-turn (40 Lesson + 12 Debrief + 12 Drill) Base-tier ben
     }
   });
 
+  it('accepts a deployment with Ultra on and prices its turns at the Ultra rate', async () => {
+    const run = async (ultraEnabled: boolean) => {
+      const server = await startLocalPreviewServer({ ultraEnabled });
+      servers.push(server);
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'introspect-bench-ultra-'));
+      tempDirs.push(outDir);
+      return runPreviewBenchmark({
+        baseUrl: server.baseUrl,
+        primaryAuthHeader: `Authorization: Bearer ${PRIMARY_BEARER_TOKEN}`,
+        secondaryAuthHeader: `Authorization: Bearer ${SECONDARY_BEARER_TOKEN}`,
+        tertiaryAuthHeader: `Authorization: Bearer ${TERTIARY_BEARER_TOKEN}`,
+        idleWakeSeconds: 0.05,
+        outJsonPath: path.join(outDir, 'benchmark.json'),
+        outMdPath: path.join(outDir, 'benchmark.md'),
+      });
+    };
+    const off = await run(false);
+    const on = await run(true);
+    expect(off.report.observedUltraSetting).toBe('off');
+    expect(on.report.observedUltraSetting).toBe('on');
+    expect(on.exitCode).toBe(0);
+    expect(on.report.representativeOutboundPolicy.map((p) => p.observedPolicy.modelId)).toEqual([
+      'deepseek-ai/DeepSeek-V4.1-Flash',
+      'deepseek-ai/DeepSeek-V4.1-Flash-ultra',
+      'deepseek-ai/DeepSeek-V4.1-Flash-ultra',
+    ]);
+    expect(on.report.tokens.estimatedCostMicrousd).toBeGreaterThan(off.report.tokens.estimatedCostMicrousd);
+  });
+
+  it('fails a run whose deployment changed the setting half way', async () => {
+    const server = await startLocalPreviewServer({ ultraEnabledAfterTurns: 50 });
+    servers.push(server);
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'introspect-bench-mixed-'));
+    tempDirs.push(outDir);
+    const outcome = await runPreviewBenchmark({
+      baseUrl: server.baseUrl,
+      primaryAuthHeader: `Authorization: Bearer ${PRIMARY_BEARER_TOKEN}`,
+      secondaryAuthHeader: `Authorization: Bearer ${SECONDARY_BEARER_TOKEN}`,
+      tertiaryAuthHeader: `Authorization: Bearer ${TERTIARY_BEARER_TOKEN}`,
+      idleWakeSeconds: 0.05,
+      outJsonPath: path.join(outDir, 'benchmark.json'),
+      outMdPath: path.join(outDir, 'benchmark.md'),
+    });
+    expect(outcome.exitCode).not.toBe(0);
+    expect(outcome.report.observedUltraSetting).toBeNull();
+    expect(outcome.report.gates.zeroModelAdjusters.passed).toBe(false);
+  });
+
   it('runs all 64 turns (40 lesson + 12 debrief + 12 drill) + idle wake and passes all release gates with JSON & Markdown reports', async () => {
     const server = await startLocalPreviewServer();
     servers.push(server);
@@ -149,7 +197,7 @@ describe('Live Preview 64-turn (40 Lesson + 12 Debrief + 12 Drill) Base-tier ben
     expect(jsonRaw).not.toContain(SECONDARY_BEARER_TOKEN);
     expect(mdRaw).not.toContain(PRIMARY_BEARER_TOKEN);
     expect(mdRaw).not.toContain(SECONDARY_BEARER_TOKEN);
-    expect(mdRaw).toContain('LithosAI Base Benchmark');
+    expect(mdRaw).toContain('LithosAI Benchmark');
     expect(mdRaw).toContain('1500ms');
     expect(mdRaw).toContain('4000ms');
     expect(mdRaw).toContain('PASS');
@@ -615,7 +663,7 @@ describe('Live Preview 64-turn (40 Lesson + 12 Debrief + 12 Drill) Base-tier ben
       }
     );
 
-    expect(stdout).toContain('LithosAI Base Benchmark');
+    expect(stdout).toContain('LithosAI Benchmark');
     expect(stdout).toContain('PASS');
     expect(stdout).not.toContain(PRIMARY_BEARER_TOKEN);
     expect(stderr).not.toContain(PRIMARY_BEARER_TOKEN);
