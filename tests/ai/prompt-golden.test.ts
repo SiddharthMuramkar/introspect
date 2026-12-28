@@ -16,6 +16,8 @@ import {
   buildLessonImmutableSystemPrompt,
   type CompactedPromptResult,
 } from '@/lib/ai/compaction';
+import { lessonFactsBlock } from '@/lib/ai/prompt/lesson-facts-block';
+import type { LessonFact } from '@/lib/content/lesson-facts';
 import type { PublicLessonDTO } from '@/lib/content/projections';
 import type {
   CitationRecord,
@@ -432,6 +434,25 @@ const focusedScenario: DebriefContextParams['focusedScenario'] = {
   displayOrder: 0,
 };
 
+const facts: LessonFact[] = [
+  {
+    id: 'exit_one_does_not_block',
+    wrongBelief: 'Exit code 1 stops the refund.',
+    fact: 'Exit code 1 lets the refund go ahead;\n  only exit code 2 blocks it.',
+    sources: ['claude-code/hooks#exit-code-output'],
+    officialUrl: null,
+    beatIds: ['beat_1'],
+  },
+  {
+    id: 'api_keeps_nothing',
+    wrongBelief: 'The API remembers the chat.',
+    fact: 'The Messages API keeps nothing between requests.',
+    sources: [],
+    officialUrl: 'https://platform.claude.com/docs/en/build-with-claude/working-with-messages',
+    beatIds: ['beat_1'],
+  },
+];
+
 const anotherWay = (over: Partial<Parameters<typeof buildShowAnotherWayDirective>[0]> = {}) =>
   buildShowAnotherWayDirective({
     stepTitle: 'Fix the matcher',
@@ -467,6 +488,7 @@ const CASES: Record<string, () => string> = {
       preloadedCitations: [],
       outOfScopeRules: [],
     }),
+  'lesson-facts': () => lessonFactsBlock(facts),
   'lesson-context-step': () => lessonContext({ surfaceProjections: [configSurface, openCheck] }),
   'lesson-context-no-surfaces': () =>
     lessonContext({

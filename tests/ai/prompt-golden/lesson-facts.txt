@@ -1,0 +1,6 @@
+
+
+## Checked Facts for This Lesson
+Private notes, checked against the official docs. Trust them over your memory. When the question touches one, say that fact in words that fit the learner's case. Otherwise leave it out. Never mention this list, and never use it to answer an open Concept Check, exercise or quiz question. No passage below states a fact that ends with (no source): say it without a mark.
+- Some believe: Exit code 1 stops the refund. In fact: Exit code 1 lets the refund go ahead; only exit code 2 blocks it.
+- Some believe: The API remembers the chat. In fact: The Messages API keeps nothing between requests. (no source)
