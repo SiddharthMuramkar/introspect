@@ -21,7 +21,10 @@ tutor_notes: >
   index, Claude fetches the gas heater guide (+3,500 tokens, 6,100 total) and gives this
   campsite's fire ban accurately; with no guides, Claude does not know the guide exists and
   gives general outdoor advice that is wrong for this campsite. Never reveal which option is
-  best before the learner tries.
+  best before the learner tries. In alternate views or analogies, prefer plain words already
+  taught (explain any term like attention budget or context engineering inline if used) and
+  keep "From your tutor" and Situation boxes strictly neutral without stating the rule or
+  answer above choices.
 lab:
   form: size
   goal: Answer a guest who asks what they may bring

@@ -1384,6 +1384,9 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
     ) as {
       teaching_beats: Array<{
         beat_id: string;
+        target_concept: string;
+        check_goal: string;
+        asset_ids: string[];
         learner?: { explain: string; try_it: string; opener: string; starters: string[] };
       }>;
     };
@@ -1395,6 +1398,13 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
       'beat_4_conceptual_prefix_stability',
     ]);
 
+    const assetTitleById = new Map<string, string>(
+      [...REAL_SIZE_ASSET_IDS, 'asset_d5_t1_l1_cache_request'].map((id) => [
+        id,
+        readLabAsset(id).title,
+      ])
+    );
+
     for (const beat of lessonYaml.teaching_beats) {
       expect(beat.learner, `${beat.beat_id} missing learner copy`).toBeDefined();
       const words = beat.learner!.explain.trim().split(/\s+/).filter(Boolean).length;
@@ -1404,9 +1414,17 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
       expect(beat.learner!.opener, `${beat.beat_id} opener used spatial wording`).not.toMatch(
         /\bbelow\b|\bon the (?:left|right)\b/i
       );
+      // #171: alternate-view anti-giveaway & plain-words guardrails fit inside [SHOW_ANOTHER_WAY] slices.
+      expect(beat.target_concept.trim().length, `${beat.beat_id} target_concept`).toBeLessThanOrEqual(600);
+      const widgetFocus = `Authored widget: ${assetTitleById.get(beat.asset_ids[0]) ?? ''} — ${beat.check_goal.trim()}`;
+      expect(widgetFocus.length, `${beat.beat_id} widgetFocus`).toBeLessThanOrEqual(320);
+      expect(beat.target_concept, `${beat.beat_id} target_concept guardrail`).toMatch(/From your tutor/i);
+      expect(beat.check_goal, `${beat.beat_id} check_goal guardrail`).toMatch(/From your tutor/i);
     }
 
     const step1 = lessonYaml.teaching_beats[0].learner!;
+    expect(step1.explain).toMatch(/\*\*attention budget\*\*\s*\(limited focus\)/i);
+    expect(step1.explain).toMatch(/\*\*context engineering\*\*/i);
     expect(step1.explain).toMatch(
       /merging unrelated tools while keeping those samples stays bloated and blurs inputs/i
     );

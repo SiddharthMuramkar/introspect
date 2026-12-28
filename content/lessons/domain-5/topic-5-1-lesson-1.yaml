@@ -11,7 +11,7 @@ learning_goal: >
   key facts first or last before lost-in-the-middle recall degrades, and structuring stable
   prompt prefixes for conceptual prefix-caching awareness.
 summary: >
-  Designing lean context windows that prevent tool-schema bloat, attention dilution and
+  Designing lean context windows that prevent tool-schema bloat, context rot and
   lost-in-the-middle recall failures across noisy tool results, and avoidable prefix-cache
   invalidations across multi-turn agent sessions.
 task_statement_ids:
@@ -55,17 +55,21 @@ teaching_beats:
   - beat_id: beat_1_tool_definition_overhead
     title: "Context Window Accounting & Tool-Definition Overhead"
     target_concept: >
-      Every registered tool schema, system instruction block, and preloaded reference file
-      consumes input budget on every turn before the user asks a question. Bloated catalogs
-      with dozens of overlapping schemas reduce reasoning headroom and increase tool selection
-      errors. Attach only concise, role-scoped tool subsets with clear parameter descriptions.
+      Every registered tool schema, system prompt, and file loaded up front uses context
+      window space on every request. Bloated catalogs cause wrong tool choices; keep
+      role-scoped tools with clear input descriptions and cut sample responses. In alternate
+      views, keep "From your tutor" and Situation boxes strictly neutral—NEVER state the
+      trimming or scoping rule above choices. Prefer plain words (context window, working
+      space); explain any term like attention budget or context engineering inline if used.
     exam_traps:
       - "Assuming tool definitions are free metadata excluded from the model's context budget"
       - "Registering an entire organization's tool catalog on every agent instead of role-scoped subsets"
       - "Stripping tool parameter descriptions completely to save space, causing malformed calls"
+      - "In alternate views, stating the rule (e.g., keep input descriptions, cut sample responses) inside a Situation box or 'From your tutor' above choices, or using jargon like 'context engineering' or 'attention budget' without explaining it"
     check_goal: >
-      Learner explores how adding or removing tool groups changes request size and tool choice
-      when checking in a campsite guest.
+      Learner tests how tool groups change request size and tool choice at check-in. In
+      alternate views: keep Situation boxes and "From your tutor" neutral (never state rules
+      like cutting sample responses above choices) and avoid unexplained jargon.
     asset_ids:
       - asset_d5_t1_l1_tools_request
     pinned_source_refs:
@@ -75,9 +79,9 @@ teaching_beats:
     learner:
       title: "Every tool definition uses up working space"
       explain: |
-        Everything Claude reads and writes fills its **context window**, measured in **tokens** (words or word parts). Most Claude models hold 1,000,000 tokens; 200,000 is this campsite's one-request limit because Claude misses more as the window fills.
+        Everything Claude reads and writes fills its **context window**, measured in **tokens** (words or word parts). Most Claude models hold 1,000,000 tokens; this campsite caps requests at 200,000 because Claude's **attention budget** (limited focus) shrinks as context grows. Managing context is **context engineering**.
 
-        Your system prompt, files loaded up front, and your tool list go with every request before anyone types. Each tool definition (**schema**) explains its job and inputs. Cut long sample responses, not input descriptions: bare names make Claude guess inputs (calls can fail). Shortcuts fail: merging unrelated tools while keeping those samples stays bloated and blurs inputs, and a "skip this" rule removes nothing.
+        System prompts, files loaded up front, and tool lists go with every request before anyone types. Each tool definition (**schema**) explains its job and inputs. Cut sample responses, not input descriptions: bare names make Claude guess inputs (calls can fail). Merging unrelated tools while keeping those samples stays bloated and blurs inputs; "skip this" rules remove nothing.
 
         **Tool search** keeps large catalogs out of the window until Claude searches tool names, descriptions, and inputs for matching words.
       try_it: "Send the campsite check-in request for pitch (campsite spot) 14 as it stands and check both the size bar and Claude's reply. Then try different combinations of tool groups and send again."
@@ -93,12 +97,17 @@ teaching_beats:
       Instead of stuffing bulky manuals, schemas, or repository docs into the initial system
       prompt, keep required core policy rules alongside a compact index of lightweight pointers
       and load detailed specifications or skill files only when the active task requires them.
+      In alternate views and analogies, prefer plain words already taught (context window,
+      working space) and explain any term like attention budget inline; keep "From your tutor"
+      and Situation boxes strictly neutral without stating the rule or answer above choices.
     exam_traps:
       - "Preloading every team runbook up front so the model has complete knowledge on turn one"
       - "Confusing progressive disclosure with dropping required core policy rules from startup"
+      - "In alternate views or analogies, using jargon like 'attention budget' or 'context engineering' without defining it in plain words, or stating the startup-vs-index rule inside 'From your tutor' or a Situation box above choices"
     check_goal: >
-      Learner compares loading all campsite guides, a short index, or no guides across a routine
-      tent question and a specialized gas heater question.
+      Learner compares all guides, a short index, or no guides across tent and gas heater
+      questions. In alternate views: use plain words (explain any term like attention budget
+      inline) and keep "From your tutor" and Situation boxes neutral without spoiling rules.
     asset_ids:
       - asset_d5_t1_l1_guides_request
     learner:
@@ -119,20 +128,21 @@ teaching_beats:
   - beat_id: beat_3_trimming_raw_tool_outputs
     title: "Trimming Verbose Tool Outputs & Lost-in-the-Middle Recall"
     target_concept: >
-      Raw API payloads and multi-kilobyte log dumps accumulate rapidly across turns, creating
-      context rot and lost-in-the-middle degradation where critical constraints buried in the
-      middle of long noisy history are overlooked. Place key facts first or last where attention
-      is strongest, and filter tool responses to task-relevant fields at the tool boundary
-      while keeping raw records archived in external storage. When several results are joined
-      into one input, open with a summary of the key findings and give each result an explicit
-      section heading.
+      Raw API payloads and verbose logs pile up across turns, causing context rot and
+      lost-in-the-middle recall drops where facts buried in the middle are missed. Place key
+      facts first or last, filter tool outputs to needed fields at the tool boundary (keeping
+      raw records in storage), and open joined results with a key-findings summary and section
+      headings. In alternate views, keep "From your tutor" and Situation boxes neutral (never
+      state the rule above choices) and use plain words already taught.
     exam_traps:
       - "Returning full 40-field database records or unfiltered stack traces on every tool call"
-      - "Assuming larger context windows eliminate attention dilution from irrelevant intermediate logs"
+      - "Assuming larger context windows eliminate context rot (weaker recall) from irrelevant intermediate logs"
       - "Leaving critical rules buried in the middle of noisy multi-turn tool outputs instead of placing key facts first or last"
+      - "In alternate views, stating the trimming or start-vs-end rule inside 'From your tutor' or a Situation box above choices, or using unexplained jargon"
     check_goal: >
       Learner trims pitch lookup fields and moves the guest's condition across start, middle,
-      and end to observe context rot and recall trade-offs.
+      and end to see recall trade-offs. In alternate views: keep "From your tutor" and
+      Situation boxes neutral without spoiling rules, and explain any new term inline.
     asset_ids:
       - asset_d5_t1_l1_pitches_request
     pinned_source_refs:
@@ -156,15 +166,20 @@ teaching_beats:
   - beat_id: beat_4_conceptual_prefix_stability
     title: "Conceptual Prefix-Caching Awareness & Static-First Layout"
     target_concept: >
-      Prefix caching reuses computation only across the longest identical leading portion of
-      a prompt. Keep static system rules, fixed-order tool definitions, and stable background
-      references at the front, and place volatile per-turn values such as timestamps, live
-      queue or ticket counts, turn counters, and the user's latest message at the tail so the
-      leading prefix stays unchanged across turns.
+      Prefix caching reuses reading work across the longest identical leading prefix (tools,
+      system prompt, messages) up to the first difference. Static rules, fixed-order tool
+      definitions, and unchanging references belong ahead of per-request values like
+      timestamps, live counts, and the latest message. In alternate views, keep "From your
+      tutor" and Situation boxes to brief neutral setup—NEVER state the front-vs-tail
+      ordering rule or answer above choices. Stick to plain words; explain any new term.
     exam_traps:
       - "Injecting dynamic wall-clock timestamps or session turn numbers at the very top of the system prompt"
       - "Reordering tool schemas dynamically on each request, breaking prefix reuse across turns"
-    check_goal: "Learner reorders the middle parts of the campsite request and sends two guest requests so Claude reuses the tool definitions, rules and price list from the cache."
+      - "In alternate views, stating the front-vs-tail ordering rule (e.g., fixed rules/tools/tables first and dates/counts/messages last) inside 'From your tutor' or a Situation box right above choices, or using unexplained jargon"
+    check_goal: >
+      Learner reorders campsite request parts across two guests to maximize cache reuse. In
+      alternate views: keep "From your tutor" and Situation boxes strictly neutral—never state
+      the front-vs-tail ordering rule or answer before the learner chooses—and use plain words.
     asset_ids:
       - asset_d5_t1_l1_cache_request
     learner:

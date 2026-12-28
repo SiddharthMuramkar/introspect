@@ -19,7 +19,10 @@ tutor_notes: >
   tool search keeps deferred definitions out of the context window even though the app
   still sends them in `tools`, and that cutting long sample responses (not input
   descriptions) shrinks bulky definitions safely. Never tell the learner which boxes to
-  tick or untick before they try.
+  tick or untick before they try. In alternate views: keep Situation boxes and "From your
+  tutor" strictly neutral—never state the trimming or scoping rule (such as keeping input
+  descriptions or cutting sample responses) above choices—and use plain words already taught
+  (explain any term like attention budget or context engineering inline if used).
 lab:
   form: size
   goal: Check in a guest

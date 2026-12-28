@@ -28,7 +28,9 @@ tutor_notes: >
   cache-clear command; changing order simply produces a new prefix). Placing stable reference
   text inside each new user message makes Claude read it again on every turn; starting a
   growing chat over loses earlier turns without improving reuse. Keep guidance conceptual—no
-  low-level caching syntax or code flags.
+  low-level caching syntax or code flags. In alternate views, keep "From your tutor" and
+  Situation boxes to brief neutral setup—never state the front-vs-tail ordering rule or
+  answer above choices—and stick to plain words already taught (explain any new term inline).
 lab:
   form: order
   goal: Answer two guests, with as little as possible read again.

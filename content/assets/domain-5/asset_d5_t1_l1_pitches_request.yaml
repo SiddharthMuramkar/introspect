@@ -19,7 +19,9 @@ tutor_notes: >
   condition in the middle, Claude misses the note and offers a lakeside pitch—facts in the
   middle of a long request are missed more often (lost in the middle), not always, and newer
   models do better. In all other cases Claude offers a safe meadow pitch. Never tell the
-  learner which checkboxes or position to pick before they try.
+  learner which checkboxes or position to pick before they try. In alternate views, keep
+  "From your tutor" and Situation boxes strictly neutral without stating the trimming or
+  placement rule above choices, and stick to plain words already taught.
 lab:
   form: size
   goal: Offer a pitch that suits the guest
