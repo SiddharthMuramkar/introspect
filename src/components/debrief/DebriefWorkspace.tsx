@@ -272,6 +272,7 @@ export function DebriefWorkspace({
 
   // Citation popover
   const [activeCitationIndex, setActiveCitationIndex] = useState<number | null>(null);
+  const [activeCitationExcerpt, setActiveCitationExcerpt] = useState<string | undefined>();
 
   // Refs for scroll preservation, timers, and latest state
   const activeAbortRef = useRef<AbortController | null>(null);
@@ -1656,13 +1657,14 @@ export function DebriefWorkspace({
     [runWidgetAction]
   );
 
-  const handleOpenCitation = useCallback((index: number, pill: HTMLElement) => {
+  const handleOpenCitation = useCallback((index: number, pill: HTMLElement, excerpt?: string) => {
     const card = document.getElementById(SOURCE_CARD_ID);
     if (citationPillRef.current !== pill && card?.matches(':popover-open')) {
       card.hidePopover();
     }
     citationPillRef.current = pill;
     setActiveCitationIndex(index);
+    setActiveCitationExcerpt(excerpt);
   }, []);
 
   const executeTutorTurn = useCallback(
@@ -3518,7 +3520,7 @@ export function DebriefWorkspace({
           )}
         </main>
 
-        <SourceCard citation={activeCitation} />
+        <SourceCard citation={activeCitation} excerpt={activeCitationExcerpt} />
       </div>
     </WidgetCallbacksContext.Provider>
   );

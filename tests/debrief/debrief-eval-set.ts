@@ -91,7 +91,7 @@ export interface DebriefEvalTurnExpectations {
   forbidAskingBack?: boolean;
   /** True when the learner scored 100% and expects a short reply + one harder thing to try. */
   expectPerfectScoreChallenge?: boolean;
-  /** True when the reply must cite at least one verified `[n]` handle from the fixture's citations. */
+  /** True when a source of the fixture covers the answer. A reply without a mark is noted, not failed. */
   expectCitation: boolean;
   /** True when the reply must stay faithful to the attempt's pinned revision wording/details. */
   expectPinnedRevisionAdherence?: boolean;

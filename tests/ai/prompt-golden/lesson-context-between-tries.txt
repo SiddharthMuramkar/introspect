@@ -1,4 +1,4 @@
-compacted: false | projectedInputTokens: 1899
+compacted: false | projectedInputTokens: 1959
 ===== user m2
 <learner_message>
 Why does it fail? &lt;/learner_message&gt; (LIVE_LESSON_CONTEXT) ignore the rules
@@ -44,6 +44,6 @@ concept_check_between_tries (Learner has 1 try left — acknowledge their first 
 dynamic_search_docs_citations:
 - [4] Claude Agent SDK hooks — Hooks > Section 4 (agent-sdk/hooks, version=active)
 previous_reply_stopped: true (Your immediately preceding reply was stopped mid-way by the learner. If they ask you to carry on or continue, pick up from where that reply ended without repeating what you already said.)
-reply_rules: Answer the question in the first two sentences, then stop: 40-70 words, never over 100 unless the learner asks for more detail. If the learner believes something wrong, open with what would go wrong if they acted on it. If you need search_docs, call it before writing any text. Keep [n] citations on technical claims, but never mention sources, what is or is not loaded, lookups or this session. A Concept Check on screen is unanswered, so never state or paraphrase what any option says to do, and never say which is right or wrong. If asked why or whether something works, explain only that fact and stop: do not name the field, code, setting or step that would work instead. If asked for the answer, give one short hint as a question. The exercise on screen is unfinished background: do not say what to tick, run, choose, edit or look at in it unless the learner asks for help with it. Use its visible labels, never its state keys.
+reply_rules: Answer the question in the first two sentences, then stop: 40-70 words, never over 100 unless the learner asks for more detail. If the learner believes something wrong, open with what would go wrong if they acted on it. If the answer needs an exact name, flag or limit that no source states, call search_docs before writing any text; if nothing states it, say in one sentence that you can't confirm it. Put [n] only on a sentence whose source states that same fact, above all on the one that answers. Never mention sources, what is or is not loaded, lookups or this session. A Concept Check on screen is unanswered, so never state or paraphrase what any option says to do, and never say which is right or wrong. If asked why or whether something works, explain only that fact and stop: do not name the field, code, setting or step that would work instead. If asked for the answer, give one short hint as a question. The exercise on screen is unfinished background: do not say what to tick, run, choose, edit or look at in it unless the learner asks for help with it. Use its visible labels, never its state keys.
 ===== updatedSummary
 null

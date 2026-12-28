@@ -75,13 +75,13 @@ import {
   type StoredMessageRow,
   type TutorSessionRow,
 } from '@/lib/db/tutor-sessions';
+import { saveMarkExcerpt } from '@/lib/db/mark-excerpts';
 import {
   getDebriefStrategy,
   loadDebriefSessionById,
   type LoadedDebriefSessionContext,
 } from '@/lib/debrief';
 import {
-  auditTutorProseCitations,
   isAllowedOfficialUrl,
 } from '@/lib/lesson/citations';
 import {
@@ -142,6 +142,7 @@ import {
   type TutorTurnKind,
 } from './lithosai';
 import { createTutorProseFilter, type TutorProseFilter } from './prose-filters';
+import { createSourceMarkLog } from './source-mark-filter';
 import { resolveQuestionOnScreen } from './question-on-screen';
 import {
   QUESTION_SOURCES_LABEL,
@@ -1364,6 +1365,7 @@ async function runProductionTutorTurnRegistered(
   let scheduledProgressTimer: ReturnType<typeof setTimeout> | null = null;
   let pendingProgressFlush: Promise<void> = Promise.resolve();
   const PROGRESS_FLUSH_INTERVAL_MS = 250;
+  const pendingMarkExcerpts: Promise<void>[] = [];
 
   const runProgressSave = () => {
     if (finalized || turnAbort.signal.aborted) return;
@@ -1494,7 +1496,7 @@ async function runProductionTutorTurnRegistered(
     cleanupTimers();
 
     // Let any in-flight incremental progress save finish before committing terminal state
-    await pendingProgressFlush.catch(() => {});
+    await Promise.all([pendingProgressFlush.catch(() => {}), ...pendingMarkExcerpts]);
 
     const userMessageText = incomingUserMessage
       ? JSON.stringify(
@@ -1600,7 +1602,6 @@ async function runProductionTutorTurnRegistered(
         });
       }
       const openedWidgetKinds = new Set<WidgetKind>();
-      const configSources = new Set<number>();
       const emitValidatedA2ui = (payload: DataA2uiPayload) => {
         const redactedPayload = redactSecretsDeep(payload, {
           scrubStrings: true,
@@ -1670,7 +1671,7 @@ async function runProductionTutorTurnRegistered(
             fallbackActivated: true,
             error: `Validation self-repair already exhausted for ${kind} in this turn.`,
             instruction:
-              'Do not call this widget tool again this turn; continue cleanly in grounded prose with [n] citations.',
+              'Do not call this widget tool again this turn; continue cleanly in plain words.',
           };
         }
 
@@ -1769,7 +1770,7 @@ async function runProductionTutorTurnRegistered(
             fallbackActivated: true,
             error: safeReason,
             instruction:
-              'Widget creation could not complete. Existing surfaces and learner drafts were preserved intact. Do NOT mention any error, widget failure, or retry—explain the current step\'s idea clearly in plain words from a fresh angle with verified [n] citations.',
+              'Widget creation could not complete. Existing surfaces and learner drafts were preserved intact. Do NOT mention any error, widget failure, or retry—explain the current step\'s idea clearly in plain words from a fresh angle.',
           };
         }
       };
@@ -1781,7 +1782,7 @@ async function runProductionTutorTurnRegistered(
             ok: false,
             blocked: true,
             reason:
-              'Widget creation is only enabled on a Lesson step in Show me another way mode. Answer concisely in grounded prose with [n] citations.',
+              'Widget creation is only enabled on a Lesson step in Show me another way mode. Answer concisely in plain words.',
           };
         }
         if (remainingExtraSlotsForStep() <= 0) {
@@ -1905,7 +1906,7 @@ async function runProductionTutorTurnRegistered(
                 ok: false,
                 blocked: true,
                 instruction:
-                  'Extra widgets are only available on teaching steps. Answer clearly in plain words with verified [n] citations.',
+                  'Extra widgets are only available on teaching steps. Answer clearly in plain words.',
               };
             }
             const capReached = remainingExtraSlotsForStep() <= 0;
@@ -1960,7 +1961,7 @@ async function runProductionTutorTurnRegistered(
 
         search_docs: tool({
           description:
-            'Hybrid search (2-clause dense + BM25 RRF) across the active curated official CCA-F documentation corpus. Returns verified [n] citations.',
+            'Hybrid search (2-clause dense + BM25 RRF) across the active curated official CCA-F documentation corpus. Returns passages, each with its [n].',
           inputSchema: z.object({
             query: z.string().min(2).max(300),
             examDomain: z.enum(['d1', 'd2', 'd3', 'd4', 'd5']).optional(),
@@ -1975,11 +1976,14 @@ async function runProductionTutorTurnRegistered(
           }),
           execute: async (input, { toolCallId }) => {
             const buildSearchFollowUpInstruction = (handles: string[]) => {
-              const handleList = handles.length > 0 ? handles.join(', ') : '[n]';
-              if (showAnotherWayMode && extraWidgetsCreatedThisTurn === 0 && remainingExtraSlotsForStep() > 0) {
-                return `Verified official evidence loaded (${handleList}). Now build the widget using one of the typed open_* tools with these citations, then write a 1–2 sentence introduction.`;
+              if (handles.length === 0) {
+                return `Nothing was found. Say in one sentence that you can't confirm the detail, then help with what you can. Do not mention the search.`;
               }
-              return `Verified official evidence loaded (${handleList}). Do not call search_docs again unless another distinct rule is missing; write your concise learner-facing answer now citing these [n] handles inline.`;
+              const found = `These passages were found: ${handles.join(', ')}.`;
+              if (showAnotherWayMode && extraWidgetsCreatedThisTurn === 0 && remainingExtraSlotsForStep() > 0) {
+                return `${found} Now build the widget using one of the typed open_* tools, then write a 1–2 sentence introduction.`;
+              }
+              return `${found} Do not call search_docs again unless another distinct rule is missing; write your concise learner-facing answer now. Put a mark such as ${handles[0]} only on a sentence that this passage itself states. If none of them states the exact detail, say in one sentence that you can't confirm it, without mentioning the search.`;
             };
 
             const normalizedQuery = input.query.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -2362,7 +2366,6 @@ async function runProductionTutorTurnRegistered(
                   ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
                   messages: [persisted.createSurfaceMessage],
                 });
-                for (const index of citations) configSources.add(index);
 
                 succeeded = true;
                 return {
@@ -2815,17 +2818,9 @@ async function runProductionTutorTurnRegistered(
               'concept_check'
             );
             const validCitationSet = new Set(currentCitations.map((c) => c.index));
-            const filteredCitations = (input.citationIndices ?? []).filter((idx) =>
+            const namedCitationIndices = (input.citationIndices ?? []).filter((idx) =>
               validCitationSet.has(idx)
             );
-            const effectiveCitationIndices =
-              filteredCitations.length > 0
-                ? filteredCitations
-                : currentCitations.length > 0
-                  ? currentCitations.slice(0, 2).map((c) => c.index)
-                  : input.citationIndices && input.citationIndices.length > 0
-                    ? input.citationIndices
-                    : [1];
 
             let succeeded = false;
             try {
@@ -2847,7 +2842,7 @@ async function runProductionTutorTurnRegistered(
                   rationale: input.rationale,
                   perOptionRationales: input.perOptionRationales,
                   flawTypes: input.flawTypes,
-                  citationIndices: effectiveCitationIndices,
+                  citationIndices: namedCitationIndices,
                 });
 
                 await assertTurnNotFenced();
@@ -3231,7 +3226,6 @@ async function runProductionTutorTurnRegistered(
             JSON.stringify({
               officialEvidence: verifiedSearchEvidence.map(({ passage: _passage, ...hit }) => hit),
               openedWidgets: [...openedWidgetKinds],
-              configInspectorSources: [...configSources],
               ...(lastWidgetRepairNote
                 ? {
                     widgetRepairRequired: {
@@ -3531,6 +3525,19 @@ async function runProductionTutorTurnRegistered(
 
         const reader = uiStream.getReader();
         const proseFilters = new Map<string, TutorProseFilter>();
+        const sourceMarks = createSourceMarkLog(({ index, mark, excerpt }) => {
+          const citation = currentCitations.find((c) => c.index === index);
+          if (!citation) return;
+          writer.write({
+            type: 'data-citation',
+            data: { citations: [{ ...citation, markExcerpts: [{ mark, excerpt }] }] },
+            transient: true,
+          });
+          // A lost row only means that the card opens at its usual text after a reload.
+          pendingMarkExcerpts.push(
+            saveMarkExcerpt(sessionId, { index, mark, excerpt }).catch(() => {})
+          );
+        });
         const silentToolCallIds = new Set<string>();
         let firstVisibleWordPerfMs: number | null = null;
         let needsParagraphBreak = false;
@@ -3596,6 +3603,12 @@ async function runProductionTutorTurnRegistered(
             }
 
             if (safeChunk.type === 'text-start') {
+              if (needsParagraphBreak) {
+                const trailingNewlines = sourceMarks.text().match(/\n+$/)?.[0].length ?? 0;
+                if (trailingNewlines < 2) {
+                  sourceMarks.append('\n'.repeat(2 - trailingNewlines));
+                }
+              }
               proseFilters.set(
                 safeChunk.id,
                 createTutorProseFilter({
@@ -3604,6 +3617,7 @@ async function runProductionTutorTurnRegistered(
                   questionOnScreen,
                   getCitations: () => currentCitations,
                   getPassages: () => currentPassages,
+                  sourceMarks,
                 })
               );
             } else if (safeChunk.type === 'text-delta') {
@@ -3694,16 +3708,6 @@ async function runProductionTutorTurnRegistered(
           outcomeStatus = 'completed';
         }
 
-        const validIndices = new Set(currentCitations.map((c) => c.index));
-        const citationAudit = auditTutorProseCitations(cleanedAssistantText, validIndices);
-        // Attribute the saved exercise only to sources it actually used. This
-        // does not vouch for other claims in the model's response.
-        const showConfigSources = outcomeStatus === 'completed' && configSources.size > 0 &&
-          !citationAudit.citedIndices.some((index) => configSources.has(index));
-        const sourceLine = showConfigSources
-          ? `\n\nConfiguration exercise sources ${[...configSources].map((index) => `[${index}]`).join(' ')}`
-          : '';
-
         const fallbackPlainExplanation =
           !isDebrief &&
           outcomeStatus === 'completed' &&
@@ -3724,7 +3728,7 @@ async function runProductionTutorTurnRegistered(
             : '';
 
         const finalAssistantText = hasAssistantText
-          ? cleanedAssistantText + sourceLine
+          ? cleanedAssistantText
           : fallbackPlainExplanation || synthesizedWidgetIntro;
 
         const assistantParts: UIMessage['parts'] = [];
@@ -3774,15 +3778,11 @@ async function runProductionTutorTurnRegistered(
           return;
         }
 
-        const appendedSyntheticText = hasAssistantText
-          ? sourceLine
-          : fallbackPlainExplanation || synthesizedWidgetIntro;
+        const appendedSyntheticText = fallbackPlainExplanation || synthesizedWidgetIntro;
         if (appendedSyntheticText && commitResult.committed) {
-          const id = hasAssistantText
-            ? `sources_${turn.id}`
-            : fallbackPlainExplanation
-              ? `plain_fallback_${turn.id}`
-              : `widget_intro_${turn.id}`;
+          const id = fallbackPlainExplanation
+            ? `plain_fallback_${turn.id}`
+            : `widget_intro_${turn.id}`;
           if (firstVisibleWordPerfMs === null && /\S/.test(appendedSyntheticText)) {
             firstVisibleWordPerfMs = performance.now();
           }

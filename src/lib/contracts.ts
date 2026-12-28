@@ -161,6 +161,8 @@ export interface CitationRecord {
   corpusVersion?: string;
   /** `step_source`: the Tutor's source for a Step. The page lists only the other two. */
   sourceStage: 'preload' | 'search_docs' | 'step_source';
+  /** Marks in replies for which the source card starts at the fact instead of at `excerpt`. */
+  markExcerpts?: Array<{ mark: string; excerpt: string }>;
 }
 
 export type TurnStatus =

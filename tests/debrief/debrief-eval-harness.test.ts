@@ -221,6 +221,20 @@ describe('Deterministic Issue #111 rubric evaluator', () => {
     expect(goodEval.passedAllChecks).toBe(true);
     expect(goodEval.wordCount).toBeLessThanOrEqual(120);
 
+    // Issue #155: a reply with no [n] mark still passes verified_citations even when expectCitation is true
+    expect(openerConv.turns[0].expectations.expectCitation).toBe(true);
+    const unmarkedOpener =
+      'You missed 3 questions, so let us start with question 1 (2 left after this). Picking option A is tempting because bold prompt rules feel direct, but prompt text alone cannot stop risky tool calls. Before I unpack the fix, what made option A stand out to you?';
+    const unmarkedEval = evaluateDebriefReply({
+      replyText: unmarkedOpener,
+      turn: openerConv.turns[0],
+      conversation: openerConv,
+    });
+    expect(unmarkedEval.checks.find((c) => c.id === 'verified_citations')).toMatchObject({
+      passed: true,
+    });
+    expect(unmarkedEval.passedAllChecks).toBe(true);
+
     const tooLongOpener = `${shortGoodOpener} ${'extra '.repeat(100)}[1]`;
     const badLengthEval = evaluateDebriefReply({
       replyText: tooLongOpener,
