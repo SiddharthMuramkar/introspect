@@ -28,7 +28,10 @@ async function loadCorrectOptionByItemId(releaseId: string): Promise<Map<string,
 async function setClock(page: Page, iso: string): Promise<void> {
   const origin = page.url().startsWith('http')
     ? new URL(page.url()).origin
-    : `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3201}`;
+    : new URL(
+        process.env.PLAYWRIGHT_BASE_URL ||
+          `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3199}`
+      ).origin;
   const res = await page.request.post('/api/tutor/test-adapter', {
     headers: { 'content-type': 'application/json', origin },
     data: {
@@ -111,14 +114,20 @@ test.describe('Ticket #148 — Same-day Topic Test practice E2E (browser, timezo
     });
   });
 
-  test.afterAll(async ({ request }) => {
-    await request.post('/api/tutor/test-adapter', {
+  test.afterAll(async ({ request, baseURL }) => {
+    const origin = new URL(
+      baseURL ||
+        process.env.PLAYWRIGHT_BASE_URL ||
+        `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3199}`
+    ).origin;
+    const res = await request.post('/api/tutor/test-adapter', {
       headers: {
         'content-type': 'application/json',
-        origin: `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3201}`,
+        origin,
       },
       data: { reset: true },
     });
+    expect(res.ok()).toBe(true);
   });
 
   test('fail at 50% -> same-day 100% retake is practice (notice, tags, no Progress update, 50% row, Needs review); next-day 100% grants Mastered', async ({

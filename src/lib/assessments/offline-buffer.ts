@@ -1,5 +1,7 @@
 'use client';
 
+import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
+
 export interface AttemptOfflineEntry {
   itemPosition: number;
   selectedOptionId: string | null;
@@ -199,7 +201,7 @@ export function writeAttemptOfflineEntry(
     [key]: merged,
   };
 
-  if (storage && learnerId && attemptId) {
+  if (storage && learnerId && attemptId && !isBrowserDraftStorageLocked()) {
     try {
       storage.setItem(getAttemptBufferStorageKey(learnerId, attemptId), JSON.stringify(next));
     } catch {
@@ -280,7 +282,7 @@ export function markAttemptOfflineEntryConfirmed(
     },
   };
 
-  if (storage && learnerId && attemptId) {
+  if (storage && learnerId && attemptId && !isBrowserDraftStorageLocked()) {
     try {
       storage.setItem(getAttemptBufferStorageKey(learnerId, attemptId), JSON.stringify(next));
     } catch {
@@ -335,6 +337,7 @@ export function writeAttemptExpiredUnsavedAnswers(
   attemptId: string,
   answers: readonly ExpiredUnsavedAnswer[]
 ): void {
+  if (isBrowserDraftStorageLocked()) return;
   const storage = getSafeStorage();
   if (!storage || !learnerId || !attemptId) return;
   const key = getAttemptExpiredUnsavedStorageKey(learnerId, attemptId);
@@ -434,6 +437,7 @@ export function writeAttemptLocalState(
   attemptId: string,
   patch: Partial<Omit<AttemptLocalState, 'updatedAt'>>
 ): AttemptLocalState | null {
+  if (isBrowserDraftStorageLocked()) return null;
   const storage = getSafeStorage();
   if (!storage || !learnerId || !attemptId) return null;
   const existing = readAttemptLocalState(learnerId, attemptId);
@@ -474,6 +478,7 @@ export function clearAttemptLocalState(learnerId: string, attemptId: string): vo
 const FRESH_START_TTL_MS = 60_000;
 
 export function markAttemptFreshStart(attemptId: string): void {
+  if (isBrowserDraftStorageLocked()) return;
   const storage = getSafeSessionStorage();
   if (!storage || !attemptId) return;
   try {
