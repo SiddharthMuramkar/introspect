@@ -303,6 +303,55 @@ export function resolveSaveConflict(params: {
     : { kind: 'already-saved' };
 }
 
+export type DraftPatchConflictPlan =
+  | { kind: 'ignore-stale' }
+  | { kind: 'resend-on-current-base' }
+  | { kind: 'adopt-server' }
+  | SaveConflictOutcome;
+
+/**
+ * Decides how `sendSurfaceDraftOnce` should handle a 409 response.
+ *
+ * When a local action (such as Run/Send/Reset) already committed a newer revision (`baseNow`)
+ * while an earlier debounced PATCH from `baseAtStart` was in flight:
+ * - If `server.revision <= baseNow.revision`, the 409 response is already at or behind what is on
+ *   screen. Never run `resolveSaveConflict` against stale `baseAtStart` or call `clearDraft` —
+ *   simply resend any new `latestPatch` on `baseNow` (or ignore if none).
+ * - If `server.revision > baseNow.revision`, resolve `latestPatch` against `baseNow` (the base
+ *   it was actually authored against) rather than stale `baseAtStart`.
+ */
+export function decideDraftPatchConflict(params: {
+  baseAtStart: DraftBase;
+  baseNow: DraftBase;
+  server: DraftBase;
+  latestPatch: Patch | undefined;
+  resolvingConflict: boolean;
+  unconfirmedSends?: ReadonlyArray<UnconfirmedDraftSend>;
+}): DraftPatchConflictPlan {
+  const baseAdvancedLocally =
+    !params.resolvingConflict && params.baseNow.revision > params.baseAtStart.revision;
+
+  if (baseAdvancedLocally && params.server.revision <= params.baseNow.revision) {
+    return params.latestPatch ? { kind: 'resend-on-current-base' } : { kind: 'ignore-stale' };
+  }
+
+  if (!params.latestPatch) {
+    return { kind: 'adopt-server' };
+  }
+
+  const effectiveBase = baseAdvancedLocally ? params.baseNow : params.baseAtStart;
+  const relevantUnconfirmedSends = baseAdvancedLocally
+    ? params.unconfirmedSends?.filter((s) => s.baseRevision >= effectiveBase.revision)
+    : params.unconfirmedSends;
+
+  return resolveSaveConflict({
+    base: effectiveBase,
+    patch: params.latestPatch,
+    server: params.server,
+    unconfirmedSends: relevantUnconfirmedSends,
+  });
+}
+
 /** Whether a refreshed conversation holds a message that was not there before it was sent. */
 export function learnerMessageWasSaved(
   before: UIMessage[],

@@ -864,6 +864,89 @@ test.describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', (
     }
   });
 
+  test('stale in-flight draft PATCH 409 across committed Run preserves new selection and resends on Step 1', async ({
+    page,
+  }, testInfo) => {
+    await authenticateLearner(page, `wos_163_patch409_${testInfo.project.name}_${Date.now()}`);
+    await seedTutorChunks(page);
+
+    await page.goto(`/lessons/${LESSON_ID}?step=1`);
+    const widget = page.getByTestId('what-if-lab-widget');
+    await expect(widget).toBeVisible({ timeout: 20_000 });
+
+    let heldFirstPatch = false;
+    let markFirstPatchStarted!: () => void;
+    const firstPatchStarted = new Promise<void>((resolve) => {
+      markFirstPatchStarted = resolve;
+    });
+    let releaseFirstPatch!: () => void;
+    const firstPatchGate = new Promise<void>((resolve) => {
+      releaseFirstPatch = resolve;
+    });
+
+    const patchHandler = async (route: Route) => {
+      if (route.request().method() === 'PATCH' && !heldFirstPatch) {
+        heldFirstPatch = true;
+        markFirstPatchStarted();
+        await firstPatchGate;
+      }
+      await route.continue();
+    };
+
+    await page.route('**/api/a2ui/surfaces/*/state', patchHandler);
+    try {
+      // Trigger the debounced rev-1 draft PATCH and hold it in flight across Run #1
+      await widget.getByTestId('lab-option-guess_lookup_failed').click();
+      await firstPatchStarted;
+
+      // Commit Run #1 (advances server and baseNow to rev 2, actionCount 1)
+      await pressRun(widget);
+      await expect(widget.getByTestId('lab-result')).toHaveAttribute('data-tone', 'wrong');
+
+      // Select protocol_error on rev 2 while the stale rev-1 PATCH is still in flight
+      await widget.getByTestId('lab-option-protocol_error').click();
+      await expect(widget.getByTestId('lab-result')).toHaveAttribute('data-tone', 'neutral');
+
+      // Release stale rev-1 PATCH -> server returns 409 (currentRevision === 2 === baseNow.revision)
+      // Workspace must resend protocol_error on rev 2 (200) instead of clearing it
+      const stale409 = page.waitForResponse(
+        (res) =>
+          res.request().method() === 'PATCH' &&
+          res.url().includes('/api/a2ui/surfaces/') &&
+          res.url().endsWith('/state') &&
+          res.status() === 409,
+        { timeout: 15_000 }
+      );
+      const resend200 = page.waitForResponse(
+        (res) =>
+          res.request().method() === 'PATCH' &&
+          res.url().includes('/api/a2ui/surfaces/') &&
+          res.url().endsWith('/state') &&
+          res.status() === 200,
+        { timeout: 15_000 }
+      );
+      releaseFirstPatch();
+      await stale409;
+      await resend200;
+
+      // Selection must remain protocol_error (not reverted to empty_list), and Run #2 must show Changed
+      await expect(
+        widget.getByTestId('lab-option-protocol_error').locator('input[type="radio"]')
+      ).toBeChecked();
+      await expect(widget.getByTestId('lab-result')).toHaveAttribute('data-tone', 'neutral');
+      await expect(widget.getByTestId('lab-error')).toHaveCount(0);
+
+      await pressRun(widget);
+      await expect(widget.getByTestId('lab-row-claude_reads')).toContainText('Changed');
+      await expect(widget.getByTestId('lab-result')).toContainText(
+        'Claude can be left without a reason.'
+      );
+    } finally {
+      releaseFirstPatch();
+      await page.unroute('**/api/a2ui/surfaces/*/state', patchHandler);
+    }
+  });
+
   test('desktop heights <= 1,140 px in all 5 states and visible-together after Run at 1512x850 and 1728x990 across Steps 1, 2, and 4', async ({
     page,
   }, testInfo) => {
