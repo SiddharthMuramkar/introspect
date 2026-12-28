@@ -162,20 +162,20 @@ teaching_beats:
     title: "Actionable Non-Retryable Feedback and Partial-Success Reporting"
     target_concept: >
       For non-retryable failures (`validation`, `business`, `permission`), set `isError: true`,
-      `isRetryable: false`, and give the exact field rule, limit plus alternative, or approver
-      so Claude fixes inputs or escalates—never mark retrying an `isRetryable: false` block as
-      safe or low risk. On a partial multi-step failure, return `isError: true` listing what
-      succeeded and what failed: narrow retry applies ONLY when the failed part is `transient`
-      and `isRetryable: true`; if the failed part is non-retryable, fix or escalate only that
-      part without repeating saved items.
+      `isRetryable: false`, and give the field rule, limit plus alternative, or approver—never
+      mark retrying `isRetryable: false` as low risk. On a partial failure, return `isError: true`
+      naming what succeeded and failed: retry only `transient` (`isRetryable: true`) items, and
+      fix or escalate non-retryable ones without repeating saved work. In alternate views, keep
+      choice labels short, matched in length and detail (details go in outcomes), and positively
+      framed—never "only", "without", or "no detail".
     exam_traps:
       - "Retrying non-retryable validation, business, or permission errors (including failed items in a partial run where `isRetryable: false`) instead of fixing inputs or escalating"
-      - "Returning an opaque error or `isError: false` on a partial multi-step write, causing either duplicate writes on retry or silently dropped work"
-      - "In alternate views, stating the rule or answer inside 'From your tutor' before the learner chooses, or writing absurd throwaway distractors instead of plausible engineering mistakes"
+      - "Returning a single batch-level error or `isError: false` on a partial multi-step write, causing either duplicate writes on retry or silently dropped work"
+      - "In alternate views, hinting at per-item replies or rules inside 'From your tutor' (leave 'From your tutor' purely procedural—what the learner will decide), writing absurd distractors, making the right choice longer or more detailed than wrong choices (keep all choice labels short and matched, putting field details in consequences), or using deficit words like 'only', 'just', 'generic', 'opaque', 'without', or 'no detail' on wrong choices"
     check_goal: >
-      Learner pairs partial-save replies with retry scope for seven families. In alternate
-      views: keep "From your tutor" brief without stating the rule/answer, use only realistic
-      engineering distractors, and never mark retrying `isRetryable: false` low risk.
+      Pairs partial-save replies and retry scope. Alternate views: neutral "From your tutor"
+      (no hints about rules/item lists), short equal-length positively framed choices (never
+      "only", "without", or "no detail"), never mark retrying `isRetryable: false` low risk.
     asset_ids:
       - asset_d2_t2_l1_partial_invites_lab
     pinned_source_refs:

@@ -933,7 +933,8 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
       expect(step2TryIt).toMatch(/five times/i);
 
       // Step 4 omits "idempotency keys" from learner text and starters
-      const step4Learner = lesson.teaching_beats[3].learner;
+      const step4Beat = lesson.teaching_beats[3];
+      const step4Learner = step4Beat.learner;
       const step4AllText = [
         step4Learner.title,
         step4Learner.explain,
@@ -944,6 +945,20 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
       expect(step4AllText).not.toMatch(/idempotency keys/i);
       expect(step4AllText).not.toMatch(/\bidempotency\b/i);
       expect(step4Learner.starters[0]).toMatch(/duplicate retry/i);
+
+      // #171 round 2: Step 4 alternate-view anti-giveaway guardrails fit inside [SHOW_ANOTHER_WAY] slices
+      // (600 chars for target_concept, 320 chars for widgetFocus = "Authored widget: <title> — <check_goal>")
+      const step4Asset = readLabAsset(STEP4_ASSET_ID);
+      const step4WidgetFocus = `Authored widget: ${step4Asset.title} — ${step4Beat.check_goal.trim()}`;
+      expect(step4Beat.target_concept.trim().length).toBeLessThanOrEqual(600);
+      expect(step4WidgetFocus.length).toBeLessThanOrEqual(320);
+      expect(step4Beat.target_concept).toMatch(/matched in length and detail/i);
+      expect(step4Beat.target_concept).toMatch(/no detail/i);
+      expect(step4Beat.check_goal).toMatch(/equal-length positively framed choices/i);
+      expect(step4Beat.check_goal).toMatch(/no detail/i);
+      expect(step4Beat.exam_traps.join(' ')).toMatch(/longer or more detailed/i);
+      expect(step4Beat.exam_traps.join(' ')).toMatch(/deficit words/i);
+      expect(step4Asset.tutor_notes ?? '').toMatch(/matched in length and detail/i);
 
       // Step 2 fenced JSON code block parses cleanly:
       // isError: true outside content; errorCategory: "validation" and isRetryable: false inside content[0].text

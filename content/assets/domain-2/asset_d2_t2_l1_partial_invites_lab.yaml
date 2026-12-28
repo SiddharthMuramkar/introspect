@@ -17,8 +17,11 @@ tutor_notes: >
   why reporting Batch status: "Done" (isError: false) silently drops three families, why repeating
   all seven duplicates the first four invitations, and why Claude cannot retry only the unfinished
   invitations unless the reply includes a per-family status list. Do not reveal the winning pair
-  before the learner tries it. In alternate views: keep "From your tutor" a brief framing prompt
-  that never states the rule or answer, use only realistic engineering distractors, and never mark
+  before the learner tries it. In alternate views: keep "From your tutor" a neutral framing prompt
+  that never hints at rules or per-item replies, keep all choice labels short and matched in
+  length and detail (putting field details in outcomes rather than packing them into the winning
+  label), frame every option positively without deficit words like "only", "just", "generic",
+  "opaque", "without", or "no detail", use only realistic engineering distractors, and never mark
   retrying a failed subset with isRetryable: false (such as a permission block) as low risk.
 lab:
   form: guess_and_run
