@@ -20,10 +20,7 @@ import type { LoadedTutorSessionContext } from '@/lib/lesson/session-service';
 /** A source of the Step, or of the question the Learner looks at, with its [n]. */
 export interface NumberedStepSource {
   index: number;
-  source: Pick<
-    StepSource,
-    'origin' | 'docTitle' | 'headingPath' | 'docSlug' | 'corpusVersion' | 'parts'
-  >;
+  source: StepSource;
 }
 
 /** Full passage text by [n]. Server only: `CitationRecord` goes to the browser, this doesn't. */
@@ -96,12 +93,19 @@ function debriefSources(
     prefixCitations: citations.filter((c) => c.sourceStage === 'preload'),
     hasFullPrefix: true,
     focusedIndices,
-    stepSources: ofQuestion.map((citation) => ({
+    stepSources: ofQuestion.map((citation, i) => ({
       index: citation.index,
       source: {
-        ...citation,
-        origin: 'docs',
+        rank: i + 1,
+        origin: 'docs' as const,
+        sectionKey: citation.sectionKey,
+        docSlug: citation.docSlug,
+        docTitle: citation.docTitle,
+        headingPath: citation.headingPath,
+        citationUrl: citation.citationUrl,
+        scopeStatus: citation.scopeStatus,
         corpusVersion: citation.corpusVersion ?? 'pinned',
+        closestChunkId: citation.chunkId,
         parts: [...passages.get(citation.index)!],
       },
     })),

@@ -1136,20 +1136,25 @@ async function evaluateGate3PineconeAnchorsAndEval(
 
   const ownedRefs = collectAllReleaseSourceRefs(loaded);
 
-  // Deduplicate unique Pinecone SourceRefs
+  // Deduplicate unique Pinecone SourceRefs (all owned refs for existence checks,
+  // and non-excluded refs for citable anchor URL validation in retrieval eval).
   const uniqueRefMap = new Map<string, SourceRef>();
+  const requiredAnchorMap = new Map<string, SourceRef>();
   for (const entry of ownedRefs) {
     const key = `${entry.ref.ref_type}:${entry.ref.ref_value}`;
+    const sourceRef: SourceRef =
+      entry.ref.ref_type === 'section_key'
+        ? { type: 'section', sectionKey: entry.ref.ref_value }
+        : { type: 'page', docSlug: entry.ref.ref_value };
     if (!uniqueRefMap.has(key)) {
-      uniqueRefMap.set(
-        key,
-        entry.ref.ref_type === 'section_key'
-          ? { type: 'section', sectionKey: entry.ref.ref_value }
-          : { type: 'page', docSlug: entry.ref.ref_value }
-      );
+      uniqueRefMap.set(key, sourceRef);
+    }
+    if (entry.tutorField !== 'excluded_source_refs' && !requiredAnchorMap.has(key)) {
+      requiredAnchorMap.set(key, sourceRef);
     }
   }
   const uniqueSourceRefs = [...uniqueRefMap.values()];
+  const requiredAnchorRefs = [...requiredAnchorMap.values()];
 
   // Batch references while keeping every matching chunk for resolution and scope checks.
   const chunksBySectionKey = new Map<string, RetrievedChunk[]>();
@@ -1311,7 +1316,7 @@ async function evaluateGate3PineconeAnchorsAndEval(
       namespace,
       modes: ['rrf2'],
       queries: options.goldenQueries,
-      requiredAnchors: uniqueSourceRefs,
+      requiredAnchors: requiredAnchorRefs,
       enforceLatencyGate: options.enforceLatencyGate ?? true,
       warmupCount: 1,
       searchFn: (params) => index.searchDocs({ ...params, namespace }),

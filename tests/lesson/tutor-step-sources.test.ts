@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
+import { computeLithosAttemptCostMicrousd } from '@/lib/limits/pricing';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import type { StepSource, StepSourceOrigin } from '@/lib/content/step-sources';
@@ -393,13 +394,22 @@ describe('Sources of the Step in a Tutor message', () => {
     // The second question of the fixture's quiz covers the second Step, the third the last one.
     await lesson.ask('Quiz?', { lessonView: 'quiz', quizQuestionIndex: 1 });
     await lesson.ask('Quiz?', { lessonView: 'quiz', quizQuestionIndex: 0 });
+    await lesson.ask('Quiz?', { lessonView: 'quiz', quizQuestionIndex: 2 });
     await dbQuery("UPDATE tutor_sessions SET lesson_view = 'complete' WHERE id = $1", [
       lesson.sessionId,
     ]);
     await lesson.ask('After the quiz?', { lessonView: 'step', beatIndex: 0 });
     await lesson.ask('Back on a Step?', { lessonView: 'step', beatIndex: 2 });
 
-    expect(requests.map(stepsIn)).toEqual([[0], [1], [1], [0], [beatIds.length - 1], [2]]);
+    expect(requests.map(stepsIn)).toEqual([
+      [0],
+      [1],
+      [1],
+      [0],
+      [beatIds.length - 1],
+      [beatIds.length - 1],
+      [2],
+    ]);
     // The same section keeps its number on every Step, and the start of the prompt stays the same.
     expect(new Set(requests.map((r) => numberOf(lastUserText(r), 'Shared'))).size).toBe(1);
     expect(new Set(requests.map(systemText)).size).toBe(1);
@@ -513,6 +523,37 @@ describe('Sources of the Step in a Tutor message', () => {
       );
       expect(rows).toEqual([{ status: 'settled', cost: expect.any(Number) }]);
       expect(rows[0].cost).toBeLessThan(20_000);
+    });
+
+    it('settles a single step over 32,768 input tokens at verified cost instead of retaining ceiling', async () => {
+      useIndex([listedA]);
+      await storeFullStep();
+      useModel(() => reply('Yes [1].', 36_000));
+      const lesson = await openLesson();
+      await lesson.ask('What does it do?');
+
+      const { rows } = await dbQuery<{
+        status: string;
+        completionTokens: number;
+        cost: number;
+      }>(
+        `SELECT status,
+                actual_completion_tokens::int AS "completionTokens",
+                actual_cost_microusd::int AS cost
+           FROM spend_reservations WHERE session_id = $1`,
+        [lesson.sessionId]
+      );
+      expect(rows).toEqual([
+        {
+          status: 'settled',
+          completionTokens: 40,
+          cost: computeLithosAttemptCostMicrousd({
+            inputTokens: 36_000,
+            completionTokens: 40,
+            cachedTokens: 0,
+          }),
+        },
+      ]);
     });
 
     it('gets a passage once when the Step already has it', async () => {

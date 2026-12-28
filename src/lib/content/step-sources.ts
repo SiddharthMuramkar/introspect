@@ -184,10 +184,13 @@ function chooseForStep(input: {
     return parts ? [parts] : [];
   });
   const taken = new Set(pinned.map(([part]) => part.sectionKey));
-  const objectives = input.objectives.filter(
-    ([part]) => !taken.has(part.sectionKey) && !excluded.has(part.sectionKey)
-  );
-  for (const [part] of objectives) taken.add(part.sectionKey);
+  const objectives: Array<readonly RetrievedChunk[]> = [];
+  for (const parts of input.objectives) {
+    const key = parts[0].sectionKey;
+    if (taken.has(key) || excluded.has(key)) continue;
+    taken.add(key);
+    objectives.push(parts);
+  }
 
   const kept = pinned.flat().map((chunk) => ({ chunk, words: wordTriples(chunk) }));
   const closest: RetrievedChunk[] = [];
@@ -252,7 +255,7 @@ export async function selectStepSources(
         mode: 'rrf2',
         topK: SEARCH_RESULTS_PER_STEP,
       });
-      const objectives = lesson.task_statement_ids.flatMap((id) => [
+      const objectives = [...new Set(lesson.task_statement_ids)].flatMap((id) => [
         ...Map.groupBy(guideByObjective.get(id) ?? [], (chunk) => chunk.sectionKey).values(),
       ]);
       selected[position] = {

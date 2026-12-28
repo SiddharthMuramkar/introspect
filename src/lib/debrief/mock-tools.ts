@@ -616,12 +616,19 @@ async function hydrateCitationsForLoadedItems(
       ) ?? new Map()
     );
 
-    return upserted.resolvedByChunk.map(({ citation }) => ({
-      citationIndex: citation.index,
-      handle: `[${citation.index}]`,
-      docTitle: citation.docTitle,
-      headingPath: citation.headingPath,
-    }));
+    const seenIndices = new Set<number>();
+    const citations: LoadedCitation[] = [];
+    for (const { citation } of upserted.resolvedByChunk) {
+      if (seenIndices.has(citation.index)) continue;
+      seenIndices.add(citation.index);
+      citations.push({
+        citationIndex: citation.index,
+        handle: `[${citation.index}]`,
+        docTitle: citation.docTitle,
+        headingPath: citation.headingPath,
+      });
+    }
+    return citations;
   } catch (err) {
     if (err instanceof TurnFencedError) {
       hooks?.onTurnFenced?.();

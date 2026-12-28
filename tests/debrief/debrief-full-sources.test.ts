@@ -94,6 +94,15 @@ const afterSystem = (request: ModelRequest) => JSON.stringify(request.messages.s
 /** The parts whose whole text is there. */
 const partsIn = (text: string, parts: RetrievedChunk[]) =>
   parts.filter((part) => text.includes(part.chunkText)).map((part) => part.chunkIndex + 1);
+const occurrences = (text: string, sub: string) => text.split(sub).length - 1;
+const totalEmittedSourceChars = (request: ModelRequest, parts: RetrievedChunk[]) => {
+  const serialized = JSON.stringify(request);
+  return parts.reduce((sum, part) => sum + occurrences(serialized, part.chunkText) * part.chunkText.length, 0);
+};
+function toolOutputJson(request: ModelRequest): Record<string, unknown> {
+  const toolMsg = request.messages.findLast((m) => m.role === 'tool');
+  return JSON.parse(String(toolMsg?.content ?? '{}')) as Record<string, unknown>;
+}
 
 describe('Official text in a Debrief', () => {
   let db: IsolatedTestDatabase;
@@ -260,6 +269,36 @@ describe('Official text in a Debrief', () => {
     expect(requests).toHaveLength(2);
     expect(partsIn(afterSystem(requests[1]), question)).toEqual([1, 2, 3]);
     expect(partsIn(systemText(requests[1]), mistakes)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const verified = toolOutputJson(requests[1]).verifiedCitations as Array<{ citationIndex: number }>;
+    expect(verified.map((c) => c.citationIndex)).toEqual([2]);
+    const sent = JSON.stringify(requests[1]);
+    for (const part of question) {
+      expect(occurrences(sent, part.chunkText)).toBe(1);
+    }
+    expect(totalEmittedSourceChars(requests[1], [...mistakes, ...question])).toBeLessThanOrEqual(24_000);
+    expect(stream).not.toContain('ends here.');
+  });
+
+  it('gets scenario misses with each section once and stays within 24,000 source characters', async () => {
+    const mistakes = loop(12, 2_000);
+    const question = compaction(3, 2_000);
+    const requests = useModel((call) =>
+      call === 1 ? toolCall('load_scenario_misses', { scenarioNumber: 4 }) : reply('Yes [2].')
+    );
+    const { ask } = await openMockDebrief(['1.1'], [...mistakes, ...question]);
+    const stream = await ask('What did I miss in Scenario 4?');
+
+    expect(requests).toHaveLength(2);
+    expect(partsIn(afterSystem(requests[1]), question)).toEqual([1, 2, 3]);
+    expect(partsIn(systemText(requests[1]), mistakes)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const verified = toolOutputJson(requests[1]).verifiedCitations as Array<{ citationIndex: number }>;
+    expect(new Set(verified.map((c) => c.citationIndex)).size).toBe(verified.length);
+    expect(verified.map((c) => c.citationIndex)).toContain(2);
+    const sent = JSON.stringify(requests[1]);
+    for (const part of question) {
+      expect(occurrences(sent, part.chunkText)).toBe(1);
+    }
+    expect(totalEmittedSourceChars(requests[1], [...mistakes, ...question])).toBeLessThanOrEqual(24_000);
     expect(stream).not.toContain('ends here.');
   });
 

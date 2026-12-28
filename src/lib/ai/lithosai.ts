@@ -52,6 +52,11 @@ export const TUTOR_MAX_INPUT_TOKENS = 32_768 as const;
 export const TUTOR_MAX_COMPLETION_TOKENS = 32_768 as const;
 export const TUTOR_MAX_STEPS = 4 as const;
 /**
+ * The most input that one provider request can carry: `TUTOR_MAX_INPUT_TOKENS` counts sources at
+ * their old, short length, and full passages can add up to 6,000 tokens on top.
+ */
+export const TUTOR_MAX_REQUEST_INPUT_TOKENS = TUTOR_MAX_INPUT_TOKENS + 6_000;
+/**
  * The most input that a turn can really use, for booking its cost. `TUTOR_MAX_INPUT_TOKENS` counts
  * sources at their old, short length. Every request can carry 6,000 tokens of full text instead.
  */
@@ -271,13 +276,13 @@ export function getLiveEstimatedTokens(
 function estimateRequestBodyInputTokens(body: BodyInit | null | undefined): number {
   if (!body) return 0;
   if (typeof body === 'string') {
-    return Math.min(TUTOR_MAX_INPUT_TOKENS, Math.ceil(Buffer.byteLength(body, 'utf8') / 3));
+    return Math.min(TUTOR_MAX_REQUEST_INPUT_TOKENS, Math.ceil(Buffer.byteLength(body, 'utf8') / 3));
   }
   if (body instanceof Uint8Array) {
-    return Math.min(TUTOR_MAX_INPUT_TOKENS, Math.ceil(body.byteLength / 3));
+    return Math.min(TUTOR_MAX_REQUEST_INPUT_TOKENS, Math.ceil(body.byteLength / 3));
   }
   if (body instanceof ArrayBuffer) {
-    return Math.min(TUTOR_MAX_INPUT_TOKENS, Math.ceil(body.byteLength / 3));
+    return Math.min(TUTOR_MAX_REQUEST_INPUT_TOKENS, Math.ceil(body.byteLength / 3));
   }
   return 0;
 }
@@ -377,7 +382,7 @@ function observeSseJsonChunk(
       (parsed.choices.length === 0 || typeof choice?.finish_reason === 'string');
     if (isFinal && parsed.usage && typeof parsed.usage === 'object') {
       const { prompt_tokens: inputTokens, completion_tokens: completionTokens } = parsed.usage;
-      if (!isTokenCount(inputTokens, TUTOR_MAX_INPUT_TOKENS) ||
+      if (!isTokenCount(inputTokens, TUTOR_MAX_REQUEST_INPUT_TOKENS) ||
           !isTokenCount(completionTokens, TUTOR_MAX_COMPLETION_TOKENS)) return null;
       const cachedTokens = parsed.usage.prompt_tokens_details?.cached_tokens;
       return {

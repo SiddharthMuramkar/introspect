@@ -997,6 +997,20 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       ...full.pineconeChunks,
       { ...target, id: 'x#000', sectionKey: 'agent-sdk/hooks#left-out', scopeStatus: 'out_of_scope_rule' },
       { ...target, id: 'y#000', sectionKey: 'agent-sdk/hooks#concept', scopeStatus: 'conceptual_only' },
+      {
+        ...target,
+        id: 'z#000',
+        docSlug: 'claude-code/voice-dictation',
+        docTitle: 'Voice Dictation',
+        headingPath: 'Voice Dictation > Setup',
+        sectionKey: 'claude-code/voice-dictation#setup',
+        chunkText: 'Microphone dictation setup notes.',
+        citationUrl: 'https://code.claude.com/docs/en/voice-dictation#setup',
+        examDomains: [],
+        taskStatements: [],
+        scopeStatus: 'out_of_scope_rule',
+        symbols: [],
+      },
     ];
 
     beat.pinned_source_refs = ['agent-sdk/hooks#not-there'];
@@ -1005,14 +1019,75 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     expect(await codes(leftOut)).toContain('GATE3_OUT_OF_SCOPE_SOURCE_REF');
     beat.pinned_source_refs = ['agent-sdk/hooks#concept'];
     expect(await codes(leftOut)).toEqual([]);
-    beat.pinned_source_refs = ['claude-code/amazon-bedrock#setup'];
-    expect(await codes()).toContain('SECTION_17_EXCLUSION_VIOLATION');
+    beat.pinned_source_refs = ['claude-code/voice-dictation#setup'];
+    const pinnedSec17 = await codes(leftOut);
+    expect(pinnedSec17).toContain('SECTION_17_EXCLUSION_VIOLATION');
+    expect(pinnedSec17).toContain('GATE3_OUT_OF_SCOPE_SOURCE_REF');
 
     beat.pinned_source_refs = undefined;
     beat.excluded_source_refs = ['agent-sdk/hooks#not-there'];
     expect(await codes()).toContain('GATE3_UNRESOLVED_SOURCE_REF');
-    beat.excluded_source_refs = ['agent-sdk/hooks#left-out', 'agent-sdk/hooks#concept'];
+    beat.excluded_source_refs = [
+      'agent-sdk/hooks#left-out',
+      'agent-sdk/hooks#concept',
+      'claude-code/voice-dictation#setup',
+    ];
     expect(await codes(leftOut)).toEqual([]);
+
+    beat.excluded_source_refs = undefined;
+  });
+
+  it('Gate 3 and the draft checks: checked_facts sources must exist and be in scope', async () => {
+    const loaded = await loadContentRelease({ dir: full.dir });
+    const lessonDoc = loaded.lessons[0].lesson;
+    const beat = lessonDoc.teaching_beats[0];
+    const check = (chunks: RetrievedChunk[] = full.pineconeChunks) =>
+      evaluateReleaseGates({
+        loaded,
+        namespace: full.namespace,
+        releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
+        pineconeAdapter: createInMemoryPineconeAdapter(chunks, { namespace: full.namespace }),
+      });
+    const codes = async (chunks?: RetrievedChunk[]) =>
+      (await check(chunks)).blockers.filter((b) => b.category !== 'approvals').map((b) => b.code);
+    const target = full.pineconeChunks.find((c) => c.docSlug === 'agent-sdk/hooks')!;
+    const leftOut = [
+      ...full.pineconeChunks,
+      { ...target, id: 'x#000', sectionKey: 'agent-sdk/hooks#left-out', scopeStatus: 'out_of_scope_rule' },
+      { ...target, id: 'y#000', sectionKey: 'agent-sdk/hooks#concept', scopeStatus: 'conceptual_only' },
+      {
+        ...target,
+        id: 'z#000',
+        docSlug: 'claude-code/voice-dictation',
+        docTitle: 'Voice Dictation',
+        headingPath: 'Voice Dictation > Setup',
+        sectionKey: 'claude-code/voice-dictation#setup',
+        chunkText: 'Microphone dictation setup notes.',
+        citationUrl: 'https://code.claude.com/docs/en/voice-dictation#setup',
+        examDomains: [],
+        taskStatements: [],
+        scopeStatus: 'out_of_scope_rule',
+        symbols: [],
+      },
+    ];
+    const factBase = {
+      id: 'hook_fact',
+      wrong_belief: 'A hook cannot deny a tool call.',
+      fact: 'A PreToolUse hook can deny a tool call.',
+      steps: [beat.beat_id],
+    };
+    lessonDoc.checked_facts = [{ ...factBase, sources: ['agent-sdk/hooks#not-there'] }];
+    expect(await codes(leftOut)).toContain('GATE3_UNRESOLVED_SOURCE_REF');
+    lessonDoc.checked_facts = [{ ...factBase, sources: ['agent-sdk/hooks#left-out'] }];
+    expect(await codes(leftOut)).toContain('GATE3_OUT_OF_SCOPE_SOURCE_REF');
+    lessonDoc.checked_facts = [{ ...factBase, sources: ['claude-code/voice-dictation#setup'] }];
+    const factSec17 = await codes(leftOut);
+    expect(factSec17).toContain('SECTION_17_EXCLUSION_VIOLATION');
+    expect(factSec17).toContain('GATE3_OUT_OF_SCOPE_SOURCE_REF');
+    lessonDoc.checked_facts = [{ ...factBase, sources: ['agent-sdk/hooks#concept'] }];
+    expect(await codes(leftOut)).toEqual([]);
+    lessonDoc.checked_facts = undefined;
   });
 
   it('preloads at least one passage per listed document for all 38 real Lessons in content/ (including topic-2-1-lesson-1)', async () => {

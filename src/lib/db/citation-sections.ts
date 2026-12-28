@@ -65,6 +65,9 @@ export function groupChunksBySection(
       text: chunk.chunkText,
     });
   }
+  for (const section of sections.values()) {
+    section.parts.sort((a, b) => a.chunkIndex - b.chunkIndex);
+  }
   return [...sections.values()];
 }
 
@@ -160,7 +163,7 @@ export function numberSections(
           sourceStage: options.stage,
           ...shownFields(section),
         },
-        parts: section.parts,
+        parts: [...section.parts].sort((a, b) => a.chunkIndex - b.chunkIndex),
         sectionIdentity: section.sectionKey,
       });
       written.add(index);

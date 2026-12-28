@@ -176,6 +176,52 @@ describe('resolveAssetCitationIndices (#99)', () => {
     const emptyRefsAsset = makeDiagramAsset([]);
     expect(resolveAssetCitationIndices(emptyRefsAsset, citations)).toEqual([]);
   });
+
+  it('skips step_source citations even when their sectionKey matches asset.source_refs', () => {
+    const citations = [
+      makeCitation({
+        index: 1,
+        docSlug: 'agent-sdk/agent-loop',
+        sectionKey: 'agent-sdk/agent-loop#overview',
+        docTitle: 'Agent loop',
+        sourceStage: 'step_source',
+      }),
+      makeCitation({
+        index: 2,
+        docSlug: 'agent-sdk/agent-loop',
+        sectionKey: 'agent-sdk/agent-loop#turns',
+        docTitle: 'Agent loop',
+        sourceStage: 'preload',
+      }),
+      makeCitation({
+        index: 3,
+        docSlug: 'platform/handling-stop-reasons',
+        sectionKey: 'platform/handling-stop-reasons#truncation',
+        docTitle: 'Handling stop reasons',
+        sourceStage: 'step_source',
+      }),
+    ];
+
+    const asset = makeDiagramAsset([
+      {
+        ref_type: 'section_key',
+        ref_value: 'agent-sdk/agent-loop#overview',
+        scope_constraint: 'standard',
+      },
+      {
+        ref_type: 'doc_slug',
+        ref_value: 'agent-sdk/agent-loop',
+        scope_constraint: 'standard',
+      },
+      {
+        ref_type: 'section_key',
+        ref_value: 'platform/handling-stop-reasons#truncation',
+        scope_constraint: 'standard',
+      },
+    ]);
+
+    expect(resolveAssetCitationIndices(asset, citations)).toEqual([2]);
+  });
 });
 
 function makeSurface(

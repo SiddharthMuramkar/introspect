@@ -189,6 +189,39 @@ describe('Step sources in a content release', () => {
     }
   });
 
+  it('keeps pinned and excluded tutor refs out of the published source_refs table', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-tutor-refs-'));
+    try {
+      await fs.cp(FIXTURE, dir, { recursive: true });
+      const file = (await fs.readdir(dir, { recursive: true })).find(
+        (f) => f.startsWith('lessons/') && f.endsWith('.yaml')
+      )!;
+      const lesson = parse(await fs.readFile(path.join(dir, file), 'utf8'));
+      const customPin = chunk('claude-code/hooks#custom-pin');
+      const customExclude = chunk('claude-code/hooks#custom-exclude');
+      lesson.teaching_beats[0].pinned_source_refs = [customPin.sectionKey];
+      lesson.teaching_beats[0].excluded_source_refs = [customExclude.sectionKey];
+      await fs.writeFile(path.join(dir, file), stringify(lesson));
+
+      await publish({
+        dir,
+        releaseId: 'rel_tutor_refs_sep',
+        requireApprovals: false,
+        pineconeAdapter: indexOf([customPin, customExclude, ...docs, ...objectives]),
+      });
+
+      const { rows } = await (await getDbPool()).query<{ ref_value: string }>(
+        `SELECT ref_value FROM source_refs WHERE content_release_id = $1`,
+        ['rel_tutor_refs_sep']
+      );
+      const storedValues = rows.map((r) => r.ref_value);
+      expect(storedValues).not.toContain(customPin.sectionKey);
+      expect(storedValues).not.toContain(customExclude.sectionKey);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('checks the stored rows on activation without searching, and keeps them after a rollback', async () => {
     const before = await read(steps[0]);
     const index = indexOf([]);

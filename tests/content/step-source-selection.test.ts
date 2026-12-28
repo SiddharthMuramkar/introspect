@@ -210,4 +210,17 @@ describe('choosing the sources of a Step', () => {
     );
     expect(keys(excluded)).not.toContain(guide.sectionKey);
   });
+
+  it('deduplicates repeated task_statement_ids and shared exam-guide objective sections', async () => {
+    const guide = objective('1.5');
+    const sharedHeading = objective('1.5', {
+      headingPath: 'Exam Guide > Task Statement 1.5 & 1.6: Combined',
+    });
+    const sources = await select(
+      lesson({}, ['1.5', '1.5']),
+      index(docs(20), [guide, sharedHeading])
+    );
+    expect(sources.filter((s) => s.sectionKey === guide.sectionKey)).toHaveLength(1);
+    expect(sources).toHaveLength(15);
+  });
 });
