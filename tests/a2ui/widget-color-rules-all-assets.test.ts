@@ -112,11 +112,31 @@ describe('Widget color rules & diagnostics across all real YAML assets', () => {
     expect(allAssets).toHaveLength(onDiskCount);
   });
 
-  it('verifies every architecture_diagram asset passes computeDagLayers and resolves valid display roles', () => {
-    const diagrams = allAssets.filter(
-      (a): a is Extract<WidgetAssetDocument, { widget_kind: 'architecture_diagram' }> =>
-        a.widget_kind === 'architecture_diagram'
-    );
+  it('verifies every architecture_diagram asset passes computeDagLayers and resolves valid display roles', async () => {
+    const byId = new Map<
+      string,
+      Extract<WidgetAssetDocument, { widget_kind: 'architecture_diagram' }>
+    >();
+    for (const asset of allAssets) {
+      if (asset.widget_kind === 'architecture_diagram') {
+        byId.set(asset.asset_id, asset);
+      }
+    }
+    // Public Lesson 1.1.1 retired the last public architecture_diagram asset (#160/#161),
+    // so also include the look-lock fixture diagram to keep architecture_diagram coverage active.
+    const lookLockRelease = await loadContentRelease({
+      dir: path.join(REPO_ROOT, 'content/fixtures/look-lock'),
+      publicOnly: true,
+      requireApprovals: false,
+    });
+    for (const bundle of lookLockRelease.lessons) {
+      for (const loaded of bundle.assets) {
+        if (loaded.asset.widget_kind === 'architecture_diagram') {
+          byId.set(loaded.asset.asset_id, loaded.asset);
+        }
+      }
+    }
+    const diagrams = Array.from(byId.values());
     expect(diagrams.length).toBeGreaterThan(0);
 
     for (const asset of diagrams) {

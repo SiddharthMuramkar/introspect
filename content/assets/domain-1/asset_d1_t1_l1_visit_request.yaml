@@ -1,0 +1,121 @@
+asset_id: asset_d1_t1_l1_visit_request
+lesson_id: topic-1-1-lesson-1
+widget_kind: request_lab
+title: "Move Ana's dental visit"
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they play the program between Ana, Claude, and the two calendar
+  tools (check_slots and book_slot). Reinforce that Claude cannot look in the calendar or
+  book a visit itself—it emits a tool_use request, the program executes the tool and adds
+  the tool_result, and every Send resends the full message list because the Messages API
+  is stateless by default. Never reveal the outcome of an untaken path before the learner
+  tries it. Step 1 intentionally omits tool IDs and stop_reason (covered in Steps 2 and 3).
+lab:
+  form: turns
+  goal: "Move Ana's dental visit to Friday morning."
+  intro: "Your program sends two tools with every request: `check_slots` looks in the calendar, `book_slot` books a visit."
+  choices_label: "What does the tool return?"
+  resend_note: "The whole list goes again. Claude remembers nothing between two requests."
+  all_paths_note: "Same program, same tools. Claude chose a different next step because the result was different."
+  messages:
+    - name: "Ana's message"
+      code: |
+        {
+          "role": "user",
+          "content": "Hi, I'm Ana. Can you move my dental visit to Friday morning?"
+        }
+  first_reply: ask_slots
+  replies:
+    - id: ask_slots
+      name_in_list: "Claude's request"
+      note: "Claude can't look into the calendar. It asks you to."
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "name": "check_slots",
+              "input": { "day": "Friday" }
+            }
+          ]
+        }
+      results:
+        - id: slot_free
+          label: "10:30 is free"
+          next_reply: ask_book
+          message:
+            name: "Result from your program"
+            code: |
+              {
+                "role": "user",
+                "content": [
+                  { "type": "tool_result", "content": "10:30 is free" }
+                ]
+              }
+        - id: friday_full
+          label: "Friday is full"
+          next_reply: ask_another_day
+          message:
+            name: "Result from your program"
+            code: |
+              {
+                "role": "user",
+                "content": [
+                  { "type": "tool_result", "content": "Friday is full" }
+                ]
+              }
+    - id: ask_book
+      name_in_list: "Claude's request"
+      note: "Claude can't book the visit. It asks you to."
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "name": "book_slot",
+              "input": { "day": "Friday", "time": "10:30", "patient": "Ana" }
+            }
+          ]
+        }
+      results:
+        - id: slot_booked
+          label: "Booked for 10:30"
+          next_reply: confirm_visit
+          message:
+            name: "Result from your program"
+            code: |
+              {
+                "role": "user",
+                "content": [
+                  { "type": "tool_result", "content": "Booked for 10:30" }
+                ]
+              }
+    - id: confirm_visit
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "You're booked for Friday at 10:30, Ana." }
+          ]
+        }
+    - id: ask_another_day
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Friday is full, Ana. What other day works?" }
+          ]
+        }

@@ -326,7 +326,7 @@ test.describe('Ticket #151 — Step resilience: lost requests, double clicks, co
     // -------------------------------------------------------------------------
     // 4. Quick check Check answer: drop request (locks -> checking again -> unlocks with "Your answer wasn't checked. Try again."), then drop reply (locks -> checking again -> grades WITH THAT PICK!)
     // -------------------------------------------------------------------------
-    await page.goto('/lessons/topic-5-1-lesson-1?step=1');
+    await page.goto('/lessons/topic-4-2-lesson-1?step=1');
     const qc = page.getByTestId('concept-check-card').first();
     await expect(qc).toBeVisible({ timeout: 20_000 });
     const qcOptions = qc.locator('[data-testid^="concept-check-option-"]');
@@ -698,7 +698,7 @@ test.describe('Ticket #151 — Step resilience: lost requests, double clicks, co
     await page.unroute('**/api/a2ui/surfaces/*', slowPatchHandler);
 
     // Quick quiz pick changes under 2s delay + 1 lost reply -> ZERO conflict
-    await page.goto('/lessons/topic-5-1-lesson-1?step=1');
+    await page.goto('/lessons/topic-4-2-lesson-1?step=1');
     const qc = page.getByTestId('concept-check-card').first();
     await expect(qc).toBeVisible({ timeout: 20_000 });
     dropOnePatchReply = true;

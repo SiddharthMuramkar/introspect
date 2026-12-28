@@ -1,4 +1,4 @@
-import { LabFormNotBuiltError } from '../../shared/form';
+import { findRow } from '../../shared/settings';
 import type { ChangeAFactLab } from './schema';
 import type { ChangeAFactDraft, ChangeAFactScreen, FactState } from './types';
 
@@ -9,14 +9,13 @@ export function findBestAnswer(
   lab: ChangeAFactLab,
   facts: Record<string, FactState>
 ): ChangeAFactLab['results'][number] {
-  void lab;
-  void facts;
-  throw new LabFormNotBuiltError('change_a_fact', 'findBestAnswer');
+  return findRow(lab.results, facts);
 }
 
 /** See `LabForm.cleanDraft`. */
-export function cleanChangeAFactDraft(screen: ChangeAFactScreen, raw: unknown): ChangeAFactDraft {
-  void screen;
-  void raw;
-  throw new LabFormNotBuiltError('change_a_fact', 'cleanChangeAFactDraft');
+export function cleanChangeAFactDraft(
+  _screen: ChangeAFactScreen,
+  _raw: unknown
+): ChangeAFactDraft {
+  return {};
 }

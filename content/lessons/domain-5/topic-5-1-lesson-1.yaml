@@ -41,9 +41,9 @@ out_of_scope_guardrails:
       within the active context window.
 
 widget_asset_ids:
-  - asset_d5_t1_l1_request_tools_check
-  - asset_d5_t1_l1_request_guides_check
-  - asset_d5_t1_l1_request_results_check
+  - asset_d5_t1_l1_tools_request
+  - asset_d5_t1_l1_guides_request
+  - asset_d5_t1_l1_pitches_request
   - asset_d5_t1_l1_budget_concept_check
 
 quiz_asset_ids:
@@ -63,23 +63,25 @@ teaching_beats:
       - "Assuming tool definitions are free metadata excluded from the model's context budget"
       - "Registering an entire organization's tool catalog on every agent instead of role-scoped subsets"
       - "Stripping tool parameter descriptions completely to save space, causing malformed calls"
-    check_goal: "Learner identifies how redundant tool definitions erode context headroom and degrade accuracy."
+    check_goal: >
+      Learner explores how adding or removing tool groups changes request size and tool choice
+      when checking in a campsite guest.
     asset_ids:
-      - asset_d5_t1_l1_request_tools_check
+      - asset_d5_t1_l1_tools_request
     learner:
       title: "Every tool definition uses up working space"
       explain: |
-        Before a user types a message, Claude's working space, called the **context window**, already holds your opening instructions (the system prompt), any preloaded files, and the definition of every registered tool. A tool definition, or **schema**, says what the tool does and explains each input (its parameter descriptions). It takes up room on every turn (each back-and-forth exchange).
+        Everything Claude reads and writes fills its **context window**, measured in **tokens** (pieces of text—words or word parts). Most Claude models hold 1,000,000 tokens; 200,000 is this campsite's own limit for one request because Claude misses more as the window fills.
 
-        Imagine a refund agent that needs five order tools, yet your app registers all fifty company tools. The extras crowd the window, and Claude picks wrong more often.
+        Your system prompt, preloaded files, and the whole tool list go along with every request before anyone types. Each tool definition (**schema**) says what it does and explains each input. Cut long sample responses, not input descriptions: bare names make Claude guess inputs (calls fail), merging keeps the size and blurs inputs, and a "skip this" rule removes nothing.
 
-        Give each agent only the tools its job needs. If that's still many, **tool search** keeps definitions out of the window until Claude searches for words in their names or descriptions.
-      try_it: "Read the clinic request file below. Pick the change that repairs its `tools` list, then click Check answer. You'll repair the rest of this file in the next two steps."
-      opener: "Look at the `tools` list in the clinic request. What does Claude carry into every turn, and what does it use each part for?"
+        **Tool search** keeps large catalogs out of the context window until Claude searches words in names, descriptions, and inputs.
+      try_it: "Send the campsite check-in request as it stands and check both the size bar and Claude's reply. Then try different combinations of tool groups and send again."
+      opener: "Look at the campsite request below before you change anything. How much room do the tool definitions take before Maya types a word, and what happens when you send it?"
       starters:
-        - "How should I split tools across two agent roles?"
-        - "How short is too short for a tool description?"
-        - "How do I notice that a tool list is too long?"
+        - "How do I trim a bulky tool definition safely?"
+        - "When should I turn on tool search?"
+        - "Why cap requests at 200,000 if a model holds 1,000,000?"
 
   - beat_id: beat_2_progressive_disclosure
     title: "Progressive Disclosure & On-Demand Reference Loading"
@@ -90,23 +92,25 @@ teaching_beats:
     exam_traps:
       - "Preloading every team runbook up front so the model has complete knowledge on turn one"
       - "Confusing progressive disclosure with dropping required core policy rules from startup"
-    check_goal: "Learner contrasts upfront prompt stuffing against lightweight indexes paired with on-demand reads."
+    check_goal: >
+      Learner compares loading all campsite guides, a short index, or no guides across a routine
+      tent question and a specialized gas heater question.
     asset_ids:
-      - asset_d5_t1_l1_request_guides_check
+      - asset_d5_t1_l1_guides_request
     learner:
       title: "Choosing what loads at startup"
       explain: |
-        Instead of pasting every company manual into the opening instructions on turn one, give Claude a short index of guide names and brief summaries, then let it fetch a full guide only when a task calls for it. Loading specialized details on demand like this is called **progressive disclosure**. Word each index line around what people mention, so requests find the right guide.
+        Rules that apply to every chat must load at startup; if they wait in an index, Claude can break them on turn one. Manuals needed only in some chats are different. Loading them only when a task calls for them is called **progressive disclosure**.
 
-        For example, a travel support agent keeps a short index of baggage guides up front and opens the winter-sports guide only when a traveler asks about skis.
+        Instead of pasting every manual into startup, or moving them into the first user message where they still fill the window on every turn, list their names and short summaries in an index, worded as people ask. Claude fetches one full guide when needed, keeping exact details complete.
 
-        Stuffing unrelated manuals into startup wastes working space and clouds the active request. Keep required core rules loaded from turn one, and leave rare guides on the shelf until needed.
-      try_it: "Go back to the same clinic request file below. Pick the change that repairs its system prompt, then click Check answer."
-      opener: "Look at what `system` loads in the clinic request. What does Claude read before it answers a patient who wants to confirm a time?"
+        Loading every manual upfront slows chats and can mix up procedures, while a one-page overview drops exact details and can be unsafe.
+      try_it: "Send the request as it opens, then try each guide option with both guest questions. Watch the size bar, the parts your program sends, and Claude's reply."
+      opener: "Try both guest questions across the three guide options below. Notice how the size bar and Claude's reply change each time—what stays in the request no matter which option you pick?"
       starters:
-        - "How detailed should each line in a guide index be?"
-        - "Should a fetched guide stay loaded for later turns?"
-        - "Where is the line between core rules and rare guides?"
+        - "How do I tell a core rule from a rare guide?"
+        - "How should I word entries in a guide index?"
+        - "Why not put guides in a one-page overview instead?"
 
   - beat_id: beat_3_trimming_raw_tool_outputs
     title: "Trimming Verbose Tool Outputs & Lost-in-the-Middle Recall"
@@ -122,23 +126,25 @@ teaching_beats:
       - "Returning full 40-field database records or unfiltered stack traces on every tool call"
       - "Assuming larger context windows eliminate attention dilution from irrelevant intermediate logs"
       - "Leaving critical rules buried in the middle of noisy multi-turn tool outputs instead of placing key facts first or last"
-    check_goal: "Learner explains why field projection at the tool boundary and placing key facts first or last prevent context rot and missed rules."
+    check_goal: >
+      Learner trims pitch lookup fields and moves the guest's condition across start, middle,
+      and end to observe context rot and recall trade-offs.
     asset_ids:
-      - asset_d5_t1_l1_request_results_check
+      - asset_d5_t1_l1_pitches_request
     learner:
       title: "What noisy tool results do to recall"
       explain: |
-        Even inside a large context window, raw tool results pile up and stretch Claude's focus thin. This drop in recall is called **context rot**. Facts in the middle of a long history are the easiest to miss (**lost in the middle**), so put key rules and facts first or last.
+        By default, the API keeps nothing between requests, so the whole conversation, with every old tool result, goes along each time. Even inside a large context window, raw results pile up and weaken recall (**context rot**).
 
-        Suppose `lookup_order` returns forty database fields when a refund check needs just the status, amount and delivery date. Filter the result, or do any counting, in your code right after the tool runs, before it reaches Claude. The full record can stay in your own storage.
+        Filter results in your code right after a tool runs, before Claude sees them, while full records stay in your storage. Trim to what the question needs, and no further. Do any counting in code too: code counts the same each time, while Claude's totals can vary, and full records beside right totals still crowd the window and can mix up numbers.
 
-        When you send several results together, open with a short summary of the key findings, and give each result its own heading.
-      try_it: "Finish repairing the clinic request file below. Pick the change that gives the manager totals she can trust and the right people to phone, then click Check answer."
-      opener: "Look at `runVisitReport` in the clinic request. The manager asks for two things. What does Claude have to do with these records to answer each one?"
+        When joining several results, open with a short summary of key findings and give each result its own heading.
+      try_it: "Send the campsite pitch request as it opens and check whether the offered pitch fits the guest. Then change which fields each lookup returns and where the guest's condition sits, and send again."
+      opener: "Look at the three pitch lookups in the request below before you send it. When you press Send to Claude, check whether the pitch it offers matches the guest's note—and what changes when you trim fields or move that note."
       starters:
-        - "What if Claude later needs a field my tool omitted?"
-        - "Should I trim results inside the tool or in my app code?"
-        - "How do I keep a key constraint at the end in long chats?"
+        - "Why shouldn't Claude count rows across raw records?"
+        - "What if Claude later needs a field I trimmed out?"
+        - "How should I format several tool results joined together?"
 
   - beat_id: beat_4_conceptual_prefix_stability
     title: "Conceptual Prefix-Caching Awareness & Static-First Layout"

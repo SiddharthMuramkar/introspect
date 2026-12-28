@@ -43,9 +43,10 @@ lessons:
 - lessons/domain-5/topic-5-3-lesson-1.yaml
 - lessons/domain-5/topic-5-3-lesson-2.yaml
 widget_assets:
-- assets/domain-1/asset_d1_t1_l1_loop_arch.yaml
-- assets/domain-1/asset_d1_t1_l1_stop_reason_check.yaml
-- assets/domain-1/asset_d1_t1_l1_limit_check.yaml
+- assets/domain-1/asset_d1_t1_l1_visit_request.yaml
+- assets/domain-1/asset_d1_t1_l1_stop_rule_lab.yaml
+- assets/domain-1/asset_d1_t1_l1_next_message.yaml
+- assets/domain-1/asset_d1_t1_l1_round_limit_lab.yaml
 - assets/domain-1/asset_d1_t1_l1_quiz_1.yaml
 - assets/domain-1/asset_d1_t1_l1_quiz_2.yaml
 - assets/domain-1/asset_d1_t1_l1_quiz_3.yaml
@@ -113,7 +114,7 @@ widget_assets:
 - assets/domain-2/asset_d2_t1_l2_quiz_3.yaml
 - assets/domain-2/asset_d2_t2_l1_visible_failure_lab.yaml
 - assets/domain-2/asset_d2_t2_l1_error_fields_lab.yaml
-- assets/domain-2/asset_d2_t2_l1_concept_check.yaml
+- assets/domain-2/asset_d2_t2_l1_owl_search_lab.yaml
 - assets/domain-2/asset_d2_t2_l1_partial_invites_lab.yaml
 - assets/domain-2/asset_d2_t2_l1_quiz_1.yaml
 - assets/domain-2/asset_d2_t2_l1_quiz_2.yaml
@@ -228,13 +229,13 @@ widget_assets:
 - assets/domain-4/asset_d4_t4_l1_quiz_1.yaml
 - assets/domain-4/asset_d4_t4_l1_quiz_2.yaml
 - assets/domain-4/asset_d4_t4_l1_quiz_3.yaml
+- assets/domain-5/asset_d5_t1_l1_tools_request.yaml
+- assets/domain-5/asset_d5_t1_l1_guides_request.yaml
+- assets/domain-5/asset_d5_t1_l1_pitches_request.yaml
 - assets/domain-5/asset_d5_t1_l1_budget_concept_check.yaml
 - assets/domain-5/asset_d5_t1_l1_quiz_1.yaml
 - assets/domain-5/asset_d5_t1_l1_quiz_2.yaml
 - assets/domain-5/asset_d5_t1_l1_quiz_3.yaml
-- assets/domain-5/asset_d5_t1_l1_request_guides_check.yaml
-- assets/domain-5/asset_d5_t1_l1_request_results_check.yaml
-- assets/domain-5/asset_d5_t1_l1_request_tools_check.yaml
 - assets/domain-5/asset_d5_t1_l2_compaction_concept_check.yaml
 - assets/domain-5/asset_d5_t1_l2_compaction_sim.yaml
 - assets/domain-5/asset_d5_t1_l2_quiz_1.yaml
