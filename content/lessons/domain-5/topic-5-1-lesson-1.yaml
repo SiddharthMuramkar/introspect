@@ -44,7 +44,7 @@ widget_asset_ids:
   - asset_d5_t1_l1_tools_request
   - asset_d5_t1_l1_guides_request
   - asset_d5_t1_l1_pitches_request
-  - asset_d5_t1_l1_budget_concept_check
+  - asset_d5_t1_l1_cache_request
 
 quiz_asset_ids:
   - asset_d5_t1_l1_quiz_1
@@ -157,20 +157,20 @@ teaching_beats:
     exam_traps:
       - "Injecting dynamic wall-clock timestamps or session turn numbers at the very top of the system prompt"
       - "Reordering tool schemas dynamically on each request, breaking prefix reuse across turns"
-    check_goal: "Learner places static instructions and fixed-order schemas first and isolates volatile state at the end."
+    check_goal: "Learner reorders the middle parts of the campsite request and sends two guest requests so Claude reuses the tool definitions, rules and price list from the cache."
     asset_ids:
-      - asset_d5_t1_l1_budget_concept_check
+      - asset_d5_t1_l1_cache_request
     learner:
       title: "What lets Claude reuse earlier work"
       explain: |
-        When two turns begin with exactly the same text (the **prefix**), **prompt caching**, once you switch it on, lets Claude reuse the work it already did on that opening. Long sessions get noticeably faster.
+        When two requests begin with the exact same text (the **prefix**), **prompt caching**, once switched on, lets Claude reuse its work on that start. It saves time, and a cache entry lasts five minutes by default. The cache holds the work of reading, not a finished answer.
 
-        Claude reads a request in this order: tool definitions, then the system prompt, then the messages. Reuse stops at the first difference, so one changed line near the top means everything after it is read again. A chat that just grows at its end still matches, so its earlier turns can be reused.
+        Claude reads tool definitions, then the system prompt, then the messages. Reuse stops at the first difference, so everything from there on is read again. The same parts in another order also count as a difference, even if no word changed.
 
-        Put the pieces that never change first, such as fixed rules and stable reference text. Put values that change each turn at the end, such as today's date and the latest message.
-      try_it: "Inspect the translation assistant's request builder below, pick the edit that restores prefix reuse across turns, and click Check answer."
-      opener: "Read the request builder in this step. Follow how the system prompt is put together. Would two turns in a row begin with the same text?"
+        A chat that only grows at its end still matches: earlier turns can be reused, so restarting loses them without helping reuse. Text repeated in each new message is read again.
+      try_it: "Click Send to Claude twice to answer both campsite guests and see what Claude reads again. Then move the middle parts with Up and Down and try again."
+      opener: "Look at the five parts of the campsite request. Send it twice to answer both guests—after the second reply, which parts were read again, and why?"
       starters:
-        - "How can I check whether my prefix is being reused?"
-        - "Where should an on-demand guide be placed once fetched?"
-        - "Does prefix reuse matter for a one-turn request?"
+        - "Why does the time between two requests matter?"
+        - "Why can't I move tool definitions or the guest's message?"
+        - "Does caching make a request smaller in the context window?"

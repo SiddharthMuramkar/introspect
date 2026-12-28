@@ -1,0 +1,92 @@
+asset_id: asset_d5_t1_l1_cache_request
+lesson_id: topic-5-1-lesson-1
+widget_kind: request_lab
+title: Campsite guest requests
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: conceptual_only
+tutor_notes: >
+  Prompt caching request-order lab under Task Statement 5.1. Do not tell the learner where
+  Free pitches now belongs before they discover it. Prompt caching matches the longest
+  identical prefix in API order (tool definitions, system prompt, messages) up to the first
+  difference—whether a value changed or the same parts appear in another order. The cache
+  holds the work of reading, not a finished answer, and does not shrink the context window.
+  The two guest requests are two minutes apart (14:02 and 14:04), within the default
+  five-minute cache lifetime, and each hit refreshes that window. In this exercise, moving a
+  part resets to a fresh pair of requests with an empty cache (the API has no manual
+  cache-clear command; changing order simply produces a new prefix). Placing stable reference
+  text inside each new user message makes Claude read it again on every turn; starting a
+  growing chat over loses earlier turns without improving reuse. Keep guidance conceptual—no
+  low-level caching syntax or code flags.
+lab:
+  form: order
+  goal: Answer two guests, with as little as possible read again.
+  intro: Prompt caching is switched on. Your program marks the end of each of the first four parts for it.
+  parts:
+    - id: tools
+      name: Tool definitions
+      fixed: true
+      code: '{ "name": "check_in_guest", "description": "…" }'
+    - id: pitches
+      name: Free pitches now
+      code: "Free pitches tonight: 23"
+      second_code: "Free pitches tonight: 22"
+    - id: rules
+      name: Rules
+      code: "You answer for the campsite desk. Check-in starts at 2 p.m. …"
+    - id: prices
+      name: Price list
+      code: "Tent pitch: $32 a night. Camper pitch: $44 a night. …"
+    - id: message
+      name: Guest's message
+      fixed: true
+      code: "Do you have a free pitch tonight?"
+      second_code: "Any pitches still free, and how much is a tent pitch?"
+  first_request:
+    sent_line: First guest, 14:02
+    code: |
+      {
+        "role": "assistant",
+        "content": [
+          { "type": "text", "text": "Yes, 23 pitches are free tonight." }
+        ]
+      }
+    why: Claude read all five parts. The next request can reuse the start.
+  second_request:
+    sent_line: Second guest, 14:04
+    code: |
+      {
+        "role": "assistant",
+        "content": [
+          { "type": "text", "text": "Yes, 22 are free tonight. A tent pitch is $32 a night." }
+        ]
+      }
+  results:
+    - orders:
+        - [pitches, rules, prices]
+        - [pitches, prices, rules]
+      from_cache: [tools]
+      why: Only the tool definitions were reused. Free pitches changed from 23 to 22 right after them, so Claude read everything from there on again.
+    - orders:
+        - [rules, pitches, prices]
+      from_cache: [tools, rules]
+      why: The tool definitions and rules were reused. Free pitches changed from 23 to 22, so Claude read the pitch count, the price list and the guest's message again.
+    - orders:
+        - [prices, pitches, rules]
+      from_cache: [tools, prices]
+      why: The tool definitions and price list were reused. Free pitches changed from 23 to 22, so Claude read the pitch count, the rules and the guest's message again.
+    - orders:
+        - [rules, prices, pitches]
+        - [prices, rules, pitches]
+      from_cache: [tools, rules, prices]
+      why: The tool definitions, rules and price list were all reused. Only the pitch count and the guest's new message were read again.
+      closing: What never changes goes first. What changes with each request goes last.

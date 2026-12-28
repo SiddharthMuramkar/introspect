@@ -303,6 +303,61 @@ export function resolveSaveConflict(params: {
     : { kind: 'already-saved' };
 }
 
+export type DraftPatch409Outcome =
+  | { kind: 'stale-retry' }
+  | { kind: 'stale-ignore' }
+  | { kind: 'adopt-server' }
+  | SaveConflictOutcome;
+
+/**
+ * Decides what to do when an in-flight draft PATCH returns 409.
+ *
+ * Accounts for `baseNow` advancing past `baseAtStart` while the PATCH was in flight (for example,
+ * an RPC committed on this tab and the learner then made new edits on top of `baseNow`):
+ * - If `server.revision <= baseNow.revision` (and content hash did not change), the 409 response
+ *   is already on screen or older, so we never run `resolveSaveConflict` or clear `latestPatch`.
+ * - If `server.revision > baseNow.revision`, `latestPatch` was built on top of `baseNow`, so
+ *   `resolveSaveConflict` runs against `baseNow` rather than the stale `baseAtStart`.
+ */
+export function resolveDraftPatch409(params: {
+  baseAtStart: DraftBase;
+  baseNow: DraftBase;
+  server: DraftBase;
+  latestPatch: Patch | undefined;
+  resolvingConflict?: boolean;
+  unconfirmedSends?: ReadonlyArray<UnconfirmedDraftSend>;
+}): DraftPatch409Outcome {
+  const baseAdvanced = params.baseNow.revision > params.baseAtStart.revision;
+  const sameContent =
+    !params.baseNow.authoredContentSha256 ||
+    !params.server.authoredContentSha256 ||
+    params.baseNow.authoredContentSha256 === params.server.authoredContentSha256;
+
+  if (
+    !params.resolvingConflict &&
+    baseAdvanced &&
+    sameContent &&
+    params.server.revision <= params.baseNow.revision
+  ) {
+    return params.latestPatch ? { kind: 'stale-retry' } : { kind: 'stale-ignore' };
+  }
+  if (!params.latestPatch) {
+    return !sameContent || params.server.revision >= params.baseNow.revision
+      ? { kind: 'adopt-server' }
+      : { kind: 'stale-ignore' };
+  }
+  const effectiveBase = baseAdvanced ? params.baseNow : params.baseAtStart;
+  const unconfirmedSends = baseAdvanced
+    ? params.unconfirmedSends?.filter((entry) => entry.baseRevision >= effectiveBase.revision)
+    : params.unconfirmedSends;
+  return resolveSaveConflict({
+    base: effectiveBase,
+    patch: params.latestPatch,
+    server: params.server,
+    unconfirmedSends,
+  });
+}
+
 /** Whether a refreshed conversation holds a message that was not there before it was sent. */
 export function learnerMessageWasSaved(
   before: UIMessage[],
