@@ -319,7 +319,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
             toolName: 'search_docs',
             args: { query: `PreToolUse hook detail ${callIdx}` },
             promptTokens: 500,
-            completionTokens: 4000,
+            completionTokens: 400,
           });
         }
         return makeTextSseResponse({
@@ -394,13 +394,11 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       expect(body.modelVariant).toBeUndefined();
       const maxTok = Number(body.max_tokens ?? body.max_completion_tokens ?? 0);
       expect(maxTok).toBeGreaterThan(0);
-      expect(maxTok).toBeLessThanOrEqual(32_768);
+      expect(maxTok).toBeLessThanOrEqual(4_096);
     }
-    // Step 4 reserves/bounds completion budget below step 1 as earlier steps spent tokens
-    const step1Max = Number(capturedBodies[0].max_tokens ?? capturedBodies[0].max_completion_tokens);
+    // Step 4 gets what is left of the 4,096 tokens of a Lesson chat turn after three steps of 400
     const step4Max = Number(capturedBodies[3].max_tokens ?? capturedBodies[3].max_completion_tokens);
-    expect(step4Max).toBeLessThanOrEqual(32_768 - 12_000);
-    expect(step4Max).toBeLessThan(step1Max);
+    expect(step4Max).toBe(2_896);
 
     // Persisted Neon messages.message_text MUST contain ZERO raw reasoning and ZERO unpaired tool calls
     // (seq 1 = seeded Step 1 opener + seq 2 = user + seq 3 = assistant)
@@ -554,6 +552,10 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
               ],
               answerKey: 'a',
               rationale: 'PreToolUse returns deny before execution.',
+              perOptionRationales: {
+                a: 'PreToolUse intercepts the tool call before execution and returns deny.',
+                b: 'PostToolUse runs only after the tool has already executed.',
+              },
               citationIndices: [1],
             },
           });
@@ -630,7 +632,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
             args: { query: 'PreToolUse permissionDecision deny' },
             // The long prompt reproduces the live first-step threshold even when the old
             // local projection would allow it. A smaller first call leaves room for synthesis.
-            promptTokens: oldContextStillSent ? 34_500 : 22_000,
+            promptTokens: oldContextStillSent ? 34_500 : 21_000,
             completionTokens: 300,
           });
         }
@@ -675,7 +677,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       "SELECT status, input_tokens FROM turns WHERE session_id = $1 AND logical_turn_id = 'lt_long_history'",
       [sessionId]
     );
-    expect(turn.rows[0]).toEqual({ status: 'completed', input_tokens: 27_000 });
+    expect(turn.rows[0]).toEqual({ status: 'completed', input_tokens: 26_000 });
     const stored = await dbQuery<{ seq: number; message_text: string }>(
       'SELECT seq, message_text FROM messages WHERE session_id = $1 ORDER BY seq',
       [sessionId]
@@ -1154,7 +1156,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       apiKey: 'test-lithos-key',
       baseUrl: 'https://lithosai.test/v1',
       fetch: async () =>
-        makeTextSseResponse({ content: 'Recovered cleanly after expired lease [1].' }),
+        makeTextSseResponse({ content: 'PreToolUse blocks the call after an expired lease [1].' }),
     });
 
     const afterExpiryRes = await tutorPost(
@@ -1175,7 +1177,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       })
     );
     expect(afterExpiryRes.status).toBe(200);
-    expect(await afterExpiryRes.text()).toContain('Recovered cleanly after expired lease [1].');
+    expect(await afterExpiryRes.text()).toContain('PreToolUse blocks the call after an expired lease [1].');
 
     const orphanStatus = await dbQuery<{ status: string; finish_reason: string }>(
       `SELECT status, finish_reason FROM turns WHERE id = 'turn_orphan_1'`
@@ -1234,11 +1236,11 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     setLithosAdapter({
       apiKey: 'test-lithos-key',
       baseUrl: 'https://lithosai.test/v1',
-      fetch: async () => makeTextSseResponse({ content: 'Recovered while the remote turn settled [1].' }),
+      fetch: async () => makeTextSseResponse({ content: 'PreToolUse blocks the call while the remote turn settled [1].' }),
     });
     const recovery = await nextTurn();
     expect(recovery.status).toBe(200);
-    expect(await recovery.text()).toContain('Recovered while the remote turn settled [1].');
+    expect(await recovery.text()).toContain('PreToolUse blocks the call while the remote turn settled [1].');
 
     const reservationId = held.reservation.id;
     const outstanding = await dbQuery<{ status: string; settled_at: string | null }>(
@@ -1280,7 +1282,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
         makeTextSseResponse({
           content: 'Partial truncated explanation...',
           finishReason: 'length',
-          completionTokens: 32_768,
+          completionTokens: 4_096,
         }),
     });
 
@@ -1333,7 +1335,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       baseUrl: 'https://lithosai.test/v1',
       fetch: async () =>
         makeTextSseResponse({
-          content: 'Complete concise explanation of all 4 checks [1].',
+          content: 'Complete concise explanation of all 4 PreToolUse checks [1].',
           finishReason: 'stop',
         }),
     });
@@ -1355,7 +1357,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       })
     );
     expect(retryLenRes.status).toBe(200);
-    expect(await retryLenRes.text()).toContain('Complete concise explanation of all 4 checks [1].');
+    expect(await retryLenRes.text()).toContain('Complete concise explanation of all 4 PreToolUse checks [1].');
 
     const msgsAfterRetryLen = await dbQuery<{ role: string }>(
       `SELECT role FROM messages WHERE session_id = $1 AND turn_id IS NOT NULL ORDER BY seq ASC`,
@@ -1903,6 +1905,10 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
               ],
               answerKey: 'a',
               rationale: 'PreToolUse runs before execution.',
+              perOptionRationales: {
+                a: 'PreToolUse runs before the refund tool executes and can deny it.',
+                b: 'PostToolUse runs after the refund tool has already executed.',
+              },
               citationIndices: [1],
             },
           });
@@ -1951,8 +1957,8 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       'open_concept_check',
       'open_config_inspector',
       'open_scenario_walkthrough',
-      'open_simulation_lab',
     ]);
+    expect(offeredTools[0]).not.toContain('open_simulation_lab');
     expect(offeredTools[0]).not.toContain('open_lesson_widget');
     expect(offeredTools[0]).not.toContain('advance_beat');
     expect(sse).toContain('"widgetKind":"concept_check"');
@@ -2004,6 +2010,10 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
               ],
               answerKey: 'a',
               rationale: 'PreToolUse enforces rules before execution.',
+              perOptionRationales: {
+                a: 'PreToolUse runs before tool execution and can block disallowed calls.',
+                b: 'PostToolUse runs only after the tool call has finished executing.',
+              },
               citationIndices: [1],
             },
           });
@@ -2350,6 +2360,10 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
               ],
               answerKey: 'a',
               rationale: 'PreToolUse enforces rules before execution.',
+              perOptionRationales: {
+                a: 'PreToolUse runs before tool execution and can block disallowed calls.',
+                b: 'PostToolUse runs only after the tool call has finished executing.',
+              },
               citationIndices: [1],
             },
             promptTokens: 9_000,
@@ -2690,28 +2704,28 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     const basic = await runScenario({
       scenarioId: 'basic',
       beforeToolText: 'Checking that step.',
-      afterToolText: 'Here is how matcher works [1].',
+      afterToolText: 'Here is how PreToolUse works [1].',
     });
-    expect(basic.streamedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
-    expect(basic.persistedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
+    expect(basic.streamedText).toBe('Checking that step.\n\nHere is how PreToolUse works [1].');
+    expect(basic.persistedText).toBe('Checking that step.\n\nHere is how PreToolUse works [1].');
 
     // Case 2: Leading horizontal space on step 2 token -> clean paragraph break with no leading space
     const leadingSpace = await runScenario({
       scenarioId: 'lead_space',
       beforeToolText: 'Checking that step.',
-      afterToolText: ' Here is how matcher works [1].',
+      afterToolText: ' Here is how PreToolUse works [1].',
     });
-    expect(leadingSpace.streamedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
-    expect(leadingSpace.persistedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
+    expect(leadingSpace.streamedText).toBe('Checking that step.\n\nHere is how PreToolUse works [1].');
+    expect(leadingSpace.persistedText).toBe('Checking that step.\n\nHere is how PreToolUse works [1].');
 
     // Case 3: Prior block already ends in \n\n -> no extra blank lines
     const alreadyBroken = await runScenario({
       scenarioId: 'already_broken',
       beforeToolText: 'Checking that step.\n\n',
-      afterToolText: 'Here is how matcher works [1].',
+      afterToolText: 'Here is how PreToolUse works [1].',
     });
-    expect(alreadyBroken.streamedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
-    expect(alreadyBroken.persistedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
+    expect(alreadyBroken.streamedText).toBe('Checking that step.\n\nHere is how PreToolUse works [1].');
+    expect(alreadyBroken.persistedText).toBe('Checking that step.\n\nHere is how PreToolUse works [1].');
   });
 
   it('delivers the current step learner text (when present) and open widget state to the Tutor while redacting secrets', async () => {

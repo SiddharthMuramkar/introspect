@@ -68,6 +68,10 @@ teaching_beats:
       when checking in a campsite guest.
     asset_ids:
       - asset_d5_t1_l1_tools_request
+    pinned_source_refs:
+      - "claude-code/mcp#scale-with-mcp-tool-search"
+      - "agent-sdk/mcp#mcp-tool-search"
+      - "exam-guide/ccar-f-v1.2#page-11-task-statement-24-integrate-mcp-servers-"
     learner:
       title: "Every tool definition uses up working space"
       explain: |
@@ -131,6 +135,9 @@ teaching_beats:
       and end to observe context rot and recall trade-offs.
     asset_ids:
       - asset_d5_t1_l1_pitches_request
+    pinned_source_refs:
+      - "anthropic-articles/effective-context-engineering#why-context-engineering-is-important-to-building-capable-agents"
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
     learner:
       title: "What noisy tool results do to recall"
       explain: |
@@ -174,3 +181,31 @@ teaching_beats:
         - "Why does the time between two requests matter?"
         - "Why can't I move tool definitions or the guest's message?"
         - "Does caching make a request smaller in the context window?"
+
+checked_facts:
+  - id: mcp_tool_definitions_load_when_needed
+    wrong_belief: "Every connected MCP tool puts its full definition into the context window from the start."
+    fact: "The exam guide says that the tools of all connected MCP servers are found at the start and are available at the same time, but today Claude Code and the Agent SDK normally add a tool's full definition only when Claude needs it."
+    sources:
+      - "claude-code/mcp#scale-with-mcp-tool-search"
+      - "agent-sdk/mcp#mcp-tool-search"
+      - "exam-guide/ccar-f-v1.2#page-11-task-statement-24-integrate-mcp-servers-"
+    official_url: "https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search"
+    steps:
+      - beat_1_tool_definition_overhead
+  - id: prompt_caching_does_not_store_answers
+    wrong_belief: "Prompt caching saves an answer and returns it when the same question comes again."
+    fact: "Prompt caching saves Claude from reading the same beginning of a prompt again, but it does not store answers: Claude still writes a new reply each time."
+    sources: []
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-storage-and-sharing"
+    steps:
+      - beat_4_conceptual_prefix_stability
+  - id: bigger_window_still_needs_trimming
+    wrong_belief: "A bigger context window makes it unnecessary to trim tool results."
+    fact: "The more text there is in the context window, the less reliably Claude finds a detail in it, above all in the middle, so keep only the fields of a tool result that the task needs, even when everything would fit."
+    sources:
+      - "anthropic-articles/effective-context-engineering#why-context-engineering-is-important-to-building-capable-agents"
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
+    official_url: "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#why-context-engineering-is-important-to-building-capable-agents"
+    steps:
+      - beat_3_trimming_raw_tool_outputs

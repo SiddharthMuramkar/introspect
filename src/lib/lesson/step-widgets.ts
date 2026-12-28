@@ -97,7 +97,7 @@ export function resolveAssetCitationIndices(
   const seenIndices = new Set<number>();
   for (const ref of asset.source_refs) {
     for (const c of citations) {
-      if (seenIndices.has(c.index)) continue;
+      if (c.sourceStage === 'step_source' || seenIndices.has(c.index)) continue;
       const matchesRef =
         (ref.ref_type === 'section_key' && c.sectionKey === ref.ref_value) ||
         (ref.ref_type === 'doc_slug' && c.docSlug === ref.ref_value);

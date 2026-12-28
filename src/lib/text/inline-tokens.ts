@@ -22,7 +22,13 @@ export type InlineToken =
   | { kind: 'italic'; children: InlineToken[] }
   | { kind: 'quote'; children: InlineToken[] }
   | { kind: 'link'; href: string; children: InlineToken[] }
-  | { kind: 'citation'; index: number; raw: string };
+  | {
+      kind: 'citation';
+      index: number;
+      raw: string;
+      /** Which mark of the reply it is (`markKey`), where the caller needs that. */
+      mark?: string;
+    };
 
 export interface TokenizeInlineOptions {
   /**

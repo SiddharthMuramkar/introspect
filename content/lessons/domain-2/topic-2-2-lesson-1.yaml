@@ -61,6 +61,9 @@ teaching_beats:
     check_goal: "Learner compares four ways a timed-out timetable lookup can reply and sees why only a tool execution error with `isError: true` lets Claude tell the parent the truth."
     asset_ids:
       - asset_d2_t2_l1_visible_failure_lab
+    pinned_source_refs:
+      - "mcp/spec-server-tools#error-handling"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
       title: "Separate tool failures from protocol errors"
       explain: |
@@ -92,6 +95,10 @@ teaching_beats:
     check_goal: "Learner assigns a category and retry flag to two instrument-lending failures with the same \"Not possible\" text so Claude retries only the temporary lock and sends the teacher to the head of the school for access."
     asset_ids:
       - asset_d2_t2_l1_error_fields_lab
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e"
+      - "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
       title: "Tell Claude why it failed and whether to retry"
       explain: |
@@ -126,6 +133,9 @@ teaching_beats:
     check_goal: "Learner identifies the single deciding fact in a library search case, switches one fact at a time to move the best reply across retryable error, empty list, full list, and paged list, and recognizes when a changed fact does not alter the best answer."
     asset_ids:
       - asset_d2_t2_l1_owl_search_lab
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e"
+      - "mcp/spec-server-tools#error-handling"
     learner:
       title: "Empty results are not errors—and vice versa"
       explain: |
@@ -159,6 +169,10 @@ teaching_beats:
     check_goal: "Learner pairs what a partially finished concert-invitation tool reports with what Claude repeats so all seven families get one invitation without duplicates or missed sends."
     asset_ids:
       - asset_d2_t2_l1_partial_invites_lab
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e"
+      - "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
       title: "Give clear feedback on blocks and partial runs"
       explain: |
@@ -171,3 +185,34 @@ teaching_beats:
         - "How can a tool ignore a duplicate retry if Claude sends one?"
         - "What should a tool return if it undoes all its work before failing?"
         - "Why should a policy cap name both the limit and an alternative?"
+
+checked_facts:
+  - id: is_retryable_only_informs
+    wrong_belief: "MCP reads `isRetryable` and repeats the call by itself."
+    fact: "`isRetryable` is a field that your own tool adds to its error, so that Claude does not waste retries on an error that a retry cannot fix; a new try is a new tool call from Claude, so limit how many retries your loop allows."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e"
+      - "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf"
+    steps:
+      - beat_2_structured_error_taxonomy
+      - beat_4_actionable_recovery_and_escalation
+  - id: is_error_is_not_an_http_status
+    wrong_belief: "A server error code such as 500 reaches Claude in the same way as `isError: true`, so it is enough."
+    fact: "When a tool runs but fails, it returns a tool result with `isError: true` and a message that says what went wrong; this is a field in the result, not an HTTP status such as 500."
+    sources:
+      - "mcp/spec-server-tools#error-handling"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+    official_url: "https://modelcontextprotocol.io/specification/2026-07-28/server/tools#error-handling"
+    steps:
+      - beat_1_protocol_vs_tool_errors
+  - id: nothing_found_is_a_success
+    wrong_belief: "A search that finds nothing is an error, like a 404, so it needs `isError: true`."
+    fact: "A search that ran without a problem and found nothing is a success with no matches, not a failure, and `isError: true` is for failures."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e"
+      - "mcp/spec-server-tools#error-handling"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf"
+    steps:
+      - beat_3_empty_results_vs_failures

@@ -9,12 +9,12 @@ import {
 } from '@/lib/a2ui/surface-store';
 import { sanitizeMessageForPersistence } from '@/lib/ai/compaction';
 import {
-  LITHOSAI_MODEL_ID,
   LITHOSAI_TOOL_CHOICE,
   createTutorTurnRuntimeContext,
   getInterruptedTutorAttemptUsage,
+  getTutorAttemptUsageByResponse,
   getVerifiedTutorAttemptUsage,
-  resolveTutorReasoningEffort,
+  resolveTutorTurnPolicy,
   runWithTutorTurnContext,
   type TutorTurnKind,
   type TutorTurnRuntimeContext,
@@ -46,15 +46,22 @@ import {
   isNeonOutageError,
   quotaReasonToDegradationMode,
 } from '@/lib/limits/degradation';
-import { computeLithosAttemptCostMicrousd } from '@/lib/limits/pricing';
+import {
+  computeTutorTurnCostMicrousd,
+  computeTutorTurnReservation,
+} from '@/lib/limits/pricing';
 import {
   quotaRejectionToHttpStatus,
+  resolveTutorQuotaConfig,
   type TutorQuotaMode,
 } from '@/lib/limits/quotas';
 import {
+  getLearnerTutorUsage,
+  raiseTutorReservation,
   reserveTutorAttemptBudget,
   settleSpendReservation,
 } from '@/lib/limits/spend';
+import { tutorUsageHeaders } from '@/lib/limits/tutor-usage';
 import {
   evaluateDependencyOutageAlert,
   evaluateTutorFailureRateAlert,
@@ -205,7 +212,7 @@ const SurfaceProjectionSchema = z.object({
 /**
  * Zod strips unknown properties (including any client reasoningEffort/reasoning_effort/
  * thinking/modelVariant keys) so Tutor inference remains governed strictly by the
- * server-side turn-kind reasoning policy table (ADR-0007).
+ * server-side turn-kind table (ADR-0009).
  */
 const TutorRequestSchema = z.object({
   sessionId: z.string().trim().regex(SAFE_CLIENT_ID_RE),
@@ -219,6 +226,7 @@ const TutorRequestSchema = z.object({
   quizQuestionIndex: z.number().int().min(0).max(20).optional(),
   submissionId: z.string().trim().regex(SAFE_CLIENT_ID_RE).optional(),
   widgetEvent: WidgetActionEventSchema.optional(),
+  focusItemPosition: z.number().int().min(0).max(500).optional(),
   surfaceProjections: z.array(SurfaceProjectionSchema).max(12).optional(),
   injectWidgetFault: z.enum(['retry_then_succeed', 'force_fallback']).optional(),
 });
@@ -765,6 +773,7 @@ export async function POST(request: Request) {
     // 2. Atomic rolling quota & pre-spend cash/token reservation BEFORE provider attempt
     //    (fail closed on missing tables; verify turn fencing & assessment lock inside the lock!)
     let activeReservationId: string | null = null;
+    let usageHeaders: Record<string, string> = {};
     try {
       const budgetRes = await reserveTutorAttemptBudget({
         learnerId: learner.learnerId,
@@ -775,6 +784,7 @@ export async function POST(request: Request) {
         logicalTurnId: turn.logicalTurnId,
         attemptNumber: 1,
         isRetryAttempt: false,
+        ...computeTutorTurnReservation(resolveTutorTurnPolicy(turnKind)),
         pool,
       });
 
@@ -846,13 +856,30 @@ export async function POST(request: Request) {
             degradationMode: quotaReasonToDegradationMode(budgetRes.reason),
             code: budgetRes.reason,
             retryAfterSeconds: budgetRes.retryAfterSeconds,
+            retryAt: budgetRes.retryAt,
             message: budgetRes.message,
           }),
-          { 'X-Introspect-Request-Id': requestId }
+          {
+            'X-Introspect-Request-Id': requestId,
+            ...tutorUsageHeaders(
+              learner.isGuest
+                ? null
+                : await getLearnerTutorUsage(learner.learnerId, { pool }).catch(() => null)
+            ),
+          }
         );
       }
 
       activeReservationId = budgetRes.reservation.id;
+      usageHeaders = tutorUsageHeaders(
+        learner.isGuest
+          ? null
+          : {
+              used: budgetRes.snapshot.learnerLogicalTurnsIn24h,
+              limit: resolveTutorQuotaConfig().maxLogicalTurnsPer24h,
+              nextChangeInSeconds: null,
+            }
+      );
     } catch (err) {
       unregisterActiveTurnAbort(turn.id);
       await finalizeTutorTurnFenced({
@@ -1027,6 +1054,9 @@ export async function POST(request: Request) {
           isRetryAttempt: true,
           releasePreviousReservationId: activeReservationId,
           previousReservationOutcome: prevOutcome,
+          ...computeTutorTurnReservation(
+            resolveTutorTurnPolicy(turnCtx.effectiveTurnKind ?? turnKind)
+          ),
           pool,
         });
         if (!nextBudget.allowed) {
@@ -1035,11 +1065,22 @@ export async function POST(request: Request) {
         activeReservationId = nextBudget.reservation.id;
         return { allowed: true, reservationId: nextBudget.reservation.id };
       },
+      raiseReservation: async (nextTurnKind) => {
+        if (!activeReservationId) return false;
+        const raised = await raiseTutorReservation({
+          reservationId: activeReservationId,
+          learnerId: learner.learnerId,
+          ...computeTutorTurnReservation(resolveTutorTurnPolicy(nextTurnKind)),
+          pool,
+        });
+        return raised.allowed;
+      },
     });
 
     let settledAndLogged = false;
     let observedTurnStatus: DataTurnStatusPayload | null = null;
     let observedErrorChunk = false;
+    let openedActivity = false;
     let firstVisibleWordPerfMs: number | null = null;
 
     const observeVisibleWord = (chunk: UIMessageChunk) => {
@@ -1188,7 +1229,9 @@ export async function POST(request: Request) {
         const inputTokens = usage?.inputTokens ?? null;
         const completionTokens = usage?.completionTokens ?? null;
         const cachedTokens = usage?.cachedTokens ?? null;
-        const costMicrousd = usage ? computeLithosAttemptCostMicrousd(usage) : null;
+        const costMicrousd = usage
+          ? computeTutorTurnCostMicrousd(getTutorAttemptUsageByResponse(turnCtx))
+          : null;
 
         if (activeReservationId) {
           if (isPreDispatchOrHttpError) {
@@ -1222,7 +1265,8 @@ export async function POST(request: Request) {
             requestId,
             traceId: turnCtx.lastTraceresponse || traceId,
             learnerId: learner.learnerId,
-            mode,
+            // A Debrief turn counts as extra practice once it has opened an activity.
+            mode: mode === 'debrief' && openedActivity ? 'drill' : mode,
             provider: 'lithosai',
             providerStatus: finalState.providerStatus,
             httpStatus: finalState.httpStatus ?? turnCtx.lastHttpStatus,
@@ -1290,6 +1334,7 @@ export async function POST(request: Request) {
 
       const observeStreamChunk = (chunk: UIMessageChunk, markPublicOutput: boolean) => {
         observeVisibleWord(chunk);
+        openedActivity ||= chunk.type === 'data-a2ui';
         const statusChunk = extractTurnStatusChunk(chunk);
         if (statusChunk) {
           observedTurnStatus = statusChunk;
@@ -1601,9 +1646,7 @@ export async function POST(request: Request) {
         Math.round(serverOverheadEndMs - requestStartMs)
       );
 
-      const resolvedEffortHeader = resolveTutorReasoningEffort(
-        turnCtx.effectiveTurnKind ?? turnKind
-      );
+      const effectivePolicy = resolveTutorTurnPolicy(turnCtx.effectiveTurnKind ?? turnKind);
 
       return createUIMessageStreamResponse({
         stream: wrappedStream,
@@ -1615,11 +1658,12 @@ export async function POST(request: Request) {
           ...(turnCtx.anchorSeq !== null
             ? { 'X-Introspect-Anchor-Seq': String(turnCtx.anchorSeq) }
             : {}),
-          'X-Introspect-Model': LITHOSAI_MODEL_ID,
-          'X-Introspect-Reasoning-Effort': resolvedEffortHeader,
+          'X-Introspect-Model': effectivePolicy.modelId,
+          'X-Introspect-Reasoning-Effort': effectivePolicy.reasoningEffort,
           'X-Introspect-Tool-Choice': LITHOSAI_TOOL_CHOICE,
           'X-Introspect-Server-Overhead-Ms': String(serverOverheadMs),
           'X-Introspect-Region': process.env.VERCEL_REGION || 'local',
+          ...usageHeaders,
         },
       });
     } catch (err) {

@@ -400,6 +400,32 @@ export function buildPassingGoldenPineconeChunks(extraChunks: RetrievedChunk[] =
     });
   }
 
+  // 3. The exam guide's text for each objective, which every Step needs to be published (#154)
+  const guide = manifestBySlug.get('exam-guide/ccar-f-v1.2')!;
+  for (const id of CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS) {
+    const sectionKey = `${guide.docSlug}#page-5-task-statement-${id.replace('.', '')}`;
+    addChunk({
+      id: `${sectionKey}#000`,
+      score: null,
+      chunkText: `Objective ${id}.`,
+      headingPath: `${guide.docTitle} > Task Statement ${id}: Objective`,
+      sectionKey,
+      docSlug: guide.docSlug,
+      sourcePortal: guide.sourcePortal,
+      examDomains: guide.examDomains,
+      taskStatements: guide.taskStatements,
+      productArea: guide.productArea,
+      scopeStatus: guide.scopeStatus,
+      symbols: [],
+      citationUrl: `${guide.canonicalUrl}#page=5`,
+      docTitle: guide.docTitle,
+      docVersion: '2026-12-23',
+      chunkIndex: 0,
+      chunkCount: 1,
+      pdfPage: 5,
+    });
+  }
+
   for (const extra of extraChunks) {
     addChunk(extra);
   }
@@ -855,6 +881,13 @@ export async function createFullCourseFixture(options?: {
             },
           },
         ],
+        checked_facts: ['one', 'two', 'three'].map((n) => ({
+          id: `fact_${n}`,
+          wrong_belief: `The prompt alone enforces rule ${n}.`,
+          fact: `Code enforces rule ${n}.`,
+          sources: [domainRef.ref_value],
+          steps: [stepBeatId],
+        })),
       };
 
       lessons.push(lesson);

@@ -454,6 +454,7 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
                               stageId: 'tw_1',
                               title: 'Tutor Decision 1',
                               prompt: 'First Tutor choice?',
+                              rightChoiceId: 't1_a',
                               choices: [
                                 {
                                   choiceId: 't1_a',
@@ -475,6 +476,7 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
                               stageId: 'tw_2',
                               title: 'Tutor Decision 2',
                               prompt: 'Second Tutor choice?',
+                              rightChoiceId: 't2_a',
                               choices: [
                                 {
                                   choiceId: 't2_a',

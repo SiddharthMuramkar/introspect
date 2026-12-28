@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { verifySameOrigin } from '@/lib/auth/security';
-import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
+import { LITHOSAI_MODEL_ID, TUTOR_MAX_COMPLETION_TOKENS } from '@/lib/ai/lithosai';
 import { setTutorQuotaConfigOverrideForTests } from '@/lib/limits/quotas';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
 import {
@@ -67,6 +67,8 @@ const QuotaOverrideSchema = z
     maxStartsPerMinute: z.number().int().min(0).optional(),
     maxLogicalTurnsPer24h: z.number().int().min(0).optional(),
     maxCompletionTokensPer24h: z.number().int().min(0).optional(),
+    aggregateDailyCapMicrousd: z.number().int().min(0).optional(),
+    aggregateMonthlyCapMicrousd: z.number().int().min(0).optional(),
   })
   .strict();
 
@@ -82,7 +84,22 @@ const ConfigureAdapterSchema = z.object({
 
 type ScriptedStep = z.infer<typeof ScriptedStepSchema>;
 
-function buildScriptedStepSse(step: ScriptedStep, callCounter: number): string {
+function resolveLengthCompletionTokens(requestedMaxCompletionTokens?: number): number {
+  if (
+    typeof requestedMaxCompletionTokens === 'number' &&
+    Number.isFinite(requestedMaxCompletionTokens) &&
+    requestedMaxCompletionTokens >= 1
+  ) {
+    return Math.min(TUTOR_MAX_COMPLETION_TOKENS, Math.floor(requestedMaxCompletionTokens));
+  }
+  return TUTOR_MAX_COMPLETION_TOKENS;
+}
+
+function buildScriptedStepSse(
+  step: ScriptedStep,
+  callCounter: number,
+  requestedMaxCompletionTokens?: number
+): string {
   const parts: Array<Record<string, unknown>> = [];
   if (step.reasoning) {
     parts.push({
@@ -145,6 +162,11 @@ function buildScriptedStepSse(step: ScriptedStep, callCounter: number): string {
   const effectiveFinish =
     step.finishReason ?? (step.toolCalls && step.toolCalls.length > 0 ? 'tool_calls' : 'stop');
 
+  const completionTokens =
+    effectiveFinish === 'length'
+      ? resolveLengthCompletionTokens(requestedMaxCompletionTokens)
+      : 48;
+
   parts.push({
     id: `chatcmpl_e2e_${callCounter}`,
     object: 'chat.completion.chunk',
@@ -153,8 +175,8 @@ function buildScriptedStepSse(step: ScriptedStep, callCounter: number): string {
     choices: [{ index: 0, delta: {}, finish_reason: effectiveFinish }],
     usage: {
       prompt_tokens: 220,
-      completion_tokens: effectiveFinish === 'length' ? 32_768 : 48,
-      total_tokens: effectiveFinish === 'length' ? 32_988 : 268,
+      completion_tokens: completionTokens,
+      total_tokens: 220 + completionTokens,
       prompt_tokens_details: { cached_tokens: 128 },
     },
   });
@@ -251,10 +273,18 @@ export async function POST(request: Request) {
         const fullPromptText = String(init?.body ?? '');
         let lastUserText = '';
         let hasTrailingToolResult = false;
+        let requestedMaxCompletionTokens: number | undefined;
         try {
           const parsedBody = JSON.parse(fullPromptText) as {
             messages?: Array<{ role?: string; content?: unknown }>;
+            max_tokens?: unknown;
+            max_completion_tokens?: unknown;
           };
+          if (typeof parsedBody.max_completion_tokens === 'number') {
+            requestedMaxCompletionTokens = parsedBody.max_completion_tokens;
+          } else if (typeof parsedBody.max_tokens === 'number') {
+            requestedMaxCompletionTokens = parsedBody.max_tokens;
+          }
           const msgs = parsedBody.messages ?? [];
           const lastMsg = msgs[msgs.length - 1];
           const lastMsgText =
@@ -397,6 +427,10 @@ export async function POST(request: Request) {
                   }
                 }
                 if (init?.signal?.aborted) return;
+                const streamCompletionTokens =
+                  finish === 'length'
+                    ? resolveLengthCompletionTokens(requestedMaxCompletionTokens)
+                    : 48;
                 controller.enqueue(
                   enc.encode(
                     `data: ${JSON.stringify({
@@ -407,8 +441,8 @@ export async function POST(request: Request) {
                       choices: [{ index: 0, delta: {}, finish_reason: finish }],
                       usage: {
                         prompt_tokens: 220,
-                        completion_tokens: 48,
-                        total_tokens: 268,
+                        completion_tokens: streamCompletionTokens,
+                        total_tokens: 220 + streamCompletionTokens,
                         prompt_tokens_details: { cached_tokens: 128 },
                       },
                     })}\n\n` + 'data: [DONE]\n\n'
@@ -431,7 +465,9 @@ export async function POST(request: Request) {
           });
         }
 
-        return new Response(buildScriptedStepSse(stepToRun, callCounter), {
+        return new Response(
+          buildScriptedStepSse(stepToRun, callCounter, requestedMaxCompletionTokens),
+          {
           status: 200,
           headers: {
             'content-type': 'text/event-stream',

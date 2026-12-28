@@ -43,9 +43,11 @@ Before relying on password reset, set the password reset URL in WorkOS Productio
 | Placement | Names |
 | --- | --- |
 | Vercel Production runtime | `APP_ORIGIN`, `DATABASE_URL`, `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_COOKIE_PASSWORD`, `PINECONE_INDEX_HOST`, `PINECONE_API_KEY`, `LITHOSAI_API_KEY`, `CRON_SECRET` |
-| Vercel Production runtime, when configured | `PINECONE_MONTHLY_RU_BUDGET`, `TELEMETRY_PSEUDONYM_SALT`, `GUEST_IP_HASH_SALT`, `AUTH_SIGN_UP_ENABLED` (`true` to keep sign-up open) |
+| Vercel Production runtime, when configured | `PINECONE_MONTHLY_RU_BUDGET`, `TELEMETRY_PSEUDONYM_SALT`, `GUEST_IP_HASH_SALT`, `AUTH_SIGN_UP_ENABLED` (`true` to keep sign-up open), `TUTOR_ULTRA_ENABLED` (see below) |
 | Protected GitHub `production` publisher | `DATABASE_URL_UNPOOLED`, `PINECONE_INDEX_HOST`, `PINECONE_API_KEY`, `CONTENT_DEPLOY_KEY` |
 | Protected live verification runner | `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `PREVIEW_PRIMARY_EMAIL`, `PREVIEW_PRIMARY_PASSWORD`, `PREVIEW_SECONDARY_EMAIL`, `PREVIEW_SECONDARY_PASSWORD`, `PREVIEW_TERTIARY_EMAIL`, `PREVIEW_TERTIARY_PASSWORD`, `VERCEL_PROTECTION_BYPASS` if needed |
+
+`TUTOR_ULTRA_ENABLED` decides whether "Show me another way", going over mistakes and extra practice run on LithosAI Ultra ([ADR-0009](adr/0009-tutor-tier-and-effort-by-turn-kind.md)). Only the exact value `1` turns it on. Leave it unset until the check on Staging in [#157](https://github.com/SiddharthMuramkar/introspect/issues/157) has passed. To switch, change this one variable in Vercel and redeploy the current deployment. Prices and limits don't depend on it.
 
 Generate 32 random bytes, encode them as base64url, and set that unique `CRON_SECRET` in Vercel Production only. Set optional `GUEST_IP_HASH_SALT` (recommended in Production; falls back to `TELEMETRY_PSEUDONYM_SALT` / `WORKOS_COOKIE_PASSWORD` when omitted) for daily guest-IP bucket hashing. The pooled runtime role needs `DELETE` and expiry-column read access on `operational_telemetry`, `SELECT`/`INSERT`/`UPDATE`/`DELETE` on `guest_ip_creations`, and `DELETE` on `learners` (for expired guest pruning and guest-to-account conversion cleanup). After the first Production deploy, verify the job is registered for the daily 04:00 UTC window and its first scheduled request returns 200. The response contains only the aggregate counts `deletedCount`, `deletedGuestCount`, and `deletedIpBucketCount`. A 401 means credential configuration needs attention. [Vercel Cron Jobs](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs)
 

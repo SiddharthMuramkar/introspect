@@ -32,6 +32,15 @@ const RESERVED_NORMALIZED_SECRET_IDS = new Set([
   'gradingsourcerefs',
   'gradingsourcerefsjson',
   'validationrules',
+  'rightchoice',
+  'rightchoices',
+  'rightchoiceid',
+  'rightchoiceids',
+  'correctchoice',
+  'correctchoices',
+  'correctchoiceid',
+  'correctchoiceids',
+  'isright',
 ]);
 
 /** Id of a card, control, part, row or fact. Never shown to the Learner. */

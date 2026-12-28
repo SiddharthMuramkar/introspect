@@ -249,7 +249,7 @@ describe('Ticket #146 HTTP integration: stop persistence, detached completion, n
           async start(controller) {
             controller.enqueue(enc.encode(sseChunk({ role: 'assistant', content: 'Part one. ' })));
             await gate;
-            controller.enqueue(enc.encode(sseChunk({ content: 'Part two finished in background [1].' })));
+            controller.enqueue(enc.encode(sseChunk({ content: 'Part two finished in background.' })));
             controller.enqueue(
               enc.encode(
                 sseChunk({}, 'stop', { prompt_tokens: 180, completion_tokens: 20, total_tokens: 200 }) +
@@ -312,7 +312,7 @@ describe('Ticket #146 HTTP integration: stop persistence, detached completion, n
         runningTurn: null,
         texts: expect.arrayContaining([
           'Finish without me',
-          'Part one. Part two finished in background [1].',
+          'Part one. Part two finished in background.',
         ]),
       });
 

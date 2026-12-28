@@ -292,7 +292,7 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
                 delta: {
                   role: 'assistant',
                   content:
-                    'Use the cited official hook excerpt [1] to answer the Concept Check. Debug leak probe: "answerKey": "opt_k1m2p3q4" and SECRET_RATIONALE_TOKEN_98213.',
+                    'Use the cited official PreToolUse excerpt [1] to answer the Concept Check. Debug leak probe: "answerKey": "opt_k1m2p3q4" and SECRET_RATIONALE_TOKEN_98213.',
                 },
                 finish_reason: null,
               },
@@ -335,7 +335,7 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
     expect(t1Res.status).toBe(200);
     const t1Sse = await t1Res.text();
     expect(t1Sse).toContain('data-a2ui');
-    expect(t1Sse).toContain('official hook excerpt [1]');
+    expect(t1Sse).toContain('official PreToolUse excerpt [1]');
     assertNoSecretLeaks(t1Sse, 'Turn 1 live SSE');
 
     // Turn 2: Malformed / schema-invalid ConceptCheck tool input carrying raw secrets!
@@ -654,6 +654,10 @@ describe('Exhaustive defense-in-depth secret redaction across SSE streams, malfo
               answerKey: 'opt_alpha_1',
               rationale:
                 'AA_[redacted]_ZZ. BB_[redacted]_YY. SECRET_SPLIT_TOKEN_554433 explains PreToolUse.',
+              perOptionRationales: {
+                opt_alpha_1: 'PreToolUse runs before tool execution and can deny the refund.',
+                opt_beta_2: 'PostToolUse runs only after the refund has already executed.',
+              },
               flawTypes: {
                 opt_beta_2: 'FLAW_POST_EXECUTION_LEAK_8877',
               },

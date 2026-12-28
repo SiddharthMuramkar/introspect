@@ -344,6 +344,7 @@ describe('ScenarioWalkthrough: branching decision engine, RendererState.commit, 
         title: 'Stage 1: Enforcement Boundary',
         prompt: 'Refund request is $640 (> $500 cap). Which enforcement design do you pick?',
         contextNote: 'CCA-F Task Statement 1.5 tests deterministic vs probabilistic guardrails.',
+        rightChoiceId: 'use_pretool_hook',
         choices: [
           {
             choiceId: 'use_pretool_hook',
@@ -370,6 +371,7 @@ describe('ScenarioWalkthrough: branching decision engine, RendererState.commit, 
         stageId: 'escalation_step',
         title: 'Stage 2: Escalation Payload',
         prompt: 'What payload should accompany the human escalation?',
+        rightChoiceId: 'complete_brief',
         choices: [
           {
             choiceId: 'complete_brief',

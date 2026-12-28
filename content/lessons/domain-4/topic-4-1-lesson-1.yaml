@@ -59,6 +59,8 @@ teaching_beats:
     check_goal: "Learner defines observable inclusion rules with a code example per severity level, non-overlapping label boundaries, and a tie-breaking order."
     asset_ids:
       - asset_d4_t1_l1_criteria_walkthrough
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
     learner:
       title: "Spell out what counts as a problem"
       explain: |
@@ -90,6 +92,8 @@ teaching_beats:
     check_goal: "Learner adds concrete exclusion rules, grounded citation requirements, and permission to report nothing."
     asset_ids:
       - asset_d4_t1_l1_exclusions_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
     learner:
       title: "Keep nitpicks and guesses out of the report"
       explain: |
@@ -120,6 +124,8 @@ teaching_beats:
     check_goal: "Learner isolates untrusted input with XML delimiters and tags each attached document separately, with a label such as the site it covers."
     asset_ids:
       - asset_d4_t1_l1_criteria_walkthrough
+    pinned_source_refs:
+      - "platform/prompt-engineering-xml-tags#structure-prompts-with-xml-tags"
     learner:
       title: "Fence off instructions from input data"
       explain: |
@@ -149,6 +155,11 @@ teaching_beats:
     check_goal: "Learner uses per-category false-alarm rates to pause only the noisy category temporarily while tightening its rules in REVIEW.md."
     asset_ids:
       - asset_d4_t1_l1_criteria_check
+    pinned_source_refs:
+      - "claude-code/code-review-customize#use-reviewmd-for-review-only-rules"
+      - "claude-code/code-review-customize#customize-code-review"
+      - "claude-code/code-review-customize#use-claudemd-or-agentsmd-for-project-wide-rules"
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
     learner:
       title: "When one noisy check ruins trust in the rest"
       explain: |
@@ -163,3 +174,33 @@ teaching_beats:
         - "How low should a false-alarm rate get before re-enabling a category?"
         - "How many minor nit comments should a review allow?"
         - "Why must REVIEW.md live on the protected default branch?"
+
+checked_facts:
+  - id: review_rules_files
+    wrong_belief: "REVIEW.md is a kind of README, and it is the only file that can hold review rules."
+    fact: "The exam guide names CLAUDE.md for CI-invoked Claude Code project context (including review criteria) and REVIEW.md for code review only. Today's docs say Code Review, the service that checks pull requests, reads project-wide rules from CLAUDE.md and AGENTS.md, and review-only rules from REVIEW.md at the repository root plus added checks from REVIEW.md in most subfolders on a protected branch."
+    sources:
+      - "claude-code/code-review-customize#use-reviewmd-for-review-only-rules"
+      - "claude-code/code-review-customize#customize-code-review"
+      - "claude-code/code-review-customize#use-claudemd-or-agentsmd-for-project-wide-rules"
+      - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
+    official_url: "https://code.claude.com/docs/en/code-review-customize#use-review-md-for-review-only-rules"
+    steps:
+      - beat_4_precision_tradeoffs
+  - id: xml_tag_names_are_yours
+    wrong_belief: "Tags such as <rubric> are only decoration, so it does not matter what you call them."
+    fact: "Give each part of a prompt its own tag with a clear name, such as <rubric> or <diff>, and use the same names every time: this helps Claude tell instructions, examples and data apart."
+    sources:
+      - "platform/prompt-engineering-xml-tags#structure-prompts-with-xml-tags"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#structure-prompts-with-xml-tags"
+    steps:
+      - beat_3_xml_prompt_boundaries
+  - id: strong_words_are_not_criteria
+    wrong_belief: "Stronger words such as \"VERY serious\" or \"be careful\" make Claude stricter in a reliable way."
+    fact: "General advice such as \"be conservative\" does not cut false alarms the way exact rules do, so write down what Claude must report and what it must skip."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=16"
+    steps:
+      - beat_1_explicit_rubrics
+      - beat_2_exclusions_false_positives

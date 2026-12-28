@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { RequestLabSchema, WhatIfLabSchema } from '@/lib/labs/lab-schemas';
+import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 
 /**
  * Controlled 6-tag distractor flaw_type enum locked in CCAR-F content authoring spec.
@@ -628,17 +629,19 @@ export const ArchitectureDiagramAssetSchema = z
     }
   });
 
+export const SimulationArchetypeSchema = z.enum([
+  'agentic_loop',
+  'hook_lifecycle',
+  'tool_choice_router',
+  'context_compaction',
+  'validation_retry',
+]);
+
 export const SimulationLabAssetSchema = z
   .object({
     ...WidgetAssetBaseFields,
     widget_kind: z.literal('simulation_lab'),
-    archetype: z.enum([
-      'agentic_loop',
-      'hook_lifecycle',
-      'tool_choice_router',
-      'context_compaction',
-      'validation_retry',
-    ]),
+    archetype: SimulationArchetypeSchema,
     scenario_summary: z.string().trim().min(10),
     initial_state: z.record(z.string(), z.unknown()),
     expected_passing_config: z.record(z.string(), z.unknown()).optional(),
@@ -821,6 +824,60 @@ export const TeachingBeatLearnerSchema = z
   })
   .strict();
 
+/** A section of the official collection, spelled as the collection does: `slug#section_key`. */
+export const SectionKeySchema = z
+  .string()
+  .trim()
+  .regex(
+    /^[a-z0-9][a-z0-9._/-]*#[a-z0-9._-]+$/i,
+    'must be a section of the official collection, written as slug#section (e.g. agent-sdk/hooks#outputs)'
+  );
+
+function uniqueList<T extends z.ZodType<string>>(item: T) {
+  return z
+    .array(item)
+    .min(1, 'Leave the field out instead of writing an empty list')
+    .refine((values) => new Set(values).size === values.length, 'Names the same entry twice');
+}
+
+/** A fact the Tutor must get right in this Lesson. The Learner never sees it. */
+export const CheckedFactSchema = z
+  .object({
+    id: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9]+(?:[_-][a-z0-9]+)*$/, 'id must be lowercase words joined by _ or -'),
+    wrong_belief: z.string().trim().min(1),
+    fact: z.string().trim().min(1),
+    /** Empty when no passage in the official collection states the fact. */
+    sources: z
+      .array(SectionKeySchema)
+      .refine((values) => new Set(values).size === values.length, 'Names the same entry twice'),
+    official_url: z
+      .string()
+      .trim()
+      .refine(isAllowedOfficialUrl, 'official_url must be a page of the official docs')
+      .optional(),
+    /** The Steps where the fact matters. */
+    steps: uniqueList(z.string().trim().min(1)),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    if (val.sources.length === 0 && !val.official_url) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['official_url'],
+        message: 'A fact without sources needs an official_url',
+      });
+    }
+  });
+
+export type CheckedFactDocument = z.infer<typeof CheckedFactSchema>;
+
+/**
+ * The fields marked "Tutor" are optional and must never get a default: a default is written into
+ * the parsed Lesson and would change the hash, and so the approval, of every Lesson (ADR-0004).
+ */
 export const TeachingBeatSchema = z
   .object({
     beat_id: z.string().trim().min(1),
@@ -832,8 +889,26 @@ export const TeachingBeatSchema = z
       .array(z.string().trim().min(1))
       .length(1, 'Each step must show exactly 1 widget'),
     learner: TeachingBeatLearnerSchema,
+    /** Tutor: passages that always come with this Step, first and within its 14. */
+    pinned_source_refs: uniqueList(SectionKeySchema).max(14).optional(),
+    /** Tutor: passages that never come with this Step. */
+    excluded_source_refs: uniqueList(SectionKeySchema).optional(),
+    /** Tutor: simulators that "Show me another way" may open on this Step. */
+    another_way_simulators: uniqueList(SimulationArchetypeSchema).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((val, ctx) => {
+    const excluded = new Set(val.excluded_source_refs);
+    for (const [i, key] of (val.pinned_source_refs ?? []).entries()) {
+      if (excluded.has(key)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['pinned_source_refs', i],
+          message: `"${key}" is both pinned and excluded`,
+        });
+      }
+    }
+  });
 
 export const LessonSchema = z
   .object({
@@ -868,6 +943,8 @@ export const LessonSchema = z
       .array(z.string().trim().min(1))
       .length(3, 'Each Lesson must have exactly 3 quiz questions'),
     section_17_boundary_note: z.string().trim().min(1).optional(),
+    /** Tutor: see CheckedFactSchema. */
+    checked_facts: z.array(CheckedFactSchema).min(1).max(3).optional(),
   })
   .strict()
   .superRefine((val, ctx) => {
@@ -891,6 +968,26 @@ export const LessonSchema = z
             code: 'custom',
             path: ['teaching_beats', i, 'asset_ids'],
             message: `Teaching beat "${beat.beat_id}" references asset_id "${aid}" not listed in widget_asset_ids`,
+          });
+        }
+      }
+    }
+    const seenFactIds = new Set<string>();
+    for (const [i, fact] of (val.checked_facts ?? []).entries()) {
+      if (seenFactIds.has(fact.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['checked_facts', i, 'id'],
+          message: `Duplicate checked_facts id "${fact.id}"`,
+        });
+      }
+      seenFactIds.add(fact.id);
+      for (const [j, beatId] of fact.steps.entries()) {
+        if (!beatIds.has(beatId)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['checked_facts', i, 'steps', j],
+            message: `checked_facts "${fact.id}" names beat_id "${beatId}", which this Lesson doesn't have`,
           });
         }
       }

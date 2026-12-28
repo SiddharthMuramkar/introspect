@@ -32,6 +32,8 @@ export interface TutorDegradationPayload {
     | 'spend_cap_reached'
     | 'answer_disclosure_paused';
   retryAfterSeconds: number | null;
+  /** For a limit: when sending works again. The workspace shows it in the Learner's local time. */
+  retryAt?: string;
   guidance: string;
   availableFeatures: readonly string[];
   /** Confirms Base max inference is NEVER downgraded under quota pressure or outages (ADR-0006). */
@@ -42,6 +44,7 @@ export function buildTutorDegradationPayload(params: {
   degradationMode: TutorDegradationPayload['degradationMode'];
   code: string;
   retryAfterSeconds: number | null;
+  retryAt?: string;
   message?: string;
 }): TutorDegradationPayload {
   const retryPart =
@@ -64,6 +67,7 @@ export function buildTutorDegradationPayload(params: {
     code: params.code,
     degradationMode: params.degradationMode,
     retryAfterSeconds: params.retryAfterSeconds,
+    ...(params.retryAt ? { retryAt: params.retryAt } : {}),
     guidance: TUTOR_FALLBACK_AVAILABILITY_GUIDANCE,
     availableFeatures: DETERMINISTIC_AVAILABLE_FEATURES,
     inferenceDowngraded: false,

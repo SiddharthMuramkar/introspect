@@ -25,7 +25,7 @@ import {
   setPineconeAdapter,
   setServerClock,
 } from '@/lib/testing/adapters';
-import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
+import { LITHOSAI_MODEL_ID, TUTOR_TURN_POLICY } from '@/lib/ai/lithosai';
 import {
   ALL_SIMULATION_ARCHETYPES,
   createInitialSimulationMachineState,
@@ -62,6 +62,8 @@ function cookieHeader(token: string): string {
 }
 
 function makeTextSse(content: string, finishReason: 'stop' | 'length' = 'stop'): Response {
+  const completionTokens =
+    finishReason === 'length' ? TUTOR_TURN_POLICY.lesson_chat.maxCompletionTokens : 42;
   const chunks = [
     ...(content
       ? [
@@ -82,8 +84,8 @@ function makeTextSse(content: string, finishReason: 'stop' | 'length' = 'stop'):
       choices: [{ index: 0, delta: {}, finish_reason: finishReason }],
       usage: {
         prompt_tokens: 180,
-        completion_tokens: finishReason === 'length' ? 32_768 : 42,
-        total_tokens: finishReason === 'length' ? 32_948 : 222,
+        completion_tokens: completionTokens,
+        total_tokens: 180 + completionTokens,
       },
     },
   ];
@@ -584,6 +586,19 @@ describe('Deterministic $0 RPCs: 5 SimulationLab archetypes, 3 ConceptCheck kind
     );
     expect(t1.status).toBe(200);
     await t1.text();
+
+    // Length-truncated usage must stay within TUTOR_MAX_COMPLETION_TOKENS so settlement records
+    // verified settled usage instead of falling back to ceiling_retained.
+    const t1Spend = await dbQuery<{ status: string; actual_completion_tokens: number | null }>(
+      `SELECT status, actual_completion_tokens
+         FROM spend_reservations
+        WHERE session_id = $1 AND logical_turn_id = 'lt_for_single_1' AND attempt_number = 1`,
+      [sessionId]
+    );
+    expect(t1Spend.rows[0]).toEqual({
+      status: 'settled',
+      actual_completion_tokens: 4_096,
+    });
 
     // Trying to link a DIFFERENT logicalTurnId to the same committed submission -> 409!
     const badRelink = await tutorPost(

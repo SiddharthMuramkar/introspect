@@ -279,6 +279,22 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
     setTutorQuotaConfigOverrideForTests({ maxStartsPerMinute: 20 });
     setPineconeAdapter(createInMemoryPineconeAdapter(PRELOAD_CHUNKS, { namespace: 'ns-t60-v1' }));
 
+    // Allow the release's hook_lifecycle simulator on beat 2 (beat_3_pre_tool_denial, which does not
+    // already author hook_lifecycle) for this #167 reopen-preservation test only.
+    const origBpRes = await dbQuery<{ blueprint_json: Record<string, unknown> }>(
+      `SELECT blueprint_json FROM lessons WHERE lesson_id = 'topic-1-3-lesson-3' LIMIT 1`
+    );
+    const origBp = origBpRes.rows[0].blueprint_json;
+    const patchedBp = structuredClone(origBp) as {
+      teaching_beats: Array<Record<string, unknown>>;
+    };
+    patchedBp.teaching_beats[2].another_way_simulators = ['hook_lifecycle'];
+    await dbQuery(
+      `UPDATE lessons SET blueprint_json = $1::jsonb WHERE lesson_id = 'topic-1-3-lesson-3'`,
+      [JSON.stringify(patchedBp)]
+    );
+
+    try {
     const tokenDevice1 = mintTestSessionToken({
       workosUserId: 'wos_t60_no_overwrite',
       email: 'no-overwrite@example.com',
@@ -327,16 +343,6 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
         },
       },
       {
-        id: 'c_sim',
-        name: 'open_simulation_lab',
-        args: {
-          surfaceId: 'sim_keep_edits',
-          archetype: 'agentic_loop',
-          title: 'Agentic Loop Keep Edits',
-          scenarioSummary: 'Trace stop_reason transitions.',
-        },
-      },
-      {
         id: 'c_scn',
         name: 'open_scenario_walkthrough',
         args: {
@@ -347,22 +353,33 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
             {
               stageId: 's1',
               promptMarkdown: 'Choose how to block over-cap refunds.',
+              rightChoiceId: 'ch_deny',
               choices: [
                 {
                   choiceId: 'ch_deny',
                   label: 'PreToolUse deny',
+                  riskLevel: 'low',
                   consequenceMarkdown: 'Blocks before execution.',
                   nextStageId: null,
                 },
                 {
                   choiceId: 'ch_prompt',
                   label: 'Prompt only',
+                  riskLevel: 'high',
                   consequenceMarkdown: 'Probabilistic only.',
                   nextStageId: null,
                 },
               ],
             },
           ],
+        },
+      },
+      {
+        id: 'c_sim',
+        name: 'open_simulation_lab',
+        args: {
+          surfaceId: 'sim_keep_edits',
+          archetype: 'hook_lifecycle',
         },
       },
       {
@@ -381,6 +398,10 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
           ],
           answerKey: 'A',
           rationale: 'PreToolUse intercepts before side effects occur.',
+          perOptionRationales: {
+            A: 'PreToolUse runs before the tool executes so it can block side effects.',
+            B: 'PostToolUse runs only after tool execution has already completed.',
+          },
           citationIndices: [1],
         },
       },
@@ -514,7 +535,7 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
           surfaceId: 'stage_sim_keep_edits',
           submissionId: 'sub_t60_sim_step',
           fn: 'stepSimulation',
-          args: { action: 'step', event: 'send_user_request' },
+          args: { action: 'step', event: 'verify_customer_identity' },
         }),
       })
     );
@@ -595,25 +616,25 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
               label: '.mcp.json',
               fileKind: 'mcp_json',
               language: 'json',
-              content: '{"mcpServers":{"wiped":true}}',
+              content: '{"mcpServers":{"wiped":{"command":"npx","args":["-y","@acme/wiped"]}}}',
             },
           ],
         },
       },
       {
         ...openWidgetCalls[1],
-        id: 'c_sim_reopen',
+        id: 'c_scn_reopen',
         args: {
           ...openWidgetCalls[1].args,
-          title: 'OVERWRITTEN SIM',
+          title: 'OVERWRITTEN WALKTHROUGH',
         },
       },
       {
         ...openWidgetCalls[2],
-        id: 'c_scn_reopen',
+        id: 'c_sim_reopen',
         args: {
           ...openWidgetCalls[2].args,
-          title: 'OVERWRITTEN WALKTHROUGH',
+          title: 'OVERWRITTEN SIM',
         },
       },
       {
@@ -683,7 +704,9 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
     }
 
     // Live SSE data-a2ui events MUST preserve existing titles & learner state (zero overwrites)!
-    expect(a2uiLines).toHaveLength(4);
+    // Note: #167 hides/refuses open_simulation_lab once that simulator is already open on the Step,
+    // so 3 non-simulator widgets re-emit preserved state while SimulationLab stays untouched in DB.
+    expect(a2uiLines).toHaveLength(3);
     const a2uiPayloadText = a2uiLines.join('\n');
     expect(a2uiPayloadText).not.toContain('OVERWRITTEN TITLE');
     expect(a2uiPayloadText).not.toContain('OVERWRITTEN SIM');
@@ -691,7 +714,6 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
     expect(a2uiPayloadText).not.toContain('OVERWRITTEN PROMPT?');
     expect(a2uiPayloadText).not.toContain('wiped');
     expect(a2uiPayloadText).toContain('SACRED_CONFIG_NOTE');
-    expect(a2uiPayloadText).toContain('SACRED_SIM_NOTE');
 
     // DB rows MUST preserve all learner state:
     // - Non-config widgets keep identical revision (opening already-open widget changes NOTHING!).
@@ -754,6 +776,12 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
       const cc = reloaded.surfaces.find((s) => s.surfaceId === 'inline_cc_keep_edits')!;
       expect(cc.revision).toBe(revBeforeById.get('inline_cc_keep_edits'));
       expect((cc.state?.grading as { isCorrect?: boolean })?.isCorrect).toBe(true);
+    }
+    } finally {
+      await dbQuery(
+        `UPDATE lessons SET blueprint_json = $1::jsonb WHERE lesson_id = 'topic-1-3-lesson-3'`,
+        [JSON.stringify(origBp)]
+      );
     }
   });
 
@@ -1290,12 +1318,13 @@ describe('Ticket #60: server-opened step widgets, no-overwrite guarantee & Tutor
     expect(widgetTurnTools).toHaveLength(1);
     expect(widgetTurnTools[0]).not.toContain('open_lesson_widget');
     expect(widgetTurnTools[0]).not.toContain('advance_beat');
+    // #167 hides open_simulation_lab on steps that list no openable simulator in another_way_simulators.
+    expect(widgetTurnTools[0]).not.toContain('open_simulation_lab');
     expect([...widgetTurnTools[0]].sort()).toEqual([
       'open_architecture_diagram',
       'open_concept_check',
       'open_config_inspector',
       'open_scenario_walkthrough',
-      'open_simulation_lab',
     ]);
   });
 

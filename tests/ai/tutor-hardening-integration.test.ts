@@ -666,7 +666,8 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
 
     const press1Sse = await runDiagramPress('lt_saw_press_1');
     expect(press1Sse).toContain('"status":"completed"');
-    expect(press1Sse).toContain('Another way to see it');
+    expect(press1Sse).toContain('Here is the same idea as a picture.');
+    expect(press1Sse).not.toContain('DSML');
 
     const press2Sse = await runDiagramPress('lt_saw_press_2');
     expect(press2Sse).toContain('"status":"completed"');
@@ -1214,7 +1215,7 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
       sessionId,
       learnerId,
       turn: adm.turn,
-      maxInputTokens: 13_900,
+      maxInputTokens: 14_300,
       requestBody: {
         sessionId,
         messages: [
@@ -1380,10 +1381,9 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
     expect(prompt1).toContain('active_quiz_surface_id: inline_asset_ex1_quiz_q3');
     expect(prompt1).not.toContain('triggered_widget_action:');
     const proj1 = prompt1.slice(prompt1.indexOf('surface_projections:'));
-    expect(proj1.indexOf('surface_id="inline_asset_ex1_quiz_q3"')).toBeGreaterThan(-1);
-    expect(proj1.indexOf('surface_id="inline_asset_ex1_quiz_q3"')).toBeLessThan(
-      proj1.indexOf('surface_id="inline_asset_ex1_quiz_q1"')
-    );
+    expect(proj1).toContain('surface_id="inline_asset_ex1_quiz_q3"');
+    expect(proj1).not.toContain('surface_id="inline_asset_ex1_quiz_q1"');
+    expect(proj1).not.toContain('surface_id="inline_asset_ex1_quiz_q2"');
 
     // 2. Clicking "Discuss with tutor" on Q3 even if quizQuestionIndex raced at 0;
     //    must prefer widgetEvent.surfaceId and NEVER trust free text from widgetEvent.context
@@ -1428,10 +1428,9 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
     );
     expect(prompt2).not.toContain('DO_NOT_COPY_WIDGET_EVENT_CONTEXT_TO_PROMPT');
     const proj2 = prompt2.slice(prompt2.indexOf('surface_projections:'));
-    expect(proj2.indexOf('surface_id="inline_asset_ex1_quiz_q3"')).toBeGreaterThan(-1);
-    expect(proj2.indexOf('surface_id="inline_asset_ex1_quiz_q3"')).toBeLessThan(
-      proj2.indexOf('surface_id="inline_asset_ex1_quiz_q1"')
-    );
+    expect(proj2).toContain('surface_id="inline_asset_ex1_quiz_q3"');
+    expect(proj2).not.toContain('surface_id="inline_asset_ex1_quiz_q1"');
+    expect(proj2).not.toContain('surface_id="inline_asset_ex1_quiz_q2"');
 
     // 3. Phantom widgetEvent.surfaceId not in session surfaces is ignored; falls back to quizQuestionIndex: 1
     const resPhantom = await tutorPost(

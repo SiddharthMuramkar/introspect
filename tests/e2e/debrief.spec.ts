@@ -197,7 +197,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
                 },
                 {
                   content:
-                    'On Question 3, deterministic enforcement requires a PreToolUse hook returning permissionDecision "deny" [1]. Try this ungraded remedial drill below (excluded from Mastery).',
+                    'On Question 3, compare what each setup does before the refund goes out to enforce policy ceilings and block disallowed refunds [1]. Try this ungraded remedial drill below (excluded from Mastery).',
                 },
               ],
             },
@@ -389,7 +389,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
     await page.getByTestId('tutor-try-again-button').click();
 
     await expect(page.getByTestId('message-assistant')).toContainText(
-      'deterministic enforcement requires a PreToolUse hook',
+      'compare what each setup does before the refund goes out',
       { timeout: 15_000 }
     );
     await expect(page.getByTestId('message-user')).toHaveCount(1);
@@ -451,7 +451,7 @@ test.describe('Ticket #34 — Full Milestone 2 Vertical Slice: Course Home -> To
       { timeout: 15_000 }
     );
     await expect(page.getByTestId('message-assistant')).toContainText(
-      'deterministic enforcement requires a PreToolUse hook'
+      'compare what each setup does before the refund goes out'
     );
     await expect(page.getByTestId('concept-check-feedback')).toContainText('Correct.');
 

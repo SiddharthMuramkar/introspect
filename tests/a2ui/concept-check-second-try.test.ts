@@ -570,7 +570,7 @@ describe('Issue #106: 2nd-try step Concept Checks (UI, live region, compaction h
     expect(lastUserText).toContain('concept_check_between_tries');
     expect(lastUserText).toContain('B ("PostToolUse hook")');
     expect(lastUserText).toContain('PostToolUse runs only after execution finishes.');
-    expect(lastUserText).toContain('NEVER the solution');
+    expect(lastUserText).toContain('NEVER revealing the solution or correct option');
   });
 });
 

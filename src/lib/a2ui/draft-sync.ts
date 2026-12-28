@@ -9,6 +9,9 @@ import {
  */
 export const BROWSER_DRAFT_PREFIX = 'introspect:draft:' as const;
 export const ACTIVE_LEARNER_STORAGE_KEY = 'introspect:active_learner_id' as const;
+/** Holds the active learner's ID while that learner is a guest. */
+const ACTIVE_GUEST_STORAGE_KEY = 'introspect:active_guest_id' as const;
+export const LESSON_COMPOSER_PREFIX = 'introspect:composer:lesson:' as const;
 
 /**
  * Tutor-owned or server-computed fields that never conflict with learner drafts:
@@ -265,10 +268,14 @@ export function makeBrowserDraftKey(
  * Ensures browser draft storage belongs strictly to the currently authenticated learner.
  * If another learner previously used this browser without signing out, purges ALL
  * `introspect:` / `introspect_` local & session drafts immediately before continuing!
+ *
+ * Text a guest typed for the Lesson Tutor moves to the account they sign up for or sign in to,
+ * as their progress does on the server.
  */
 export function ensureBrowserDraftScopeForLearner(
   learnerId: string,
-  storageOverride?: Storage
+  storageOverride?: Storage,
+  options: { isGuest?: boolean } = {}
 ): { purgedPreviousAccount: boolean } {
   if (isBrowserDraftStorageLocked()) return { purgedPreviousAccount: false };
   const storage =
@@ -278,6 +285,8 @@ export function ensureBrowserDraftScopeForLearner(
   try {
     const previous = storage.getItem(ACTIVE_LEARNER_STORAGE_KEY);
     if (previous && previous !== learnerId) {
+      const wasGuest = storage.getItem(ACTIVE_GUEST_STORAGE_KEY) === previous;
+      const typedByGuest = wasGuest && !options.isGuest ? readLessonTexts(storage, previous) : [];
       if (storageOverride) {
         const toDelete: string[] = [];
         for (let i = 0; i < storageOverride.length; i++) {
@@ -291,13 +300,35 @@ export function ensureBrowserDraftScopeForLearner(
         purgeBrowserDraftStorage();
       }
       storage.setItem(ACTIVE_LEARNER_STORAGE_KEY, learnerId);
+      if (options.isGuest) storage.setItem(ACTIVE_GUEST_STORAGE_KEY, learnerId);
+      for (const { lessonKey, text } of typedByGuest) {
+        storage.setItem(
+          `${LESSON_COMPOSER_PREFIX}${encodeURIComponent(learnerId)}:${lessonKey}`,
+          text
+        );
+      }
       return { purgedPreviousAccount: true };
     }
     storage.setItem(ACTIVE_LEARNER_STORAGE_KEY, learnerId);
+    if (options.isGuest) storage.setItem(ACTIVE_GUEST_STORAGE_KEY, learnerId);
   } catch {
     // Ignore storage errors in restricted browser modes
   }
   return { purgedPreviousAccount: false };
+}
+
+function readLessonTexts(
+  storage: Storage,
+  learnerId: string
+): Array<{ lessonKey: string; text: string }> {
+  const prefix = `${LESSON_COMPOSER_PREFIX}${encodeURIComponent(learnerId)}:`;
+  const texts: Array<{ lessonKey: string; text: string }> = [];
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    const text = key?.startsWith(prefix) ? storage.getItem(key) : null;
+    if (key && text) texts.push({ lessonKey: key.slice(prefix.length), text });
+  }
+  return texts;
 }
 
 export function readLocalSurfaceDraft(

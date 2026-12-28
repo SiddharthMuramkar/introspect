@@ -1,56 +1,41 @@
+import {
+  TUTOR_MAX_INPUT_TOKENS,
+  type ResolvedTutorTurnPolicy,
+  type TutorTier,
+} from '@/lib/ai/turn-policy';
+
 /** $1.00 USD expressed in integer micro-dollars (zero floating-point drift). */
 export const MICROUSD_PER_USD = 1_000_000 as const;
 
-/** Locked Base 1214 / turn-scoped reasoning / auto policy constants (kept cycle-free from ai/lithosai.ts; ADR-0006 & ADR-0007). */
-const LOCKED_LITHOSAI_MODEL_ID = 'deepseek-ai/DeepSeek-V4.1-Flash' as const;
-const ALLOWED_LITHOSAI_REASONING_LEVELS = Object.freeze(['none', 'low'] as const);
-const LOCKED_LITHOSAI_TOOL_CHOICE = 'auto' as const;
-const LOCKED_MAX_ATTEMPT_INPUT_TOKENS = 32_768 as const;
-const LOCKED_MAX_ATTEMPT_COMPLETION_TOKENS = 32_768 as const;
-
+/** Regular token prices of one LithosAI tier in integer micro-USD per 1,000,000 tokens. */
 export interface LithosTokenPricing {
-  readonly modelId: typeof LOCKED_LITHOSAI_MODEL_ID;
-  readonly tier: 'base';
-  readonly checkpoint: '1214';
-  /** Turn-scoped reasoning levels allowed by server policy — NO turn uses "max" (ADR-0007). */
-  readonly allowedReasoningLevels: typeof ALLOWED_LITHOSAI_REASONING_LEVELS;
-  readonly lockedToolChoice: typeof LOCKED_LITHOSAI_TOOL_CHOICE;
-  /** Integer micro-USD per 1,000,000 uncached input tokens. */
   readonly inputMicrousdPer1M: number;
-  /** Integer micro-USD per 1,000,000 cached prefix input tokens. */
   readonly cachedInputMicrousdPer1M: number;
-  /** Integer micro-USD per 1,000,000 completion tokens (including thinking tokens). */
+  /** Reasoning tokens count as output. */
   readonly completionMicrousdPer1M: number;
-  readonly maxAttemptInputTokens: number;
-  readonly maxAttemptCompletionTokens: number;
 }
 
 /**
- * LithosAI Base `1214` (`deepseek-ai/DeepSeek-V4.1-Flash`) regular token pricing
- * table in integer micro-USD (recorded from LithosAI pricing in Issue #50 / Ticket #58).
+ * Regular prices from the provider's console on 27 December 2026 (ADR-0009). An early discount
+ * halves them for now, but the caps must still hold on the day it ends, so the app books these.
  *
- * Regular Base rates (conservative over early-access $0.60/1M output):
- * - Uncached input:   $0.15  / 1M tokens   (150,000 microusd / 1M)
- * - Cached input:     $0.003 / 1M tokens     (3,000 microusd / 1M)
- * - Completion+think: $1.20  / 1M tokens (1,200,000 microusd / 1M)
- *
- * Worst-case single provider attempt (32,768 input + 32,768 completion):
- * - Input ceiling:      4,915.2 microusd ($0.0049152)
- * - Completion ceiling: 39,321.6 microusd ($0.0393216)
- * - Total ceiling:      44,237 microusd ($0.044237, BigInt ceiling division)
+ * | Tier  | Input | Cached input | Output |
+ * | Base  | $0.30 | $0.006       | $1.20  |
+ * | Ultra | $0.70 | $0.014       | $2.80  |
  */
-export const LITHOSAI_BASE_PRICING: LithosTokenPricing = Object.freeze({
-  modelId: LOCKED_LITHOSAI_MODEL_ID,
-  tier: 'base',
-  checkpoint: '1214',
-  allowedReasoningLevels: ALLOWED_LITHOSAI_REASONING_LEVELS,
-  lockedToolChoice: LOCKED_LITHOSAI_TOOL_CHOICE,
-  inputMicrousdPer1M: 150_000,
-  cachedInputMicrousdPer1M: 3_000,
-  completionMicrousdPer1M: 1_200_000,
-  maxAttemptInputTokens: LOCKED_MAX_ATTEMPT_INPUT_TOKENS,
-  maxAttemptCompletionTokens: LOCKED_MAX_ATTEMPT_COMPLETION_TOKENS,
-});
+export const LITHOSAI_PRICING_BY_TIER: Readonly<Record<TutorTier, LithosTokenPricing>> =
+  Object.freeze({
+    base: {
+      inputMicrousdPer1M: 300_000,
+      cachedInputMicrousdPer1M: 6_000,
+      completionMicrousdPer1M: 1_200_000,
+    },
+    ultra: {
+      inputMicrousdPer1M: 700_000,
+      cachedInputMicrousdPer1M: 14_000,
+      completionMicrousdPer1M: 2_800_000,
+    },
+  });
 
 export interface AttemptTokenUsage {
   inputTokens: number;
@@ -63,64 +48,56 @@ function ceilDivBigInt(numerator: bigint, denominator: bigint): bigint {
   return (numerator + denominator - 1n) / denominator;
 }
 
+function toTokenCount(value: number | undefined): number {
+  return Number.isFinite(value) ? Math.max(0, Math.floor(value!)) : 0;
+}
+
 /**
- * Computes exact integer micro-USD cost for a LithosAI Base attempt using
- * BigInt ceiling division (zero floating-point drift).
+ * Exact cost in integer micro-USD of a turn's provider responses, each at the regular price of its
+ * own tier. The sum is rounded up once (BigInt, zero floating-point drift).
  */
-export function computeLithosAttemptCostMicrousd(
-  usage: AttemptTokenUsage,
-  pricing: Pick<
-    LithosTokenPricing,
-    'inputMicrousdPer1M' | 'cachedInputMicrousdPer1M' | 'completionMicrousdPer1M'
-  > = LITHOSAI_BASE_PRICING
+export function computeTutorTurnCostMicrousd(
+  responses: ReadonlyArray<AttemptTokenUsage & { tier: TutorTier }>
 ): number {
-  const safeInput = Math.max(0, Math.floor(Number.isFinite(usage.inputTokens) ? usage.inputTokens : 0));
-  const safeCached = Math.max(
-    0,
-    Math.min(
-      safeInput,
-      Math.floor(Number.isFinite(usage.cachedTokens ?? 0) ? (usage.cachedTokens ?? 0) : 0)
-    )
-  );
-  const uncachedInput = safeInput - safeCached;
-  const safeCompletion = Math.max(
-    0,
-    Math.floor(Number.isFinite(usage.completionTokens) ? usage.completionTokens : 0)
-  );
-
-  const weightedTokens =
-    BigInt(uncachedInput) * BigInt(pricing.inputMicrousdPer1M) +
-    BigInt(safeCached) * BigInt(pricing.cachedInputMicrousdPer1M) +
-    BigInt(safeCompletion) * BigInt(pricing.completionMicrousdPer1M);
-
+  let weightedTokens = 0n;
+  for (const { tier, ...usage } of responses) {
+    const pricing = LITHOSAI_PRICING_BY_TIER[tier];
+    const input = toTokenCount(usage.inputTokens);
+    const cached = Math.min(input, toTokenCount(usage.cachedTokens));
+    weightedTokens +=
+      BigInt(input - cached) * BigInt(pricing.inputMicrousdPer1M) +
+      BigInt(cached) * BigInt(pricing.cachedInputMicrousdPer1M) +
+      BigInt(toTokenCount(usage.completionTokens)) * BigInt(pricing.completionMicrousdPer1M);
+  }
   return Number(ceilDivBigInt(weightedTokens, 1_000_000n));
 }
 
-export interface WorstCaseAttemptReservation {
-  reservedInputTokens: number;
+/** Cost of one response, or of several from the same tier. */
+export function computeLithosAttemptCostMicrousd(
+  usage: AttemptTokenUsage,
+  tier: TutorTier = 'base'
+): number {
+  return computeTutorTurnCostMicrousd([{ ...usage, tier }]);
+}
+
+export interface TutorTurnReservation {
   reservedCompletionTokens: number;
   reservedCostMicrousd: number;
 }
 
 /**
- * Returns the conservative worst-case per-attempt cash & completion-token reservation
- * ceiling (`32,768` uncached input + `32,768` completion tokens) for LithosAI Base.
+ * The most a turn can use: every input token uncached and every allowed output token, at the
+ * price of its tier. A chat turn that becomes a new view is covered by the amount of the new view.
  */
-export function computeWorstCaseAttemptReservation(
-  pricing: LithosTokenPricing = LITHOSAI_BASE_PRICING
-): WorstCaseAttemptReservation {
-  const reservedCostMicrousd = computeLithosAttemptCostMicrousd(
-    {
-      inputTokens: pricing.maxAttemptInputTokens,
-      completionTokens: pricing.maxAttemptCompletionTokens,
-      cachedTokens: 0,
-    },
-    pricing
-  );
+export function computeTutorTurnReservation(
+  policy: Pick<ResolvedTutorTurnPolicy, 'tier' | 'maxCompletionTokens'>
+): TutorTurnReservation {
   return {
-    reservedInputTokens: pricing.maxAttemptInputTokens,
-    reservedCompletionTokens: pricing.maxAttemptCompletionTokens,
-    reservedCostMicrousd,
+    reservedCompletionTokens: policy.maxCompletionTokens,
+    reservedCostMicrousd: computeLithosAttemptCostMicrousd(
+      { inputTokens: TUTOR_MAX_INPUT_TOKENS, completionTokens: policy.maxCompletionTokens },
+      policy.tier
+    ),
   };
 }
 

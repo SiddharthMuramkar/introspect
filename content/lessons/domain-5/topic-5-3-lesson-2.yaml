@@ -62,6 +62,9 @@ teaching_beats:
     check_goal: "Learner explains why claim-level source bindings beat report-level reference lists."
     asset_ids:
       - asset_d5_t3_l2_provenance_walkthrough
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
+      - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
     learner:
       title: "Where did this claim come from?"
       explain: |
@@ -94,6 +97,9 @@ teaching_beats:
     check_goal: "Learner preserves temporal metadata and checks explicit supersession or shared authority before letting a newer source win."
     asset_ids:
       - asset_d5_t3_l2_provenance_walkthrough
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen"
     learner:
       title: "When sources carry different dates"
       explain: |
@@ -125,6 +131,9 @@ teaching_beats:
     check_goal: "Learner chooses explicit conflict presentation with scope and dates over silent smoothing or blind recency preference."
     asset_ids:
       - asset_d5_t3_l2_provenance_concept_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen"
     learner:
       title: "When two reliable sources disagree"
       explain: |
@@ -156,6 +165,10 @@ teaching_beats:
     check_goal: "Learner designs end-to-end claim-evidence schemas that survive multi-agent synthesis, compaction, and API citation constraints."
     asset_ids:
       - asset_d5_t3_l2_provenance_walkthrough
+    pinned_source_refs:
+      - "platform/citations#feature-compatibility"
+      - "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
+      - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
     learner:
       title: "Carry source links through every handoff"
       explain: |
@@ -170,3 +183,33 @@ teaching_beats:
         - "What should my compaction instructions say verbatim?"
         - "How should I validate citations before sending a brief?"
         - "What if a subagent returns a claim without a quote?"
+
+checked_facts:
+  - id: citations_and_strict_json_do_not_mix
+    wrong_belief: "With a corrected schema or another try, built-in citations and strict JSON output work in one request."
+    fact: "A request that turns on built-in citations for a document or search result and also sets output_config.format, the setting for strict JSON output, gets a 400 error, so use only one of the two in each request."
+    sources:
+      - "platform/citations#feature-compatibility"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/citations#feature-compatibility"
+    steps:
+      - beat_4_provenance_across_subagents
+  - id: newer_figure_does_not_always_win
+    wrong_belief: "The newest figure is always the right one."
+    fact: "When two trustworthy sources give different figures, show both with their sources instead of picking one without a good reason, and give the dates, so that a change over time is not mistaken for a contradiction."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
+      - "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=24"
+    steps:
+      - beat_2_temporal_metadata
+      - beat_3_surfacing_conflicts
+  - id: each_claim_needs_its_own_source
+    wrong_belief: "A list of links at the end of a report shows where its claims come from."
+    fact: "Give each claim in a report its own source and the exact words that support it, so that a reader can check it."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
+      - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=24"
+    steps:
+      - beat_1_claim_level_attribution
+      - beat_4_provenance_across_subagents

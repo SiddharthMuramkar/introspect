@@ -1,4 +1,5 @@
 import type { UIMessageChunk } from 'ai';
+import { withoutRightChoices } from '@/lib/ai/view-right-choice';
 
 /**
  * Case-insensitive normalized secret field names (all non-alphanumeric chars stripped).
@@ -25,6 +26,15 @@ const NORMALIZED_SECRET_KEYS = new Set([
   'gradingsourcerefs',
   'gradingsourcerefsjson',
   'validationrules',
+  'rightchoice',
+  'rightchoices',
+  'rightchoiceid',
+  'rightchoiceids',
+  'correctchoice',
+  'correctchoices',
+  'correctchoiceid',
+  'correctchoiceids',
+  'isright',
 ]);
 
 /** Read-only view of all normalized secret field keys (for schema sync checks). */
@@ -46,6 +56,15 @@ const ALWAYS_FORBIDDEN_NORMALIZED_KEYS = new Set([
   'gradingsourcerefs',
   'gradingsourcerefsjson',
   'validationrules',
+  'rightchoice',
+  'rightchoices',
+  'rightchoiceid',
+  'rightchoiceids',
+  'correctchoice',
+  'correctchoices',
+  'correctchoiceid',
+  'correctchoiceids',
+  'isright',
 ]);
 
 const CONCEPT_CHECK_TOOL_NAMES = new Set([
@@ -109,11 +128,13 @@ export function stripServerOnlyToolInput(toolName: string, input: unknown): unkn
         : [],
     };
   }
-  if (!('stages' in input)) return input;
-  const firstStage = Array.isArray(input.stages) ? input.stages[0] : undefined;
-  if (!isPlainRecord(firstStage)) return { ...input, stages: [] };
+  const cleaned = withoutRightChoices(input);
+  if (!isPlainRecord(cleaned)) return {};
+  if (!('stages' in cleaned)) return cleaned;
+  const firstStage = Array.isArray(cleaned.stages) ? cleaned.stages[0] : undefined;
+  if (!isPlainRecord(firstStage)) return { ...cleaned, stages: [] };
   return {
-    ...input,
+    ...cleaned,
     stages: [
       {
         ...firstStage,
@@ -198,6 +219,15 @@ const SECRET_FIELD_KEY_WORDS: ReadonlyArray<readonly string[]> = [
   ['grading', 'source', 'refs'],
   ['grading', 'source', 'refs', 'json'],
   ['validation', 'rules'],
+  ['right', 'choice'],
+  ['right', 'choices'],
+  ['right', 'choice', 'id'],
+  ['right', 'choice', 'ids'],
+  ['correct', 'choice'],
+  ['correct', 'choices'],
+  ['correct', 'choice', 'id'],
+  ['correct', 'choice', 'ids'],
+  ['is', 'right'],
 ];
 
 const SECRET_FIELD_KEY_SOURCE = SECRET_FIELD_KEY_WORDS.map((words) => words.join('[_-]?')).join('|');
