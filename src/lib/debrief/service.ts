@@ -29,6 +29,7 @@ import type {
 import { getDbPool, withTransaction } from '@/lib/db/pool';
 import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import {
+  buildMessageStatusMaps,
   getRunningTurnForSession,
   getSessionUnfinishedTurns,
   getTutorSessionForLearner,
@@ -1026,16 +1027,7 @@ export function buildDebriefSessionApiResponse(
   const safeMessages = messages.map((m) =>
     redactSecretsDeep(m.message, { scrubStrings: true })
   );
-  const messageSeqs: Record<string, number> = {};
-  const messageStatuses: Record<string, StoredMessageStatus> = {};
-  for (const row of messages) {
-    if (row.message.id) {
-      messageSeqs[row.message.id] = row.seq;
-      if (row.messageStatus) {
-        messageStatuses[row.message.id] = row.messageStatus;
-      }
-    }
-  }
+  const { messageSeqs, messageStatuses } = buildMessageStatusMaps(messages);
   const safeSurfaces = surfaces.map((s) =>
     redactSecretsDeep(s, {
       allowGradedFeedbackSlice: s.widgetKind === 'concept_check',

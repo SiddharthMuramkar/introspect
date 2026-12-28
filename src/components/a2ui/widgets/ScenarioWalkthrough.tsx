@@ -28,6 +28,7 @@ import {
   DOUBLE_CLICK_GUARD_MS,
   LESSON_NO_ANSWER_MESSAGE,
   createDoubleClickGuard,
+  findVerticalScrollContainer,
   focusElementAfterAction,
   normalizeLessonActionError,
 } from '@/lib/a2ui/step-resilience';
@@ -154,21 +155,6 @@ const RISK_ICONS: Record<ScenarioRiskLevel, typeof ShieldCheck> = {
   medium: ShieldQuestion,
   high: ShieldAlert,
 };
-
-function findVerticalScrollContainer(el: HTMLElement): HTMLElement | null {
-  let cur: HTMLElement | null = el.parentElement;
-  while (cur) {
-    const style = window.getComputedStyle(cur);
-    if (
-      (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
-      cur.scrollHeight > cur.clientHeight
-    ) {
-      return cur;
-    }
-    cur = cur.parentElement;
-  }
-  return null;
-}
 
 function ScenarioOptionOutcomeCard({
   outcome,
@@ -329,7 +315,7 @@ export function buildScenarioDiscussTradeoffsPrompt(params: {
 export function ScenarioWalkthroughView({ context }: { context: ComponentContext }) {
   const callbacks = useWidgetCallbacks();
   const hideHeader = Boolean(callbacks.hideHeader);
-  const currentBeatId = callbacks.currentBeatId ?? null;
+  const currentBeatId = callbacks.activeBeatId ?? null;
   const props = context.componentModel.properties;
   const surfaceId = context.dataContext.surface?.id ?? 'stage_scenario_walkthrough';
   const statePath = resolveStatePath(props.statePath, '/scenarioWalkthrough');
@@ -827,7 +813,7 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
     entry?: HistoryEntryView,
     e?: React.MouseEvent<HTMLButtonElement>
   ) => {
-    if (swapGuardRef.current.isGuarded() || callbacks.isTutorStreaming) return;
+    if (callbacks.isTutorStreaming) return;
     const buttonEl = e?.currentTarget ?? null;
     const fromPointer = Boolean(e && e.detail > 0);
     const latest = entry ?? history[history.length - 1];
@@ -957,10 +943,6 @@ export function ScenarioWalkthroughView({ context }: { context: ComponentContext
       setOpenTimelineRowKey(null);
       setStatusAnnouncement('Scenario walkthrough reset.');
       return;
-    }
-
-    if (justCompleted) {
-      swapGuardRef.current.arm(DOUBLE_CLICK_GUARD_MS);
     }
 
     if (historyGrew || justCompleted) {

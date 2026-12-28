@@ -116,3 +116,25 @@ export function quotaRejectionToHttpStatus(reason: QuotaRejectionReason): 403 | 
   if (isAggregateSpendCapReason(reason)) return 503;
   return 429;
 }
+
+/**
+ * Shared canonical `turn_key` SQL expression used by `reserveTutorAttemptBudget`
+ * and guest usage counters (`getGuestTutorUsage`) so UI counts and quota enforcement
+ * count billable turns identically (tutor-quota-F11 / observability-spend-telemetry-F11).
+ */
+export function spendReservationTurnKeySql(alias = ''): string {
+  const p = alias ? `${alias}.` : '';
+  return `CASE
+  WHEN ${p}turn_id IS NOT NULL THEN 'turn:' || ${p}turn_id
+  WHEN ${p}attempt_number = 1
+    AND ${p}logical_turn_id IS NOT NULL
+    AND ROW_NUMBER() OVER (
+          PARTITION BY ${p}logical_turn_id, ${p}attempt_number
+          ORDER BY ${p}created_at ASC, ${p}id ASC
+        ) > 1
+    THEN 'dup:' || ${p}id
+  ELSE 'lt:' || COALESCE(${p}logical_turn_id, ${p}id)
+END`;
+}
+
+export const SPEND_RESERVATION_TURN_KEY_SQL = spendReservationTurnKeySql();

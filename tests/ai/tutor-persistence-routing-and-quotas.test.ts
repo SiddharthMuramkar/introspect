@@ -230,7 +230,7 @@ describe('Ticket #146 HTTP integration: stop persistence, detached completion, n
     await carryRes.text();
     expect(capturedBody).toContain('How do PreToolUse hooks work?');
     expect(capturedBody).toContain('PreToolUse runs before any tool executes.');
-    expect(capturedBody).toContain('previous_reply_stopped');
+    expect(capturedBody.match(/previous_reply_stopped/g)).toHaveLength(1);
   });
 
   it('completes a reply in the background after client disconnects mid-stream (reload / close tab)', async () => {

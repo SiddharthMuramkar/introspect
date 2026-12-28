@@ -40,6 +40,7 @@ import { getDbPool } from '@/lib/db/pool';
 import {
   CURRENT_LESSON_PRELOAD_VERSION,
   applyLessonProgressMutation,
+  buildMessageStatusMaps,
   createOrGetPinnedLessonSession,
   findLessonSessionByLearnerAndLesson,
   getLessonProgress,
@@ -1502,23 +1503,6 @@ async function loadLessonSession(
       ...(preloadPending ? { preloadPending: true } : {}),
     },
   };
-}
-
-function buildMessageStatusMaps(messages: ReadonlyArray<StoredMessageRow>): {
-  messageSeqs: Record<string, number>;
-  messageStatuses: Record<string, StoredMessageStatus>;
-} {
-  const messageSeqs: Record<string, number> = {};
-  const messageStatuses: Record<string, StoredMessageStatus> = {};
-  for (const row of messages) {
-    if (row.message.id) {
-      messageSeqs[row.message.id] = row.seq;
-      if (row.messageStatus) {
-        messageStatuses[row.message.id] = row.messageStatus;
-      }
-    }
-  }
-  return { messageSeqs, messageStatuses };
 }
 
 /**
