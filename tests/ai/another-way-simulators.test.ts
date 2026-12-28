@@ -1,0 +1,111 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  findSimulatorListProblems,
+  openableSimulators,
+  simulatorForStep,
+  type SimulatorStep,
+} from '@/lib/ai/another-way-simulators';
+import type { LessonDocument, WidgetAssetDocument } from '@/lib/content/schemas';
+import { compileAuthoredWidgetAsset } from '@/lib/lesson/step-widgets';
+import { loadPublicCourse } from '../helpers/new-view-inputs';
+
+let lessons: LessonDocument[];
+let assets: WidgetAssetDocument[];
+beforeAll(async () => {
+  ({ lessons, assets } = await loadPublicCourse());
+});
+
+/** A made-up list. The real one is content, and it is judged in its own step of #167. */
+const step = (change: Partial<SimulatorStep> = {}): SimulatorStep => ({
+  assetIds: ['asset_d1_t1_l1_loop_arch'],
+  allowed: ['agentic_loop'],
+  ...change,
+});
+
+describe('Which simulator may open on a Step (#167)', () => {
+  it('opens a listed simulator with the title and the case from its own Lesson', () => {
+    const found = simulatorForStep('agentic_loop', step(), assets);
+    if (!found.ok) throw new Error(found.reason);
+    const own = assets.find((asset) => asset.asset_id === 'asset_d1_t1_l2_loop_sim')!;
+    expect(found.asset).toEqual(own);
+
+    const opened = compileAuthoredWidgetAsset({
+      asset: { ...found.asset, asset_id: 'another_way_1' },
+      sessionId: 'sess_1',
+      citationIndices: [],
+    });
+    expect(opened.surfaceId).toBe('stage_another_way_1');
+    expect(opened.title).toBe(own.title);
+    expect(JSON.stringify(opened.createSurfaceMessage)).toContain(
+      JSON.stringify((own as { scenario_summary: string }).scenario_summary).slice(1, -1)
+    );
+  });
+
+  it('refuses every simulator that the Step does not list, also when the Learner asks for it', () => {
+    for (const asked of [
+      'hook_lifecycle',
+      'tool_choice_router',
+      'context_compaction',
+      'validation_retry',
+      'invoice_totals',
+    ]) {
+      const found = simulatorForStep(asked, step(), assets);
+      expect(found.ok, asked).toBe(false);
+      if (!found.ok) expect(found.reason).toMatch(/another kind of view/);
+    }
+    expect(simulatorForStep('agentic_loop', step({ allowed: undefined }), assets).ok).toBe(false);
+    expect(simulatorForStep('agentic_loop', step({ allowed: [] }), assets).ok).toBe(false);
+  });
+
+  it('refuses a listed simulator that the Step itself shows, or that was already opened there', () => {
+    const own = step({ assetIds: ['asset_d1_t1_l2_loop_sim'] });
+    expect(simulatorForStep('agentic_loop', own, assets).ok).toBe(false);
+    const second = step({ opened: ['agentic_loop'] });
+    expect(simulatorForStep('agentic_loop', second, assets).ok).toBe(false);
+  });
+
+  it('refuses when no Lesson has the simulator', () => {
+    const without = assets.filter((asset) => asset.asset_id !== 'asset_d1_t1_l2_loop_sim');
+    expect(simulatorForStep('agentic_loop', step(), without).ok).toBe(false);
+  });
+
+  it('offers the Tutor only what may open, so the tool can be left out when that is nothing', () => {
+    const allowed: SimulatorStep['allowed'] = ['agentic_loop', 'hook_lifecycle'];
+    expect(openableSimulators(step({ allowed }), assets).map((a) => a.archetype)).toEqual(allowed);
+    expect(
+      openableSimulators(step({ allowed, opened: ['agentic_loop'] }), assets).map((a) => a.archetype)
+    ).toEqual(['hook_lifecycle']);
+    expect(openableSimulators(step({ allowed: undefined }), assets)).toEqual([]);
+  });
+
+  it('finds no Step in the Course that could open a simulator without a list', () => {
+    for (const lesson of lessons) {
+      for (const beat of lesson.teaching_beats) {
+        expect(openableSimulators({ assetIds: beat.asset_ids }, assets)).toEqual([]);
+      }
+    }
+  });
+
+  it('tells the publisher about a listed simulator that the Step already shows, or that is missing', () => {
+    const lesson = lessons.find((l) => l.lesson_id === 'topic-1-1-lesson-2')!;
+    const beats = lesson.teaching_beats.map((beat) => ({
+      beat_id: beat.beat_id,
+      asset_ids: beat.asset_ids,
+      another_way_simulators: undefined as string[] | undefined,
+    }));
+    const shows = beats.find((beat) => beat.asset_ids.includes('asset_d1_t1_l2_loop_sim'))!;
+    const other = beats.find((beat) => !beat.asset_ids.includes('asset_d1_t1_l2_loop_sim'))!;
+    other.another_way_simulators = ['agentic_loop'];
+    expect(findSimulatorListProblems(beats, assets)).toEqual([]);
+
+    shows.another_way_simulators = ['agentic_loop'];
+    expect(findSimulatorListProblems(beats, assets)).toEqual([
+      { beatId: shows.beat_id, message: expect.stringContaining('already shows') },
+    ]);
+    shows.another_way_simulators = undefined;
+    const without = assets.filter((asset) => asset.widget_kind !== 'simulation_lab');
+    expect(findSimulatorListProblems(beats, without)).toEqual([
+      { beatId: other.beat_id, message: expect.stringContaining('No Lesson has') },
+    ]);
+  });
+});
