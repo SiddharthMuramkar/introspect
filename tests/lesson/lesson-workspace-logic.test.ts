@@ -7,6 +7,7 @@ import {
   requestLessonSession,
   requestLinkedStep,
   resolveSaveConflict,
+  selectNewestSurfaces,
   type DraftBase,
 } from '@/components/lesson/lesson-workspace-logic';
 import type { StoredSurfaceDraft } from '@/lib/a2ui/draft-sync';
@@ -144,6 +145,24 @@ describe('reconcileDrafts', () => {
       discarded: [],
     });
     expect(reconcile(input)).toMatchObject({ overlay: {}, discarded: ['stage_a'] });
+  });
+});
+
+describe('selectNewestSurfaces', () => {
+  it('refuses to rewind a surface to an older revision unless authoredContentSha256 changed', () => {
+    const currentRev5 = surface('sha_v1', { notes: 'rev5' }, 5);
+    const staleRev4 = surface('sha_v1', { notes: 'rev4' }, 4);
+    const newerRev6 = surface('sha_v1', { notes: 'rev6' }, 6);
+    const replacedRev1 = surface('sha_v2', { notes: 'v2' }, 1);
+
+    expect(selectNewestSurfaces([currentRev5], [staleRev4])).toEqual([currentRev5]);
+    expect(
+      selectNewestSurfaces([currentRev5], [staleRev4], {
+        stage_a: { revision: 5, state: { notes: 'rev5' }, authoredContentSha256: 'sha_v1' },
+      })
+    ).toEqual([currentRev5]);
+    expect(selectNewestSurfaces([currentRev5], [newerRev6])).toEqual([newerRev6]);
+    expect(selectNewestSurfaces([currentRev5], [replacedRev1])).toEqual([replacedRev1]);
   });
 });
 

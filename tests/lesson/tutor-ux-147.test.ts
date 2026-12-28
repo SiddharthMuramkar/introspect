@@ -37,6 +37,7 @@ import {
   computeNextTutorPinnedState,
   computeScrollTopToTopOfTarget,
   isScrolledNearEnd,
+  revealElements,
 } from '@/lib/tutor/scroll-helpers';
 
 class MemoryStorage implements Storage {
@@ -318,6 +319,57 @@ describe('Ticket #147 Tutor UX helpers and contracts', () => {
           nearEnd: true,
         })
       ).toBe(true);
+    });
+
+    it('revealElements ignores detached elements so zero-rects never trigger spurious scrolling', () => {
+      const prevDoc = globalThis.document;
+      const prevWin = globalThis.window;
+      let scrolledTo: number | null = null;
+      let rectReads = 0;
+
+      const fakeDoc = {
+        scrollingElement: { scrollHeight: 2000 },
+      };
+      const fakeWin = {
+        scrollY: 300,
+        innerHeight: 700,
+        getComputedStyle: () => ({ overflowY: 'visible' }),
+        scrollTo: (opts: { top?: number }) => {
+          if (typeof opts?.top === 'number') scrolledTo = opts.top;
+        },
+      };
+      (globalThis as unknown as { document: unknown }).document = fakeDoc;
+      (globalThis as unknown as { window: unknown }).window = fakeWin;
+      try {
+        const detached = {
+          isConnected: false,
+          parentElement: null,
+          getBoundingClientRect: () => {
+            rectReads += 1;
+            return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
+          },
+        } as unknown as HTMLElement;
+
+        revealElements([detached, null]);
+        expect(rectReads).toBe(0);
+        expect(scrolledTo).toBeNull();
+
+        const connected = {
+          isConnected: true,
+          parentElement: null,
+          getBoundingClientRect: () => {
+            rectReads += 1;
+            return { top: 680, bottom: 780, left: 0, right: 600, width: 600, height: 100 };
+          },
+        } as unknown as HTMLElement;
+
+        revealElements([detached, connected]);
+        expect(rectReads).toBe(1);
+        expect(scrolledTo).toBe(392);
+      } finally {
+        (globalThis as unknown as { document: unknown }).document = prevDoc;
+        (globalThis as unknown as { window: unknown }).window = prevWin;
+      }
     });
   });
 

@@ -131,12 +131,26 @@ function usableElement(
   return firstUsableControl(container);
 }
 
+function isFocusInsideLabOrBody(container: HTMLElement | null): boolean {
+  if (typeof document === 'undefined') return false;
+  const active = document.activeElement;
+  if (!active || active === document.body || active === document.documentElement) return true;
+  return Boolean(container?.isConnected && container.contains(active));
+}
+
+function isFocusLostToBody(): boolean {
+  if (typeof document === 'undefined') return false;
+  const active = document.activeElement;
+  return !active || active === document.body || active === document.documentElement;
+}
+
 interface PendingDone<TAction> {
   action: LabAction<TAction>;
   fromPointer: boolean;
   minActionCount: number;
   target: HTMLElement | null;
   container: HTMLElement | null;
+  background?: boolean;
 }
 
 interface PendingFailure {
@@ -195,6 +209,14 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
   const failedRef = useRef<PendingFailure | null>(null);
   const [focusTick, setFocusTick] = useState(0);
   const latestStateRef = useRef(state);
+  const mountedRef = useRef(true);
+  const pendingRafIdsRef = useRef<Set<number>>(new Set());
+  const lastOwnSubmissionIdRef = useRef<string | null>(null);
+  const pendingDraftRef = useRef<{
+    actionCount: number;
+    stateAtClear: Record<string, unknown> | undefined;
+    cleared: boolean;
+  } | null>(null);
   const heldOverlayRef = useRef<{
     state: Record<string, unknown> | undefined;
     overlay: Record<string, unknown>;
@@ -261,51 +283,123 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
+    const rafIds = pendingRafIdsRef.current;
+    return () => {
+      mountedRef.current = false;
+      if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+        for (const id of rafIds) {
+          window.cancelAnimationFrame(id);
+        }
+      }
+      rafIds.clear();
+    };
+  }, []);
+
+  useEffect(() => {
     lostRef.current = null;
+    lastOwnSubmissionIdRef.current = null;
+    pendingDraftRef.current = null;
   }, [surfaceId]);
 
   useEffect(() => {
     if (busy || busyRef.current) return;
     const lost = lostRef.current;
-    if (!lost || labActionCount === undefined) return;
-    if (labLastSubmissionId === lost.submissionId) {
-      lostRef.current = null;
-      setError((prev) => (prev?.kind === 'no_answer' ? null : prev));
-      doneRef.current = {
-        action: lost.args.action,
-        fromPointer: lost.fromPointer,
-        minActionCount: labActionCount,
-        target: lost.target,
-        container: lost.container,
-      };
-      setFocusTick((tick) => tick + 1);
-    } else if (labActionCount > lost.args.actionCount) {
-      lostRef.current = null;
-      setError((prev) => (prev?.kind === 'no_answer' ? null : prev));
-      const container = findLabContainer(lost.target, lost.container, surfaceId);
-      failedRef.current = {
-        target: usableElement(lost.target, container),
-        container,
-        fromPointer: lost.fromPointer,
-        prevActionCount: labActionCount,
-        waitForActionCount: null,
-        stateBeforeRefresh: undefined,
-        waitForStateChange: false,
-      };
-      setFocusTick((tick) => tick + 1);
+    if (lost && labActionCount !== undefined) {
+      if (labLastSubmissionId === lost.submissionId) {
+        lostRef.current = null;
+        pendingDraftRef.current = null;
+        setError((prev) => (prev?.kind === 'no_answer' ? null : prev));
+        doneRef.current = {
+          action: lost.args.action,
+          fromPointer: lost.fromPointer,
+          minActionCount: labActionCount,
+          target: lost.target,
+          container: lost.container,
+          background: true,
+        };
+        setFocusTick((tick) => tick + 1);
+        return;
+      }
+      if (labActionCount > lost.args.actionCount) {
+        lostRef.current = null;
+        pendingDraftRef.current = null;
+        setError({ kind: 'server_error', message: LAB_CHANGED_ELSEWHERE_MESSAGE });
+        const container = findLabContainer(lost.target, lost.container, surfaceId);
+        if (isFocusInsideLabOrBody(container)) {
+          failedRef.current = {
+            target: usableElement(lost.target, container),
+            container,
+            fromPointer: lost.fromPointer,
+            prevActionCount: labActionCount,
+            waitForActionCount: null,
+            stateBeforeRefresh: undefined,
+            waitForStateChange: false,
+          };
+          setFocusTick((tick) => tick + 1);
+        }
+        return;
+      }
+    }
+
+    // Another tab advanced lab.actionCount and discarded our active lab draft (e.g. a background
+    // draft PATCH 409 via dropSettledLabDraft): surface the notice and recover focus if it dropped
+    // to BODY because the focused control disabled or unmounted.
+    const pendingDraft = pendingDraftRef.current;
+    if (
+      pendingDraft &&
+      labActionCount !== undefined &&
+      labActionCount > pendingDraft.actionCount &&
+      !doneRef.current &&
+      !failedRef.current &&
+      (!lastOwnSubmissionIdRef.current || labLastSubmissionId !== lastOwnSubmissionIdRef.current)
+    ) {
+      pendingDraftRef.current = null;
+      setError({ kind: 'server_error', message: LAB_CHANGED_ELSEWHERE_MESSAGE });
+      if (isFocusLostToBody()) {
+        const container = findLabContainer(null, null, surfaceId);
+        focusElementAfterAction(firstUsableControl(container), {
+          fromPointer: lastPointerRef.current !== null,
+          scroll: 'never',
+        });
+      }
     }
   }, [busy, labLastSubmissionId, labActionCount, surfaceId]);
 
   useEffect(() => {
     if (isRecord(overlay)) {
       heldOverlayRef.current = { state, overlay };
+      if (labActionCount !== undefined) {
+        pendingDraftRef.current = {
+          actionCount: labActionCount,
+          stateAtClear: undefined,
+          cleared: false,
+        };
+      }
       return;
+    }
+    if (pendingDraftRef.current) {
+      if (!pendingDraftRef.current.cleared) {
+        if (callbacks.dirtyDraftOverlay !== undefined) {
+          pendingDraftRef.current = {
+            ...pendingDraftRef.current,
+            stateAtClear: state,
+            cleared: true,
+          };
+        }
+      } else if (
+        state !== pendingDraftRef.current.stateAtClear &&
+        labActionCount !== undefined &&
+        labActionCount <= pendingDraftRef.current.actionCount
+      ) {
+        pendingDraftRef.current = null;
+      }
     }
     if (heldOverlayRef.current !== null) {
       heldOverlayRef.current = null;
       setOverlaySyncTick((tick) => tick + 1);
     }
-  }, [overlay, state]);
+  }, [overlay, state, labActionCount, callbacks.dirtyDraftOverlay]);
 
   // Wait for the new state: the RPC/refresh reply and A2uiSurfaceHost's DataModel commit are not
   // the same render.
@@ -332,26 +426,44 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     doneRef.current = null;
     const next = afterActionRef.current(done.action, { screen: lab.screen, draft, completed });
     if (next.announce) announce(next.announce);
-    // No cleanup: a render in between must not cancel the scroll of a finished action.
-    window.requestAnimationFrame(() => {
+    const containerNow = findLabContainer(done.target, done.container, surfaceId);
+    if (done.background && !isFocusInsideLabOrBody(containerNow)) {
+      return;
+    }
+    // No cleanup in this effect: a render in between must not cancel the scroll of a finished
+    // action. Pending frames are cancelled only on unmount.
+    const rafId = window.requestAnimationFrame(() => {
+      pendingRafIdsRef.current.delete(rafId);
+      if (!mountedRef.current) return;
+      const container = findLabContainer(done.target, done.container, surfaceId);
+      if (done.background && !isFocusInsideLabOrBody(container)) return;
       const reveal = typeof next.reveal === 'function' ? next.reveal() : next.reveal;
       revealElements(reveal ?? []);
-      const container = findLabContainer(done.target, done.container, surfaceId);
       focusElementAfterAction(usableElement(next.focus, container, done.target), {
         fromPointer: done.fromPointer,
         scroll: 'never',
       });
     });
+    pendingRafIdsRef.current.add(rafId);
   }, [busy, focusTick, actionCount, state, lab, draft, completed, surfaceId, announce]);
 
   if (!lab || draft === null) return null;
 
   const setDraft = (patch: Partial<TDraft>) => {
+    if (busyRef.current) return;
+    lastPressRef.current = null;
     setError(null);
     failedRef.current = null;
+    pendingDraftRef.current = {
+      actionCount,
+      stateAtClear: undefined,
+      cleared: false,
+    };
     const record = patch as Record<string, unknown>;
-    const next = applyNestedDraftPatch(draft as Record<string, unknown>, record);
-    context.dataContext.dataModel.set(`${statePath}/labDraft`, next);
+    if (callbacks.dirtyDraftOverlay === undefined) {
+      const next = applyNestedDraftPatch(draft as Record<string, unknown>, record);
+      context.dataContext.dataModel.set(`${statePath}/labDraft`, next);
+    }
     callbacks.onDraftChange(surfaceId, { labDraft: record });
   };
 
@@ -395,6 +507,7 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     };
     const finish = (finished: LabAction<TAction>, minActionCount: number) => {
       lostRef.current = null;
+      pendingDraftRef.current = null;
       doneRef.current = {
         action: finished,
         fromPointer,
@@ -434,15 +547,24 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
         // The reply was lost, maybe not the request. Look before sending again.
         const stateBeforeRefresh = latestStateRef.current;
         const fresh = await callbacks.onRefreshSurfaceState(surfaceId);
+        if (!mountedRef.current) return;
+        if (!fresh) {
+          recordFailure(null, stateBeforeRefresh);
+          setError({ kind: 'no_answer', message: LESSON_NO_ANSWER_MESSAGE });
+          return;
+        }
         const freshLab = isRecord(fresh?.state?.lab) ? fresh.state.lab : null;
         const freshCount = Number(freshLab?.actionCount ?? actionCount);
         if (freshLab?.lastSubmissionId === lost.submissionId) {
           // It ran. Clear the lost marker so any follow-up action is tracked independently.
           lostRef.current = null;
           const sameAction = canonicalDeepEqual(lost.args.action, action);
+          const freshScreen = isRecord(freshLab.screen) ? freshLab.screen : null;
+          const screenFinished = freshScreen?.finished === true;
           const cleaned =
             freshLab.screen !== undefined ? cleanDraft(freshLab.screen as TScreen, draft) : null;
           const draftFits =
+            !screenFinished &&
             cleaned !== null &&
             (canonicalDeepEqual(cleaned, draft) ||
               (isRecord(draft) &&
@@ -478,6 +600,7 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
           }
         } else if (freshCount !== actionCount) {
           lostRef.current = null;
+          pendingDraftRef.current = null;
           recordFailure(fresh, stateBeforeRefresh);
           setError({ kind: 'server_error', message: LAB_CHANGED_ELSEWHERE_MESSAGE });
           return;
@@ -485,13 +608,16 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
           lostRef.current = null;
         }
       }
+      lastOwnSubmissionIdRef.current = request.submissionId;
       await callbacks.onLabAction(surfaceId, {
         fn: RPC_FN[kind],
         submissionId: request.submissionId,
         args: request.args,
       });
+      if (!mountedRef.current) return;
       finish(action, request.args.actionCount + 1);
     } catch (err) {
+      if (!mountedRef.current) return;
       lastPressRef.current = null;
       const failure = normalizeLessonActionError(err);
       const stateBeforeRefresh = latestStateRef.current;
@@ -500,17 +626,37 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
         // A failed look keeps the first lost action. It is still the one in doubt.
         lostRef.current = lostRef.current ?? request;
         setError({ kind: 'no_answer', message: LESSON_NO_ANSWER_MESSAGE });
+      } else if (
+        failure.status === 409 &&
+        failure.code !== 'surface_stale_conflict' &&
+        callbacks.onRefreshSurfaceState
+      ) {
+        if (failure.kind === 'server_error') lostRef.current = null;
+        pendingDraftRef.current = null;
+        try {
+          fresh = await callbacks.onRefreshSurfaceState(surfaceId);
+          if (!mountedRef.current) return;
+          if (fresh) {
+            setError({ kind: failure.kind, message: failure.message });
+          } else {
+            setError({ kind: 'no_answer', message: LESSON_NO_ANSWER_MESSAGE });
+          }
+        } catch (refreshErr) {
+          if (!mountedRef.current) return;
+          const refreshFailure = normalizeLessonActionError(refreshErr);
+          setError({ kind: refreshFailure.kind, message: refreshFailure.message });
+        }
       } else {
         if (failure.kind === 'server_error') lostRef.current = null;
+        if (failure.status === 409) pendingDraftRef.current = null;
         setError({ kind: failure.kind, message: failure.message });
-        if (failure.status === 409) {
-          fresh = await callbacks.onRefreshSurfaceState?.(surfaceId).catch(() => null);
-        }
       }
       recordFailure(fresh, stateBeforeRefresh);
     } finally {
       busyRef.current = false;
-      setBusy(false);
+      if (mountedRef.current) {
+        setBusy(false);
+      }
     }
   };
 

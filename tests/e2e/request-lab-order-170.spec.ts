@@ -857,7 +857,8 @@ test.describe('Ticket #170 — Request Lab, order the parts (Lesson 5.1.1 Step 4
         .poll(() => getPartIds(widget))
         .toEqual(['tools', 'rules', 'prices', 'pitches', 'message']);
 
-      // 3. Click Send: must recover committed Send 1 without sending a bogus Send 2 cache hit or closing text
+      // 3. Click Send: must recover committed Send 1, preserve the learner's reorder, and restart
+      //    at Send 1 for the new order (NEVER a bogus Send 2 cache hit or closing text)
       await widget.getByTestId('lab-act-button').click();
       await expect(widget.getByTestId('lab-sent-line')).toHaveText(FIRST_SENT_LINE, {
         timeout: 10_000,
@@ -867,31 +868,23 @@ test.describe('Ticket #170 — Request Lab, order the parts (Lesson 5.1.1 Step 4
       await expect(widget).not.toContainText('Read again');
       await expect(widget).not.toContainText(CLOSING_TEXT);
       await expect(widget.getByTestId('lab-error')).toHaveCount(0);
-      expect(rpcCount).toBe(1);
-      expect(await getPartIds(widget)).toEqual(['tools', 'pitches', 'rules', 'prices', 'message']);
+      expect(rpcCount).toBe(2);
+      expect(await getPartIds(widget)).toEqual(['tools', 'rules', 'prices', 'pitches', 'message']);
 
-      // 4. Release any held PATCH and confirm reordering to optimal + 2 Sends completes cleanly
+      // 4. Release any held PATCH (must not revert the preserved order) and confirm 1 more Send
+      //    runs Send 2 on the optimal order and completes cleanly
       holdPatch = false;
       while (heldPatches.length > 0) heldPatches.shift()?.();
 
-      await widget.getByTestId('lab-part-rules').getByTestId('lab-move-up').click();
-      await widget.getByTestId('lab-part-prices').getByTestId('lab-move-up').click();
-      await expect
-        .poll(() => getPartIds(widget))
-        .toEqual(['tools', 'rules', 'prices', 'pitches', 'message']);
-
       await page.waitForTimeout(550);
-      await widget.getByTestId('lab-act-button').click();
-      await expect(widget.getByTestId('lab-sent-line')).toHaveText(FIRST_SENT_LINE, {
-        timeout: 10_000,
-      });
-      await page.waitForTimeout(550);
+      expect(await getPartIds(widget)).toEqual(['tools', 'rules', 'prices', 'pitches', 'message']);
       await widget.getByTestId('lab-act-button').click();
       await expect(widget.getByTestId('lab-sent-line')).toHaveText(SECOND_SENT_LINE, {
         timeout: 10_000,
       });
       await assertPartTags(widget, ['tools', 'rules', 'prices'], ['pitches', 'message']);
       await expect(widget).toContainText(CLOSING_TEXT);
+      expect(rpcCount).toBe(3);
     } finally {
       holdPatch = false;
       while (heldPatches.length > 0) heldPatches.shift()?.();

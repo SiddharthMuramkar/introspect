@@ -192,4 +192,39 @@ describe('Lab content schemas (#138)', () => {
     expect(sizeTexts).toContain(', light');
     expect(sizeTexts).not.toContain('middle');
   });
+
+  it('collects every rounds[].replies value even when a fact id matches a LAB_ID_KEYS entry', () => {
+    const lab = {
+      form: 'change_a_fact',
+      first_task: 'Click the sentence that decides.',
+      rounds: [
+        {
+          type: 'switch',
+          task: 'Switch one fact.',
+          target: 'ans_b',
+          replies: {
+            start: 'Reply keyed by start must be scanned.',
+            target: 'Reply keyed by target must be scanned.',
+            type: 'Reply keyed by type must be scanned.',
+            when: 'Reply keyed by when must be scanned.',
+            best: 'Reply keyed by best must be scanned.',
+            switches: 'Reply keyed by switches must be scanned.',
+          },
+        },
+      ],
+    };
+
+    const collected = collectLabTexts(lab);
+    const texts = collected.map((entry) => entry.text);
+    expect(texts).toContain('Reply keyed by start must be scanned.');
+    expect(texts).toContain('Reply keyed by target must be scanned.');
+    expect(texts).toContain('Reply keyed by type must be scanned.');
+    expect(texts).toContain('Reply keyed by when must be scanned.');
+    expect(texts).toContain('Reply keyed by best must be scanned.');
+    expect(texts).toContain('Reply keyed by switches must be scanned.');
+    // Top-level/structural id fields are still excluded
+    expect(texts).not.toContain('change_a_fact');
+    expect(texts).not.toContain('switch');
+    expect(texts).not.toContain('ans_b');
+  });
 });

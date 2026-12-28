@@ -133,6 +133,7 @@ import {
   requestLessonSession,
   requestLinkedStep,
   resolveDraftPatch409,
+  selectNewestSurfaces,
   type DraftBase,
   type LinkedStepOutcome,
 } from './lesson-workspace-logic';
@@ -1248,8 +1249,12 @@ export function ProductionLessonWorkspace({
       errors: StepWidgetLoadErrorDTO[],
       scope: { learnerId: string; sessionId: string }
     ) => {
+      const guardedNext =
+        scope.sessionId === stateRef.current.sessionId
+          ? selectNewestSurfaces(stateRef.current.surfaces, next, draftBaseStateRef.current)
+          : next;
       const drafts = reconcileDrafts({
-        surfaces: next,
+        surfaces: guardedNext,
         overlay: stateRef.current.dirtyDraftOverlay,
         bases: draftBaseStateRef.current,
         readStored: (id) => readLocalSurfaceDraft(scope.learnerId, scope.sessionId, id),
@@ -1282,7 +1287,7 @@ export function ProductionLessonWorkspace({
           pendingRetrySurfaceIdsRef.current.add(id);
         }
       }
-      setSurfaces(next);
+      setSurfaces(guardedNext);
       setWidgetErrors(errors);
       if (drafts.contentReplaced) setDraftSyncNotice(CONTENT_REPLACED_NOTICE);
     },
@@ -2093,10 +2098,24 @@ export function ProductionLessonWorkspace({
 
           if (outcome.kind === 'stale-ignore') {
             delete unconfirmedDraftSendsRef.current[surfaceId];
+            replaceDraftConflicts((prev) => {
+              const existing = prev[surfaceId];
+              if (!existing || existing.currentRevision > baseNow.revision) return prev;
+              const next = { ...prev };
+              delete next[surfaceId];
+              return next;
+            });
             return;
           }
           if (outcome.kind === 'stale-retry') {
             // An answer saved after this conflict is already on screen. Save what is left on top.
+            replaceDraftConflicts((prev) => {
+              const existing = prev[surfaceId];
+              if (!existing || existing.currentRevision > baseNow.revision) return prev;
+              const next = { ...prev };
+              delete next[surfaceId];
+              return next;
+            });
             await sendSurfaceDraftOnce(surfaceId);
             return;
           }
@@ -2372,11 +2391,15 @@ export function ProductionLessonWorkspace({
     (surfaceId: string) => {
       const conflict = draftConflictsRef.current[surfaceId];
       if (!conflict) return;
+      const revertedSurface: PersistedSurfaceDTO = {
+        ...conflict.currentSurface,
+        createSurfaceMessage: { ...conflict.currentSurface.createSurfaceMessage },
+      };
       setSurfaces((prev) =>
-        prev.map((s) => (s.surfaceId === surfaceId ? conflict.currentSurface : s))
+        prev.map((s) => (s.surfaceId === surfaceId ? revertedSurface : s))
       );
       draftBaseStateRef.current[surfaceId] = {
-        ...draftBaseFromSurface(conflict.currentSurface),
+        ...draftBaseFromSurface(revertedSurface),
         revision: conflict.currentRevision,
         state: conflict.currentState,
       };
@@ -2388,11 +2411,15 @@ export function ProductionLessonWorkspace({
   // Refreshes server state for a specific surface after a lost request/reply without reloading.
   const handleRefreshSurfaceState = useCallback(
     async (surfaceId: string): Promise<PersistedSurfaceDTO | null> => {
+      const epoch = navigationEpochRef.current;
       let outcome: { status: number; body: unknown };
       try {
         outcome = await requestLessonSession(lessonId, 'GET', { timeoutMs: 8_000 });
       } catch {
         throw new LessonActionError('no_answer');
+      }
+      if (!isMountedRef.current || epoch !== navigationEpochRef.current) {
+        return null;
       }
       if (outcome.status === 401) {
         handlePrepareSignIn();
@@ -2402,8 +2429,20 @@ export function ProductionLessonWorkspace({
         throw new LessonActionError('no_answer');
       }
       const sessionData = outcome.body as SessionStateResponse;
+      const currentBefore = stateRef.current.surfaces.find((s) => s.surfaceId === surfaceId) ?? null;
       hydrateFromSession(sessionData, { preserveLocalView: true });
-      return (sessionData.surfaces ?? []).find((s) => s.surfaceId === surfaceId) ?? null;
+      const incoming = (sessionData.surfaces ?? []).find((s) => s.surfaceId === surfaceId) ?? null;
+      if (!incoming) return null;
+      if (currentBefore) {
+        const contentChanged =
+          Boolean(currentBefore.authoredContentSha256) &&
+          Boolean(incoming.authoredContentSha256) &&
+          currentBefore.authoredContentSha256 !== incoming.authoredContentSha256;
+        if (!contentChanged && !shouldApplyRevision(currentBefore.revision, incoming.revision)) {
+          return currentBefore;
+        }
+      }
+      return incoming;
     },
     [lessonId, handlePrepareSignIn, hydrateFromSession]
   );
@@ -2464,7 +2503,9 @@ export function ProductionLessonWorkspace({
           const notice = extractDegradationNotice(body);
           if (notice) setDegradationNotice(notice);
         }
-        if (res.status === 409 && body?.error === 'surface_stale_conflict' && body.surface) {
+        const staleConflictRefreshed =
+          res.status === 409 && body?.error === 'surface_stale_conflict' && Boolean(body.surface);
+        if (staleConflictRefreshed && body?.surface) {
           // Show the current activity now, then refresh for the new release and step text
           const current = body.surface;
           applyServerSurfaces(
@@ -2481,7 +2522,8 @@ export function ProductionLessonWorkspace({
           throw new LessonActionError(
             'server_error',
             describeRequestError(body, "That didn't go through. Try again.", res.status),
-            res.status
+            res.status,
+            staleConflictRefreshed ? 'surface_stale_conflict' : undefined
           );
         }
 

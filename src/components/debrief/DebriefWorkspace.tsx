@@ -1337,11 +1337,15 @@ export function DebriefWorkspace({
     (surfaceId: string) => {
       const conflict = draftConflictsRef.current[surfaceId];
       if (!conflict) return;
+      const revertedSurface: PersistedSurfaceDTO = {
+        ...conflict.currentSurface,
+        createSurfaceMessage: { ...conflict.currentSurface.createSurfaceMessage },
+      };
       setSurfaces((prev) =>
-        prev.map((s) => (s.surfaceId === surfaceId ? conflict.currentSurface : s))
+        prev.map((s) => (s.surfaceId === surfaceId ? revertedSurface : s))
       );
       draftBaseStateRef.current[surfaceId] = {
-        ...draftBaseFromSurface(conflict.currentSurface),
+        ...draftBaseFromSurface(revertedSurface),
         revision: conflict.currentRevision,
         state: conflict.currentState,
       };

@@ -5,7 +5,11 @@ import {
   resolveSaveConflict,
   type DraftBase,
 } from '@/components/lesson/lesson-workspace-logic';
-import { decideStoredDraft, type StoredSurfaceDraft } from '@/lib/a2ui/draft-sync';
+import {
+  decideStoredDraft,
+  isSettledLabDraft,
+  type StoredSurfaceDraft,
+} from '@/lib/a2ui/draft-sync';
 import type { UnconfirmedDraftSend } from '@/lib/a2ui/step-resilience';
 import type { PersistedSurfaceDTO } from '@/lib/contracts';
 
@@ -437,7 +441,7 @@ describe('In-flight draft PATCH 409 race across committed lab Run/Reset (#163, A
       })
     ).toEqual({ kind: 'already-saved' });
 
-    // When explicitly resolving a conflict, do not short-circuit on baseNow > baseAtStart.
+    // When explicitly resolving a conflict at the same revision as baseNow, do not short-circuit.
     expect(
       resolveDraftPatch409({
         baseAtStart: rev1Base,
@@ -447,5 +451,35 @@ describe('In-flight draft PATCH 409 race across committed lab Run/Reset (#163, A
         resolvingConflict: true,
       })
     ).toEqual({ kind: 'already-saved' });
+
+    // Even when resolvingConflict is true, a strictly older 409 (server.revision < baseNow.revision)
+    // must NEVER bypass the stale guard, rewind a newer committed RPC, or reopen a stale conflict.
+    expect(
+      resolveDraftPatch409({
+        baseAtStart: rev1Base,
+        baseNow: rev3AfterSecondRun,
+        server: rev2AfterRun,
+        latestPatch: protocolErrorPatch,
+        resolvingConflict: true,
+      })
+    ).toEqual({ kind: 'stale-retry' });
+
+    expect(
+      resolveDraftPatch409({
+        baseAtStart: rev1Base,
+        baseNow: rev3AfterSecondRun,
+        server: rev2AfterRun,
+        latestPatch: undefined,
+        resolvingConflict: true,
+      })
+    ).toEqual({ kind: 'stale-ignore' });
+  });
+
+  it('identifies settled lab drafts whose base actionCount is behind the server actionCount', () => {
+    expect(isSettledLabDraft(protocolErrorPatch, rev1Base.state, rev2AfterRun.state)).toBe(true);
+    expect(isSettledLabDraft(protocolErrorPatch, rev2AfterRun.state, rev2AfterRun.state)).toBe(
+      false
+    );
+    expect(isSettledLabDraft({ notes: 'hello' }, rev1Base.state, rev2AfterRun.state)).toBe(false);
   });
 });

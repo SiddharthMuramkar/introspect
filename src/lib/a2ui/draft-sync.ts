@@ -407,6 +407,21 @@ function readLabActionCount(state: Record<string, unknown> | undefined): number 
 }
 
 /**
+ * Returns true when `patch` carries a `labDraft` made against an older `lab.actionCount` than
+ * `serverState`, meaning another action (for example in another tab) already moved the lab on.
+ */
+export function isSettledLabDraft(
+  patch: Record<string, unknown>,
+  baseState: Record<string, unknown> | undefined,
+  serverState: Record<string, unknown>
+): boolean {
+  if (!('labDraft' in patch)) return false;
+  const baseCount = readLabActionCount(baseState);
+  const serverCount = readLabActionCount(serverState);
+  return baseCount !== null && serverCount !== null && serverCount > baseCount;
+}
+
+/**
  * Drops a `labDraft` patch made against an older `lab.actionCount` once the server has moved on
  * (for example after a lost-reply Run/Send/Reset or an action in another tab), so a late save or
  * reload never resurrects a cleared guess or undoes a Reset.
@@ -416,10 +431,7 @@ function dropSettledLabDraft(
   baseState: Record<string, unknown> | undefined,
   serverState: Record<string, unknown>
 ): Record<string, unknown> {
-  if (!('labDraft' in patch)) return patch;
-  const baseCount = readLabActionCount(baseState);
-  const serverCount = readLabActionCount(serverState);
-  if (baseCount === null || serverCount === null || serverCount <= baseCount) return patch;
+  if (!isSettledLabDraft(patch, baseState, serverState)) return patch;
   const rest = { ...patch };
   delete rest.labDraft;
   return rest;

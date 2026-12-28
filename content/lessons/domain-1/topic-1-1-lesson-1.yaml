@@ -172,7 +172,7 @@ teaching_beats:
         Normal runs end on `stop_reason: "end_turn"`, when Claude decides it has enough results to answer. Without a **round limit** (a maximum number of rounds, set well above a normal job), a stuck loop keeps calling tools and spending money. Claude can't see your counter, and telling it the limit won't stop the counter from cutting a run short.
 
         Treat the limit like a smoke alarm: silent in a normal run, firing when work isn't finished. Below, each reply looks up one warehouse.
-      try_it: "Check the two jobs and settings below. Pick what you think will happen, then click **Run**. Try raising the limit to match the warehouse count, then raise it further until both jobs go right."
+      try_it: "Check the two jobs and settings below. Pick what you think will happen. Click **Run**. Try different limits and stopping options until both jobs go right."
       opener: "Guess what the starting settings will do to both jobs, then click **Run**. Once both go right, what surprised you?"
       starters:
         - "How is a round limit different from max_tokens?"

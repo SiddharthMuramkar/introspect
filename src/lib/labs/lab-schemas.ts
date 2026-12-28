@@ -45,20 +45,31 @@ export const LAB_ID_KEYS: ReadonlySet<string> = new Set([
  */
 export function collectLabTexts(lab: unknown): Array<{ field: string; text: string }> {
   const texts: Array<{ field: string; text: string }> = [];
-  const walk = (node: unknown, field: string): void => {
+  const walk = (node: unknown, field: string, freeTextMap = false): void => {
     if (typeof node === 'string') {
       texts.push({ field, text: node });
     } else if (Array.isArray(node)) {
-      node.forEach((item, i) => walk(item, `${field}[${i}]`));
+      node.forEach((item, i) => walk(item, `${field}[${i}]`, false));
     } else if (typeof node === 'object' && node !== null) {
       const isTableRow = 'outcome' in node;
       for (const [key, value] of Object.entries(node)) {
+        if (freeTextMap) {
+          walk(value, `${field}.${key}`, false);
+          continue;
+        }
         // In a table row `pieces` is a list of ids. Elsewhere it holds the pieces themselves.
         if (LAB_ID_KEYS.has(key) || (key === 'pieces' && isTableRow)) continue;
-        walk(value, `${field}.${key}`);
+        // `rounds[].replies` in `change_a_fact` maps fact IDs to learner-facing sentences;
+        // never skip its values even when a fact ID matches a key in LAB_ID_KEYS.
+        const isFreeTextMap =
+          key === 'replies' &&
+          typeof value === 'object' &&
+          value !== null &&
+          !Array.isArray(value);
+        walk(value, `${field}.${key}`, isFreeTextMap);
       }
     }
   };
-  walk(lab, 'lab');
+  walk(lab, 'lab', false);
   return texts;
 }

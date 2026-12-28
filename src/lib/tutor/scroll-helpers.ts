@@ -172,7 +172,7 @@ export function findVerticalScrollContainer(el: HTMLElement): HTMLElement | null
  * If they don't fit, the top of the first one stays in view.
  */
 export function revealElements(elements: ReadonlyArray<HTMLElement | null>): void {
-  const targets = elements.filter((el) => el !== null);
+  const targets = elements.filter((el): el is HTMLElement => el !== null && el.isConnected);
   const docEl = typeof document === 'undefined' ? null : document.scrollingElement;
   if (targets.length === 0 || !docEl) return;
   const rects = targets.map((el) => el.getBoundingClientRect());

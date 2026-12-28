@@ -190,7 +190,8 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
     expect(s4.learner.explain).toMatch(
       /\*\*round limit\*\*\s*\(a maximum number of rounds, set well above a normal job\)/
     );
-    expect(s4.learner.try_it).toContain('match the warehouse count');
+    expect(s4.learner.try_it).toContain('Click **Run**.');
+    expect(s4.learner.try_it).toMatch(/different limits/i);
   });
 
   it('forbids "context", internal lab names, price-meaning "token", and "prose" across Lesson 1.1.1 learner copy and assets', async () => {
@@ -255,13 +256,21 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
     expect(s3All).not.toMatch(/(?:still\s+need|needs\s+a)[\s\S]{0,40}result[\s\S]{0,40}cancel(?:ed|led)/i);
     expect(s3All).not.toMatch(/(?:tool_result|results?)[\s\S]{0,40}(?:before|ahead of|first)[\s\S]{0,30}(?:new\s+)?text/i);
 
-    // Step 4: zero limit numbers in explain, try_it, opener, or starters, and does not spoil the winning option
+    // Step 4: zero limit numbers in explain, try_it, opener, or starters, does not spoil the
+    // winning option or limit direction/off-by-one, and keeps one action per sentence in try_it
     const s4All = joinStep(s4);
     expect(s4All, 'Step 4 learner copy must not contain digits').not.toMatch(/\d/);
     expect(s4All, 'Step 4 learner copy must not contain spelled-out limit numbers').not.toMatch(
       /\b(?:three|four|five|six|seven|eight|nine|ten|fifteen|twenty|fifty)\b/i
     );
     expect(s4All).not.toMatch(/Report what's missing|Return what it has/i);
+    expect(s4.learner.try_it, 'Step 4 try_it must not chain two actions with ", then"').not.toMatch(
+      /,\s*then\b/i
+    );
+    expect(
+      s4.learner.try_it,
+      'Step 4 try_it must not spoil raising the limit or the off-by-one warehouse count'
+    ).not.toMatch(/\brais(?:e|ing)\b|match the warehouse count|\bfurther\b|\bhigher\b/i);
   });
 
   it('preserves Quizzes 1–3 fixed identifiers, beat mappings, keys, and clean learner copy', async () => {

@@ -19,6 +19,7 @@ import {
   patchMatchesServerState,
   type UnconfirmedDraftSend,
 } from '@/lib/a2ui/step-resilience';
+import { shouldApplyRevision } from '@/lib/a2ui/workspace-client';
 
 type Patch = Record<string, unknown>;
 
@@ -35,6 +36,35 @@ export function draftBaseFromSurface(surface: PersistedSurfaceDTO): DraftBase {
     state: extractClientSurfaceState(surface),
     authoredContentSha256: surface.authoredContentSha256,
   };
+}
+
+/**
+ * Merges incoming server surfaces with the surfaces already shown on screen, refusing to rewind
+ * any surface to an older revision unless its authored content hash changed.
+ */
+export function selectNewestSurfaces(
+  current: readonly PersistedSurfaceDTO[],
+  incoming: readonly PersistedSurfaceDTO[],
+  bases?: Readonly<Record<string, DraftBase>>
+): PersistedSurfaceDTO[] {
+  const currentById = new Map(current.map((s) => [s.surfaceId, s]));
+  return incoming.map((candidate) => {
+    const existing = currentById.get(candidate.surfaceId);
+    if (!existing) return candidate;
+    const contentChanged =
+      Boolean(existing.authoredContentSha256) &&
+      Boolean(candidate.authoredContentSha256) &&
+      existing.authoredContentSha256 !== candidate.authoredContentSha256;
+    if (contentChanged) return candidate;
+    const baseRev = bases?.[candidate.surfaceId]?.revision;
+    if (
+      !shouldApplyRevision(existing.revision, candidate.revision) ||
+      !shouldApplyRevision(baseRev, candidate.revision)
+    ) {
+      return existing;
+    }
+    return candidate;
+  });
 }
 
 /**
@@ -334,8 +364,12 @@ export function resolveDraftPatch409(params: {
     !params.baseNow.authoredContentSha256 ||
     !params.server.authoredContentSha256 ||
     params.baseNow.authoredContentSha256 === params.server.authoredContentSha256;
+  const serverOlderThanBaseNow = sameContent && params.server.revision < params.baseNow.revision;
 
-  if (baseAdvancedLocally && sameContent && params.server.revision <= params.baseNow.revision) {
+  if (
+    serverOlderThanBaseNow ||
+    (baseAdvancedLocally && sameContent && params.server.revision <= params.baseNow.revision)
+  ) {
     return params.latestPatch ? { kind: 'stale-retry' } : { kind: 'stale-ignore' };
   }
   if (!params.latestPatch) {

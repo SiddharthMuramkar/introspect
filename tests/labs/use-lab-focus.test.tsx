@@ -26,9 +26,11 @@ import type { TurnsScreen } from '@/lib/labs/request-lab/turns/types';
 import type { ChangeAFactScreen } from '@/lib/labs/what-if-lab/change-a-fact/types';
 import type { GuessAndRunScreen } from '@/lib/labs/what-if-lab/guess-and-run/types';
 import type { PersistedSurfaceDTO, RpcResponse } from '@/lib/contracts';
+import { applyNestedDraftPatch } from '@/lib/a2ui/draft-sync';
 import {
   LESSON_NO_ANSWER_MESSAGE,
   LessonActionError,
+  SIGNED_OUT_MESSAGE_FULL,
 } from '@/lib/a2ui/step-resilience';
 import { LAB_CHANGED_ELSEWHERE_MESSAGE } from '@/lib/labs/shared/form';
 
@@ -588,7 +590,8 @@ class MiniWindow extends MiniNode {
   Node = MiniNode;
   Event = MiniEvent;
   MouseEvent = MiniMouseEvent;
-  private rafQueue: Array<() => void> = [];
+  private rafQueue: Array<{ id: number; cb: () => void }> = [];
+  private nextRafId = 1;
 
   constructor(doc: MiniDocument) {
     super(0, '#window', doc);
@@ -604,14 +607,23 @@ class MiniWindow extends MiniNode {
   }
 
   requestAnimationFrame(cb: (time: number) => void): number {
-    this.rafQueue.push(() => cb(performance.now()));
-    return this.rafQueue.length;
+    const id = this.nextRafId;
+    this.nextRafId += 1;
+    this.rafQueue.push({ id, cb: () => cb(performance.now()) });
+    return id;
   }
+
+  cancelAnimationFrame(id: number) {
+    this.rafQueue = this.rafQueue.filter((entry) => entry.id !== id);
+  }
+
+  setTimeout = globalThis.setTimeout.bind(globalThis);
+  clearTimeout = globalThis.clearTimeout.bind(globalThis);
 
   flushAnimationFrames() {
     while (this.rafQueue.length > 0) {
       const batch = this.rafQueue.splice(0, this.rafQueue.length);
-      for (const cb of batch) cb();
+      for (const entry of batch) entry.cb();
     }
   }
 
@@ -837,7 +849,7 @@ function createHarness(params: {
       onDraftChange: (surfaceId, patch) => {
         setDirtyDraftOverlay((prev) => ({
           ...prev,
-          [surfaceId]: { ...(prev[surfaceId] ?? {}), ...patch },
+          [surfaceId]: applyNestedDraftPatch(prev[surfaceId] ?? {}, patch),
         }));
       },
       onRunSimulation: () => {},
@@ -895,6 +907,7 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
     const g = globalThis as Record<string, unknown>;
     savedGlobals = {
       window: g.window,
+      self: g.self,
       document: g.document,
       HTMLElement: g.HTMLElement,
       Element: g.Element,
@@ -904,6 +917,7 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
       IS_REACT_ACT_ENVIRONMENT: g.IS_REACT_ACT_ENVIRONMENT,
     };
     g.window = win;
+    g.self = win;
     g.document = doc;
     g.HTMLElement = MiniElement;
     g.Element = MiniElement;
@@ -1944,7 +1958,7 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
           setDirtyDraftOverlay((prev) => {
             const next = {
               ...prev,
-              [sid]: { ...(prev[sid] ?? {}), ...patch },
+              [sid]: applyNestedDraftPatch(prev[sid] ?? {}, patch),
             };
             overlayRef.current = next;
             return next;
@@ -1954,6 +1968,7 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
         onSubmitConceptCheck: () => {},
         onTriggerCheckpoint: () => {},
         isTutorStreaming: false,
+        signInHref: '/sign-in?returnTo=%2Flessons%2Ftest',
         dirtyDraftOverlay,
         onClearSurfaceDraft: (sid) => {
           setDirtyDraftOverlay((prev) => {
@@ -3695,7 +3710,9 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
       doc.defaultView.flushAnimationFrames();
     });
 
-    expect(doc.querySelector('[data-testid="lab-error"]')).toBeNull();
+    expect(doc.querySelector('[data-testid="lab-error"]')?.textContent).toBe(
+      LAB_CHANGED_ELSEWHERE_MESSAGE
+    );
     expect(sendBtn2.disabled).toBe(true);
     expect(doc.activeElement.tagName).not.toBe('BODY');
     expect(doc.activeElement.disabled).toBe(false);
@@ -3783,5 +3800,813 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
     });
     // neededUp = 56 - (-40) + 12 = 108 -> scrollTop = 200 - 108 = 92 so token bar & reply are both visible!
     expect(pane.scrollTop).toBe(92);
+  });
+
+  it('(R3-1) editing a lab while a reload-restored conflict banner is open still reverts cleanly on Use the other version', async () => {
+    const serverSnapshot: SurfaceSnapshot = {
+      revision: 2,
+      state: {
+        lab: {
+          form: 'turns',
+          actionCount: 1,
+          lastSubmissionId: 's1',
+          screen: {
+            goal: 'Book a slot',
+            reply: 'Checking calendar',
+            cards: [
+              { id: 'two_left', label: '10:30 is free' },
+              { id: 'none_left', label: 'Friday is full' },
+              { id: 'three_left', label: '14:00 is free' },
+            ],
+          },
+        },
+        labDraft: { cardId: 'two_left' },
+        completed: false,
+      },
+    };
+
+    const { Host, getCtrl } = createHarness({
+      initial: serverSnapshot,
+      // Reload-restored conflict: surface is already serverSnapshot, overlay holds local divergent draft.
+      initialOverlay: { [SURFACE_ID]: { labDraft: { cardId: 'none_left' } } },
+      onLabAction: async () => {
+        throw new Error('Unexpected RPC');
+      },
+    });
+
+    await React.act(async () => {
+      root.render(<Host />);
+    });
+
+    const twoInput = doc.querySelector('[data-testid="lab-option-two_left"] input')!;
+    const noneInput = doc.querySelector('[data-testid="lab-option-none_left"] input')!;
+    const threeInput = doc.querySelector('[data-testid="lab-option-three_left"] input')!;
+    expect(noneInput.checked).toBe(true);
+    expect(twoInput.checked).toBe(false);
+
+    // Edit lab while the conflict banner is open (calls setDraft with a new cardId).
+    await React.act(async () => {
+      threeInput.checked = true;
+      threeInput.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    });
+    expect(doc.querySelector('[data-testid="lab-option-three_left"] input')?.checked).toBe(true);
+
+    // Click "Use the other version": clears overlay while keeping the exact same serverSnapshot ref
+    // (simulating A2uiSurfaceHost skipping updateDataModel when ref is unchanged).
+    await React.act(async () => {
+      getCtrl().setServerSurfaceAndClearOverlay(serverSnapshot);
+    });
+
+    // Because setDraft did not mutate DataModel in place, the lab MUST revert to server's "two_left".
+    expect(doc.querySelector('[data-testid="lab-option-two_left"] input')?.checked).toBe(true);
+    expect(doc.querySelector('[data-testid="lab-option-none_left"] input')?.checked).toBe(false);
+    expect(doc.querySelector('[data-testid="lab-option-three_left"] input')?.checked).toBe(false);
+  });
+
+  it('(R3-2) lost-reply recovery on a finished BuildView does not stage a draft or send a doomed HTTP 400 RPC', async () => {
+    let fakeNow = 40_000;
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => fakeNow);
+    try {
+      const round2Open: BuildScreen = {
+        goal: 'Send both tool results',
+        messages: [{ name: 'Request', code: '{"role":"user","content":"Hi"}' }],
+        round: 1,
+        piecesLabel: 'What goes into the next message?',
+        nextMessageName: 'Your next message',
+        pieces: [
+          { id: 'r1', label: 'Result 1', code: '{"type":"tool_result","tool_use_id":"c1"}' },
+          { id: 'r2', label: 'Result 2', code: '{"type":"tool_result","tool_use_id":"c2"}' },
+        ],
+        answer: null,
+        finished: false,
+      };
+      const round2Finished: BuildScreen = {
+        ...round2Open,
+        answer: {
+          type: 'done',
+          code: '{"role":"assistant","content":[{"type":"text","text":"All set."}]}',
+          why: 'Both results sent together.',
+          sentLabels: ['Result 1', 'Result 2'],
+        },
+        finished: true,
+      };
+
+      let firstSubId = '';
+      let rpcCount = 0;
+      const draftEvents: string[] = [];
+
+      const { Host, getCtrl } = createGenericLabHarness<BuildScreen, { pieces: string[] }>({
+        kind: 'request_lab',
+        form: 'build',
+        initial: {
+          revision: 1,
+          state: {
+            lab: { form: 'build', actionCount: 1, lastSubmissionId: 'r1_sub', screen: round2Open },
+            labDraft: { pieces: ['r1', 'r2'] },
+            completed: false,
+          },
+        },
+        renderView: (context) => <BuildView context={context} />,
+        onDraftChange: (_sid, patch) => {
+          draftEvents.push(JSON.stringify(patch));
+        },
+        onLabAction: async (_ctrl, req) => {
+          rpcCount += 1;
+          if (rpcCount === 1) {
+            firstSubId = req.submissionId;
+            throw new LessonActionError('no_answer');
+          }
+          throw new Error('Must NOT send doomed 400 follow-up RPC on finished BuildView');
+        },
+        onRefreshSurfaceState: async (ctrl) => {
+          const snap = {
+            revision: 2,
+            state: {
+              lab: {
+                form: 'build',
+                actionCount: 2,
+                lastSubmissionId: firstSubId,
+                screen: round2Finished,
+              },
+              labDraft: { pieces: ['r1', 'r2'] },
+              completed: true,
+            },
+          };
+          ctrl.setServerState(snap);
+          return { surfaceId: SURFACE_ID, revision: 2, state: snap.state } as unknown as PersistedSurfaceDTO;
+        },
+      });
+
+      await React.act(async () => {
+        root.render(<Host />);
+      });
+
+      // 1. Send commits Round 2 done on server, reply is lost.
+      await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+      expect(rpcCount).toBe(1);
+
+      // 2. Learner toggles off r2 while local screen still looks unfinished, then presses Send.
+      const r2Checkbox = doc.querySelector('[data-testid="lab-option-r2"] input')!;
+      await React.act(async () => {
+        r2Checkbox.checked = false;
+        r2Checkbox.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      });
+      draftEvents.length = 0;
+      fakeNow += 600;
+      await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+
+      // Must recover finished state cleanly: NO 2nd RPC, NO onDraftChange re-staging, overlay cleared!
+      expect(rpcCount).toBe(1);
+      expect(draftEvents).toEqual([]);
+      expect(getCtrl().getDirtyOverlay()[SURFACE_ID]).toBeUndefined();
+      expect(doc.querySelector('[data-testid="lab-error"]')).toBeNull();
+      expect(doc.querySelector('[data-testid="lab-option-r1"] input')?.disabled).toBe(true);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('(R3-3) background lostRef recovery never steals focus from outside the lab or scrolls the lesson pane, and surfaces LAB_CHANGED_ELSEWHERE_MESSAGE on other-tab advance', async () => {
+    const tutorComposer = doc.createElement('textarea');
+    tutorComposer.setAttribute('data-testid', 'tutor-composer');
+    doc.body.appendChild(tutorComposer);
+
+    try {
+      // Subcase A: own lost submission arrives while learner is typing in the Tutor composer
+      let lostSubId = '';
+      const h1 = createGenericLabHarness<TestScreen, TestDraft>({
+        kind: 'request_lab',
+        form: 'turns',
+        initial: {
+          revision: 1,
+          state: {
+            lab: {
+              form: 'turns',
+              actionCount: 0,
+              lastSubmissionId: null,
+              screen: { goal: 'Book a slot', reply: null, cards: [] },
+            },
+            labDraft: { cardId: null },
+            completed: false,
+          },
+        },
+        renderView: (context) => <TestLabView context={context} />,
+        onLabAction: async (_ctrl, req) => {
+          lostSubId = req.submissionId;
+          throw new LessonActionError('no_answer');
+        },
+      });
+
+      await React.act(async () => {
+        root.render(<h1.Host />);
+      });
+      const pane1 = doc.querySelector('[data-testid="lesson-teaching-pane"]')!;
+      configureScrollPane(pane1, { top: 56, height: 733, scrollHeight: 2000, scrollTop: 320 });
+
+      await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+      tutorComposer.focus();
+      expect(doc.activeElement).toBe(tutorComposer);
+
+      await React.act(async () => {
+        h1.getCtrl().setServerState({
+          revision: 2,
+          state: {
+            lab: {
+              form: 'turns',
+              actionCount: 1,
+              lastSubmissionId: lostSubId,
+              screen: {
+                goal: 'Book a slot',
+                reply: 'Checking calendar',
+                cards: [{ id: 'two_left', label: '10:30 is free' }],
+              },
+            },
+            labDraft: { cardId: null },
+            completed: false,
+          },
+        });
+      });
+      await React.act(async () => {
+        doc.defaultView.flushAnimationFrames();
+      });
+
+      expect(doc.activeElement).toBe(tutorComposer);
+      expect(pane1.scrollTop).toBe(320);
+      expect(doc.querySelector('[data-testid="lab-error"]')).toBeNull();
+
+      // Subcase B: another tab advances actionCount while learner is in the Tutor composer
+      const h2 = createGenericLabHarness<TestScreen, TestDraft>({
+        kind: 'request_lab',
+        form: 'turns',
+        initial: {
+          revision: 1,
+          state: {
+            lab: {
+              form: 'turns',
+              actionCount: 0,
+              lastSubmissionId: null,
+              screen: { goal: 'Book a slot', reply: null, cards: [] },
+            },
+            labDraft: { cardId: null },
+            completed: false,
+          },
+        },
+        renderView: (context) => <TestLabView context={context} />,
+        onLabAction: async () => {
+          throw new LessonActionError('no_answer');
+        },
+      });
+
+      await React.act(async () => {
+        root.render(<h2.Host />);
+      });
+      await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+      tutorComposer.focus();
+      expect(doc.activeElement).toBe(tutorComposer);
+
+      await React.act(async () => {
+        h2.getCtrl().setServerState({
+          revision: 2,
+          state: {
+            lab: {
+              form: 'turns',
+              actionCount: 1,
+              lastSubmissionId: 'other_tab_sub',
+              screen: {
+                goal: 'Book a slot',
+                reply: 'Other tab reply',
+                cards: [{ id: 'two_left', label: '10:30 is free' }],
+              },
+            },
+            labDraft: { cardId: null },
+            completed: false,
+          },
+        });
+      });
+      await React.act(async () => {
+        doc.defaultView.flushAnimationFrames();
+      });
+
+      expect(doc.activeElement).toBe(tutorComposer);
+      expect(doc.querySelector('[data-testid="lab-error"]')?.textContent).toBe(
+        LAB_CHANGED_ELSEWHERE_MESSAGE
+      );
+    } finally {
+      doc.body.removeChild(tutorComposer);
+    }
+  });
+
+  it('(R3-4 & R3-5) HTTP 409 awaits refresh before showing newest-version claim, surfaces network/401 refresh errors, skips duplicate GET on surface_stale_conflict, and guards unmount', async () => {
+    let refreshMode: 'network' | 'signed_out' | 'pending' = 'network';
+    let refreshCalls = 0;
+    let resolvePendingRefresh!: (dto: PersistedSurfaceDTO | null) => void;
+    let nextError: LessonActionError = new LessonActionError(
+      'server_error',
+      LAB_CHANGED_ELSEWHERE_MESSAGE,
+      409
+    );
+
+    const { Host } = createGenericLabHarness<TestScreen, TestDraft>({
+      kind: 'request_lab',
+      form: 'turns',
+      initial: {
+        revision: 1,
+        state: {
+          lab: {
+            form: 'turns',
+            actionCount: 0,
+            lastSubmissionId: null,
+            screen: { goal: 'Book a slot', reply: null, cards: [] },
+          },
+          labDraft: { cardId: null },
+          completed: false,
+        },
+      },
+      renderView: (context) => <TestLabView context={context} />,
+      onLabAction: async () => {
+        throw nextError;
+      },
+      onRefreshSurfaceState: async () => {
+        refreshCalls += 1;
+        if (refreshMode === 'network') {
+          throw new LessonActionError('no_answer');
+        }
+        if (refreshMode === 'signed_out') {
+          throw new LessonActionError('signed_out', undefined, 401);
+        }
+        return new Promise<PersistedSurfaceDTO | null>((resolve) => {
+          resolvePendingRefresh = resolve;
+        });
+      },
+    });
+
+    await React.act(async () => {
+      root.render(<Host />);
+    });
+
+    // 1. 409 refresh network error -> shows LESSON_NO_ANSWER_MESSAGE, NOT "newest version"
+    refreshMode = 'network';
+    await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+    expect(refreshCalls).toBe(1);
+    expect(doc.querySelector('[data-testid="lab-error"]')?.textContent).toBe(
+      LESSON_NO_ANSWER_MESSAGE
+    );
+    expect(doc.querySelector('[data-testid="lab-error"]')?.textContent).not.toContain(
+      'newest version'
+    );
+
+    // 2. 409 refresh 401 -> shows signed_out prompt with Sign in link
+    refreshMode = 'signed_out';
+    await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+    expect(refreshCalls).toBe(2);
+    expect(doc.querySelector('[data-testid="lab-error"]')?.textContent).toContain('signed out');
+    expect(doc.querySelector('[data-testid="lab-error"] a')?.textContent).toBe('Sign in');
+    expect(SIGNED_OUT_MESSAGE_FULL).toContain('Sign in');
+
+    // 3. surface_stale_conflict 409 -> does NOT call onRefreshSurfaceState a second time
+    nextError = new LessonActionError(
+      'server_error',
+      "This activity was just updated. Here's the latest version.",
+      409,
+      'surface_stale_conflict'
+    );
+    await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+    expect(refreshCalls).toBe(2);
+    expect(doc.querySelector('[data-testid="lab-error"]')?.textContent).toContain('latest version');
+
+    // 4. Unmounting while 409 refresh is pending ignores the late resolution cleanly
+    nextError = new LessonActionError('server_error', LAB_CHANGED_ELSEWHERE_MESSAGE, 409);
+    refreshMode = 'pending';
+    await React.act(async () => {
+      const btn = doc.querySelector('[data-testid="lab-act-button"]')!;
+      btn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      await nextTick();
+    });
+    expect(refreshCalls).toBe(3);
+    // Error must NOT be set yet while refresh is still in flight
+    expect(doc.querySelector('[data-testid="lab-error"]')).toBeNull();
+
+    await React.act(async () => {
+      root.unmount();
+    });
+    await React.act(async () => {
+      resolvePendingRefresh(null);
+      await nextTick();
+    });
+    // Re-create root for afterEach cleanup
+    root = createRoot(container as unknown as HTMLElement);
+  });
+
+  it('(R3-7) setDraft clears lastPressRef so a Run/Send click within 500 ms after editing is never dropped, and ignores edits while busy', async () => {
+    let fakeNow = 50_000;
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => fakeNow);
+    try {
+      const draftCalls: unknown[] = [];
+      const rpcCalls: unknown[] = [];
+      let resolvePendingRpc: (() => void) | null = null;
+      let holdSecondRpc = false;
+
+      const baseSize: SizeScreen = {
+        goal: 'Keep the request short',
+        limitTokens: 200000,
+        controls: [
+          {
+            type: 'options',
+            id: 'guides',
+            label: 'Guides',
+            start: 'all',
+            options: [
+              { id: 'all', label: 'All 12 guides' },
+              { id: 'one', label: 'One guide' },
+            ],
+          },
+        ],
+        parts: [{ id: 'rules', name: 'Rules', pieces: [{ text: '{}', tokens: 1500 }] }],
+        sentSettings: null,
+        reply: null,
+      };
+
+      const { Host } = createGenericLabHarness<
+        SizeScreen,
+        { settings: Record<string, string>; changed: boolean }
+      >({
+        kind: 'request_lab',
+        form: 'size',
+        initial: {
+          revision: 1,
+          state: {
+            lab: { form: 'size', actionCount: 0, lastSubmissionId: null, screen: baseSize },
+            labDraft: { settings: { guides: 'all' }, changed: false },
+            completed: false,
+          },
+        },
+        renderView: (context) => <SizeView context={context} />,
+        onDraftChange: (_sid, patch) => {
+          draftCalls.push(patch);
+        },
+        onLabAction: async (ctrl, req) => {
+          rpcCalls.push(req.args);
+          if (holdSecondRpc) {
+            await new Promise<void>((resolve) => {
+              resolvePendingRpc = resolve;
+            });
+          }
+          const nextSnap = {
+            revision: rpcCalls.length + 1,
+            state: {
+              lab: {
+                form: 'size',
+                actionCount: rpcCalls.length,
+                lastSubmissionId: req.submissionId,
+                screen: {
+                  ...baseSize,
+                  sentSettings: (req.args.labDraft as { settings: Record<string, string> }).settings,
+                  reply: { code: '{"text":"Ok"}', why: 'Done.', addedParts: [] },
+                },
+              },
+              labDraft: {
+                settings: (req.args.labDraft as { settings: Record<string, string> }).settings,
+                changed: false,
+              },
+              completed: false,
+            },
+          };
+          ctrl.setServerState(nextSnap);
+          return { ok: true, revision: nextSnap.revision, surface: nextSnap } as unknown as RpcResponse;
+        },
+      });
+
+      await React.act(async () => {
+        root.render(<Host />);
+      });
+
+      // 1. Send 1 at t=50000
+      await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+      expect(rpcCalls).toHaveLength(1);
+
+      // 2. Within 100 ms (< 500 ms cooldown), learner edits control and immediately clicks Send!
+      fakeNow += 100;
+      const oneInput = doc.querySelector('[data-testid="lab-option-one"] input')!;
+      await React.act(async () => {
+        oneInput.checked = true;
+        oneInput.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      });
+      expect(draftCalls).toHaveLength(1);
+
+      holdSecondRpc = true;
+      fakeNow += 50; // Still only 150 ms after Send 1!
+      await React.act(async () => {
+        const sendBtn = doc.querySelector('[data-testid="lab-act-button"]')!;
+        sendBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+        await nextTick();
+      });
+      expect(rpcCalls).toHaveLength(2);
+
+      // 3. While Send 2 is in flight (busyRef.current === true), a programmatic/queued edit is ignored
+      const draftCallsBeforeBusyEdit = draftCalls.length;
+      const allInput = doc.querySelector('[data-testid="lab-option-all"] input')!;
+      await React.act(async () => {
+        allInput.checked = true;
+        allInput.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      });
+      expect(draftCalls).toHaveLength(draftCallsBeforeBusyEdit);
+
+      await React.act(async () => {
+        resolvePendingRpc?.();
+        await nextTick();
+      });
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('(R3-8) background draft PATCH 409 dropping a settled lab draft shows LAB_CHANGED_ELSEWHERE_MESSAGE and restores focus off BODY without stealing external focus', async () => {
+    // Subcase A: BuildView finished in another tab disables focused checkbox -> focus restores inside lab
+    const round2Open: BuildScreen = {
+      goal: 'Send both tool results',
+      messages: [{ name: 'Request', code: '{"role":"user","content":"Hi"}' }],
+      round: 1,
+      piecesLabel: 'What goes into the next message?',
+      nextMessageName: 'Your next message',
+      pieces: [
+        { id: 'r1', label: 'Result 1', code: '{"type":"tool_result","tool_use_id":"c1"}' },
+        { id: 'r2', label: 'Result 2', code: '{"type":"tool_result","tool_use_id":"c2"}' },
+      ],
+      answer: null,
+      finished: false,
+    };
+    const round2Finished: BuildScreen = {
+      ...round2Open,
+      answer: {
+        type: 'done',
+        code: '{"role":"assistant","content":[{"type":"text","text":"All set."}]}',
+        why: 'Both results sent together.',
+        sentLabels: ['Result 1', 'Result 2'],
+      },
+      finished: true,
+    };
+
+    const buildHarness = createGenericLabHarness<BuildScreen, { pieces: string[] }>({
+      kind: 'request_lab',
+      form: 'build',
+      initial: {
+        revision: 1,
+        state: {
+          lab: { form: 'build', actionCount: 1, lastSubmissionId: 'r1_sub', screen: round2Open },
+          labDraft: { pieces: [] },
+          completed: false,
+        },
+      },
+      renderView: (context) => <BuildView context={context} />,
+      onLabAction: async () => {
+        throw new Error('Unexpected RPC');
+      },
+    });
+
+    await React.act(async () => {
+      root.render(<buildHarness.Host />);
+    });
+
+    const r1Checkbox = doc.querySelector('[data-testid="lab-option-r1"] input')!;
+    r1Checkbox.focus();
+    await React.act(async () => {
+      r1Checkbox.checked = true;
+      r1Checkbox.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    });
+    expect(doc.activeElement).toBe(r1Checkbox);
+
+    // Background draft PATCH 409 delivers another tab's finished BuildView (actionCount 1 -> 2)
+    // and clears dirtyDraftOverlay in the same React batch (dropSettledLabDraft).
+    await React.act(async () => {
+      buildHarness.getCtrl().setServerState({
+        revision: 2,
+        state: {
+          lab: {
+            form: 'build',
+            actionCount: 2,
+            lastSubmissionId: 'other_tab_done',
+            screen: round2Finished,
+          },
+          labDraft: { pieces: ['r1', 'r2'] },
+          completed: true,
+        },
+      });
+    });
+
+    expect(r1Checkbox.disabled).toBe(true);
+    expect(doc.querySelector('[data-testid="lab-error"]')?.textContent).toBe(
+      LAB_CHANGED_ELSEWHERE_MESSAGE
+    );
+    expect(doc.activeElement.tagName).not.toBe('BODY');
+    expect(doc.activeElement.disabled).toBe(false);
+    expect(doc.activeElement.closest('[data-testid="request-lab-widget"]')).not.toBeNull();
+
+    // Subcase B: TurnsView reset in another tab unmounts focused radio card -> focus restores inside lab,
+    // unless focus was already outside the lab (e.g. Tutor composer).
+    const turnsHarness = createGenericLabHarness<TestScreen, TestDraft>({
+      kind: 'request_lab',
+      form: 'turns',
+      initial: {
+        revision: 2,
+        state: {
+          lab: {
+            form: 'turns',
+            actionCount: 1,
+            lastSubmissionId: 't1',
+            screen: {
+              goal: 'Book a slot',
+              reply: 'Checking calendar',
+              cards: [{ id: 'two_left', label: '10:30 is free' }],
+            },
+          },
+          labDraft: { cardId: null },
+          completed: false,
+        },
+      },
+      renderView: (context) => <TestLabView context={context} />,
+      onLabAction: async () => {
+        throw new Error('Unexpected RPC');
+      },
+    });
+
+    await React.act(async () => {
+      root.render(<turnsHarness.Host />);
+    });
+
+    const cardInput = doc.querySelector('[data-testid="lab-option-two_left"] input')!;
+    cardInput.focus();
+    await React.act(async () => {
+      cardInput.checked = true;
+      cardInput.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    });
+    expect(doc.activeElement).toBe(cardInput);
+
+    // Another tab clicked Reset -> actionCount 1 -> 2, cards unmounted
+    await React.act(async () => {
+      turnsHarness.getCtrl().setServerState({
+        revision: 3,
+        state: {
+          lab: {
+            form: 'turns',
+            actionCount: 2,
+            lastSubmissionId: 'other_tab_reset',
+            screen: { goal: 'Book a slot', reply: null, cards: [] },
+          },
+          labDraft: { cardId: null },
+          completed: false,
+        },
+      });
+    });
+
+    expect(doc.querySelector('[data-testid="lab-error"]')?.textContent).toBe(
+      LAB_CHANGED_ELSEWHERE_MESSAGE
+    );
+    expect(doc.activeElement.tagName).not.toBe('BODY');
+    expect(doc.activeElement.disabled).toBe(false);
+    expect(doc.activeElement.closest('[data-testid="request-lab-widget"]')).not.toBeNull();
+
+    // Subcase C: focus is outside the lab (in Tutor composer) when another tab advances actionCount ->
+    // still shows LAB_CHANGED_ELSEWHERE_MESSAGE, MUST NOT steal focus from Tutor composer.
+    const tutorComposer = doc.createElement('textarea');
+    doc.body.appendChild(tutorComposer);
+    try {
+      const turnsHarness2 = createGenericLabHarness<TestScreen, TestDraft>({
+        kind: 'request_lab',
+        form: 'turns',
+        initial: {
+          revision: 2,
+          state: {
+            lab: {
+              form: 'turns',
+              actionCount: 1,
+              lastSubmissionId: 't1',
+              screen: {
+                goal: 'Book a slot',
+                reply: 'Checking calendar',
+                cards: [{ id: 'two_left', label: '10:30 is free' }],
+              },
+            },
+            labDraft: { cardId: null },
+            completed: false,
+          },
+        },
+        renderView: (context) => <TestLabView context={context} />,
+        onLabAction: async () => {
+          throw new Error('Unexpected RPC');
+        },
+      });
+
+      await React.act(async () => {
+        root.render(<turnsHarness2.Host />);
+      });
+
+      const cardInput2 = doc.querySelector('[data-testid="lab-option-two_left"] input')!;
+      await React.act(async () => {
+        cardInput2.checked = true;
+        cardInput2.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      });
+      tutorComposer.focus();
+      expect(doc.activeElement).toBe(tutorComposer);
+
+      await React.act(async () => {
+        turnsHarness2.getCtrl().setServerState({
+          revision: 3,
+          state: {
+            lab: {
+              form: 'turns',
+              actionCount: 2,
+              lastSubmissionId: 'other_tab_reset_2',
+              screen: { goal: 'Book a slot', reply: null, cards: [] },
+            },
+            labDraft: { cardId: null },
+            completed: false,
+          },
+        });
+      });
+
+      expect(doc.querySelector('[data-testid="lab-error"]')?.textContent).toBe(
+        LAB_CHANGED_ELSEWHERE_MESSAGE
+      );
+      expect(doc.activeElement).toBe(tutorComposer);
+    } finally {
+      doc.body.removeChild(tutorComposer);
+    }
+  });
+
+  it('(R3-9) unmounting useLab cancels pending post-action rAF so detached elements never scroll or move focus', async () => {
+    const cancelSpy = vi.spyOn(doc.defaultView, 'cancelAnimationFrame');
+    const tutorComposer = doc.createElement('textarea');
+    doc.body.appendChild(tutorComposer);
+    try {
+      const { Host } = createGenericLabHarness<TestScreen, TestDraft>({
+        kind: 'request_lab',
+        form: 'turns',
+        initial: {
+          revision: 1,
+          state: {
+            lab: {
+              form: 'turns',
+              actionCount: 0,
+              lastSubmissionId: null,
+              screen: { goal: 'Book a slot', reply: null, cards: [] },
+            },
+            labDraft: { cardId: null },
+            completed: false,
+          },
+        },
+        renderView: (context) => <TestLabView context={context} />,
+        onLabAction: async (ctrl, req) => {
+          const nextSnap = {
+            revision: 2,
+            state: {
+              lab: {
+                form: 'turns',
+                actionCount: 1,
+                lastSubmissionId: req.submissionId,
+                screen: {
+                  goal: 'Book a slot',
+                  reply: 'Checking calendar',
+                  cards: [{ id: 'two_left', label: '10:30 is free' }],
+                },
+              },
+              labDraft: { cardId: null },
+              completed: false,
+            },
+          };
+          ctrl.setServerState(nextSnap);
+          return { ok: true, revision: 2, surface: nextSnap } as unknown as RpcResponse;
+        },
+      });
+
+      await React.act(async () => {
+        root.render(<Host />);
+      });
+
+      // Trigger Send (queues rAF in doneRef effect) WITHOUT flushing rAF yet
+      await React.act(async () => {
+        const sendBtn = doc.querySelector('[data-testid="lab-act-button"]')!;
+        sendBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+        await nextTick();
+      });
+
+      tutorComposer.focus();
+      expect(doc.activeElement).toBe(tutorComposer);
+
+      // Unmount before rAF fires -> must cancel the queued rAF!
+      await React.act(async () => {
+        root.unmount();
+      });
+      expect(cancelSpy).toHaveBeenCalledTimes(1);
+
+      await React.act(async () => {
+        doc.defaultView.flushAnimationFrames();
+      });
+      expect(doc.activeElement).toBe(tutorComposer);
+
+      root = createRoot(container as unknown as HTMLElement);
+    } finally {
+      cancelSpy.mockRestore();
+      doc.body.removeChild(tutorComposer);
+    }
   });
 });
