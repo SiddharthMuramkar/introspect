@@ -209,6 +209,75 @@ describe('The Tutor and the focused card in "Go over your mistakes" (#159)', () 
     expect(tools).toEqual(expect.arrayContaining(['open_concept_check', 'search_docs']));
   }, 60_000);
 
+  it('keeps open_concept_check available on a 60-Q Mock Exam Debrief with 16 preloaded citations', async () => {
+    const chunks = Array.from({ length: 16 }, (_, i) => ({
+      id: `t159_cite_chk_${i + 1}`,
+      score: 0.9,
+      chunkText:
+        `Official documentation guidance for topic ${i + 1} explaining hooks, permissions, tool definitions, structured outputs, and batch processing rules in detail. `.repeat(
+          10
+        ),
+      headingPath: `Section ${i + 1} > Subsection ${i + 1}`,
+      sectionKey: `agent-sdk/doc-${i + 1}#section-${i + 1}`,
+      docSlug: `agent-sdk/doc-${i + 1}`,
+      sourcePortal: 'claude-code',
+      examDomains: ['d1'],
+      taskStatements: ['1.1'],
+      productArea: 'agent-sdk',
+      scopeStatus: 'in_scope',
+      symbols: [],
+      citationUrl: `https://code.claude.com/docs/en/agent-sdk/doc-${i + 1}#section-${i + 1}`,
+      docTitle: `Official Claude Documentation Part ${i + 1}`,
+      docVersion: 'v2.0',
+      chunkIndex: 0,
+      chunkCount: 1,
+    }));
+    setPineconeAdapter({
+      fetchCoreLessonSources: async () => ({
+        chunks,
+        resolvedNamespace: NAMESPACE,
+        degraded: false,
+        pineconeMs: 5,
+      }),
+      searchDocs: async () => ({
+        chunks: chunks.slice(0, 4),
+        resolvedNamespace: NAMESPACE,
+        degraded: false,
+        unscopedRetryUsed: false,
+        pineconeMs: 5,
+        rerankMs: 0,
+        rerankFallbackReason: null,
+        neighborExpansionCount: 0,
+        mode: 'rrf2',
+      }),
+    });
+
+    const { learner, sessionId } = await mockExamDebrief('t159_16_cites');
+    const turn1 = await learner.ask(
+      sessionId,
+      'Give me an extra practice question about this.',
+      [{ text: 'What made you pick that option?' }],
+      { focusItemPosition: 7 }
+    );
+    const [first1] = JSON.parse(turn1.sentToModel) as Array<{
+      tools?: Array<{ function: { name: string } }>;
+    }>;
+    const tools1 = (first1.tools ?? []).map((t) => t.function.name);
+    expect(tools1).toContain('open_concept_check');
+
+    const turn2 = await learner.ask(
+      sessionId,
+      'I am not sure. Please give me the practice question now.',
+      [{ text: 'Here is one to try.' }],
+      { focusItemPosition: 7 }
+    );
+    const [first2] = JSON.parse(turn2.sentToModel) as Array<{
+      tools?: Array<{ function: { name: string } }>;
+    }>;
+    const tools2 = (first2.tools ?? []).map((t) => t.function.name);
+    expect(tools2).toContain('open_concept_check');
+  }, 60_000);
+
   it('resolves extra_practice while open, alongside named Q44, and immediately after answering', async () => {
     const { learner, sessionId } = await mockExamDebrief('t159_extra_practice_lifecycle');
     const SECRET_RATIONALE = 'Only deterministic PreToolUse code blocks Friday deploys every time.';

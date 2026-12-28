@@ -707,32 +707,55 @@ async function streamLiveTutorPress(params: {
   totalMs: number;
   error?: string;
 }> {
-  const startedAt = performance.now();
-  const res = await fetch(`${params.baseUrl}/api/tutor`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Origin: params.baseUrl,
-      Cookie: params.cookie,
-    },
-    body: JSON.stringify({
-      sessionId: params.sessionId,
-      logicalTurnId: params.logicalTurnId,
-      showAnotherWay: true,
-      beatId: params.beatId,
-      beatIndex: params.beatIndex,
-      messages: [
-        {
-          id: `u_${params.logicalTurnId}`,
-          role: 'user',
-          parts: [{ type: 'text', text: 'Show me another way' }],
-        },
-      ],
-    }),
-  });
-  if (!res.ok || !res.body) {
+  let startedAt = performance.now();
+  let res: Response | null = null;
+  let lastErrorBody = '';
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    startedAt = performance.now();
+    const logicalTurnId = attempt === 0 ? params.logicalTurnId : `${params.logicalTurnId}_r${attempt}`;
+    res = await fetch(`${params.baseUrl}/api/tutor`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: params.baseUrl,
+        Cookie: params.cookie,
+      },
+      body: JSON.stringify({
+        sessionId: params.sessionId,
+        logicalTurnId,
+        showAnotherWay: true,
+        beatId: params.beatId,
+        beatIndex: params.beatIndex,
+        messages: [
+          {
+            id: `u_${logicalTurnId}`,
+            role: 'user',
+            parts: [{ type: 'text', text: 'Show me another way' }],
+          },
+        ],
+      }),
+    });
+    if (res.ok && res.body) break;
+    lastErrorBody = await res.text().catch(() => '');
+    if (res.status === 429 && attempt < 2) {
+      let waitSec = Number(res.headers.get('retry-after') ?? '');
+      if (!Number.isFinite(waitSec) || waitSec <= 0) {
+        try {
+          const parsed = JSON.parse(lastErrorBody) as { retryAfterSeconds?: number; retryAfterSec?: number };
+          waitSec = Number(parsed.retryAfterSeconds ?? parsed.retryAfterSec ?? 15);
+        } catch {
+          waitSec = 15;
+        }
+      }
+      const sleepMs = Math.min(65_000, Math.max(1_000, Math.ceil(waitSec + 1) * 1000));
+      await new Promise((resolve) => setTimeout(resolve, sleepMs));
+      continue;
+    }
+    break;
+  }
+  if (!res || !res.ok || !res.body) {
     return {
-      rawSse: await res.text().catch(() => ''),
+      rawSse: lastErrorBody,
       viewOpened: false,
       widgetKind: null,
       surfaceId: null,
@@ -741,7 +764,7 @@ async function streamLiveTutorPress(params: {
       introText: '',
       viewVisibleMs: null,
       totalMs: Math.round((performance.now() - startedAt) * 10) / 10,
-      error: `HTTP ${res.status}`,
+      error: `HTTP ${res?.status ?? 0}`,
     };
   }
 

@@ -3852,7 +3852,7 @@ async function runProductionTutorTurnRegistered(
         })
       ));
       const systemInputTokens =
-        estimateModelInputTokens(withShortSources(compacted.immutableSystemPrompt)) +
+        estimateTokens(String(withShortSources(compacted.immutableSystemPrompt))) +
         MODEL_INPUT_FRAMING_TOKENS;
       const stepInputEstimates: number[] = [];
       /** The same with the full passages, to compare with what the provider reports. */
@@ -3868,7 +3868,7 @@ async function runProductionTutorTurnRegistered(
       }
 
       function estimatedFullInput(messages: ModelMessage[], activeTools: string[]): number {
-        return estimateModelInputTokens(currentSystemPrompt()) +
+        return estimateTokens(currentSystemPrompt()) +
           MODEL_INPUT_FRAMING_TOKENS + estimateModelInputTokens(messages) +
           estimatedTools(activeTools);
       }
@@ -4070,10 +4070,25 @@ async function runProductionTutorTurnRegistered(
                 estimatedInput(messages, names) * scale + finalInputReserve <= inputRemaining);
           };
           // A long mock exam leaves no room for the loaders' results. The question on screen is in
-          // the prompt already, so practice and search stay.
+          // the prompt already, so fall back cleanly: drop loaders -> keep practice+search -> keep practice.
           const withoutLoaders = allToolNames.filter((name) => !extraDebriefToolNames.includes(name));
-          const availableTools = messagesFor(allToolNames) ? allToolNames : withoutLoaders;
-          const toolMessages = messagesFor(availableTools);
+          const practiceAndSearch = withoutLoaders.filter(
+            (name) => name === 'open_concept_check' || name === 'search_docs'
+          );
+          const practiceOnly = withoutLoaders.filter((name) => name === 'open_concept_check');
+          const toolLadder = isDebrief
+            ? [allToolNames, withoutLoaders, practiceAndSearch, practiceOnly]
+            : [allToolNames];
+          let availableTools: string[] = [];
+          let toolMessages: ModelMessage[] | undefined;
+          for (const candidateTools of toolLadder) {
+            const matched = messagesFor(candidateTools);
+            if (matched) {
+              availableTools = candidateTools;
+              toolMessages = matched;
+              break;
+            }
+          }
           pendingTagRepairHint = null;
           const activeTools = toolMessages ? availableTools : [];
           const messages =
