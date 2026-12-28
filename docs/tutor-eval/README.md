@@ -42,7 +42,7 @@ Full replies: [before](./2026-12-27-before.md), [after](./2026-12-27-after.md). 
 Claude grades the saved replies of a run, through Claude Code on the machine that starts it. Each reply gets its own call, without tools, project instructions or a hint of which Tutor wrote it. CI uses a stand-in and never calls a model.
 
 ```sh
-G="pnpm exec tsx scripts/beginner/grade-cli.ts"
+G="pnpm exec tsx scripts/eval-beginner.ts"
 $G --grade <run>                                   # continues after a stop
 $G --save-baseline <run> <run> <run>               # writes beginner-baseline.json here
 $G --report <run>                                  # compares with the baseline, writes report.md in the run folder

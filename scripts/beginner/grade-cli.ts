@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { parseFlags, writeFileAtomic } from '../lib/eval-run';
 import { GRADER_MODEL } from './claude-check';
 import { checkControl, CONTROLS, makeControl, type Control } from './controls';
@@ -29,6 +29,11 @@ export const GRADER_USAGE = `Start one of these by hand:
 Also: --concurrency <n>, --baseline <file>.
 Exit codes add up: 1 no result, 2 questions, 4 conversations, 8 new views, 16 sources, 32 a limit,
 64 a control that did not do its work.`;
+
+/** Every run asks for the model that graded the baseline. */
+export async function graderModel(baselineFile = BASELINE_FILE): Promise<string> {
+  return (await readBaseline(baselineFile))?.graderModel ?? GRADER_MODEL;
+}
 
 export interface GraderCliOptions {
   log?: (line: string) => void;
@@ -67,8 +72,7 @@ export async function runGraderCli(argv: readonly string[], options: GraderCliOp
   const baselineFile = values['--baseline'] ?? BASELINE_FILE;
   const baseline = await readBaseline(baselineFile);
   const grading = {
-    // Every run asks for the model that graded the baseline.
-    model: baseline?.graderModel ?? GRADER_MODEL,
+    model: await graderModel(baselineFile),
     concurrency,
     log,
     retryDelayMs: options.retryDelayMs,
@@ -139,14 +143,4 @@ function parseArguments(argv: readonly string[]) {
     values: ['--grade', '--report', '--control', '--regrade', '--from', '--model', '--out', '--runs-dir', '--baseline', '--concurrency'],
   });
   return { values, runs };
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  runGraderCli(process.argv.slice(2)).then(
-    (code) => (process.exitCode = code),
-    (err) => {
-      console.error((err as Error).message);
-      process.exitCode = EXIT.noResult;
-    }
-  );
 }

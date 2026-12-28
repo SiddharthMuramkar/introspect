@@ -174,8 +174,8 @@ export async function collect(options: CollectOptions, index: PineconeTestAdapte
   }
 }
 
-/** A run against the live, shared document index and the real Tutor model. */
-export async function collectLive(options: CollectOptions): Promise<void> {
+/** A run against the live, shared document index and the real Tutor model. Returns the run folder. */
+export async function collectLive(options: CollectOptions): Promise<string> {
   requireLocalPostgres();
   const indexHost = process.env.PINECONE_INDEX_HOST;
   if (!process.env.PINECONE_API_KEY || !indexHost) throw new Error('Set PINECONE_API_KEY and PINECONE_INDEX_HOST for read access.');
@@ -188,4 +188,5 @@ export async function collectLive(options: CollectOptions): Promise<void> {
   console.log(options.sourcesOnly
     ? `Saved ${out}/sources.json`
     : `Collected ${run.itemsSaved} of ${run.itemsPlanned} replies in ${out}. Tutor cost $${((run.tutorCostMicrousd ?? 0) / 1e6).toFixed(4)}. Not graded yet.`);
+  return out;
 }

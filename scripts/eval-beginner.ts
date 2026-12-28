@@ -1,10 +1,18 @@
 import { registerHooks } from 'node:module';
 import { cases } from './beginner/cases';
 import { requireClaudeCode } from './beginner/claude-check';
+import { GRADER_MODES, GRADER_USAGE, graderModel, runGraderCli } from './beginner/grade-cli';
 import { parseFlags } from './lib/eval-run';
 import { loadDotEnvDefaults } from './lib/load-dotenv';
 
-const NOT_BUILT = ['--grade', '--report', '--save-baseline', '--control', '--regrade'];
+const USAGE = `The beginner Tutor test (#153). Start it by hand.
+  --namespace <read namespace> --private-dir <path>   ask, grade and report in one go
+  --collect ...                                       only ask, and save the replies
+  --sources-only ...                                  only count the loaded sources
+  --list                                              print the questions
+Also for these: --out <new run folder>, --learners <n>. With --collect: --only <item ids>.
+
+${GRADER_USAGE}`;
 
 /** Never print a key or the index host, even inside an error from a library. */
 function withoutSecrets(message: string): string {
@@ -14,20 +22,26 @@ function withoutSecrets(message: string): string {
 
 async function main() {
   const argv = process.argv.slice(2);
-  // Grading, scoring and reports (#153) go here. Until then these modes, and a run without a mode, refuse.
-  const unbuilt = argv.find(arg => NOT_BUILT.includes(arg.split('=')[0]));
-  if (unbuilt || argv.length === 0) throw new Error(`${unbuilt ?? 'A full run'} is not built yet. Nothing was tested.`);
+  if (argv.includes('--help')) return console.log(USAGE);
+  if (argv.some(arg => (GRADER_MODES as readonly string[]).includes(arg.split('=')[0]))) {
+    process.exitCode = await runGraderCli(argv);
+    return;
+  }
 
   const { switches, values } = parseFlags(argv, {
     switches: ['--list', '--sources-only', '--collect'],
-    values: ['--out', '--namespace', '--private-dir', '--only', '--learners'],
+    values: ['--out', '--namespace', '--private-dir', '--only', '--learners', '--concurrency', '--baseline'],
   });
+  if (switches.size > 1) throw new Error(`Pass one mode at a time: ${[...switches].join(' or ')}.`);
   if (switches.has('--list')) return console.log(JSON.stringify(cases));
 
   const sourcesOnly = switches.has('--sources-only');
-  if (sourcesOnly === switches.has('--collect')) throw new Error('Pass --collect or --sources-only. A full run is not built yet.');
+  const allInOne = switches.size === 0;
+  if (values['--only'] && !switches.has('--collect')) throw new Error('--only goes with --collect. Part of a run has no result.');
+  const grading = (['--concurrency', '--baseline'] as const).flatMap(name => (values[name] ? [name, values[name]] : []));
+  if (grading.length && !allInOne) throw new Error(`${grading[0]} goes with grading, and this mode does not grade.`);
   if (process.env.CI) throw new Error('Start this test by hand. CI must not call real models.');
-  if (!sourcesOnly) requireClaudeCode();
+  if (!sourcesOnly) requireClaudeCode(await graderModel(values['--baseline']));
   loadDotEnvDefaults();
   const namespace = values['--namespace'] ?? process.env.PINECONE_NAMESPACE;
   const privateDir = values['--private-dir'];
@@ -43,7 +57,7 @@ async function main() {
     },
   });
   const { collectLive } = await import('./beginner/collect');
-  await collectLive({
+  const run = await collectLive({
     out: values['--out'],
     namespace,
     privateDir,
@@ -51,6 +65,7 @@ async function main() {
     only: values['--only']?.split(','),
     learnersAtOnce: values['--learners'] ? Number(values['--learners']) : undefined,
   });
+  if (allInOne) process.exitCode = (await runGraderCli(['--grade', run, ...grading])) || (await runGraderCli(['--report', run, ...grading]));
 }
 
 main().catch(error => {

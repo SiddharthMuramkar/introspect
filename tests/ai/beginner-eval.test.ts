@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { writeRun } from '../helpers/beginner-run';
 
 const cli = ['node_modules/tsx/dist/cli.mjs', 'scripts/eval-beginner.ts'];
 
@@ -45,16 +46,47 @@ case "$1" in --version) echo 1;; auth) echo '{"loggedIn": ${loggedIn}}';; *) ${c
     rmSync(bin, { recursive: true });
   }
 });
-it.each([[], ['--grade', 'run'], ['--report', 'run'], ['--save-baseline', 'run'], ['--control', 'false-sentence'], ['--regrade', '20']])(
-  'refuses a mode that is not built, so it can never look like a pass: %s',
-  (...mode) => {
-    const result = spawnSync(process.execPath, [...cli, ...mode], {
-      encoding: 'utf8', env: { NODE_ENV: 'test', PATH: process.env.PATH },
+it('grades nothing without Claude Code', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'beginner-eval-'));
+  try {
+    writeRun(root, 'run');
+    const result = spawnSync(process.execPath, [...cli, '--grade', path.join(root, 'run')], {
+      encoding: 'utf8', env: { NODE_ENV: 'test', PATH: '/missing' },
     });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('not built');
+    expect(result.stderr).toContain('Claude Code');
+  } finally {
+    rmSync(root, { recursive: true });
   }
-);
+});
+it('hands the exit code of a report on, so a failed run fails the command', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'beginner-eval-'));
+  try {
+    writeRun(root, 'run', { edit: item => { if (item.itemId === 'd1-01') item.cutOff = true; } });
+    const result = spawnSync(process.execPath, [...cli, '--report', path.join(root, 'run')], {
+      encoding: 'utf8', env: { NODE_ENV: 'test', PATH: process.env.PATH },
+    });
+    // No grades, and a missed limit.
+    expect(result.status).toBe(1 + 32);
+    expect(result.stdout).toContain('No result');
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+it.each([
+  [[], 'Claude Code'],
+  [['--only', 'd1-01'], '--only goes with --collect'],
+  [['--collect', '--sources-only'], 'one mode'],
+  [['--collect', '--concurrency', '2'], 'does not grade'],
+  [['--collect', '--grade', 'run'], '--collect'],
+  [['--nonsense'], '--nonsense'],
+])('refuses %j before it asks anything', (args, reason) => {
+  const result = spawnSync(process.execPath, [...cli, ...args], {
+    encoding: 'utf8', env: { NODE_ENV: 'test', PATH: '/missing' },
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(reason);
+});
 it('rejects non-local test databases before a source check', () => {
   const result = spawnSync(process.execPath, [...cli, '--sources-only', '--out', 'unused',
     '--namespace', 'exam', '--private-dir', 'fixtures'], {
