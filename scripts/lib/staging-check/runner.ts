@@ -43,7 +43,10 @@ export type TurnFacts = Pick<
   | 'inputTokens'
   | 'completionTokens'
   | 'cachedTokens'
->;
+> & {
+  /** True when the turn emitted at least one A2UI surface (`data-a2ui`). */
+  openedView: boolean;
+};
 
 export type ViewTurn = { beforePress: () => Promise<void> } & (
   | { kind: 'show_another_way'; lessonId: string }
@@ -83,13 +86,15 @@ const FAILED_TURN: TurnFacts = {
   inputTokens: null,
   completionTokens: null,
   cachedTokens: null,
+  openedView: false,
 };
 
 /** A turn that opened a view counts as answered, also when it says nothing next to it. */
 export function readTurnFacts(turn: ParsedTutorTurnResult): TurnFacts {
   const status = turn.turnStatusParts.at(-1);
+  const openedView = turn.a2uiParts.length > 0;
   const answered =
-    isAnsweredTutorStream(turn) || (isCompletedTutorStream(turn) && turn.a2uiParts.length > 0);
+    isAnsweredTutorStream(turn) || (isCompletedTutorStream(turn) && openedView);
   return {
     turnId: turn.turnId,
     answered,
@@ -101,6 +106,7 @@ export function readTurnFacts(turn: ParsedTutorTurnResult): TurnFacts {
     inputTokens: turn.inputTokens,
     completionTokens: turn.completionTokens,
     cachedTokens: turn.cachedTokens,
+    openedView,
   };
 }
 
@@ -271,14 +277,19 @@ export async function runStagingCheck(options: StagingCheckOptions): Promise<Sta
     try {
       for (const turn of open) {
         if (stopReason) return;
-        const facts = await runTurn(client, browser, pacer, turn, test);
+        const { openedView, ...facts } = await runTurn(client, browser, pacer, turn, test);
         // A chat turn that asks for a view becomes "Show me another way" on the server.
-        const kind = turn.kind === 'lesson_chat' && facts.effort === 'low' ? 'show_another_way' : turn.kind;
+        // Require an opened view before reclassifying so misrouted plain lesson_chat turns fail fast.
+        const kind =
+          turn.kind === 'lesson_chat' && facts.effort === 'low' && openedView
+            ? 'show_another_way'
+            : turn.kind;
         const reported = {
           observedModelId: facts.modelId,
           observedReasoningEffort: facts.effort,
         };
         const fits = settingsThatFit(kind, reported);
+        const fitsSetting = facts.modelId === null || fits.includes(setting);
         append({
           type: 'turn',
           id: turn.id,
@@ -286,7 +297,7 @@ export async function runStagingCheck(options: StagingCheckOptions): Promise<Sta
           kind: turn.kind,
           ...facts,
           // A turn that never reached the model reports no tier. It counts as unanswered instead.
-          fitsSetting: facts.modelId === null || fits.includes(setting),
+          fitsSetting,
         });
         finished += 1;
         if (facts.failure) log(`${turn.id}: ${facts.failure}`);
@@ -294,6 +305,10 @@ export async function runStagingCheck(options: StagingCheckOptions): Promise<Sta
         if (fits.length === 1 && fits[0] !== setting) {
           stopReason ??= new Error(
             `${turn.id} ran with Ultra ${fits[0]}, but this run expects ${setting}. Check the variable and redeploy.`
+          );
+        } else if (facts.modelId !== null && !fitsSetting) {
+          stopReason ??= new Error(
+            `${turn.id} (${turn.kind}) ran with ${facts.modelId}/${facts.effort ?? 'unknown'}, which does not fit Ultra ${setting}.`
           );
         }
       }

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PreviewHttpClient, SecretScrubber, makeUserUiMessage } from '../../scripts/lib/preview-harness';
 import { compareReports } from '../../scripts/lib/staging-check/report';
 import {
+  readRunFile,
   readTurnFacts,
   runStagingCheck,
   type CheckLearner,
@@ -155,5 +156,116 @@ describe('Staging check runner against the local preview server (#157)', () => {
       options({ createPacer: () => ({ waitForStart: async () => void (waits += 1) }) as never })
     );
     expect(waits).toBe(188);
+  });
+
+  it('fails fast and marks fitsSetting false when lesson_chat reports effort low without opening a view', async () => {
+    server = await startLocalPreviewServer({
+      extraLearnerTokens: TOKENS,
+      ultraEnabled: true,
+      lessonChatPolicyAsShowAnotherWay: true,
+    });
+    const runFile = path.join(dir, 'misrouted-chat.jsonl');
+    await expect(
+      runStagingCheck(
+        options({
+          setting: 'on',
+          runFile,
+          learners: learners(1, 1),
+          plan: [
+            [
+              {
+                id: 'chat-1',
+                kind: 'lesson_chat',
+                lessonId: 'topic-1-3-lesson-3',
+                prompt: 'Plain question without any view.',
+              },
+              {
+                id: 'chat-2',
+                kind: 'lesson_chat',
+                lessonId: 'topic-1-3-lesson-3',
+                prompt: 'Second plain question that should not run after fail-fast.',
+              },
+            ],
+          ],
+        })
+      )
+    ).rejects.toThrow(/chat-1.*does not fit Ultra on/);
+    const saved = readRunFile(runFile);
+    expect(saved.turns).toHaveLength(1);
+    expect(saved.turns[0]).toMatchObject({ id: 'chat-1', effort: 'low', fitsSetting: false });
+    expect('openedView' in saved.turns[0]).toBe(false);
+
+    // Same regression with Ultra off (base/low without opening a view) must also fail fast.
+    server.faults.ultraEnabled = false;
+    const offRunFile = path.join(dir, 'misrouted-chat-off.jsonl');
+    await expect(
+      runStagingCheck(
+        options({
+          setting: 'off',
+          runFile: offRunFile,
+          learners: learners(2, 2),
+          plan: [
+            [
+              {
+                id: 'chat-off-1',
+                kind: 'lesson_chat',
+                lessonId: 'topic-1-3-lesson-3',
+                prompt: 'Plain question without any view.',
+              },
+            ],
+          ],
+        })
+      )
+    ).rejects.toThrow(/chat-off-1.*does not fit Ultra off/);
+    const savedOff = readRunFile(offRunFile);
+    expect(savedOff.turns).toHaveLength(1);
+    expect(savedOff.turns[0]).toMatchObject({ id: 'chat-off-1', effort: 'low', fitsSetting: false });
+  });
+
+  it('accepts a lesson_chat turn on low/Ultra when it genuinely opened a view, and still rejects wrong Ultra setting', async () => {
+    server = await startLocalPreviewServer({
+      extraLearnerTokens: TOKENS,
+      ultraEnabled: true,
+      lessonChatPolicyAsShowAnotherWay: true,
+    });
+    const okReport = await runStagingCheck(
+      options({
+        setting: 'on',
+        runFile: path.join(dir, 'handoff-on.jsonl'),
+        learners: learners(1, 1),
+        plan: [
+          [
+            {
+              id: 'chat-view-1',
+              kind: 'lesson_chat',
+              lessonId: 'topic-1-3-lesson-3',
+              prompt: 'open ArchitectureDiagram for hooks',
+            },
+          ],
+        ],
+      })
+    );
+    expect(okReport.wrongPolicy).toEqual([]);
+    expect(okReport.kinds.lesson_chat.policies).toEqual({ 'ultra/low': 1 });
+
+    await expect(
+      runStagingCheck(
+        options({
+          setting: 'off',
+          runFile: path.join(dir, 'handoff-mismatch.jsonl'),
+          learners: learners(2, 2),
+          plan: [
+            [
+              {
+                id: 'chat-view-2',
+                kind: 'lesson_chat',
+                lessonId: 'topic-1-3-lesson-3',
+                prompt: 'open ArchitectureDiagram for hooks',
+              },
+            ],
+          ],
+        })
+      )
+    ).rejects.toThrow(/ran with Ultra on/);
   });
 });

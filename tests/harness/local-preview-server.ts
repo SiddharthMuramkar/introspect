@@ -46,6 +46,8 @@ export interface LocalPreviewFaults {
   ultraEnabled?: boolean;
   /** Turns the setting on after this many turns, like a redeploy in the middle of a run. */
   ultraEnabledAfterTurns?: number;
+  /** Routes lesson_chat turns through show_another_way tier/effort headers (for policy checks). */
+  lessonChatPolicyAsShowAnotherWay?: boolean;
   testAdapterEnabled?: boolean;
   exposeModelAdjusterInHtml?: boolean;
   exposeModelAdjusterInApi?: boolean;
@@ -1715,7 +1717,7 @@ export async function startLocalPreviewServer(
         const turnKind =
           session.kind === 'debrief'
             ? 'debrief'
-            : body.showAnotherWay === true
+            : body.showAnotherWay === true || faults.lessonChatPolicyAsShowAnotherWay
               ? 'show_another_way'
               : 'lesson_chat';
         const ultraOn =
