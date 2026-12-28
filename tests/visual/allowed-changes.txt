@@ -101,3 +101,7 @@ lesson-next-fix #165
 course-next-fix #165
 mock-results-round-done #165
 test-results-round-done #165
+course-questions #184
+questions #184
+questions-answered #184
+questions-end #184

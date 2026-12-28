@@ -2309,6 +2309,151 @@ test.describe('Look-lock visual capture suite', () => {
       viewportId,
     });
 
+    // =========================================================================
+    // Daily Recall Questions (#184): course-questions, questions, questions-answered, questions-end
+    // =========================================================================
+    const recallDay1Iso = '2026-06-15T14:00:00.000Z';
+    const recallDay2Iso = '2026-06-16T14:00:00.000Z';
+    try {
+      await configureVisualAdapters(page, { reset: true, fixedNowIso: recallDay2Iso });
+      await freezeBrowserClock(page, recallDay2Iso);
+
+      const { learnerId: recallLearnerId } = await signInVisualLearner(page, {
+        workosUserId: `visual_184_recall_${viewportId}`,
+        email: 'recall-visual@introspect.test',
+      });
+      const recallOrigin = page.url().startsWith('http')
+        ? new URL(page.url()).origin
+        : `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3241}`;
+      await page.context().addCookies([
+        {
+          name: 'introspect_tz',
+          value: 'UTC',
+          url: recallOrigin,
+        },
+      ]);
+
+      const recallPool = new Pool({ connectionString: dbUrl });
+      try {
+        // Match course-part-way progress on Day 1 so Domain 1 stays open and Next tag stays intact.
+        await recallPool.query(
+          `INSERT INTO lesson_progress (
+             learner_id, lesson_id, status, current_beat_index, total_beats,
+             completed_beats_json, completed_at, updated_at, last_worked_at,
+             last_quiz_correct_count, last_quiz_total_count, last_quiz_missed_beats_json
+           )
+           VALUES
+             ($1, 'topic-1-1-lesson-1', 'completed', 1, 2, '[0,1]', $2, $2, $2, 1, 3, '[0,1]'),
+             ($1, 'topic-3-1-lesson-1', 'completed', 1, 2, '[0,1]', $2, $2, $2, 3, 3, '[]')
+           ON CONFLICT (learner_id, lesson_id) DO UPDATE
+              SET status = EXCLUDED.status,
+                  current_beat_index = EXCLUDED.current_beat_index,
+                  total_beats = EXCLUDED.total_beats,
+                  completed_beats_json = EXCLUDED.completed_beats_json,
+                  completed_at = EXCLUDED.completed_at,
+                  updated_at = EXCLUDED.updated_at,
+                  last_worked_at = EXCLUDED.last_worked_at,
+                  last_quiz_correct_count = EXCLUDED.last_quiz_correct_count,
+                  last_quiz_total_count = EXCLUDED.last_quiz_total_count,
+                  last_quiz_missed_beats_json = EXCLUDED.last_quiz_missed_beats_json`,
+          [recallLearnerId, recallDay1Iso]
+        );
+        await recallPool.query(
+          `INSERT INTO recall_items (
+             id, learner_id, target_key, lesson_id, beat_id, preferred_quiz_asset_id,
+             source_kind, stage, due_local_date, queued_at, created_at, updated_at
+           )
+           VALUES
+             ($1, $2, 'topic-1-1-lesson-1::beat_1_route_flow::asset_ll_d1_quiz_1', 'topic-1-1-lesson-1', 'beat_1_route_flow', 'asset_ll_d1_quiz_1', 'missed', 'pending_first', '2026-06-16', '2026-06-15T14:00:00.000Z', '2026-06-15T14:00:00.000Z', '2026-06-15T14:00:00.000Z'),
+             ($3, $2, 'topic-1-1-lesson-1::beat_2_stop_checks::asset_ll_d1_quiz_3', 'topic-1-1-lesson-1', 'beat_2_stop_checks', 'asset_ll_d1_quiz_3', 'missed', 'pending_first', '2026-06-16', '2026-06-15T14:01:00.000Z', '2026-06-15T14:01:00.000Z', '2026-06-15T14:01:00.000Z'),
+             ($4, $2, 'topic-2-1-lesson-1::beat_1_tool_boundary::asset_ll_d2_quiz_1', 'topic-2-1-lesson-1', 'beat_1_tool_boundary', 'asset_ll_d2_quiz_1', 'missed', 'pending_first', '2026-06-16', '2026-06-15T14:02:00.000Z', '2026-06-15T14:02:00.000Z', '2026-06-15T14:02:00.000Z')`,
+          [
+            `ri_ll_184_1_${viewportId}`,
+            recallLearnerId,
+            `ri_ll_184_2_${viewportId}`,
+            `ri_ll_184_3_${viewportId}`,
+          ]
+        );
+      } finally {
+        await recallPool.end();
+      }
+
+      await page.goto('/course');
+      const primaryBlock = page.getByTestId('course-home-primary-action');
+      await expect(primaryBlock).toBeVisible({ timeout: 15_000 });
+      await expect(primaryBlock).toContainText('Worth another look');
+      await expect(primaryBlock).toContainText('3 questions from earlier lessons');
+      await expect(primaryBlock).toContainText('The same ideas in new cases');
+      await expect(page.getByTestId('primary-action-cta')).toHaveText('Answer 3 questions');
+      await expect(page.getByTestId('course-skip-recall-today')).toHaveText('Skip today');
+      await captureFullPage(page, captureDir, viewportId, 'course-questions');
+
+      await page.getByTestId('primary-action-cta').click();
+      await page.waitForURL('**/questions', { timeout: 15_000 });
+      await expect(page.getByTestId('questions-header-title')).toHaveText(
+        'Questions from earlier lessons'
+      );
+      await expect(page.getByTestId('quiz-progress-indicator')).toContainText('Question 1 of 3');
+      await expect(page.getByTestId('quiz-back-to-course-link')).toHaveText('Back to course');
+      await expect(
+        page.getByTestId('workspace-tutor-pane').locator('[data-testid^="message-"]')
+      ).toHaveCount(0);
+      const q1Card = page.getByTestId('lesson-quiz-panel').getByTestId('concept-check-card');
+      await expect(q1Card).toBeVisible({ timeout: 20_000 });
+      await captureViewportPage(page, captureDir, viewportId, 'questions');
+
+      // Answer Q1 wrongly to capture the refresher box
+      await q1Card
+        .locator('[data-testid^="concept-check-option-"]')
+        .filter({ hasText: 'looking up route now' })
+        .click();
+      await q1Card.getByTestId('concept-check-submit').click();
+      await expect(page.getByTestId('quiz-missed-step-callout')).toContainText(
+        'Need a quick refresher? This question is from',
+        { timeout: 10_000 }
+      );
+      await expect(page.getByTestId('quiz-missed-step-link')).toHaveText('Open the step');
+      await captureViewportPage(page, captureDir, viewportId, 'questions-answered');
+
+      // Q2 right
+      await page.getByTestId('quiz-next-button').click();
+      const q2Card = page.getByTestId('lesson-quiz-panel').getByTestId('concept-check-card');
+      await expect(page.getByTestId('quiz-progress-indicator')).toContainText('Question 2 of 3');
+      await expect(q2Card).toBeVisible({ timeout: 15_000 });
+      await q2Card
+        .locator('[data-testid^="concept-check-option-"]')
+        .filter({ hasText: /end_turn.*no pending tool call/i })
+        .click();
+      await q2Card.getByTestId('concept-check-submit').click();
+      await expect(q2Card.getByTestId('concept-check-feedback')).toBeVisible({ timeout: 10_000 });
+
+      // Q3 right
+      await page.getByTestId('quiz-next-button').click();
+      const q3Card = page.getByTestId('lesson-quiz-panel').getByTestId('concept-check-card');
+      await expect(page.getByTestId('quiz-progress-indicator')).toContainText('Question 3 of 3');
+      await expect(q3Card).toBeVisible({ timeout: 15_000 });
+      await q3Card
+        .locator('[data-testid^="concept-check-option-"]')
+        .filter({ hasText: /clear boundary/i })
+        .click();
+      await q3Card.getByTestId('concept-check-submit').click();
+      await expect(q3Card.getByTestId('concept-check-feedback')).toBeVisible({ timeout: 10_000 });
+
+      await page.getByTestId('quiz-finish-button').click();
+      await expect(page.getByTestId('lesson-end-screen')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('lesson-end-screen')).toContainText('Done for today');
+      await expect(page.getByTestId('lesson-quiz-score')).toHaveText('You got 2 out of 3');
+      await expect(page.getByTestId('lesson-end-screen')).toContainText(
+        'The one you missed comes back tomorrow.'
+      );
+      await expect(page.getByTestId('lesson-end-next-cta')).toHaveText('Back to course');
+      await expect(page.getByTestId('end-missed-step-link-0')).toHaveText('Open the step');
+      await captureViewportPage(page, captureDir, viewportId, 'questions-end');
+    } finally {
+      await configureVisualAdapters(page, { fixedNowIso: LOOK_LOCK_FIXED_NOW_ISO });
+      await freezeBrowserClock(page, LOOK_LOCK_FIXED_NOW_ISO);
+    }
+
     // Save runtime design snapshot (resolved shared classes + layout widths for this viewport)
     await fs.mkdir(captureDir, { recursive: true });
     await fs.writeFile(
@@ -2328,7 +2473,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 123 canonical screenshots exist for this viewport
+    // Verify all 127 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

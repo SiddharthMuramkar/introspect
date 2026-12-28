@@ -27,11 +27,12 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'verify-email',
   'page-not-found',
 
-  // Course (9)
+  // Course (10)
   'course-new',
   'course-part-way',
   'course-test-failed',
   'course-next-fix',
+  'course-questions',
   'topic',
   'topic-practice',
   'topic-test-failed',
@@ -170,6 +171,11 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'debrief',
   'debrief-question',
   'debrief-cited',
+
+  // Daily recall questions (3)
+  'questions',
+  'questions-answered',
+  'questions-end',
 ] as const;
 
 export type LookLockScreenshotName = (typeof LOOK_LOCK_SCREENSHOT_NAMES)[number];

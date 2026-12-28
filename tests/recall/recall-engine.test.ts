@@ -219,6 +219,18 @@ async function buildTempTwinsReleaseDir(): Promise<string> {
   };
   manifest.version_label = 'recall-engine-test-v2';
 
+  // Strip any twins shipped inside look-lock so this temp fixture controls its own twin set.
+  manifest.widget_assets = manifest.widget_assets.filter((relPath) => {
+    const abs = path.join(dir, relPath);
+    if (!fs.existsSync(abs)) return false;
+    const raw = YAML.parse(fs.readFileSync(abs, 'utf8')) as { twin_of_asset_id?: string };
+    if (raw?.twin_of_asset_id) {
+      fs.unlinkSync(abs);
+      return false;
+    }
+    return true;
+  });
+
   for (const twin of twins) {
     const relPath = `assets/${twin.asset_id}.yaml`;
     fs.writeFileSync(path.join(dir, relPath), YAML.stringify(twin), 'utf8');
@@ -249,8 +261,49 @@ async function createTestLearner(tag: string) {
   return upsertLearnerByWorkOsUserId(`wos_recall_${tag}`, `recall-${tag}@example.com`);
 }
 
+async function buildTempNoTwinsReleaseDir(): Promise<string> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'introspect-recall-no-twins-'));
+  fs.cpSync(LOOK_LOCK_DIR, dir, { recursive: true });
+
+  const manifestPath = path.join(dir, 'release-manifest.yaml');
+  const manifest = YAML.parse(fs.readFileSync(manifestPath, 'utf8')) as {
+    version_label: string;
+    widget_assets: string[];
+  };
+  manifest.version_label = 'recall-engine-test-v1-no-twins';
+  manifest.widget_assets = manifest.widget_assets.filter((relPath) => {
+    const abs = path.join(dir, relPath);
+    if (!fs.existsSync(abs)) return false;
+    const raw = YAML.parse(fs.readFileSync(abs, 'utf8')) as { twin_of_asset_id?: string };
+    if (raw?.twin_of_asset_id) {
+      fs.unlinkSync(abs);
+      return false;
+    }
+    return true;
+  });
+  fs.writeFileSync(manifestPath, YAML.stringify(manifest), 'utf8');
+
+  const bundle = await loadContentRelease({ dir, requireApprovals: false });
+  const approvalsPath = path.join(dir, 'approvals.yaml');
+  const approvals = YAML.parse(fs.readFileSync(approvalsPath, 'utf8')) as {
+    approvals: Array<{ target_type: string; target_id: string; content_sha256: string }>;
+  };
+  for (const loadedLesson of bundle.lessons) {
+    const entry = approvals.approvals.find(
+      (a) => a.target_type === 'lesson' && a.target_id === loadedLesson.lesson.lesson_id
+    );
+    if (entry) {
+      entry.content_sha256 = loadedLesson.contentSha256;
+    }
+  }
+  fs.writeFileSync(approvalsPath, YAML.stringify(approvals), 'utf8');
+
+  return dir;
+}
+
 describe('Recall questions engine (#184)', () => {
   let db: IsolatedTestDatabase;
+  let tempNoTwinsDir: string;
   let tempReleaseDir: string;
   const prevEnv = {
     DATABASE_URL: process.env.DATABASE_URL,
@@ -265,10 +318,11 @@ describe('Recall questions engine (#184)', () => {
     process.env.DATABASE_URL_UNPOOLED = db.connectionString;
 
     await runMigrations({ connectionString: db.connectionString });
+    tempNoTwinsDir = await buildTempNoTwinsReleaseDir();
     tempReleaseDir = await buildTempTwinsReleaseDir();
 
     await publishRelease({
-      dir: LOOK_LOCK_DIR,
+      dir: tempNoTwinsDir,
       releaseId: RELEASE_V1_NO_TWINS,
       namespace: NAMESPACE_TEST,
       actor: 'test',
@@ -307,6 +361,9 @@ describe('Recall questions engine (#184)', () => {
     process.env.DATABASE_URL = prevEnv.DATABASE_URL;
     process.env.DATABASE_URL_UNPOOLED = prevEnv.DATABASE_URL_UNPOOLED;
     process.env.INTROSPECT_TEST_ADAPTERS = prevEnv.INTROSPECT_TEST_ADAPTERS;
+    if (tempNoTwinsDir) {
+      fs.rmSync(tempNoTwinsDir, { recursive: true, force: true });
+    }
     if (tempReleaseDir) {
       fs.rmSync(tempReleaseDir, { recursive: true, force: true });
     }

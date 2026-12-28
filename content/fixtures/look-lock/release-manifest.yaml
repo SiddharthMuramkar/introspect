@@ -14,9 +14,13 @@ widget_assets:
   - assets/asset_ll_d1_quiz_1.yaml
   - assets/asset_ll_d1_quiz_2.yaml
   - assets/asset_ll_d1_quiz_3.yaml
+  - assets/asset_ll_d1_quiz_1_twin.yaml
+  - assets/asset_ll_d1_quiz_2_twin.yaml
+  - assets/asset_ll_d1_quiz_3_twin.yaml
   - assets/asset_ll_d2_check_1.yaml
   - assets/asset_ll_d2_check_2.yaml
   - assets/asset_ll_d2_quiz_1.yaml
+  - assets/asset_ll_d2_quiz_1_twin.yaml
   - assets/asset_ll_d2_quiz_2.yaml
   - assets/asset_ll_d2_quiz_3.yaml
   - assets/asset_ll_d3_config.yaml

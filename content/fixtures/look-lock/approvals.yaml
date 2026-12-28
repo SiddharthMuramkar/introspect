@@ -2,13 +2,13 @@ schema_version: 1
 approvals:
   - target_type: lesson
     target_id: topic-1-1-lesson-1
-    content_sha256: ffda24f661acea3c2ca9445cc13d76f8444a05755bacaf344997f0952f537a93
+    content_sha256: 2cf177be71b849d9be1ce176b96f574c4b3f5884c93f1badb635ce1c085f2e81
     approved_by: look-lock-fixture@introspect.test
     approved_at: 2026-06-15T12:00:00Z
     adjudications: []
   - target_type: lesson
     target_id: topic-2-1-lesson-1
-    content_sha256: 338ad4694e9fa776c463d8c9c99141032c40d74ace5db8006b3ee0736c0adc4a
+    content_sha256: 4b059d303d05474527fb09720bf42a125866ac73559d0611ef2d0e029e98f700
     approved_by: look-lock-fixture@introspect.test
     approved_at: 2026-06-15T12:00:00Z
     adjudications: []

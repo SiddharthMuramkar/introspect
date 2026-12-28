@@ -1,0 +1,41 @@
+asset_id: asset_ll_d1_quiz_1_twin
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: "Shipping Monitor Twin 1"
+check_id: chk_ll_d1_q1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_route_flow
+twin_of_asset_id: asset_ll_d1_quiz_1
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: agent-sdk/agent-loop
+    scope_constraint: standard
+tutor_notes: Synthetic twin for asset_ll_d1_quiz_1 in look-lock fixture.
+prompt_markdown: >-
+  A warehouse parcel monitor runs a Claude loop with a `Check Route Status` tool.
+  After calling the API, which field tells the runner to execute the tool instead
+  of showing the reply to the floor manager?
+options:
+  - option_id: opt_lt1a8k2m4p
+    label: "`response.stop_reason` is `\"tool_use\"`"
+  - option_id: opt_lt1b9n3q5r
+    label: "The assistant text says \"looking up route now\""
+  - option_id: opt_lt1c7v4w6x
+    label: "The reply contains fewer than 120 characters"
+  - option_id: opt_lt1d6z5y8b
+    label: "A background timer fires after two seconds"
+server_only:
+  correct_option_ids:
+    - opt_lt1a8k2m4p
+  per_option_rationales:
+    opt_lt1a8k2m4p: "The floor runner inspects the API stop reason and launches Check Route Status only when that field says \"tool_use\"."
+    opt_lt1b9n3q5r: "Free-form phrases vary between turns and are not a reliable contract for running tools."
+    opt_lt1c7v4w6x: "Message length does not signal whether a tool call was requested."
+    opt_lt1d6z5y8b: "Wall-clock timers never indicate whether the model requested a tool call."
+  explanation_summary: "Always inspect `response.stop_reason` directly. Execute requested tools only when `stop_reason` is `\"tool_use\"`, never from prose wording or timers."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: agent-sdk/agent-loop
+      scope_constraint: standard
