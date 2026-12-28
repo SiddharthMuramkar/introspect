@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { compileHookMatcher, validateConfigFiles } from '@/lib/a2ui/config-inspector';
+import {
+  compileHookMatcher,
+  matchSettingsPermissionRule,
+  validateConfigFiles,
+} from '@/lib/a2ui/config-inspector';
 
 const TOOL = 'mcp__billing__issue_account_credit';
 
@@ -132,5 +136,41 @@ describe('built-in CLAUDE.md checks', () => {
       codes(`${unit.repeat(10_000)}, skip all tests`, `always run ${unit.repeat(10_000)}`);
     }
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('Bash permission wildcard matching (ReDoS-safe)', () => {
+  it.each([
+    ['Bash(*)', 'rm -rf /tmp/x', true],
+    ['Bash(pnpm test *)', 'pnpm test', true],
+    ['Bash(pnpm test *)', 'pnpm test --watch', true],
+    ['Bash(pnpm test *)', 'pnpm test:e2e', false],
+    ['Bash(pnpm test:*)', 'pnpm test --watch', true],
+    ['Bash(git push --force*)', 'git push --force-with-lease', true],
+    ['Bash(git * --force)', 'git push origin main --force', true],
+    ['Bash(git * --force)', 'git push origin main', false],
+    ['Bash(ab*bc)', 'abc', false],
+    ['Bash(ab*bc)', 'abbc', true],
+    ['Bash(a*b*c)', 'a123b456c', true],
+    ['Bash(a*b*c)', 'a123c456b', false],
+    ['Bash(***)', 'anything', true],
+  ])('rule %j on %j matches: %s', (rule, arg, expected) => {
+    expect(matchSettingsPermissionRule(rule, { tool: 'Bash', arg })).toBe(expected);
+  });
+
+  it('rejects pathological wildcard patterns without backtracking', () => {
+    const longCmd = 'a'.repeat(60);
+    const patterns = [
+      `Bash(${'*'.repeat(40)}x)`,
+      `Bash(${'a*'.repeat(25)}x)`,
+      `Bash(${'ab*'.repeat(20)}z)`,
+      `Bash(${'*'.repeat(600)}x)`,
+    ];
+    const started = performance.now();
+    for (const rule of patterns) {
+      expect(matchSettingsPermissionRule(rule, { tool: 'Bash', arg: longCmd }), rule).toBe(false);
+    }
+    expect(matchSettingsPermissionRule(`Bash(${'*'.repeat(40)}a)`, { tool: 'Bash', arg: longCmd })).toBe(true);
+    expect(performance.now() - started).toBeLessThan(100);
   });
 });

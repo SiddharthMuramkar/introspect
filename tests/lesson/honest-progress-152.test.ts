@@ -479,14 +479,14 @@ describe('Issue #152 Parts 2 & 3 — Step 4 button, persisted last finished quiz
             lessonId: 'topic-1-1-lesson-1',
             title: 'Map a parcel-routing loop',
             status: 'completed',
-            needsReview: true,
+            quizNeedsReview: true,
             href: '/lessons/topic-1-1-lesson-1?step=2',
           },
           {
             lessonId: 'topic-1-1-lesson-2',
             title: 'Another lesson',
             status: 'completed',
-            needsReview: false,
+            quizNeedsReview: false,
             href: '/lessons/topic-1-1-lesson-2',
           },
         ],
@@ -642,14 +642,14 @@ describe('Issue #152 Parts 2 & 3 — Step 4 button, persisted last finished quiz
       expect(completed.progress.lastQuizMissedBeats).toEqual([0, 1]);
       expect(completed.progress.quizRetakeInProgress).toBe(false);
 
-      // Course page and Topic page show needsReview = true and href = ?step=1 (lowest missed Step)
+      // Course page and Topic page show quizNeedsReview = true and href = ?step=1 (lowest missed Step)
       const home1 = await getCourseHomeForLearner(pool, learnerId);
       const courseLesson1 = home1.examDomains[0].topics[0].lessons[0];
-      expect(courseLesson1.needsReview).toBe(true);
+      expect(courseLesson1.quizNeedsReview).toBe(true);
       expect(courseLesson1.href).toBe('/lessons/topic-1-1-lesson-1?step=1');
 
       const topic1 = await getTopicDetailForLearner(pool, learnerId, 'topic-1-1');
-      expect(topic1?.lessons[0].needsReview).toBe(true);
+      expect(topic1?.lessons[0].quizNeedsReview).toBe(true);
       expect(topic1?.lessons[0].href).toBe('/lessons/topic-1-1-lesson-1?step=1');
 
       // Start a retake (deletes old quiz surfaces!) -> MUST preserve last finished result & "Review"!
@@ -674,7 +674,7 @@ describe('Issue #152 Parts 2 & 3 — Step 4 button, persisted last finished quiz
       }
 
       const homeMidRetake = await getCourseHomeForLearner(pool, learnerId);
-      expect(homeMidRetake.examDomains[0].topics[0].lessons[0].needsReview).toBe(true);
+      expect(homeMidRetake.examDomains[0].topics[0].lessons[0].quizNeedsReview).toBe(true);
       expect(homeMidRetake.examDomains[0].topics[0].lessons[0].href).toBe(
         '/lessons/topic-1-1-lesson-1?step=1'
       );
@@ -696,13 +696,13 @@ describe('Issue #152 Parts 2 & 3 — Step 4 button, persisted last finished quiz
       expect(finishedRetake.progress.lastQuizCorrectCount).toBe(2);
 
       const homeAfterRetake = await getCourseHomeForLearner(pool, learnerId);
-      expect(homeAfterRetake.examDomains[0].topics[0].lessons[0].needsReview).toBeFalsy();
+      expect(homeAfterRetake.examDomains[0].topics[0].lessons[0].quizNeedsReview).toBeFalsy();
       expect(homeAfterRetake.examDomains[0].topics[0].lessons[0].href).toBe(
         '/lessons/topic-1-1-lesson-1'
       );
 
       const topicAfterRetake = await getTopicDetailForLearner(pool, learnerId, 'topic-1-1');
-      expect(topicAfterRetake?.lessons[0].needsReview).toBeFalsy();
+      expect(topicAfterRetake?.lessons[0].quizNeedsReview).toBeFalsy();
       expect(topicAfterRetake?.lessons[0].href).toBe('/lessons/topic-1-1-lesson-1');
     });
   });

@@ -151,6 +151,7 @@ export function computeMinimalRevealScrollTop(
 }
 
 export function findVerticalScrollContainer(el: HTMLElement): HTMLElement | null {
+  if (typeof window === 'undefined') return null;
   let cur = el.parentElement;
   while (cur) {
     const style = window.getComputedStyle(cur);

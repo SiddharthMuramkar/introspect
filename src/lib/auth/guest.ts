@@ -3,6 +3,8 @@ import { isIP } from 'node:net';
 import { cookies } from 'next/headers';
 import type { Pool } from 'pg';
 import { TX_BEGIN_WITH_LOCAL_TIMEOUTS_SQL, getDbPool } from '@/lib/db/pool';
+import { resolveTutorQuotaConfig } from '@/lib/limits/quotas';
+import { spendReservationTurnKeySql } from '@/lib/limits/spend';
 import { getServerClock, isTestAdaptersEnabled } from '@/lib/testing/adapters';
 import { clientDetails } from './request-context';
 import {
@@ -465,21 +467,12 @@ export async function getGuestTutorUsage(
   const pool = options?.pool ?? (await getDbPool());
   const limit = options?.limit ?? GUEST_MAX_TUTOR_MESSAGES;
   const now = options?.now ?? getServerClock().now();
-  const leaseCutoff = new Date(now.getTime() - (options?.inFlightLeaseMs ?? 150_000));
+  const leaseMs = options?.inFlightLeaseMs ?? resolveTutorQuotaConfig().inFlightLeaseMs;
+  const leaseCutoff = new Date(now.getTime() - leaseMs);
   const res = await pool.query<{ cnt: number }>(
     `WITH learner_resv AS (
        SELECT
-         CASE
-           WHEN s.turn_id IS NOT NULL THEN 'turn:' || s.turn_id
-           WHEN s.attempt_number = 1
-             AND s.logical_turn_id IS NOT NULL
-             AND ROW_NUMBER() OVER (
-                   PARTITION BY s.logical_turn_id, s.attempt_number
-                   ORDER BY s.created_at ASC, s.id ASC
-                 ) > 1
-             THEN 'dup:' || s.id
-           ELSE 'lt:' || COALESCE(s.logical_turn_id, s.id)
-         END AS turn_key,
+         ${spendReservationTurnKeySql('s')} AS turn_key,
          CASE
            WHEN s.status = 'reserved' AND s.created_at <= $2
              THEN COALESCE(t.has_visible_output, FALSE)

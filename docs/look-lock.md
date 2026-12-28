@@ -1,6 +1,6 @@
 # Look lock and screenshot checks
 
-The look lock protects the finished interface against accidental visual regressions. CI takes **53 screenshots** at both laptop sizes (**1512×850** and **1728×990**, **106 PNGs** total) inside the pinned Linux `amd64` Playwright container image (`mcr.microsoft.com/playwright:v1.66.1-noble`), compares every pixel with **zero tolerance**, and verifies every design token, shared class style, layout width, and outside-token usage count.
+The look lock protects the finished interface against accidental visual regressions. CI takes **93 screenshots** (defined in `LOOK_LOCK_SCREENSHOT_NAMES` in `src/lib/look-lock/manifest.ts`) at both laptop sizes (**1512×850** and **1728×990**, **186 PNGs** total) inside the pinned Linux `amd64` Playwright container image (`mcr.microsoft.com/playwright:v1.66.1-noble`), compares every pixel with **zero tolerance**, and verifies every design token, shared class style, layout width, and outside-token usage count.
 
 All screenshots use an isolated, invented sample Course in `content/fixtures/look-lock/` so real Lessons can be reworded without breaking any picture.
 
@@ -44,32 +44,35 @@ When a ticket intentionally changes the interface:
 4. Run `pnpm look:update` to generate both `1512x850/<name>.png` and `1728x990/<name>.png`.
 5. Add `<name> #<issue>` to `tests/visual/allowed-changes.txt`.
 
-## Add a frozen sample for a new widget kind
+## Add a frozen sample for a new widget kind or state
 
-New widget kinds added by later tickets must **not** be added to `content/fixtures/look-lock/`, because adding a Lesson there changes `/course` and `/topics/*` screenshots.
+New widget kinds or isolated interactive states added by later tickets must **not** be added to `content/fixtures/look-lock/`, because adding a Lesson there changes `/course` and `/topics/*` screenshots.
 
-Instead, put the isolated sample fixture under `content/fixtures/look-lock-frozen/<widget-kind>/`:
+Instead, put the isolated sample fixture under `content/fixtures/look-lock-frozen/<sample>/`:
 
-1. Create a self-contained mini fixture directory under `content/fixtures/look-lock-frozen/<widget-kind>/` (containing its own `release-manifest.yaml`, `syllabus.yaml`, one Lesson, and its widget asset).
-2. Register the sample in `content/fixtures/look-lock-frozen/registry.json`:
-   ```json
-   {
-     "schemaVersion": 1,
-     "samples": [
-       {
-         "id": "my-new-widget",
-         "fixtureDir": "my-new-widget",
-         "releaseId": "rel-look-lock-frozen-my-new-widget-v1",
-         "lessonId": "topic-1-1-lesson-1",
-         "widgetSelector": "[data-testid=\"my-new-widget\"]",
-         "screenshotName": "my-new-widget"
-       }
-     ]
-   }
-   ```
-3. Run `pnpm look:update` and add `my-new-widget #<issue>` to `tests/visual/allowed-changes.txt` (with `my-new-widget` named in the issue before the PR's first commit).
+1. Create a self-contained mini fixture directory under `content/fixtures/look-lock-frozen/<sample>/` (containing its own `release-manifest.yaml`, `syllabus.yaml`, one Lesson, and its widget asset).
+2. Wire the frozen sample into the suite in one of two ways:
+   - **Declarative single-screenshot sample:** register the sample in `content/fixtures/look-lock-frozen/registry.json` so the visual suite publishes, activates, and captures its opening widget automatically:
+     ```json
+     {
+       "schemaVersion": 1,
+       "samples": [
+         {
+           "id": "my-new-widget",
+           "fixtureDir": "my-new-widget",
+           "releaseId": "rel-look-lock-frozen-my-new-widget-v1",
+           "lessonId": "topic-1-1-lesson-1",
+           "widgetSelector": "[data-testid=\"my-new-widget\"]",
+           "screenshotName": "my-new-widget"
+         }
+       ]
+     }
+     ```
+   - **Scripted multi-state sample** (such as `content/fixtures/look-lock-frozen/simulator-rules/`, which captures both `simulator-rules-pass` and `simulator-rules-changed`): publish, activate, interact with, and capture the sample directly in `tests/visual/look-lock.spec.ts` after the main sample Course screenshots finish, then restore the main sample Course release immediately afterward.
+3. Add each new screenshot name to `LOOK_LOCK_SCREENSHOT_NAMES` in `src/lib/look-lock/manifest.ts`.
+4. Run `pnpm look:update` and add `<screenshot-name> #<issue>` to `tests/visual/allowed-changes.txt` (with each name listed in the issue before the PR's first commit).
 
-The visual suite activates each frozen sample release only **after** all Course, Topic, Lesson, Topic Test, Mock Exam, and Debrief screenshots have been captured, then immediately restores the main sample Course release.
+The visual suite activates frozen sample releases only **after** all Course, Topic, Lesson, Topic Test, Mock Exam, and Debrief screenshots have been captured, then immediately restores the main sample Course release. Every fixture under `content/fixtures/look-lock-frozen/` is also scanned by `pnpm look:check-overlap` to ensure zero overlap with private graded items.
 
 ## Design token and layout lock (cannot be allowed)
 
