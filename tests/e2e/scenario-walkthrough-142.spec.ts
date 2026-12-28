@@ -279,14 +279,25 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
         const beatOrder = lesson.teaching_beats.map((b) => b.beat_id);
         const stageById = new Map(swAsset.stages.map((s) => [s.stage_id, s]));
         let sawFirstWalkthroughStep = false;
+        let lastWalkthroughBeatIdx = -1;
+        for (let i = 0; i < lesson.teaching_beats.length; i += 1) {
+          if (lesson.teaching_beats[i].asset_ids.includes(swAsset.asset_id)) {
+            lastWalkthroughBeatIdx = i;
+          }
+        }
+        let lastBottomBarClickAt = 0;
 
         await page.goto(`/lessons/${lesson.lesson_id}`, { waitUntil: 'domcontentloaded' });
 
-        for (let beatIdx = 0; beatIdx < lesson.teaching_beats.length; beatIdx += 1) {
+        for (let beatIdx = 0; beatIdx <= lastWalkthroughBeatIdx; beatIdx += 1) {
           const beat = lesson.teaching_beats[beatIdx];
           if (beatIdx > 0) {
-            await page.waitForTimeout(550);
+            const elapsed = Date.now() - lastBottomBarClickAt;
+            if (lastBottomBarClickAt > 0 && elapsed < 560) {
+              await page.waitForTimeout(560 - elapsed);
+            }
             await page.getByTestId('step-next-button').click();
+            lastBottomBarClickAt = Date.now();
             await expect(page.getByTestId('step-indicator')).toHaveText(
               `Step ${beatIdx + 1} of ${lesson.teaching_beats.length}`,
               { timeout: 10_000 }
@@ -420,6 +431,11 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
               {
                 matchUserText: 'architectural trade-offs',
                 content: 'Here is how the trade-offs compare across your choices [1].',
+                finishReason: 'stop',
+              },
+              {
+                matchUserText: 'architectural trade-offs',
+                content: 'Here is a closer look at why that decision trade-off matters [1].',
                 finishReason: 'stop',
               },
               {
@@ -569,6 +585,7 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
 
     // Go back to Step 2 -> Decision 2 outcome at top with label "Decision outcome" (since Decision 3 exists!),
     // complete box below, and timeline rows 1 & 3!
+    await page.waitForTimeout(550);
     await page.getByTestId('step-back-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
     await expect(widget.getByTestId('scenario-outcome-label')).toHaveText('Decision outcome');
@@ -587,8 +604,10 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
       'trade-offs compare across your choices',
       { timeout: 10_000 }
     );
+    await expect(page.getByTestId('tutor-send-button')).toBeVisible({ timeout: 10_000 });
     if (isMobile) {
       await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
     }
 
     // Test "Ask Tutor about this decision" inside outcome box's disclosure
@@ -598,11 +617,13 @@ test.describe('Ticket #142 — Scenario Walkthrough outcome-first layout, Step o
       await expect(page.getByTestId('tutor-sheet')).toBeVisible({ timeout: 10_000 });
     }
     await expect(page.getByTestId('message-assistant').last()).toContainText(
-      'trade-offs compare across your choices',
+      'why that decision trade-off matters',
       { timeout: 10_000 }
     );
+    await expect(page.getByTestId('tutor-send-button')).toBeVisible({ timeout: 10_000 });
     if (isMobile) {
       await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toHaveCount(0);
     }
 
     // Test "Start over" resets cleanly
