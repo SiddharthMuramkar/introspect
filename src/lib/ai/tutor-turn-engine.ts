@@ -3852,7 +3852,9 @@ async function runProductionTutorTurnRegistered(
         })
       ));
       const systemInputTokens =
-        estimateTokens(String(withShortSources(compacted.immutableSystemPrompt))) +
+        (isDebrief
+          ? estimateTokens(String(withShortSources(compacted.immutableSystemPrompt)))
+          : estimateModelInputTokens(withShortSources(compacted.immutableSystemPrompt))) +
         MODEL_INPUT_FRAMING_TOKENS;
       const stepInputEstimates: number[] = [];
       /** The same with the full passages, to compare with what the provider reports. */
@@ -3868,7 +3870,11 @@ async function runProductionTutorTurnRegistered(
       }
 
       function estimatedFullInput(messages: ModelMessage[], activeTools: string[]): number {
-        return estimateTokens(currentSystemPrompt()) +
+        return (
+          isDebrief
+            ? estimateTokens(currentSystemPrompt())
+            : estimateModelInputTokens(currentSystemPrompt())
+        ) +
           MODEL_INPUT_FRAMING_TOKENS + estimateModelInputTokens(messages) +
           estimatedTools(activeTools);
       }
