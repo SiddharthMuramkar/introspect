@@ -17,17 +17,19 @@ source_refs:
 tutor_notes: >
   Guide the learner as they play the program between Ana, Claude, and the two calendar
   tools (check_slots and book_slot). Reinforce that Claude cannot look in the calendar or
-  book a visit itself—it emits a tool_use request, the program executes the tool and adds
-  the tool_result, and every Send resends the full message list because the Messages API
-  is stateless by default. Never reveal the outcome of an untaken path before the learner
-  tries it. Step 1 intentionally omits tool IDs and stop_reason (covered in Steps 2 and 3).
+  book a visit itself—it emits a tool_use request to the harness (never directly to the
+  end user), the program executes the tool and adds the tool_result, and every Send
+  resends the full message list because the Messages API is stateless by default. Never
+  reveal the outcome of an untaken path before the learner tries it. Step 1 intentionally
+  omits tool IDs and stop_reason (covered in Steps 2 and 3)—do not mention stop_reason
+  or "stop reason" in Step 1 replies or alternate views.
 lab:
   form: turns
   goal: "Move Ana's dental visit to Friday morning."
   intro: "Your program sends two tools with every request: `check_slots` looks in the calendar, `book_slot` books a visit."
   choices_label: "What does the tool return?"
   resend_note: "The whole list goes again. Claude remembers nothing between two requests."
-  all_paths_note: "Same program, same tools. Claude chose a different next step because the result was different."
+  all_paths_note: "Same program, same tools—no fixed script or up-front tool runs. Claude read each result and chose the next step."
   messages:
     - name: "Ana's message"
       code: |
@@ -104,7 +106,7 @@ lab:
                 ]
               }
     - id: confirm_visit
-      note: "No tool request this time—Claude answered Ana directly and the loop ended. Pick the other result below to see a different path."
+      note: "No tool request this time—Claude answered Ana directly and the loop ended. Pick the other result below and click Send to Claude to see a different path."
       code: |
         {
           "role": "assistant",
@@ -113,7 +115,7 @@ lab:
           ]
         }
     - id: ask_another_day
-      note: "No tool request this time—Claude asked Ana for another day and the loop ended. Pick the other result below to see a different path."
+      note: "No tool request this time—Claude asked Ana for another day and the loop ended. Pick the other result below and click Send to Claude to see a different path."
       code: |
         {
           "role": "assistant",

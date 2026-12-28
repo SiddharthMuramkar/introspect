@@ -1193,13 +1193,13 @@ const VISIT_ANA_MESSAGE = "Hi, I'm Ana. Can you move my dental visit to Friday m
 const VISIT_CHECK_SLOTS_NOTE = "Claude can't look into the calendar. It asks you to.";
 const VISIT_BOOK_SLOT_NOTE = "Claude can't book the visit. It asks you to.";
 const VISIT_CONFIRM_VISIT_NOTE =
-  'No tool request this time—Claude answered Ana directly and the loop ended. Pick the other result below to see a different path.';
+  'No tool request this time—Claude answered Ana directly and the loop ended. Pick the other result below and click Send to Claude to see a different path.';
 const VISIT_ASK_ANOTHER_DAY_NOTE =
-  'No tool request this time—Claude asked Ana for another day and the loop ended. Pick the other result below to see a different path.';
+  'No tool request this time—Claude asked Ana for another day and the loop ended. Pick the other result below and click Send to Claude to see a different path.';
 const VISIT_RESEND_NOTE =
   'The whole list goes again. Claude remembers nothing between two requests.';
 const VISIT_ALL_PATHS_NOTE =
-  'Same program, same tools. Claude chose a different next step because the result was different.';
+  'Same program, same tools—no fixed script or up-front tool runs. Claude read each result and chose the next step.';
 
 const VISIT_CARD_SLOT_FREE = '10:30 is free';
 const VISIT_CARD_FRIDAY_FULL = 'Friday is full';

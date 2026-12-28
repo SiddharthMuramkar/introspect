@@ -112,6 +112,12 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
     expect(s1.learner.explain).toMatch(/\*\*agent\*\*/);
     expect(s1.learner.explain).toMatch(/\*\*harness\*\*/);
 
+    // Step 1 defines tools before mentioning tool results
+    expect(s1.learner.explain.indexOf('**tools**')).toBeGreaterThan(-1);
+    expect(s1.learner.explain.indexOf('**tools**')).toBeLessThan(
+      s1.learner.explain.indexOf('tool results')
+    );
+
     // Step 2 terms must NOT leak into Step 1 learner copy
     const s1Text = [s1.learner.title, s1.learner.explain, s1.learner.try_it, s1.learner.opener, ...s1.learner.starters].join('\n');
     expect(s1Text).not.toMatch(/\bstop_reason\b|\bblocks?\b|\btokens?\b|\bmax_tokens\b|\bend_turn\b|\bdeterministic\b/i);
@@ -244,10 +250,12 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
 
     // Step 2: does not name the winning rule or cut-off handling option from the lab
     const s2All = joinStep(s2);
-    expect(s2All).not.toMatch(/Look at\s+`?stop_reason`?/i);
+    expect(s2All).not.toMatch(/(?:Look at|Stop based on)\s+`?stop_reason`?/i);
     expect(s2All).not.toMatch(/higher\s+`?max_tokens`?/i);
     expect(s2All).not.toMatch(/run nothing from/i);
-    expect(s2All).not.toMatch(/Show it as final|Run what's there/i);
+    expect(s2All).not.toMatch(
+      /Show it as final|Run what's there|Show the `?max_tokens`? reply|Run any `?tool_use`? block/i
+    );
     expect(s2All).not.toMatch(/\bDONE\b/);
 
     // Step 3: does not reveal that a canceled request still needs a result, nor that results must precede text

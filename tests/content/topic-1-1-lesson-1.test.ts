@@ -96,7 +96,7 @@ describe('topic-1-1-lesson-1 audit hardening regressions', () => {
 
     expect(nextMessage.lab.rounds).toHaveLength(2);
     const [round1, round2] = nextMessage.lab.rounds;
-    expect(round1.pieces.map((p) => p.id)).toEqual(['result_101', 'result_100', 'new_text']);
+    expect(round1.pieces.map((p) => p.id)).toEqual(['new_text', 'result_100', 'result_101']);
     expect(round2.pieces.map((p) => p.id)).toEqual(['result_102', 'result_103']);
 
     const threadAndPieces = [

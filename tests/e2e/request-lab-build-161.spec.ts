@@ -741,7 +741,7 @@ test.describe('Ticket #161 — Request Lab "build" form (Lesson 1.1.1 Step 3)', 
     await resetReply;
     await expect(live).toContainText('Reset to the start.', { timeout: 10_000 });
     await expect(
-      widget.getByTestId('lab-option-result_101').locator('input[type="checkbox"]')
+      widget.getByTestId('lab-option-new_text').locator('input[type="checkbox"]')
     ).toBeFocused({ timeout: 5_000 });
   });
 

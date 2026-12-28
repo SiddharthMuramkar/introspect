@@ -47,15 +47,15 @@ lab:
       pieces_label: "What goes into the next message?"
       next_message_name: "The next message"
       pieces:
-        - id: result_101
-          label: "Result for `call_101`, marked as an error"
-          code: '{ "type": "tool_result", "tool_use_id": "call_101", "is_error": true, "content": "Lookup canceled" }'
-        - id: result_100
-          label: "Result for `call_100`, marked as an error"
-          code: '{ "type": "tool_result", "tool_use_id": "call_100", "is_error": true, "content": "Lookup canceled" }'
         - id: new_text
           label: "The traveler's text: Make it Sunday instead"
           code: '{ "type": "text", "text": "Make it Sunday instead" }'
+        - id: result_100
+          label: "Result for `call_100`, marked as an error"
+          code: '{ "type": "tool_result", "tool_use_id": "call_100", "is_error": true, "content": "Lookup canceled" }'
+        - id: result_101
+          label: "Result for `call_101`, marked as an error"
+          code: '{ "type": "tool_result", "tool_use_id": "call_101", "is_error": true, "content": "Lookup canceled" }'
       results:
         - pieces:
             - [result_100]
@@ -72,7 +72,7 @@ lab:
           outcome:
             type: error
             code: "messages.2.content.{position:result_100}: unexpected `tool_use_id` found in `tool_result` blocks: call_100. Each `tool_result` block must have a corresponding `tool_use` block in the previous message."
-            why: "Claude never asked for `call_100` in its previous reply, so the API rejects that ID."
+            why: "In the `messages` list (counted from 0), message 2 holds `call_100`, which Claude never asked for in its previous reply."
         - pieces:
             - [new_text]
           outcome:

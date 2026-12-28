@@ -25,11 +25,11 @@ const RESEND_NOTE = 'The whole list goes again. Claude remembers nothing between
 const CHECK_SLOTS_NOTE = "Claude can't look into the calendar. It asks you to.";
 const BOOK_SLOT_NOTE = "Claude can't book the visit. It asks you to.";
 const CONFIRM_VISIT_NOTE =
-  'No tool request this time—Claude answered Ana directly and the loop ended. Pick the other result below to see a different path.';
+  'No tool request this time—Claude answered Ana directly and the loop ended. Pick the other result below and click Send to Claude to see a different path.';
 const ASK_ANOTHER_DAY_NOTE =
-  'No tool request this time—Claude asked Ana for another day and the loop ended. Pick the other result below to see a different path.';
+  'No tool request this time—Claude asked Ana for another day and the loop ended. Pick the other result below and click Send to Claude to see a different path.';
 const ALL_PATHS_NOTE =
-  'Same program, same tools. Claude chose a different next step because the result was different.';
+  'Same program, same tools—no fixed script or up-front tool runs. Claude read each result and chose the next step.';
 const NO_ANSWER_MESSAGE = 'No answer from the server. Press the button again.';
 const CHANGED_ELSEWHERE_MESSAGE =
   'You changed this in another tab. This is the newest version.';

@@ -64,11 +64,14 @@ teaching_beats:
     exam_traps:
       - "Pre-fetching every possible API endpoint in application code before the model inspects the request"
       - "Assuming Claude executes backend tools directly rather than requesting them from the harness"
+      - "Assuming Claude sends tool requests or replies directly to the end user instead of always replying to the harness"
     check_goal: >
       Learner plays the program in a turn-by-turn message exchange for rescheduling Ana's
       dental visit, sending the growing message list across both branches (10:30 free vs
       Friday full) and observing that the program runs each tool, every request resends the
       full history, and Claude chooses whether book_slot runs based on the tool result.
+      Step 1 omits stop_reason and tool IDs (covered in Steps 2 and 3); Claude always
+      replies to the harness, never directly to the end user.
     asset_ids:
       - asset_d1_t1_l1_visit_request
     pinned_source_refs:
@@ -78,10 +81,10 @@ teaching_beats:
       explain: |
         No experience with Claude is needed—web developers fit right in. After this lesson, you can connect Claude to your app and control when it stops.
 
-        Claude is an AI **model** (software that reads and writes text) behind a web **API** (a service you call). Your code sends a **request**—messages from `user` (your side, including tool results) and `assistant` (Claude)—and gets a **reply**. By default, Claude remembers nothing between requests.
+        Claude is an AI **model** (software that reads and writes text) behind a web **API** (a service you call). Claude can't run your code or reach your systems. To act, you give it **tools** (functions your code runs).
 
-        Claude can't run your code or reach your systems. Each request lists **tools** (functions you run). Claude asks for one (`tool_use`), you send the result (`tool_result`); it asks again or answers—don't script steps or run tools up front. That loop (an **agentic loop**) makes an **agent**; your code is the **harness**.
-      try_it: "Click **Send to Claude**. Pick a tool result card below. Keep sending until Claude answers Ana. Then try the other starting card."
+        Your code sends a **request** with a `messages` list—entries from `user` (your side, including tool results) and `assistant` (Claude)—and gets a **reply**. Repeating that loop (an **agentic loop**) makes an **agent**; your code is the **harness**. Anthropic's **Claude Agent SDK** (a code library wrapping the API) automates this loop.
+      try_it: "Click **Send to Claude**. Pick a tool result card below. Keep sending until Claude answers Ana. Then pick the other starting card and click **Send to Claude**."
       opener: "New to Claude? Ask me any basic question. Try both paths—who ran the calendar tool, and why did you resend Ana's message?"
       starters:
         - "What does the harness do?"
@@ -117,7 +120,7 @@ teaching_beats:
       explain: |
         In Step 1, you ran tools by hand; now your harness needs a stopping rule.
 
-        Every reply is a list of **blocks** (JSON items inside `content`, such as text or tool requests) with a `stop_reason` field saying why Claude stopped. A **token** is a piece of text, often part of a word; `max_tokens` caps how much Claude may write per reply. Several `stop_reason` values exist; three drive most loops: `tool_use` (tools requested), `end_turn` (Claude finished its turn with a final answer), and `max_tokens` (cut off).
+        Every reply is a list of **blocks** (JSON items inside `content`, such as text or tool requests) with a `stop_reason` field saying why Claude stopped. A **token** is a piece of text, often part of a word; `max_tokens` caps how much Claude may write per reply. Several `stop_reason` values exist; three appear below: `tool_use` (tools requested), `end_turn` (Claude finished its turn with a final answer), and `max_tokens` (cut off).
 
         For long jobs, ask for smaller parts; if a cut-off reply won't come back whole, stop with a clear error. Your harness enforces its rule in code every time (the exam says *deterministic*).
       try_it: "Check the settings and four replies below. Pick your guess for how many go right. Click **Run**. Test other settings until all four go right."
@@ -148,7 +151,7 @@ teaching_beats:
       explain: |
         Once `stop_reason` shows Claude asked for tools, your code must match each result to its request.
 
-        Don't confuse `stop_reason: "tool_use"` (why Claude stopped) with a `tool_use` block (one request with a unique `id`, like `call_1`). One reply can ask for several tools at the same time (**parallel tool calls**). Messages alternate between `assistant` (Claude) and `user` (your side—the person and tool results).
+        Don't confuse `stop_reason: "tool_use"` (why Claude stopped) with a `tool_use` block (one request with a unique `id`, like `call_1`). One reply can ask for several tools at the same time (**parallel tool calls**). Entries in `messages` alternate between `assistant` (Claude) and `user` (your side—the person and tool results).
 
         Keep Claude's full `assistant` reply unchanged. Answer each request in the next `user` message: `{"type": "tool_result", "tool_use_id": "call_1", "content": "..."}`. If a tool fails, still send its result with `is_error: true` (an error flag—without it, Claude treats the result as success).
       try_it: "The traveler asked for Sunday instead, so your code canceled `call_101`. Tick pieces to build the next message. Use **Up** and **Down** to reorder them. Click **Send to Claude**."
@@ -166,10 +169,14 @@ teaching_beats:
       stop_reason === 'end_turn' as the primary completion signal.
     exam_traps:
       - "Hardcoding a low fixed turn ceiling as the primary loop exit condition, silently cutting off multi-step work"
+      - "Assuming parallel tool calls finish a multi-tool job in one round—even when Claude requests all eight lookups in round 1, it still needs round 2 to read the tool results and write the final report on end_turn"
     check_goal: >
       Learner predicts and tests round limits and limit-reached behavior on an
       eight-warehouse stock check and a stuck job, seeing why a low limit or a limit of 8
       cuts off work and why end_turn plus a generous reported safety limit handles both.
+      Even with parallel tool calls, Claude still needs at least 2 rounds (round 1 requests
+      the tools; round 2 reads the results and writes the final reply on end_turn). Never
+      spoil answers before the learner chooses.
     asset_ids:
       - asset_d1_t1_l1_round_limit_lab
     learner:

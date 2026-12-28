@@ -1993,10 +1993,10 @@ describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_l
       label: 'The rule that ends the loop',
       start: 'done',
       options: [
-        { id: 'done', label: 'Stop when the reply contains DONE' },
-        { id: 'has_text', label: 'Stop when the reply has text' },
-        { id: 'no_tool', label: 'Stop when no tool is asked for' },
-        { id: 'stop_reason', label: 'Look at `stop_reason`' },
+        { id: 'done', label: 'Stop when text says `DONE`' },
+        { id: 'has_text', label: 'Stop when `content` has text' },
+        { id: 'no_tool', label: 'Stop when no `tool_use` appears' },
+        { id: 'stop_reason', label: 'Stop based on `stop_reason`' },
       ],
     });
     expect(player.screen.controls[1]).toEqual({
@@ -2005,9 +2005,9 @@ describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_l
       label: 'When a reply is cut off',
       start: 'show_final',
       options: [
-        { id: 'show_final', label: 'Show it as final' },
-        { id: 'run_partial', label: "Run what's there" },
-        { id: 'retry_higher', label: 'Send the request again with a higher `max_tokens`' },
+        { id: 'show_final', label: 'Show the `max_tokens` reply as final' },
+        { id: 'run_partial', label: 'Run any `tool_use` block that arrived' },
+        { id: 'retry_higher', label: 'Resend with a higher `max_tokens` cap' },
       ],
     });
 
@@ -2222,8 +2222,8 @@ describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_l
       }
 
       if (!expected.solved) {
-        expect(run.why).not.toContain('Look at `stop_reason`');
-        expect(run.why).not.toContain('Send the request again');
+        expect(run.why).not.toContain('Stop based on `stop_reason`');
+        expect(run.why).not.toContain('Resend with a higher');
       }
     }
   );
@@ -2400,9 +2400,9 @@ describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_l
     const startJson = JSON.stringify({ ...startSummary, completed: false });
     expect(startJson.length).toBeLessThanOrEqual(3200);
     expect(startJson).toContain('The rule that ends the loop');
-    expect(startJson).toContain('Stop when the reply contains DONE');
+    expect(startJson).toContain('Stop when text says `DONE`');
     expect(startJson).toContain('When a reply is cut off');
-    expect(startJson).toContain('Show it as final');
+    expect(startJson).toContain('Show the `max_tokens` reply as final');
     expect(startJson).toContain('Example reply 1: finished');
 
     // Mid-run state (wrong settings) + out-of-date draft
@@ -2418,7 +2418,7 @@ describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_l
     assertNoStep2InternalIds(midSummary);
     const midJson = JSON.stringify({ ...midSummary, completed: false });
     expect(midJson.length).toBeLessThanOrEqual(3200);
-    expect(midJson).toContain('Stop when the reply has text');
+    expect(midJson).toContain('Stop when `content` has text');
     expect(midJson).toContain('It handled 1 of 4.');
     expect(midJson).toContain('2 or 3');
     expect(midJson).toContain('All 4');
@@ -2528,7 +2528,7 @@ describe('guess_and_run (#162) — Step 4 real asset (asset_d1_t1_l1_round_limit
     const player = openPlayer(asset);
 
     expect(player.screen.goal).toBe(
-      "Finish the stock check of eight warehouses. Stop the stuck job and say that it isn't finished."
+      'Finish the stock check of eight warehouses and handle the stuck job safely.'
     );
     expect(player.screen.run).toBeNull();
     expect(player.completed).toBe(false);

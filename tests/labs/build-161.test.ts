@@ -668,9 +668,9 @@ describe('real asset: asset_d1_t1_l1_next_message', () => {
     );
 
     expect(player.screen.pieces.map((p) => p.id)).toEqual([
-      'result_101',
-      'result_100',
       'new_text',
+      'result_100',
+      'result_101',
     ]);
     expect(player.screen.answer).toBeNull();
     expect(player.screen.finished).toBe(false);
@@ -894,9 +894,9 @@ describe('real asset: asset_d1_t1_l1_next_message', () => {
       expect(player.screen.round).toBe(0);
       expect(player.screen.messages).toHaveLength(2);
       expect(player.screen.pieces.map((p) => p.id)).toEqual([
-        'result_101',
-        'result_100',
         'new_text',
+        'result_100',
+        'result_101',
       ]);
       expect(player.screen.answer).toBeNull();
       expect(player.screen.finished).toBe(false);

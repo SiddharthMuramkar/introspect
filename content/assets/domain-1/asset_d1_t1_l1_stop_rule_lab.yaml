@@ -30,18 +30,18 @@ lab:
       label: "The rule that ends the loop"
       start: done
       options:
-        - { id: done, label: "Stop when the reply contains DONE" }
-        - { id: has_text, label: "Stop when the reply has text" }
-        - { id: no_tool, label: "Stop when no tool is asked for" }
-        - { id: stop_reason, label: "Look at `stop_reason`" }
+        - { id: done, label: "Stop when text says `DONE`" }
+        - { id: has_text, label: "Stop when `content` has text" }
+        - { id: no_tool, label: "Stop when no `tool_use` appears" }
+        - { id: stop_reason, label: "Stop based on `stop_reason`" }
     - type: options
       id: cut_off
       label: "When a reply is cut off"
       start: show_final
       options:
-        - { id: show_final, label: "Show it as final" }
-        - { id: run_partial, label: "Run what's there" }
-        - { id: retry_higher, label: "Send the request again with a higher `max_tokens`" }
+        - { id: show_final, label: "Show the `max_tokens` reply as final" }
+        - { id: run_partial, label: "Run any `tool_use` block that arrived" }
+        - { id: retry_higher, label: "Resend with a higher `max_tokens` cap" }
   guess:
     label: "What do you think will happen?"
     options:
@@ -139,7 +139,7 @@ lab:
       why: "This rule handled the finished answer and complete tool call, but treated `max_tokens` like `end_turn`, showing cut-off text as final and dropping the cut-off tool call."
     - when: { rule: stop_reason, cut_off: run_partial }
       line: "It handled 2 of 4."
-      why: "Running what's there leaves cut-off text unfinished and runs a cut-off tool call with incomplete inputs."
+      why: "Running whatever arrived leaves cut-off text unfinished and runs a cut-off tool call with incomplete inputs."
     - when: { rule: stop_reason, cut_off: retry_higher }
       line: "It handled 4 of 4."
       why: 'Checking `stop_reason` alone (a "DONE" marker still misfires on ordinary text) handles all four replies, and resending with a higher `max_tokens` finishes both cut-offs.'

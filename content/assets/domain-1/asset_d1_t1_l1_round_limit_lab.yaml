@@ -13,14 +13,17 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Do not give the learner a number for the limit or tell them which option is right before
-  they reach the goal. Reinforce that end_turn ends a normal run, Claude cannot see the
-  program's round counter (so telling Claude the limit in its instructions does not stop the
-  counter), eight one-per-round lookups still need one extra round for the final report, a
-  low limit with "Return what it has" leaves customers unaware of missing warehouses, and
-  removing the limit leaves nothing to stop a stuck loop from spending money.
+  they reach the goal (and never spoil answers in alternate views). Reinforce that
+  end_turn ends a normal run, Claude cannot see the program's round counter (so telling
+  Claude the limit in its instructions does not stop the counter), eight one-per-round
+  lookups still need one extra round for the final report (and even with parallel tool
+  calls requesting all eight lookups in round 1, Claude still needs a second round to read
+  the tool results and write the final report—never 1 round), a low limit with "Return
+  what it has" leaves customers unaware of missing warehouses, and removing the limit
+  leaves nothing to stop a stuck loop from spending money.
 lab:
   form: guess_and_run
-  goal: "Finish the stock check of eight warehouses. Stop the stuck job and say that it isn't finished."
+  goal: "Finish the stock check of eight warehouses and handle the stuck job safely."
   controls:
     - type: number
       id: limit
