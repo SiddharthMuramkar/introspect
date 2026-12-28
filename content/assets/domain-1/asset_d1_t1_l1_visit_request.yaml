@@ -104,6 +104,7 @@ lab:
                 ]
               }
     - id: confirm_visit
+      note: "No tool request this time—Claude answered Ana directly and the loop ended. Pick the other result below to see a different path."
       code: |
         {
           "role": "assistant",
@@ -112,6 +113,7 @@ lab:
           ]
         }
     - id: ask_another_day
+      note: "No tool request this time—Claude asked Ana for another day and the loop ended. Pick the other result below to see a different path."
       code: |
         {
           "role": "assistant",

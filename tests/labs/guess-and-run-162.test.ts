@@ -1951,6 +1951,9 @@ describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_l
     'asset_d1_t1_l1_stop_rule_lab',
   ] as const;
 
+  const STEP2_IGNORES_CUTOFF_NOTE =
+    "This rule never checks why the reply stopped, so 'When a reply is cut off' has no effect here.";
+
   function assertNoStep2InternalIds(summary: Record<string, unknown>, beforeFirstRun = false) {
     const keysAndValues = collectKeysAndExactStrings(summary);
     for (const id of STEP2_ALL_INTERNAL_IDS) {
@@ -1963,7 +1966,7 @@ describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_l
       expect(json, `leaked Step 2 internal id "${id}" in tutorSummary JSON`).not.toContain(id);
     }
     if (beforeFirstRun) {
-      expect(json).not.toContain('This rule never looks at why the reply stopped.');
+      expect(json).not.toContain(STEP2_IGNORES_CUTOFF_NOTE);
       expect(json).not.toContain('Run nothing from a cut-off reply');
       expect(json).not.toContain('It handled 4 of 4.');
     }
@@ -2040,7 +2043,7 @@ describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_l
       expect(serialized).not.toContain('"outcomes"');
       expect(serialized).not.toContain('"results"');
       expect(serialized).not.toContain('"ranges"');
-      expect(serialized).not.toContain('This rule never looks at why the reply stopped.');
+      expect(serialized).not.toContain(STEP2_IGNORES_CUTOFF_NOTE);
       expect(serialized).not.toContain('Run nothing from a cut-off reply');
       expect(serialized).not.toContain('It handled 4 of 4.');
       expect(serialized).not.toMatch(/What-if Lab|Request Lab/i);
@@ -2199,7 +2202,7 @@ describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_l
       }
 
       if (expected.ignoresCutOff) {
-        expect(run.note).toBe('This rule never looks at why the reply stopped.');
+        expect(run.note).toBe(STEP2_IGNORES_CUTOFF_NOTE);
       } else if (expected.solved) {
         expect(run.note).not.toBeNull();
         expect(run.note!).toContain('Run nothing from a cut-off reply');
@@ -2208,7 +2211,7 @@ describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_l
         expect(run.note!).toMatch(/cut-off tool request can't/i);
       } else {
         expect(run.note).toBeNull();
-        expect(run.why).not.toContain('This rule never looks at why the reply stopped.');
+        expect(run.why).not.toContain(STEP2_IGNORES_CUTOFF_NOTE);
         if (expected.cut_off === 'run_partial') {
           // Wrong-run explanation must describe what these settings did, never hint at resending.
           expect(run.why.toLowerCase()).not.toContain('before a resend');
@@ -2480,7 +2483,8 @@ describe('guess_and_run (#162) — Step 4 real asset (asset_d1_t1_l1_round_limit
     'r7',
     'r8',
     'r9_14',
-    'r15_50',
+    'r15_25',
+    'r26_50',
     'asset_d1_t1_l1_round_limit_lab',
   ] as const;
 
@@ -2493,7 +2497,8 @@ describe('guess_and_run (#162) — Step 4 real asset (asset_d1_t1_l1_round_limit
     'r7',
     'r8',
     'r9_14',
-    'r15_50',
+    'r15_25',
+    'r26_50',
     'asset_d1_t1_l1_round_limit_lab',
   ] as const;
 
@@ -2510,6 +2515,7 @@ describe('guess_and_run (#162) — Step 4 real asset (asset_d1_t1_l1_round_limit
     }
     if (beforeFirstRun) {
       expect(json).not.toContain('A few repeated lookups would cut this job off.');
+      expect(json).not.toContain('keep the limit close to what normal work needs');
       expect(json).not.toContain('Both went right.');
       expect(json).not.toContain('9');
     }
@@ -2573,8 +2579,10 @@ describe('guess_and_run (#162) — Step 4 real asset (asset_d1_t1_l1_round_limit
     for (const serialized of [JSON.stringify(opened.screen), JSON.stringify(player.screen)]) {
       expect(serialized).not.toContain('9');
       expect(serialized).not.toContain('r9_14');
-      expect(serialized).not.toContain('r15_50');
+      expect(serialized).not.toContain('r15_25');
+      expect(serialized).not.toContain('r26_50');
       expect(serialized).not.toContain('A few repeated lookups would cut this job off.');
+      expect(serialized).not.toContain('keep the limit close to what normal work needs');
       expect(serialized).not.toContain('Both went right.');
       expect(serialized).not.toContain('"outcomes"');
       expect(serialized).not.toContain('"results"');
@@ -2632,29 +2640,46 @@ describe('guess_and_run (#162) — Step 4 real asset (asset_d1_t1_l1_round_limit
           );
         }
 
-        // Exact note rule: 9..14 + report adds warning note; 15..50 + report and all unsolved runs have null note.
+        // Exact note rule:
+        // - 9..14 + report adds tight-margin warning note
+        // - 15..25 + report has null note
+        // - 26..50 + report adds high-limit waste warning note with {limit} interpolated
+        // - all unsolved runs have null note
         if (expectedSolved && limit <= 14) {
           expect(run.note, `${label} note`).toBe('A few repeated lookups would cut this job off.');
+        } else if (expectedSolved && limit >= 26) {
+          expect(run.note, `${label} note`).toBe(
+            `A stuck job still burns ${limit} rounds before stopping—keep the limit close to what normal work needs.`
+          );
         } else {
           expect(run.note, `${label} note`).toBeNull();
         }
 
-        // Exact numeric wording checks per range.
+        // Exact numeric wording and round-by-round trace checks per range.
         if (limit === 1) {
+          expect(run.rows.stock_check.text, label).toContain('Round 1');
           expect(run.rows.stock_check.text, label).toContain('1 round');
           expect(run.rows.stock_check.text, label).toContain('7');
           expect(run.rows.stuck_job.text, label).toContain('1 round');
+          expect(run.rows.stuck_job.text, label).toContain('round 1');
         } else if (limit <= 7) {
+          expect(run.rows.stock_check.text, label).toContain(`Rounds 1–${limit}`);
           expect(run.rows.stock_check.text, label).toContain(`${limit} rounds`);
           expect(run.rows.stock_check.text, label).toContain(String(8 - limit));
           expect(run.rows.stuck_job.text, label).toContain(`${limit} rounds`);
+          expect(run.rows.stuck_job.text, label).toContain(`rounds 1–${limit}`);
         } else if (limit === 8) {
+          expect(run.rows.stock_check.text, label).toContain('Rounds 1–8');
           expect(run.rows.stock_check.text, label).toMatch(/8 lookups/i);
           expect(run.rows.stock_check.text, label).toMatch(/no round left for the report/i);
           expect(run.rows.stuck_job.text, label).toContain('8 rounds');
+          expect(run.rows.stuck_job.text, label).toContain('rounds 1–8');
         } else {
           expect(run.rows.stock_check.text, label).toContain('9 rounds');
+          expect(run.rows.stock_check.text, label).toContain('rounds 1–8');
+          expect(run.rows.stock_check.text, label).toContain('round 9');
           expect(run.rows.stuck_job.text, label).toContain(`${limit} rounds`);
+          expect(run.rows.stuck_job.text, label).toContain(`rounds 1–${limit}`);
         }
 
         // Fact-check P2: { stock_check: true, stuck_job: false } explicitly includes "ran for <limit> rounds".
@@ -2684,8 +2709,10 @@ describe('guess_and_run (#162) — Step 4 real asset (asset_d1_t1_l1_round_limit
     { limit: 10, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: true },
     { limit: 14, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: true },
     { limit: 15, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: false },
+    { limit: 25, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: false },
+    { limit: 26, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: true },
     { limit: 50, at_limit: 'return', stockRight: true, stuckRight: false, solved: false, line: 'Only one went right.', hasMarginNote: false },
-    { limit: 50, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: false },
+    { limit: 50, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: true },
   ];
 
   it.each(STEP4_BOUNDARIES)(

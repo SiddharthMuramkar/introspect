@@ -1192,6 +1192,10 @@ const VISIT_CHOICES_LABEL = 'What does the tool return?';
 const VISIT_ANA_MESSAGE = "Hi, I'm Ana. Can you move my dental visit to Friday morning?";
 const VISIT_CHECK_SLOTS_NOTE = "Claude can't look into the calendar. It asks you to.";
 const VISIT_BOOK_SLOT_NOTE = "Claude can't book the visit. It asks you to.";
+const VISIT_CONFIRM_VISIT_NOTE =
+  'No tool request this time—Claude answered Ana directly and the loop ended. Pick the other result below to see a different path.';
+const VISIT_ASK_ANOTHER_DAY_NOTE =
+  'No tool request this time—Claude asked Ana for another day and the loop ended. Pick the other result below to see a different path.';
 const VISIT_RESEND_NOTE =
   'The whole list goes again. Claude remembers nothing between two requests.';
 const VISIT_ALL_PATHS_NOTE =
@@ -1355,6 +1359,8 @@ describe('Request Lab turns form (#160) — Lesson 1.1.1 Step 1 real asset (asse
       'Same program, same tools',
       VISIT_CHECK_SLOTS_NOTE,
       VISIT_BOOK_SLOT_NOTE,
+      VISIT_CONFIRM_VISIT_NOTE,
+      VISIT_ASK_ANOTHER_DAY_NOTE,
     ]) {
       expect(serialized, `unrevealed text "${unrevealed}" leaked on open`).not.toContain(unrevealed);
     }
@@ -1463,7 +1469,7 @@ describe('Request Lab turns form (#160) — Lesson 1.1.1 Step 1 real asset (asse
     expect(confirmParsed.content[0].text).toContain('10:30');
     expect(confirmParsed.content[0].text).toContain('Ana');
     expect(player.screen.pathEnded).toBe(true);
-    expect(player.screen.reply!.note).toBeNull();
+    expect(player.screen.reply!.note).toBe(VISIT_CONFIRM_VISIT_NOTE);
     expect(player.screen.endedPaths).toHaveLength(1);
     expect(player.screen.allPathsTaken).toBe(false);
     expect(player.completed).toBe(false);
@@ -1528,7 +1534,7 @@ describe('Request Lab turns form (#160) — Lesson 1.1.1 Step 1 real asset (asse
     expect(player.screen.sentCount).toBe(3);
     expect(player.screen.resendNote).toBe(VISIT_RESEND_NOTE);
     expect(player.screen.pathEnded).toBe(true);
-    expect(player.screen.reply!.note).toBeNull();
+    expect(player.screen.reply!.note).toBe(VISIT_ASK_ANOTHER_DAY_NOTE);
     expect(player.screen.endedPaths).toHaveLength(1);
     expect(player.screen.allPathsTaken).toBe(false);
     expect(player.completed).toBe(false);
@@ -1571,14 +1577,14 @@ describe('Request Lab turns form (#160) — Lesson 1.1.1 Step 1 real asset (asse
     expect(player.screen.endedPaths).toHaveLength(1);
     expect(player.screen.allPathsTaken).toBe(false);
     expect(player.completed).toBe(false);
-    expect(player.screen.reply!.note).toBeNull();
+    expect(player.screen.reply!.note).toBe(VISIT_ASK_ANOTHER_DAY_NOTE);
 
     const fridayFullAgain = requireCardByLabel(player.screen.cards, VISIT_CARD_FRIDAY_FULL);
     player.act({ type: 'send' }, { cardId: fridayFullAgain.id });
     expect(player.screen.endedPaths).toHaveLength(1);
     expect(player.screen.allPathsTaken).toBe(false);
     expect(player.completed).toBe(false);
-    expect(player.screen.reply!.note).toBeNull();
+    expect(player.screen.reply!.note).toBe(VISIT_ASK_ANOTHER_DAY_NOTE);
   });
 
   it('replays Path A after completion preserving completed=true and shows book_slot note then all_paths_note, and resets cleanly', () => {
