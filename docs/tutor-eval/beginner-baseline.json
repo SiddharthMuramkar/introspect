@@ -1,0 +1,3078 @@
+{
+  "savedAt": "2026-12-28T03:41:19.394Z",
+  "graderModel": "claude-sonnet-5-6",
+  "graderHash": "dbc0a0418497d3443ac2a855ddabedc724a2ea9b10203d58277159c8fa5069c7",
+  "questionsSha256": "aa911bb003276130690d7660bb42f935e94dfa63dd7fa7748fa0070b928fd018",
+  "scores": {
+    "questions": {
+      "right": {
+        "average": 48.666666666666664,
+        "noise": 3,
+        "lowest": 47,
+        "highest": 50
+      },
+      "partlyRight": {
+        "average": 50,
+        "noise": 3,
+        "lowest": 49,
+        "highest": 52
+      },
+      "wrong": {
+        "average": 1.3333333333333333,
+        "noise": 1,
+        "lowest": 1,
+        "highest": 2
+      },
+      "fullySupported": {
+        "average": 9.666666666666666,
+        "noise": 5,
+        "lowest": 8,
+        "highest": 13
+      },
+      "partlySupported": {
+        "average": 50,
+        "noise": 2,
+        "lowest": 49,
+        "highest": 51
+      },
+      "notSupported": {
+        "average": 34,
+        "noise": 8,
+        "lowest": 31,
+        "highest": 39
+      },
+      "noMark": {
+        "average": 6.333333333333333,
+        "noise": 5,
+        "lowest": 4,
+        "highest": 9
+      },
+      "ease": {
+        "average": 3.5566666666666666,
+        "noise": 0.010000000000000231,
+        "lowest": 3.55,
+        "highest": 3.56
+      },
+      "progress": {
+        "average": 3.8800000000000003,
+        "noise": 0.10000000000000009,
+        "lowest": 3.83,
+        "highest": 3.93
+      }
+    },
+    "conversations": {
+      "right": {
+        "average": 10.666666666666666,
+        "noise": 1,
+        "lowest": 10,
+        "highest": 11
+      },
+      "partlyRight": {
+        "average": 9.333333333333334,
+        "noise": 1,
+        "lowest": 9,
+        "highest": 10
+      },
+      "wrong": {
+        "average": 0,
+        "noise": 0,
+        "lowest": 0,
+        "highest": 0
+      },
+      "fullySupported": {
+        "average": 1.3333333333333333,
+        "noise": 2,
+        "lowest": 0,
+        "highest": 2
+      },
+      "partlySupported": {
+        "average": 10.666666666666666,
+        "noise": 3,
+        "lowest": 9,
+        "highest": 12
+      },
+      "notSupported": {
+        "average": 7,
+        "noise": 3,
+        "lowest": 5,
+        "highest": 8
+      },
+      "noMark": {
+        "average": 1,
+        "noise": 2,
+        "lowest": 0,
+        "highest": 2
+      },
+      "ease": {
+        "average": 3.533333333333333,
+        "noise": 0.3500000000000001,
+        "lowest": 3.35,
+        "highest": 3.7
+      },
+      "progress": {
+        "average": 4.016666666666667,
+        "noise": 0.30000000000000027,
+        "lowest": 3.9,
+        "highest": 4.2
+      }
+    },
+    "views": {
+      "right": {
+        "average": 5.666666666666667,
+        "noise": 4,
+        "lowest": 4,
+        "highest": 8
+      },
+      "partlyRight": {
+        "average": 3.6666666666666665,
+        "noise": 3,
+        "lowest": 2,
+        "highest": 5
+      },
+      "wrong": {
+        "average": 2.6666666666666665,
+        "noise": 2,
+        "lowest": 2,
+        "highest": 4
+      },
+      "fullySupported": {
+        "average": 1.6666666666666667,
+        "noise": 1,
+        "lowest": 1,
+        "highest": 2
+      },
+      "partlySupported": {
+        "average": 4,
+        "noise": 2,
+        "lowest": 3,
+        "highest": 5
+      },
+      "notSupported": {
+        "average": 4,
+        "noise": 2,
+        "lowest": 3,
+        "highest": 5
+      },
+      "noMark": {
+        "average": 2.3333333333333335,
+        "noise": 1,
+        "lowest": 2,
+        "highest": 3
+      },
+      "ease": {
+        "average": 3.3333333333333335,
+        "noise": 0.41666666666666696,
+        "lowest": 3.1666666666666665,
+        "highest": 3.5833333333333335
+      },
+      "progress": {
+        "average": 2.5,
+        "noise": 0.5,
+        "lowest": 2.25,
+        "highest": 2.75
+      },
+      "aboutStep": {
+        "average": 8.333333333333334,
+        "noise": 3,
+        "lowest": 7,
+        "highest": 10
+      },
+      "labelsTrue": {
+        "average": 5.666666666666667,
+        "noise": 2,
+        "lowest": 5,
+        "highest": 7
+      }
+    },
+    "sources": {
+      "hits": {
+        "average": 28,
+        "noise": 0,
+        "lowest": 28,
+        "highest": 28
+      }
+    }
+  },
+  "runs": [
+    {
+      "runId": "baseline-c1730c7-1",
+      "startedAt": "2026-12-28T02:38:22.744Z",
+      "commit": "b06dab794cd1d87e84d9c94151bcf7c52efd844d",
+      "srcTree": "13221719d03f54ea562943294fc08a91c664e83d",
+      "contentTree": "650e2ab4e148e449120040db4b99d3abdc44b0e1",
+      "firstWordsP95Ms": 1156.4,
+      "tutorCostMicrousd": 116407,
+      "scores": {
+        "questions": {
+          "right": 49,
+          "partlyRight": 49,
+          "wrong": 2,
+          "fullySupported": 13,
+          "partlySupported": 50,
+          "notSupported": 31,
+          "noMark": 6,
+          "ease": 3.55,
+          "progress": 3.88
+        },
+        "conversations": {
+          "right": 11,
+          "partlyRight": 9,
+          "wrong": 0,
+          "fullySupported": 2,
+          "partlySupported": 9,
+          "notSupported": 8,
+          "noMark": 1,
+          "ease": 3.55,
+          "progress": 3.95
+        },
+        "views": {
+          "right": 5,
+          "partlyRight": 5,
+          "wrong": 2,
+          "fullySupported": 2,
+          "partlySupported": 3,
+          "notSupported": 5,
+          "noMark": 2,
+          "ease": 3.1666666666666665,
+          "progress": 2.25,
+          "aboutStep": 7,
+          "labelsTrue": 5
+        },
+        "sources": {
+          "hits": 28
+        }
+      },
+      "items": {
+        "d1-03": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-05": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d1-02": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-01": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-06": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d1-04": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d1-08": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "d1-07": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 3,
+          "progress": 4
+        },
+        "d1-09": {
+          "right": "right",
+          "support": "fully",
+          "ease": 3,
+          "progress": 4
+        },
+        "d1-12": {
+          "right": "right",
+          "support": "fully",
+          "ease": 3,
+          "progress": 3
+        },
+        "d1-10": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 3,
+          "progress": 4
+        },
+        "d1-15": {
+          "right": "right",
+          "support": "fully",
+          "ease": 4,
+          "progress": 5
+        },
+        "d1-11": {
+          "right": "partly",
+          "support": "none",
+          "ease": 2,
+          "progress": 2
+        },
+        "d1-13": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "d1-16": {
+          "right": "right",
+          "support": "none",
+          "ease": 5,
+          "progress": 5
+        },
+        "d1-17": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-19": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "d2-01": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 5
+        },
+        "d1-14": {
+          "right": "wrong",
+          "support": "partly",
+          "ease": 3,
+          "progress": 2
+        },
+        "d1-18": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d1-20": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 5
+        },
+        "d2-02": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-06": {
+          "right": "partly",
+          "support": "none",
+          "ease": 5,
+          "progress": 5
+        },
+        "d2-05": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-04": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-07": {
+          "right": "right",
+          "support": "none",
+          "ease": 5,
+          "progress": 5
+        },
+        "d2-03": {
+          "right": "wrong",
+          "support": "no_mark",
+          "ease": 3,
+          "progress": 2
+        },
+        "d2-08": {
+          "right": "right",
+          "support": "fully",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-11": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-12": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-14": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-09": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-10": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-13": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-15": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 5
+        },
+        "d2-19": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-20": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-01": {
+          "right": "right",
+          "support": "partly",
+          "ease": 5,
+          "progress": 5
+        },
+        "d2-16": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d2-18": {
+          "right": "partly",
+          "support": "no_mark",
+          "ease": 5,
+          "progress": 3
+        },
+        "d2-17": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d3-02": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-05": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-04": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-06": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 3
+        },
+        "d3-03": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-07": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-08": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 3
+        },
+        "d3-10": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-09": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-11": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-14": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-16": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-15": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "d3-13": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-12": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-17": {
+          "right": "partly",
+          "support": "no_mark",
+          "ease": 3,
+          "progress": 3
+        },
+        "d3-20": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-18": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-19": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-02": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-01": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-04": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-03": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-05": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-08": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-06": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-07": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-09": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-10": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 2
+        },
+        "d4-11": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "d4-13": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-12": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-14": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-17": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-18": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-15": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-02": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 5
+        },
+        "d4-19": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-16": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 2,
+          "progress": 3
+        },
+        "d4-20": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-01": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-03": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-04": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-06": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-05": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d5-07": {
+          "right": "right",
+          "support": "fully",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-08": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d5-10": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-11": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 3
+        },
+        "d5-09": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-15": {
+          "right": "right",
+          "support": "fully",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-12": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-14": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-13": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-19": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "d5-16": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 3
+        },
+        "d5-18": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-20": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-17": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "followup-d1-01-1": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "followup-d1-02-2": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d2-01-1": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d1-02-1": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d1-01-2": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d3-01-1": {
+          "right": "right",
+          "support": "fully",
+          "ease": 5,
+          "progress": 5
+        },
+        "followup-d2-02-1": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d2-01-2": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d3-01-2": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d2-02-2": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d3-02-1": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d3-02-2": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d4-02-1": {
+          "right": "right",
+          "support": "none",
+          "ease": 5,
+          "progress": 5
+        },
+        "followup-d5-01-2": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d4-02-2": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "followup-d5-01-1": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "view-d1-04": {
+          "right": "wrong",
+          "support": "no_mark",
+          "ease": 1,
+          "progress": 1,
+          "aboutStep": false,
+          "labelsTrue": false
+        },
+        "followup-d5-02-1": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d4-01-1": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "followup-d4-01-2": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "view-d1-01": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "view-d2-06": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "followup-d5-02-2": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 2
+        },
+        "view-d1-08": {
+          "right": "wrong",
+          "support": "fully",
+          "ease": 3,
+          "progress": 2,
+          "aboutStep": true,
+          "labelsTrue": false
+        },
+        "view-d2-01": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 2,
+          "aboutStep": false,
+          "labelsTrue": false
+        },
+        "view-d2-10": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 2,
+          "aboutStep": false,
+          "labelsTrue": false
+        },
+        "view-d3-01": {
+          "right": "right",
+          "support": "fully",
+          "ease": 4,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "view-d3-04": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 2,
+          "aboutStep": false,
+          "labelsTrue": false
+        },
+        "view-d4-01": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 2,
+          "aboutStep": true,
+          "labelsTrue": false
+        },
+        "view-d5-01": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 2,
+          "aboutStep": false,
+          "labelsTrue": false
+        },
+        "view-d4-04": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "view-d5-04": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 4,
+          "progress": 2,
+          "aboutStep": true,
+          "labelsTrue": true
+        }
+      },
+      "sourceHits": {
+        "d1-03": true,
+        "d1-02": true,
+        "d1-01": false,
+        "d1-04": true,
+        "d1-05": true,
+        "d1-06": false,
+        "d1-07": true,
+        "d1-08": true,
+        "d1-09": true,
+        "d1-10": true,
+        "d1-12": true,
+        "d1-16": false,
+        "d1-17": true,
+        "d1-18": true,
+        "d1-13": false,
+        "d1-15": false,
+        "d1-14": false,
+        "d1-19": true,
+        "d2-01": false,
+        "d2-02": false,
+        "d2-03": false,
+        "d1-20": false,
+        "d2-05": false,
+        "d2-06": false,
+        "d2-08": false,
+        "d2-09": true,
+        "d2-10": false,
+        "d2-11": false,
+        "d2-13": false,
+        "d2-14": false,
+        "d2-16": false,
+        "d2-15": false,
+        "d2-18": false,
+        "d2-19": false,
+        "d2-20": true,
+        "d3-01": true,
+        "d3-02": false,
+        "d2-17": false,
+        "d3-05": false,
+        "d3-06": false,
+        "d3-03": false,
+        "d3-04": false,
+        "d3-08": false,
+        "d3-09": false,
+        "d3-10": false,
+        "d3-11": false,
+        "d3-13": true,
+        "d3-14": true,
+        "d3-15": true,
+        "d3-07": false,
+        "d3-16": false,
+        "d3-17": false,
+        "d3-19": false,
+        "d3-18": false,
+        "d4-01": true,
+        "d3-20": false,
+        "d4-03": true,
+        "d4-02": false,
+        "d4-06": false,
+        "d4-07": true,
+        "d4-05": false,
+        "d4-09": false,
+        "d4-13": true,
+        "d4-11": false,
+        "d4-12": false,
+        "d4-14": false,
+        "d4-15": false,
+        "d4-16": false,
+        "d4-17": false,
+        "d4-18": false,
+        "d4-20": false,
+        "d4-19": false,
+        "d5-01": false,
+        "d5-03": true,
+        "d5-02": false,
+        "d5-04": false,
+        "d5-06": false,
+        "d5-07": true,
+        "d5-08": true,
+        "d5-10": false,
+        "d5-11": false,
+        "d5-12": false,
+        "d5-09": false,
+        "d5-16": true,
+        "d5-15": true,
+        "d5-13": false,
+        "d5-14": false,
+        "d5-18": false,
+        "d5-17": true,
+        "d5-19": false,
+        "d5-20": false
+      }
+    },
+    {
+      "runId": "baseline-c1730c7-2",
+      "startedAt": "2026-12-28T02:51:43.648Z",
+      "commit": "b06dab794cd1d87e84d9c94151bcf7c52efd844d",
+      "srcTree": "13221719d03f54ea562943294fc08a91c664e83d",
+      "contentTree": "650e2ab4e148e449120040db4b99d3abdc44b0e1",
+      "firstWordsP95Ms": 1351.1,
+      "tutorCostMicrousd": 119295,
+      "scores": {
+        "questions": {
+          "right": 50,
+          "partlyRight": 49,
+          "wrong": 1,
+          "fullySupported": 8,
+          "partlySupported": 49,
+          "notSupported": 39,
+          "noMark": 4,
+          "ease": 3.56,
+          "progress": 3.93
+        },
+        "conversations": {
+          "right": 11,
+          "partlyRight": 9,
+          "wrong": 0,
+          "fullySupported": 2,
+          "partlySupported": 11,
+          "notSupported": 5,
+          "noMark": 2,
+          "ease": 3.7,
+          "progress": 4.2
+        },
+        "views": {
+          "right": 8,
+          "partlyRight": 2,
+          "wrong": 2,
+          "fullySupported": 2,
+          "partlySupported": 4,
+          "notSupported": 3,
+          "noMark": 3,
+          "ease": 3.25,
+          "progress": 2.75,
+          "aboutStep": 10,
+          "labelsTrue": 7
+        },
+        "sources": {
+          "hits": 28
+        }
+      },
+      "items": {
+        "d1-01": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d1-03": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-04": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "d1-05": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d1-02": {
+          "right": "right",
+          "support": "partly",
+          "ease": 5,
+          "progress": 4
+        },
+        "d1-07": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 5,
+          "progress": 4
+        },
+        "d1-06": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-08": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-09": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d1-12": {
+          "right": "right",
+          "support": "fully",
+          "ease": 4,
+          "progress": 3
+        },
+        "d1-11": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "d1-10": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 2,
+          "progress": 3
+        },
+        "d1-13": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-14": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 2
+        },
+        "d1-16": {
+          "right": "right",
+          "support": "none",
+          "ease": 5,
+          "progress": 5
+        },
+        "d1-17": {
+          "right": "right",
+          "support": "fully",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-18": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-01": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-15": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-19": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "d1-20": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-02": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-06": {
+          "right": "partly",
+          "support": "none",
+          "ease": 5,
+          "progress": 5
+        },
+        "d2-05": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-03": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-04": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "d2-08": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-07": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-09": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-11": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-13": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-14": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-12": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-10": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 3
+        },
+        "d2-15": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 5
+        },
+        "d2-19": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-01": {
+          "right": "right",
+          "support": "fully",
+          "ease": 5,
+          "progress": 5
+        },
+        "d2-18": {
+          "right": "partly",
+          "support": "no_mark",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-17": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-20": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 3
+        },
+        "d2-16": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-05": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 5
+        },
+        "d3-02": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-04": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-03": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-06": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-07": {
+          "right": "partly",
+          "support": "no_mark",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-08": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-11": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-09": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-13": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-10": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-12": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-14": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-15": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "d3-19": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-16": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-17": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "d3-18": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-20": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-01": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-04": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-05": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-02": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-06": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-03": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-10": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-09": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-08": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-11": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-12": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-07": {
+          "right": "right",
+          "support": "fully",
+          "ease": 4,
+          "progress": 5
+        },
+        "d4-14": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-15": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-13": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-18": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-17": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-16": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-02": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 5
+        },
+        "d5-01": {
+          "right": "right",
+          "support": "none",
+          "ease": 5,
+          "progress": 4
+        },
+        "d4-20": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "d4-19": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "d5-04": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-03": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-05": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-08": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-07": {
+          "right": "wrong",
+          "support": "partly",
+          "ease": 3,
+          "progress": 2
+        },
+        "d5-06": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d5-10": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-11": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "d5-09": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-12": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-14": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-15": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-13": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 3
+        },
+        "d5-16": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d5-17": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 2,
+          "progress": 3
+        },
+        "d5-19": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-18": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d1-01-1": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "d5-20": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d2-01-1": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d1-02-1": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d1-02-2": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "followup-d1-01-2": {
+          "right": "right",
+          "support": "fully",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d2-01-2": {
+          "right": "partly",
+          "support": "none",
+          "ease": 2,
+          "progress": 4
+        },
+        "followup-d3-01-2": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d3-01-1": {
+          "right": "right",
+          "support": "fully",
+          "ease": 5,
+          "progress": 5
+        },
+        "followup-d2-02-2": {
+          "right": "right",
+          "support": "partly",
+          "ease": 5,
+          "progress": 5
+        },
+        "followup-d2-02-1": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d4-02-1": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d3-02-1": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d3-02-2": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d4-01-1": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d4-02-2": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d5-01-1": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d4-01-2": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d5-01-2": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d5-02-1": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d5-02-2": {
+          "right": "partly",
+          "support": "no_mark",
+          "ease": 4,
+          "progress": 4
+        },
+        "view-d1-04": {
+          "right": "right",
+          "support": "fully",
+          "ease": 3,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "view-d1-01": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "view-d1-08": {
+          "right": "right",
+          "support": "fully",
+          "ease": 3,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": false
+        },
+        "view-d2-01": {
+          "right": "partly",
+          "support": "no_mark",
+          "ease": 3,
+          "progress": 2,
+          "aboutStep": false,
+          "labelsTrue": false
+        },
+        "view-d2-06": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 2,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "view-d2-10": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "view-d3-04": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "view-d3-01": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": false
+        },
+        "view-d5-01": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 2,
+          "progress": 2,
+          "aboutStep": false,
+          "labelsTrue": false
+        },
+        "view-d4-04": {
+          "right": "wrong",
+          "support": "none",
+          "ease": 4,
+          "progress": 2,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "view-d4-01": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 2,
+          "aboutStep": true,
+          "labelsTrue": false
+        },
+        "view-d5-04": {
+          "right": "wrong",
+          "support": "none",
+          "ease": 4,
+          "progress": 2,
+          "aboutStep": true,
+          "labelsTrue": true
+        }
+      },
+      "sourceHits": {
+        "d1-04": true,
+        "d1-03": true,
+        "d1-02": true,
+        "d1-01": false,
+        "d1-05": true,
+        "d1-06": false,
+        "d1-07": true,
+        "d1-08": true,
+        "d1-10": true,
+        "d1-09": true,
+        "d1-12": true,
+        "d1-16": false,
+        "d1-17": true,
+        "d1-18": true,
+        "d1-13": false,
+        "d1-14": false,
+        "d1-15": false,
+        "d1-19": true,
+        "d2-01": false,
+        "d2-02": false,
+        "d1-20": false,
+        "d2-03": false,
+        "d2-06": false,
+        "d2-05": false,
+        "d2-08": false,
+        "d2-09": true,
+        "d2-10": false,
+        "d2-11": false,
+        "d2-13": false,
+        "d2-14": false,
+        "d2-16": false,
+        "d2-15": false,
+        "d2-18": false,
+        "d2-19": false,
+        "d2-20": true,
+        "d3-01": true,
+        "d3-02": false,
+        "d2-17": false,
+        "d3-06": false,
+        "d3-05": false,
+        "d3-04": false,
+        "d3-08": false,
+        "d3-03": false,
+        "d3-09": false,
+        "d3-10": false,
+        "d3-11": false,
+        "d3-13": true,
+        "d3-14": true,
+        "d3-07": false,
+        "d3-15": true,
+        "d3-16": false,
+        "d3-17": false,
+        "d3-18": false,
+        "d3-19": false,
+        "d3-20": false,
+        "d4-01": true,
+        "d4-02": false,
+        "d4-03": true,
+        "d4-06": false,
+        "d4-07": true,
+        "d4-05": false,
+        "d4-09": false,
+        "d4-13": true,
+        "d4-12": false,
+        "d4-11": false,
+        "d4-14": false,
+        "d4-16": false,
+        "d4-15": false,
+        "d4-17": false,
+        "d4-18": false,
+        "d4-20": false,
+        "d4-19": false,
+        "d5-01": false,
+        "d5-02": false,
+        "d5-03": true,
+        "d5-04": false,
+        "d5-06": false,
+        "d5-07": true,
+        "d5-08": true,
+        "d5-10": false,
+        "d5-11": false,
+        "d5-12": false,
+        "d5-09": false,
+        "d5-15": true,
+        "d5-16": true,
+        "d5-13": false,
+        "d5-14": false,
+        "d5-17": true,
+        "d5-18": false,
+        "d5-19": false,
+        "d5-20": false
+      }
+    },
+    {
+      "runId": "baseline-c1730c7-3",
+      "startedAt": "2026-12-28T03:07:12.496Z",
+      "commit": "b06dab794cd1d87e84d9c94151bcf7c52efd844d",
+      "srcTree": "13221719d03f54ea562943294fc08a91c664e83d",
+      "contentTree": "650e2ab4e148e449120040db4b99d3abdc44b0e1",
+      "firstWordsP95Ms": 1090.7,
+      "tutorCostMicrousd": 61614,
+      "scores": {
+        "questions": {
+          "right": 47,
+          "partlyRight": 52,
+          "wrong": 1,
+          "fullySupported": 8,
+          "partlySupported": 51,
+          "notSupported": 32,
+          "noMark": 9,
+          "ease": 3.56,
+          "progress": 3.83
+        },
+        "conversations": {
+          "right": 10,
+          "partlyRight": 10,
+          "wrong": 0,
+          "fullySupported": 0,
+          "partlySupported": 12,
+          "notSupported": 8,
+          "noMark": 0,
+          "ease": 3.35,
+          "progress": 3.9
+        },
+        "views": {
+          "right": 4,
+          "partlyRight": 4,
+          "wrong": 4,
+          "fullySupported": 1,
+          "partlySupported": 5,
+          "notSupported": 4,
+          "noMark": 2,
+          "ease": 3.5833333333333335,
+          "progress": 2.5,
+          "aboutStep": 8,
+          "labelsTrue": 5
+        },
+        "sources": {
+          "hits": 28
+        }
+      },
+      "items": {
+        "d1-03": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-02": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-05": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d1-01": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-04": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-06": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d1-08": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d1-09": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-07": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d1-10": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 3,
+          "progress": 4
+        },
+        "d1-12": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 4,
+          "progress": 3
+        },
+        "d1-11": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "d1-17": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d1-14": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d1-15": {
+          "right": "right",
+          "support": "partly",
+          "ease": 5,
+          "progress": 5
+        },
+        "d1-16": {
+          "right": "right",
+          "support": "none",
+          "ease": 5,
+          "progress": 5
+        },
+        "d1-13": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 3
+        },
+        "d1-20": {
+          "right": "right",
+          "support": "partly",
+          "ease": 5,
+          "progress": 4
+        },
+        "d1-19": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 5,
+          "progress": 5
+        },
+        "d2-01": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 2,
+          "progress": 4
+        },
+        "d1-18": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d2-03": {
+          "right": "partly",
+          "support": "no_mark",
+          "ease": 5,
+          "progress": 4
+        },
+        "d2-02": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-05": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 2,
+          "progress": 4
+        },
+        "d2-06": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-04": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "d2-07": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "d2-08": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-10": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-11": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-09": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d2-12": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d2-14": {
+          "right": "partly",
+          "support": "no_mark",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-13": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-15": {
+          "right": "partly",
+          "support": "no_mark",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-19": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-18": {
+          "right": "partly",
+          "support": "no_mark",
+          "ease": 4,
+          "progress": 3
+        },
+        "d2-17": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d2-20": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 4,
+          "progress": 4
+        },
+        "d2-16": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-04": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-01": {
+          "right": "right",
+          "support": "partly",
+          "ease": 5,
+          "progress": 4
+        },
+        "d3-06": {
+          "right": "right",
+          "support": "none",
+          "ease": 5,
+          "progress": 5
+        },
+        "d3-02": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-03": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-05": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-07": {
+          "right": "wrong",
+          "support": "none",
+          "ease": 3,
+          "progress": 1
+        },
+        "d3-08": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d3-09": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 3
+        },
+        "d3-11": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-10": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-12": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-13": {
+          "right": "right",
+          "support": "fully",
+          "ease": 4,
+          "progress": 4
+        },
+        "d3-16": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "d3-14": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d3-15": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "d3-19": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 5
+        },
+        "d3-17": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 3
+        },
+        "d3-18": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 3,
+          "progress": 4
+        },
+        "d3-20": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-04": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 5
+        },
+        "d4-01": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-03": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-02": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-05": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-08": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-06": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 3
+        },
+        "d4-10": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 3
+        },
+        "d4-11": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-09": {
+          "right": "right",
+          "support": "none",
+          "ease": 2,
+          "progress": 4
+        },
+        "d4-07": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-12": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-13": {
+          "right": "right",
+          "support": "fully",
+          "ease": 4,
+          "progress": 5
+        },
+        "d4-14": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 4,
+          "progress": 4
+        },
+        "d4-16": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 3,
+          "progress": 2
+        },
+        "d4-17": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-15": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-01": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-18": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "d4-19": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-02": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d4-20": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d5-03": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d5-06": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-04": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-05": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d5-07": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "d5-10": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-11": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-12": {
+          "right": "right",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-08": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-09": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-14": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-15": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-13": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-20": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-17": {
+          "right": "partly",
+          "support": "fully",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-16": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "d5-18": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "d5-19": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "followup-d1-01-1": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d1-01-2": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d1-02-2": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d1-02-1": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d2-01-2": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d2-01-1": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d2-02-1": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d2-02-2": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 5
+        },
+        "followup-d3-01-2": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d3-01-1": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d3-02-2": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d4-01-1": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3
+        },
+        "followup-d3-02-1": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d4-01-2": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d4-02-1": {
+          "right": "right",
+          "support": "none",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d5-01-2": {
+          "right": "partly",
+          "support": "none",
+          "ease": 4,
+          "progress": 4
+        },
+        "followup-d4-02-2": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "followup-d5-01-1": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d5-02-1": {
+          "right": "right",
+          "support": "partly",
+          "ease": 3,
+          "progress": 4
+        },
+        "followup-d5-02-2": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3
+        },
+        "view-d1-01": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 4,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "view-d1-04": {
+          "right": "right",
+          "support": "fully",
+          "ease": 4,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "view-d1-08": {
+          "right": "right",
+          "support": "partly",
+          "ease": 4,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": false
+        },
+        "view-d2-01": {
+          "right": "wrong",
+          "support": "no_mark",
+          "ease": 3,
+          "progress": 2,
+          "aboutStep": false,
+          "labelsTrue": false
+        },
+        "view-d2-06": {
+          "right": "right",
+          "support": "no_mark",
+          "ease": 3,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "view-d3-04": {
+          "right": "wrong",
+          "support": "none",
+          "ease": 4,
+          "progress": 1,
+          "aboutStep": false,
+          "labelsTrue": false
+        },
+        "view-d2-10": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 2,
+          "aboutStep": false,
+          "labelsTrue": false
+        },
+        "view-d3-01": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 3,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": false
+        },
+        "view-d4-01": {
+          "right": "partly",
+          "support": "partly",
+          "ease": 4,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": true
+        },
+        "view-d5-01": {
+          "right": "wrong",
+          "support": "none",
+          "ease": 3,
+          "progress": 1,
+          "aboutStep": false,
+          "labelsTrue": false
+        },
+        "view-d4-04": {
+          "right": "partly",
+          "support": "none",
+          "ease": 3,
+          "progress": 3,
+          "aboutStep": true,
+          "labelsTrue": false
+        },
+        "view-d5-04": {
+          "right": "wrong",
+          "support": "none",
+          "ease": 4,
+          "progress": 2,
+          "aboutStep": true,
+          "labelsTrue": true
+        }
+      },
+      "sourceHits": {
+        "d1-04": true,
+        "d1-03": true,
+        "d1-02": true,
+        "d1-01": false,
+        "d1-05": true,
+        "d1-06": false,
+        "d1-07": true,
+        "d1-08": true,
+        "d1-10": true,
+        "d1-09": true,
+        "d1-12": true,
+        "d1-16": false,
+        "d1-17": true,
+        "d1-18": true,
+        "d1-13": false,
+        "d1-14": false,
+        "d1-19": true,
+        "d1-15": false,
+        "d2-01": false,
+        "d2-02": false,
+        "d2-03": false,
+        "d1-20": false,
+        "d2-05": false,
+        "d2-06": false,
+        "d2-09": true,
+        "d2-08": false,
+        "d2-11": false,
+        "d2-10": false,
+        "d2-13": false,
+        "d2-15": false,
+        "d2-16": false,
+        "d2-14": false,
+        "d2-18": false,
+        "d2-19": false,
+        "d2-20": true,
+        "d3-01": true,
+        "d3-02": false,
+        "d2-17": false,
+        "d3-05": false,
+        "d3-06": false,
+        "d3-08": false,
+        "d3-04": false,
+        "d3-09": false,
+        "d3-03": false,
+        "d3-10": false,
+        "d3-11": false,
+        "d3-13": true,
+        "d3-14": true,
+        "d3-15": true,
+        "d3-07": false,
+        "d3-16": false,
+        "d3-17": false,
+        "d3-18": false,
+        "d3-19": false,
+        "d3-20": false,
+        "d4-01": true,
+        "d4-02": false,
+        "d4-03": true,
+        "d4-06": false,
+        "d4-07": true,
+        "d4-05": false,
+        "d4-09": false,
+        "d4-13": true,
+        "d4-11": false,
+        "d4-12": false,
+        "d4-14": false,
+        "d4-15": false,
+        "d4-16": false,
+        "d4-17": false,
+        "d4-18": false,
+        "d4-20": false,
+        "d4-19": false,
+        "d5-01": false,
+        "d5-03": true,
+        "d5-02": false,
+        "d5-04": false,
+        "d5-06": false,
+        "d5-07": true,
+        "d5-08": true,
+        "d5-10": false,
+        "d5-11": false,
+        "d5-12": false,
+        "d5-09": false,
+        "d5-15": true,
+        "d5-16": true,
+        "d5-13": false,
+        "d5-14": false,
+        "d5-17": true,
+        "d5-18": false,
+        "d5-19": false,
+        "d5-20": false
+      }
+    }
+  ]
+}
