@@ -17,8 +17,9 @@ import { RUNS_DIR, type RunInfo, type SourcesFile } from './run-files';
 
 /**
  * How many test Learners ask at once. Every run uses the same number, because later runs are
- * compared with the baseline's times. On 28 December, 30 questions asked by three Learners at once
- * had slower late replies (90th percentile 1,163 ms against 987 ms), so Learners take turns.
+ * compared with the baseline's times. Two trials of 30 questions with one and with three Learners
+ * disagreed (90th percentile 987 and 960 ms against 1,163 and 863 ms). They did not show that
+ * parallel replies are harmless, so Learners take turns.
  */
 export const LEARNERS_AT_ONCE = 1;
 /** Opening Lessons is not timed. */
