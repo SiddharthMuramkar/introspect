@@ -375,7 +375,9 @@ export function RecallQuestionsWorkspace({
             sessionId,
             surfaceId,
             fn: 'checkConceptAnswer',
-            args: { selected },
+            args: Array.isArray(selected)
+              ? { selectedOptionIds: selected }
+              : { selectedOptionId: selected },
             submissionId: effectiveSubmissionId,
           }),
         });
