@@ -19,6 +19,7 @@ import {
 } from '../src/lib/ai/lithosai';
 import type { StoredMessageRow } from '../src/lib/db/tutor-sessions';
 import { buildDebriefSummaryDTO, selectDebriefItemsForAttempt } from '../src/lib/debrief';
+import { LITHOSAI_BASE_PRICING } from '../src/lib/limits/pricing';
 import {
   DEBRIEF_EVAL_SET,
   type DebriefEvalConversation,
@@ -731,11 +732,12 @@ export function buildConversationTurnPrompt(params: {
     throw new Error(`Invalid turnIndex ${turnIndex} for conversation ${conversation.id}`);
   }
 
-  // Strictly read ADR-0007 reasoning policy — MUST remain 'low' for Debrief
+  // The server's model table says which efforts are allowed (ADR-0007)
   const reasoningEffort = resolveTutorReasoningEffort('debrief');
-  if (reasoningEffort !== 'low') {
+  const allowedEfforts: readonly string[] = LITHOSAI_BASE_PRICING.allowedReasoningLevels;
+  if (!allowedEfforts.includes(reasoningEffort)) {
     throw new Error(
-      `ADR-0007 violation: expected debrief reasoningEffort="low", got "${reasoningEffort}"`
+      `ADR-0007 violation: debrief reasoningEffort must be one of ${allowedEfforts.join(', ')}, got "${reasoningEffort}"`
     );
   }
 
