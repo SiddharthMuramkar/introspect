@@ -76,7 +76,7 @@ teaching_beats:
 
         Which tools: a **matcher**. Tools from an MCP server (a connection to an outside system) are named `mcp__<server>__<tool>`, like `mcp__crm__delete_contact`. Use that full name, since `delete_contact` alone matches nothing, or a text pattern called a *regex*. In a regex, `.*` matches anything, `^` marks the start and `$` marks the end. So `^mcp__crm__delete_contact$` matches one tool and leaves the rest alone.
       try_it: "Repair the first hook so that it runs before `issue_account_credit`, a tool on the `billing` server, and stays out of the way of every other tool. Click Check my work."
-      opener: "Suppose Claude calls `issue_account_credit` right now. Going by the file, does the first hook run? What about a call to `lookup_customer`?"
+      opener: "Suppose Claude calls `issue_account_credit` right now. Going by the billing agent's file, does the first hook run? What about a call to `lookup_customer`?"
       starters:
         - "Can one matcher cover two tools?"
         - "In what order do two hooks on one event run?"

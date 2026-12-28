@@ -176,3 +176,41 @@ reference_solution:
         "required": ["pickup_id"]
       }
     }
+finished_example:
+  company_line: "Finished example for Harbor View Hotel, a coastal hotel."
+  path: "tools/book_room.md"
+  file_kind: claude_md
+  language: markdown
+  content: |
+    # book_room description
+
+    Reserves a room at Harbor View Hotel and charges the guest's card immediately.
+    Call `check_availability` first to confirm a room is open for those dates.
+    To change or cancel an existing stay, use `update_booking` instead.
+    Example request: "Book a room for 2026-06-12 with a crib."
+    Edge case: for group blocks of 5 or more rooms, hand off to group sales.
+    Returns a confirmation code and total price in whole US cents.
+
+    ## input_examples
+
+    ```json
+    "input_examples": [
+      {"check_in": "2026-06-12", "extras": ["crib"]},
+      {"check_in": "2026-07-04"}
+    ]
+    ```
+  annotations:
+    - line: 3
+      note: "Without naming the immediate charge, Claude may book a room before checking whether the guest wants to pay now."
+    - line: 4
+      note: "Without this prerequisite, Claude can call `book_room` directly for dates that have no open rooms."
+    - line: 5
+      note: "Without this boundary, Claude may call `book_room` for date changes and create a second reservation."
+    - line: 6
+      note: "Without an example request, Claude has to guess which guest phrasing should route to this booking tool."
+    - line: 7
+      note: "Without this edge case, Claude tries to book large group blocks through the single-room tool."
+    - line: 8
+      note: "Without stating the return shape and units, Claude may misread 35000 cents as $35,000 when replying."
+    - line: 13
+      note: "Without `input_examples`, Claude only has the schema and may still pick the wrong date format or optional fields."

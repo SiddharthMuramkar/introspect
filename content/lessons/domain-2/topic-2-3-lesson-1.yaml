@@ -105,8 +105,8 @@ teaching_beats:
         - `${VAR:-default}` falls back to `default` when unset—use it only for non-secret values, such as `"url": "${MAPS_URL:-https://staging.example/mcp}"`.
 
         If a real key is committed, deleting it is not enough: git history retains it, so revoke and replace it at its source.
-      try_it: "Read both config tabs and decide which values should not sit in a file. Click Check my work, fix what it reports about credentials in each file, and check again."
-      opener: "Before you click Check my work, look at both tabs. Which values would you not want in git, and what else would you have to do if they were already pushed?"
+      try_it: "Read your two files and decide which values should not sit in a file. Click Check my work, fix what it reports about credentials in each file, and check again."
+      opener: "Before you click Check my work, look at your two files. Which values would you not want in git, and what else would you have to do if they were already pushed?"
       starters:
         - "What happens if a ${VAR} is not set?"
         - "Which config fields support ${VAR} expansion?"
@@ -138,8 +138,8 @@ teaching_beats:
         For example, a local linter runs with `command` and a string-array `args`, while a hosted analytics service uses `"type": "http"` and `"url"`.
 
         Keep one transport per server entry. Without a `"type"` field, Claude Code treats an entry as `stdio` and skips a `url`-only server as an error.
-      try_it: "Check both tabs for any remaining configuration issues, repair both files until Check my work reports zero errors, then inspect Reference diff."
-      opener: "Run Check my work across both tabs and look at each server entry. How can you tell whether a server is meant to run locally or over HTTP?"
+      try_it: "Check your two files for any remaining configuration issues, repair both files until Check my work reports zero errors, then inspect Reference diff."
+      opener: "Run Check my work across your two files and look at each server entry. How can you tell whether a server is meant to run locally or over HTTP?"
       starters:
         - "When should I choose stdio over http?"
         - "Why must args be a string array?"

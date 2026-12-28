@@ -73,7 +73,7 @@ teaching_beats:
 
         Brief descriptions on similar tools cause mix-ups, and system-prompt notes won't rescue them. Worse, broad wording in your system prompt can pull Claude toward a tool even when its description says not to call it.
       try_it: "Read the team notes above the pickup tool. Decide which facts Claude needs before it chooses this tool, rewrite the description, and click Check my work. Keep editing until it passes, then compare with Reference diff."
-      opener: "If Claude could read only this tool's current description, what could go wrong when a customer asks about a pickup?"
+      opener: "If Claude could read only the current description of `cancel_pickup`, what could go wrong when a customer asks about a pickup?"
       starters:
         - "How do I audit a system prompt for tool conflicts?"
         - "Should exclusion boundaries go on both sibling tools?"
@@ -106,7 +106,7 @@ teaching_beats:
         - Keep tool names to letters, numbers, underscores, and hyphens—no spaces.
         - Define every field named in `required` under `properties`.
         - Give every array field an `items` schema describing its elements.
-      try_it: "Two freight tools are open below, one per tab. Decide which of the four rules each file breaks, then click Check my work to test your guess. Fix every Error in both files, even one outside those four rules."
+      try_it: "Your two files below hold one freight tool each. Decide which of the four rules each file breaks, then click Check my work to test your guess. Fix every Error in both files, even one outside those four rules."
       opener: "Before you click Check my work, compare each file with the four rules. Which rules do you think each file breaks?"
       starters:
         - "Why does MCP spell the schema field differently?"
@@ -137,8 +137,8 @@ teaching_beats:
         - Put units, date formats, and optional defaults in each field's `description`—like integer US cents (`18900` for `$189.00`), ISO-8601 UTC timestamps (`"2026-04-15T14:30:00Z"`), or `"defaults to 10"`.
 
         Without these rules in the schema, Claude guesses formats like `"$189.00"` or `"tomorrow"`, causing rejected calls.
-      try_it: "Read the data rules above each tab. Decide where each rule belongs in the schema, add it, and click Check my work until no Errors or Warnings remain. Then compare your version in Reference diff."
-      opener: "Look at every parameter in both tabs before you edit. Where could Claude still send a wrong format, unit, or value?"
+      try_it: "Read the data rules above your two files. Decide where each rule belongs in the schema, add it, and click Check my work until no Errors or Warnings remain. Then compare your version in Reference diff."
+      opener: "Look at every parameter in your two files before you edit. Where could Claude still send a wrong format, unit, or value?"
       starters:
         - "Does the API enforce pattern automatically or just guide Claude?"
         - "Can I include concrete input examples in a tool definition?"

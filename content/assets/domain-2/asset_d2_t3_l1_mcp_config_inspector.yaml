@@ -237,3 +237,40 @@ reference_solution:
         }
       }
     }
+finished_example:
+  company_line: "Finished example for Oakwood Books, an online bookstore."
+  path: ".mcp.json"
+  file_kind: mcp_json
+  language: json
+  content: |
+    {
+      "mcpServers": {
+        "inventory": {
+          "command": "npx",
+          "args": ["-y", "@oakwood/mcp-inventory"],
+          "env": {
+            "INVENTORY_API_KEY": "${INVENTORY_API_KEY}"
+          }
+        },
+        "orders": {
+          "type": "http",
+          "url": "${ORDERS_URL:-https://orders.oakwood.example}/mcp",
+          "headers": {
+            "Authorization": "Bearer ${ORDERS_API_KEY}"
+          }
+        }
+      }
+    }
+  annotations:
+    - line: 4
+      note: "Without `command`, Claude Code has no program to launch for this local `stdio` server."
+    - line: 5
+      note: "Without `args` as a list of strings, `npx` has no package name to run and the server fails to start."
+    - line: 7
+      note: "Without `${INVENTORY_API_KEY}`, the inventory server starts without its key, or a hardcoded key gets committed to git."
+    - line: 11
+      note: "Without `\"type\": \"http\"`, Claude Code reads the entry as `stdio` and skips this remote `url` server."
+    - line: 12
+      note: "Without `url`, Claude Code has no remote endpoint; `:-default` supplies a safe fallback when `ORDERS_URL` is unset."
+    - line: 14
+      note: "Without this header, requests arrive unauthenticated; `${ORDERS_API_KEY}` injects each developer's key from their shell."
