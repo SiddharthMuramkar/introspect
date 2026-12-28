@@ -21,8 +21,10 @@ tutor_notes: >
   difference—whether a value changed or the same parts appear in another order. The cache
   holds the work of reading, not a finished answer, and does not shrink the context window.
   The two guest requests are two minutes apart (14:02 and 14:04), within the default
-  five-minute cache lifetime, and each hit refreshes that window. In this exercise, moving a
-  part resets to a fresh pair of requests with an empty cache (the API has no manual
+  five-minute cache lifetime, and each hit refreshes that window. If inventing another
+  example (such as for 'Show me another way'), keep the two requests well under five
+  minutes apart (e.g. two minutes) so the default five-minute cache has not expired. In
+  this exercise, moving a part resets to a fresh pair of requests with an empty cache (the API has no manual
   cache-clear command; changing order simply produces a new prefix). Placing stable reference
   text inside each new user message makes Claude read it again on every turn; starting a
   growing chat over loses earlier turns without improving reuse. Keep guidance conceptual—no

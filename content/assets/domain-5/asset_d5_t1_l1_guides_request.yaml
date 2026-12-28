@@ -106,14 +106,14 @@ lab:
           tokens: 100
         - id: guide_text
           name: Gas heater guide
-          code: '{ "type": "tool_result", "content": "No gas heaters on site; electric only." }'
+          code: '{ "type": "tool_result", "content": "No gas heaters on site; electric only…" }'
           tokens: 3400
       code: |
         {
           "role": "assistant",
           "content": [{"type": "text", "text": "Portable gas heaters are not allowed due to pine-wood fire risk; only electric heaters on hook-up pitches."}]
         }
-      why: In a second round trip, Claude called read_guide for the gas heater guide (+3,500 tokens) and gave this campsite's exact fire rule.
+      why: Claude asked for read_guide, your program fetched the gas heater guide in a second round trip (about 3,500 tokens), and Claude gave this campsite's exact fire rule.
     - id: none_tent
       when: { guides: none, question: tent }
       code: |

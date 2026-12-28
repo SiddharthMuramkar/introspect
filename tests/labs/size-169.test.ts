@@ -738,7 +738,8 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
     const openingSerialized = JSON.stringify(opener.screen);
     expect(openingSerialized).not.toContain('pool_guest_checkin');
     expect(openingSerialized).not.toContain('arrival_guest_checkin');
-    expect(openingSerialized).not.toContain("don't have a check-in tool");
+    expect(openingSerialized).not.toContain("don't have a pitch check-in tool");
+    expect(openingSerialized).not.toContain('only have pool check-in tools');
 
     const openingReq = buildSizeRequest(opener.screen, opener.draft);
     expect(openingReq.parts.map((p) => p.id)).toEqual(['tools', 'rules', 'guest']);
@@ -794,10 +795,22 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
             const blocks = parseAssistantReply(player.screen.reply!.code);
             const why = player.screen.reply!.why;
 
-            if (!arrival) {
+            if (!arrival && pool) {
               expect(blocks[0].type).toBe('text');
-              expect((blocks[0] as AssistantTextBlock).text).toMatch(/can't check you in|no.*check-in/i);
+              const replyText = (blocks[0] as AssistantTextBlock).text;
+              expect(replyText).toContain('only have pool check-in tools');
+              expect(replyText).toContain('not a pitch check-in tool');
+              expect(replyText).toContain("can't check you in for pitch 14");
               expect(why).toMatch(/five arrival tools/i);
+              expect(why).toMatch(/swimming pool/i);
+            } else if (!arrival) {
+              expect(blocks[0].type).toBe('text');
+              const replyText = (blocks[0] as AssistantTextBlock).text;
+              expect(replyText).toContain("I don't have a pitch check-in tool");
+              expect(replyText).toContain("can't check you in for pitch 14");
+              expect(replyText).not.toMatch(/\bpool\b/i);
+              expect(why).toMatch(/five arrival tools/i);
+              expect(why).toMatch(/no tool to check the guest in/i);
             } else if (pool && kiosk && repair) {
               expect(blocks[0].type).toBe('tool_use');
               expect((blocks[0] as AssistantToolUseBlock).name).toBe('pool_guest_checkin');
@@ -943,6 +956,7 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
           expect(added.map((p) => p.tokens)).toEqual([100, 3_400]);
           assertValidOneLineJsonParts(added);
           expect(added[1].code).not.toMatch(/awning/i);
+          expect(added[1].code).toMatch(/…"\s*\}$/);
 
           const postSend = buildSizeRequest(player.screen, player.draft);
           expect(postSend.parts.map((p) => p.id)).toEqual([
@@ -956,15 +970,17 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
           expect(postSend.totalTokens).toBe(6_100);
           expect(postSend.totalTokens - expectedPreTotal).toBe(3_500);
 
-          // C1 fire-rule reply + #124 explicit two-turn narration + #29 compact length.
+          // C1 fire-rule reply + #124/#21/#13 accurate two-turn program-fetched narration & approx token count.
           expect(replyText).toMatch(/not allowed/i);
           expect(replyText).toMatch(/pine-wood fire risk|fire risk/i);
           expect(replyText).toMatch(/electric heaters/i);
           expect(replyText).not.toMatch(/awning/i);
           expect(replyText.length).toBeLessThanOrEqual(115);
+          expect(why).toMatch(/Claude asked for read_guide/i);
+          expect(why).toMatch(/your program fetched the gas heater guide/i);
           expect(why).toMatch(/second round trip/i);
-          expect(why).toMatch(/read_guide/);
-          expect(why).toMatch(/3,500/);
+          expect(why).toMatch(/about\s+3,500/i);
+          expect(why).not.toMatch(/\(\+?3,500\s+tokens?\)/i);
           expect(why).toMatch(/fire rule/i);
 
           // Switching controls without Send immediately removes guide_call & guide_text.
@@ -1086,9 +1102,15 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
             expect(lookupParts.map((p) => p.tokens)).toEqual([perLookup, perLookup, perLookup]);
             expect(lookupParts[1].code).toBe(lookupParts[0].code);
             expect(lookupParts[2].code).toBe(lookupParts[0].code);
+            if (photos) {
+              expect(lookupParts[0].code).toContain('name/photos');
+            } else {
+              expect(lookupParts[0].code).not.toContain('name/photos');
+            }
             if (extra) {
               expect(lookupParts[0].code).toMatch(/repair/i);
-              expect(lookupParts[0].code).toContain('33 more');
+              expect(lookupParts[0].code).toContain('repairs+33');
+              expect(lookupParts[0].code).not.toContain('33 more');
               expect(lookupParts[0].code).not.toContain('34 more');
             }
 
@@ -1213,7 +1235,8 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
   it('produces clean, ID-free, <= 3,200-char tutorSummary on all 3 real assets across initial, sent, and changed states', () => {
     const internalSnakeIdsByAsset: Record<(typeof REAL_SIZE_ASSET_IDS)[number], string[]> = {
       asset_d5_t1_l1_tools_request: [
-        'no_arrival',
+        'no_arrival_with_pool',
+        'no_arrival_no_pool',
         'all_fifty',
         'only_arrival',
         'arrival_with_extras',
@@ -1389,6 +1412,7 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
     );
     expect(step1.explain).not.toMatch(/merging keeps the size/i);
     expect(step1.explain).toContain('(calls can fail)');
+    expect(step1.explain).toMatch(/\(calls can fail\)\.\s+/);
     expect(step1.explain).not.toContain('(calls fail)');
     expect(step1.explain).toMatch(/files loaded up front/i);
     expect(step1.explain).not.toMatch(/\bpreloaded files\b/i);
@@ -1396,6 +1420,7 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
       /\*\*Tool search\*\* keeps large catalogs out of the window until Claude searches tool names, descriptions, and inputs for matching words\./
     );
     expect(step1.opener).not.toMatch(/before Maya types a word/i);
+    expect(step1.try_it).toMatch(/pitch \(campsite spot\)/i);
 
     const step2 = lessonYaml.teaching_beats[1].learner!;
     expect(step2.explain).toMatch(
@@ -1405,6 +1430,7 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
     expect(step2.explain).not.toMatch(/\bon every turn\b/i);
     expect(step2.explain).toMatch(/\bon the first reply\b/i);
     expect(step2.explain).toMatch(/\bon every request\b/i);
+    expect(step2.try_it).toMatch(/hook-up pitches/i);
 
     const step3Learner = lessonYaml.teaching_beats[2].learner!;
     expect(step3Learner.try_it).toMatch(/earlier tool results/i);
@@ -1424,6 +1450,8 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
     expect(step4.explain).toMatch(
       /saved reading work \(a \*\*cache entry\*\*\) lasts five minutes by default/i
     );
+    expect(step4.explain).toMatch(/not context-window space/i);
+    expect(step4.explain).toMatch(/cached tokens still count/i);
     expect(step4.explain).toContain(
       'Your program marks where reusable parts end, and Claude reuses its work up to the last matching mark.'
     );
@@ -1431,5 +1459,10 @@ describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
     expect(step4.explain).not.toMatch(
       /what (?:never )?changes goes (?:first|last)|static.*first|dynamic.*last/i
     );
+    expect(step4.try_it).toMatch(/marks \(cache breakpoints\)/i);
+    expect(step4.try_it).not.toMatch(/cache_control|ephemeral/i);
+
+    const cacheAsset = readLabAsset('asset_d5_t1_l1_cache_request');
+    expect(cacheAsset.tutor_notes).toMatch(/well under five minutes apart/i);
   });
 });

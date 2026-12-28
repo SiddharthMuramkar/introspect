@@ -69,13 +69,23 @@ lab:
       pieces:
         - { text: '{ "role": "user", "content": "Hi, I am Maya Chen for pitch 14." }', tokens: 100 }
   results:
-    - id: no_arrival
-      when: { arrival: false }
+    - id: no_arrival_with_pool
+      when: { arrival: false, pool: true }
       code: |
         {
           "role": "assistant",
           "content": [
-            { "type": "text", "text": "I don't have a check-in tool, so I can't check you in for pitch 14." }
+            { "type": "text", "text": "I only have pool check-in tools, not a pitch check-in tool, so I can't check you in for pitch 14." }
+          ]
+        }
+      why: Without the five arrival tools, Claude has no pitch check-in tool—pool check-in is only for the swimming pool.
+    - id: no_arrival_no_pool
+      when: { arrival: false, pool: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "I don't have a pitch check-in tool, so I can't check you in for pitch 14." }
           ]
         }
       why: Without the five arrival tools, Claude has no tool to check the guest in.

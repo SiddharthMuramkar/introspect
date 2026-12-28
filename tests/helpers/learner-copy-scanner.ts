@@ -221,7 +221,7 @@ export function checkLearnerStringForBannedTerms(
     /\b(?:cost|burn|quota|budget|billed|completion)\s+tokens?\b/i.test(text) ||
     /\bcompletion\s+token\b/i.test(text) ||
     /\btoken\s+(?:cost|burn|quota|budget|limit|usage)\b/i.test(text) ||
-    /\(\d[\d,]*\s+tokens\)/i.test(text)
+    /\([+-]?\d[\d,]*\s+tokens?\)/i.test(text)
   ) {
     rules.push('tokens-as-cost');
   }
