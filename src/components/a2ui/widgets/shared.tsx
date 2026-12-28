@@ -65,6 +65,7 @@ export interface WidgetCallbacksValue {
     context: Record<string, unknown>
   ) => void;
   onTriggerCheckpoint: (event: WidgetActionEvent) => void;
+  /** Disables every button that sends the Tutor a message: a reply is running, or a guest has none left. */
   isTutorStreaming: boolean;
   citations?: CitationRecord[];
   onOpenCitation?: (index: number, pill: HTMLElement) => void;

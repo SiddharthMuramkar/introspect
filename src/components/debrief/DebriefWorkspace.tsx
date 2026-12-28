@@ -3378,6 +3378,7 @@ export function DebriefWorkspace({
             mode={degradationNotice.mode}
             message={degradationNotice.message}
             retryAfterSeconds={degradationNotice.retryAfterSeconds}
+            limit={degradationNotice.limit}
             onRetry={
               degradationNotice.mode === 'lithosai_unavailable' &&
               composerInput.trim() &&

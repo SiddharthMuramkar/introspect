@@ -1,6 +1,13 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import type { DependencyDegradationMode } from '@/lib/limits/degradation';
+import {
+  isShortWait,
+  shortWaitText,
+  tutorLimitText,
+  type TutorLimit,
+} from '@/lib/limits/tutor-limit-notice';
 
 export interface DegradationNoticeProps {
   mode: DependencyDegradationMode;
@@ -8,6 +15,8 @@ export interface DegradationNoticeProps {
   message?: string | null;
   /** Optional retry guidance in seconds (rendered cleanly for quota/outage notices). */
   retryAfterSeconds?: number | null;
+  /** The Tutor limit behind the notice: adds when it ends to `message`. */
+  limit?: TutorLimit | null;
   /** True while a retry action is currently in flight. */
   retrying?: boolean;
   /** Optional retry button handler. */
@@ -134,11 +143,49 @@ export function DegradationNotice({
   mode,
   message,
   retryAfterSeconds,
+  limit,
   retrying = false,
   onRetry,
   onDismiss,
 }: DegradationNoticeProps) {
-  const copy = getNoticeCopy(mode, message, retryAfterSeconds);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const waitEndsAtMs = limit && isShortWait(limit) ? limit.endsAtMs : null;
+
+  // A short wait counts down each second and then closes. Other limits are looked at once a minute,
+  // so that "tomorrow" is still right after midnight.
+  useEffect(() => {
+    if (!limit) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const update = () => {
+      const now = Date.now();
+      if (waitEndsAtMs !== null && now >= waitEndsAtMs) {
+        onDismiss?.();
+        return;
+      }
+      setNowMs(now);
+      timer = setTimeout(
+        update,
+        waitEndsAtMs !== null ? (waitEndsAtMs - now) % 1000 || 1000 : 60_000
+      );
+    };
+    update();
+    return () => clearTimeout(timer);
+  }, [limit, waitEndsAtMs, onDismiss]);
+
+  const base = getNoticeCopy(mode, message, retryAfterSeconds);
+  const copy =
+    limit && message
+      ? {
+          ...base,
+          title: waitEndsAtMs !== null ? 'Short wait' : base.title,
+          body: tutorLimitText(limit, message, nowMs),
+        }
+      : base;
+  // The seconds on screen change, so screen readers get their own sentence and hear it once
+  const spokenWait =
+    waitEndsAtMs !== null && message && retryAfterSeconds
+      ? shortWaitText(message, retryAfterSeconds)
+      : null;
 
   return (
     <div
@@ -150,8 +197,17 @@ export function DegradationNotice({
     >
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <p className="text-ui font-medium text-ink">{copy.title}</p>
-          <p className="mt-0.5 text-note text-ink-muted">{copy.body}</p>
+          <p data-testid="degradation-notice-title" className="text-ui font-medium text-ink">
+            {copy.title}
+          </p>
+          <p
+            aria-hidden={spokenWait ? true : undefined}
+            data-testid="degradation-notice-body"
+            className="mt-0.5 text-note text-ink-muted"
+          >
+            {copy.body}
+          </p>
+          {spokenWait && <p className="sr-only">{spokenWait}</p>}
         </div>
 
         {(onRetry || onDismiss) && (

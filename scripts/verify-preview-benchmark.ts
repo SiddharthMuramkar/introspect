@@ -1139,7 +1139,7 @@ export async function runPreviewBenchmark(
 
   const lessonCitations = initSessionTrackers(lessonSessionId, lessonSession.citations, lessonSession.surfaces);
 
-  // 3. Prepare overflow Lesson session (so 40 Lesson turns split 20 + 20 under the 30-turn/24h cap)
+  // 3. Prepare overflow Lesson session (so 40 Lesson turns split 20 + 20 well under the 100-message/24h cap)
   //    and Debrief session (start -> answer -> submit Topic Test -> POST /api/debrief)
   const neonPoolErrorsAll: string[] = [];
   let debriefSessionId: string | null = null;
