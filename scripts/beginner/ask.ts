@@ -11,6 +11,7 @@ import type {
   DataWidgetFallbackPayload,
   SessionStateResponse,
 } from '@/lib/contracts';
+import { listCitationRows, passagesOf } from '@/lib/db/tutor-sessions';
 import { auditTutorProseCitations } from '@/lib/lesson/citations';
 import { mintTestSessionToken, TEST_SESSION_COOKIE_NAME } from '@/lib/testing/adapters';
 import { stripCode } from '../lib/eval-run';
@@ -135,9 +136,23 @@ export async function askTutor(visit: OpenVisit, item: PlannedItem, passageText:
   const audit = auditTutorProseCitations(stripCode(saved.reply), new Set(citations.map(c => c.index)));
   saved.marks = audit.citedIndices;
   saved.invalidMarks = audit.invalidCitationIndices;
+  const storedPassages = saved.marks.length > 0
+    ? passagesOf(await listCitationRows(session.sessionId))
+    : new Map();
   for (const mark of saved.marks) {
     const citation = citations.find(c => c.index === mark);
     if (!citation) continue;
+    const parts = storedPassages.get(mark);
+    if (parts && parts.length > 0) {
+      saved.sources[mark] = {
+        sectionKey: citation.sectionKey,
+        chunkIds: parts.map((p: { chunkId: string }) => p.chunkId),
+        title: [citation.docTitle, citation.headingPath].filter(Boolean).join(' · '),
+        url: citation.citationUrl,
+        fullText: parts.map((p: { text: string }) => p.text).join('\n\n'),
+      } satisfies SavedSource;
+      continue;
+    }
     const fullText = passageText(citation.chunkId);
     if (fullText === undefined) saved.error ??= `The full passage behind [${mark}] was not recorded`;
     saved.sources[mark] = {

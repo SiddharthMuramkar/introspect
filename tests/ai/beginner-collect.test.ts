@@ -111,7 +111,7 @@ describe('collecting a run with a made-up model and index', () => {
     });
     const out = path.join(tmp, 'run');
     const { run, sources } = await collect({
-      out, namespace: 'fake', contentDir: path.join(tmp, 'content'), sourcesOnly: false, learnersAtOnce: 1,
+      out, namespace: 'fake', contentDir: path.join(tmp, 'content'), sourcesOnly: false, withStepSources: false, learnersAtOnce: 1,
       only: ['d1-03', 'd1-02', 'followup-d1-01-1', 'view-d1-01'],
     }, fakeIndex);
 
@@ -211,7 +211,7 @@ describe('collecting a run with a made-up model and index', () => {
 
     const out = path.join(tmp, 'run-search-followup');
     await collect({
-      out, namespace: 'fake', contentDir: path.join(tmp, 'content'), sourcesOnly: false, learnersAtOnce: 1,
+      out, namespace: 'fake', contentDir: path.join(tmp, 'content'), sourcesOnly: false, withStepSources: false, learnersAtOnce: 1,
       only: ['followup-d1-01-1'],
     }, searchIndex);
 
@@ -235,6 +235,127 @@ describe('collecting a run with a made-up model and index', () => {
     expect(turn2.error).toBeUndefined();
     expect(turn2.sources[searchedIndex!]?.sectionKey).toBe(searchSectionKey);
     expect(turn2.sources[searchedIndex!]?.fullText).toContain(searchPassageEnd);
+  });
+
+  it('publishes #154 Step sources, scores sources.json from them, and saves all multi-chunk passage parts', async () => {
+    for (const name of ['DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'APP_ORIGIN']) vi.stubEnv(name, '');
+    vi.stubEnv('LITHOSAI_API_KEY', 'made-up');
+    const stepSectionKey = 'platform/tool-use-overview#how-tool-use-works';
+    const part0End = 'first chunk of step source section';
+    const part1End = 'second chunk of the same step source section';
+
+    const stepIndex: PineconeTestAdapter = {
+      async fetchCoreLessonSources(refs, options) {
+        const base = await fakeIndex.fetchCoreLessonSources(refs, options);
+        const examGuideChunks: RetrievedChunk[] = refs.some(
+          (ref) => ref.type === 'page' && ref.docSlug === 'exam-guide/ccar-f-v1.2'
+        )
+          ? ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7'].map((ts, idx) => ({
+              id: `exam-guide/ccar-f-v1.2#ts-${ts}#000`,
+              score: null,
+              sectionKey: `exam-guide/ccar-f-v1.2#task-statement-${ts.replace('.', '-')}`,
+              docSlug: 'exam-guide/ccar-f-v1.2',
+              headingPath: `Task Statement ${ts}`,
+              docTitle: 'Exam Guide v1.2',
+              chunkText: `Exam Guide objective for Task Statement ${ts}.`,
+              sourcePortal: 'exam-guide',
+              examDomains: ['d1'],
+              taskStatements: ['1.1', '1.3'],
+              productArea: 'exam-guide',
+              scopeStatus: 'in_scope',
+              symbols: [],
+              citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/overview',
+              docVersion: '1',
+              chunkIndex: idx,
+              chunkCount: 2,
+            }))
+          : [];
+        return {
+          ...base,
+          chunks: [...base.chunks.filter((c) => c.docSlug !== 'exam-guide/ccar-f-v1.2'), ...examGuideChunks],
+        };
+      },
+      async searchDocs(params) {
+        return {
+          chunks: [
+            {
+              id: `${stepSectionKey}#000`,
+              score: 0.98,
+              sectionKey: stepSectionKey,
+              docSlug: 'platform/tool-use-overview',
+              headingPath: 'How tool use works',
+              docTitle: 'Tool use overview',
+              chunkText: `Tool loop part 0: ${part0End}`,
+              sourcePortal: 'platform',
+              examDomains: ['d1'],
+              taskStatements: ['1.1'],
+              productArea: 'anthropic-api',
+              scopeStatus: 'in_scope',
+              symbols: ['tool_use'],
+              citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/tool-use/overview',
+              docVersion: '1',
+              chunkIndex: 0,
+              chunkCount: 2,
+            },
+            {
+              id: `${stepSectionKey}#001`,
+              score: 0.91,
+              sectionKey: stepSectionKey,
+              docSlug: 'platform/tool-use-overview',
+              headingPath: 'How tool use works',
+              docTitle: 'Tool use overview',
+              chunkText: `Tool loop part 1: ${part1End}`,
+              sourcePortal: 'platform',
+              examDomains: ['d1'],
+              taskStatements: ['1.1'],
+              productArea: 'anthropic-api',
+              scopeStatus: 'in_scope',
+              symbols: ['tool_result'],
+              citationUrl: 'https://platform.claude.com/docs/en/build-with-claude/tool-use/overview',
+              docVersion: '1',
+              chunkIndex: 1,
+              chunkCount: 2,
+            },
+          ],
+          pineconeMs: 1,
+          rerankMs: null,
+          rerankFallbackReason: null,
+          unscopedRetryUsed: false,
+          neighborExpansionCount: 0,
+          resolvedNamespace: params.namespace ?? 'fake',
+          mode: params.mode ?? 'rrf2',
+        };
+      },
+    };
+
+    let stepCitationMark: number | null = null;
+    setLithosAdapter({
+      fetch: async (_url, init) => {
+        const prompt = String(init?.body);
+        const match = /\[(\d+)\]\s+Tool use overview/.exec(prompt);
+        if (match) stepCitationMark = Number(match[1]);
+        return modelReply(`Your app runs the tool and sends tool_result back [${stepCitationMark ?? 1}].`);
+      },
+    });
+
+    const out = path.join(tmp, 'run-step-sources');
+    const { sources } = await collect({
+      out, namespace: 'fake', contentDir: path.join(tmp, 'content'), sourcesOnly: false, learnersAtOnce: 1,
+      only: ['d1-03'],
+    }, stepIndex);
+
+    expect(sources.questions['d1-03'].loaded).toContain(stepSectionKey);
+    const items = (await fs.readFile(path.join(out, 'items.jsonl'), 'utf8')).trim().split('\n').map(l => JSON.parse(l) as RunItem);
+    const item = items[0];
+    expect(stepCitationMark).not.toBeNull();
+    expect(item.error).toBeUndefined();
+    expect(item.sources[stepCitationMark!]?.sectionKey).toBe(stepSectionKey);
+    expect(item.sources[stepCitationMark!]?.chunkIds).toEqual([
+      `${stepSectionKey}#000`,
+      `${stepSectionKey}#001`,
+    ]);
+    expect(item.sources[stepCitationMark!]?.fullText).toContain(part0End);
+    expect(item.sources[stepCitationMark!]?.fullText).toContain(part1End);
   });
 });
 

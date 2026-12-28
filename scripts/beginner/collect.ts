@@ -2,8 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { loadavg } from 'node:os';
 import path from 'node:path';
+import { createSourceBudget } from '@/lib/ai/source-budget';
+import { getStepSources } from '@/lib/content/step-sources';
 import { runMigrations } from '@/lib/db/migrate';
-import { dbQuery, closeDbPools } from '@/lib/db/pool';
+import { dbQuery, closeDbPools, getDbPool } from '@/lib/db/pool';
 import { publishRelease } from '@/lib/content/release-cli';
 import { fetchCoreLessonSources, searchDocs, type RetrievedChunk } from '@/lib/pinecone/client';
 import { setPineconeAdapter, type PineconeTestAdapter } from '@/lib/testing/adapters';
@@ -32,6 +34,8 @@ export interface CollectOptions {
   privateDir?: string;
   contentDir?: string;
   sourcesOnly: boolean;
+  /** Choose and store per-Step sources at publish time (#154). Defaults to true. */
+  withStepSources?: boolean;
   /** Item IDs to try. Such a run is never complete. */
   only?: string[];
   learnersAtOnce?: number;
@@ -121,6 +125,7 @@ export async function collect(options: CollectOptions, index: PineconeTestAdapte
     await publishRelease({
       dir: options.contentDir ?? 'content', privateDir: options.privateDir, releaseId, namespace: options.namespace,
       databaseUrl: db.connectionString, releaseProfile: 'fixture_slice', requireApprovals: false,
+      withStepSources: options.withStepSources ?? true,
     });
     // `activateRelease` insists on approvals, which edited Lessons do not have yet. This database is this run's own.
     await dbQuery(
@@ -132,12 +137,39 @@ export async function collect(options: CollectOptions, index: PineconeTestAdapte
     // Open every Lesson first: a missing Step or source stops the run before the Tutor costs anything.
     const sources: SourcesFile = { questions: {}, hits: 0, of: 0 };
     const opened: OpenVisit[] = [];
+    const pool = await getDbPool();
     let saving = Promise.resolve();
     await inParallel(visits, LESSONS_OPENED_AT_ONCE, async (visit, position) => {
       opened[position] = await openVisit(visit);
       if (visit.items[0].part !== 'question') return;
       const right = cases.questions.find(q => q.id === visit.items[0].caseId)!.passages;
-      const loaded = [...new Set(opened[position].session.citations.map(c => c.sectionKey))];
+      const beatId = opened[position].session.beats?.[visit.step - 1]?.beatId;
+      const stepSources = beatId
+        ? await getStepSources(pool, {
+            contentReleaseId: releaseId,
+            pineconeNamespace: options.namespace,
+            lessonId: visit.lessonId,
+            beatId,
+          })
+        : [];
+      const loaded = stepSources.length > 0
+        ? [
+            ...new Set(
+              createSourceBudget({
+                citations: [],
+                changedCitations: [],
+                prefixCitations: [],
+                hasFullPrefix: false,
+                focusedIndices: new Set(),
+                stepSources: stepSources.map((source, idx) => ({ index: idx + 1, source })),
+                searchCitations: [],
+                passages: new Map(stepSources.map((source, idx) => [idx + 1, source.parts])),
+              })
+                .current()
+                .stepSources.map((s) => s.source.sectionKey)
+            ),
+          ]
+        : [...new Set(opened[position].session.citations.map(c => c.sectionKey))];
       const hit = right.length ? right.some(key => loaded.includes(key)) : null;
       sources.questions[visit.items[0].caseId] = { loaded, right, hit };
       if (hit !== null) sources.of += 1;
