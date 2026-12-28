@@ -1090,6 +1090,29 @@ test.describe('Look-lock visual capture suite', () => {
     await expect(page.getByTestId('debrief-summary-widget')).toBeVisible({ timeout: 15_000 });
     await captureViewportPage(page, captureDir, viewportId, 'debrief-question');
 
+    // `debrief-cited` (#159): the source row holds only the two sources that the reply cites
+    await configureVisualAdapters(page, {
+      fixedNowIso: ttSubmitIso,
+      deterministicShuffle: true,
+      replies: [
+        {
+          content:
+            'The check has to run before the tool does [1].\n\nA record written afterwards cannot stop the call any more [2].',
+          finishReason: 'stop',
+        },
+      ],
+    });
+    await page.locator('#debrief-tutor-composer').fill('Why does the order matter here?');
+    await page.getByTestId('tutor-send-button').click();
+    await expect(page.getByTestId('message-assistant').last()).toContainText('any more', {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 10_000 });
+    await expect(
+      page.getByRole('region', { name: 'Verified official sources' }).getByRole('button')
+    ).toHaveCount(2);
+    await captureViewportPage(page, captureDir, viewportId, 'debrief-cited');
+
     // =========================================================================
     // 7. Mock Exam (5) — fullPage: true
     // =========================================================================

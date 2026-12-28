@@ -65,3 +65,6 @@ lesson-not-found #151
 config-conflict #151
 simulator-no-answer #151
 quick-check-no-answer #151
+debrief #159
+debrief-question #159
+debrief-cited #159

@@ -133,9 +133,10 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'mock-results',
   'mock-results-blank',
 
-  // Going over mistakes (2)
+  // Going over mistakes (3)
   'debrief',
   'debrief-question',
+  'debrief-cited',
 ] as const;
 
 export type LookLockScreenshotName = (typeof LOOK_LOCK_SCREENSHOT_NAMES)[number];
