@@ -95,25 +95,18 @@ teaching_beats:
     learner:
       title: "Tell Claude why it failed and whether to retry"
       explain: |
-        Only `isError` (`is_error` in the Messages API) is standardized; app fields are a convention tested on this exam. The extra fields sit inside `content` (the tool's text reply body shown below), since MCP carries tool output as text blocks.
+        Only `isError` (`is_error` in the Messages API) is standardized; app fields are a convention tested on this exam. They sit inside `content` (the tool's text reply body shown below), since MCP carries tool errors as text blocks.
 
-        Replace `"Operation failed"`, HTTP 500, or stack traces with:
-        - `errorCategory`: `transient` (brief outages or rate limits), `validation` (bad input), `business` (policy), or `permission` (denied access).
-        - `isRetryable` (can the same call succeed?), optional `retryAfterMs`, and a next step.
-
-        Expired credentials still need a human (keep `isRetryable: false`), and permission errors should name who can clear access. Wrong instrument number:
+        Replace `"Operation failed"`, HTTP 500, or stack traces with `errorCategory`: `transient` (brief outages or rate limits), `validation` (bad input), `business` (policy), or `permission` (denied access); `isRetryable` (can a retry succeed?), optional `retryAfterMs` (wait in milliseconds), and a next step. Expired credentials need a human (`isRetryable: false`); permission errors name who can clear access. Bad instrument ID:
 
         ```json
-        {
-          "isError": true,
-          "content": [{
-            "type": "text",
-            "text": "Bad instrument ID; errorCategory: validation, isRetryable: false"
-          }]
-        }
+        { "isError": true, "content": [{
+          "type": "text",
+          "text": "Bad instrument ID; errorCategory: validation, isRetryable: false"
+        }] }
         ```
-      try_it: "The instrument-lending tool fails twice with \"Not possible\". Each category adds its own fixed help line, and ticking \"Trying again can help\" makes Claude retry up to five times. Pick both settings for each cause, choose what you think will happen, and click Run."
-      opener: "Both calls returned \"Not possible\", yet they failed for very different reasons. With both set to `business` and no retries, what will Claude tell the teacher?"
+      try_it: "The instrument-lending tool fails twice with \"Not possible\". Each category adds its own fixed help line (`transient`: \"Wait five seconds\", `validation`: \"Check the instrument number\", `business`: \"A school rule forbids this\", `permission`: \"The head of the school can give access\"), and ticking \"Trying again can help\" makes Claude retry up to five times. Pick both settings for each cause, choose what you think will happen, and click Run."
+      opener: "Both calls returned \"Not possible\" for very different reasons, and both start on `business` with retry off. What happens here—or whenever a category's help line and the retry box pull in opposite directions?"
       starters:
         - "How should an agent loop cap retries when isRetryable is true?"
         - "When should an error omit retryAfterMs?"
@@ -169,9 +162,9 @@ teaching_beats:
     learner:
       title: "Give clear feedback on blocks and partial runs"
       explain: |
-        When a call hits bad input (`validation`), a policy limit (`business`), or denied access (`permission`), repeating it unchanged wastes turns. Return `isError: true`, `isRetryable: false`, and the exact field rule, the policy limit and way around it, or who can clear access—never a protocol error or a silent default—so Claude can adjust or escalate.
+        Repeating a call unchanged after bad input (`validation`), a policy limit (`business`), or denied access (`permission`) wastes turns. Return `isError: true`, `isRetryable: false`, and the exact field rule, the limit and alternative, or who can clear access—never a protocol error or silent default—so Claude adjusts or escalates.
 
-        Multi-step tools can also fail partway through, such as during a brief outage; report that as `isError: true`, not a protocol error. Here `isRetryable` applies to the failed part, not the whole call as in Step 2, along with that part's category. If the tool undid all its work instead, say nothing was saved so a full retry is safe.
+        If a multi-step tool hits a brief outage partway through, return `isError: true`, not a protocol error. Here `isRetryable` and the category apply only to the failed part, not the whole call as in Step 2. If it undid its work, say nothing was saved so a full retry is safe.
       try_it: "The concert-invitation tool stops after sending to four of the seven families, and a second call will work. Pick what you think will happen, click Run, then try other replies and retry choices."
       opener: "Four families already got their concert invitations before the tool stopped. If the reply says \"Done\" and Claude repeats nothing, what happens to the other three families?"
       starters:

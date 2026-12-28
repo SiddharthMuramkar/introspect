@@ -43,16 +43,16 @@ lab:
       outcomes:
         - when: { tool_return: empty_list }
           right: false
-          text: "A normal result `{ \"content\": [] }` with no error flag (`isError` omitted, so treated as `false`). Nothing signals that the lookup timed out."
+          text: "A normal tool result `{ \"content\": [] }` (an empty `content` reply list, with `isError` omitted so MCP treats it as `false`). Nothing signals that the lookup timed out."
         - when: { tool_return: protocol_error }
           right: false
-          text: "Maybe nothing. A JSON-RPC `error` object sits outside the tool `result`, and some clients hide protocol errors from Claude—so it can be left without a reason."
+          text: "Maybe nothing. A JSON-RPC message returns either a top-level `error` object or a tool `result`—here the JSON-RPC `error` object sits outside the tool `result`, and some clients hide protocol errors from Claude, so it can be left without a reason."
         - when: { tool_return: text_no_flag }
           right: false
-          text: "The payload `{ \"content\": [{ \"type\": \"text\", \"text\": \"No data received\" }] }` without `isError: true`, which MCP treats as success. Claude can take it for a normal answer."
+          text: "The `content` text block `{ \"content\": [{ \"type\": \"text\", \"text\": \"No data received\" }] }` without `isError: true`, which MCP treats as success. Claude can take it for a normal answer."
         - when: { tool_return: is_error_true }
           right: true
-          text: "A tool result `{ \"isError\": true, \"content\": [...] }` mapped to `is_error: true` in the `tool_result` block, so clients should pass the timeout to Claude."
+          text: "A tool result `{ \"isError\": true, \"content\": [...] }` (the error flag plus the `content` reply text explaining the timeout), mapped to `is_error: true` in the `tool_result` block, so clients should pass the timeout to Claude."
     - id: parent_reply
       title: "Example reply to the parent"
       outcomes:

@@ -214,6 +214,7 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
           expect(claudeRow.right).toBe(false);
           expect(parentRow.right).toBe(false);
           expect(claudeRow.text).toContain('{ "content": [] }');
+          expect(claudeRow.text).toMatch(/empty\s+`content`\s+reply\s+list/i);
           expect(claudeRow.text).toMatch(/isError/i);
           expect(claudeRow.text).toMatch(/omitted|false/i);
           expect(parentRow.text).toContain('No lesson is booked.');
@@ -225,6 +226,7 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
           expect(player.completed).toBe(false);
           expect(claudeRow.right).toBe(false);
           expect(parentRow.right).toBe(false);
+          expect(claudeRow.text).toMatch(/top-level\s+`error`\s+object\s+or\s+a\s+tool\s+`result`/i);
           expect(claudeRow.text).toMatch(/JSON-RPC\s+`error`\s+object/i);
           expect(claudeRow.text).toMatch(/outside\s+(?:the\s+tool\s+)?`result`/i);
           // Ticket #163: second result uses "can"/"can't", never "will"
@@ -244,6 +246,7 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
           expect(player.completed).toBe(false);
           expect(claudeRow.right).toBe(false);
           expect(parentRow.right).toBe(false);
+          expect(claudeRow.text).toMatch(/`content`\s+text\s+block/i);
           expect(claudeRow.text).toContain(
             '{ "content": [{ "type": "text", "text": "No data received" }] }'
           );
@@ -265,6 +268,7 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
           expect(claudeRow.right).toBe(true);
           expect(parentRow.right).toBe(true);
           expect(claudeRow.text).toContain('{ "isError": true, "content": [...] }');
+          expect(claudeRow.text).toMatch(/`content`\s+reply\s+text/i);
           expect(claudeRow.text).toMatch(/`is_error:\s*true`/);
           expect(claudeRow.text).toMatch(/`tool_result`\s+block/i);
           expect(`${claudeRow.text} ${run.why}`).toMatch(/\bis(?:Error|_error)\s*:\s*true\b/i);
@@ -900,23 +904,30 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
       expect(step1Explain).toMatch(/planned outage/i);
       expect(step1Explain).toMatch(/when service resumes/i);
 
-      // Step 2 omits "exam guide", glosses `content`, keeps all 4 categories + metadata, covers expired credentials + approver, and discloses Lab rules in try_it
+      // Step 2 omits "exam guide", glosses `content` and `retryAfterMs`, narrows to tool errors as text blocks, keeps all 4 categories + metadata, covers expired credentials + approver, and discloses all 4 fixed help lines in try_it
       const step2Explain = lesson.teaching_beats[1].learner.explain;
       expect(step2Explain).not.toMatch(/exam guide/i);
       expect(step2Explain).toMatch(/convention tested on this exam/i);
       expect(step2Explain).toMatch(/`content`\s*\(the tool's text reply body shown below\)/i);
       expect(step2Explain).toMatch(/text blocks/i);
+      expect(step2Explain).toMatch(/tool errors as text blocks/i);
+      expect(step2Explain).not.toMatch(/tool output as text blocks/i);
       expect(step2Explain).toContain('transient');
       expect(step2Explain).toContain('validation');
       expect(step2Explain).toContain('business');
       expect(step2Explain).toContain('permission');
       expect(step2Explain).toContain('isRetryable');
       expect(step2Explain).toContain('retryAfterMs');
+      expect(step2Explain).toMatch(/`retryAfterMs`\s*\([^)]*milliseconds[^)]*\)/i);
       expect(step2Explain).toMatch(/Expired credentials/i);
       expect(step2Explain).toMatch(/who can clear access/i);
 
       const step2TryIt = lesson.teaching_beats[1].learner.try_it;
       expect(step2TryIt).toMatch(/fixed help line/i);
+      expect(step2TryIt).toMatch(/`transient`:\s*"Wait five seconds"/i);
+      expect(step2TryIt).toMatch(/`validation`:\s*"Check the instrument number"/i);
+      expect(step2TryIt).toMatch(/`business`:\s*"A school rule forbids this"/i);
+      expect(step2TryIt).toMatch(/`permission`:\s*"The head of the school can give access"/i);
       expect(step2TryIt).toMatch(/Trying again can help/i);
       expect(step2TryIt).toMatch(/five times/i);
 
