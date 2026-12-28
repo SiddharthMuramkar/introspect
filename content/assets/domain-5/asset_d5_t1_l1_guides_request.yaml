@@ -12,19 +12,24 @@ source_refs:
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
 tutor_notes: >
-  Campsite assistant answering what guests may bring. Core rules (one tent per pitch, quiet
-  hours) stay loaded in every version so turn-one rules are never missed. All 12 guides take
-  about 40,000 tokens (41,600 total); the short index takes about 500 plus 500 for the
-  `read_guide` tool (2,600 pre-send); no guides totals 1,600. A second tent is answered by
-  the core rules alone. This campsite bans portable gas heaters anywhere on site due to dry
-  pine-wood fire risk (only electric heaters on hook-up pitches are permitted). With the
-  index, Claude fetches the gas heater guide (+3,500 tokens, 6,100 total) and gives this
-  campsite's fire ban accurately; with no guides, Claude does not know the guide exists and
-  gives general outdoor advice that is wrong for this campsite. Never reveal which option is
-  best before the learner tries. In alternate views or analogies, prefer plain words already
-  taught (explain any term like attention budget or context engineering inline if used) and
-  keep "From your tutor" and Situation boxes strictly neutral without stating the rule or
-  answer above choices.
+  Campsite assistant answering what guests may bring. If a learner asks why Core rules
+  cannot move into the guide index to save tokens, clearly explain BOTH halves: (1) core
+  rules that apply to every chat must stay loaded at startup in the system prompt of every
+  request so Claude cannot break them on the first reply before looking them up, and
+  (2) the guide index (progressive disclosure) is only for specialized guides needed in
+  some chats (loaded on demand when a chat asks about them), not required core policies.
+  Core rules (one tent per pitch, quiet hours) stay loaded in every version so turn-one
+  rules are never missed. All 12 guides take about 40,000 tokens (41,600 total); the short
+  index takes about 500 plus 500 for the `read_guide` tool (2,600 pre-send); no guides
+  totals 1,600. A second tent is answered by the core rules alone. This campsite bans
+  portable gas heaters anywhere on site due to dry pine-wood fire risk (only electric
+  heaters on hook-up pitches are permitted). With the index, Claude fetches the gas heater
+  guide (+3,500 tokens, 6,100 total) and gives this campsite's fire ban accurately; with no
+  guides, Claude does not know the guide exists and gives general outdoor advice that is
+  wrong for this campsite. Never reveal which option is best before the learner tries. In
+  alternate views or analogies, prefer plain words already taught (explain any term like
+  attention budget or context engineering inline if used) and keep "From your tutor" and
+  Situation boxes strictly neutral without stating the rule or answer above choices.
 lab:
   form: size
   goal: Answer a guest who asks what they may bring

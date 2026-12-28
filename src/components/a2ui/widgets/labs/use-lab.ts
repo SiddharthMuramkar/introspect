@@ -430,6 +430,10 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     if (done.background && !isFocusInsideLabOrBody(containerNow)) {
       return;
     }
+    focusElementAfterAction(usableElement(next.focus, containerNow, done.target), {
+      fromPointer: done.fromPointer,
+      scroll: 'never',
+    });
     // No cleanup in this effect: a render in between must not cancel the scroll of a finished
     // action. Pending frames are cancelled only on unmount.
     const rafId = window.requestAnimationFrame(() => {
@@ -439,10 +443,6 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
       if (done.background && !isFocusInsideLabOrBody(container)) return;
       const reveal = typeof next.reveal === 'function' ? next.reveal() : next.reveal;
       revealElements(reveal ?? []);
-      focusElementAfterAction(usableElement(next.focus, container, done.target), {
-        fromPointer: done.fromPointer,
-        scroll: 'never',
-      });
     });
     pendingRafIdsRef.current.add(rafId);
   }, [busy, focusTick, actionCount, state, lab, draft, completed, surfaceId, announce]);

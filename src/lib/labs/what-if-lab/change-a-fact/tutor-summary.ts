@@ -68,6 +68,9 @@ export function summarizeChangeAFactForTutor(params: {
         })
       : null;
 
+  const markedBestAnswerLetter =
+    screen.bestAnswerId !== null ? (answerLetterById.get(screen.bestAnswerId) ?? null) : null;
+
   const bestAnswerNow =
     screen.bestAnswerId !== null
       ? (answerLabelById.get(screen.bestAnswerId) ?? 'None')
@@ -102,6 +105,11 @@ export function summarizeChangeAFactForTutor(params: {
         })
       : null;
 
+  const tutorSpoilerGuard =
+    screen.phase !== 'free' && !screen.solved
+      ? 'Current round is unsolved: answer conceptual questions in general terms without quoting or singling out any sentence from currentCase or revealing which fact or letter solves the unsolved round.'
+      : undefined;
+
   const result: Record<string, unknown> = {
     task: screen.task,
     stage: describeStage(screen),
@@ -109,12 +117,21 @@ export function summarizeChangeAFactForTutor(params: {
     ...(switchableFacts !== null ? { switchableFacts } : {}),
     answers,
     bestAnswerNow,
+    ...(markedBestAnswerLetter !== null ? { markedBestAnswerLetter } : {}),
+    ...(tutorSpoilerGuard !== undefined ? { tutorSpoilerGuard } : {}),
     ...(clickedSentence !== undefined ? { clickedSentence } : {}),
     ...(pickedAnswer !== undefined ? { pickedAnswer } : {}),
     ...(lastReply !== undefined ? { lastReply } : {}),
     ...(screen.solved ? { readyForNextQuestion: true } : {}),
     ...(whenEachAnswerFits !== null ? { whenEachAnswerFits } : {}),
   };
+
+  if (
+    JSON.stringify(result).length > MAX_TUTOR_SUMMARY_CHARS &&
+    typeof result.tutorSpoilerGuard === 'string'
+  ) {
+    delete result.tutorSpoilerGuard;
+  }
 
   if (
     JSON.stringify(result).length > MAX_TUTOR_SUMMARY_CHARS &&

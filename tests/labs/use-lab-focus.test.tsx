@@ -4609,4 +4609,112 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
       doc.body.removeChild(tutorComposer);
     }
   });
+
+  it('restores post-action focus synchronously before rAF so immediate Tab to Reset never races (#171)', async () => {
+    const initialScreen: GuessAndRunScreen = {
+      goal: 'Handle all four replies',
+      controls: [
+        {
+          type: 'options',
+          id: 'rule',
+          label: 'Stop rule',
+          options: [
+            { id: 'text', label: 'Stop on any text' },
+            { id: 'stop_reason', label: 'Check stop_reason' },
+          ],
+          start: 'text',
+        },
+      ],
+      guess: {
+        label: 'How many go right?',
+        options: [
+          { id: 'all', label: 'All' },
+          { id: 'none', label: 'None' },
+        ],
+      },
+      rows: [{ id: 'r1', title: 'Reply 1', detail: null }],
+      run: null,
+    };
+
+    const { Host } = createGenericLabHarness<
+      GuessAndRunScreen,
+      { settings: Record<string, string>; guess: string | null }
+    >({
+      kind: 'what_if_lab',
+      form: 'guess_and_run',
+      initial: {
+        revision: 1,
+        state: {
+          lab: {
+            form: 'guess_and_run',
+            actionCount: 0,
+            lastSubmissionId: null,
+            screen: initialScreen,
+          },
+          labDraft: { settings: { rule: 'text' }, guess: 'all' },
+          completed: false,
+        },
+      },
+      renderView: (context) => <GuessAndRunView context={context} />,
+      onLabAction: async (ctrl, req) => {
+        const nextSnap = {
+          revision: 2,
+          state: {
+            lab: {
+              form: 'guess_and_run',
+              actionCount: 1,
+              lastSubmissionId: req.submissionId,
+              screen: {
+                ...initialScreen,
+                run: {
+                  settings: { rule: 'text' },
+                  goalReached: true,
+                  guessed: 'All',
+                  line: '1 of 1 went right.',
+                  why: 'All handled.',
+                  note: null,
+                  rows: {
+                    r1: { right: true, text: 'Handled', changed: false },
+                  },
+                  number: 1,
+                },
+              },
+            },
+            labDraft: { settings: { rule: 'text' }, guess: null },
+            completed: true,
+          },
+        };
+        ctrl.setServerState(nextSnap);
+        return { ok: true, revision: 2, surface: nextSnap } as unknown as RpcResponse;
+      },
+    });
+
+    await React.act(async () => {
+      root.render(<Host />);
+    });
+
+    const runBtn = doc.querySelector('[data-testid="lab-act-button"]')!;
+    const resetBtn = doc.querySelector('[data-testid="lab-reset-button"]')!;
+    runBtn.focus();
+    expect(doc.activeElement).toBe(runBtn);
+
+    // Keyboard activation (detail: 0) completes RPC without flushing rAF yet
+    await React.act(async () => {
+      runBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+      await nextTick();
+    });
+
+    // Focus must already be back on Run synchronously (never stuck on BODY waiting for rAF)
+    expect(doc.activeElement).toBe(runBtn);
+
+    // User immediately Tabs to Reset before rAF fires
+    resetBtn.focus();
+    expect(doc.activeElement).toBe(resetBtn);
+
+    // Pending reveal rAF fires afterwards and must NOT yank focus back to Run
+    await React.act(async () => {
+      doc.defaultView.flushAnimationFrames();
+    });
+    expect(doc.activeElement).toBe(resetBtn);
+  });
 });

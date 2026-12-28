@@ -13,14 +13,27 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Guide the learner to spot which fact in the library owl search actually decides the reply
-  without naming the deciding sentence or telling them which fact to switch in the current
-  round. Connect each answer back to the two reply shapes in the step: a retryable tool error
-  (`isError: true`, `errorCategory: "transient"`, `isRetryable: true`) when the search stopped
-  early and the server does not know what exists, versus `isError: false` when the search
-  finished—either an explicit empty list with `totalCount: 0` (not a `validation` error), the
-  full list when all matches fit, or the first 50 with `totalCount: 120` and a next-page hint
-  when the list is cut. Keep clear that only `isError` is standardized by MCP; `errorCategory`,
-  `isRetryable`, and `totalCount` are application-defined fields inside `content`.
+  WITHOUT quoting or singling out the deciding sentence from the current case, WITHOUT
+  saying why A fits the current unsolved case, and WITHOUT telling them which fact to
+  switch in the current round. Always check `bestAnswerNow` / `markedBestAnswerLetter`
+  accurately—on opening, A (NOT D) is marked Best answer now, and the number 120 is not on
+  screen on opening (only once switched to 120 books; if 120 books are discussed with 50
+  per reply, 120 minus 50 = 70 remaining, NEVER "50 remaining"). When a learner asks
+  conceptually about an answer choice (such as why D is `isError: false`) while a round is
+  unsolved, answer directly in general terms WITHOUT contrasting it against or quoting any
+  of the five sentences currently on screen: the search finished normally without failing,
+  so returning the first 50 books is a success (`isError: false`), NOT an error
+  (`isError: true` is for tool failures such as timeouts, API failures, or access
+  failures); sending the full count (such as `totalCount`) plus pagination details (like a
+  cursor, `hasMore`, or next-page token) tells Claude more books exist and how to fetch the
+  rest. Connect each answer back to the two reply shapes in the step: a retryable tool error
+  (`isError: true`, `errorCategory: "transient"`, `isRetryable: true`) when the tool fails
+  or times out and the server does not know what exists, versus `isError: false` when the
+  search finished—either an explicit empty list with `totalCount: 0` (not a `validation`
+  error), the full list when all matches fit, or the first 50 with `totalCount` and a
+  next-page hint when the list is cut. Keep clear that only `isError` is standardized by
+  MCP; `errorCategory`, `isRetryable`, and `totalCount` are application-defined fields
+  inside `content`.
 lab:
   form: change_a_fact
   first_task: Click the sentence that decides.

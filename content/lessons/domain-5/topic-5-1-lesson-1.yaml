@@ -110,6 +110,10 @@ teaching_beats:
       inline) and keep "From your tutor" and Situation boxes neutral without spoiling rules.
     asset_ids:
       - asset_d5_t1_l1_guides_request
+    pinned_source_refs:
+      - "anthropic-articles/effective-context-engineering#context-retrieval-and-agentic-search"
+      - "anthropic-articles/effective-context-engineering#why-context-engineering-is-important-to-building-capable-agents"
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
     learner:
       title: "Choosing what loads at startup"
       explain: |
@@ -146,6 +150,7 @@ teaching_beats:
     asset_ids:
       - asset_d5_t1_l1_pitches_request
     pinned_source_refs:
+      - "anthropic-articles/effective-context-engineering#context-retrieval-and-agentic-search"
       - "anthropic-articles/effective-context-engineering#why-context-engineering-is-important-to-building-capable-agents"
       - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
     learner:
@@ -186,6 +191,8 @@ teaching_beats:
       constraints.
     asset_ids:
       - asset_d5_t1_l1_cache_request
+    pinned_source_refs:
+      - "platform/prompt-caching-overview#how-prompt-caching-works"
     learner:
       title: "What lets Claude reuse earlier work"
       explain: |
@@ -213,18 +220,21 @@ checked_facts:
     steps:
       - beat_1_tool_definition_overhead
   - id: prompt_caching_does_not_store_answers
-    wrong_belief: "Prompt caching saves an answer and returns it when the same question comes again."
-    fact: "Prompt caching reuses Claude's reading work on an exact matching prompt prefix, not a saved answer, so Claude still writes a new reply each time."
-    sources: []
-    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-storage-and-sharing"
+    wrong_belief: "Prompt caching saves an answer and returns it when the same question comes again, or lets your code reorder tools, system, and messages by JSON or PHP key order."
+    fact: "Prompt caching reuses Claude's reading work on an exact matching prompt prefix—never a saved answer, so Claude still writes a new reply—and always evaluates that prefix in the fixed API hierarchy tools, system, and messages (in that order) regardless of PHP or JSON key order, so you cannot move tools after system or messages and can only reorder blocks inside the system prompt with static parts before changing parts."
+    sources:
+      - "platform/prompt-caching-overview#how-prompt-caching-works"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#how-prompt-caching-works"
     steps:
       - beat_4_conceptual_prefix_stability
   - id: bigger_window_still_needs_trimming
-    wrong_belief: "A bigger context window makes it unnecessary to trim tool results."
-    fact: "As tokens accumulate in the context window, recall decreases (context rot) and models may omit details from middle sections of long inputs, so keep only the task-relevant fields of a tool result even when everything fits."
+    wrong_belief: "A bigger context window makes it unnecessary to trim tool results, or putting required core policy rules into a lazy guide index saves tokens safely."
+    fact: "Because recall decreases as tokens accumulate (context rot) and details in the middle of long inputs can be missed even when everything fits, keep required core rules loaded up front in every request's system prompt so Claude cannot violate them on turn one, use an on-demand guide index (progressive disclosure) only for specialized guides needed in some chats, and trim raw tool outputs down to task-relevant fields."
     sources:
+      - "anthropic-articles/effective-context-engineering#context-retrieval-and-agentic-search"
       - "anthropic-articles/effective-context-engineering#why-context-engineering-is-important-to-building-capable-agents"
       - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
     official_url: "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#why-context-engineering-is-important-to-building-capable-agents"
     steps:
+      - beat_2_progressive_disclosure
       - beat_3_trimming_raw_tool_outputs

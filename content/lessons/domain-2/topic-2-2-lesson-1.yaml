@@ -217,8 +217,8 @@ checked_facts:
     steps:
       - beat_1_protocol_vs_tool_errors
   - id: nothing_found_is_a_success
-    wrong_belief: "A search that finds nothing is an error, like a 404, so it needs `isError: true`."
-    fact: "A search that ran without a problem and found nothing is a valid empty result (a successful query with no matches), whereas `isError: true` is for tool failures such as access failures or timeouts."
+    wrong_belief: "A search that finds nothing or returns only the first page of results is an error, like a 404, so it needs `isError: true`."
+    fact: "A search that finished normally—whether it returned a valid empty result (`isError: false` with an empty list and `totalCount: 0`) or a paginated page of results (`isError: false` with the full count such as `totalCount` and pagination details to fetch the rest)—is a success rather than an error, whereas `isError: true` is strictly for tool execution failures such as API failures, access failures, or timeouts."
     sources:
       - "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e"
       - "mcp/spec-server-tools#error-handling"

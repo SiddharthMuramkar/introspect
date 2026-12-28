@@ -202,7 +202,7 @@ teaching_beats:
 checked_facts:
   - id: api_keeps_nothing
     wrong_belief: "The API remembers the chat on its server, so each request only needs the newest message or tool result, or a cut-off max_tokens reply must stay in messages when retrying."
-    fact: "By default, a new Claude API request cannot see earlier ones, so your program sends the full conversation—including Claude's completed replies unchanged—each time, while discarding any cut-off max_tokens assistant reply and resending the prior messages list when retrying with a higher max_tokens cap (opt-in beta message threads are best-effort and short-lived, so your app still keeps the whole conversation)."
+    fact: "The Messages API is stateless by default (beta Threads or containers are strictly opt-in, never automatic), so Claude sees only what your request sends and your program must resend the full conversation each turn—the original messages, Claude's completed assistant reply with its tool_use blocks unchanged, and a user message whose tool_result blocks each match a tool_use block's id via tool_use_id (leaving out Claude's reply breaks that match)—while discarding any cut-off max_tokens assistant reply and resending the prior messages list when retrying with a higher max_tokens cap."
     sources: []
     official_url: "https://platform.claude.com/docs/en/build-with-claude/working-with-messages#multiple-conversational-turns"
     steps:
