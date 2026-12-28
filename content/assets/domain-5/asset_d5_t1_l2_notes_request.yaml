@@ -1,0 +1,184 @@
+asset_id: asset_d5_t1_l2_notes_request
+lesson_id: topic-5-1-lesson-2
+widget_kind: request_lab
+title: "Carrying findings across /compact and /clear"
+task_statement_ids:
+  - "5.4"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Old Laravel app in Claude Code where the learner and Claude found the class that sends
+  invoices (InvoiceMailer) and decided to change only that one. With "What you found and
+  decided" in NOTES.md on "The same work", Claude reads NOTES.md and goes right on after
+  both /compact and /clear (2 of 12, the goal). Otherwise on the same work it asks again:
+  after /compact it names InvoiceMailer but the summary lost the reason; after /clear,
+  notes that only repeat what the project's files say name the classes but not the choice;
+  without notes after /clear, Claude says "Laravel apps typically...", the exam guide's
+  warning sign that session context is gone. For the unrelated build error, Claude always
+  fixes it, though /compact keeps a summary of the invoice chat that it doesn't need. Never
+  tell the learner which settings to pick before they try.
+lab:
+  form: size
+  goal: "Let Claude go on with the class you found, without asking you again."
+  controls:
+    - type: options
+      id: notes
+      label: "Notes file"
+      start: none
+      options:
+        - { id: none, label: "None" }
+        - { id: files, label: "What the project's files say" }
+        - { id: decided, label: "What you found and decided" }
+    - type: options
+      id: command
+      label: "You run"
+      start: clear
+      options:
+        - { id: compact, label: "/compact" }
+        - { id: clear, label: "/clear" }
+    - type: options
+      id: next_work
+      label: "What comes next"
+      start: same
+      options:
+        - { id: same, label: "The same work" }
+        - { id: build, label: "An unrelated build error" }
+  parts:
+    - id: claude_md
+      name: "Main CLAUDE.md (loaded by Claude Code)"
+      pieces:
+        - { text: '{ "system": "Laravel billing app. Run phpunit after edits." }' }
+    - id: compact_summary
+      name: "Summary after /compact"
+      when: { command: compact }
+      pieces:
+        - { text: '{"summary":"Inspected InvoiceMailer and legacy billing classes."}' }
+    - id: msg_same_none
+      name: "Your message"
+      when: { next_work: same, notes: none }
+      pieces:
+        - { text: '{ "role": "user", "content": "Update the invoice class we picked." }' }
+    - id: msg_same_notes
+      name: "Your message"
+      when: { next_work: same, notes: [files, decided] }
+      pieces:
+        - { text: '{"role":"user","content":"Read NOTES.md first. Update the invoice class."}' }
+    - id: msg_build
+      name: "Your message"
+      when: { next_work: build }
+      pieces:
+        - { text: '{"role":"user","content":"Fix the broken Vite build in assets/app.js."}' }
+  results:
+    - id: decided_compact_same
+      when: { notes: decided, command: compact, next_work: same }
+      adds_parts:
+        - id: decided_compact_call
+          name: "Claude's request"
+          code: '{"type":"tool_use","name":"Read","input":{"file_path":"NOTES.md"}}'
+        - id: decided_compact_res
+          name: "NOTES.md"
+          code: '{"type":"tool_result","content":"Edit InvoiceMailer only; skip Legacy."}'
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "NOTES.md confirms we're editing only InvoiceMailer and leaving LegacyMailer untouched. Updating InvoiceMailer now and running phpunit." }
+          ]
+        }
+      why: "Claude read what you found and decided from NOTES.md and went right on after /compact without asking you again."
+    - id: decided_clear_same
+      when: { notes: decided, command: clear, next_work: same }
+      adds_parts:
+        - id: decided_clear_call
+          name: "Claude's request"
+          code: '{"type":"tool_use","name":"Read","input":{"file_path":"NOTES.md"}}'
+        - id: decided_clear_res
+          name: "NOTES.md"
+          code: '{"type":"tool_result","content":"Edit InvoiceMailer only; skip Legacy."}'
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "NOTES.md confirms we're editing only InvoiceMailer and leaving LegacyMailer untouched. Updating InvoiceMailer now and running phpunit." }
+          ]
+        }
+      why: "Even in an empty chat after /clear, NOTES.md held what you found and decided, so Claude went right on without asking you again."
+    - id: files_compact_same
+      when: { notes: files, command: compact, next_work: same }
+      adds_parts:
+        - id: files_compact_call
+          name: "Claude's request"
+          code: '{"type":"tool_use","name":"Read","input":{"file_path":"NOTES.md"}}'
+        - id: files_compact_res
+          name: "NOTES.md"
+          code: '{"type":"tool_result","content":"Files: InvoiceMailer, LegacyMailer…"}'
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "I see InvoiceMailer in the summary and both mailers in NOTES.md, but not why we chose one over the other. Should I edit only InvoiceMailer or both?" }
+          ]
+        }
+      why: "After /compact Claude names InvoiceMailer, but the summary lost the reason—and notes on the project's files don't record your choice, so it asks again."
+    - id: files_clear_same
+      when: { notes: files, command: clear, next_work: same }
+      adds_parts:
+        - id: files_clear_call
+          name: "Claude's request"
+          code: '{"type":"tool_use","name":"Read","input":{"file_path":"NOTES.md"}}'
+        - id: files_clear_res
+          name: "NOTES.md"
+          code: '{"type":"tool_result","content":"Files: InvoiceMailer, LegacyMailer…"}'
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "NOTES.md lists InvoiceMailer and LegacyMailer, but not which one you decided to change. Which class should I edit?" }
+          ]
+        }
+      why: "After /clear, notes that only repeat what the project's files say name the classes, but not your choice, so Claude has to ask again."
+    - id: none_compact_same
+      when: { notes: none, command: compact, next_work: same }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "The summary mentions InvoiceMailer and legacy billing classes, though not why we chose one. Should I change only InvoiceMailer?" }
+          ]
+        }
+      why: "After /compact without notes, Claude still names InvoiceMailer, but the summary lost the reason, so it asks again."
+    - id: none_clear_same
+      when: { notes: none, command: clear, next_work: same }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Laravel apps typically send invoices from a Mailable or Notification class under app/Mail. Which class did you want me to change?" }
+          ]
+        }
+      why: "Without notes after /clear, Claude falls back to generic guesses ('Laravel apps typically...')—the warning sign that session context was lost—and asks again."
+    - id: build_compact
+      when: { command: compact, next_work: build }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Fixed the missing import in assets/app.js—the Vite build passes now." }
+          ]
+        }
+      why: "The build error is fixed, though /compact carried along a summary of the invoice chat that this unrelated task doesn't need."
+    - id: build_clear
+      when: { command: clear, next_work: build }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Fixed the missing import in assets/app.js—the Vite build passes now." }
+          ]
+        }
+      why: "The build error is fixed cleanly—/clear started an empty chat instead of carrying over an invoice summary this task doesn't need."

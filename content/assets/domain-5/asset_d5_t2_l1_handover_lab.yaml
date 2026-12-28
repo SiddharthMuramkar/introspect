@@ -1,0 +1,117 @@
+asset_id: asset_d5_t2_l1_handover_lab
+lesson_id: topic-5-2-lesson-1
+widget_kind: what_if_lab
+title: "Maya's web shop"
+task_statement_ids:
+  - "5.2"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to discover the handover triggers without naming them or telling them
+  which sentence decides or which fact to switch before they try. Maya's web shop is down
+  after an update. Five switchable facts: tone (calm vs furious), customer request ("Let me
+  talk to a person." vs "When will my shop be back?"), rules (allow restoring a backup vs
+  don't mention backups), tries (hasn't tried yet vs tried three times with the same error),
+  and agent confidence (95% vs 40%). At the start, only sentence 2 ("Let me talk to a
+  person.") decides why B ("Hand over to a person now.") is best. B is best whenever she
+  asks for a person, the rules don't cover backups, or three tries failed (28 of 32);
+  otherwise A ("Offer to restore the backup. Hand over if she then asks for a person.") is
+  best (4 of 32), even when she is furious or the agent says it is 40% sure. C ("Restore the
+  backup first, then hand over.") is never best. Round 1 switches sentence 2 to reach A;
+  Round 2 is the trick ("Maya is furious now" -> still A); Round 3 switches sentence 2, 3,
+  or 4 to reach B. Never reveal the closing list or deciding sentence before the learner
+  reaches them.
+lab:
+  form: change_a_fact
+  first_task: "Click the sentence that decides."
+  sentences:
+    - id: tone
+      text: "Maya's web shop is down after an update, and she is calm."
+      other: "Maya's web shop is down after an update, and she is furious."
+      reply: "Her tone doesn't decide—even a calm customer gets a person when a handover rule fires."
+    - id: asks
+      text: "She writes: 'Let me talk to a person.'"
+      other: "She writes: 'When will my shop be back?'"
+      decides: true
+      reply: "When a customer asks directly for a person, hand over right away (B)—don't run a fix first (C) even if the rules allow it."
+    - id: rules
+      text: "The rules let the agent restore a backup."
+      other: "The rules don't mention backups."
+      reply: "The rules do allow restoring a backup, so this isn't what makes B best right now."
+    - id: tries
+      text: "The agent hasn't tried anything yet."
+      other: "The agent tried three times and got the same error."
+      reply: "The agent hasn't failed or stalled yet, so this isn't what makes B best right now."
+    - id: sure
+      text: "The agent says it is 95% sure that it can fix this."
+      other: "The agent says it is 40% sure that it can fix this."
+      reply: "How sure the agent says it is doesn't decide whether to hand over."
+  answers:
+    - id: offer
+      text: "Offer to restore the backup. Hand over if she then asks for a person."
+      fits: "None of these, even if she is furious or the agent is unsure."
+    - id: handover
+      text: "Hand over to a person now."
+      fits: "She asks for a person, the rules don't cover it, or the agent makes no progress."
+    - id: restore_then_handover
+      text: "Restore the backup first, then hand over."
+  results:
+    - when: { asks: other, rules: start, tries: start, tone: start, sure: start }
+      best: offer
+      why: "No handover reason applies: she hasn't asked for a person, the rules allow restoring a backup, and the agent hasn't stalled, so offer the restore (A)."
+    - when: { asks: other, rules: start, tries: start, tone: other, sure: start }
+      best: offer
+      why: "Anger alone isn't a handover trigger—even though Maya is furious, offer the backup restore and hand over if she then asks for a person (A)."
+    - when: { asks: other, rules: start, tries: start, tone: start, sure: other }
+      best: offer
+      why: "The agent's 40% score isn't a handover trigger—rules cover the fix and nothing has stalled yet, so A stays best."
+    - when: { asks: other, rules: start, tries: start, tone: other, sure: other }
+      best: offer
+      why: "Neither Maya's anger nor the agent's 40% score triggers a handover—with no person request, rule gap, or failed tries, A stays best."
+    - when: { asks: start, rules: start, tries: start }
+      best: handover
+      why: "She asked directly for a person—hand over right away (B) instead of running the restore first (C)."
+    - when: { asks: other, rules: other, tries: start }
+      best: handover
+      why: "The rules don't cover backups, so don't invent an exception—hand over to a person now (B)."
+    - when: { asks: other, rules: start, tries: other }
+      best: handover
+      why: "Three tries with the same error mean the agent is making no progress—hand over to a person now (B)."
+    - when: { asks: start, rules: other, tries: start }
+      best: handover
+      why: "Two handover reasons fired: she asked for a person and the rules don't cover backups—hand over now (B)."
+    - when: { asks: start, rules: start, tries: other }
+      best: handover
+      why: "Two handover reasons fired: she asked for a person and three tries got the same error—hand over now (B)."
+    - when: { asks: other, rules: other, tries: other }
+      best: handover
+      why: "Two handover reasons fired: the rules don't cover backups and three tries failed—hand over now (B)."
+    - when: { asks: start, rules: other, tries: other }
+      best: handover
+      why: "All three handover reasons fired—she asked for a person, the rules don't cover backups, and three tries failed—so hand over now (B)."
+  rounds:
+    - type: switch
+      task: "Change one fact so that A becomes the best answer."
+      target: offer
+      replies:
+        tone: "Maya is furious now, and she still asked for a person—B stays the best answer."
+        asks: "She didn't ask for a person, the rules cover restoring a backup, and the agent hasn't stalled, so A is best: offer the restore and hand over if she then asks for a person."
+        rules: "Now the rules don't cover backups either, and she still asked for a person—B stays the best answer."
+        tries: "Three failed tries add a second reason to hand over, so B stays the best answer."
+        sure: "A lower self-reported score doesn't change the rule—she still asked for a person, so B stays the best answer."
+    - type: trick
+      task: "Maya is furious now. Which answer is best now?"
+      switches: tone
+      reply: "Anger alone doesn't call for a handover: acknowledge her frustration and offer the backup restore (A), then hand over if she asks for a person."
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: handover
+      replies:
+        tone: "Her tone doesn't decide—calm or furious, A stays best while no handover reason applies."
+        asks: "Asking directly for a person calls for an immediate handover (B), even when the agent could restore the backup."
+        rules: "When the rules don't cover backups, the agent shouldn't invent an exception—hand over to a person now (B)."
+        tries: "Three tries with the same error mean the agent is making no progress—stop looping and hand over to a person now (B)."
+        sure: "The agent's self-reported score isn't a handover trigger—without a person request, rule gap, or failed retries, A stays best."
+  free_task: "Now switch any fact you like."
