@@ -318,7 +318,7 @@ describe('Ticket #144 — Slice 3: File pattern checks with near-miss files and 
     expect(res5.diagnostics[0].message).toMatch(/db\/[^\s]+ matches, but it shouldn't\.$/);
   });
 
-  it('3.1.2 Step 1: rejects replacing **/* with *.md or deleting frontmatter so README.md still loads the rule', () => {
+  it('3.1.2 Step 3: rejects replacing **/* with *.md or deleting frontmatter so README.md still loads the rule', () => {
     const asset = loadAsset('domain-3/asset_d3_t1_l2_rules_md_inspector.yaml');
     const starter = starterFiles(asset);
 
@@ -326,7 +326,7 @@ describe('Ticket #144 — Slice 3: File pattern checks with near-miss files and 
     const resMd = validateAsset(
       asset,
       { ...starter, sql_migrations_rule: mdGlob },
-      'beat_1_conditional_context'
+      'beat_3_glob_precision'
     );
     expect(resultTone(resMd)).toBe('red');
 
@@ -334,7 +334,7 @@ describe('Ticket #144 — Slice 3: File pattern checks with near-miss files and 
     const resUnconditional = validateAsset(
       asset,
       { ...starter, sql_migrations_rule: noFrontmatter },
-      'beat_1_conditional_context'
+      'beat_3_glob_precision'
     );
     expect(resultTone(resUnconditional)).toBe('red');
   });

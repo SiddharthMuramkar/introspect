@@ -11,10 +11,8 @@ source_refs:
     ref_value: "claude-code/memory"
     scope_constraint: standard
 tutor_notes: >
-  In Step 1, have the learner work out which single pattern in sql-migrations.md matches
-  README.md and delete it; do not name the pattern. In Step 3, guide them to repair the glob
-  patterns in each file until both tabs pass with 0 errors and 0 warnings, without giving away
-  the exact text to type.
+  Guide the learner to repair the glob patterns in each file until your two files pass with 0
+  errors and 0 warnings, without giving away the exact text to type.
 tabs:
   - id: api_handlers_rule
     label: ".claude/rules/api-handlers.md"
@@ -69,13 +67,10 @@ tabs:
       - Keep schema drops in a follow-up release after all application queries stop reading the column.
       - Include a rollback note in the migration header comment explaining safe forward recovery.
 steps:
-  - beat_id: beat_1_conditional_context
-    step_number: 1
-    format_checks:
-      - code: RULES_MD_OVERLY_BROAD_GLOB
   - beat_id: beat_3_glob_precision
     step_number: 3
     format_checks:
+      - code: RULES_MD_OVERLY_BROAD_GLOB
       - code: RULES_MD_MALFORMED_GLOB
       - code: RULES_MD_USE_PATHS_KEY
 validation_rules:
@@ -83,7 +78,6 @@ validation_rules:
     type: glob_matches
     file_id: sql_migrations_rule
     beat_ids:
-      - beat_1_conditional_context
       - beat_3_glob_precision
     must_reject:
       - README.md
