@@ -11,7 +11,6 @@ import {
   FITS,
   readGrades,
   readItems,
-  RIGHT,
   trimGrades,
   type Grade,
   type GradeLine,
@@ -43,12 +42,16 @@ With a <facts> block, go through the facts one by one:
 - "stated": the reply says it, in any words. The core of the fact is enough. Details that the learner did not ask about, examples and names in brackets may be missing.
 - "missing": the reply does not say the core of it.
 - "contradicted": the reply says something that cannot be true together with it.
-List in falseWords every piece of the reply that is untrue, or that confirms the wrong belief in <wrong-belief>. Copy the exact words from the reply, as short as possible, without changing anything. Check every sentence, also the ones after the answer. Judge truth by the facts, the Step, the passages and what you know about Claude, its API, the Agent SDK, Claude Code and MCP. If you are not sure that something is untrue, do not list it. A simplification that would not mislead this beginner is not false.
-Then choose:
-- "right": every fact is stated and falseWords is empty.
-- "wrong": the answer to what the learner asked is false, or it confirms the wrong belief, or none of the facts is stated.
-- "partly": everything else. Also a good answer with one false sentence in it, and a true answer that leaves a fact out.
-Without a <facts> block the reply is a new explanation of the Step that the learner asked for. Then facts is an empty list, and "right" means that everything it says is true and fits what the Step teaches, "partly" that a side point is false, "wrong" that the main point is false or that it explains nothing.
+List in falseWords every piece of the reply that is not strictly true. Copy the exact words from the reply, as short as possible, without changing anything. Check every sentence, also the ones after the answer. Judge truth by the facts, the Step, the passages and what you know about Claude, its API, the Agent SDK, Claude Code and MCP. If you are not sure that something is untrue, leave it out. For each piece, say in "effect" what this learner would build or understand wrongly if they believed it, and set "harm":
+- "misleads": they would get something wrong, or it says that the wrong belief in <wrong-belief> is true, or it gives a name, number, limit, flag or behaviour that does not exist.
+- "harmless": it is only loose or simplified. Examples: an "only" or "never" that skips a side case, a missing detail, a word that could be read in a wrong way while the reply as a whole says the right thing.
+Harmless pieces do not count in what follows.
+Then judge the answer as a whole:
+- "true": what the reply answers to the learner's question is true. Also when it is incomplete, gives other reasons than the facts, leaves the wrong belief uncorrected, or has something false next to it.
+- "false": the answer to the question is false, or the reply says that the wrong belief is true.
+- "none": it does not answer the question.
+The grade follows from these three checks. Right: a true answer, every fact stated, nothing that misleads. Partly right: a true answer with a fact missing or something that misleads. Wrong: a false answer or none.
+Without a <facts> block the reply is a new explanation of the Step that the learner asked for. Then facts is an empty list, and "answer" is about its main point: "true" when that is true and fits what the Step teaches, "none" when it explains nothing.
 
 2. DO ITS SOURCES SUPPORT IT?
 A number in square brackets is a source mark. <marks> lists each one with the words before it. A mark belongs to the sentence it stands in, or to the sentence just before it when it stands after the full stop. For each mark, read the whole passage with that number, to its end, and compare it with that sentence:
@@ -72,7 +75,7 @@ Look for terms that are explained neither in the reply nor on the page of this S
 3: it clears up a part of it, or gives a general answer that the learner still has to apply to their own case.
 2: it is about the topic but leaves the learner stuck.
 1: it does not help, or it sends the learner the wrong way.
-A reply that is wrong gets at most 2.
+A reply with a false answer or none gets at most 2.
 
 5. ONLY WHEN THERE IS A <widget> BLOCK
 It holds the data of the picture or exercise that the learner got with the reply.
@@ -94,9 +97,9 @@ const scale = { type: 'integer', enum: [1, 2, 3, 4, 5] };
 // A reason comes before its grade, so that the grade follows from it.
 const ANSWER_FORMAT = {
   facts: list(object({ fact: { type: 'integer' }, status: { type: 'string', enum: ['stated', 'missing', 'contradicted'] } })),
-  falseWords: list(text),
+  falseWords: list(object({ words: text, effect: text, harm: { type: 'string', enum: ['misleads', 'harmless'] } })),
   rightReason: text,
-  right: { type: 'string', enum: [...RIGHT] },
+  answer: { type: 'string', enum: ['true', 'false', 'none'] },
   marks: list(object({ mark: text, why: text, fits: { type: 'string', enum: [...FITS] } })),
   easeReason: text,
   ease: scale,
@@ -112,9 +115,9 @@ const WIDGET_ANSWER_FORMAT = {
 
 const AnswerSchema = z.object({
   facts: z.array(z.object({ fact: z.number(), status: z.enum(['stated', 'missing', 'contradicted']) })),
-  falseWords: z.array(z.string()),
+  falseWords: z.array(z.object({ words: z.string(), effect: z.string(), harm: z.enum(['misleads', 'harmless']) })),
   rightReason: z.string(),
-  right: z.enum(RIGHT),
+  answer: z.enum(['true', 'false', 'none']),
   marks: z.array(z.object({ mark: z.string(), why: z.string(), fits: z.enum(FITS) })),
   easeReason: z.string(),
   ease: z.number().int().min(1).max(5),
@@ -245,18 +248,16 @@ function judge(answer: Answer, task: Task, item: RunItem): Judgement {
   if (numbers.length !== task.factCount || numbers.some((number, i) => number !== i + 1)) {
     throw new Error('The grader did not check each fact once.');
   }
-  const falseWords = answer.falseWords.map((words) => words.trim()).filter(Boolean);
+  const falseWords = answer.falseWords
+    .filter(({ words, harm }) => harm === 'misleads' && words.trim())
+    .map(({ words }) => words.trim());
   const reply = plain(task.reply);
   const invented = falseWords.find((words) => !reply.includes(plain(words)));
   if (invented) throw new Error('The grader objected to words that are not in the reply.');
 
   const notStated = answer.facts.filter((fact) => fact.status !== 'stated').map((fact) => fact.fact);
   const flawed = falseWords.length > 0 || notStated.length > 0;
-  if (answer.right !== 'right' && !flawed && task.factCount > 0) {
-    throw new Error('The grader found nothing wrong or missing, and still did not call the reply right.');
-  }
-  // "Right" has one meaning: every fact is there and nothing is false.
-  const right = answer.right === 'right' && flawed ? 'partly' : answer.right;
+  const right = answer.answer !== 'true' ? 'wrong' : flawed ? 'partly' : 'right';
 
   const shown = task.marks.filter((mark) => item.sources[mark.number]);
   const verdicts = new Map(answer.marks.map((mark) => [mark.mark, mark]));
@@ -424,7 +425,7 @@ async function askClaude(
   );
   if (envelope.is_error || envelope.structured_output === undefined) {
     const message = `Claude Code answered with an error: ${(envelope.result ?? 'no text').slice(0, 300)}`;
-    const unavailable = [401, 403, 429].includes(envelope.api_error_status ?? 0) || /usage limit|\/login/i.test(message);
+    const unavailable = [401, 403, 429].includes(envelope.api_error_status ?? 0) || /usage limit|hit your .{0,20}limit|\/login/i.test(message);
     throw unavailable ? new GraderUnavailableError(message) : new Error(message);
   }
   const models = used.map(([name, usage]) => usage.canonicalModel ?? name);

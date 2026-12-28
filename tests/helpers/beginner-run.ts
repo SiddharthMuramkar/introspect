@@ -104,7 +104,7 @@ for (const [text, how] of Object.entries(plan.fail || {})) {
   if (seen >= how.times) continue;
   done();
   if (how.kind === 'limit') { envelope({ is_error: true, api_error_status: 429, result: "You've hit your usage limit" }); process.exit(1); }
-  if (how.kind === 'quote') { envelope({ structured_output: { facts: [], falseWords: ['words that are not in the reply'], rightReason: 'x', right: 'wrong', marks: [], easeReason: 'x', ease: 3, progressReason: 'x', progress: 3 } }); process.exit(0); }
+  if (how.kind === 'quote') { envelope({ structured_output: { facts: [], falseWords: [{ words: 'words that are not in the reply', effect: 'x', harm: 'misleads' }], rightReason: 'x', answer: 'false', marks: [], easeReason: 'x', ease: 3, progressReason: 'x', progress: 3 } }); process.exit(0); }
   console.log('not json'); process.exit(1);
 }
 const topic = (/topic-(d\\d-\\d\\d)/.exec(reply) || [])[1];
@@ -115,7 +115,7 @@ const marks = [...(block('marks') || '').matchAll(/^(M\\d+): \\[(\\d+)\\]/gm)].m
   const fits = (block('passage-' + m[2]) || '').includes('topic-' + topic);
   return { mark: m[1], why: fits ? 'states it' : 'about something else', fits: fits ? 'fully' : 'no' };
 });
-const out = { facts, falseWords: lie ? [lie[0]] : [], rightReason: 'because', right: lie ? 'wrong' : partial ? 'partly' : 'right', marks,
+const out = { facts, falseWords: lie ? [{ words: lie[0], effect: 'a wrong idea', harm: 'misleads' }] : reply.includes('LOOSE') ? [{ words: 'LOOSE', effect: 'none', harm: 'harmless' }] : [], rightReason: 'because', answer: lie ? 'false' : 'true', marks,
   easeReason: 'plain', ease: reply.includes('HARD') ? 2 : 4, progressReason: 'next', progress: 4 };
 if (schema.properties.aboutStep) Object.assign(out, { aboutStepReason: 'same', aboutStep: true, labelsReason: 'fine', labelsTrue: !JSON.stringify(block('widget')).includes('BADLABEL') });
 setTimeout(() => { done(); envelope({ structured_output: out }); }, plan.delayMs || 0);

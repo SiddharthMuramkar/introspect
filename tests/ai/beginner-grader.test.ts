@@ -51,6 +51,12 @@ describe('grading a saved run', () => {
     expect(grades('r1')['d1-01'].usage).toMatchObject({ calls: 1, inputTokens: 10, outputTokens: 20, listPriceUsd: 0.01 });
   });
 
+  it('does not hold loose wording against a reply', async () => {
+    writeRun(root, 'r1', { only: ['d1-01'], edit: (item) => { item.reply = `LOOSE ${item.reply}`; } });
+    expect(await cli('--grade', 'r1')).toBe(0);
+    expect(grades('r1')['d1-01']).toMatchObject({ right: 'right', objection: '' });
+  });
+
   it('shows the grader the Step, the facts and the whole passage, and nothing about the run', async () => {
     writeRun(root, 'secret-run-name', { only: ['d1-01'], info: { git: { commit: 'abc1234def', dirty: false, trees: { src: 's', content: 'c' } }, namespace: 'secret-namespace' } });
     process.env.SECRET_PROVIDER_KEY = 'do-not-pass-on';
