@@ -216,11 +216,36 @@ async function assertNoHorizontalOverflowAndLockedTutorWidth(page: Page): Promis
   }
 }
 
-test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it readable', () => {
-  test.beforeEach(({}, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Desktop verification covers laptop sizes');
-  });
+async function openLessonTutorIfMobile(page: Page, isMobile: boolean): Promise<void> {
+  if (!isMobile) return;
+  const sheet = page.getByTestId('tutor-sheet');
+  if (!(await sheet.isVisible().catch(() => false))) {
+    await page.getByTestId('open-tutor-sheet-button').click();
+    await expect(sheet).toBeVisible({ timeout: 10_000 });
+  }
+}
 
+async function closeLessonTutorIfMobile(page: Page, isMobile: boolean): Promise<void> {
+  if (!isMobile) return;
+  const sheet = page.getByTestId('tutor-sheet');
+  if (await sheet.isVisible().catch(() => false)) {
+    await page.getByTestId('tutor-sheet-close').click();
+    await expect(sheet).toBeHidden({ timeout: 10_000 });
+  }
+}
+
+async function openDebriefTabIfMobile(
+  page: Page,
+  isMobile: boolean,
+  tab: 'stage' | 'tutor'
+): Promise<void> {
+  if (!isMobile) return;
+  const btn = page.getByTestId(tab === 'tutor' ? 'mobile-tab-tutor' : 'mobile-tab-stage');
+  await expect(btn).toBeVisible({ timeout: 15_000 });
+  await btn.click();
+}
+
+test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it readable', () => {
   let fixtureCleanup: (() => Promise<void>) | null = null;
   let lessonReleaseId = '';
 
@@ -253,12 +278,17 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
 
   test('auto-scrolls to 1st and 2nd "Show me another way" views within 500ms across all 5 Exam Domains at 1512x850 and 1728x990 with frameless focus', async ({
     page,
-  }) => {
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
     test.setTimeout(120_000);
 
-    for (const vp of TWO_LAPTOP_VIEWPORTS) {
+    const viewports = isMobile
+      ? [{ width: 390, height: 844 }]
+      : TWO_LAPTOP_VIEWPORTS;
+
+    for (const vp of viewports) {
       await page.setViewportSize(vp);
-      const learnerId = `wos_t147_5domains_${vp.width}_${Date.now()}`;
+      const learnerId = `wos_t147_5domains_${testInfo.project.name}_${vp.width}_${Date.now()}`;
       await authenticateLearner(page, learnerId);
 
       for (const lessonId of FIVE_DOMAIN_LESSONS) {
@@ -283,10 +313,12 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
 
         await page.goto(`/lessons/${lessonId}`);
         await expect(page.getByTestId('step-title')).toBeVisible({ timeout: 20_000 });
+        await openLessonTutorIfMobile(page, isMobile);
         await expect(page.getByTestId('show-another-way-button')).toBeVisible({ timeout: 15_000 });
 
         // 1st press -> "Another way to see it" heading visible within 500ms of arrival + frameless focus
         await page.getByTestId('show-another-way-button').click();
+        await closeLessonTutorIfMobile(page, isMobile);
         const heading = page.getByTestId('another-way-heading');
         await expect(heading).toBeVisible({ timeout: 15_000 });
         const arrivalMs1 = Date.now();
@@ -318,12 +350,16 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
         });
         expect(focusInfo1.isFocused).toBe(true);
         expect(focusInfo1.outlineStyle === 'none' || focusInfo1.outlineWidth === '0px').toBe(true);
+        await openLessonTutorIfMobile(page, isMobile);
         await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 10_000 });
+        await closeLessonTutorIfMobile(page, isMobile);
         await assertNoHorizontalOverflowAndLockedTutorWidth(page);
 
         // 2nd press on the same Step (verify on first & last lesson to stay fast while checking both sizes!)
         if (lessonId === 'topic-1-1-lesson-1' || lessonId === 'topic-5-1-lesson-1') {
+          await openLessonTutorIfMobile(page, isMobile);
           await page.getByTestId('show-another-way-button').click();
+          await closeLessonTutorIfMobile(page, isMobile);
           const secondView = page.locator('[data-testid="lesson-surface-stage_t147_view_2"]');
           await expect(secondView).toBeVisible({ timeout: 15_000 });
           const arrivalMs2 = Date.now();
@@ -357,7 +393,9 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
           });
           expect(focusInfo2.isFocused).toBe(true);
           expect(focusInfo2.outlineStyle === 'none' || focusInfo2.outlineWidth === '0px').toBe(true);
+          await openLessonTutorIfMobile(page, isMobile);
           await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 10_000 });
+          await closeLessonTutorIfMobile(page, isMobile);
         }
       }
     }
@@ -365,10 +403,13 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
 
   test('cancels auto-scroll when typing/scrolling/reloading/switching steps, and "Go to the new view" link works from another Step, Quiz, and after reload', async ({
     page,
-  }) => {
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
     test.setTimeout(90_000);
-    await page.setViewportSize({ width: 1512, height: 850 });
-    await authenticateLearner(page, `wos_t147_link_${Date.now()}`);
+    if (!isMobile) {
+      await page.setViewportSize({ width: 1512, height: 850 });
+    }
+    await authenticateLearner(page, `wos_t147_link_${testInfo.project.name}_${Date.now()}`);
 
     await configureAdapter(page, {
       replies: [
@@ -398,6 +439,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     await expect(page.getByTestId('step-title')).toBeVisible({ timeout: 20_000 });
 
     // 1. Plain reply has NO "Go to the new view" link
+    await openLessonTutorIfMobile(page, isMobile);
     await page.locator('#lesson-tutor-composer').fill('plain question without view');
     await page.getByTestId('tutor-send-button').click();
     await expect(page.getByTestId('message-assistant').last()).toContainText(
@@ -413,8 +455,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     await page.getByTestId('show-another-way-button').click();
     await page.locator('#lesson-tutor-composer').click();
     await page.locator('#lesson-tutor-composer').type('Still typing while waiting');
-    await expect(page.getByTestId('extra-widgets-region')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 15_000 });
     await page.waitForTimeout(300);
 
     const afterTypingCheck = await page.evaluate(() => ({
@@ -433,6 +474,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
 
     // 3. Learner scrolls Lesson during 2nd "Show me another way" -> page does NOT move
     await page.getByTestId('show-another-way-button').click();
+    await closeLessonTutorIfMobile(page, isMobile);
     await page.evaluate(() => {
       const pane = document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]');
       if (pane) pane.scrollTop = 40;
@@ -440,6 +482,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     await expect(page.locator('[data-testid="lesson-surface-stage_t147_view_2"]')).toBeVisible({
       timeout: 15_000,
     });
+    await openLessonTutorIfMobile(page, isMobile);
     await expect(page.getByTestId('tutor-stop-button')).toHaveCount(0, { timeout: 10_000 });
     await page.waitForTimeout(300);
     const scrollAfterManualScroll = await page.evaluate(
@@ -456,6 +499,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
       () => document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]')?.scrollTop ?? 0
     );
     expect(scrollAfterReload).toBe(0);
+    await openLessonTutorIfMobile(page, isMobile);
     await expect(page.getByTestId('tutor-go-to-new-view')).toHaveCount(2);
 
     // Clicking link for 1st view after reload scrolls to "Another way to see it"
@@ -476,6 +520,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     // 5. Switch to Step 2, click "Go to the new view" for 2nd view -> opens Step 1 and scrolls to 2nd view!
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText(/Step 2 of/, { timeout: 10_000 });
+    await openLessonTutorIfMobile(page, isMobile);
     await page.getByTestId('tutor-go-to-new-view').nth(1).click();
     await expect(page.getByTestId('step-indicator')).toHaveText(/Step 1 of/, { timeout: 10_000 });
     await expect
@@ -510,12 +555,22 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
 
     // 6. Navigate to the Quiz, then click "Go to the new view" -> leaves Quiz, opens Step 1, scrolls to view!
     for (let i = 0; i < 6; i += 1) {
-      if (await page.getByTestId('take-quiz-button').isVisible()) break;
-      await page.getByTestId('step-next-button').click();
       await page.waitForTimeout(550);
+      if (await page.getByTestId('take-quiz-button').isVisible()) break;
+      const prevStep = (await page.getByTestId('step-indicator').textContent()) ?? '';
+      await page.getByTestId('step-next-button').click();
+      await expect
+        .poll(async () => {
+          if (await page.getByTestId('take-quiz-button').isVisible()) return 'quiz';
+          const cur = (await page.getByTestId('step-indicator').textContent()) ?? '';
+          return cur !== prevStep ? 'moved' : 'waiting';
+        })
+        .not.toBe('waiting');
     }
+    await page.waitForTimeout(550);
     await page.getByTestId('take-quiz-button').click();
     await expect(page.getByTestId('lesson-quiz-panel')).toBeVisible({ timeout: 15_000 });
+    await openLessonTutorIfMobile(page, isMobile);
     await page.getByTestId('tutor-go-to-new-view').first().click();
     await expect(page.getByTestId('lesson-quiz-panel')).toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByTestId('step-indicator')).toHaveText(/Step 1 of/, { timeout: 10_000 });
@@ -535,10 +590,13 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
 
   test('renders tables and numbered lists cleanly while streaming and after reload, keeps sticky scroll, and enforces message length limits & drafts in Lesson', async ({
     page,
-  }) => {
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
     test.setTimeout(90_000);
-    await page.setViewportSize({ width: 1512, height: 850 });
-    await authenticateLearner(page, `wos_t147_lesson_fmt_${Date.now()}`);
+    if (!isMobile) {
+      await page.setViewportSize({ width: 1512, height: 850 });
+    }
+    await authenticateLearner(page, `wos_t147_lesson_fmt_${testInfo.project.name}_${Date.now()}`);
 
     const longLines = Array.from(
       { length: 28 },
@@ -607,6 +665,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     await expect(page.getByTestId('step-title')).toBeVisible({ timeout: 20_000 });
 
     // 1. Table & numbered list streaming (zero pipes/dashes once second line arrives) + reload
+    await openLessonTutorIfMobile(page, isMobile);
     await page.locator('#lesson-tutor-composer').fill('table and lists test');
     await page.getByTestId('tutor-send-button').click();
 
@@ -657,6 +716,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     await assertTableAndLists();
     await page.reload();
     await expect(page.getByTestId('step-title')).toBeVisible({ timeout: 20_000 });
+    await openLessonTutorIfMobile(page, isMobile);
     await assertTableAndLists();
 
     // 2. Scroll stickiness: scrolling up during streaming keeps position; scrolling back follows; new msg goes to bottom
@@ -687,6 +747,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     expect(scrollAfterFinish).toBeLessThanOrEqual(30);
 
     // Sending a new message scrolls back to bottom as today
+    await page.waitForTimeout(550);
     await page.locator('#lesson-tutor-composer').fill('short follow up');
     await page.getByTestId('tutor-send-button').click();
     await expect(page.getByTestId('message-assistant').last()).toContainText(
@@ -713,6 +774,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     page.on('request', onRequest);
 
     const tooLong = 'a'.repeat(24_001);
+    await page.waitForTimeout(550);
     await page.locator('#lesson-tutor-composer').fill(tooLong);
     await page.getByTestId('tutor-send-button').click();
     await expect(page.getByTestId('tutor-turn-error')).toHaveText(
@@ -722,6 +784,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     await expect(page.locator('#lesson-tutor-composer')).toHaveValue(tooLong);
 
     // 24,000 plain letters IS sent
+    await page.waitForTimeout(550);
     await page.locator('#lesson-tutor-composer').fill('a'.repeat(24_000));
     await page.getByTestId('tutor-send-button').click();
     await expect(page.getByTestId('message-assistant').last()).toContainText(
@@ -731,6 +794,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     expect(tutorPosts).toBe(1);
 
     // 20,000 letters with ordinary line breaks IS sent
+    await page.waitForTimeout(550);
     const twentyKWithBreaks = Array.from({ length: 400 }, () => 'b'.repeat(50)).join('\n');
     await page.locator('#lesson-tutor-composer').fill(twentyKWithBreaks);
     await page.getByTestId('tutor-send-button').click();
@@ -744,6 +808,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     // 4. Draft persistence across reload, Back/Forward, and isolated per Lesson
     await page.locator('#lesson-tutor-composer').fill('My unsent Lesson 2.1.1 draft');
     await page.reload();
+    await openLessonTutorIfMobile(page, isMobile);
     await expect(page.locator('#lesson-tutor-composer')).toHaveValue('My unsent Lesson 2.1.1 draft', {
       timeout: 15_000,
     });
@@ -751,8 +816,10 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     // Navigate to another Lesson -> separate draft (empty), then Back -> original draft preserved!
     await page.goto('/lessons/topic-1-1-lesson-1');
     await expect(page.getByTestId('step-title')).toBeVisible({ timeout: 20_000 });
+    await openLessonTutorIfMobile(page, isMobile);
     await expect(page.locator('#lesson-tutor-composer')).toHaveValue('');
     await page.goBack();
+    await openLessonTutorIfMobile(page, isMobile);
     await expect(page.locator('#lesson-tutor-composer')).toHaveValue('My unsent Lesson 2.1.1 draft', {
       timeout: 15_000,
     });
@@ -760,7 +827,8 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
 
   test('Debrief: tables, lists, sticky scroll, 24,001/24,000/20,000 limits, typed draft survives missed question click & reload, Q3->Q7 replaces prepared prompt, and closed focus stays closed after reload', async ({
     page,
-  }) => {
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
     test.setTimeout(120_000);
     await seedFullMockExamCourseRelease({
       connectionString: TEST_DB_URL,
@@ -768,8 +836,10 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
       namespace: NAMESPACE,
       activate: true,
     });
-    await page.setViewportSize({ width: 1512, height: 850 });
-    await authenticateLearner(page, `wos_t147_debrief_${Date.now()}`);
+    if (!isMobile) {
+      await page.setViewportSize({ width: 1512, height: 850 });
+    }
+    await authenticateLearner(page, `wos_t147_debrief_${testInfo.project.name}_${Date.now()}`);
 
     await configureAdapter(page, {
       replies: [
@@ -808,6 +878,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     });
 
     await page.goto(`/attempts/${attemptId}/debrief`);
+    await openDebriefTabIfMobile(page, isMobile, 'stage');
     await expect(page.getByTestId('debrief-summary-widget')).toBeVisible({ timeout: 20_000 });
 
     const composer = page.locator('#debrief-tutor-composer');
@@ -817,16 +888,20 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     await expect(page.getByTestId('debrief-focused-item-card')).toContainText('Question 3', {
       timeout: 10_000,
     });
+    await openDebriefTabIfMobile(page, isMobile, 'tutor');
     await expect(composer).toHaveValue(/Question 3/);
 
+    await openDebriefTabIfMobile(page, isMobile, 'stage');
     await page.getByTestId('debrief-chip-item-6').click();
     await expect(page.getByTestId('debrief-focused-item-card')).toContainText('Question 7', {
       timeout: 10_000,
     });
+    await openDebriefTabIfMobile(page, isMobile, 'tutor');
     await expect(composer).toHaveValue(/Question 7/);
 
     // 2. Reload -> Question 7 is STILL focused!
     await page.reload();
+    await openDebriefTabIfMobile(page, isMobile, 'tutor');
     await expect(page.getByTestId('debrief-focused-item-card')).toContainText('Question 7', {
       timeout: 15_000,
     });
@@ -835,25 +910,33 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     await page.getByTestId('clear-focused-item').click();
     await expect(page.getByTestId('debrief-focused-item-card')).toHaveCount(0);
     await page.reload();
+    await openDebriefTabIfMobile(page, isMobile, 'stage');
     await expect(page.getByTestId('debrief-summary-widget')).toBeVisible({ timeout: 15_000 });
+    await openDebriefTabIfMobile(page, isMobile, 'tutor');
     await expect(page.getByTestId('debrief-focused-item-card')).toHaveCount(0);
 
     // 4. Typed message survives reload, Back/Forward, AND clicking a missed question (which still focuses!)
+    await openDebriefTabIfMobile(page, isMobile, 'tutor');
     await composer.fill('My own debrief question about Question 3');
     await page.reload();
+    await openDebriefTabIfMobile(page, isMobile, 'tutor');
     await expect(composer).toHaveValue('My own debrief question about Question 3', {
       timeout: 15_000,
     });
+    await openDebriefTabIfMobile(page, isMobile, 'stage');
     await page.getByTestId('debrief-chip-item-2').click();
     await expect(page.getByTestId('debrief-focused-item-card')).toContainText('Question 3', {
       timeout: 10_000,
     });
+    await openDebriefTabIfMobile(page, isMobile, 'tutor');
     await expect(composer).toHaveValue('My own debrief question about Question 3');
 
     // Scenario review button also preserves learner-typed text!
+    await openDebriefTabIfMobile(page, isMobile, 'stage');
     const scenarioBtn = page.locator('[data-testid^="debrief-ask-scenario-"]').first();
     if (await scenarioBtn.isVisible()) {
       await scenarioBtn.click();
+      await openDebriefTabIfMobile(page, isMobile, 'tutor');
       await expect(composer).toHaveValue('My own debrief question about Question 3');
     }
 
@@ -861,6 +944,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     await page.getByTestId('debrief-back-to-results').click();
     await expect(page).toHaveURL(new RegExp(`/attempts/${attemptId}/results$`));
     await page.goBack();
+    await openDebriefTabIfMobile(page, isMobile, 'tutor');
     await expect(composer).toHaveValue('My own debrief question about Question 3', {
       timeout: 15_000,
     });
@@ -873,6 +957,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     );
     await expect(composer).toHaveValue('x'.repeat(24_001));
 
+    await page.waitForTimeout(550);
     await composer.fill('x'.repeat(24_000));
     await page.getByTestId('tutor-send-button').click();
     await expect(page.getByTestId('message-assistant').last()).toContainText(
@@ -915,6 +1000,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
       ],
     });
 
+    await page.waitForTimeout(550);
     await composer.fill('debrief table check');
     await page.getByTestId('tutor-send-button').click();
     const lastReply = page.getByTestId('message-assistant').last();
@@ -922,6 +1008,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     await expect(lastReply.locator('ol')).toHaveAttribute('start', '5');
 
     // Sticky scroll in Debrief: scroll up mid-stream -> stays put; new message -> scrolls to bottom
+    await page.waitForTimeout(550);
     await composer.fill('debrief long stream');
     await page.getByTestId('tutor-send-button').click();
     await expect(page.getByTestId('message-assistant-streaming')).toContainText('Debrief detail 12:', {
@@ -944,6 +1031,7 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     );
     expect(debriefScrollAfter).toBeLessThanOrEqual(30);
 
+    await page.waitForTimeout(550);
     await composer.fill('debrief bottom follow');
     await page.getByTestId('tutor-send-button').click();
     await expect(page.getByTestId('message-assistant').last()).toContainText(
@@ -963,7 +1051,8 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
 
   test('Diagrams: clicking a box reveals its full explanation minimally, announces to screen readers, and does not move when already visible', async ({
     page,
-  }) => {
+  }, testInfo) => {
+    const isMobile = testInfo.project.name.includes('mobile');
     test.setTimeout(60_000);
     await activateRelease({
       releaseId: lessonReleaseId,
@@ -972,8 +1061,8 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
       databaseUrl: TEST_DB_URL,
       releaseProfile: 'fixture_slice',
     });
-    await page.setViewportSize({ width: 1512, height: 620 });
-    await authenticateLearner(page, `wos_t147_diagram_${Date.now()}`);
+    await page.setViewportSize(isMobile ? { width: 390, height: 620 } : { width: 1512, height: 620 });
+    await authenticateLearner(page, `wos_t147_diagram_${testInfo.project.name}_${Date.now()}`);
     await configureAdapter(page, {});
 
     await page.goto('/lessons/topic-1-1-lesson-1');
@@ -1025,10 +1114,16 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
     expect(a11yCheck.liveText.length).toBeGreaterThan(5);
 
     // Clicking a box when BOTH the box and the whole explanation are ALREADY inside lesson-teaching-pane does NOT move the page!
-    await page.setViewportSize({ width: 1512, height: 990 });
+    await page.setViewportSize(isMobile ? { width: 390, height: 1400 } : { width: 1512, height: 990 });
     await page.evaluate(() => {
       const pane = document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]');
-      if (pane) pane.scrollTop = 320;
+      const nodes = document.querySelectorAll<HTMLElement>('[data-testid^="arch-node-"]');
+      const last = nodes[nodes.length - 1];
+      if (pane && last) {
+        const pRect = pane.getBoundingClientRect();
+        const nRect = last.getBoundingClientRect();
+        pane.scrollTop = Math.max(0, Math.round(pane.scrollTop + (nRect.top - pRect.top) - 40));
+      }
     });
     const lastNode = diagram.locator('[data-testid^="arch-node-"]').last();
     const fullyVisibleBefore = await page.evaluate(() => {

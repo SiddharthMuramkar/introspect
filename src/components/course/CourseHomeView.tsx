@@ -300,7 +300,7 @@ export function CourseHomeView({ data, learnerEmail }: CourseHomeViewProps) {
         title: lesson.title,
         href: lesson.href,
         status: lesson.status === 'not_started' ? 'upcoming' : lesson.status,
-        ...(lesson.needsReview ? { needsReview: true } : {}),
+        ...(lesson.quizNeedsReview ? { quizNeedsReview: true } : {}),
         isLab: lesson.isLab,
       })),
       topicTests: topic.topicTests.map((test) => ({

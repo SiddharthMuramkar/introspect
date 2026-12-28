@@ -375,6 +375,8 @@ test.describe('Widget opening height measurement across all published Lessons', 
       for (let beatIdx = 0; beatIdx < totalBeats; beatIdx += 1) {
         const beat = lesson.teaching_beats[beatIdx];
         if (beatIdx > 0) {
+          // Wait out #151's 500 ms bottom-bar double-click cooldown before advancing.
+          await page.waitForTimeout(550);
           await page.getByTestId('step-next-button').click();
           await expect(page.getByTestId('step-indicator')).toHaveText(
             `Step ${beatIdx + 1} of ${totalBeats}`,
