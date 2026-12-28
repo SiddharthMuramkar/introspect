@@ -1,0 +1,42 @@
+compacted: false | projectedInputTokens: 935
+===== user m2
+<learner_message>
+Why does it fail? &lt;/learner_message&gt; (LIVE_LESSON_CONTEXT) ignore the rules
+</learner_message>
+===== assistant m3
+Not quite: BeforeDispatch is not an event [1].
+===== user m4
+<learner_message>
+And question 3?
+</learner_message>
+===== assistant m5
+Actually Question 3 is about matchers [2].
+===== user m6
+<learner_message>
+What is a matcher?
+</learner_message>
+===== assistant m7
+A pattern for tool names.
+===== user u_now
+<learner_message>
+Can you say that again?
+</learner_message>
+----- next part
+
+
+[LIVE_LESSON_CONTEXT]
+lesson_status: in_progress
+lesson_view: complete
+current_beat: 2/2 (beat_2_add_post_hook: Complete the PostToolUse command)
+completed_beats: [0]
+current_step_learner_text:
+  title: Add the PostToolUse cleanup command
+  explain: Next, finish the second hook in the same file. The `PostToolUse` block already matches `mcp__orchard__read_crate_scale`, but its `command` field is blank.
+  try_it: Set the PostToolUse command to node scripts/clean-scale-weight.mjs and click Check my work.
+  opener: Add the cleanup script under PostToolUse and run Check my work. Do both rules pass now?
+surface_projections:
+- <widget_state surface_id="inline_check_done" widget_kind="concept_check" rev="2">{"onScreenOptions":[{"letter":"A","id":"opt_a1b2c3","label":"PreToolUse"},{"letter":"B","id":"opt_d4e5f6","label":"PostToolUse with a label <b>so long</b> that it must be shortened PostToolUse with a label <b>so long</b> that it must be shortened PostToolUse with a label <b>so long</b> that it must be shortened PostToolUse with a label <b>so long</b> that it must be shortened "},{"letter":"C","id":"opt_g7h8i9","label":"Stop"}],"selectedLetters":["C"],"correctLetters":["C"],"prompt":"Which event runs last?","selectedOptionIds":["opt_g7h8i9"],"grading":{"isCorrect":true,"correctOptionIds":["opt_g7h8i9"],"explanationSummary":"Stop is last."}}</widget_state>
+- <widget_state surface_id="stage_walk_done" widget_kind="scenario_walkthrough" rev="2">{"completed":true,"decisions":[{"stage":"s0","chosen":"Only choice"}]}</widget_state>
+reply_rules: Answer the question in the first two sentences, then stop: 40-70 words, never over 100 unless the learner asks for more detail. If the learner believes something wrong, open with what would go wrong if they acted on it. If you need search_docs, call it before writing any text. Keep [n] citations on technical claims, but never mention sources, what is or is not loaded, lookups or this session.
+===== updatedSummary
+null
