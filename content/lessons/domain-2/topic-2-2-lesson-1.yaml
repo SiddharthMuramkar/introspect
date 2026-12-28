@@ -11,10 +11,10 @@ learning_goal: >
   transient faults without confusing empty query results for system failures or duplicating
   completed work.
 summary: >
-  Decision walkthrough covering how MCP servers separate JSON-RPC protocol errors from
-  isError tool execution payloads, classify transient, validation, business, and permission
-  failures, distinguish valid empty results from backend outages, and report partial
-  multi-step saves safely.
+  Four interactive error-handling exercises covering how MCP servers separate JSON-RPC
+  protocol errors from isError tool execution payloads, classify transient, validation,
+  business, and permission failures, distinguish valid empty results from backend outages,
+  and report partial multi-step saves safely.
 task_statement_ids:
   - "2.2"
 v1_2_flags: []
@@ -64,11 +64,11 @@ teaching_beats:
     learner:
       title: "Separate tool failures from protocol errors"
       explain: |
-        An **MCP server** works like a small backend API that exposes tools to an **MCP client** (such as Claude Code) over **JSON-RPC** (a structured JSON message format).
+        An **MCP** (**Model Context Protocol**) server works like a backend API exposing tools to an **MCP client** (such as Claude Code, Anthropic's coding assistant) over **JSON-RPC** (JSON messages).
 
-        **Tool execution errors** are tool results marked `isError: true` (`is_error: true` in Messages API `tool_result` blocks). They report problems from inside a tool that ran—such as rejecting a four-digit ZIP code. Clients *should* pass them to Claude so it can recover.
+        **Tool execution errors** return `isError: true` (`is_error: true` in `tool_result` blocks—the tool-reply blocks sent back to Claude via the Messages API, Claude's web API). They report faults after a tool runs, like rejecting a four-digit ZIP code. Clients *should* pass them to Claude. For a planned outage, include when service resumes so Claude tells the user instead of retrying.
 
-        **Protocol errors** are JSON-RPC error objects for calls that can't run: an unknown tool, a malformed request, or a server fault. Codes include `-32602` (invalid params, such as an unknown tool) and `-32603` (internal error). Clients *may* pass them to Claude, so recovery is unreliable.
+        **Protocol errors** are JSON-RPC errors when calls can't run: unknown tools (`-32602`, invalid params), malformed requests, or server faults (`-32603`, internal error). Clients *may* pass them, making recovery unreliable.
       try_it: "A parent asks about the next music lesson, and the timetable lookup times out. Pick what you think will happen, click Run, then try other replies."
       opener: "The timetable lookup timed out while checking a parent's next lesson. Before you run the first option, what would Claude assume from an empty list?"
       starters:
@@ -95,13 +95,13 @@ teaching_beats:
     learner:
       title: "Tell Claude why it failed and whether to retry"
       explain: |
-        Only `isError` (`is_error` in the Messages API) is part of the protocol. The fields inside `content` are your application's convention, used by the exam guide.
+        Only `isError` (`is_error` in the Messages API) is standardized; app fields are a convention tested on this exam. The extra fields sit inside `content` (the tool's text reply body shown below), since MCP carries tool output as text blocks.
 
-        Replace opaque `"Operation failed"`, HTTP 500, or stack traces with structured fields:
-        - `errorCategory`: `transient` (brief outages or rate limits), `validation` (bad input), `business` (policy rules), or `permission` (denied access).
-        - `isRetryable`: whether repeating the exact call can succeed, plus optional `retryAfterMs` and a next step.
+        Replace `"Operation failed"`, HTTP 500, or stack traces with:
+        - `errorCategory`: `transient` (brief outages or rate limits), `validation` (bad input), `business` (policy), or `permission` (denied access).
+        - `isRetryable` (can the same call succeed?), optional `retryAfterMs`, and a next step.
 
-        For a wrong instrument number, `isError` sits outside `content` and your fields sit inside it:
+        Expired credentials still need a human (keep `isRetryable: false`), and permission errors should name who can clear access. Wrong instrument number:
 
         ```json
         {
@@ -112,7 +112,7 @@ teaching_beats:
           }]
         }
         ```
-      try_it: "The instrument-lending tool fails twice with \"Not possible\". Pick a category and retry setting for each cause, choose what you think will happen, and click Run."
+      try_it: "The instrument-lending tool fails twice with \"Not possible\". Each category adds its own fixed help line, and ticking \"Trying again can help\" makes Claude retry up to five times. Pick both settings for each cause, choose what you think will happen, and click Run."
       opener: "Both calls returned \"Not possible\", yet they failed for very different reasons. With both set to `business` and no retries, what will Claude tell the teacher?"
       starters:
         - "How should an agent loop cap retries when isRetryable is true?"
@@ -175,6 +175,6 @@ teaching_beats:
       try_it: "The concert-invitation tool stops after sending to four of the seven families, and a second call will work. Pick what you think will happen, click Run, then try other replies and retry choices."
       opener: "Four families already got their concert invitations before the tool stopped. If the reply says \"Done\" and Claude repeats nothing, what happens to the other three families?"
       starters:
-        - "How do idempotency keys guard against duplicate retries?"
+        - "How can a tool ignore a duplicate retry if Claude sends one?"
         - "What should a tool return if it undoes all its work before failing?"
         - "Why should a policy cap name both the limit and an alternative?"

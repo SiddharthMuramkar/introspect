@@ -213,6 +213,9 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
           expect(player.completed).toBe(false);
           expect(claudeRow.right).toBe(false);
           expect(parentRow.right).toBe(false);
+          expect(claudeRow.text).toContain('{ "content": [] }');
+          expect(claudeRow.text).toMatch(/isError/i);
+          expect(claudeRow.text).toMatch(/omitted|false/i);
           expect(parentRow.text).toContain('No lesson is booked.');
           expect(allAuthoredText).toMatch(
             /(?:empty|normal|looks? fine|wrong reply|no error|timed? out|booked)/i
@@ -222,6 +225,8 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
           expect(player.completed).toBe(false);
           expect(claudeRow.right).toBe(false);
           expect(parentRow.right).toBe(false);
+          expect(claudeRow.text).toMatch(/JSON-RPC\s+`error`\s+object/i);
+          expect(claudeRow.text).toMatch(/outside\s+(?:the\s+tool\s+)?`result`/i);
           // Ticket #163: second result uses "can"/"can't", never "will"
           for (const text of authoredResultTexts) {
             expect(text, `Step 1 protocol_error must not use "will": ${text}`).not.toMatch(
@@ -239,6 +244,11 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
           expect(player.completed).toBe(false);
           expect(claudeRow.right).toBe(false);
           expect(parentRow.right).toBe(false);
+          expect(claudeRow.text).toContain(
+            '{ "content": [{ "type": "text", "text": "No data received" }] }'
+          );
+          expect(claudeRow.text).toMatch(/without\s+`isError:\s*true`/i);
+          expect(claudeRow.text).toMatch(/treats?\s+as\s+(?:a\s+)?success/i);
           expect(allAuthoredText).toContain('No data received');
           // Ticket #163: third result uses "can"/"can't", never "will"
           for (const text of authoredResultTexts) {
@@ -254,6 +264,9 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
           expect(player.completed).toBe(true);
           expect(claudeRow.right).toBe(true);
           expect(parentRow.right).toBe(true);
+          expect(claudeRow.text).toContain('{ "isError": true, "content": [...] }');
+          expect(claudeRow.text).toMatch(/`is_error:\s*true`/);
+          expect(claudeRow.text).toMatch(/`tool_result`\s+block/i);
           expect(`${claudeRow.text} ${run.why}`).toMatch(/\bis(?:Error|_error)\s*:\s*true\b/i);
           expect(parentRow.text).toMatch(/(?:couldn't|could not|unable|failed|can't)/i);
           expect(parentRow.text).toMatch(/(?:try again|retry|check again)/i);
@@ -811,6 +824,8 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
       const lesson = LessonSchema.parse(raw);
 
       expect(lesson.lesson_id).toBe('topic-2-2-lesson-1');
+      expect(lesson.summary).not.toMatch(/Decision walkthrough|\bwalkthrough\b/i);
+      assertNoForbiddenCopy([lesson.summary], 'Lesson 2.2.1 summary');
       expect(lesson.quiz_asset_ids).toEqual([
         'asset_d2_t2_l1_quiz_1',
         'asset_d2_t2_l1_quiz_2',
@@ -850,7 +865,10 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
         expect(beat.beat_id).toBe(expected.beatId);
         expect(beat.learner.title).toBe(expected.title);
         expect(beat.asset_ids).toEqual([expected.assetId]);
+      }
 
+      // Every Step stays within 60–120 words and has zero banned copy
+      for (const beat of lesson.teaching_beats) {
         const wordCount = beat.learner.explain.trim().split(/\s+/).filter(Boolean).length;
         expect(
           wordCount,
@@ -873,9 +891,50 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
         );
       }
 
+      // Step 1 glosses MCP, Claude Code, Messages API, tool_result blocks, and planned-outage rule inline
+      const step1Explain = lesson.teaching_beats[0].learner.explain;
+      expect(step1Explain).toContain('Model Context Protocol');
+      expect(step1Explain).toMatch(/Claude Code,\s+Anthropic's coding assistant/i);
+      expect(step1Explain).toMatch(/Claude's web API/i);
+      expect(step1Explain).toMatch(/tool-reply blocks sent back to Claude/i);
+      expect(step1Explain).toMatch(/planned outage/i);
+      expect(step1Explain).toMatch(/when service resumes/i);
+
+      // Step 2 omits "exam guide", glosses `content`, keeps all 4 categories + metadata, covers expired credentials + approver, and discloses Lab rules in try_it
+      const step2Explain = lesson.teaching_beats[1].learner.explain;
+      expect(step2Explain).not.toMatch(/exam guide/i);
+      expect(step2Explain).toMatch(/convention tested on this exam/i);
+      expect(step2Explain).toMatch(/`content`\s*\(the tool's text reply body shown below\)/i);
+      expect(step2Explain).toMatch(/text blocks/i);
+      expect(step2Explain).toContain('transient');
+      expect(step2Explain).toContain('validation');
+      expect(step2Explain).toContain('business');
+      expect(step2Explain).toContain('permission');
+      expect(step2Explain).toContain('isRetryable');
+      expect(step2Explain).toContain('retryAfterMs');
+      expect(step2Explain).toMatch(/Expired credentials/i);
+      expect(step2Explain).toMatch(/who can clear access/i);
+
+      const step2TryIt = lesson.teaching_beats[1].learner.try_it;
+      expect(step2TryIt).toMatch(/fixed help line/i);
+      expect(step2TryIt).toMatch(/Trying again can help/i);
+      expect(step2TryIt).toMatch(/five times/i);
+
+      // Step 4 omits "idempotency keys" from learner text and starters
+      const step4Learner = lesson.teaching_beats[3].learner;
+      const step4AllText = [
+        step4Learner.title,
+        step4Learner.explain,
+        step4Learner.try_it,
+        step4Learner.opener,
+        ...step4Learner.starters,
+      ].join('\n');
+      expect(step4AllText).not.toMatch(/idempotency keys/i);
+      expect(step4AllText).not.toMatch(/\bidempotency\b/i);
+      expect(step4Learner.starters[0]).toMatch(/duplicate retry/i);
+
       // Step 2 fenced JSON code block parses cleanly:
       // isError: true outside content; errorCategory: "validation" and isRetryable: false inside content[0].text
-      const step2Explain = lesson.teaching_beats[1].learner.explain;
       const codeMatch = /```(?:json)?\s*\n([\s\S]*?)\n```/.exec(step2Explain);
       expect(codeMatch, 'Step 2 explain must include a fenced JSON code block').not.toBeNull();
       const parsedBlock = JSON.parse(codeMatch![1]) as Record<string, unknown>;

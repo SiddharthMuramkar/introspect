@@ -116,14 +116,14 @@ lab:
   results:
     - when: { lock_case: false, access_case: false }
       line: "Wrong after both failures."
-      why: "Both calls either wasted retries, gave up too early, or sent the teacher down the wrong path."
+      why: "Both failures led Claude down the wrong path—either stopping early on a brief lock, burning up to five retries on a block that can't pass, or giving the teacher the wrong next step."
     - when: { lock_case: true, access_case: false }
       line: "Right after one failure."
-      why: "The save lock cleared after a short wait and retry, while the grand piano failure either wasted retries or sent the teacher down the wrong path."
+      why: "Marking the brief save lock `transient` with retry let Claude wait and succeed; the grand piano access block still wasted retries or pointed the teacher to the wrong next step."
     - when: { lock_case: false, access_case: true }
       line: "Right after one failure."
-      why: "The grand piano block sent the teacher to the head of the school without retries, while the save lock stopped early or followed the wrong help line."
+      why: "Marking missing grand piano access `permission` without retry sent the teacher straight to the head of the school; the brief save lock still stopped early or followed the wrong help line."
     - when: { lock_case: true, access_case: true }
       line: "Right after both failures."
-      why: "A brief save lock needs a short wait and another try, while missing access needs no retries and the right person to clear it."
-      note: "An expired server password can look temporary too, yet a person must renew it first—keep retry off and name who can fix each block, since two permission blocks can need different people."
+      why: "Pair `transient` with retry-after-wait for a brief save lock, and pair `permission` with no retry plus escalation to the right person for missing access."
+      note: "An expired server password looks temporary too, yet a person must renew it first—keep retry off (`isRetryable: false`) and name who can clear each block, since two permission blocks can need different people."
