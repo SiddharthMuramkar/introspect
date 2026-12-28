@@ -32,16 +32,6 @@ export function formatPinnedDebriefItemBlock(item: DebriefPreloadedItemDTO): str
     })
     .join('\n');
 
-  const refsLine =
-    item.sourceRefs.length > 0
-      ? `Verified Official Refs: ${item.sourceRefs.map((r) => `${r.label} (${r.refValue})`).join('; ')}`
-      : 'Verified Official Refs: (none recorded)';
-
-  const teachingStepsLine =
-    item.teachingSteps && item.teachingSteps.length > 0
-      ? `Teaching Lesson Steps: ${item.teachingSteps.map((s) => `${s.lessonTitle} — Step ${s.stepNumber}: ${s.stepTitle} (${s.href})`).join('; ')}`
-      : null;
-
   const scenarioSuffix = item.scenarioNumber
     ? `, Scenario ${item.scenarioNumber}${item.scenarioTitle ? ` — ${item.scenarioTitle}` : ''}`
     : '';
@@ -52,9 +42,22 @@ export function formatPinnedDebriefItemBlock(item: DebriefPreloadedItemDTO): str
     `Learner pick: ${item.selectedDisplayLetter ?? 'Unanswered (left blank)'} | Correct answer: ${item.correctDisplayLetter}`,
     `Options & Pinned Rationales:\n${optionsLines}`,
     `Pinned Explanation Summary: ${item.explanationSummary}`,
-    refsLine,
-    ...(teachingStepsLine ? [teachingStepsLine] : []),
+    ...sourceAndStepLines(item),
   ].join('\n');
+}
+
+function sourceAndStepLines(item: DebriefPreloadedItemDTO): string[] {
+  const refsLine =
+    item.sourceRefs.length > 0
+      ? `Verified Official Refs: ${item.sourceRefs.map((r) => `${r.label} (${r.refValue})`).join('; ')}`
+      : 'Verified Official Refs: (none recorded)';
+
+  const teachingStepsLine =
+    item.teachingSteps && item.teachingSteps.length > 0
+      ? `Teaching Lesson Steps: ${item.teachingSteps.map((s) => `${s.lessonTitle} — Step ${s.stepNumber}: ${s.stepTitle} (${s.href})`).join('; ')}`
+      : null;
+
+  return [refsLine, ...(teachingStepsLine ? [teachingStepsLine] : [])];
 }
 
 export function debriefIdentitySection(debriefSummary: DebriefSummaryDTO): string {
@@ -178,7 +181,7 @@ export function pinnedQuestionsSection(preloadedItems: readonly DebriefPreloaded
 ${preloadedItemsBlock}`;
 }
 
-/** The question on the focused card. */
+/** The question of this turn. `question_on_screen` holds its text, options and explanation. */
 export function focusedQuestionLines(params: {
   preloadedItems: readonly DebriefPreloadedItemDTO[];
   focusedItem: DebriefPreloadedItemDTO | null;
@@ -203,8 +206,7 @@ export function focusedQuestionLines(params: {
       }
     }
     if (!alreadyPreloaded) {
-      lines.push('focused_question_pinned_detail:');
-      lines.push(formatPinnedDebriefItemBlock(params.focusedItem));
+      lines.push(...sourceAndStepLines(params.focusedItem));
     }
   }
 

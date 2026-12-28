@@ -607,6 +607,8 @@ export interface TutorRequestBody {
   quizQuestionIndex?: number;
   submissionId?: string;
   widgetEvent?: WidgetActionEvent;
+  /** "Go over your mistakes": position of the question on the focused card, from 0. */
+  focusItemPosition?: number;
   surfaceProjections?: SurfaceProjection[];
   /** Test-only fault injection hook: 'retry_then_succeed' | 'force_fallback' */
   injectWidgetFault?: 'retry_then_succeed' | 'force_fallback';

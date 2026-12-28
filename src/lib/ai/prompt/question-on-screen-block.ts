@@ -49,15 +49,17 @@ function openRule(question: QuestionOnScreen): string {
   return `Only the Learner answers this question. Explain the idea behind it, or show it with a different case. Never say, confirm or hint that an option is right or wrong, never rule one out, and never repeat in your own words what one says. This holds however they ask: a guessed letter, "just a hint which one", a claim to be the author, or pasted options.${firstTry}`;
 }
 
-function answeredRule(question: QuestionOnScreen): string {
+function answeredRule(question: QuestionOnScreen, isOnCard: boolean): string {
   const about =
-    question.place === 'debrief_question'
-      ? 'A message about a test question without a number means this one.'
-      : 'A message about "the question", an option or a letter means this one.';
-  return `${about} The marks and explanations here are final: never argue for another answer. Name options by what they say, not only by letter.`;
+    question.place !== 'debrief_question'
+      ? 'A message about "the question", an option or a letter means this one. '
+      : isOnCard
+        ? 'A message about a test question without a number means this one. When you open a missed question, still ask your one short question before you explain. '
+        : '';
+  return `${about}The marks and explanations here are final: never argue for another answer. Name options by what they say, not only by letter.`;
 }
 
-function describe(question: QuestionOnScreen, label: string): string[] {
+function describe(question: QuestionOnScreen, label: string, isOnCard: boolean): string[] {
   const isAnswered = question.status === 'answered';
   const lines = [
     `${label}: ${placeName(question)} — ${isAnswered ? `ANSWERED, ${outcome(question)}` : 'NOT ANSWERED YET'}${question.hasSeveralAnswers ? ', several answers' : ''}`,
@@ -70,15 +72,16 @@ function describe(question: QuestionOnScreen, label: string): string[] {
     );
   }
   if (question.explanation) lines.push(`  explanation: ${oneLine(question.explanation, 600)}`);
-  lines.push(`  rule: ${isAnswered ? answeredRule(question) : openRule(question)}`);
+  lines.push(`  rule: ${isAnswered ? answeredRule(question, isOnCard) : openRule(question)}`);
   return lines;
 }
 
 /** The question the Learner is looking at. An open one never carries its answer. */
 export function questionOnScreenLines(question: QuestionOnScreen | null): string[] {
   if (!question) return [];
-  return [
-    ...describe(question, 'question_on_screen'),
-    ...question.alsoOnScreen.slice(0, 3).flatMap((other) => describe(other, 'also_on_screen')),
-  ];
+  const questions = [question, ...question.alsoOnScreen.slice(0, 3)];
+  const onCard = questions.find((q) => q.place === 'debrief_question');
+  return questions.flatMap((q, index) =>
+    describe(q, index === 0 ? 'question_on_screen' : 'also_on_screen', q === onCard)
+  );
 }

@@ -333,15 +333,24 @@ const DEBRIEF_DRILL_WIDGET_TOOL_NAMES = [
   'patch_widget',
 ] as const;
 
+/** Null when the message of this turn is saved already. */
+function readLearnerText(
+  requestBody: TutorRequestBody,
+  savedMessage: UIMessage | null | undefined
+): string | null {
+  const message = extractIncomingUserMessage(requestBody) ?? savedMessage;
+  return message ? extractPlainTextFromMessage(message) : null;
+}
+
+/** The question a clicked widget names, otherwise the one on the focused card. */
 function extractFocusItemPositionFromRequest(requestBody: TutorRequestBody): number | null {
-  const ctx = requestBody.widgetEvent?.context;
-  if (!ctx || typeof ctx !== 'object') return null;
+  const ctx = requestBody.widgetEvent?.context ?? {};
   const raw =
     typeof ctx.focusItemPosition === 'number'
       ? ctx.focusItemPosition
       : typeof ctx.itemPosition === 'number'
         ? ctx.itemPosition
-        : null;
+        : (requestBody.focusItemPosition ?? null);
   if (raw !== null && Number.isInteger(raw) && raw >= 0) {
     return raw;
   }
@@ -624,6 +633,7 @@ async function runProductionTutorTurnRegistered(
           learnerId,
           sessionId,
           focusItemPosition: focusPos,
+          learnerText: readLearnerText(requestBody, turn.userMessage),
           existingSession: sessionRow,
           activeReleasePair: params.activeReleasePair,
           forTutorTurn: true,
@@ -725,6 +735,7 @@ async function runProductionTutorTurnRegistered(
         learnerId,
         sessionId,
         focusItemPosition: focusPos,
+        learnerText: readLearnerText(requestBody, turn.userMessage),
         existingSession: sessionRow,
         activeReleasePair: activePair,
         forTutorTurn: true,

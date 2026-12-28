@@ -1,7 +1,8 @@
 import { makeInlineSurfaceId, makeStageSurfaceId } from '@/lib/a2ui/ccaf-catalog-shared';
 import type { LessonViewMode, PersistedSurfaceDTO, SurfaceProjection } from '@/lib/contracts';
 import type { LoadedDebriefSessionContext } from '@/lib/debrief';
-import type { DebriefPreloadedItemDTO } from '@/lib/debrief/types';
+import { namedQuestionNumbers } from '@/lib/debrief/question-numbers';
+import { toDebriefPreloadedItem, type DebriefPreloadedItemDTO } from '@/lib/debrief/types';
 import type { LoadedTutorSessionContext } from '@/lib/lesson/session-service';
 import { indexToDisplayLetter, readOptionIds } from './prompt/surface-lines';
 
@@ -127,7 +128,7 @@ function questionFromCheck(
 }
 
 /** A test that was handed in has no open question: a blank counts as answered too. */
-function questionFromAttempt(item: DebriefPreloadedItemDTO): QuestionOnScreen {
+export function questionFromAttempt(item: DebriefPreloadedItemDTO): QuestionOnScreen {
   return {
     place: 'debrief_question',
     surfaceId: null,
@@ -239,21 +240,38 @@ export async function resolveQuestionOnScreen(
       newestOpenFirst(lessonChecksOnScreen({ ...input, lessonContext }, surfaceProjections))
     );
   }
-  if (!debriefContext) return null;
+  return debriefContext ? resolveInDebrief(debriefContext, input) : null;
+}
+
+function resolveInDebrief(
+  context: LoadedDebriefSessionContext,
+  input: { learnerText: string; surfaceProjections: readonly SurfaceProjection[] }
+): QuestionOnScreen | null {
+  const checks = input.surfaceProjections.filter((p) => p.widgetKind === 'concept_check');
+  const surfaceById = new Map(context.surfaces.map((s) => [s.surfaceId, s]));
   const practice = newestOpenFirst(
-    surfaceProjections
-      .filter((p) => p.widgetKind === 'concept_check')
-      .map((p) =>
-        questionFromCheck(
-          p,
-          debriefContext.surfaces.find((s) => s.surfaceId === p.surfaceId),
-          'extra_practice',
-          null
-        )
-      )
+    checks.map((p) =>
+      questionFromCheck(p, surfaceById.get(p.surfaceId), 'extra_practice', null)
+    )
   );
-  const card = debriefContext.focusedItem ? [questionFromAttempt(debriefContext.focusedItem)] : [];
+  const lastReplyAt = context.messages.findLast((m) => m.role === 'assistant')?.createdAt ?? '';
+  const isJustAnswered = checks.some((p) => {
+    const scoredAt = readGrading(p.summary)?.scoredAt;
+    return typeof scoredAt === 'string' && Date.parse(scoredAt) > Date.parse(lastReplyAt);
+  });
+
+  const { focusedItem, results } = context;
+  const named = namedQuestionNumbers(input.learnerText, results.totalItems).map((n) => n - 1);
+  const alsoNamed = results.items.filter(
+    (i) => named.includes(i.itemPosition) && i.itemPosition !== focusedItem?.itemPosition
+  );
+  const ofTheTest = [
+    ...(focusedItem ? [focusedItem] : []),
+    ...alsoNamed.slice(0, 2).map((i) => toDebriefPreloadedItem(i)),
+  ].map(questionFromAttempt);
+
+  const isAboutPractice = named.length === 0 && (practice[0]?.status === 'open' || isJustAnswered);
   return withOthers(
-    practice[0]?.status === 'open' ? [...practice, ...card] : [...card, ...practice]
+    isAboutPractice ? [...practice, ...ofTheTest] : [...ofTheTest, ...practice]
   );
 }

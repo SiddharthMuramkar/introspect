@@ -217,6 +217,7 @@ const TutorRequestSchema = z.object({
   quizQuestionIndex: z.number().int().min(0).max(20).optional(),
   submissionId: z.string().trim().regex(SAFE_CLIENT_ID_RE).optional(),
   widgetEvent: WidgetActionEventSchema.optional(),
+  focusItemPosition: z.number().int().min(0).max(500).optional(),
   surfaceProjections: z.array(SurfaceProjectionSchema).max(12).optional(),
   injectWidgetFault: z.enum(['retry_then_succeed', 'force_fallback']).optional(),
 });

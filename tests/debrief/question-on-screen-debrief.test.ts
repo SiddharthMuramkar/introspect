@@ -1,0 +1,134 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { runMigrations } from '@/lib/db/migrate';
+import { closeDbPools, dbQuery } from '@/lib/db/pool';
+import {
+  createInMemoryPineconeAdapter,
+  resetAllTestAdapters,
+  setPineconeAdapter,
+} from '@/lib/testing/adapters';
+import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import { TUTOR_TEST_ORIGIN, createTutorLearner } from '../helpers/tutor-turns';
+import {
+  loadReleaseAnswerKeys,
+  seedFullMockExamCourseRelease,
+  type ItemKeyMeta,
+} from '../mocks/mock-fixture';
+
+const RELEASE = 'rel-t159-debrief';
+const NAMESPACE = 'ns-t159-debrief';
+
+function questionBlock(context: string): string {
+  const start = context.indexOf('question_on_screen');
+  if (start < 0) return '';
+  const end = context.indexOf('surface_projections:', start);
+  return context.slice(start, end < 0 ? undefined : end);
+}
+
+describe('The Tutor and the focused card in "Go over your mistakes" (#159)', () => {
+  let db: IsolatedTestDatabase;
+  let keys: Map<string, ItemKeyMeta>;
+  /** Item id and option ids by question number, in the form's order. */
+  let items: Array<{ itemId: string; right: string; wrong: string }>;
+  const prevEnv = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
+    APP_ORIGIN: process.env.APP_ORIGIN,
+  };
+
+  beforeAll(async () => {
+    db = await createIsolatedTestDatabase('t159_debrief');
+    process.env.DATABASE_URL = db.connectionString;
+    process.env.DATABASE_URL_UNPOOLED = db.connectionString;
+    process.env.APP_ORIGIN = TUTOR_TEST_ORIGIN;
+    await runMigrations({ connectionString: db.connectionString });
+    await seedFullMockExamCourseRelease({
+      connectionString: db.connectionString,
+      releaseId: RELEASE,
+      namespace: NAMESPACE,
+      activate: true,
+    });
+    keys = await loadReleaseAnswerKeys(db.connectionString, RELEASE);
+    const rows = await dbQuery<{ item_id: string; option_id: string }>(
+      `SELECT fi.item_id, io.option_id
+         FROM form_items fi
+         JOIN item_options io
+           ON io.content_release_id = fi.content_release_id AND io.item_id = fi.item_id
+        WHERE fi.content_release_id = $1 AND fi.form_id = 'mock-exam-1' AND io.display_order IN (1, 2)
+        ORDER BY fi.display_order, io.display_order`,
+      [RELEASE]
+    );
+    items = [];
+    for (let i = 0; i < rows.rows.length; i += 2) {
+      const right = keys.get(rows.rows[i].item_id)!.correctOptionId;
+      const other = rows.rows.slice(i, i + 2).find((r) => r.option_id !== right)!;
+      items.push({ itemId: rows.rows[i].item_id, right, wrong: other.option_id });
+    }
+  }, 120_000);
+
+  beforeEach(() => {
+    setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace: NAMESPACE }));
+  });
+  afterEach(() => resetAllTestAdapters());
+  afterAll(async () => {
+    resetAllTestAdapters();
+    await closeDbPools();
+    Object.assign(process.env, prevEnv);
+    await db.drop();
+  });
+
+  /** Questions 1-20 wrong, 21-55 right, the last five blank. */
+  async function mockExamDebrief(name: string) {
+    const learner = createTutorLearner(name);
+    const picks: Record<number, string> = {};
+    for (let i = 0; i < 55; i += 1) picks[i] = i < 20 ? items[i].wrong : items[i].right;
+    const attemptId = await learner.takeTest('mock-exam-1', picks);
+    const debrief = await learner.openDebrief(attemptId);
+    return { learner, debrief, sessionId: debrief.session.id };
+  }
+
+  it('answers about a question of this attempt by its number, also one answered right', async () => {
+    const { learner, sessionId } = await mockExamDebrief('t159_numbers');
+    const asked: Array<[string, number, string]> = [
+      ['Q44', 44, 'the Learner got it right'],
+      ['What about question 3?', 3, 'the Learner got it wrong'],
+      ['question 58 please', 58, 'left blank'],
+      ['Explain question seventeen', 17, 'the Learner got it wrong'],
+      ['And the 21st question?', 21, 'the Learner got it right'],
+    ];
+    for (const [text, number, result] of asked) {
+      const turn = await learner.ask(sessionId, text, [{ text: 'Here is why.' }], {
+        focusItemPosition: 7,
+      });
+      const block = questionBlock(turn.context);
+      expect(block).toContain(`question ${number} of the submitted test — ANSWERED, ${result}`);
+      const { rows } = await dbQuery<{ stem_markdown: string }>(
+        `SELECT stem_markdown FROM items WHERE content_release_id = $1 AND item_id = $2`,
+        [RELEASE, items[number - 1].itemId]
+      );
+      expect(block).toContain(rows[0].stem_markdown);
+      const pickLine = block.split('\n').find((l) => l.includes("the Learner's pick"));
+      expect(Boolean(pickLine)).toBe(result !== 'left blank');
+      if (result === 'the Learner got it right') expect(pickLine).toContain('right answer');
+      if (result === 'the Learner got it wrong') expect(pickLine).not.toContain('right answer');
+    }
+  }, 60_000);
+
+  it('means the question on the card when no number is named', async () => {
+    const { learner, sessionId } = await mockExamDebrief('t159_card');
+    for (const text of ['Why is my answer wrong?', 'And why not the third option?']) {
+      const turn = await learner.ask(sessionId, text, [{ text: 'It runs too late.' }], {
+        focusItemPosition: 7,
+      });
+      expect(questionBlock(turn.context)).toContain('question 8 of the submitted test');
+    }
+  });
+
+  it('gives every question a message names', async () => {
+    const { learner, sessionId } = await mockExamDebrief('t159_several');
+    const { context } = await learner.ask(sessionId, 'Compare questions 8 and 30', undefined, {
+      focusItemPosition: 7,
+    });
+    expect(context).toContain('question_on_screen: question 8 of the submitted test');
+    expect(context).toContain('also_on_screen: question 30 of the submitted test');
+  });
+});
