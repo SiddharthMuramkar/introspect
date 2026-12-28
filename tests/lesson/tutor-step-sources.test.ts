@@ -217,7 +217,7 @@ describe('Sources of the Step in a Tutor message', () => {
     await db.drop();
   });
 
-  async function storeStepSources(step: number, sources: StepSource[]) {
+  async function storeStepSources(step: number, sources: StepSource[], namespace = NAMESPACE) {
     await dbQuery(
       `INSERT INTO lesson_step_sources (
          content_release_id, pinecone_namespace, lesson_id, beat_id, rank, origin, section_key,
@@ -230,7 +230,7 @@ describe('Sources of the Step in a Tutor message', () => {
            rank int, origin text, "sectionKey" text, "docSlug" text, "docTitle" text,
            "headingPath" text, "citationUrl" text, "scopeStatus" text, "corpusVersion" text,
            "closestChunkId" text, parts jsonb)`,
-      [RELEASE, NAMESPACE, LESSON_ID, beatIds[step], JSON.stringify(sources)]
+      [RELEASE, namespace, LESSON_ID, beatIds[step], JSON.stringify(sources)]
     );
   }
 
@@ -270,6 +270,8 @@ describe('Sources of the Step in a Tutor message', () => {
     let turn = 0;
     const ask = async (text: string, extra: Record<string, unknown> = {}) => {
       turn += 1;
+      // Not more than five questions a minute.
+      await dbQuery("UPDATE spend_reservations SET created_at = created_at - interval '10 minutes'");
       const response = await tutorPost(
         new Request(`${APP_ORIGIN}/api/tutor`, {
           method: 'POST',
@@ -328,5 +330,108 @@ describe('Sources of the Step in a Tutor message', () => {
     expect(partitionStepSources(after.citations, after.surfaces)).toEqual(
       partitionStepSources(lesson.citations, lesson.surfaces)
     );
+  });
+
+  const sourceChars = (text: string, chunks: RetrievedChunk[]) =>
+    chunks.filter((c) => text.includes(c.chunkText)).reduce((sum, c) => sum + c.chunkText.length, 0);
+
+  it('leaves out the least close passages when they are too much, never a pin or the exam guide', async () => {
+    useIndex([listedA]);
+    const pinned = chunk('claude-code/hooks#pinned', 0, passage('Pinned', 1800));
+    const docs = Array.from({ length: 13 }, (_, i) =>
+      chunk(`claude-code/settings#s${i + 1}`, 0, passage(`Doc ${i + 1},`, 1800))
+    );
+    const guides = [1, 2].map((n) =>
+      chunk(`exam-guide/ccar-f-v1.2#1-${n}`, 0, passage(`Guide ${n},`, 1700))
+    );
+    const all = [pinned, ...docs, ...guides];
+    await storeStepSources(0, [
+      stepSource(1, 'pinned', [pinned]),
+      ...docs.map((c, i) => stepSource(i + 2, 'docs', [c])),
+      ...guides.map((c, i) => stepSource(i + 15, 'exam_guide', [c])),
+    ]);
+    const requests = useModel(() => reply('Yes [1].'));
+
+    const lesson = await openLesson();
+    await lesson.ask('What does it do?');
+
+    const context = lastUserText(requests[0]);
+    const kept = all.filter((c) => context.includes(c.chunkText));
+    // 24,000 characters: the pin and both guide passages take 5,200, so 10 of the 13 fit.
+    expect(kept).toEqual([pinned, ...docs.slice(0, 10), ...guides]);
+    expect(sourceChars(context, all)).toBeLessThanOrEqual(24_000);
+    for (const c of all.filter((x) => !kept.includes(x))) {
+      expect(JSON.stringify(requests[0])).not.toContain(c.chunkText.slice(0, 20));
+    }
+  });
+
+  it('follows the Learner: the Step on screen, the Step a quiz question covers, the last Step after the quiz', async () => {
+    useIndex([listedA]);
+    const perStep = beatIds.map((_, i) =>
+      chunk(`claude-code/hooks#step-${i}`, 0, passage(`Step ${i},`))
+    );
+    const shared = chunk('exam-guide/ccar-f-v1.2#shared', 0, passage('Shared'));
+    for (const [i, c] of perStep.entries()) {
+      await storeStepSources(i, [stepSource(1, 'docs', [c]), stepSource(2, 'exam_guide', [shared])]);
+    }
+    const requests = useModel(() => reply('Yes [1].'));
+    const lesson = await openLesson();
+    const row = partitionStepSources(lesson.citations, []);
+    const stepsIn = (request: ModelRequest) =>
+      perStep.flatMap((c, i) => (JSON.stringify(request).includes(c.chunkText) ? [i] : []));
+
+    await lesson.ask('First Step?');
+    await lesson.ask('Second Step?', { beatIndex: 1, beatId: beatIds[1] });
+    // The second question of the fixture's quiz covers the second Step, the third the last one.
+    await lesson.ask('Quiz?', { lessonView: 'quiz', quizQuestionIndex: 1 });
+    await lesson.ask('Quiz?', { lessonView: 'quiz', quizQuestionIndex: 0 });
+    await dbQuery("UPDATE tutor_sessions SET lesson_view = 'complete' WHERE id = $1", [
+      lesson.sessionId,
+    ]);
+    await lesson.ask('After the quiz?', { lessonView: 'step', beatIndex: 0 });
+    await lesson.ask('Back on a Step?', { lessonView: 'step', beatIndex: 2 });
+
+    expect(requests.map(stepsIn)).toEqual([[0], [1], [1], [0], [beatIds.length - 1], [2]]);
+    // The same section keeps its number on every Step, and the start of the prompt stays the same.
+    expect(new Set(requests.map((r) => numberOf(lastUserText(r), 'Shared'))).size).toBe(1);
+    expect(new Set(requests.map(systemText)).size).toBe(1);
+
+    const after = await lesson.load();
+    expect(partitionStepSources(after.citations, [])).toEqual(row);
+  });
+
+  it('gives a finished Lesson the sources of the active release, and without any those it was opened with', async () => {
+    const newer = 'ns-step-sources-newer';
+    const release = { releaseId: RELEASE, actor: 'test', databaseUrl: db.connectionString };
+    await publishRelease({ dir: FIXTURE_DIR, namespace: newer, ...release });
+    useIndex([listedA, listedB]);
+    const old = chunk('claude-code/hooks#old', 0, passage('Old'));
+    const current = chunk('claude-code/hooks#current', 0, passage('Current'));
+    await storeStepSources(0, [stepSource(1, 'docs', [old])]);
+    await storeStepSources(1, [stepSource(1, 'docs', [old])]);
+    await storeStepSources(0, [stepSource(1, 'docs', [current])], newer);
+    const requests = useModel(() => reply('Yes [1].'));
+    const lesson = await openLesson();
+    await dbQuery("UPDATE lesson_progress SET status = 'completed', completed_at = now() WHERE lesson_id = $1", [LESSON_ID]);
+
+    try {
+      await activateRelease({ namespace: newer, ...release });
+      await lesson.ask('First Step?', { beatIndex: 0 });
+      await lesson.ask('Second Step?', { beatIndex: 1 });
+    } finally {
+      await activateRelease({ namespace: NAMESPACE, ...release });
+    }
+
+    expect(lastUserText(requests[0])).toContain(current.chunkText);
+    expect(JSON.stringify(requests)).not.toContain('Old begins here.');
+    for (const listed of [listedA, listedB]) {
+      expect(systemText(requests[1])).toContain(listed.chunkText.slice(0, 300));
+      expect(JSON.stringify(requests[1])).not.toContain(listed.chunkText);
+    }
+    const { rows } = await dbQuery<{ pinned_corpus_namespace: string }>(
+      'SELECT pinned_corpus_namespace FROM tutor_sessions WHERE id = $1',
+      [lesson.sessionId]
+    );
+    expect(rows[0].pinned_corpus_namespace).toBe(NAMESPACE);
   });
 });

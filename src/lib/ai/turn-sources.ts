@@ -52,8 +52,14 @@ function sourceBeatId(
     const question = context.quizQuestions[input.quizQuestionIndex];
     if (question) return question.coversBeatId;
   }
-  if (input.lessonView === 'complete') return context.beats.at(-1)?.beatId;
-  return context.beats[input.beatIndex]?.beatId;
+  // On the page after the quiz, the browser asks as if it was still on the Step it left. Moving to
+  // a Step changes the saved view, or at least the Step that is asked from.
+  const isAfterQuiz =
+    input.lessonView === 'complete' ||
+    (input.lessonView === 'step' &&
+      context.session.lessonView === 'complete' &&
+      context.progress.currentBeatIndex === input.beatIndex);
+  return isAfterQuiz ? context.beats.at(-1)?.beatId : context.beats[input.beatIndex]?.beatId;
 }
 
 /**
