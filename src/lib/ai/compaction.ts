@@ -666,7 +666,14 @@ const HANDS_ON_WIDGETS: ReadonlySet<string> = new Set([
 ]);
 
 /** Sits right after the learner's message, where the model follows it more reliably than the long system prompt. */
-function buildReplyReminder(projections: readonly SurfaceProjection[]): string {
+function buildReplyReminder(
+  projections: readonly SurfaceProjection[],
+  focus?: {
+    lessonView: LessonViewMode;
+    activeQuizSurfaceId?: string | null;
+    triggeredWidgetEvent?: { name: string; surfaceId: string } | null;
+  }
+): string {
   const rules = [
     'Answer the question in the first two sentences, then stop: 40-70 words, never over 100 unless the learner asks for more detail',
     'If the learner believes something wrong, open with what would go wrong if they acted on it',
@@ -717,6 +724,29 @@ function buildReplyReminder(projections: readonly SurfaceProjection[]): string {
       'When the open widget summary includes a learner prediction (expected), briefly note whether their prediction matched what happened'
     );
   }
+  const isDiscussCheck = focus?.triggeredWidgetEvent?.name.trim() === 'discuss_concept_check';
+  const rawFocusCheckSurfaceId =
+    isDiscussCheck && focus?.triggeredWidgetEvent?.surfaceId.trim()
+      ? focus.triggeredWidgetEvent.surfaceId.trim()
+      : focus?.lessonView === 'quiz' && focus.activeQuizSurfaceId?.trim()
+        ? focus.activeQuizSurfaceId.trim()
+        : null;
+  if (rawFocusCheckSurfaceId) {
+    const safeFocusCheckSurfaceId = sanitizeSurfaceIdForPrompt(rawFocusCheckSurfaceId);
+    const checkKindLabel = focus?.lessonView === 'quiz' ? 'quiz check' : 'check';
+    const focusedProjection = projections.find((p) => p.surfaceId === rawFocusCheckSurfaceId);
+    const focusedGrading = (
+      focusedProjection?.summary as Record<string, unknown> | null | undefined
+    )?.grading;
+    const isFocusedGraded = Boolean(
+      focusedGrading && typeof focusedGrading === 'object' && !Array.isArray(focusedGrading)
+    );
+    rules.push(
+      isFocusedGraded
+        ? `The learner is currently viewing the graded Concept Check at surface_id=${safeFocusCheckSurfaceId} (listed first in surface_projections); address that exact check and its graded result directly without asking which ${checkKindLabel} they mean, while keeping any other unanswered check hidden`
+        : `The learner is currently viewing the Concept Check at surface_id=${safeFocusCheckSurfaceId} (listed first in surface_projections); address that exact check directly without asking which ${checkKindLabel} they mean, while still respecting the unanswered-check anti-spoiler rule since it has no grading`
+    );
+  }
   return `reply_rules: ${rules.join('. ')}.`;
 }
 
@@ -725,18 +755,54 @@ function buildDynamicContextTail(params: {
   progress: LessonProgressDTO;
   lessonView?: LessonViewMode;
   quizQuestionIndex?: number;
+  activeQuizSurfaceId?: string | null;
+  triggeredWidgetEvent?: { name: string; surfaceId: string } | null;
   dynamicCitations: CitationRecord[];
   surfaceProjections?: SurfaceProjection[];
   previousReplyStopped?: boolean;
 }): string {
   const currentBeat = params.beats[params.progress.currentBeatIndex] ?? params.beats[0];
   const lessonView = params.lessonView ?? 'step';
+  const activeQuizSurfaceId =
+    lessonView === 'quiz' &&
+    typeof params.activeQuizSurfaceId === 'string' &&
+    params.activeQuizSurfaceId.trim()
+      ? params.activeQuizSurfaceId.trim()
+      : null;
+  const triggeredWidgetEvent =
+    params.triggeredWidgetEvent &&
+    typeof params.triggeredWidgetEvent.name === 'string' &&
+    params.triggeredWidgetEvent.name.trim() &&
+    typeof params.triggeredWidgetEvent.surfaceId === 'string' &&
+    params.triggeredWidgetEvent.surfaceId.trim()
+      ? {
+          name: params.triggeredWidgetEvent.name,
+          surfaceId: params.triggeredWidgetEvent.surfaceId.trim(),
+        }
+      : null;
+  const safeTriggeredActionName = triggeredWidgetEvent
+    ? escapeClosingTag(
+        escapeClosingTag(sanitizeSummarySnippet(triggeredWidgetEvent.name), 'learner_message'),
+        'widget_state'
+      ) || 'widget_action'
+    : null;
   const lines: string[] = [
     '[LIVE_LESSON_CONTEXT]',
     `lesson_status: ${params.progress.status}`,
     `lesson_view: ${lessonView}`,
     ...(lessonView === 'quiz' && typeof params.quizQuestionIndex === 'number'
       ? [`quiz_question_index: ${params.quizQuestionIndex}`]
+      : []),
+    ...(activeQuizSurfaceId && typeof params.quizQuestionIndex === 'number'
+      ? [`quiz_question_number: ${params.quizQuestionIndex + 1}`]
+      : []),
+    ...(activeQuizSurfaceId
+      ? [`active_quiz_surface_id: ${sanitizeSurfaceIdForPrompt(activeQuizSurfaceId)}`]
+      : []),
+    ...(triggeredWidgetEvent && safeTriggeredActionName
+      ? [
+          `triggered_widget_action: ${safeTriggeredActionName} on surface_id=${sanitizeSurfaceIdForPrompt(triggeredWidgetEvent.surfaceId)}`,
+        ]
       : []),
     `current_beat: ${params.progress.currentBeatIndex + 1}/${params.progress.totalBeats} (${currentBeat?.beatId ?? 'beat_1'}: ${currentBeat?.title ?? ''})`,
     `completed_beats: [${params.progress.completedBeats.join(', ')}]`,
@@ -764,12 +830,24 @@ function buildDynamicContextTail(params: {
 
   if (params.surfaceProjections && params.surfaceProjections.length > 0) {
     lines.push('surface_projections:');
+    const focusedSurfaceId = triggeredWidgetEvent?.surfaceId ?? activeQuizSurfaceId ?? null;
     const orderedForView =
-      lessonView === 'quiz'
-        ? [...params.surfaceProjections].sort(
-            (a, b) =>
-              Number(b.widgetKind === 'concept_check') - Number(a.widgetKind === 'concept_check')
-          )
+      lessonView === 'quiz' || focusedSurfaceId
+        ? [...params.surfaceProjections].sort((a, b) => {
+            if (focusedSurfaceId) {
+              const focusDiff =
+                Number(b.surfaceId === focusedSurfaceId) -
+                Number(a.surfaceId === focusedSurfaceId);
+              if (focusDiff !== 0) return focusDiff;
+            }
+            if (lessonView === 'quiz') {
+              return (
+                Number(b.widgetKind === 'concept_check') -
+                Number(a.widgetKind === 'concept_check')
+              );
+            }
+            return 0;
+          })
         : params.surfaceProjections;
     const betweenTriesLines: string[] = [];
     for (const p of orderedForView.slice(0, 12)) {
@@ -858,7 +936,13 @@ function buildDynamicContextTail(params: {
     );
   }
 
-  lines.push(buildReplyReminder(params.surfaceProjections ?? []));
+  lines.push(
+    buildReplyReminder(params.surfaceProjections ?? [], {
+      lessonView,
+      activeQuizSurfaceId,
+      triggeredWidgetEvent,
+    })
+  );
 
   return lines.join('\n');
 }
@@ -1010,6 +1094,8 @@ export function buildCompactedPromptContext(params: {
   progress: LessonProgressDTO;
   lessonView?: LessonViewMode;
   quizQuestionIndex?: number;
+  activeQuizSurfaceId?: string | null;
+  triggeredWidgetEvent?: { name: string; surfaceId: string } | null;
   dynamicCitations: CitationRecord[];
   surfaceProjections?: SurfaceProjection[];
   previousReplyStopped?: boolean;
@@ -1022,6 +1108,8 @@ export function buildCompactedPromptContext(params: {
     progress: params.progress,
     lessonView: params.lessonView,
     quizQuestionIndex: params.quizQuestionIndex,
+    activeQuizSurfaceId: params.activeQuizSurfaceId,
+    triggeredWidgetEvent: params.triggeredWidgetEvent,
     dynamicCitations: params.dynamicCitations,
     surfaceProjections: params.surfaceProjections,
     previousReplyStopped: params.previousReplyStopped,
