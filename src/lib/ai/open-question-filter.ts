@@ -1,5 +1,7 @@
 import {
+  asksForVerdict,
   givesOpenAnswerAway,
+  isHarmlessSoFar,
   isRefusal,
   leansOnSentenceBefore,
   repeatsOption,
@@ -50,7 +52,8 @@ function splitSentences(text: string): string[] {
 /**
  * Keeps the answer to an open question out of a reply, whatever the Learner asked and whatever the
  * model wrote. The first sentence that gives it away becomes a refusal and later ones are left out.
- * Without an open question the text passes unchanged and at once.
+ * Without an open question the text passes unchanged and at once. With one, a harmless sentence
+ * still streams word by word, unless the Learner asked for a verdict.
  */
 export function createOpenQuestionFilter(ctx: {
   questionOnScreen: QuestionOnScreen | null;
@@ -66,7 +69,10 @@ export function createOpenQuestionFilter(ctx: {
     learnerText: ctx.learnerText,
     lettersMeanThisQuestion: ctx.questionOnScreen?.status === 'open',
   };
+  const isAskedForVerdict = open.some((q) => asksForVerdict(ctx.learnerText, q));
   let pending = '';
+  /** How much of `pending` the Learner has read already. */
+  let shownLength = 0;
   let hasRefused = ctx.wasOpenedThisTurn === true;
   let isAfterGiveaway = false;
   /** A code block is judged and kept or left out as a whole. */
@@ -112,6 +118,21 @@ export function createOpenQuestionFilter(ctx: {
     return refuse(sentence);
   };
 
+  const passRest = (sentence: string): string => {
+    const shown = sentence.slice(0, shownLength);
+    shownLength = 0;
+    const result = pass(sentence);
+    if (!shown) return result;
+    return result === sentence ? sentence.slice(shown.length) : `… ${result}`;
+  };
+
+  const canShowStart = (start: string): boolean =>
+    !isAskedForVerdict &&
+    !isAfterGiveaway &&
+    codeBlock === null &&
+    !/^\s*(?:`{1,3}|~{1,3})/.test(start) &&
+    open.every((q) => isHarmlessSoFar(start, q));
+
   return {
     write(delta) {
       pending += delta;
@@ -119,10 +140,14 @@ export function createOpenQuestionFilter(ctx: {
       const last = parts.at(-1) ?? '';
       const isComplete = /\n$/.test(last) || /[.!?]["'”’)*\]]*[ \t]+$/.test(last);
       pending = isComplete ? '' : last;
-      return (isComplete ? parts : parts.slice(0, -1)).map(pass).join('');
+      const complete = (isComplete ? parts : parts.slice(0, -1)).map(passRest).join('');
+      if (pending.length <= shownLength || !canShowStart(pending)) return complete;
+      const start = pending.slice(shownLength);
+      shownLength = pending.length;
+      return complete + start;
     },
     finish() {
-      const rest = pass(pending) + (codeBlock === null ? '' : passCodeBlock(codeBlock));
+      const rest = passRest(pending) + (codeBlock === null ? '' : passCodeBlock(codeBlock));
       pending = '';
       codeBlock = null;
       return rest;

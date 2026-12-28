@@ -81,6 +81,23 @@ describe('A reply while a question is open (#159)', () => {
     expect(read(reply, asked)).toBe(reply);
   });
 
+  it('streams harmless words before the sentence is complete', () => {
+    const filter = createOpenQuestionFilter({
+      questionOnScreen: question(),
+      learnerText: 'Why keep tool descriptions distinct?',
+    });
+    expect(filter.write('Clear tool descriptions stop Claude from guessing')).toBe(
+      'Clear tool descriptions stop Claude from guessing'
+    );
+    expect(filter.write(' between two tools')).toBe(' between two tools');
+  });
+
+  it('stops a sentence that turns into a verdict', () => {
+    const seen = read('Think about the order here, so D is right. Hooks are code.', 'Tell me more');
+    expect(seen).not.toMatch(/D is|right\. H/);
+    expect(seen).toMatch(/^Think about the[^]*… I can't say which options[^]*Hooks are code\.$/);
+  });
+
   it('refuses once, and keeps the sentences that help', () => {
     const seen = read(
       'D is right. B is wrong because prompts can be ignored. A hook runs in code. C is wrong too.',
@@ -106,7 +123,7 @@ describe('A reply while a question is open (#159)', () => {
     });
     const about = 'You picked B. C is right here, because the setting is read first.';
     expect(read(about, 'Why was Q5 wrong?', test)).toBe(about);
-    expect(read(`Also: ${TEXTS[3]}.`, 'Why was Q5 wrong?', test)).not.toContain('PreToolUse');
+    expect(read(`Also: ${TEXTS[3]}.`, 'Why was Q5 wrong?', test)).not.toContain('permissionDecision');
   });
 
   it('changes nothing when every question is answered or none is on screen', () => {

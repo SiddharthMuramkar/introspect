@@ -49,6 +49,32 @@ export function repeatsOption(
   return own.size === 0 || countIn(own, said) / own.size >= 0.5;
 }
 
+/** Words that can turn a sentence into a verdict about an option. */
+const VERDICT_WORDS = [
+  'option', 'choice', 'answer', 'pick', 'right', 'wrong', 'correct', 'incorrect', 'best', 'winning',
+  'first', 'second', 'third', 'fourth', 'fifth', 'last', 'top', 'bottom', 'other', 'rule', 'cross',
+  'cancel', 'strike', 'eliminat',
+];
+
+/**
+ * True while the first words of a sentence can be shown, although the rest is not known yet: they
+ * name no option, hold no verdict and say little of what an option says.
+ */
+export function isHarmlessSoFar(start: string, question: OpenQuestion): boolean {
+  const words = start.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [];
+  if (words.length < 3 || namedLetters(start).size > 0) return false;
+  const last = /[\p{L}\p{N}_]$/u.test(start) ? words.at(-1)! : null;
+  // The last word may not be complete: "r" can become "right" and "B" can become "But".
+  if (last && (last.length < 3 || VERDICT_WORDS.some((w) => w.startsWith(last)))) return false;
+  if (words.some((word) => VERDICT_WORDS.some((w) => word.startsWith(w)))) return false;
+  const said = meaningfulWords(start);
+  return question.options.every((option) => {
+    const optionWords = meaningfulWords(option.text);
+    const matched = countIn(optionWords, said);
+    return matched < 3 || matched / optionWords.size < 0.4;
+  });
+}
+
 /**
  * True when the words that bring a practice question say its right answer. Stricter than for a
  * reply: these words need not name what an option says at all.
@@ -169,7 +195,8 @@ function isAboutWrongFirstTry(sentence: string, question: OpenQuestion): boolean
   );
 }
 
-function asksForVerdict(learnerText: string, question: OpenQuestion): boolean {
+/** True when a "yes" or "no" would confirm an option or rule it out. */
+export function asksForVerdict(learnerText: string, question: OpenQuestion): boolean {
   const letters = [...namedLetters(learnerText)];
   const first = question.options.find((o) => o.isWrongFirstTry)?.letter;
   if (letters.length > 0) return letters.some((l) => l !== first);
