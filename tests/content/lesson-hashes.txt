@@ -23,7 +23,7 @@ f539263ee16dbd76767a304033647d4ba7ae094578f6e5646cfac682b8f2e4e8  content/lesson
 149159017a93404e81b874f0877ae964aaaf41394381ba21f5cfab574e747db7  content/lessons/domain-2/topic-2-3-lesson-2.yaml
 f742ce011a203f75823f31fa95477b421ff67939c89f67c1d6b57a891359d510  content/lessons/domain-2/topic-2-4-lesson-1.yaml
 6408bfb6e6b3a6b2974c019eb05dce8e6b4364be81b98d7b9413eb8da17c06c2  content/lessons/domain-3/topic-3-1-lesson-1.yaml
-8c86c3757f4cf1f0fb16229294c3148de3c64ca149041d214dae6c7e48c0323b  content/lessons/domain-3/topic-3-1-lesson-2.yaml
+d14605ca0bc1b84b6e802f16851644ae3fc9fbcb650b5c49f0b1032ff58da6df  content/lessons/domain-3/topic-3-1-lesson-2.yaml
 fd5ca1321b299c71b7a279057f1ff36abd34e84828011ae42787e6bb48ff5445  content/lessons/domain-3/topic-3-1-lesson-3.yaml
 35c59fb935a49fb9ed9c57b0fc88a73940583f1eaca6f07b4f8acc3c1b29981e  content/lessons/domain-3/topic-3-2-lesson-1.yaml
 369e6c72fe866cbd73d2d9e1f5d399fd24c80cbb341cd8dbd5368ea886b2eb31  content/lessons/domain-3/topic-3-2-lesson-2.yaml
