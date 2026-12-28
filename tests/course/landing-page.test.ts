@@ -151,8 +151,9 @@ describe('Issue #86 — Home page (LandingPage)', () => {
     // Verbatim top hero copy
     expect(html).toMatch(/<h1\b[^>]*>Get ready for the Claude Certified Architect exam<\/h1>/);
     expect(text).toContain(
-      "Short lessons with an AI Tutor beside you. Read a little, try it, and ask about anything that isn't clear. You don't need any background in agents."
+      "Short lessons with an AI Tutor beside you. Read a little, try it, and ask about anything that isn't clear. No experience with Claude is needed."
     );
+    expect(text).not.toContain("You don't need any background in agents.");
 
     // Exactly ONE .btn-primary on the page linking to Lesson 1.1.1 + free helper note
     const primaryButtons = html.match(/class="[^"]*\bbtn-primary\b[^"]*"/g) ?? [];

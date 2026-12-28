@@ -14,10 +14,10 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "anthropic-research/building-effective-agents"
     scope_constraint: standard
-tutor_notes: >
+tutor_notes: >-
   Ask what information would show that no soil test is needed, and who sees it at that
-  moment. The harness runs the tools and feeds the results back, so Claude can pick the next
-  step.
+  moment. The harness runs the tools Claude asks for and sends each result back, so Claude
+  can pick the next step.
 prompt_markdown: >-
   A plant-care assistant runs the same script for each question: order a soil test, look up
   the plant, then ask Claude for advice. Someone asks, "How much light does a fern need?",
@@ -35,23 +35,11 @@ server_only:
   correct_option_ids:
     - opt_w9f3k7m2
   per_option_rationales:
-    opt_r5t8b4n6: >
-      People describe problems in their own words, so a word list misses many of them. It
-      also can't react to what the plant lookup returns.
-    opt_c3j6p2v9: >
-      This still orders a soil test for a question about light. Some lookups also depend on
-      an earlier result, so they can't be prepared in advance.
-    opt_w9f3k7m2: >
-      Your program runs the tool Claude asks for and returns the result. For the fern,
-      Claude can look up the plant and answer. For a sick plant, it can go on to a soil
-      test.
-    opt_x7d2q5h4: >
-      Claude can't run your code or reach your systems. It asks for a tool, and your program
-      runs it.
-  explanation_summary: >
-    In an agentic loop, your program runs the tools Claude asks for and sends each result
-    back. Claude then picks the next step from what it just learned. A fixed script runs the
-    same steps whether they are needed or not.
+    opt_r5t8b4n6: "People phrase questions differently, so a word list misses cases and can't react to what a lookup returns."
+    opt_c3j6p2v9: "Running tools up front still orders a pointless soil test, and later lookups often depend on earlier results."
+    opt_w9f3k7m2: "Your harness runs what Claude asks for and sends back the result. For the fern, Claude can look up the plant and answer—no soil test needed."
+    opt_x7d2q5h4: "Claude can't run your code or reach your systems. It sends a tool request; your harness runs it and returns the result."
+  explanation_summary: "In an agentic loop, your harness runs the tools Claude requests and returns each result. Claude reads what came back and picks the next step—another tool or a final reply. A fixed script runs the same steps whether they are needed or not."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/agent-loop"

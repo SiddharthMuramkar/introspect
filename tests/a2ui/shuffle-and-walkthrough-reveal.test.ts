@@ -70,6 +70,7 @@ import {
   setPineconeAdapter,
 } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import { LESSON_111_ASSET_IDS } from '../helpers/lesson-assets';
 
 const APP_ORIGIN = 'http://127.0.0.1:3199';
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
@@ -122,12 +123,7 @@ async function buildLesson111FixtureDir(): Promise<string> {
     'utf8'
   );
   const assetsToCopy = [
-    'asset_d1_t1_l1_loop_arch.yaml',
-    'asset_d1_t1_l1_stop_reason_check.yaml',
-    'asset_d1_t1_l1_limit_check.yaml',
-    'asset_d1_t1_l1_quiz_1.yaml',
-    'asset_d1_t1_l1_quiz_2.yaml',
-    'asset_d1_t1_l1_quiz_3.yaml',
+    ...LESSON_111_ASSET_IDS.map((id) => `${id}.yaml`),
   ];
   for (const file of assetsToCopy) {
     await fs.copyFile(

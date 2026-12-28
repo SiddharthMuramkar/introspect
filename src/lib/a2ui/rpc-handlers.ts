@@ -42,6 +42,9 @@ import {
   type StepSimulationArgs,
 } from './simulations';
 import type { ProductionSurfaceRowInternal } from './surface-store';
+import { runLabAction, type LabSurfaceFields } from '@/lib/labs/engine';
+import type { LabWidgetKind } from '@/lib/labs/kinds';
+import { LabActionError } from '@/lib/labs/shared/form';
 
 export class RpcValidationError extends Error {
   readonly statusCode: number;
@@ -783,11 +786,43 @@ function handleCommitScenarioStage(params: {
   return { result: enrichedResult, nextCreateSurfaceMessage, nextState };
 }
 
+/** One action in a Request Lab or What-if Lab. The rules live in `src/lib/labs`. */
+function handleLabAction(
+  kind: LabWidgetKind,
+  params: Parameters<DeterministicRpcHandler>[0]
+): DeterministicRpcExecutionOutput {
+  const { surface, submissionId, args } = params;
+  if (surface.widgetKind !== kind) {
+    throw new RpcValidationError(`Surface "${surface.surfaceId}" is not a ${kind}`, 400);
+  }
+  let next: LabSurfaceFields;
+  try {
+    next = runLabAction({
+      kind,
+      state: extractSurfaceState(surface.publicSnapshot),
+      secrets: surface.serverSecrets,
+      args,
+      submissionId,
+    });
+  } catch (err) {
+    if (err instanceof LabActionError) throw new RpcValidationError(err.message, err.statusCode);
+    throw err;
+  }
+  const nextCreateSurfaceMessage = applyRpcResultToSurface(surface.publicSnapshot, kind, { ...next });
+  return {
+    result: { form: next.lab.form, actionCount: next.lab.actionCount, completed: next.completed },
+    nextCreateSurfaceMessage,
+    nextState: extractSurfaceState(nextCreateSurfaceMessage),
+  };
+}
+
 export const DETERMINISTIC_RPC_REGISTRY: Record<RpcFn, DeterministicRpcHandler> = {
   stepSimulation: handleStepSimulation,
   checkConceptAnswer: handleCheckConceptAnswer,
   validateConfig: handleValidateConfig,
   commitScenarioStage: handleCommitScenarioStage,
+  runRequestLab: (params) => handleLabAction('request_lab', params),
+  runWhatIfLab: (params) => handleLabAction('what_if_lab', params),
 };
 
 export function executeDeterministicRpcHandler(params: {

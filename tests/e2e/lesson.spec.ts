@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { LESSON_111_ASSET_IDS } from '../helpers/lesson-assets';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -80,12 +81,7 @@ async function createCombinedLessonFixture(): Promise<{
   );
 
   for (const assetFile of [
-    'asset_d1_t1_l1_loop_arch.yaml',
-    'asset_d1_t1_l1_stop_reason_check.yaml',
-    'asset_d1_t1_l1_limit_check.yaml',
-    'asset_d1_t1_l1_quiz_1.yaml',
-    'asset_d1_t1_l1_quiz_2.yaml',
-    'asset_d1_t1_l1_quiz_3.yaml',
+    ...LESSON_111_ASSET_IDS.map((id) => `${id}.yaml`),
   ]) {
     await fs.copyFile(
       path.join(PUBLIC_CONTENT_DIR, 'assets/domain-1', assetFile),
@@ -100,13 +96,8 @@ async function createCombinedLessonFixture(): Promise<{
   };
   manifest.lessons.unshift('lessons/topic-1-1-lesson-1.yaml');
   manifest.widget_assets.unshift(
-    'assets/asset_d1_t1_l1_loop_arch.yaml',
+    ...LESSON_111_ASSET_IDS.map((id) => `assets/${id}.yaml`),
     'assets/asset_d1_t1_l2_loop_sim.yaml',
-    'assets/asset_d1_t1_l1_stop_reason_check.yaml',
-    'assets/asset_d1_t1_l1_limit_check.yaml',
-    'assets/asset_d1_t1_l1_quiz_1.yaml',
-    'assets/asset_d1_t1_l1_quiz_2.yaml',
-    'assets/asset_d1_t1_l1_quiz_3.yaml'
   );
   await fs.writeFile(manifestPath, stringifyYaml(manifest), 'utf8');
 
@@ -629,13 +620,15 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
     await expect(page.getByTestId('step-title')).toHaveText('An agent is a loop');
-    await expect(page.getByTestId('step-explanation')).toContainText("Claude can't run your code.");
-    await expect(page.getByTestId('step-try-it')).toContainText(
-      'Start at User Request and follow the arrows.'
+    await expect(page.getByTestId('step-explanation')).toContainText(
+      "Claude can't run your code or reach your systems."
     );
-    const step1Surface = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch');
+    await expect(page.getByTestId('step-try-it')).toContainText(
+      'Click Send to Claude. Pick a tool result card below.'
+    );
+    const step1Surface = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request');
     await expect(step1Surface).toBeVisible();
-    await expect(step1Surface.getByTestId('architecture-diagram-widget')).toBeVisible();
+    await expect(step1Surface.getByTestId('request-lab-widget')).toBeVisible();
     // Issue #87: authored step widget hides its duplicate built-in header
     await expect(step1Surface.locator('h3')).toHaveCount(0);
     // Issue #87 AC #1: persistent bottom bar visible without scrolling and never covers teaching pane
@@ -690,7 +683,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(stepMenu.getByTestId('step-menu-item-0')).toHaveAttribute('aria-current', 'step');
     await expect(stepMenu.getByTestId('step-menu-item-0')).toContainText('Current');
     await expect(stepMenu.getByTestId('step-menu-item-1')).toContainText(
-      'One field says what to do next'
+      'Deciding when the loop ends'
     );
     await expect(stepMenu.getByTestId('step-menu-item-1')).not.toHaveAttribute(
       'aria-current',
@@ -700,7 +693,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       'Match every answer to its request'
     );
     await expect(stepMenu.getByTestId('step-menu-item-3')).toContainText(
-      'A safety limit is not the finish line'
+      'Putting a limit on rounds'
     );
     const openMenuBounds = await page.evaluate(() => {
       const menu = document.querySelector('[data-testid="step-menu-list"]');
@@ -739,12 +732,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
       // Step 1 opener & 3 step-specific suggested questions visible immediately with 0 model calls
       await expect(page.getByTestId('message-assistant').first()).toContainText(
-        'Follow the arrows in the diagram and tell me which box sends you back round the loop.'
+        "New to Claude? Ask me any basic question. Try both paths—who ran the calendar tool, and why did you resend Ana's message?"
       );
       await expect(page.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
       await expect(page.getByTestId('tutor-starter-1')).toHaveText('Show me a real example');
       await expect(page.getByTestId('tutor-starter-2')).toHaveText(
-        'When is a fixed script better than a loop?'
+        'Why does Claude forget between requests?'
       );
 
       // AC 7: Focus order is text -> widget -> step buttons -> Tutor
@@ -799,7 +792,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       const sheet = page.getByTestId('tutor-sheet');
       await expect(sheet).toBeVisible();
       await expect(sheet.getByTestId('message-assistant').first()).toContainText(
-        'Follow the arrows in the diagram and tell me which box sends you back round the loop.'
+        "New to Claude? Ask me any basic question. Try both paths—who ran the calendar tool, and why did you resend Ana's message?"
       );
       await expect(sheet.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
 
@@ -818,12 +811,11 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     const sourcesSection = page.getByTestId('lesson-sources');
     await expect(sourcesSection).toBeVisible();
     await expect(sourcesSection).toContainText('Agent loop');
-    await expect(sourcesSection).toContainText('Handling stop reasons');
-    await sourcesSection.getByRole('button', { name: 'Handling stop reasons' }).click();
+    await sourcesSection.getByRole('button', { name: 'Agent loop' }).click();
     const sourceCard = page.locator('#source-card');
     await expect(sourceCard).toBeVisible();
-    await expect(sourceCard).toContainText('Handling stop reasons');
-    await expect(sourceCard.getByTestId('source-card-excerpt')).toContainText('Check stop_reason');
+    await expect(sourceCard).toContainText('Agent loop');
+    await expect(sourceCard.getByTestId('source-card-excerpt')).toContainText('An agentic loop sends messages');
     await page.keyboard.press('Escape');
 
     // AC 2 & AC 3: Click Next step -> Step 2 via advance_beat (recording Step 1 completed), appends Step 2 opener, swaps 3 suggested questions, 0 LithosAI calls!
@@ -849,9 +841,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(nextStepBody.progress?.currentBeatIndex).toBe(1);
     expect(nextStepBody.progress?.completedBeats).toEqual([0]);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
-    await expect(page.getByTestId('step-title')).toHaveText('One field says what to do next');
+    await expect(page.getByTestId('step-title')).toHaveText('Deciding when the loop ends');
     await expect(
-      page.getByTestId('lesson-surface-inline_asset_d1_t1_l1_stop_reason_check')
+      page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_stop_rule_lab')
     ).toBeVisible();
     // Issue #87 AC #1 & #2: focus moves to new step <h2>, pane resets to top, bar stays in view
     const step2FocusAndScroll = await page.evaluate(() => ({
@@ -864,18 +856,18 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     // AC 7: Screen-reader aria-live announces the newly appended Step 2 opener
     await expect(page.getByTestId('tutor-live-announcement')).toContainText(
-      'The code in this step has a bug that makes the agent quit early.'
+      'Guess how many replies the starting settings handle'
     );
 
     await openTutorIfMobile(page, isMobile);
     await expect(page.getByTestId('message-assistant').last()).toContainText(
-      'The code in this step has a bug that makes the agent quit early.'
+      'Guess how many replies the starting settings handle, then click Run.'
     );
     await expect(page.getByTestId('tutor-starter-0')).toHaveText('What is max_tokens for?');
-    await expect(page.getByTestId('tutor-starter-1')).toHaveText(
-      'Why is checking for DONE risky?'
+    await expect(page.getByTestId('tutor-starter-1')).toHaveText('How big is a token?');
+    await expect(page.getByTestId('tutor-starter-2')).toHaveText(
+      'What other stop_reason values exist?'
     );
-    await expect(page.getByTestId('tutor-starter-2')).toHaveText('Show me the correct loop');
 
     // Click a suggested starter -> real Tutor turn streams & updates aria-live announcement
     page.off('request', countTutorCalls);
@@ -889,7 +881,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     );
     await closeTutorIfMobile(page, isMobile);
 
-    // AC 2 / Issue #96: Jump via step menu directly to Step 4 -> shows asset_d1_t1_l1_limit_check & stays on Step 4 on reload!
+    // AC 2 / Issue #96: Jump via step menu directly to Step 4 -> shows asset_d1_t1_l1_round_limit_lab & stays on Step 4 on reload!
     await page.getByTestId('step-indicator').click();
     await expect(page.getByTestId('step-menu-list')).toBeVisible();
     await expect(page.getByTestId('step-menu-item-1')).toHaveAttribute('aria-current', 'step');
@@ -898,20 +890,20 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('step-menu-list')).toHaveCount(0);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
     await expect(page.getByTestId('step-title')).toHaveText(
-      'A safety limit is not the finish line'
+      'Putting a limit on rounds'
     );
     expect(
       await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
     ).toBe('step-title');
     await assertBottomBarInViewAndNotOverlapping(page, 'step-navigation', isMobile);
-    const limitCard = page.getByTestId('lesson-surface-inline_asset_d1_t1_l1_limit_check');
+    const limitCard = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_round_limit_lab');
     await expect(limitCard).toBeVisible();
     await expect(limitCard).toContainText('eight warehouses');
 
     await page.reload();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
     await expect(page.getByTestId('step-title')).toHaveText(
-      'A safety limit is not the finish line'
+      'Putting a limit on rounds'
     );
 
     // AC 8: Simulate Tutor unavailable (503) & quota exceeded (429) -> text, widget & step buttons STILL work!
@@ -956,12 +948,11 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       );
       await closeTutorIfMobile(page, isMobile);
 
-      // Even while Tutor quota is exhausted, answering Step 4's widget & navigating Back work smoothly!
-      await limitCard.getByTestId('concept-check-option-opt_v6n3x8b5').click();
-      await limitCard.getByTestId('concept-check-submit').click();
-      await expect(limitCard.getByTestId('concept-check-feedback')).toContainText('Correct.');
-      await expect(limitCard.getByTestId('concept-check-option-opt_v6n3x8b5')).toContainText(
-        'reporting it means a cut-off run is never mistaken'
+      // Even while Tutor quota is exhausted, running Step 4's widget & navigating Back work smoothly!
+      await limitCard.getByTestId('lab-option-both').click();
+      await limitCard.getByTestId('lab-act-button').click();
+      await expect(limitCard.getByTestId('lab-result')).toContainText(
+        'You expected: Both go right. Neither went right.'
       );
 
       await page.getByTestId('step-back-button').click();
@@ -1007,17 +998,17 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     page,
   }, testInfo) => {
     await authenticateLearner(page, `wos_e2e_t106_${testInfo.project.name}_${Date.now()}`);
-    await page.goto('/lessons/topic-1-1-lesson-1?step=4');
-    await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4', {
+    await page.goto('/lessons/topic-1-3-lesson-3?step=3');
+    await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4', {
       timeout: 20_000,
     });
-    await expect(page).toHaveURL(/\/lessons\/topic-1-1-lesson-1$/);
+    await expect(page).toHaveURL(/\/lessons\/topic-1-3-lesson-3$/);
 
-    const card = page.getByTestId('lesson-surface-inline_asset_d1_t1_l1_limit_check');
+    const card = page.getByTestId('lesson-surface-inline_asset_ex1_hooks_concept_check');
     const check = card.getByTestId('concept-check-card');
     const feedback = card.getByTestId('concept-check-feedback');
-    const wrong = card.getByTestId('concept-check-option-opt_k4m9w2p7');
-    const right = card.getByTestId('concept-check-option-opt_v6n3x8b5');
+    const wrong = card.getByTestId('concept-check-option-opt_t9m3x5w1');
+    const right = card.getByTestId('concept-check-option-opt_p4n8v2k6');
     const isInCard = () =>
       page.evaluate(() =>
         Boolean(document.activeElement?.closest('[data-testid="concept-check-card"] fieldset'))
@@ -1452,7 +1443,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     await page.goto('/lessons/topic-1-1-lesson-1');
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
 
     // 1. Button is present beside suggested questions BEFORE any learner message has been sent
     await openTutorIfMobile(page, isMobile);
@@ -1478,7 +1469,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     // Extra widget renders beneath the authored widget under heading "Another way to see it", NEVER replacing authored widget!
     // Authored step widget hides its built-in header, while Tutor extra widgets keep theirs (#87).
-    const authoredStepSurface = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch');
+    const authoredStepSurface = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request');
     await expect(authoredStepSurface).toBeVisible();
     await expect(authoredStepSurface.locator('h3')).toHaveCount(0);
     await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
@@ -1489,7 +1480,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     // Verify DOM order: authored widget appears BEFORE "Another way to see it" extra widget
     const extraAfterAuthored = await page.evaluate(() => {
       const authored = document.querySelector(
-        '[data-testid="lesson-surface-stage_asset_d1_t1_l1_loop_arch"]'
+        '[data-testid="lesson-surface-stage_asset_d1_t1_l1_visit_request"]'
       );
       const extra = document.querySelector('[data-testid="extra-widgets-region"]');
       if (!authored || !extra) return false;
@@ -1499,7 +1490,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     // Reload -> authored widget AND "Another way to see it" widget persist!
     await page.reload();
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
     await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
     await expect(page.getByTestId('lesson-surface-stage_alt_loop_sim_1')).toBeVisible();
 
@@ -1750,7 +1741,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(initialItems).toHaveLength(1);
     expect(initialItems[0]).toMatchObject({
       kind: 'opener',
-      text: expect.stringContaining('Follow the arrows in the diagram'),
+      text: expect.stringContaining(
+        'New to Claude? Ask me any basic question. Try both paths'
+      ),
     });
     await closeTutorIfMobile(page, isMobile);
 
@@ -1770,21 +1763,25 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     // Step 1 -> Step 2 -> Step 3 -> Step 4 -> Step 1 without asking anything
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
-    await expect(liveRegion).toContainText('The code in this step has a bug');
+    await expect(liveRegion).toContainText(
+      'Guess how many replies the starting settings handle'
+    );
 
     await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
-    await expect(liveRegion).toContainText('was still running, so the program canceled the lookup');
+    await expect(liveRegion).toContainText('when the traveler asked for Sunday instead');
 
     await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
-    await expect(liveRegion).toContainText('A loop that stops after 3 rounds');
+    await expect(liveRegion).toContainText('Guess what the starting settings will do to both jobs');
 
     await jumpToStep(page, 0);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
-    await expect(liveRegion).toContainText('Follow the arrows in the diagram');
+    await expect(liveRegion).toContainText(
+      'New to Claude? Ask me any basic question. Try both paths'
+    );
     expect(tutorCalls).toBe(0);
 
     // Only the 4 newly entered openers were announced; hidden older Step 1 copy was never announced
@@ -1792,10 +1789,16 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       () => (window as unknown as { __t97Announcements?: string[] }).__t97Announcements ?? []
     );
     expect(recordedAnnouncements).toHaveLength(4);
-    expect(recordedAnnouncements[0]).toContain('The code in this step has a bug');
-    expect(recordedAnnouncements[1]).toContain('was still running, so the program canceled the lookup');
-    expect(recordedAnnouncements[2]).toContain('A loop that stops after 3 rounds');
-    expect(recordedAnnouncements[3]).toContain('Follow the arrows in the diagram');
+    expect(recordedAnnouncements[0]).toContain(
+      'Guess how many replies the starting settings handle'
+    );
+    expect(recordedAnnouncements[1]).toContain('when the traveler asked for Sunday instead');
+    expect(recordedAnnouncements[2]).toContain(
+      'Guess what the starting settings will do to both jobs'
+    );
+    expect(recordedAnnouncements[3]).toContain(
+      'New to Claude? Ask me any basic question. Try both paths'
+    );
 
     // Re-selecting already-active Step 1 does not emit a spurious duplicate announcement
     await jumpToStep(page, 0);
@@ -1812,11 +1815,13 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       expect(items).toHaveLength(8);
       expect(items[0]).toMatchObject({
         kind: 'divider',
-        text: 'Step 2 · One field says what to do next',
+        text: 'Step 2 · Deciding when the loop ends',
       });
       expect(items[1]).toMatchObject({
         kind: 'opener',
-        text: expect.stringContaining('The code in this step has a bug'),
+        text: expect.stringContaining(
+          'Guess how many replies the starting settings handle, then click Run.'
+        ),
       });
       expect(items[2]).toMatchObject({
         kind: 'divider',
@@ -1824,15 +1829,17 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       });
       expect(items[3]).toMatchObject({
         kind: 'opener',
-        text: expect.stringContaining('was still running, so the program canceled the lookup'),
+        text: expect.stringContaining('when the traveler asked for Sunday instead'),
       });
       expect(items[4]).toMatchObject({
         kind: 'divider',
-        text: 'Step 4 · A safety limit is not the finish line',
+        text: 'Step 4 · Putting a limit on rounds',
       });
       expect(items[5]).toMatchObject({
         kind: 'opener',
-        text: expect.stringContaining('A loop that stops after 3 rounds'),
+        text: expect.stringContaining(
+          'Guess what the starting settings will do to both jobs, then click Run.'
+        ),
       });
       expect(items[6]).toMatchObject({
         kind: 'divider',
@@ -1840,7 +1847,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       });
       expect(items[7]).toMatchObject({
         kind: 'opener',
-        text: expect.stringContaining('Follow the arrows in the diagram'),
+        text: expect.stringContaining(
+          'New to Claude? Ask me any basic question. Try both paths'
+        ),
       });
       await assertLatestOpenerScrolledIntoView(page, isMobile);
     };
@@ -1998,11 +2007,15 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       'divider', // Step 2
       'opener', // Step 2 (newest copy, last!)
     ]);
-    expect(phaseAItems[1].text).toBe('Step 2 · One field says what to do next');
-    expect(phaseAItems[2].text).toContain('The code in this step has a bug');
+    expect(phaseAItems[1].text).toBe('Step 2 · Deciding when the loop ends');
+    expect(phaseAItems[2].text).toContain(
+      'Guess how many replies the starting settings handle, then click Run.'
+    );
     expect(phaseAItems[3].text).toContain('What is max_tokens for?');
     expect(phaseAItems[4].text).toContain('ran out of output space mid-reply');
-    expect(phaseAItems[8].text).toContain('The code in this step has a bug');
+    expect(phaseAItems[8].text).toContain(
+      'Guess how many replies the starting settings handle, then click Run.'
+    );
     await assertLatestOpenerScrolledIntoView(page, isMobile);
     await closeTutorIfMobile(page, isMobile);
 
@@ -2014,18 +2027,18 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await jumpToStep(page, 2);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
     await expect(page.getByTestId('tutor-live-announcement')).toContainText(
-      'was still running, so the program canceled the lookup'
+      'when the traveler asked for Sunday instead'
     );
 
     const assertPhaseBTranscript = async () => {
       await openTutorIfMobile(page, isMobile);
       const items = await readVisibleTranscriptItems(page, isMobile);
       expect(items.map((item) => item.kind)).toEqual([
-        'divider', // Step 2 · One field says what to do next (kept even after O1_1 hides!)
+        'divider', // Step 2 · Deciding when the loop ends (kept even after O1_1 hides!)
         'opener', // Step 2 (answered older copy)
         'user', // Q1
         'reply', // R1
-        'divider', // Step 2 · One field says what to do next (separates O2_6 after R1 even after O3_5 hides!)
+        'divider', // Step 2 · Deciding when the loop ends (separates O2_6 after R1 even after O3_5 hides!)
         'opener', // Step 2 (newest copy)
         'divider', // Step 4
         'opener', // Step 4
@@ -2034,18 +2047,26 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         'divider', // Step 3
         'opener', // Step 3 (current step, last!)
       ]);
-      expect(items[0].text).toBe('Step 2 · One field says what to do next');
-      expect(items[1].text).toContain('The code in this step has a bug');
+      expect(items[0].text).toBe('Step 2 · Deciding when the loop ends');
+      expect(items[1].text).toContain(
+        'Guess how many replies the starting settings handle, then click Run.'
+      );
       expect(items[2].text).toContain('What is max_tokens for?');
       expect(items[3].text).toContain('ran out of output space mid-reply');
-      expect(items[4].text).toBe('Step 2 · One field says what to do next');
-      expect(items[5].text).toContain('The code in this step has a bug');
-      expect(items[6].text).toBe('Step 4 · A safety limit is not the finish line');
-      expect(items[7].text).toContain('A loop that stops after 3 rounds');
+      expect(items[4].text).toBe('Step 2 · Deciding when the loop ends');
+      expect(items[5].text).toContain(
+        'Guess how many replies the starting settings handle, then click Run.'
+      );
+      expect(items[6].text).toBe('Step 4 · Putting a limit on rounds');
+      expect(items[7].text).toContain(
+        'Guess what the starting settings will do to both jobs, then click Run.'
+      );
       expect(items[8].text).toBe('Step 1 · An agent is a loop');
-      expect(items[9].text).toContain('Follow the arrows in the diagram');
+      expect(items[9].text).toContain(
+        'New to Claude? Ask me any basic question. Try both paths'
+      );
       expect(items[10].text).toBe('Step 3 · Match every answer to its request');
-      expect(items[11].text).toContain('was still running, so the program canceled the lookup');
+      expect(items[11].text).toContain('when the traveler asked for Sunday instead');
       await assertLatestOpenerScrolledIntoView(page, isMobile);
       return items;
     };
@@ -2153,7 +2174,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
     await expect(page.getByTestId('tutor-starter-1')).toHaveText('Show me a real example');
     await expect(page.getByTestId('tutor-starter-2')).toHaveText(
-        'When is a fixed script better than a loop?'
+        'Why does Claude forget between requests?'
       );
     await expect(page.getByTestId('tutor-starters-toggle')).toHaveCount(0);
     await expect(page.getByTestId('show-another-way-button')).toBeVisible();
@@ -2321,7 +2342,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
   });
   });
 
-  test('Issue #99: Lesson 1.1.1 Step 1 shows its 3 diagram sources and folds the 2 remaining lesson sources behind an accessible toggle across keyboard, touch, step changes, and reload', async ({
+  test('Issue #99: Lesson 1.1.1 Step 1 shows its 2 step sources and folds the 3 remaining lesson sources behind an accessible toggle across keyboard, touch, step changes, and reload', async ({
     page,
   }, testInfo) => {
     const isMobile = testInfo.project.name.includes('mobile');
@@ -2348,10 +2369,10 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     page.on('request', countTutorCalls);
 
     await page.goto('/lessons/topic-1-1-lesson-1');
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
     expect(tutorCalls).toBe(0);
 
-    // Step 1 collapsed state: exact 3 diagram sources + "2 more from this lesson" toggle
+    // Step 1 collapsed state: exact 2 Step 1 widget sources + "3 more from this lesson" toggle (Handling Stop Reasons stays folded until Step 2)
     const sources = page.getByTestId('lesson-sources');
     await expect(sources).toBeVisible();
     await expect(sources).toHaveAttribute('aria-label', 'Step sources');
@@ -2362,16 +2383,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         citationIndex: '1',
       },
       {
-        title: 'Claude API — Handling Stop Reasons',
-        docSlug: 'platform/handling-stop-reasons',
-        citationIndex: '2',
-      },
-      {
         title: 'Claude API — Handle Tool Calls and Errors',
         docSlug: 'platform/handle-tool-calls',
         citationIndex: '3',
       },
     ]);
+    await expect(sources).not.toContainText('Claude API — Handling Stop Reasons');
     await expect(sources).not.toContainText('Claude Agent SDK — Overview');
     await expect(sources).not.toContainText('Anthropic Research — Building Effective Agents');
     await expect(sources).not.toContainText('Evil Mirror Overview');
@@ -2379,7 +2396,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     const toggle = sources.getByTestId('lesson-sources-more-toggle');
     await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveText('2 more from this lesson');
+    await expect(toggle).toHaveText('3 more from this lesson');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(sources.getByTestId('lesson-sources-more-list')).toHaveCount(0);
     await assertSourcesStripGeometry(page, isMobile);
@@ -2411,14 +2428,14 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         citationIndex: '1',
       },
       {
-        title: 'Claude API — Handling Stop Reasons',
-        docSlug: 'platform/handling-stop-reasons',
-        citationIndex: '2',
-      },
-      {
         title: 'Claude API — Handle Tool Calls and Errors',
         docSlug: 'platform/handle-tool-calls',
         citationIndex: '3',
+      },
+      {
+        title: 'Claude API — Handling Stop Reasons',
+        docSlug: 'platform/handling-stop-reasons',
+        citationIndex: '2',
       },
       {
         title: 'Claude Agent SDK — Overview',
@@ -2436,6 +2453,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(
       sources.getByTestId('lesson-sources-more-list').getByTestId('lesson-source-link')
     ).toHaveText([
+      'Claude API — Handling Stop Reasons',
       'Claude Agent SDK — Overview',
       'Anthropic Research — Building Effective Agents',
     ]);
@@ -2449,8 +2467,8 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       await page.keyboard.press('Space');
     }
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toHaveText('2 more from this lesson');
-    await expect(sources.getByTestId('lesson-source-link')).toHaveCount(3);
+    await expect(toggle).toHaveText('3 more from this lesson');
+    await expect(sources.getByTestId('lesson-source-link')).toHaveCount(2);
     await expect(sources.getByTestId('lesson-sources-more-list')).toHaveCount(0);
 
     await toggle.focus();
@@ -2460,7 +2478,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     // Moving to Step 2 auto-collapses and updates to Step 2's 2 widget sources + "3 more from this lesson"
     await page.getByTestId('step-next-button').click();
-    await expect(page.getByTestId('step-title')).toContainText('One field says what to do next');
+    await expect(page.getByTestId('step-title')).toContainText('Deciding when the loop ends');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(toggle).toHaveText('3 more from this lesson');
     await expect(sources.getByTestId('lesson-sources-more-list')).toHaveCount(0);
@@ -2493,28 +2511,23 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       'Anthropic Research — Building Effective Agents',
     ]);
 
-    // Returning to Step 1 and reloading keeps Step 1 collapsed with its 3 diagram sources
+    // Returning to Step 1 and reloading keeps Step 1 collapsed with its 2 step sources
     await page.waitForTimeout(550);
     await page.getByTestId('step-back-button').click();
     await expect(page.getByTestId('step-title')).toContainText('An agent is a loop');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toHaveText('2 more from this lesson');
-    await expect(sources.getByTestId('lesson-source-link')).toHaveCount(3);
+    await expect(toggle).toHaveText('3 more from this lesson');
+    await expect(sources.getByTestId('lesson-source-link')).toHaveCount(2);
 
     await page.reload();
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toHaveText('2 more from this lesson');
+    await expect(toggle).toHaveText('3 more from this lesson');
     expect(await readRenderedSourceLinks(page)).toEqual([
       {
         title: 'Claude Agent SDK — The Agent Loop',
         docSlug: 'agent-sdk/agent-loop',
         citationIndex: '1',
-      },
-      {
-        title: 'Claude API — Handling Stop Reasons',
-        docSlug: 'platform/handling-stop-reasons',
-        citationIndex: '2',
       },
       {
         title: 'Claude API — Handle Tool Calls and Errors',
@@ -2568,7 +2581,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       surfaces: Array<{ surfaceId: string; state?: { citations?: unknown[] } }>;
     };
     const diagramSurface = sessionJson.surfaces.find(
-      (s) => s.surfaceId === 'stage_asset_d1_t1_l1_loop_arch'
+      (s) => s.surfaceId === 'stage_asset_d1_t1_l1_visit_request'
     );
     expect(diagramSurface?.state?.citations).toEqual([]);
     expect(sessionJson.citations).toHaveLength(2);
@@ -2660,8 +2673,10 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     const isMobile = testInfo.project.name.includes('mobile');
     await authenticateLearner(page, `wos_e2e_t99_nomore_${testInfo.project.name}_${Date.now()}`);
 
-    // Part A: Only the 3 docs cited by Step 1's diagram -> 3 visible, NO toggle button
-    const onlyDiagramThreeDocs = L111_ALL_FIVE_CHUNKS_WITH_MULTI_CHUNK_GUARD.slice(0, 5);
+    // Part A: Only the 2 docs cited by Step 1's widget -> 2 visible, NO toggle button
+    const onlyStep1TwoDocs = L111_ALL_FIVE_CHUNKS_WITH_MULTI_CHUNK_GUARD.filter(
+      (c) => c.docSlug === 'agent-sdk/agent-loop' || c.docSlug === 'platform/handle-tool-calls'
+    );
     const statusA = await page.evaluate(
       async ({ namespace, chunks }) => {
         const res = await fetch('/api/tutor/test-adapter', {
@@ -2672,12 +2687,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         });
         return res.status;
       },
-      { namespace: E2E_NAMESPACE, chunks: onlyDiagramThreeDocs }
+      { namespace: E2E_NAMESPACE, chunks: onlyStep1TwoDocs }
     );
     expect(statusA).toBe(200);
 
     await page.goto('/lessons/topic-1-1-lesson-1');
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
 
     const sources = page.getByTestId('lesson-sources');
     await expect(sources).toBeVisible();
@@ -2688,14 +2703,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         citationIndex: '1',
       },
       {
-        title: 'Claude API — Handling Stop Reasons',
-        docSlug: 'platform/handling-stop-reasons',
-        citationIndex: '2',
-      },
-      {
         title: 'Claude API — Handle Tool Calls and Errors',
         docSlug: 'platform/handle-tool-calls',
-        citationIndex: '3',
+        citationIndex: '2',
       },
     ]);
     await expect(page.getByTestId('lesson-sources-more-toggle')).toHaveCount(0);
@@ -2703,15 +2713,10 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(sources).not.toContainText('Show fewer');
     await assertSourcesStripGeometry(page, isMobile);
 
-    // Part B: Step 2 cites 2 of the 3 docs -> shows "1 more from this lesson" and expands the 3rd
+    // Part B: Step 2 cites 1 of the 2 loaded docs -> shows "1 more from this lesson" and expands the 2nd
     await page.getByTestId('step-next-button').click();
-    await expect(page.getByTestId('step-title')).toContainText('One field says what to do next');
+    await expect(page.getByTestId('step-title')).toContainText('Deciding when the loop ends');
     expect(await readRenderedSourceLinks(page)).toEqual([
-      {
-        title: 'Claude API — Handling Stop Reasons',
-        docSlug: 'platform/handling-stop-reasons',
-        citationIndex: '2',
-      },
       {
         title: 'Claude Agent SDK — The Agent Loop',
         docSlug: 'agent-sdk/agent-loop',
@@ -2730,9 +2735,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     }
     await expect(toggle).toHaveText('Show fewer');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const step2AllThree = await readRenderedSourceLinks(page);
-    expect(step2AllThree).toHaveLength(3);
-    expect(new Set(step2AllThree.map((l) => l.docSlug)).size).toBe(3);
+    const step2AllTwo = await readRenderedSourceLinks(page);
+    expect(step2AllTwo).toHaveLength(2);
+    expect(new Set(step2AllTwo.map((l) => l.docSlug)).size).toBe(2);
     await expect(
       sources.getByTestId('lesson-sources-more-list').getByTestId('lesson-source-link')
     ).toHaveText(['Claude API — Handle Tool Calls and Errors']);
@@ -2760,7 +2765,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(statusC).toBe(200);
 
     await page.goto('/lessons/topic-1-1-lesson-1');
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
     await expect(page.getByTestId('lesson-sources')).toHaveCount(0);
   });
 
@@ -2798,7 +2803,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(adapterStatus).toBe(200);
 
     await page.goto('/lessons/topic-1-1-lesson-1');
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
 
     const sources = page.getByTestId('lesson-sources');
     const visibleLink1 = sources.locator(
@@ -2817,23 +2822,23 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(stripCard1.linkHref).toBe(stripCard1.url);
     expect(stripCard1.linkText).toBe('Read official docs');
 
-    // Switching to another source updates SourceCard cleanly without stale content
+    // Switching to another visible source updates SourceCard cleanly without stale content
     if (isMobile) {
       await page.keyboard.press('Escape');
       await expect(page.locator('#source-card')).not.toBeVisible();
     }
-    const visibleLink2 = sources.locator(
-      '[data-testid="lesson-source-link"][data-citation-index="2"]'
+    const visibleLink3 = sources.locator(
+      '[data-testid="lesson-source-link"][data-citation-index="3"]'
     );
     if (isMobile) {
-      await visibleLink2.tap();
+      await visibleLink3.tap();
     } else {
-      await visibleLink2.click();
+      await visibleLink3.click();
     }
-    const stripCard2 = await readSourceCardSnapshot(page);
-    expect(stripCard2.title).toBe('Claude API — Handling Stop Reasons');
-    expect(stripCard2.url).toBe(
-      'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#values'
+    const stripCard3 = await readSourceCardSnapshot(page);
+    expect(stripCard3.title).toBe('Claude API — Handle Tool Calls and Errors');
+    expect(stripCard3.url).toBe(
+      'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls#tool-results'
     );
     await page.locator('#source-card button[popovertargetaction="hide"]').click();
     await expect(page.locator('#source-card')).not.toBeVisible();
@@ -2871,7 +2876,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       await toggle.click();
     }
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toHaveText('2 more from this lesson');
+    await expect(toggle).toHaveText('3 more from this lesson');
 
     // Ask Tutor via composer (post-#98 safe) and verify inline [1] & [5] match strip SourceCards identically
     await openTutorIfMobile(page, isMobile);
@@ -2941,7 +2946,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     // Step 1 strip stays collapsed and layout has zero horizontal overflow
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toHaveText('2 more from this lesson');
-    await expect(sources.getByTestId('lesson-source-link')).toHaveCount(3);
+    await expect(toggle).toHaveText('3 more from this lesson');
+    await expect(sources.getByTestId('lesson-source-link')).toHaveCount(2);
     await assertSourcesStripGeometry(page, isMobile);
 });

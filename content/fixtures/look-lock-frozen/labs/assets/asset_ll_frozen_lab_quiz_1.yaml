@@ -1,0 +1,36 @@
+asset_id: asset_ll_frozen_lab_quiz_1
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: Fernhill Quiz 1
+check_id: chk_ll_lab_q1
+check_kind: single_choice
+covers_beat_id: beat_1_turns
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+prompt_markdown: Who runs the tool that Claude asks for?
+options:
+  - option_id: opt_flq1k4m8x2
+    label: "The program that sent the request"
+  - option_id: opt_flq1v7n3p9
+    label: "Claude itself"
+  - option_id: opt_flq1w2c5r6
+    label: "The person who typed the question"
+  - option_id: opt_flq1h9t4b1
+    label: "The browser"
+server_only:
+  correct_option_ids:
+    - opt_flq1k4m8x2
+  per_option_rationales:
+    opt_flq1k4m8x2: "Right. The program that sent the request."
+    opt_flq1v7n3p9: "Wrong. The program that sent the request."
+    opt_flq1w2c5r6: "Wrong. The program that sent the request."
+    opt_flq1h9t4b1: "Wrong. The program that sent the request."
+  explanation_summary: "The program that sent the request."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: platform/handle-tool-calls
+      scope_constraint: standard

@@ -51,6 +51,15 @@ export interface WidgetCallbacksValue {
     surfaceId: string,
     args: { stageId: string; choiceId: string; submissionId?: string }
   ) => Promise<void> | void;
+  /** Sends one action of a Request Lab or What-if Lab. Used by `labs/use-lab.ts` only. */
+  onLabAction?: (
+    surfaceId: string,
+    request: {
+      fn: 'runRequestLab' | 'runWhatIfLab';
+      args: Record<string, unknown>;
+      submissionId: string;
+    }
+  ) => Promise<RpcResponse>;
   onResetScenarioWalkthrough?: (surfaceId: string, submissionId?: string) => Promise<void> | void;
   /** Fetches the latest server state for a surface after a lost request/reply without reloading. */
   onRefreshSurfaceState?: (surfaceId: string) => Promise<PersistedSurfaceDTO | null>;
@@ -718,9 +727,12 @@ export function highlightCodeLine(
     return highlightInlineBackticks(line);
   }
 
-  // JSON and TypeScript/JavaScript tokenizer (color-only, exact character fidelity)
+  // JSON and TypeScript/JavaScript tokenizer (color-only, exact character fidelity).
+  // JSON mode highlights only JSON literals, double-quoted strings, numbers, punctuation, and comments.
   const tokenRegex =
-    /(\/\/.*$|"(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:true|false|null|undefined|const|let|var|function|return|async|await|export|import|from|if|else|switch|case|break|type|interface|new|throw|try|catch|for|while|of|in)\b|\b-?\d+(?:\.\d+)?\b|[{}[\],:])/g;
+    lang === 'json'
+      ? /(\/\/.*$|"(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|\b-?\d+(?:\.\d+)?\b|[{}[\],:])/g
+      : /(\/\/.*$|"(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:true|false|null|undefined|const|let|var|function|return|async|await|export|import|from|if|else|switch|case|break|type|interface|new|throw|try|catch|for|while|of|in)\b|\b-?\d+(?:\.\d+)?\b|[{}[\],:])/g;
   const parts: ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;

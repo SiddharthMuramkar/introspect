@@ -1,0 +1,115 @@
+asset_id: asset_d2_t2_l1_owl_search_lab
+lesson_id: topic-2-2-lesson-1
+widget_kind: what_if_lab
+title: Library owl search
+task_statement_ids:
+  - "2.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner to spot which fact in the library owl search actually decides the reply
+  WITHOUT quoting or singling out the deciding sentence from the current case, WITHOUT
+  saying why A fits the current unsolved case, and WITHOUT telling them which fact to
+  switch in the current round. Always check `bestAnswerNow` / `markedBestAnswerLetter`
+  accurately—on opening, A (NOT D) is marked Best answer now, and the number 120 is not on
+  screen on opening (only once switched to 120 books; if 120 books are discussed with 50
+  per reply, 120 minus 50 = 70 remaining, NEVER "50 remaining"). When a learner asks
+  conceptually about an answer choice (such as why D is `isError: false`) while a round is
+  unsolved, answer directly in general terms WITHOUT contrasting it against or quoting any
+  of the five sentences currently on screen: the search finished normally without failing,
+  so returning the first 50 books is a success (`isError: false`), NOT an error
+  (`isError: true` is for tool failures such as timeouts, API failures, or access
+  failures); sending the full count (such as `totalCount`) plus pagination details (like a
+  cursor, `hasMore`, or next-page token) tells Claude more books exist and how to fetch the
+  rest. Connect each answer back to the two reply shapes in the step: a retryable tool error
+  (`isError: true`, `errorCategory: "transient"`, `isRetryable: true`) when the tool fails
+  or times out and the server does not know what exists, versus `isError: false` when the
+  search finished—either an explicit empty list with `totalCount: 0` (not a `validation`
+  error), the full list when all matches fit, or the first 50 with `totalCount` and a
+  next-page hint when the list is cut. Keep clear that only `isError` is standardized by
+  MCP; `errorCategory`, `isRetryable`, and `totalCount` are application-defined fields
+  inside `content`.
+lab:
+  form: change_a_fact
+  first_task: Click the sentence that decides.
+  sentences:
+    - id: reader
+      text: A reader asks for books about owls.
+      reply: True, but all four answers still fit a reader's question.
+    - id: action
+      text: Claude searches the catalogue.
+      reply: True, but starting a search still leaves all four answers open.
+    - id: search
+      text: The search stopped early.
+      other: The search finished.
+      decides: true
+      reply: "Because the search stopped early (for example, on a timeout), the server doesn't know whether owl books exist. Only A fits: return an error that can be tried again (`isError: true`, `transient`, `isRetryable: true`)—a success never claims more than the tool knows."
+    - id: found
+      text: It found no book.
+      other: It found 120 books.
+      reply: "True, but two answers still fit it: zero books could come from an unfinished search or an empty catalogue."
+    - id: reply_size
+      text: One reply holds 50 books.
+      other: One reply holds 200 books.
+      reply: True, but how many books fit in one reply doesn't decide on its own.
+  answers:
+    - id: retry
+      text: An error that can be tried again
+      fits: The search stopped early.
+    - id: empty
+      text: A success with an empty list
+      fits: The search finished and found no book.
+    - id: full
+      text: A success with the full list
+      fits: The search finished and all 120 books fit in one reply.
+    - id: part
+      text: A success with the first 50, the full count and how to get the rest
+      fits: The search finished and only 50 of 120 books fit in one reply.
+  results:
+    - when: { search: start, found: start }
+      best: retry
+      why: "The search stopped early (for example, on a timeout), so the server doesn't know whether owl books exist. Return `isError: true`, `transient`, and `isRetryable: true` instead of an empty list."
+    - when: { search: start, found: other }
+      best: retry
+      why: "The search stopped early, so the tool doesn't know the full count or whether more books exist. Flag `isError: true`, `transient`, and `isRetryable: true`; a success never claims more than the tool knows."
+    - when: { search: other, found: start }
+      best: empty
+      why: "Only flag an error when a call failed: the search finished and found no book, so return `isError: false` with an empty list and `totalCount: 0`—a valid query with zero matches is not a `validation` error."
+    - when: { search: other, found: other, reply_size: other }
+      best: full
+      why: "The search finished and all 120 books fit in a 200-book reply, so return `isError: false` with the full list."
+    - when: { search: other, found: other, reply_size: start }
+      best: part
+      why: "A finished search is a success (`isError: false`) even when cut: send 50 books, `totalCount: 120`, and how to get the rest. `totalCount: 50` says the other 70 don't exist, an empty list with the full count looks like nothing found and loses 50 results, and a retryable error can make Claude retry for the same 50."
+  rounds:
+    - type: switch
+      task: Change one fact so that B becomes the best answer.
+      target: empty
+      replies:
+        search: "Only flag an error when a call failed: the search finished and found no book, so return `isError: false` with an empty list and `totalCount: 0`—only a finished zero-match search gets that reply."
+        found: The search still stopped early, so the tool doesn't know if more books exist. A stays the best answer.
+        reply_size: The search still stopped early, so a bigger reply changes nothing. A stays the best answer.
+    - type: trick
+      task: One reply now holds 200 books. Which answer is best now?
+      switches: reply_size
+      reply: The search finished and still found no book, so raising the reply size to 200 changes nothing—B stays the best answer.
+    - type: switch
+      task: Change one fact so that C becomes the best answer.
+      target: full
+      replies:
+        search: Now the search stopped early, so the server doesn't know what exists and A becomes the best answer.
+        found: "The search finished with 120 books, and all 120 fit in a 200-book reply—so C is best: return `isError: false` with the full list."
+        reply_size: There is still no book to send, so changing the reply size back to 50 leaves B as the best answer.
+    - type: switch
+      task: Change one fact so that D becomes the best answer.
+      target: part
+      replies:
+        search: Now the search stopped early, so the tool doesn't know the full count and A becomes the best answer.
+        found: Now the search found no book, so B becomes the best answer.
+        reply_size: "A finished search is a success (`isError: false`) even when cut: send 50 books, `totalCount: 120`, and how to get the rest. `totalCount: 50` says the other 70 don't exist, an empty list with the full count looks like nothing found and loses 50 results, and a retryable error can make Claude retry for the same 50."
+  free_task: Now switch any fact you like.

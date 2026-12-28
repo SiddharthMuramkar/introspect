@@ -34,10 +34,11 @@ const CORPUS = '2026-12-23';
 /**
  * The longest that eight old messages can be for the Tutor to still get all of them. Measured with
  * this Lesson and the 16 listed passages of the test that uses it (was 3_075 on 7ead187 before
- * #155/#156/#159/#167 added Lesson prompt rules; both empty and full Step sources share the exact
- * same 3_000 / 3_001 boundary, proving Step sources take zero extra compaction budget).
+ * #155/#156/#159/#167 lowered it to 3_000 and Spec 3 lab prompt rules lowered it to 2_928; both
+ * empty and full Step sources share the exact same boundary, proving Step sources take zero extra
+ * compaction budget).
  */
-const LAST_LENGTH_WITH_ALL = 3_000;
+const LAST_LENGTH_WITH_ALL = 2_928;
 
 interface ModelRequest {
   messages: Array<{ role: string; content: unknown }>;

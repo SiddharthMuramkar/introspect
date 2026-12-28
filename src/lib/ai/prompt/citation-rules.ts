@@ -1,5 +1,6 @@
 /** The rules for source marks that hold in every chat, so that all of them promise the same. */
 const SOURCE_MARK_RULES = `- A source mark like [1] is a promise: the learner opens it and reads there what your sentence says. End a sentence with [n] ONLY when source n states that same fact. A source about the same topic is not enough.
+- Place inline citation brackets immediately before punctuation with a single leading space and no trailing space before the period or surrounding em-dashes (for example, \`...exists [2].\`, never \`...exists [2] .\` or \`— [2] —\`).
 - When a source states the answer to the question, say it close to the source's words and put the mark on that sentence, not just on a side remark.
 - A sentence that no source states gets NO mark. Keep it free of exact names, flags, limits and numbers that aren't on screen.`;
 

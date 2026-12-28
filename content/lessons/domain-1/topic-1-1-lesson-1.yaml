@@ -11,10 +11,10 @@ learning_goal: >
   cut off by max_tokens, preserves full assistant and tool_result history, and avoids
   brittle text-parsing termination traps.
 summary: >
-  Covers the canonical Messages API (Client SDK) tool-execution loop—the same underlying
-  cycle automated by the Agent SDK: evaluating stop_reason, executing requested tools,
-  appending tool_result blocks keyed by tool_use_id, rejecting partial tool requests cut
-  off by max_tokens, and applying runaway safety circuit breakers cleanly.
+  Covers the canonical Claude API tool-execution loop—the same underlying cycle automated
+  by the Claude Agent SDK: evaluating stop_reason, executing requested tools, appending
+  tool_result blocks keyed by tool_use_id, discarding and retrying cut-off max_tokens tool
+  requests, and applying a safety round limit cleanly.
 task_statement_ids:
   - "1.1"
 v1_2_flags: []
@@ -43,9 +43,10 @@ out_of_scope_guardrails:
       than low-level wire transport chunk protocols.
 
 widget_asset_ids:
-  - asset_d1_t1_l1_loop_arch
-  - asset_d1_t1_l1_stop_reason_check
-  - asset_d1_t1_l1_limit_check
+  - asset_d1_t1_l1_visit_request
+  - asset_d1_t1_l1_stop_rule_lab
+  - asset_d1_t1_l1_next_message
+  - asset_d1_t1_l1_round_limit_lab
 
 quiz_asset_ids:
   - asset_d1_t1_l1_quiz_1
@@ -57,52 +58,61 @@ teaching_beats:
     title: "The Model-Driven While Loop"
     target_concept: >
       How an agentic harness repeatedly calls Claude with accumulated messages and tool
-      definitions, letting the model choose the next tool or conclude dynamically instead
-      of executing a rigid pre-scripted branch tree or pre-fetching every endpoint
-      upfront.
+      definitions, letting Claude choose the next tool or conclude dynamically instead of
+      running a fixed script or pre-fetching up front. In alternate-view sequence diagrams:
+      match any trip count in the title to the actual Claude replies, give every
+      harness-to-Claude request and Claude-to-harness reply its own arrow (never bundle
+      sending a tool result onto a harness-to-tool arrow), and never draw Claude replying
+      directly to the end user. Call it "the Claude API" (not unexplained "Messages API").
     exam_traps:
       - "Pre-fetching every possible API endpoint in application code before the model inspects the request"
       - "Assuming Claude executes backend tools directly rather than requesting them from the harness"
+      - "Assuming Claude sends tool requests or replies directly to the end user instead of always replying to the harness"
+      - "In an alternate-view sequence diagram, miscounting loop trips in the title or skipping a harness-to-Claude request arrow by bundling it onto a tool arrow"
     check_goal: >
-      Learner traces a branching appointment-rescheduling case through the loop diagram,
-      predicting how Tool Executor trips differ when Friday is open versus full and why
-      Claude—not a fixed script—decides whether book_slot runs.
+      Learner plays the harness across both branches (10:30 free vs Friday full), seeing the
+      program run tools and resend full history. Omit stop_reason and tool IDs on Step 1; in
+      diagrams, match title trip counts and show every request and reply arrow.
     asset_ids:
-      - asset_d1_t1_l1_loop_arch
+      - asset_d1_t1_l1_visit_request
     pinned_source_refs:
       - "platform/how-tool-use-works#user-defined-tools-client-executed"
     learner:
       title: "An agent is a loop"
       explain: |
-        Claude can't run your code. It can only ask. When it needs data or an action, it replies with a **tool** request, such as "run `lookup_order` for order 812." Your program runs the tool and returns the result. Claude reads it, then either asks for another tool or gives a final answer.
+        No experience with Claude is needed—web developers fit right in. After this lesson, you can connect Claude to your app and control when it stops.
 
-        That repeated round trip until the job finishes is an **agentic loop**. The program around Claude that runs the loop is the **harness**.
+        Claude is an AI **model** (software that reads and writes text) behind a web **API** (a service you call). Claude can't run your code or reach your systems. To act, you give it **tools** (functions your code runs).
 
-        You don't script the steps or look everything up in advance. Claude picks the next step from the last result—if order 812 is already refunded, it skips the refund. The diagram below previews the whole loop, including the stop signals you'll unpack next.
-      try_it: "Start at User Request and follow the arrows. A patient asks to move a dental visit to Friday morning, using `check_slots` and `book_slot`. Predict how many trips pass through Tool Executor if Friday is open, and how many if it is full, then check your answer with the Tutor."
-      opener: "Follow the arrows in the diagram and tell me which box sends you back round the loop. Then take the dental visit: how many trips pass through Tool Executor if Friday is open, and how many if it's full?"
+        Your code sends a **request** with a `messages` list—`user` (your side, carrying tool results as `tool_result`) and `assistant` (Claude, carrying tool requests as `tool_use`)—and gets a **reply**. Repeating that loop (an **agentic loop**) makes an **agent**; your code is the **harness**. Anthropic (Claude's maker) offers the **Claude Agent SDK** (a code library) to automate this loop.
+      try_it: "Click **Send to Claude**. Pick a tool result card below. Keep sending until Claude answers Ana. Then pick the other starting card and click **Send to Claude**."
+      opener: "New to Claude? Ask me any basic question. Try both paths—who ran the calendar tool, and why did you resend Ana's message?"
       starters:
         - "What does the harness do?"
         - "Show me a real example"
-        - "When is a fixed script better than a loop?"
+        - "Why does Claude forget between requests?"
 
   - beat_id: beat_2_stop_reason_branching
     title: "Branching Strictly on stop_reason"
     target_concept: >
-      Inspecting response.stop_reason programmatically: continue tool execution when
-      stop_reason is 'tool_use', terminate cleanly on 'end_turn', and treat 'max_tokens'
-      as an incomplete cut-off condition—never displaying cut-off output as final and
-      never executing a tool_use request cut off by max_tokens.
+      Inspecting response.stop_reason programmatically: continue tool execution on tool_use,
+      finish on end_turn, and treat max_tokens as incomplete—never show cut-off output as
+      final and never run a cut-off tool_use block. When resending after max_tokens with a
+      higher max_tokens cap, discard the cut-off assistant reply and resend the same prior
+      messages list unchanged; never keep a cut-off max_tokens reply in messages (the Claude
+      API is stateless and does not expect it). Keep alternate views neutral above choices
+      and call it "the Claude API".
     exam_traps:
       - "Parsing assistant prose for phrases like 'DONE' or 'FINAL_ANSWER' to break out of the loop"
       - "Silently displaying truncated output when stop_reason equals 'max_tokens'"
       - "Executing a partial tool_use block when stop_reason equals 'max_tokens'"
+      - "Keeping or appending a cut-off max_tokens assistant reply inside messages when resending with a higher max_tokens cap—instead, discard the cut-off reply and resend the same prior messages list (the Claude API is stateless by default and does not expect the cut-off reply in history)"
     check_goal: >
-      Learner diagnoses prose-parsing and max_tokens bugs in a billing triage while-loop
-      and chooses programmatic stop_reason branching over text or tool-presence
-      heuristics.
+      Learner predicts and tests loop rules and cut-off handling across four replies. When
+      retrying max_tokens with a higher cap, discard the cut-off reply and resend prior
+      messages. Keep alternate-view notes neutral above choices.
     asset_ids:
-      - asset_d1_t1_l1_stop_reason_check
+      - asset_d1_t1_l1_stop_rule_lab
     pinned_source_refs:
       - "exam-guide/ccar-f-v1.2#page-5-task-statement-11-design-and-implement-a"
       - "platform/how-tool-use-works#the-agentic-loop-client-tools"
@@ -110,91 +120,98 @@ teaching_beats:
     another_way_simulators:
       - "agentic_loop"
     learner:
-      title: "One field says what to do next"
+      title: "Deciding when the loop ends"
       explain: |
-        Every reply from Claude carries a `stop_reason` field saying why Claude stopped writing. The reply is a list of **blocks**, each some text or one tool request. Three `stop_reason` values drive your loop:
+        In Step 1, you ran tools by hand; now your harness needs a stopping rule.
 
-        - `tool_use`: Claude asked for one or more tools (often alongside brief text). Run them, send results back, and continue.
-        - `end_turn`: Claude finished the job. Return the final answer.
-        - `max_tokens`: Claude hit the output limit mid-reply. Raise `max_tokens`, or ask for a smaller part at a time. Cut-off text can also be continued. Never run a cut-off tool call. If you can't get it whole, stop with a clear error.
+        Every reply carries two parts: `content`, a list of **blocks** (JSON items like text or `tool_use` requests), and `stop_reason`, an API status tag. A **token** is a piece of text, often part of a word; `max_tokens` caps how much Claude may write per reply. Several `stop_reason` values exist, including `tool_use` (tools requested), `end_turn` (reply finished), and `max_tokens` (output cap hit).
 
-        Branching on `stop_reason` keeps loop control enforced in code every time (the exam says *deterministic*).
-      try_it: "Inspect the billing triage loop in the quick check below, pick the change that fixes how it decides when to loop or stop, and click Check answer."
-      opener: "The code in this step has a bug that makes the agent quit early. Trace how it decides whether to loop or exit—which change fixes all of its stopping bugs?"
+        Different rules check different parts of a reply, enforced in code every time (the exam says *deterministic*). For long jobs, ask for smaller parts; if a cut-off reply won't finish, stop with a clear error.
+      try_it: "Check the settings and four replies below. Pick your guess for how many go right. Click **Run**. Test other settings until all four go right."
+      opener: "Guess how many replies the starting settings handle, then click **Run**. After testing a few rules, which reply surprised you?"
       starters:
         - "What is max_tokens for?"
-        - "Why is checking for DONE risky?"
-        - "Show me the correct loop"
+        - "How big is a token?"
+        - "What other stop_reason values exist?"
 
   - beat_id: beat_3_tool_result_feedback
     title: "Preserving Assistant Blocks & Matching tool_use_id"
     target_concept: >
       Appending the assistant response's full content array (including text and every
       tool_use block) followed by a single user message containing matching tool_result
-      blocks for every tool_use_id (using is_error: true on failures) before the next API
-      call.
+      blocks for every tool_use_id (using is_error: true on failures) before the next Claude
+      API call. Use "Claude API" rather than unexplained "Messages API".
     exam_traps:
       - "Dropping assistant tool_use blocks or omitting a tool_result when parallel tool calls occur"
     check_goal: >
-      Learner repairs a history in which a canceled call was left without an answer: adds a
-      tool_result for call_101, marked is_error: true, to the same user message as the
-      traveler's new text and ahead of it.
+      Learner builds the next user message across two rounds: a matching canceled tool_result
+      for call_101 ahead of new text, then both call_102 and call_103 results together. Never
+      reveal pieces or order before the learner tries.
     asset_ids:
-      - asset_d1_t1_l1_loop_arch
+      - asset_d1_t1_l1_next_message
     learner:
       title: "Match every answer to its request"
       explain: |
-        Don't confuse `stop_reason: "tool_use"` (why Claude stopped) with a `tool_use` block (one tool request, with an `id`). Answer each block with a matching one, such as `{ "type": "tool_result", "tool_use_id": "call_1", "content": "..." }`.
+        Once `stop_reason` shows Claude asked for tools, your code must match each result to its request.
 
-        One reply can hold several requests, called parallel tool calls. Messages alternate between `assistant` (Claude) and `user` (your side), so all the results go together in the single next `user` message, ahead of any new text.
+        Don't confuse `stop_reason: "tool_use"` (why Claude stopped) with a `tool_use` block (one request with a unique `id`, like `call_1`). One reply can ask for several tools at the same time (**parallel tool calls**). Entries in `messages` alternate between `assistant` (Claude) and `user` (your side—the person and tool results).
 
-        Keep Claude's full `assistant` reply in the history, unchanged. If a tool fails, still send its matching result, marked `is_error: true`. The API rejects a request that leaves any ID unmatched.
-      try_it: "Follow the arrow from Tool Executor back to the harness. Claude asked for `call_101` (seat prices). Before the lookup finished, the traveler typed \"Make it Sunday instead\", so the program canceled it. The next request held Claude's full reply and the traveler's new message, and the API rejected it. Tell the Tutor what to add, and where."
-      opener: "A traveler changed her mind while `call_101` (seat prices) was still running, so the program canceled the lookup. It sent her new message right after Claude's reply, and the API said no. What would you add before sending that request again?"
+        Keep Claude's full `assistant` reply unchanged. Answer each request in the next `user` message: `{"type": "tool_result", "tool_use_id": "call_1", "content": "..."}`. If a tool fails, still send its result with `is_error: true` (an error flag—without it, Claude treats the result as success).
+      try_it: "The traveler asked for Sunday instead, so your code canceled the seat-price lookup. Tick pieces to build the next message. Use **Up** and **Down** to reorder them. Click **Send to Claude**."
+      opener: "Your code canceled the seat-price lookup when the traveler asked for Sunday instead. Build and send the next message—if anything fails, read why."
       starters:
-        - "When Claude asks for several tools, can I run them at the same time?"
-        - "What details belong inside an is_error: true result?"
-        - "Why must tool results go in a user message?"
+        - "Why do tool results go in a user message?"
+        - "Why keep Claude's full reply in the list?"
+        - "Can I run several requested tools at once?"
 
   - beat_id: beat_4_termination_antipatterns
-    title: "Safety Circuit Breakers vs. Primary Termination"
+    title: "Safety Round Limits vs. Primary Termination"
     target_concept: >
-      Keeping a generous max-iteration cap purely as a runaway safety circuit breaker that
-      stops cleanly and reports unfinished state when tripped, while relying on
-      stop_reason === 'end_turn' as the primary completion signal.
+      Keeping a generous round limit as a runaway safety stop that reports unfinished work
+      when reached, while relying on stop_reason === 'end_turn' to finish normal runs. Use
+      the lesson's terms ("round limit", "Claude API")—never unexplained "max-iteration cap",
+      "circuit breaker", or "Messages API". In alternate views: keep "From your tutor" and
+      Situation boxes strictly neutral (NEVER state the backstop or finish-signal rule above
+      choices), and make every wrong choice a plausible engineering mistake—never an absurd
+      or cartoonish distractor.
     exam_traps:
-      - "Hardcoding a low fixed turn ceiling as the primary loop exit condition, silently cutting off multi-step work"
+      - "Hardcoding a low fixed round limit as the primary loop exit, silently cutting off multi-step work"
+      - "Assuming parallel tool calls finish a multi-tool job in one round—even when Claude requests all eight lookups in round 1, it still needs round 2 to read the tool results and write the final report on end_turn"
+      - "In alternate views, stating the stopping rule or backstop rule inside 'From your tutor' or a Situation box above choices, using absurd throwaway distractors (like stopping after 3 rounds no matter what or lying that work succeeded), or using unexplained terms like 'max-iteration cap', 'circuit breaker', or 'Messages API'"
     check_goal: >
-      Learner repairs a harness whose low round cap silently cuts off a multi-step stock
-      check, keeping end_turn as the normal exit and the cap as a reported safety net.
+      Learner tests round limits and limit-reached behavior (8 lookups need 9 rounds;
+      parallel calls still need >=2). In alternate views: keep "From your tutor" neutral
+      (no rule above choices), use plausible distractors, and say "round limit".
     asset_ids:
-      - asset_d1_t1_l1_limit_check
+      - asset_d1_t1_l1_round_limit_lab
     learner:
-      title: "A safety limit is not the finish line"
+      title: "Putting a limit on rounds"
       explain: |
-        Normal endings come from `stop_reason: "end_turn"`. Claude decides when it has gathered enough tool results to write a final reply.
+        Now your harness can run multiple **rounds** (each request to Claude and its reply), bringing one last risk: a stuck loop.
 
-        Still, a loop that gets stuck can keep calling tools and burning money. So harness code usually has a round cap too: a limit on how many times the loop may go round. Set it well above what a normal job needs, such as 25 rounds.
+        Normal runs end on `stop_reason: "end_turn"`, when Claude decides it has enough results to answer. Without a **round limit** (a maximum number of rounds the loop may run), a stuck loop keeps calling tools and spending money. Claude can't see your counter, and telling it the limit won't stop the counter from cutting a run short.
 
-        Think of the cap as a smoke alarm. In a normal run it stays silent. When it goes off, the loop stops, and the work isn't finished.
-      try_it: "Read the eight-warehouse stock check below, decide how the harness should change, and click Check answer."
-      opener: "A loop that stops after 3 rounds works fine in a demo. Look at the eight-warehouse check here. Why did nobody notice the missing warehouses, and what would you change?"
+        When a run hits the limit, your harness decides what the caller gets back. Below, each reply looks up one warehouse.
+      try_it: "Check the two jobs and settings below. Pick what you think will happen. Click **Run**. Try different limits and stopping options until both jobs go right."
+      opener: "Guess what the starting settings will do to both jobs, then click **Run**. Once both go right, what surprised you?"
       starters:
-        - "How should I choose a sensible round cap?"
-        - "What should my app return when the cap trips?"
-        - "How is a round cap different from max_tokens?"
+        - "How is a round limit different from max_tokens?"
+        - "Why doesn't telling Claude the limit help?"
+        - "What makes a loop get stuck?"
 
 checked_facts:
   - id: api_keeps_nothing
-    wrong_belief: "The API remembers the chat on its server, so each request only needs the newest message or tool result."
-    fact: "By default, a new Messages API request cannot see earlier ones, so your program sends the whole conversation again each time."
+    wrong_belief: "The API remembers the chat on its server, so each request only needs the newest message or tool result, or a cut-off max_tokens reply must stay in messages when retrying."
+    fact: "The Messages API is stateless by default (beta Threads or containers are strictly opt-in, never automatic), so Claude sees only what your request sends and your program must resend the full conversation each turn—the original messages, Claude's completed assistant reply with its tool_use blocks unchanged, and a user message whose tool_result blocks each match a tool_use block's id via tool_use_id (leaving out Claude's reply breaks that match)—while discarding any cut-off max_tokens assistant reply and resending the prior messages list when retrying with a higher max_tokens cap."
     sources: []
     official_url: "https://platform.claude.com/docs/en/build-with-claude/working-with-messages#multiple-conversational-turns"
     steps:
+      - beat_1_loop_structure
+      - beat_2_stop_reason_branching
       - beat_3_tool_result_feedback
   - id: nine_stop_reasons
-    wrong_belief: "`stop_reason` can only be `tool_use` or `end_turn`, so a loop only needs to handle those two."
-    fact: "The exam guide says to go on at `tool_use` and stop at `end_turn`; today's docs list nine values for `stop_reason` (one, `server_timeout`, is in beta), so your loop also needs a plan for the others, such as `max_tokens` and `refusal`."
+    wrong_belief: "`stop_reason` only has two or three values (`tool_use`, `end_turn`, and `max_tokens`), so a loop never needs to handle anything else."
+    fact: "The exam guide focuses on continuing at `tool_use` and stopping at `end_turn`; today's docs list nine `stop_reason` values (one, `server_timeout`, is in beta), so besides `tool_use`, `end_turn`, and `max_tokens`, your loop also needs a plan for others such as `refusal`, `pause_turn`, and `stop_sequence`."
     sources:
       - "exam-guide/ccar-f-v1.2#page-5-task-statement-11-design-and-implement-a"
       - "platform/how-tool-use-works#the-agentic-loop-client-tools"
@@ -204,7 +221,7 @@ checked_facts:
       - beat_2_stop_reason_branching
   - id: your_program_runs_the_tool
     wrong_belief: "Claude runs the tool itself, so it needs the database password."
-    fact: "When you write a tool, Claude only asks for it by name with the inputs it wants; your own program runs it, so Claude never gets your code or a password written in it, only the tool's description and the result you send back."
+    fact: "When you write a tool, Claude only asks for it by name with the inputs it wants; your own program runs it, so Claude never sees your code or any password in it, only the tool's definition and the result you send back."
     sources:
       - "platform/how-tool-use-works#user-defined-tools-client-executed"
     official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#user-defined-tools-client-executed"

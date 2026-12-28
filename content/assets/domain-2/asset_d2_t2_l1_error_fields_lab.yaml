@@ -1,0 +1,130 @@
+asset_id: asset_d2_t2_l1_error_fields_lab
+lesson_id: topic-2-2-lesson-1
+widget_kind: what_if_lab
+title: "Instrument lending failures"
+task_statement_ids:
+  - "2.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they assign an errorCategory and retry setting to two instrument-lending
+  failures that both returned "Not possible": a colleague saving the same list right now, and a
+  teacher's account lacking permission to lend out the grand piano. Each category attaches its
+  own next-step line, and checking retry makes Claude try up to five times. Also connect to the
+  rule that an expired password still requires a person rather than retries, and that two
+  permission blocks can need different people. Do not reveal the four category help lines or the
+  right settings before the learner tests them, and never spoil rules in "From your tutor".
+lab:
+  form: guess_and_run
+  goal: "Claude does the right thing after both failures."
+  controls:
+    - type: options
+      id: lock_category
+      label: "A colleague is saving the same list right now"
+      one_row: true
+      start: lock_business
+      options:
+        - { id: lock_transient, label: "`transient`" }
+        - { id: lock_validation, label: "`validation`" }
+        - { id: lock_business, label: "`business`" }
+        - { id: lock_permission, label: "`permission`" }
+    - type: ticks
+      id: lock_retry_group
+      joined: true
+      ticks:
+        - { id: lock_retry, label: "Trying again can help", start: false }
+    - type: options
+      id: access_category
+      label: "This teacher's account has no right to lend out the grand piano"
+      one_row: true
+      start: access_business
+      options:
+        - { id: access_transient, label: "`transient`" }
+        - { id: access_validation, label: "`validation`" }
+        - { id: access_business, label: "`business`" }
+        - { id: access_permission, label: "`permission`" }
+    - type: ticks
+      id: access_retry_group
+      joined: true
+      ticks:
+        - { id: access_retry, label: "Trying again can help", start: false }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: guess_both, label: "Right after both" }
+      - { id: guess_one, label: "Right after one" }
+      - { id: guess_none, label: "Wrong after both" }
+  rows:
+    - id: lock_case
+      title: "A colleague is saving the same list right now"
+      outcomes:
+        - when: { lock_category: lock_transient, lock_retry: true }
+          right: true
+          text: "With `transient` + `isRetryable: true`, Claude reads \"Wait five seconds\" (`retryAfterMs: 5000`), waits once, and retries. Your colleague has finished saving, so the loan goes through."
+        - when: { lock_category: lock_transient, lock_retry: false }
+          right: false
+          text: "Even though `transient` says \"Wait five seconds\", `isRetryable: false` stops Claude from retrying—so it gives up too early on a save that finishes in moments."
+        - when: { lock_category: lock_validation, lock_retry: true }
+          right: false
+          text: "With `validation` + `isRetryable: true`, Claude reads \"Check the instrument number\", hunts for a mistake that isn't there, and tries five times without waiting."
+        - when: { lock_category: lock_validation, lock_retry: false }
+          right: false
+          text: "With `validation` + `isRetryable: false`, Claude reads \"Check the instrument number\" and looks for a mistake that isn't there, so the loan never goes through."
+        - when: { lock_category: lock_business, lock_retry: true }
+          right: false
+          text: "With `business` + `isRetryable: true`, Claude reads \"A school rule forbids this\" and tries five times without waiting, then tells the teacher a rule blocks the loan."
+        - when: { lock_category: lock_business, lock_retry: false }
+          right: false
+          text: "Tagging a brief lock as `business` + `isRetryable: false` (\"A school rule forbids this\") makes Claude give up early and tell the teacher the loan is forbidden."
+        - when: { lock_category: lock_permission, lock_retry: true }
+          right: false
+          text: "With `permission` + `isRetryable: true`, Claude reads \"The head of the school can give access\", tries five times without waiting, then sends the teacher to the wrong person."
+        - when: { lock_category: lock_permission, lock_retry: false }
+          right: false
+          text: "With `permission` + `isRetryable: false`, Claude reads \"The head of the school can give access\" and sends the teacher to the wrong person for access they already have."
+    - id: access_case
+      title: "This teacher's account has no right to lend out the grand piano"
+      outcomes:
+        - when: { access_category: access_transient, access_retry: true }
+          right: false
+          text: "With `transient` + `isRetryable: true`, Claude reads \"Wait five seconds\" and tries five times for nothing. Waiting never gives this account permission."
+        - when: { access_category: access_transient, access_retry: false }
+          right: false
+          text: "With `transient` + `isRetryable: false`, Claude reads \"Wait five seconds\" and tells the teacher to try later, while the account still has no access."
+        - when: { access_category: access_validation, access_retry: true }
+          right: false
+          text: "With `validation` + `isRetryable: true`, Claude reads \"Check the instrument number\", tries five times for nothing, and hunts for a mistake in a valid number."
+        - when: { access_category: access_validation, access_retry: false }
+          right: false
+          text: "With `validation` + `isRetryable: false`, Claude reads \"Check the instrument number\" and looks for a mistake that isn't there when access was missing."
+        - when: { access_category: access_business, access_retry: true }
+          right: false
+          text: "With `business` + `isRetryable: true`, Claude reads \"A school rule forbids this\" and tries five times for nothing, blaming policy instead of missing account access."
+        - when: { access_category: access_business, access_retry: false }
+          right: false
+          text: "Tagging missing access as `business` + `isRetryable: false` (\"A school rule forbids this\") makes Claude call the grand piano off-limits, so nobody asks for account access."
+        - when: { access_category: access_permission, access_retry: true }
+          right: false
+          text: "Even though `permission` names \"The head of the school can give access\", `isRetryable: true` makes Claude burn five identical retries for nothing before stopping."
+        - when: { access_category: access_permission, access_retry: false }
+          right: true
+          text: "With `permission` + `isRetryable: false`, Claude skips retries immediately, follows \"The head of the school can give access\", and sends the teacher to the right person."
+  results:
+    - when: { lock_case: false, access_case: false }
+      line: "Wrong after both failures."
+      why: "Both failures led Claude down the wrong path—either stopping early on a brief lock, burning up to five retries on a block that can't pass, or giving the teacher the wrong next step."
+    - when: { lock_case: true, access_case: false }
+      line: "Right after one failure."
+      why: "Marking the brief save lock `transient` with retry let Claude wait and succeed; the grand piano access block still wasted retries or pointed the teacher to the wrong next step."
+    - when: { lock_case: false, access_case: true }
+      line: "Right after one failure."
+      why: "Marking missing grand piano access `permission` without retry sent the teacher straight to the head of the school; the brief save lock still stopped early or followed the wrong help line."
+    - when: { lock_case: true, access_case: true }
+      line: "Right after both failures."
+      why: "Pair `transient` with retry-after-wait for a brief save lock, and pair `permission` with no retry plus escalation to the right person for missing access."
+      note: "An expired server password looks temporary too, yet a person must renew it first—keep retry off (`isRetryable: false`) and name who can clear each block, since two permission blocks can need different people."

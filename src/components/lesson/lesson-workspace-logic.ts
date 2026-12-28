@@ -19,6 +19,7 @@ import {
   patchMatchesServerState,
   type UnconfirmedDraftSend,
 } from '@/lib/a2ui/step-resilience';
+import { shouldApplyRevision } from '@/lib/a2ui/workspace-client';
 
 type Patch = Record<string, unknown>;
 
@@ -35,6 +36,35 @@ export function draftBaseFromSurface(surface: PersistedSurfaceDTO): DraftBase {
     state: extractClientSurfaceState(surface),
     authoredContentSha256: surface.authoredContentSha256,
   };
+}
+
+/**
+ * Merges incoming server surfaces with the surfaces already shown on screen, refusing to rewind
+ * any surface to an older revision unless its authored content hash changed.
+ */
+export function selectNewestSurfaces(
+  current: readonly PersistedSurfaceDTO[],
+  incoming: readonly PersistedSurfaceDTO[],
+  bases?: Readonly<Record<string, DraftBase>>
+): PersistedSurfaceDTO[] {
+  const currentById = new Map(current.map((s) => [s.surfaceId, s]));
+  return incoming.map((candidate) => {
+    const existing = currentById.get(candidate.surfaceId);
+    if (!existing) return candidate;
+    const contentChanged =
+      Boolean(existing.authoredContentSha256) &&
+      Boolean(candidate.authoredContentSha256) &&
+      existing.authoredContentSha256 !== candidate.authoredContentSha256;
+    if (contentChanged) return candidate;
+    const baseRev = bases?.[candidate.surfaceId]?.revision;
+    if (
+      !shouldApplyRevision(existing.revision, candidate.revision) ||
+      !shouldApplyRevision(baseRev, candidate.revision)
+    ) {
+      return existing;
+    }
+    return candidate;
+  });
 }
 
 /**
@@ -202,6 +232,7 @@ export function reconcileDrafts(params: {
         patch: draft.patch,
         dirty: draft.dirty,
         authoredContentSha256: draft.base.authoredContentSha256,
+        baseState: draft.base.state,
       },
       server
     );
@@ -270,6 +301,7 @@ export function resolveSaveConflict(params: {
       patch: params.patch,
       dirty: true,
       authoredContentSha256: params.base.authoredContentSha256,
+      baseState: params.base.state,
     },
     params.server
   );
@@ -299,6 +331,62 @@ export function resolveSaveConflict(params: {
   return Object.keys(merge.mergedPatch).length > 0
     ? { kind: 'resend', patch: merge.mergedPatch }
     : { kind: 'already-saved' };
+}
+
+export type DraftPatch409Outcome =
+  | { kind: 'stale-retry' }
+  | { kind: 'stale-ignore' }
+  | { kind: 'adopt-server' }
+  | SaveConflictOutcome;
+
+/**
+ * Decides what to do when an in-flight draft PATCH returns 409.
+ *
+ * Accounts for `baseNow` advancing past `baseAtStart` while the PATCH was in flight (for example,
+ * a local Run/Send/Reset RPC committed on this tab and the learner then made new edits on top of
+ * `baseNow`):
+ * - If `server.revision <= baseNow.revision` (and content hash did not change), the 409 response
+ *   is already on screen or older, so we never run `resolveSaveConflict` or clear `latestPatch`.
+ * - If `server.revision > baseNow.revision`, `latestPatch` was built on top of `baseNow`, so
+ *   `resolveSaveConflict` runs against `baseNow` rather than the stale `baseAtStart`.
+ */
+export function resolveDraftPatch409(params: {
+  baseAtStart: DraftBase;
+  baseNow: DraftBase;
+  server: DraftBase;
+  latestPatch: Patch | undefined;
+  resolvingConflict?: boolean;
+  unconfirmedSends?: ReadonlyArray<UnconfirmedDraftSend>;
+}): DraftPatch409Outcome {
+  const baseAdvancedLocally =
+    !params.resolvingConflict && params.baseNow.revision > params.baseAtStart.revision;
+  const sameContent =
+    !params.baseNow.authoredContentSha256 ||
+    !params.server.authoredContentSha256 ||
+    params.baseNow.authoredContentSha256 === params.server.authoredContentSha256;
+  const serverOlderThanBaseNow = sameContent && params.server.revision < params.baseNow.revision;
+
+  if (
+    serverOlderThanBaseNow ||
+    (baseAdvancedLocally && sameContent && params.server.revision <= params.baseNow.revision)
+  ) {
+    return params.latestPatch ? { kind: 'stale-retry' } : { kind: 'stale-ignore' };
+  }
+  if (!params.latestPatch) {
+    return !sameContent || params.server.revision >= params.baseNow.revision
+      ? { kind: 'adopt-server' }
+      : { kind: 'stale-ignore' };
+  }
+  const effectiveBase = baseAdvancedLocally ? params.baseNow : params.baseAtStart;
+  const unconfirmedSends = baseAdvancedLocally
+    ? params.unconfirmedSends?.filter((entry) => entry.baseRevision >= effectiveBase.revision)
+    : params.unconfirmedSends;
+  return resolveSaveConflict({
+    base: effectiveBase,
+    patch: params.latestPatch,
+    server: params.server,
+    unconfirmedSends,
+  });
 }
 
 /** Whether a refreshed conversation holds a message that was not there before it was sent. */

@@ -37,6 +37,9 @@ const NORMALIZED_SECRET_KEYS = new Set([
   'isright',
 ]);
 
+/** Read-only view of all normalized secret field keys (for schema sync checks). */
+export const FORBIDDEN_NORMALIZED_SECRET_KEYS: ReadonlySet<string> = NORMALIZED_SECRET_KEYS;
+
 /**
  * Keys that are NEVER allowed anywhere in client payloads even AFTER a ConceptCheck is graded.
  */

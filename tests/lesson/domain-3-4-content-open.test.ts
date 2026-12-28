@@ -22,6 +22,7 @@ import {
   setPineconeAdapter,
 } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import { TOKENS_AS_COST_RE } from '../helpers/price-tokens';
 
 const APP_ORIGIN = 'http://127.0.0.1:3199';
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
@@ -65,7 +66,7 @@ const BANNED_LEARNER_PATTERNS: ReadonlyArray<{ name: string; re: RegExp }> = [
   { name: 'harness', re: /\bharness\b/i },
   { name: '$0', re: /(?<!\w)\$0(?![\d,])/ },
   { name: 'archetype', re: /\barchetype\b/i },
-  { name: 'tokens-as-cost', re: /\b(?:\$0|0)\s+tokens?\b|\btokens?\s+(?:cost|burn|used|spent|billed|per\s+turn|quota|budget)\b|\btoken\s+(?:cost|burn|quota|budget|limit|usage)\b/i },
+  { name: 'tokens-as-cost', re: TOKENS_AS_COST_RE },
   { name: 'version', re: /\bv\d+\.\d+(?:\.\d+)?\b/i },
   { name: 'TS_id', re: /\bTS\s+[1-5]\./ },
   { name: 'internal_id', re: /\b(?:beat_\d|asset_d\d|topic-\d-\d|chk_d\d|opt_[a-z0-9]{6,})\b/ },

@@ -632,7 +632,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
             args: { query: 'PreToolUse permissionDecision deny' },
             // The long prompt reproduces the live first-step threshold even when the old
             // local projection would allow it. A smaller first call leaves room for synthesis.
-            promptTokens: oldContextStillSent ? 34_500 : 22_000,
+            promptTokens: oldContextStillSent ? 34_500 : 21_000,
             completionTokens: 300,
           });
         }
@@ -677,7 +677,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       "SELECT status, input_tokens FROM turns WHERE session_id = $1 AND logical_turn_id = 'lt_long_history'",
       [sessionId]
     );
-    expect(turn.rows[0]).toEqual({ status: 'completed', input_tokens: 27_000 });
+    expect(turn.rows[0]).toEqual({ status: 'completed', input_tokens: 26_000 });
     const stored = await dbQuery<{ seq: number; message_text: string }>(
       'SELECT seq, message_text FROM messages WHERE session_id = $1 ORDER BY seq',
       [sessionId]

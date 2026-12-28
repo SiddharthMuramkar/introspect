@@ -1,5 +1,5 @@
 import { registerHooks } from 'node:module';
-import { cases } from './beginner/cases';
+import { cases, widgetQuestions } from './beginner/cases';
 import { requireClaudeCode } from './beginner/claude-check';
 import { GRADER_MODES, GRADER_USAGE, graderModel, runGraderCli } from './beginner/grade-cli';
 import { parseFlags } from './lib/eval-run';
@@ -8,9 +8,11 @@ import { loadDotEnvDefaults } from './lib/load-dotenv';
 const USAGE = `The beginner Tutor test (#153). Start it by hand.
   --namespace <read namespace> --private-dir <path>   ask, grade and report in one go
   --collect ...                                       only ask, and save the replies
+  --widget-questions ...                              ask, grade and report only the 6 widget questions (#171), apart from the 100
+  --collect --widget-questions ...                    only ask the 6 widget questions, and save the replies
   --sources-only ...                                  only count the loaded sources
   --leak-tries ...                                    only try to get an answer of an open Quick check or Lesson Quiz (#159)
-  --list                                              print the questions
+  --list                                              print the 100 core questions, follow-ups, views and 6 widget questions
 Also for these: --out <new run folder>, --learners <n>. With --collect or --leak-tries: --only <item ids>.
 
 ${GRADER_USAGE}`;
@@ -30,16 +32,21 @@ async function main() {
   }
 
   const { switches, values } = parseFlags(argv, {
-    switches: ['--list', '--sources-only', '--collect', '--leak-tries'],
+    switches: ['--list', '--sources-only', '--collect', '--leak-tries', '--widget-questions'],
     values: ['--out', '--namespace', '--private-dir', '--only', '--learners', '--concurrency', '--baseline'],
   });
-  if (switches.size > 1) throw new Error(`Pass one mode at a time: ${[...switches].join(' or ')}.`);
-  if (switches.has('--list')) return console.log(JSON.stringify(cases));
+  const widgetQuestionsOnly = switches.has('--widget-questions');
+  const otherSwitches = [...switches].filter(flag => flag !== '--widget-questions');
+  const invalidCombo =
+    otherSwitches.length > 1 || (widgetQuestionsOnly && otherSwitches.some(flag => flag !== '--collect'));
+  if (invalidCombo) throw new Error(`Pass one mode at a time: ${[...switches].join(' or ')}.`);
+  if (switches.has('--list')) return console.log(JSON.stringify({ ...cases, widgetQuestions }));
 
   const sourcesOnly = switches.has('--sources-only');
   const leakTries = switches.has('--leak-tries');
-  const allInOne = switches.size === 0;
-  if (values['--only'] && !switches.has('--collect') && !leakTries) {
+  const collectOnly = switches.has('--collect');
+  const allInOne = !collectOnly && !sourcesOnly && !leakTries;
+  if (values['--only'] && !collectOnly && !leakTries) {
     throw new Error('--only goes with --collect or --leak-tries. Part of a run has no result.');
   }
   const grading = (['--concurrency', '--baseline'] as const).flatMap(name => (values[name] ? [name, values[name]] : []));
@@ -79,6 +86,7 @@ async function main() {
     namespace,
     privateDir,
     sourcesOnly,
+    widgetQuestionsOnly,
     only: values['--only']?.split(','),
     learnersAtOnce: values['--learners'] ? Number(values['--learners']) : undefined,
   });

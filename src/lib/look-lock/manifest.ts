@@ -105,6 +105,29 @@ export const LOOK_LOCK_SCREENSHOT_NAMES = [
   'diagram-part-open',
   'diagram-guest-limit',
 
+  // Request Lab (10)
+  'request-lab',
+  'request-lab-reply',
+  'request-lab-done',
+  'request-lab-build',
+  'request-lab-error',
+  'request-lab-two-results',
+  'request-lab-size',
+  'request-lab-size-reply',
+  'request-lab-cache',
+  'request-lab-cache-read',
+
+  // What-if Lab (9)
+  'what-if',
+  'what-if-result',
+  'what-if-goal',
+  'what-if-run-again',
+  'change-a-fact',
+  'change-a-fact-wrong',
+  'change-a-fact-switched',
+  'change-a-fact-trick',
+  'change-a-fact-done',
+
   // New view (1)
   'another-way',
 

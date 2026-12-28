@@ -136,7 +136,8 @@ import {
   reconcileDrafts,
   requestLessonSession,
   requestLinkedStep,
-  resolveSaveConflict,
+  resolveDraftPatch409,
+  selectNewestSurfaces,
   type DraftBase,
   type LinkedStepOutcome,
 } from './lesson-workspace-logic';
@@ -1061,6 +1062,7 @@ export function ProductionLessonWorkspace({
   const hasRestoredComposerDraftRef = useRef<boolean>(false);
   const programmaticLessonScrollRef = useRef<boolean>(false);
   const programmaticLessonScrollSeqRef = useRef<number>(0);
+  const lessonManualScrollSeqRef = useRef<number>(0);
   const pendingAutoViewScrollRef = useRef<{
     logicalTurnId: string;
     originBeatIndex: number;
@@ -1253,8 +1255,12 @@ export function ProductionLessonWorkspace({
       errors: StepWidgetLoadErrorDTO[],
       scope: { learnerId: string; sessionId: string }
     ) => {
+      const guardedNext =
+        scope.sessionId === stateRef.current.sessionId
+          ? selectNewestSurfaces(stateRef.current.surfaces, next, draftBaseStateRef.current)
+          : next;
       const drafts = reconcileDrafts({
-        surfaces: next,
+        surfaces: guardedNext,
         overlay: stateRef.current.dirtyDraftOverlay,
         bases: draftBaseStateRef.current,
         readStored: (id) => readLocalSurfaceDraft(scope.learnerId, scope.sessionId, id),
@@ -1287,7 +1293,7 @@ export function ProductionLessonWorkspace({
           pendingRetrySurfaceIdsRef.current.add(id);
         }
       }
-      setSurfaces(next);
+      setSurfaces(guardedNext);
       setWidgetErrors(errors);
       if (drafts.contentReplaced) setDraftSyncNotice(CONTENT_REPLACED_NOTICE);
     },
@@ -1360,10 +1366,25 @@ export function ProductionLessonWorkspace({
   const closeTutorSheet = useCallback(() => {
     setTutorSheetOpen(false);
     const savedScroll = savedLessonScrollTopRef.current;
+    const scrollAtClose = lessonScrollRef.current?.scrollTop ?? savedScroll;
+    const manualScrollSeqAtClose = lessonManualScrollSeqRef.current;
     const returnFocusEl = savedFocusBeforeSheetRef.current ?? openTutorSheetBtnRef.current;
     requestAnimationFrame(() => {
-      if (lessonScrollRef.current) {
-        lessonScrollRef.current.scrollTop = savedScroll;
+      const pane = lessonScrollRef.current;
+      if (
+        pane &&
+        lessonManualScrollSeqRef.current === manualScrollSeqAtClose &&
+        pane.scrollTop !== savedScroll &&
+        (pane.scrollTop === scrollAtClose || (pane.scrollTop === 0 && savedScroll > 0))
+      ) {
+        const scrollSeq = ++programmaticLessonScrollSeqRef.current;
+        programmaticLessonScrollRef.current = true;
+        pane.scrollTop = savedScroll;
+        requestAnimationFrame(() => {
+          if (programmaticLessonScrollSeqRef.current === scrollSeq) {
+            programmaticLessonScrollRef.current = false;
+          }
+        });
       }
       if (returnFocusEl && document.contains(returnFocusEl)) {
         returnFocusEl.focus({ preventScroll: true });
@@ -2093,16 +2114,39 @@ export function ProductionLessonWorkspace({
               ? (stateRef.current.dirtyDraftOverlay[surfaceId] ?? options.overridePatch)
               : stateRef.current.dirtyDraftOverlay[surfaceId];
           const baseNow = draftBaseStateRef.current[surfaceId] ?? baseEntry;
-          if (
-            !options?.resolvingConflict &&
-            baseNow.revision > baseEntry.revision &&
-            !isNewestSurface(surfaceId, server.revision)
-          ) {
-            // An answer saved after this conflict is already on screen. Save what is left on top.
-            if (latestPatch) await sendSurfaceDraftOnce(surfaceId);
+          const outcome = resolveDraftPatch409({
+            baseAtStart: baseEntry,
+            baseNow,
+            server,
+            latestPatch,
+            resolvingConflict: options?.resolvingConflict,
+            unconfirmedSends: unconfirmedDraftSendsRef.current[surfaceId],
+          });
+
+          if (outcome.kind === 'stale-ignore') {
+            delete unconfirmedDraftSendsRef.current[surfaceId];
+            replaceDraftConflicts((prev) => {
+              const existing = prev[surfaceId];
+              if (!existing || existing.currentRevision > baseNow.revision) return prev;
+              const next = { ...prev };
+              delete next[surfaceId];
+              return next;
+            });
             return;
           }
-          if (!latestPatch) {
+          if (outcome.kind === 'stale-retry') {
+            // An answer saved after this conflict is already on screen. Save what is left on top.
+            replaceDraftConflicts((prev) => {
+              const existing = prev[surfaceId];
+              if (!existing || existing.currentRevision > baseNow.revision) return prev;
+              const next = { ...prev };
+              delete next[surfaceId];
+              return next;
+            });
+            await sendSurfaceDraftOnce(surfaceId);
+            return;
+          }
+          if (outcome.kind === 'adopt-server') {
             // An answer used the edit up while this save was on its way, so don't bring it back
             setSurfaces((prev) =>
               prev.map((s) => (s.surfaceId === surfaceId ? conflictBody.surface : s))
@@ -2111,12 +2155,6 @@ export function ProductionLessonWorkspace({
             delete unconfirmedDraftSendsRef.current[surfaceId];
             return;
           }
-          const outcome = resolveSaveConflict({
-            base: baseEntry,
-            patch: latestPatch,
-            server,
-            unconfirmedSends: unconfirmedDraftSendsRef.current[surfaceId],
-          });
 
           if (outcome.kind === 'conflict') {
             cancelDraftSave(surfaceId);
@@ -2127,7 +2165,7 @@ export function ProductionLessonWorkspace({
                 currentRevision: server.revision,
                 currentState: server.state,
                 currentSurface: conflictBody.surface,
-                localPatch: latestPatch,
+                localPatch: latestPatch!,
                 conflicts: outcome.conflicts,
               },
             }));
@@ -2380,11 +2418,15 @@ export function ProductionLessonWorkspace({
     (surfaceId: string) => {
       const conflict = draftConflictsRef.current[surfaceId];
       if (!conflict) return;
+      const revertedSurface: PersistedSurfaceDTO = {
+        ...conflict.currentSurface,
+        createSurfaceMessage: { ...conflict.currentSurface.createSurfaceMessage },
+      };
       setSurfaces((prev) =>
-        prev.map((s) => (s.surfaceId === surfaceId ? conflict.currentSurface : s))
+        prev.map((s) => (s.surfaceId === surfaceId ? revertedSurface : s))
       );
       draftBaseStateRef.current[surfaceId] = {
-        ...draftBaseFromSurface(conflict.currentSurface),
+        ...draftBaseFromSurface(revertedSurface),
         revision: conflict.currentRevision,
         state: conflict.currentState,
       };
@@ -2396,11 +2438,15 @@ export function ProductionLessonWorkspace({
   // Refreshes server state for a specific surface after a lost request/reply without reloading.
   const handleRefreshSurfaceState = useCallback(
     async (surfaceId: string): Promise<PersistedSurfaceDTO | null> => {
+      const epoch = navigationEpochRef.current;
       let outcome: { status: number; body: unknown };
       try {
         outcome = await requestLessonSession(lessonId, 'GET', { timeoutMs: 8_000 });
       } catch {
         throw new LessonActionError('no_answer');
+      }
+      if (!isMountedRef.current || epoch !== navigationEpochRef.current) {
+        return null;
       }
       if (outcome.status === 401) {
         handlePrepareSignIn();
@@ -2410,8 +2456,20 @@ export function ProductionLessonWorkspace({
         throw new LessonActionError('no_answer');
       }
       const sessionData = outcome.body as SessionStateResponse;
+      const currentBefore = stateRef.current.surfaces.find((s) => s.surfaceId === surfaceId) ?? null;
       hydrateFromSession(sessionData, { preserveLocalView: true });
-      return (sessionData.surfaces ?? []).find((s) => s.surfaceId === surfaceId) ?? null;
+      const incoming = (sessionData.surfaces ?? []).find((s) => s.surfaceId === surfaceId) ?? null;
+      if (!incoming) return null;
+      if (currentBefore) {
+        const contentChanged =
+          Boolean(currentBefore.authoredContentSha256) &&
+          Boolean(incoming.authoredContentSha256) &&
+          currentBefore.authoredContentSha256 !== incoming.authoredContentSha256;
+        if (!contentChanged && !shouldApplyRevision(currentBefore.revision, incoming.revision)) {
+          return currentBefore;
+        }
+      }
+      return incoming;
     },
     [lessonId, handlePrepareSignIn, hydrateFromSession]
   );
@@ -2436,6 +2494,7 @@ export function ProductionLessonWorkspace({
       const heldSave =
         options?.usesDraft && !options?.skipSurfaceCommit ? cancelDraftSave(surfaceId) : false;
       let succeeded = false;
+      let noAnswer = false;
 
       try {
         let res: Response;
@@ -2471,7 +2530,9 @@ export function ProductionLessonWorkspace({
           const notice = extractDegradationNotice(body);
           if (notice) setDegradationNotice(notice);
         }
-        if (res.status === 409 && body?.error === 'surface_stale_conflict' && body.surface) {
+        const staleConflictRefreshed =
+          res.status === 409 && body?.error === 'surface_stale_conflict' && Boolean(body.surface);
+        if (staleConflictRefreshed && body?.surface) {
           // Show the current activity now, then refresh for the new release and step text
           const current = body.surface;
           applyServerSurfaces(
@@ -2488,7 +2549,8 @@ export function ProductionLessonWorkspace({
           throw new LessonActionError(
             'server_error',
             describeRequestError(body, "That didn't go through. Try again.", res.status),
-            res.status
+            res.status,
+            staleConflictRefreshed ? 'surface_stale_conflict' : undefined
           );
         }
 
@@ -2509,8 +2571,18 @@ export function ProductionLessonWorkspace({
           }
         }
         return body;
+      } catch (err) {
+        if (err instanceof LessonActionError && err.kind === 'no_answer') {
+          noAnswer = true;
+        }
+        throw err;
       } finally {
-        if (heldSave && !succeeded && !draftConflictsRef.current[surfaceId]) {
+        if (
+          heldSave &&
+          !succeeded &&
+          !(noAnswer && options?.usesDraft) &&
+          !draftConflictsRef.current[surfaceId]
+        ) {
           scheduleDraftSave(surfaceId);
         }
       }
@@ -2550,6 +2622,11 @@ export function ProductionLessonWorkspace({
         { usesDraft: args.action === 'run_config' }
       );
     },
+    [invokeSurfaceRpc]
+  );
+
+  const handleLabAction = useCallback<NonNullable<WidgetCallbacksValue['onLabAction']>>(
+    (surfaceId, request) => invokeSurfaceRpc({ surfaceId, ...request }, { usesDraft: true }),
     [invokeSurfaceRpc]
   );
 
@@ -4060,6 +4137,7 @@ export function ProductionLessonWorkspace({
       onDraftChange: handleDraftChange,
       onRunSimulation: handleRunSimulation,
       onStepSimulation: handleStepSimulation,
+      onLabAction: handleLabAction,
       onSubmitConceptCheck: handleSubmitConceptCheck,
       onRevealConceptAnswer: handleRevealConceptAnswer,
       onValidateConfig: handleValidateConfig,
@@ -4085,6 +4163,7 @@ export function ProductionLessonWorkspace({
       handleDraftChange,
       handleRunSimulation,
       handleStepSimulation,
+      handleLabAction,
       handleSubmitConceptCheck,
       handleRevealConceptAnswer,
       handleValidateConfig,
@@ -4544,8 +4623,11 @@ export function ProductionLessonWorkspace({
         tabIndex={-1}
         data-testid="lesson-teaching-pane"
         onScroll={() => {
-          if (!programmaticLessonScrollRef.current && pendingAutoViewScrollRef.current) {
-            pendingAutoViewScrollRef.current.cancelled = true;
+          if (!programmaticLessonScrollRef.current) {
+            lessonManualScrollSeqRef.current += 1;
+            if (pendingAutoViewScrollRef.current) {
+              pendingAutoViewScrollRef.current.cancelled = true;
+            }
           }
         }}
         onWheel={() => {

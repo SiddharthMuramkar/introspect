@@ -1,6 +1,7 @@
 import type { Pool, QueryResult, QueryResultRow } from 'pg';
 import type { LessonNextStepDTO } from '@/lib/contracts';
 import { formatLearnerTitle, formatTopicTestName } from '@/lib/course/learner-copy';
+import { isLabWidgetKind } from '@/lib/labs/kinds';
 import type {
   ContentWidgetKind,
   ItemDifficulty,
@@ -1091,7 +1092,10 @@ export async function getPublicLesson(
       title: a.title,
       contentSha256: a.content_sha256,
       displayOrder: a.display_order,
-      asset: stripConceptCheckSecrets(a.asset_json),
+      // A lab's table of results stays on the server. The surface state holds what is on screen.
+      asset: isLabWidgetKind(a.widget_kind)
+        ? { asset_id: a.asset_id, widget_kind: a.widget_kind, title: a.title }
+        : stripConceptCheckSecrets(a.asset_json),
       sourceRefs: (Array.isArray(a.source_refs) ? a.source_refs : []).map((r) => ({
         refType: r.ref_type,
         refValue: r.ref_value,

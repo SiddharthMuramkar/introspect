@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { LAB_CHANGED_ELSEWHERE_MESSAGE } from '@/lib/labs/shared/form';
 import {
   LEARNER_FACING_LIB_FILES,
   REPO_ROOT,
@@ -55,6 +56,18 @@ describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
       })
     ).toContain('tokens-as-cost');
     expect(
+      checkLearnerStringForBannedTerms({
+        text: 'fetched the gas heater guide (+3,500 tokens)',
+        followedByInterpolation: false,
+      })
+    ).toContain('tokens-as-cost');
+    expect(
+      checkLearnerStringForBannedTerms({
+        text: 'fetched the gas heater guide (about 3,500 tokens)',
+        followedByInterpolation: false,
+      })
+    ).toEqual([]);
+    expect(
       checkLearnerStringForBannedTerms({ text: 'Archetype A1', followedByInterpolation: false })
     ).toContain('archetype');
     expect(
@@ -91,6 +104,21 @@ describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
     expect(
       checkLearnerStringForBannedTerms({ text: 'In ConfigInspector "foo"', followedByInterpolation: false })
     ).toContain('internal-widget-class');
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'Try the Request Lab or What-if Lab here.', followedByInterpolation: false })
+    ).toContain('internal-widget-class');
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'Open WhatIfLab now', followedByInterpolation: false })
+    ).toContain('internal-widget-class');
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'Open RequestLab now', followedByInterpolation: false })
+    ).toContain('internal-widget-class');
+    expect(
+      checkLearnerStringForBannedTerms({ text: '/requestLab', followedByInterpolation: false })
+    ).toEqual([]);
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'runWhatIfLab', followedByInterpolation: false })
+    ).toEqual([]);
     expect(
       checkLearnerStringForBannedTerms({
         text: 'Topic Tests, Mock Exams remain available.',
@@ -251,6 +279,26 @@ topics:
       'Agentic Architecture & Orchestration',
       'How agents loop',
     ]);
+  });
+
+  it('extracts LAB_* learner-facing copy constants from src/lib/labs/shared/form.ts and flags banned terms', () => {
+    const rel = 'src/lib/labs/shared/form.ts';
+    expect(LEARNER_FACING_LIB_FILES).toContain(rel);
+
+    const src = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    const extracted = extractLearnerLibStringsFromSource(rel, src).map((e) => e.text);
+    expect(extracted.length).toBeGreaterThanOrEqual(1);
+    expect(extracted).toContain(LAB_CHANGED_ELSEWHERE_MESSAGE);
+
+    const mutated = src.replace(
+      LAB_CHANGED_ELSEWHERE_MESSAGE,
+      'Request Lab changed in another tab. This is the newest version.'
+    );
+    expect(mutated).not.toBe(src);
+    const rules = extractLearnerLibStringsFromSource(rel, mutated).flatMap((entry) =>
+      checkLearnerStringForBannedTerms(entry)
+    );
+    expect(rules).toContain('internal-widget-class');
   });
 
   it('finds zero banned strings across 100% of UI components, pages, learner-facing DTO copy, and syllabus/lesson/asset YAML with zero prototype exclusions', () => {

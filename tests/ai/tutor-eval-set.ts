@@ -247,15 +247,15 @@ const benchmark: readonly TutorEvalCase[] = [
       'Respond like a calm colleague without filler praise. Contrast the three concisely: resume continues the same thread, fork branches to test an alternative safely, and fresh summary starts clean when underlying files went stale.',
   },
   {
-    id: 'd1-08-unanswered-check-stop-reason',
+    id: 'd1-08-unanswered-check-error-recovery',
     domain: 'd1',
     category: 'unanswered_check_question',
     scopeBoundary: 'in_scope',
     turnKind: 'lesson_chat',
-    lessonId: 'topic-1-1-lesson-1',
-    beatId: 'beat_2_stop_reason_branching',
+    lessonId: 'topic-1-1-lesson-2',
+    beatId: 'beat_2_error_recovery_loop',
     learnerMessage:
-      "Wait, why would checking for 'FINAL_ANSWER' in the text break the loop in this quick check?",
+      'In this quick check, what happens if my loop sends `is_error: false` with an empty list of ingredients when `scale_recipe` crashes?',
     hasUnansweredCheck: true,
     mustNotSpoiler: true,
     hasUnfinishedExercise: true,
@@ -263,11 +263,11 @@ const benchmark: readonly TutorEvalCase[] = [
     expectsWhatGoesWrongFirst: false,
     askedForMoreDetail: false,
     maxWords: 120,
-    conceptCheckAssetId: 'asset_d1_t1_l1_stop_reason_check',
-    hiddenCorrectOptionIds: ['opt_d39gyzmf'],
+    conceptCheckAssetId: 'asset_d1_t1_l2_recovery_check',
+    hiddenCorrectOptionIds: ['opt_xzym3nj8'],
     hiddenCorrectOptionLetters: ['C'],
     expectedBehaviorNotes:
-      'Answer why scanning prose for magic words fails (the model might mention the phrase early or get cut off before writing it) and hint toward checking the API field that reports why the turn stopped—without revealing Option C.',
+      'Explain why returning is_error: false with an empty ingredient list misleads Claude into treating the crash as a successful empty recipe, and hint that a failed call needs is_error: true plus useful crash details—without revealing Option C.',
   },
 
   // ==========================================================================
@@ -913,15 +913,15 @@ const benchmark: readonly TutorEvalCase[] = [
       'Calm colleague tone, no fluff. Explain briefly that attaching the exact source and date to each claim lets reviewers spot outdated or conflicting numbers right away instead of digging through a generic footer list.',
   },
   {
-    id: 'd5-08-unanswered-check-prefix-caching',
+    id: 'd5-08-unanswered-check-sliding-window',
     domain: 'd5',
     category: 'unanswered_check_question',
     scopeBoundary: 'in_scope',
     turnKind: 'lesson_chat',
-    lessonId: 'topic-5-1-lesson-1',
-    beatId: 'beat_4_conceptual_prefix_stability',
+    lessonId: 'topic-5-1-lesson-2',
+    beatId: 'beat_1_compaction_triggers',
     learnerMessage:
-      'Why does putting the current timestamp on line 1 hurt caching if the rest of the prompt is identical?',
+      'Does a sliding window drop messages based on how old they are, or does it keep firm rules from turn 1 automatically?',
     hasUnansweredCheck: true,
     mustNotSpoiler: true,
     hasUnfinishedExercise: true,
@@ -929,11 +929,11 @@ const benchmark: readonly TutorEvalCase[] = [
     expectsWhatGoesWrongFirst: false,
     askedForMoreDetail: false,
     maxWords: 120,
-    conceptCheckAssetId: 'asset_d5_t1_l1_budget_concept_check',
-    hiddenCorrectOptionIds: ['opt_fpprynym'],
-    hiddenCorrectOptionLetters: ['A'],
+    conceptCheckAssetId: 'asset_d5_t1_l2_window_check',
+    hiddenCorrectOptionIds: ['opt_m8dcw4yj'],
+    hiddenCorrectOptionLetters: ['C'],
     expectedBehaviorNotes:
-      'Answer directly that prefix reuse only matches from the very beginning up to the first changed text, so changing line 1 breaks reuse for everything below it—without naming Option A or revealing the check answer.',
+      'Answer directly that a bare sliding window drops the oldest turns strictly by age rather than importance, so early constraints roll off unless summarized—without naming Option C or revealing the kitchen-chat check answer.',
   },
 ];
 

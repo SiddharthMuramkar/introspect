@@ -15,13 +15,17 @@ import {
   ConceptCheckApi,
   ConfigInspectorApi,
   DebriefSummaryApi,
+  RequestLabApi,
   ScenarioWalkthroughApi,
   SimulationLabApi,
+  WhatIfLabApi,
 } from '@/lib/a2ui/ccaf-catalog-shared';
 import { ArchitectureDiagramView } from './widgets/ArchitectureDiagram';
 import { ConceptCheckView } from './widgets/ConceptCheck';
 import { ConfigInspectorView } from './widgets/ConfigInspector';
 import { DebriefSummaryView } from './widgets/DebriefSummary';
+import { RequestLabView } from './widgets/labs/RequestLab';
+import { WhatIfLabView } from './widgets/labs/WhatIfLab';
 import { ScenarioWalkthroughView } from './widgets/ScenarioWalkthrough';
 import { SimulationLabView } from './widgets/SimulationLab';
 
@@ -61,6 +65,16 @@ const DebriefSummaryImpl = createBinderlessComponentImplementation(
   ({ context }) => <DebriefSummaryView context={context} />
 );
 
+const RequestLabImpl = createBinderlessComponentImplementation(
+  RequestLabApi,
+  ({ context }) => <RequestLabView context={context} />
+);
+
+const WhatIfLabImpl = createBinderlessComponentImplementation(
+  WhatIfLabApi,
+  ({ context }) => <WhatIfLabView context={context} />
+);
+
 export const CCAF_REACT_COMPONENTS: ReactComponentImplementation[] = [
   SimulationLabImpl,
   ConceptCheckImpl,
@@ -68,6 +82,8 @@ export const CCAF_REACT_COMPONENTS: ReactComponentImplementation[] = [
   ArchitectureDiagramImpl,
   ScenarioWalkthroughImpl,
   DebriefSummaryImpl,
+  RequestLabImpl,
+  WhatIfLabImpl,
 ];
 
 let cachedReactCatalog: Catalog<ComponentApi, FunctionImplementation> | null = null;

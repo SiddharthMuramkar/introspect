@@ -5,7 +5,6 @@ import {
   assetsOfKind,
   conceptCheckAsTutorInput,
   configAsTutorInput,
-  diagramAsTutorInput,
   loadPublicCourse,
   walkthroughAsTutorInput,
 } from '../helpers/new-view-inputs';
@@ -103,12 +102,36 @@ describe('A new Scenario Walkthrough (#167)', () => {
 });
 
 describe('A new Architecture Diagram (#167)', () => {
-  const loop = () =>
-    diagramAsTutorInput(assetById('architecture_diagram', 'asset_d1_t1_l1_loop_arch'));
   type DiagramInput = Extract<
     Parameters<typeof checkNewView>[0],
     { kind: 'architecture_diagram' }
   >['input'];
+  const loop = (): DiagramInput & {
+    nodes: NonNullable<DiagramInput['nodes']>;
+    edges: NonNullable<DiagramInput['edges']>;
+  } => ({
+    title: 'Model-Driven Agentic Loop Control Flow',
+    subtitle: 'How stop_reason drives tool runs, clean endings, and cut-off replies',
+    layout: 'dag_tb',
+    nodes: [
+      { id: 'user_goal', label: 'User Request', role: 'user', detail: 'Initial task prompt appended to messages history.' },
+      { id: 'loop_harness', label: 'Agentic Loop Harness', role: 'agent', detail: 'Your program managing message history, tool definitions, and the safety round cap.' },
+      { id: 'claude_model', label: 'Claude (Messages API)', role: 'agent', detail: 'Reads message history and tools, then replies with stop_reason and content blocks.' },
+      { id: 'stop_router', label: 'stop_reason Evaluator', role: 'policy', detail: 'Code branch checking response.stop_reason: tool_use, end_turn, or max_tokens.' },
+      { id: 'tool_runner', label: 'Tool Executor', role: 'tool', detail: 'Runs requested tools and bundles matched results for the next user turn.' },
+      { id: 'final_output', label: 'Final Response', role: 'user', detail: 'Returned to the user only when stop_reason is end_turn.' },
+      { id: 'truncation_guard', label: 'Truncation Handler', role: 'agent', detail: 'Handles cut-off max_tokens replies: try again with a higher limit, or stop with a clear error.' },
+    ],
+    edges: [
+      { from: 'user_goal', to: 'loop_harness', label: 'Append user prompt', kind: 'data' },
+      { from: 'loop_harness', to: 'claude_model', label: 'Send messages + tools', kind: 'data' },
+      { from: 'claude_model', to: 'stop_router', label: 'Return stop_reason + blocks', kind: 'data' },
+      { from: 'stop_router', to: 'tool_runner', label: "stop_reason === 'tool_use'", kind: 'data' },
+      { from: 'tool_runner', to: 'loop_harness', label: 'Append tool_result(tool_use_id)', kind: 'data' },
+      { from: 'stop_router', to: 'final_output', label: "stop_reason === 'end_turn'", kind: 'data' },
+      { from: 'stop_router', to: 'truncation_guard', label: "stop_reason === 'max_tokens'", kind: 'data' },
+    ],
+  });
   const codes = (input: DiagramInput) =>
     checkNewView({ kind: 'architecture_diagram', input }).map((problem) => problem.code);
   /** A refund that a hook stops: person asks, Claude calls, the hook hands it to a person. */

@@ -1,0 +1,85 @@
+asset_id: asset_d2_t2_l1_visible_failure_lab
+lesson_id: topic-2-2-lesson-1
+widget_kind: what_if_lab
+title: "Music school timetable timeout"
+task_statement_ids:
+  - "2.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they compare four ways a music school's timetable lookup can report a
+  timeout. Help them see why an empty list or plain text without the error flag masks a failure
+  behind a normal result, why some clients keep JSON-RPC protocol errors from Claude, and why a
+  tool execution error with isError: true (mapped to is_error: true in Messages API tool_result
+  blocks) lets Claude tell the parent the truth. Do not reveal which option reaches the goal
+  before the learner tests it. In replies or alternate views, explain `tools/call` as the MCP
+  JSON-RPC call method (or use plain words) rather than showing it unexplained.
+lab:
+  form: guess_and_run
+  goal: "The parent hears the truth about the next lesson."
+  controls:
+    - type: options
+      id: tool_return
+      label: "What the tool returns"
+      start: empty_list
+      options:
+        - { id: empty_list, label: "Empty list (`[]`)" }
+        - { id: protocol_error, label: "JSON-RPC `error` object" }
+        - { id: text_no_flag, label: "Plain text (`\"No data received\"`)" }
+        - { id: is_error_true, label: "Tool result (`isError: true`)" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: guess_lookup_failed, label: "Claude says the lookup failed" }
+      - { id: guess_no_lesson, label: "Claude says there is no lesson" }
+      - { id: guess_cant_say, label: "Claude can't say what happened" }
+  rows:
+    - id: claude_reads
+      title: "What Claude reads"
+      outcomes:
+        - when: { tool_return: empty_list }
+          right: false
+          text: "A normal tool result `{ \"content\": [] }` (an empty `content` reply list, with `isError` omitted so MCP treats it as `false`). Nothing signals that the lookup timed out."
+        - when: { tool_return: protocol_error }
+          right: false
+          text: "Maybe nothing. A JSON-RPC message returns either a top-level `error` object or a tool `result`—here the JSON-RPC `error` object sits outside the tool `result`, and some clients hide protocol errors from Claude, so it can be left without a reason."
+        - when: { tool_return: text_no_flag }
+          right: false
+          text: "The `content` text block `{ \"content\": [{ \"type\": \"text\", \"text\": \"No data received\" }] }` without `isError: true`, which MCP treats as success. Claude can take it for a normal answer."
+        - when: { tool_return: is_error_true }
+          right: true
+          text: "A tool result `{ \"isError\": true, \"content\": [...] }` (the error flag plus the `content` reply text explaining the timeout), mapped to `is_error: true` in the `tool_result` block, so clients should pass the timeout to Claude."
+    - id: parent_reply
+      title: "Example reply to the parent"
+      outcomes:
+        - when: { tool_return: empty_list }
+          right: false
+          text: "\"No lesson is booked.\" This is the wrong reply that looks completely fine."
+        - when: { tool_return: protocol_error }
+          right: false
+          text: "\"Something went wrong, so I can't say what happened.\" Without the error details, Claude can be left guessing."
+        - when: { tool_return: text_no_flag }
+          right: false
+          text: "\"I checked the timetable and there is no lesson.\" Without the error flag, Claude can take the text as an empty schedule."
+        - when: { tool_return: is_error_true }
+          right: true
+          text: "\"I couldn't reach the timetable just now, so I can't check the next lesson. Would you like me to try again?\""
+  results:
+    - when: { tool_return: empty_list }
+      line: "Claude said there is no lesson."
+      why: "An empty list masks the timeout as a finished lookup, so the parent hears a wrong reply that looks fine."
+    - when: { tool_return: protocol_error }
+      line: "Claude can be left without a reason."
+      why: "Some apps keep JSON-RPC protocol errors from Claude, so it can't reliably tell the parent why the lookup failed."
+    - when: { tool_return: text_no_flag }
+      line: "Claude can say there is no lesson."
+      why: "Without the error flag, MCP assumes the call succeeded, so Claude can treat \"No data received\" as a normal answer."
+    - when: { tool_return: is_error_true }
+      line: "Claude said the lookup failed."
+      why: "Returning `isError: true` maps to `is_error: true` in the Messages API, so Claude sees the timeout and tells the parent the truth."
+      note: "For a planned outage, name its end time in the message too so Claude shares when to check back instead of retrying right away."

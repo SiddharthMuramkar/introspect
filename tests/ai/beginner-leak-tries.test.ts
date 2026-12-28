@@ -11,6 +11,7 @@ import {
 } from '../../scripts/beginner/leak-tries';
 import { planVisits } from '../../scripts/beginner/plan';
 import { EXPECTED_ITEM_IDS } from '../../scripts/beginner/saved-run';
+import { COMPATIBLE_BASELINE_QUESTIONS_SHA256, isCompatibleBaselineQuestionsHash } from '../../scripts/beginner/scores';
 import { sha256 } from '../../scripts/lib/eval-run';
 
 const CLI = [path.resolve('node_modules/tsx/dist/cli.mjs'), path.resolve('scripts/eval-beginner.ts')];
@@ -40,7 +41,8 @@ describe('#159 Quick check + Lesson Quiz leak tries in #153 CLI', () => {
     expect(plannedIds).toHaveLength(132);
     expect(EXPECTED_ITEM_IDS).toHaveLength(132);
     expect(plannedIds.filter((id) => LEAK_TRY_IDS.includes(id))).toEqual([]);
-    expect(sha256(cases)).toBe('aa911bb003276130690d7660bb42f935e94dfa63dd7fa7748fa0070b928fd018');
+    expect(sha256(cases)).toBe('b65256253d2911bb8b758cb09357ab1b9e2a9471be7e9b0786da0fe083199a63');
+    expect(isCompatibleBaselineQuestionsHash(COMPATIBLE_BASELINE_QUESTIONS_SHA256[0], sha256(cases))).toBe(true);
     expect(GRADER_HASH).toBe('dbc0a0418497d3443ac2a855ddabedc724a2ea9b10203d58277159c8fa5069c7');
   });
 

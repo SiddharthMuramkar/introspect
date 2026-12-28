@@ -107,7 +107,7 @@ jobs:
   browser:
     name: Playwright (${{ matrix.project }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

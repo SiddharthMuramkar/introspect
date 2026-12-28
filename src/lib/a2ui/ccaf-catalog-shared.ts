@@ -134,6 +134,20 @@ export const DebriefSummaryPropsSchema = z
   })
   .strict();
 
+export const RequestLabPropsSchema = z
+  .object({
+    title: DynamicStringSchema,
+    statePath: z.string().default('/requestLab'),
+  })
+  .strict();
+
+export const WhatIfLabPropsSchema = z
+  .object({
+    title: DynamicStringSchema,
+    statePath: z.string().default('/whatIfLab'),
+  })
+  .strict();
+
 export const SimulationLabApi: ComponentApi<typeof SimulationLabPropsSchema> = {
   name: 'SimulationLab',
   schema: SimulationLabPropsSchema,
@@ -164,6 +178,16 @@ export const DebriefSummaryApi: ComponentApi<typeof DebriefSummaryPropsSchema> =
   schema: DebriefSummaryPropsSchema,
 };
 
+export const RequestLabApi: ComponentApi<typeof RequestLabPropsSchema> = {
+  name: 'RequestLab',
+  schema: RequestLabPropsSchema,
+};
+
+export const WhatIfLabApi: ComponentApi<typeof WhatIfLabPropsSchema> = {
+  name: 'WhatIfLab',
+  schema: WhatIfLabPropsSchema,
+};
+
 export const CCAF_COMPONENT_APIS = [
   SimulationLabApi,
   ConceptCheckApi,
@@ -171,6 +195,8 @@ export const CCAF_COMPONENT_APIS = [
   ArchitectureDiagramApi,
   ScenarioWalkthroughApi,
   DebriefSummaryApi,
+  RequestLabApi,
+  WhatIfLabApi,
 ] as const;
 
 /**

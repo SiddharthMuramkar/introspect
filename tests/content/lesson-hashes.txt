@@ -1,3 +1,4 @@
+c674b48a3f1b539963583b6b8ba6c25ff6fac81f041a2bb94fca7cb954b6696e  content/fixtures/look-lock-frozen/labs/lessons/topic-1-1-lesson-1.yaml
 6f04f553449abc6ea70e378172d8963d89d2418c8ab300e092f22cd4315b88ad  content/fixtures/look-lock-frozen/simulator-rules/lessons/topic-1-3-lesson-1.yaml
 f28f7a9a590e08a1bb680053c507e730c721d84221974bd8fe45ba80008c63b8  content/fixtures/look-lock/lessons/topic-1-1-lesson-1.yaml
 7874c53cea7f38e33a70a38376a69737d084c2387f0f37366d1c46425369b77a  content/fixtures/look-lock/lessons/topic-2-1-lesson-1.yaml
@@ -5,7 +6,7 @@ f203208400d74a534118a2a9f4aa83aebf9ddb3ffbe72ef55ed1af6f453a7c6d  content/fixtur
 43920ccb55b7d3ff6a4b15b71abf9d189ee6cbcbd156542e1e4df14b884b6a00  content/fixtures/look-lock/lessons/topic-4-1-lesson-1.yaml
 c8f691168b8a022524be649779e294f6bb1674ee0ea71ff6400d9be8cf567237  content/fixtures/look-lock/lessons/topic-5-1-lesson-1.yaml
 690c60ae43bfe7bc264aa04ce7898f357ef934d752989683636653ff580bb4fd  content/fixtures/milestone-1/lessons/topic-1-3-lesson-3.yaml
-7fff9a362bbeffcfedcb220a7f3727c0ccc1c141725105138a79f257672acfde  content/lessons/domain-1/topic-1-1-lesson-1.yaml
+bb1f1d5f3d4c533767c9b0d42fe188147f7e0c86b7eef1e676ad993cc4e95501  content/lessons/domain-1/topic-1-1-lesson-1.yaml
 4c575179bc5c63e52b6459fc4656c13f4a078b3c4c7367e4ad6a68618707479a  content/lessons/domain-1/topic-1-1-lesson-2.yaml
 428357af47de50e580ea0a6c5c8f5a6886fb6628454f09d89b33f028cc1fd52b  content/lessons/domain-1/topic-1-2-lesson-1.yaml
 86e0154a25e22f4f30f68b4d9aad52b6b4a3c5da110b286f6a0a739146623a8f  content/lessons/domain-1/topic-1-2-lesson-2.yaml
@@ -17,7 +18,7 @@ a6b323fa431de08daafd8f053931cf0a295405149d4cae96f3112d985952c416  content/lesson
 db618b3b774587f2446a3782b91d033d08e391c3f9203c67f3b3e0bbec8b36c4  content/lessons/domain-1/topic-1-4-lesson-2.yaml
 734da50679c63bb562ebf2621e3840336fa814594a91472f239145a9d5c57aa6  content/lessons/domain-2/topic-2-1-lesson-1.yaml
 11d2013cd3e6edf47b1d2df8757ad79fc503097caad19ca54f192515ac4a3995  content/lessons/domain-2/topic-2-1-lesson-2.yaml
-d311f8ba9642200c5c83e8479ec87c0690603c791d69882c4ae29b2ce2432b92  content/lessons/domain-2/topic-2-2-lesson-1.yaml
+809a890d2efaefaf46f2ffc2da62de4c0b8b6984dbea7c8af9ca46cdd30a4f90  content/lessons/domain-2/topic-2-2-lesson-1.yaml
 f539263ee16dbd76767a304033647d4ba7ae094578f6e5646cfac682b8f2e4e8  content/lessons/domain-2/topic-2-3-lesson-1.yaml
 149159017a93404e81b874f0877ae964aaaf41394381ba21f5cfab574e747db7  content/lessons/domain-2/topic-2-3-lesson-2.yaml
 f742ce011a203f75823f31fa95477b421ff67939c89f67c1d6b57a891359d510  content/lessons/domain-2/topic-2-4-lesson-1.yaml
@@ -37,7 +38,7 @@ a99a91605f47e18cad5ddc4b01a009356b6d08e8a0e3140076908eb4c0001d8c  content/lesson
 f334d48cd59c29b022197ad7f25018e7f5159b795f39d4dbd7f71d3abe487551  content/lessons/domain-4/topic-4-2-lesson-3.yaml
 6a75a0c2ff4d40e9e8b196a3b70f0629e5e4c21880c2a69727e2466fcb05bc4c  content/lessons/domain-4/topic-4-3-lesson-1.yaml
 21a0cea0bd1fde06484f87a271cf380ecfbb9875f62749ad0072e549da1371e9  content/lessons/domain-4/topic-4-4-lesson-1.yaml
-7d7769030483d1853301cb797232e285e76c5eb5156ca4d29e3df8ca2a657d5d  content/lessons/domain-5/topic-5-1-lesson-1.yaml
+9aa578c3d507cea792ba5d0378010c705e957bac95866068ae2e623132e98581  content/lessons/domain-5/topic-5-1-lesson-1.yaml
 5e0c9005b0416f751332be100acf013c11c5c19b58a67f6f357f08386d1500bf  content/lessons/domain-5/topic-5-1-lesson-2.yaml
 f306264a7bbce6e4bef60ceba2d58e50edb6bf1f0f4ccc65cd97a5df19c6f3c2  content/lessons/domain-5/topic-5-2-lesson-1.yaml
 3f3963bf9d712b923d79ca69f6308fd64aab72b51bbc35cf9093fb65ad34cccf  content/lessons/domain-5/topic-5-2-lesson-2.yaml

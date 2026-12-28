@@ -1,0 +1,125 @@
+asset_id: asset_d1_t1_l1_round_limit_lab
+lesson_id: topic-1-1-lesson-1
+widget_kind: what_if_lab
+title: "Warehouse stock check and stuck job"
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  Do not give the learner a number for the round limit or tell them which option is right
+  before they reach the goal (and never spoil answers in alternate views or "From your tutor"
+  boxes, and use only realistic engineering distractors). Use "round limit" and "Claude API"
+  rather than unexplained "max-iteration cap", "circuit breaker", or "Messages API".
+  Reinforce that end_turn ends a normal run, Claude cannot see the program's round counter
+  (so telling Claude the limit in its instructions does not stop the counter), eight
+  one-per-round lookups still need one extra round for the final report (and even with
+  parallel tool calls requesting all eight lookups in round 1, Claude still needs a second
+  round to read the tool results and write the final report—never 1 round), a low limit with
+  "Return what it has" leaves customers unaware of missing warehouses, and removing the limit
+  leaves nothing to stop a stuck loop from spending money.
+lab:
+  form: guess_and_run
+  goal: "Finish the stock check of eight warehouses and handle the stuck job safely."
+  controls:
+    - type: number
+      id: limit
+      label: "Limit on rounds"
+      min: 1
+      max: 50
+      start: 3
+      error: "Enter a whole number from 1 to 50."
+      ranges:
+        - { id: r1, from: 1, to: 1 }
+        - { id: r2_6, from: 2, to: 6 }
+        - { id: r7, from: 7, to: 7 }
+        - { id: r8, from: 8, to: 8 }
+        - { id: r9_14, from: 9, to: 14 }
+        - { id: r15_50, from: 15, to: 50 }
+    - type: options
+      id: at_limit
+      label: "When the limit is reached"
+      start: return
+      options:
+        - { id: report, label: "Report what's missing" }
+        - { id: return, label: "Return what it has" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: both, label: "Both go right" }
+      - { id: one, label: "Only one" }
+      - { id: none, label: "Neither" }
+  rows:
+    - id: stock_check
+      title: "Stock check of eight warehouses"
+      outcomes:
+        - when: { limit: r1, at_limit: return }
+          right: false
+          text: "Round 1 checked 1 warehouse and stopped after 1 round; the report misses 7 and looks finished."
+        - when: { limit: r1, at_limit: report }
+          right: false
+          text: "Round 1 checked 1 warehouse and stopped after 1 round, reporting 7 warehouses missing. The job isn't finished."
+        - when: { limit: r2_6, at_limit: return }
+          right: false
+          text: "Rounds 1–{limit} checked {limit} warehouses and stopped after {limit} rounds; the report misses {8 - limit} and looks finished."
+        - when: { limit: r2_6, at_limit: report }
+          right: false
+          text: "Rounds 1–{limit} checked {limit} warehouses and stopped after {limit} rounds, reporting {8 - limit} warehouses missing. The job isn't finished."
+        - when: { limit: r7, at_limit: return }
+          right: false
+          text: "Rounds 1–7 checked 7 warehouses and stopped after 7 rounds; the report misses 1 and looks finished."
+        - when: { limit: r7, at_limit: report }
+          right: false
+          text: "Rounds 1–7 checked 7 warehouses and stopped after 7 rounds, reporting 1 warehouse missing. The job isn't finished."
+        - when: { limit: r8, at_limit: return }
+          right: false
+          text: "Rounds 1–8 checked warehouses 1–8. All 8 lookups ran, with no round left for the report. It returned Claude's latest text as final."
+        - when: { limit: r8, at_limit: report }
+          right: false
+          text: "Rounds 1–8 checked warehouses 1–8. All 8 lookups ran, with no round left for the report. It reported the stop, so the job isn't finished."
+        - when: { limit: [r9_14, r15_50] }
+          right: true
+          text: "Finished in 9 rounds: rounds 1–8 checked all 8 warehouses; round 9 wrote the final report and ended on `end_turn`."
+    - id: stuck_job
+      title: "Stuck job (keeps calling the same tool)"
+      outcomes:
+        - when: { limit: r1, at_limit: return }
+          right: false
+          text: "Ran 1 round: round 1 called the tool and hit the limit, then returned what it had as if the job finished."
+        - when: { limit: [r2_6, r7, r8, r9_14, r15_50], at_limit: return }
+          right: false
+          text: "Ran {limit} rounds: rounds 1–{limit} kept calling the same tool, then returned what it had as if the job finished."
+        - when: { limit: r1, at_limit: report }
+          right: true
+          text: "Ran 1 round: round 1 called the tool and hit the limit, then stopped and reported that the job isn't finished."
+        - when: { limit: [r2_6, r7, r8, r9_14, r15_50], at_limit: report }
+          right: true
+          text: "Ran {limit} rounds: rounds 1–{limit} kept calling the same tool, then stopped and reported that the job isn't finished."
+  results:
+    - when: { stock_check: false, stuck_job: false, limit: [r1, r2_6, r7] }
+      line: "Neither went right."
+      why: "A limit of {limit} cut the stock check off early, and both unfinished jobs returned what they had without warning."
+    - when: { stock_check: false, stuck_job: false, limit: r8 }
+      line: "Neither went right."
+      why: "Eight rounds ran every lookup but left no round for Claude to write the report, and neither cut-off job reported that it stopped early."
+    - when: { stock_check: false, stuck_job: true, limit: [r1, r2_6, r7] }
+      line: "Only one went right."
+      why: "The stuck job was stopped and reported, but a limit of {limit} cut the stock check off before all eight warehouses were checked."
+    - when: { stock_check: false, stuck_job: true, limit: r8 }
+      line: "Only one went right."
+      why: "The stuck job was stopped and reported, but 8 rounds finished the lookups with no round left for Claude to write the report."
+    - when: { stock_check: true, stuck_job: false }
+      line: "Only one went right."
+      why: "The stock check ended on `end_turn` after 9 rounds, but the stuck job ran for {limit} rounds and returned an unfinished result as if it were done."
+    - when: { stock_check: true, stuck_job: true, limit: r9_14 }
+      line: "Both went right."
+      why: "The stock check finished on `end_turn` after 9 rounds (8 lookups plus 1 round to write the report), and the stuck job stopped at {limit} rounds and reported that it wasn't finished—treating the round limit as a safety stop, not the finish line."
+      note: "A few repeated lookups would cut this job off."
+    - when: { stock_check: true, stuck_job: true, limit: r15_50 }
+      line: "Both went right."
+      why: "The stock check finished on `end_turn` after 9 rounds (8 lookups plus 1 round to write the report), and the stuck job stopped at {limit} rounds and reported that it wasn't finished—treating the round limit as a safety stop, not the finish line."

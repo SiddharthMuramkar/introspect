@@ -40,6 +40,7 @@ export default defineConfig({
         '**/source-marks-155.spec.ts',
         '**/fix-rounds-165.spec.ts',
       ],
+      grepInvert: /@desktop-only/,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 390, height: 844 },
