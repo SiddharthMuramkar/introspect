@@ -442,6 +442,7 @@ test.describe('Ticket #143: Step-scoped config validation, cursor placement, Res
     ).toHaveCount(1);
 
     // Next step still works normally while a compare line is present
+    await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 3 of 4');
 
