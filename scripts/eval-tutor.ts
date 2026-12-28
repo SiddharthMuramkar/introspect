@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ModelMessage, UIMessage } from 'ai';
+import type { ResolvedTutorTurnPolicy } from '../src/lib/ai/turn-policy';
 import type { LoadedLessonBundle } from '../src/lib/content/loader';
 import type { PublicLessonDTO } from '../src/lib/content/projections';
 import type {
@@ -586,13 +587,11 @@ export async function runEvalTutor(
     { convertToModelMessages },
     { buildCompactedPromptContext, buildLessonImmutableSystemPrompt },
     {
-      LITHOSAI_MODEL_ID,
-      TUTOR_MAX_COMPLETION_TOKENS,
       TUTOR_MAX_INPUT_TOKENS,
       TUTOR_MAX_STEPS,
       createLithosChatModel,
       getLithosProviderOptions,
-      resolveTutorReasoningEffort,
+      resolveTutorTurnPolicy,
     },
     { loadContentRelease },
     { parseTeachingBeats },
@@ -686,19 +685,22 @@ export async function runEvalTutor(
         messages,
         tools: { search_docs: buildEvalSearchDocsTool() },
         maxSteps: TUTOR_MAX_STEPS,
-        maxOutputTokens: Math.min(1_024, TUTOR_MAX_COMPLETION_TOKENS),
+        maxOutputTokens: 1_024,
         providerOptions: getLithosProviderOptions(evalCase.turnKind),
       }));
 
   const saved = options.sources ? await readDocsSnapshot(options.sources) : null;
   const source =
     saved?.snapshot ?? (process.env.PINECONE_API_KEY?.trim() ? 'pinecone' : 'fallback');
+  // A run can mix turn kinds, and with them tiers and efforts.
+  const listPolicies = (read: (policy: ResolvedTutorTurnPolicy) => string) =>
+    [...new Set(cases.map((c) => read(resolveTutorTurnPolicy(c.turnKind))))].join(',');
   const identity: EvalRunIdentity = {
     evalName: 'tutor',
     label: options.label ?? 'unlabelled',
     mode: 'live',
-    modelId: LITHOSAI_MODEL_ID,
-    reasoningEffort: [...new Set(cases.map((c) => resolveTutorReasoningEffort(c.turnKind)))].join(','),
+    modelId: listPolicies((policy) => policy.modelId),
+    reasoningEffort: listPolicies((policy) => policy.reasoningEffort),
     sources: saved?.id ?? (source === 'pinecone' ? 'pinecone' : 'lesson_refs_fallback'),
     caseSetSha256: sha256(cases.map((c) => [c.id, c.lessonId, c.beatId, c.learnerMessage])),
     // Built without citations and widgets, whose contents vary from run to run.
@@ -743,7 +745,7 @@ export async function runEvalTutor(
       },
       generatedAt: updatedAt,
       label: identity.label,
-      modelId: LITHOSAI_MODEL_ID,
+      modelId: identity.modelId,
       citationMode: results.find((r) => r.citationMode)?.citationMode ?? 'lesson_refs_fallback',
       selectedCases: cases.length,
       summary: summarizeEvalRun(results, cases.length),
@@ -805,8 +807,8 @@ export async function runEvalTutor(
       responseText: reply.text,
       ttftMs: reply.ttftMs,
       totalMs: reply.totalMs,
-      modelId: LITHOSAI_MODEL_ID,
-      reasoningEffort: resolveTutorReasoningEffort(evalCase.turnKind),
+      modelId: resolveTutorTurnPolicy(evalCase.turnKind).modelId,
+      reasoningEffort: resolveTutorTurnPolicy(evalCase.turnKind).reasoningEffort,
       citationMode: lessonCitations.mode,
       ...(reply.toolCalls ? { toolCalls: reply.toolCalls } : {}),
       ...(onScreenCheck ? { onScreenCheck } : {}),

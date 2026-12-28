@@ -2,13 +2,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   LITHOSAI_MODEL_ID,
   LITHOSAI_TOOL_CHOICE,
-  TUTOR_REASONING_EFFORT_BY_TURN_KIND,
+  TUTOR_ALLOWED_REASONING_EFFORTS,
+  TUTOR_TURN_POLICY,
   createLithosChatModel,
   createTutorTurnRuntimeContext,
   getLithosProviderOptions,
   lithosErrorSchema,
   lithosErrorStructure,
   resolveTutorReasoningEffort,
+  resolveTutorTurnPolicy,
   runWithTutorTurnContext,
   type TutorTurnKind,
 } from '@/lib/ai/lithosai';
@@ -37,7 +39,7 @@ function buildSseResponse(chunks: Array<Record<string, unknown>>, headers?: Reco
   });
 }
 
-describe('Turn-scoped LithosAI Base 1214 reasoning_effort policy & auto tool_choice (ADR-0007)', () => {
+describe('Tutor tier and reasoning_effort by turn kind, and auto tool_choice (ADR-0009)', () => {
   afterEach(() => {
     resetAllTestAdapters();
   });
@@ -45,13 +47,7 @@ describe('Turn-scoped LithosAI Base 1214 reasoning_effort policy & auto tool_cho
   it('maps each Tutor turn kind to none or low in one server-side policy table and never allows max', () => {
     expect(LITHOSAI_MODEL_ID).toBe('deepseek-ai/DeepSeek-V4.1-Flash');
     expect(LITHOSAI_TOOL_CHOICE).toBe('auto');
-    expect(TUTOR_REASONING_EFFORT_BY_TURN_KIND).toEqual({
-      lesson_chat: 'none',
-      show_another_way: 'low',
-      debrief: 'low',
-      drill: 'low',
-    });
-    expect(Object.values(TUTOR_REASONING_EFFORT_BY_TURN_KIND)).not.toContain('max');
+    expect(TUTOR_ALLOWED_REASONING_EFFORTS).toEqual(['none', 'low']);
 
     expect(resolveTutorReasoningEffort('lesson_chat')).toBe('none');
     expect(resolveTutorReasoningEffort('show_another_way')).toBe('low');
@@ -70,6 +66,33 @@ describe('Turn-scoped LithosAI Base 1214 reasoning_effort policy & auto tool_cho
     expect(getLithosProviderOptions('drill')).toEqual({
       lithosai: { reasoningEffort: 'low' },
     });
+  });
+
+  it('keeps Lesson chat on Base, and uses Ultra for the other turns only when the setting is exactly 1', () => {
+    const tiers = () =>
+      (['lesson_chat', 'show_another_way', 'debrief', 'drill'] as const).map(
+        (kind) => resolveTutorTurnPolicy(kind).tier
+      );
+    const previous = process.env.TUTOR_ULTRA_ENABLED;
+    try {
+      for (const off of [undefined, '', '0', 'true', '1 ', 'yes']) {
+        if (off === undefined) delete process.env.TUTOR_ULTRA_ENABLED;
+        else process.env.TUTOR_ULTRA_ENABLED = off;
+        expect(tiers()).toEqual(['base', 'base', 'base', 'base']);
+      }
+      process.env.TUTOR_ULTRA_ENABLED = '1';
+      expect(tiers()).toEqual(['base', 'ultra', 'ultra', 'ultra']);
+      expect(resolveTutorTurnPolicy('debrief').modelId).toBe(
+        'deepseek-ai/DeepSeek-V4.1-Flash-ultra'
+      );
+    } finally {
+      if (previous === undefined) delete process.env.TUTOR_ULTRA_ENABLED;
+      else process.env.TUTOR_ULTRA_ENABLED = previous;
+    }
+  });
+
+  it('gives extra practice the same row as going over mistakes, because the turn reserves before it opens an activity', () => {
+    expect(TUTOR_TURN_POLICY.drill).toEqual(TUTOR_TURN_POLICY.debrief);
   });
 
   it.each<[TutorTurnKind, 'none' | 'low']>([

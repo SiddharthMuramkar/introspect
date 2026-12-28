@@ -75,6 +75,8 @@ teaching_beats:
     check_goal: "Learner separates explicit written authority boundaries and direct human requests from subjective sentiment cues."
     asset_ids:
       - asset_d5_t2_l1_escalation_concept_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
     learner:
       title: "When written rules require a person"
       explain: |
@@ -132,6 +134,11 @@ teaching_beats:
     check_goal: "Learner identifies how canUseTool pauses for human approval with structured feedback and when PreToolUse is needed."
     asset_ids:
       - asset_d5_t2_l1_escalation_walkthrough
+    pinned_source_refs:
+      - "agent-sdk/hooks#block-the-action-when-a-callback-fails"
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+      - "agent-sdk/permissions#how-permissions-are-evaluated"
+      - "agent-sdk/permissions#allow-and-deny-rules"
     learner:
       title: "When a tool call needs a person's yes"
       explain: |
@@ -171,3 +178,31 @@ teaching_beats:
         - "Should the packet link to the full transcript too?"
         - "How should the packet note a failed lookup?"
         - "What should the agent tell the user after handoff?"
+
+checked_facts:
+  - id: failed_hook_lets_the_call_go_on
+    wrong_belief: "A rule in a hook always holds, even when the code of the hook crashes."
+    fact: "The exam guide says that a hook enforces a rule for certain and a prompt does not, but today, if a PreToolUse hook in the Agent SDK (your code that runs before a tool call) crashes, the call still goes on to the normal permission checks, unless you set the hook to block on failure."
+    sources:
+      - "agent-sdk/hooks#block-the-action-when-a-callback-fails"
+      - "exam-guide/ccar-f-v1.2#page-7-task-statement-15-apply-agent-sdk-hooks-"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/hooks#block-the-action-when-a-callback-fails"
+    steps:
+      - beat_3_can_use_tool_gates
+  - id: customer_who_asks_for_a_person_gets_one
+    wrong_belief: "The agent should first finish an easy task, and only upset customers need a person."
+    fact: "When a customer clearly asks for a person, the agent hands over at once, even if it could solve the problem itself."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=21"
+    steps:
+      - beat_1_deterministic_escalation_triggers
+  - id: canusetool_does_not_see_every_call
+    wrong_belief: "canUseTool runs before every tool call, so it is a safe place for a strict limit."
+    fact: "canUseTool does not see every tool call: it runs only when no earlier check has already allowed or refused the call, and tools listed in allowedTools are normally allowed before it."
+    sources:
+      - "agent-sdk/permissions#how-permissions-are-evaluated"
+      - "agent-sdk/permissions#allow-and-deny-rules"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/permissions#how-permissions-are-evaluated"
+    steps:
+      - beat_3_can_use_tool_gates

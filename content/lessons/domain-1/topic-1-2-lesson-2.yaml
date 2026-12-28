@@ -70,6 +70,9 @@ teaching_beats:
       self-contained five-part brief that does.
     asset_ids:
       - asset_d1_t2_l2_spawning_walkthrough
+    pinned_source_refs:
+      - "claude-code/sub-agents#what-loads-at-startup"
+      - "agent-sdk/subagents#forked-subagents"
     learner:
       title: "What a new subagent knows"
       explain: |
@@ -109,6 +112,10 @@ teaching_beats:
       subagent can't see. Quiz 2 practises the Task wiring from Exam Guide v1.2.
     asset_ids:
       - asset_d1_t2_l2_isolation_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
+      - "claude-code/sub-agents#restrict-which-subagents-can-be-spawned"
+      - "agent-sdk/agent-loop#tool-permissions"
     learner:
       title: "Wire up AgentDefinition and the Task tool"
       explain: |
@@ -143,6 +150,11 @@ teaching_beats:
       another's result.
     asset_ids:
       - asset_d1_t2_l2_spawning_walkthrough
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
+      - "claude-code/sub-agents#restrict-which-subagents-can-be-spawned"
+      - "agent-sdk/agent-loop#tool-permissions"
+      - "agent-sdk/subagents#benefits-of-using-subagents"
     learner:
       title: "Run several workers"
       explain: |
@@ -174,6 +186,12 @@ teaching_beats:
       brief for the uncovered gap, sent by the coordinator.
     asset_ids:
       - asset_d1_t2_l2_refinement_check
+    pinned_source_refs:
+      - "claude-code/sub-agents#what-loads-at-startup"
+      - "agent-sdk/subagents#forked-subagents"
+      - "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
+      - "claude-code/sub-agents#restrict-which-subagents-can-be-spawned"
+      - "agent-sdk/agent-loop#tool-permissions"
     learner:
       title: "When a report comes back incomplete"
       explain: |
@@ -188,3 +206,37 @@ teaching_beats:
         - "How can a coordinator spot a gap that no worker mentioned?"
         - "How should the final report show a gap that couldn't be filled?"
         - "Could a leaf worker ever need the Task tool?"
+
+checked_facts:
+  - id: new_subagent_no_conversation
+    wrong_belief: "A subagent can always see the conversation that the coordinator had before."
+    fact: "A new subagent starts without the conversation, unless it is a fork, which starts with a copy of it."
+    sources:
+      - "claude-code/sub-agents#what-loads-at-startup"
+      - "agent-sdk/subagents#forked-subagents"
+    official_url: "https://code.claude.com/docs/en/sub-agents#what-loads-at-startup"
+    steps:
+      - beat_1_context_isolation
+      - beat_4_coordinator_refinement
+  - id: task_tool_is_now_agent
+    wrong_belief: "`Task` and `Agent` are two different tools, or subagents only work today if the tool is in `allowedTools`."
+    fact: "The exam guide calls the tool that starts subagents `Task` and says `allowedTools` must include it; today it is called `Agent` (old `Task(...)` entries in settings and agent definitions still work), and `allowedTools` only approves tools in advance, so tools that aren't listed are still available."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
+      - "claude-code/sub-agents#restrict-which-subagents-can-be-spawned"
+      - "agent-sdk/agent-loop#tool-permissions"
+    official_url: "https://code.claude.com/docs/en/sub-agents#restrict-which-subagents-can-be-spawned"
+    steps:
+      - beat_2_agent_definition_contract
+      - beat_3_parallel_task_fanout
+      - beat_4_coordinator_refinement
+  - id: many_calls_in_one_reply
+    wrong_belief: "To run subagents at the same time, you need your own queue workers, or one `Task` call in each turn."
+    fact: "The coordinator can start several subagents at the same time by asking for all of them in one reply, with one `Task` (today `Agent`) call for each."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
+      - "agent-sdk/subagents#benefits-of-using-subagents"
+      - "claude-code/sub-agents#restrict-which-subagents-can-be-spawned"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/subagents#benefits-of-using-subagents"
+    steps:
+      - beat_3_parallel_task_fanout

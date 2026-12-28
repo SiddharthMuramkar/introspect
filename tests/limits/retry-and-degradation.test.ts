@@ -26,7 +26,6 @@ import {
   executeWithNeonFailClosed,
 } from '@/lib/limits/degradation';
 import { setTutorQuotaConfigOverrideForTests } from '@/lib/limits/quotas';
-import { computeWorstCaseAttemptReservation } from '@/lib/limits/pricing';
 import {
   listAssessmentIncidentsForLearner,
   recordApprovedMakeGood,
@@ -65,12 +64,12 @@ const NAMESPACE = 'ns-t37-degrad-v1';
 
 const SAVED_CHUNKS: RetrievedChunk[] = [
   {
-    id: 'agent-sdk/hooks#pretooluse#000',
+    id: 'agent-sdk/hooks#add-context-and-block-a-tool#000',
     score: null,
     chunkText:
       'PreToolUse hooks return permissionDecision: "deny" deterministically before tool execution.',
     headingPath: 'Claude Agent SDK > Hooks > PreToolUse',
-    sectionKey: 'agent-sdk/hooks#pretooluse',
+    sectionKey: 'agent-sdk/hooks#add-context-and-block-a-tool',
     docSlug: 'agent-sdk/hooks',
     sourcePortal: 'code_docs',
     examDomains: ['d1'],
@@ -78,7 +77,7 @@ const SAVED_CHUNKS: RetrievedChunk[] = [
     productArea: 'agent-sdk',
     scopeStatus: 'in_scope',
     symbols: ['PreToolUse', 'permissionDecision'],
-    citationUrl: 'https://platform.claude.com/docs/en/agent-sdk/hooks#pretooluse',
+    citationUrl: 'https://platform.claude.com/docs/en/agent-sdk/hooks#add-context-and-block-a-tool',
     docTitle: 'Claude Agent SDK Hooks',
     docVersion: '2026-12',
     chunkIndex: 0,
@@ -460,7 +459,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
             headers: { 'content-type': 'application/json', 'retry-after': '1' },
           });
         }
-        return makeTextSse('Recovered on pre-output retry [1].', 210, 55);
+        return makeTextSse('PreToolUse hooks return permissionDecision deny after pre-output retry [1].', 210, 55);
       },
     });
 
@@ -484,7 +483,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
 
     expect(res.status).toBe(200);
     const sse = await res.text();
-    expect(sse).toContain('Recovered on pre-output retry [1].');
+    expect(sse).toContain('PreToolUse hooks return permissionDecision deny after pre-output retry [1].');
     expect(capturedBodies).toHaveLength(2);
 
     // BOTH attempts kept turn-scoped Base 1214 / none / auto (ZERO change on retry!)
@@ -601,7 +600,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     );
     expect(reservation.rows).toHaveLength(1);
     expect(reservation.rows[0].status).toBe('settled');
-    expect(reservation.rows[0].reserved_completion_tokens).toBe(32_768);
+    expect(reservation.rows[0].reserved_completion_tokens).toBe(4_096);
     expect(reservation.rows[0].actual_completion_tokens).toBe(Math.ceil(Buffer.byteLength('Partial reply', 'utf8') / 4));
     expect(Number(reservation.rows[0].actual_cost_microusd)).toBeGreaterThan(0);
   });
@@ -640,7 +639,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
       })}\n\n`;
     const partial = event([{
       index: 0,
-      delta: { role: 'assistant', content: 'Verified reply [1].' },
+      delta: { role: 'assistant', content: 'PreToolUse hooks return permissionDecision deny before tool execution [1].' },
       finish_reason: null,
     }], 40);
     const terminal = event([{ index: 0, delta: {}, finish_reason: 'stop' }], reportedCompletion);
@@ -666,7 +665,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
       }),
     }));
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain('Verified reply [1].');
+    expect(await res.text()).toContain('PreToolUse hooks return permissionDecision deny before tool execution [1].');
     const reservation = await dbQuery(
       `SELECT status, reserved_completion_tokens, actual_completion_tokens
          FROM spend_reservations WHERE logical_turn_id = $1`,
@@ -674,7 +673,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     );
     expect(reservation.rows).toEqual([{
       status: expectedStatus,
-      reserved_completion_tokens: 32_768,
+      reserved_completion_tokens: 4_096,
       actual_completion_tokens: expectedCompletion,
     }]);
   });
@@ -771,7 +770,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
                   choices: [
                     {
                       index: 0,
-                      delta: { content: 'Pre-dispatch overhead measured accurately [1].' },
+                      delta: { content: 'PreToolUse hooks return permissionDecision deny; overhead measured [1].' },
                       finish_reason: null,
                     },
                   ],
@@ -839,7 +838,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
       const overheadMs = Number(overheadRaw);
 
       const sse = await res.text();
-      expect(sse).toContain('Pre-dispatch overhead measured accurately [1].');
+      expect(sse).toContain('PreToolUse hooks return permissionDecision deny; overhead measured [1].');
       expect(attempt).toBe(2);
       expect(injectedEngineDbDelay).toBe(true);
       expect(firstDispatchPerfMs).not.toBeNull();
@@ -889,7 +888,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     const { sessionId } = (await sessionResponse.json()) as { sessionId: string };
 
     const seedLearner = await upsertLearnerByWorkOsUserId(`wos_launch_seed_${window}`, `launch-seed-${window}@example.com`);
-    const { reservedCostMicrousd } = computeWorstCaseAttemptReservation();
+    const reservedCostMicrousd = 14_746; // Lesson chat: 32,768 input and 4,096 output at Base prices
     const spent = cap - reservedCostMicrousd + 1;
     const previousDays = window === 'monthly' ? 21 : 0;
     const spendPerPreviousDay = 9_500_000;
@@ -903,7 +902,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
       [seedLearner.id, spent - Math.max(0, previousDays - 1) * spendPerPreviousDay, spendPerPreviousDay, previousDays]
     );
 
-    const providerFetch = vi.fn(async () => makeTextSse('The available evidence gives the answer [1].'));
+    const providerFetch = vi.fn(async () => makeTextSse('PreToolUse hooks return permissionDecision deny before tool execution [1].'));
     setLithosAdapter({ apiKey: 'test-key', baseUrl: 'https://lithosai.test/v1', fetch: providerFetch });
     const sendTurn = (logicalTurnId: string) => tutorPost(
       new Request(`${APP_ORIGIN}/api/tutor`, {
@@ -925,7 +924,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     await dbQuery('UPDATE spend_reservations SET reserved_cost_microusd = reserved_cost_microusd - 1 WHERE id = $1', [`launch_spend_${previousDays}`]);
     const allowed = await sendTurn(`lt_${window}_at_cap`);
     expect(allowed.status).toBe(200);
-    expect(await allowed.text()).toContain('The available evidence gives the answer [1].');
+    expect(await allowed.text()).toContain('PreToolUse hooks return permissionDecision deny before tool execution [1].');
     expect(providerFetch).toHaveBeenCalledTimes(1);
   });
 

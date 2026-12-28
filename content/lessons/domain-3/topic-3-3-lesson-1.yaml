@@ -60,6 +60,8 @@ teaching_beats:
     check_goal: "Learner explains how Plan Mode prevents broken partial edits during exploratory analysis and chooses how to start a one-line change that outside customers depend on."
     asset_ids:
       - asset_d3_t3_l1_plan_mode_walkthrough
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-14-task-statement-34-determine-when-to-use-"
     learner:
       title: "What Plan Mode does"
       explain: |
@@ -92,6 +94,9 @@ teaching_beats:
     check_goal: "Learner tells wide searches that suit the built-in Explore subagent from a known edit that belongs in the main conversation."
     asset_ids:
       - asset_d3_t3_l1_plan_mode_check
+    pinned_source_refs:
+      - "claude-code/sub-agents#built-in-subagents"
+      - "exam-guide/ccar-f-v1.2#page-14-task-statement-34-determine-when-to-use-"
     learner:
       title: "When to plan and when to delegate search"
       explain: |
@@ -161,3 +166,30 @@ teaching_beats:
         - "How do I leave Plan Mode without approving the plan?"
         - "How do I recover if premature edits already broke several files?"
         - "Should I start a fresh session after approving a plan?"
+
+checked_facts:
+  - id: approved_plan_may_still_ask_per_edit
+    wrong_belief: "After you approve the plan, Claude makes all the edits without asking again."
+    fact: "When you approve a plan, you also choose what happens next: Claude can edit without asking, or you can approve each edit yourself."
+    sources: []
+    official_url: "https://code.claude.com/docs/en/permission-modes#review-and-approve-a-plan"
+    steps:
+      - beat_1_plan_mode_readonly_boundary
+      - beat_4_challenging_and_executing_plan
+  - id: plan_mode_commands_can_change_files
+    wrong_belief: "Nothing can change in your files while Claude is in Plan Mode."
+    fact: "The exam guide calls Plan Mode a safe way to explore before you change anything, but today a shell command that runs during planning can still change your files."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-14-task-statement-34-determine-when-to-use-"
+    official_url: "https://code.claude.com/docs/en/permission-modes#analyze-before-you-edit-with-plan-mode"
+    steps:
+      - beat_1_plan_mode_readonly_boundary
+  - id: explore_reports_and_does_not_edit
+    wrong_belief: "The Explore subagent finds the bug and also fixes the file itself."
+    fact: "The built-in Explore subagent, a separate helper, searches the code and sends a summary back to your main conversation, and it does not have the Edit and Write tools for changing files."
+    sources:
+      - "claude-code/sub-agents#built-in-subagents"
+      - "exam-guide/ccar-f-v1.2#page-14-task-statement-34-determine-when-to-use-"
+    official_url: "https://code.claude.com/docs/en/sub-agents#built-in-subagents"
+    steps:
+      - beat_2_when_to_plan

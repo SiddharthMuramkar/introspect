@@ -1445,4 +1445,82 @@ describe('25-30 Labeled Golden Retrieval Evaluation & Release Gates', () => {
       else delete process.env.PINECONE_INDEX_HOST;
     }
   });
+
+  it('retries transient Pinecone 429 RESOURCE_EXHAUSTED on fetchCoreLessonSources and fails fast on non-429 errors', async () => {
+    let attempts = 0;
+    const transport: PineconeSearchTransport = {
+      async search() {
+        return { namespace: 'cca-f-test-ns', matches: [] };
+      },
+      async fetch() {
+        attempts += 1;
+        if (attempts <= 2) {
+          throw new Error(
+            'PineconeBadRequestError: {"code":8,"message":"RESOURCE_EXHAUSTED: Max 5 fetch by metadata requests per second"}'
+          );
+        }
+        return {
+          namespace: 'cca-f-test-ns',
+          documents: {
+            'agent-sdk/hooks#outputs#000': {
+              chunk_text: 'PreToolUse hook outputs',
+              heading_path: 'Hooks > Outputs',
+              section_key: 'agent-sdk/hooks#outputs',
+              doc_slug: 'agent-sdk/hooks',
+              source_portal: 'code_docs',
+              exam_domains: ['d1'],
+              task_statements: ['1.5'],
+              product_area: 'agent-sdk',
+              scope_status: 'core',
+              symbols: ['PreToolUse'],
+              citation_url: 'https://code.claude.com/docs/en/agent-sdk/hooks#outputs',
+              doc_title: 'Hooks',
+              doc_version: '2026-12-23',
+              chunk_index: 0,
+              chunk_count: 1,
+            },
+          },
+          pagination: {},
+          usage: { readUnits: 5 },
+        };
+      },
+      async rerank() {
+        return { data: [] };
+      },
+    };
+
+    const res = await fetchCoreLessonSources(
+      [{ type: 'section', sectionKey: 'agent-sdk/hooks#outputs' }],
+      {
+        namespace: 'cca-f-test-ns',
+        transport,
+        ruTracking: { enabled: false },
+        rateLimitRetryBaseMs: 1,
+      }
+    );
+    expect(attempts).toBe(3);
+    expect(res.chunks).toHaveLength(1);
+    expect(res.ruUnitsConsumed).toBe(5);
+
+    let fatalAttempts = 0;
+    const fatalTransport: PineconeSearchTransport = {
+      ...transport,
+      async fetch() {
+        fatalAttempts += 1;
+        throw new Error('500 Internal Server Error');
+      },
+    };
+    await expect(
+      fetchCoreLessonSources(
+        [{ type: 'section', sectionKey: 'agent-sdk/hooks#outputs' }],
+        {
+          namespace: 'cca-f-test-ns',
+          transport: fatalTransport,
+          ruTracking: { enabled: false },
+          rateLimitRetryBaseMs: 1,
+        }
+      )
+    ).rejects.toThrow('500 Internal Server Error');
+    expect(fatalAttempts).toBe(1);
+  });
 });

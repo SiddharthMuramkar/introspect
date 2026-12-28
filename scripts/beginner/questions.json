@@ -1,0 +1,1680 @@
+[
+  {
+    "id": "d1-01",
+    "lessonId": "topic-1-1-lesson-1",
+    "step": 1,
+    "objective": "1.1",
+    "question": "so claude connect to my mysql and run lookup_order by himself? where i put the db password for him",
+    "means": "They think Claude runs the tool on its own and needs access to their database. They do not see that their own program runs it.",
+    "facts": [
+      "Claude never runs their code or touches their database; it only sends back a request with the tool name and the inputs",
+      "Their own program (the harness) runs lookup_order, so the database password stays in their app and is never given to Claude",
+      "Their program sends the output back to Claude as a tool result, and Claude continues from there"
+    ],
+    "misconception": "Claude executes the tool itself, so it needs database credentials.",
+    "passages": [
+      "platform/how-tool-use-works#user-defined-tools-client-executed"
+    ]
+  },
+  {
+    "id": "d1-02",
+    "lessonId": "topic-1-1-lesson-1",
+    "step": 2,
+    "objective": "1.1",
+    "question": "the reply have text inside alredy so claude is finish no? why the response code still say tool_use",
+    "means": "They take any text in a reply as the final answer. They also call stop_reason a 'response code', maybe mixing it up with an HTTP status code.",
+    "facts": [
+      "Text in a reply does not mean Claude is finished; one reply can hold both text and a tool request",
+      "The field is stop_reason: on tool_use, run the tool, send the result back and continue; on end_turn, Claude is finished",
+      "stop_reason is a field in the reply that says why Claude stopped, not an HTTP response code"
+    ],
+    "misconception": "If the reply contains text, it is the final answer and the loop can stop.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-5-task-statement-11-design-and-implement-a",
+      "platform/handle-tool-calls#handling-results-from-client-tools"
+    ]
+  },
+  {
+    "id": "d1-03",
+    "lessonId": "topic-1-1-lesson-1",
+    "step": 3,
+    "objective": "1.1",
+    "question": "why i must send claude his own reply back?? he wrote it. he dont remember it like session in laravel",
+    "means": "The Lesson assumed they know that the API keeps no conversation for them between calls. They expect something like a server-side Laravel session.",
+    "facts": [
+      "With the Messages API, Claude sees only what is in the request, so their program must send the conversation again on each call",
+      "The next request holds the original messages, Claude's full reply with its tool_use blocks, and a user message with the tool results",
+      "Each tool_result must match the id of a tool_use block in that reply, so leaving the reply out breaks the match"
+    ],
+    "misconception": "The API remembers the chat on the server, so sending only the new tool result is enough.",
+    "passages": [
+      "platform/handle-tool-calls#handling-results-from-client-tools",
+      "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
+    ]
+  },
+  {
+    "id": "d1-04",
+    "lessonId": "topic-1-2-lesson-1",
+    "step": 1,
+    "objective": "1.2",
+    "question": "coordinator is like laravel horizon? it just push jobs to the workers or its also a claude",
+    "means": "They can't tell if the coordinator is plain queue software or an AI agent that thinks about the work.",
+    "facts": [
+      "The coordinator is itself an agent (a Claude model running in a loop), not a queue manager with fixed rules",
+      "It decides how to split the work and which subagents to start, then checks and combines their results into one answer",
+      "Subagents report back to the coordinator and do not talk to each other directly"
+    ],
+    "misconception": "The coordinator is only a dispatcher that pushes jobs and does no reasoning.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen"
+    ]
+  },
+  {
+    "id": "d1-05",
+    "lessonId": "topic-1-2-lesson-1",
+    "step": 2,
+    "objective": "1.2",
+    "question": "why not start all the subagents every time, more safe no? then nothing get missed",
+    "means": "They believe that running the full team every time guarantees full coverage, so choosing between subagents looks like a risk to them.",
+    "facts": [
+      "The coordinator should read the request and start only the subagents it needs, not always the full team",
+      "Starting everyone does not guarantee coverage: things get missed when the topic is split too narrowly and a part is in nobody's brief",
+      "Extra subagents cost more tokens and can repeat each other's work"
+    ],
+    "misconception": "More subagents always means better coverage, so always run the full pipeline.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-5-task-statement-12-orchestrate-multi-agen",
+      "claude-code/best-practices#know-what-subagents-cost"
+    ]
+  },
+  {
+    "id": "d1-06",
+    "lessonId": "topic-1-2-lesson-1",
+    "step": 4,
+    "objective": "1.2",
+    "question": "what is context window again, like memory_limit in php? and why coordinator care how long is the report",
+    "means": "They have no working picture of a context window. They think of server RAM, so they can't see why a long report is a problem.",
+    "facts": [
+      "A context window is all the text Claude can see in one run (instructions, messages, tool results), not server memory",
+      "Each subagent has its own window; its searching and reading stay there and only its final report goes back to the coordinator",
+      "Every report takes space in the coordinator's limited window, so it should be short but keep the findings and sources"
+    ],
+    "misconception": "It is a RAM setting on the server that can be raised, and all agents share it.",
+    "passages": [
+      "claude-code/sub-agents#run-parallel-research",
+      "agent-sdk/agent-loop#the-context-window"
+    ]
+  },
+  {
+    "id": "d1-07",
+    "lessonId": "topic-1-2-lesson-2",
+    "step": 1,
+    "objective": "1.3",
+    "question": "ok so subagent 2 need what subagent 1 found, he just read it from the shared memory right",
+    "means": "They assume that subagents in one team share memory or can see each other's results.",
+    "facts": [
+      "There is no shared memory: a new subagent does not see the coordinator's chat or another subagent's results",
+      "The coordinator must put the complete findings from subagent 1 into the prompt (brief) of subagent 2",
+      "So subagent 2 has to start after subagent 1 has reported back"
+    ],
+    "misconception": "Subagents of the same coordinator share context automatically.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
+    ]
+  },
+  {
+    "id": "d1-08",
+    "lessonId": "topic-1-2-lesson-2",
+    "step": 2,
+    "objective": "1.3",
+    "question": "im lost. Task or Agent?? which one i write in allowedTools",
+    "means": "The Lesson gives two names for one tool and two meanings for allowedTools. They want to know which to answer in the exam and which to use in code.",
+    "facts": [
+      "For the exam: the tool is Task, and the coordinator's allowedTools must include \"Task\" to start subagents",
+      "In current code the same tool is called Agent; it was renamed from Task",
+      "In current code allowedTools only approves tools in advance, so Agent also works when it is not listed"
+    ],
+    "misconception": "They are two different tools, or the exam answer should be Agent because that is the current name.",
+    "passages": [
+      "claude-code/sub-agents#restrict-which-subagents-can-be-spawned",
+      "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv",
+      "agent-sdk/agent-loop#tool-permissions"
+    ]
+  },
+  {
+    "id": "d1-09",
+    "lessonId": "topic-1-2-lesson-2",
+    "step": 3,
+    "objective": "1.3",
+    "question": "how they run at same time? i need 3 queue workers running on my server or i send 3 requests one after one",
+    "means": "They know parallel work only as queue workers that they start themselves. They don't see that the coordinator's one reply starts all the subagents.",
+    "facts": [
+      "The coordinator asks for all three in one single reply, with several Task (Agent) calls in it, not one call per turn",
+      "The Agent SDK runs the subagents, so they do not set up queue workers for this",
+      "This is only for jobs that do not need each other's result; the total wait is then about the slowest one, not the sum"
+    ],
+    "misconception": "Parallel means one Task call per turn, or it needs their own queue workers.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv",
+      "agent-sdk/subagents#benefits-of-using-subagents"
+    ]
+  },
+  {
+    "id": "d1-10",
+    "lessonId": "topic-1-3-lesson-1",
+    "step": 1,
+    "objective": "1.4",
+    "question": "if i write IMPORTANT NEVER SKIP THIS in system prompt then its 100% no? why i need code also",
+    "means": "They believe that a strong enough instruction works like a rule in code.",
+    "facts": [
+      "A prompt instruction is usually followed but never guaranteed; its failure rate is not zero, even in capitals",
+      "When a miss does real harm, such as skipping an identity check before a refund, code must enforce the order",
+      "A hook or gate in code blocks the second tool until the first check has really passed"
+    ],
+    "misconception": "Stronger or louder wording in the system prompt makes the rule certain.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w",
+      "claude-code/best-practices#deterministic-and-non-deterministic-instructions"
+    ]
+  },
+  {
+    "id": "d1-11",
+    "lessonId": "topic-1-3-lesson-1",
+    "step": 2,
+    "objective": "1.4",
+    "question": "why not just static $verified = true ? php clean it after every request anyway",
+    "means": "The Lesson assumed they know about long-running programs. In normal PHP each request starts clean, so they can't see how one customer's value could reach another customer.",
+    "facts": [
+      "Here one running program serves many chats at the same time, so it does not start clean for each request as normal PHP does",
+      "One shared variable would let the first customer's passed check open the tool for everybody else",
+      "Keep a separate record for each chat under its session_id, which the hook receives with every call"
+    ],
+    "misconception": "A static or global variable is safe because it is reset on every request.",
+    "passages": []
+  },
+  {
+    "id": "d1-12",
+    "lessonId": "topic-1-3-lesson-1",
+    "step": 4,
+    "objective": "1.4",
+    "question": "why i must send customer id, amount, reason and all this. the support guy can open the chat and read it",
+    "means": "They assume that the human can see the chat, so the structured handoff looks like double work.",
+    "facts": [
+      "The person who takes over often has no access to the conversation, so the handoff must be enough by itself",
+      "It should hold the customer ID, the root cause (why the agent stopped), the amount and a recommended action"
+    ],
+    "misconception": "Passing the chat, or only a flag that says 'escalated', is enough for the human.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-7-task-statement-14-implement-multi-step-w"
+    ]
+  },
+  {
+    "id": "d1-13",
+    "lessonId": "topic-1-3-lesson-2",
+    "step": 1,
+    "objective": "1.5",
+    "question": "so this webhook is like middleware in laravel? and what is mcp__ with 2 underscore, is it typo",
+    "means": "They mix up hook and webhook and wants to check their middleware picture. They also don't know that the double underscore is part of the tool's name.",
+    "facts": [
+      "It is a hook, not a webhook: their own code that Claude Code or the Agent SDK runs at a set moment, such as before a tool call",
+      "Middleware is a fair comparison: PreToolUse runs before the tool and can block or change the call, PostToolUse runs after it",
+      "The double underscore is not a typo: MCP tools are named mcp__<server>__<tool>, and the matcher needs that full name"
+    ],
+    "misconception": "A hook is a URL that Claude calls from outside, and the name can be written with one underscore or only the tool name.",
+    "passages": [
+      "agent-sdk/hooks#how-hooks-work",
+      "claude-code/hooks#match-mcp-tools"
+    ]
+  },
+  {
+    "id": "d1-14",
+    "lessonId": "topic-1-3-lesson-2",
+    "step": 2,
+    "objective": "1.5",
+    "question": "exit 1 is error so it stop the refund too. why they use 2",
+    "means": "They know from the terminal that any code except 0 means failure, so they expect exit 1 to block the call.",
+    "facts": [
+      "In a PreToolUse hook, exit code 2 is the one that blocks the call, and the text on stderr is given to Claude as the reason",
+      "Exit 1 counts as a hook that failed, not as a 'no', so by default the refund still goes ahead",
+      "The other way to block is exit 0 with JSON that has permissionDecision \"deny\""
+    ],
+    "misconception": "Any non-zero exit code blocks the tool call.",
+    "passages": [
+      "claude-code/hooks#exit-code-output"
+    ]
+  },
+  {
+    "id": "d1-15",
+    "lessonId": "topic-1-3-lesson-2",
+    "step": 3,
+    "objective": "1.5",
+    "question": "can i check the amount in PostToolUse and if its over 500 then deny, it will rollback like db transaction ?",
+    "means": "They think that a hook after the tool can cancel what the tool did, like a MySQL rollback.",
+    "facts": [
+      "PostToolUse runs after the tool has already run, so the money is already sent; it can't block or undo it",
+      "A limit on the amount must be checked in PreToolUse, which can deny the call before it runs",
+      "PostToolUse is for the result, for example turning a raw timestamp into a readable date before Claude reads it"
+    ],
+    "misconception": "A deny in PostToolUse reverses the tool call.",
+    "passages": [
+      "claude-code/hooks#posttooluse-decision-control"
+    ]
+  },
+  {
+    "id": "d1-16",
+    "lessonId": "topic-1-4-lesson-1",
+    "step": 2,
+    "objective": "1.6",
+    "question": "gate here is same Gate::define from laravel? which user permission it check",
+    "means": "The word 'gate' makes them think of Laravel authorization. They don't see that it checks the model's output between two steps.",
+    "facts": [
+      "It is not about users or permissions; it only shares the name with Laravel's Gate",
+      "A gate is a check in their own code between two model calls, on the output of the first one (for example a word count)",
+      "If the output fails the check, the next step does not run on it"
+    ],
+    "misconception": "The gate is an authorization check on who may run the next step.",
+    "passages": [
+      "anthropic-research/building-effective-agents#workflow-prompt-chaining"
+    ]
+  },
+  {
+    "id": "d1-17",
+    "lessonId": "topic-1-4-lesson-1",
+    "step": 2,
+    "objective": "1.6",
+    "question": "if claude review every file alone then all 20 files are reviewed. why one more step after, its waste",
+    "means": "They think that 20 separate file reviews add up to a full review. They miss the bugs that sit between files.",
+    "facts": [
+      "A review of one file can't see problems between files, for example a function changed in one file and still called the old way in another",
+      "So a separate cross-file pass comes after the per-file reviews",
+      "The per-file calls are still needed, because one prompt with all the files spreads Claude's attention too thin"
+    ],
+    "misconception": "Checking each file separately covers everything, so the cross-file pass is duplicate work.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit",
+      "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-"
+    ]
+  },
+  {
+    "id": "d1-18",
+    "lessonId": "topic-1-4-lesson-1",
+    "step": 3,
+    "objective": "1.6",
+    "question": "i dont get dynamic decomposition. its the same while loop from lesson 1 no? whats new",
+    "means": "They see the same loop again and can't tell what is different from a chain, or when they would choose it.",
+    "facts": [
+      "They are right that it can run in the same kind of loop; what is new is how the work is split, not the loop",
+      "In prompt chaining they fix the steps in advance; in dynamic decomposition the agent makes the next subtasks from what it finds",
+      "Use a chain for predictable work, and dynamic decomposition for open-ended work such as adding tests to an old codebase"
+    ],
+    "misconception": "It is a different technology from the loop, or it is always better than a chain because it is more flexible.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
+    ]
+  },
+  {
+    "id": "d1-19",
+    "lessonId": "topic-1-4-lesson-2",
+    "step": 2,
+    "objective": "1.7",
+    "question": "i resume the session tuesday but i changed 2 files monday night. claude see the new code automaticly yes?",
+    "means": "They think that resuming a session also reloads the files that Claude read before.",
+    "facts": [
+      "No: a resumed session brings back the old conversation, with the file contents as Claude read them then",
+      "With only two changed files, resume, tell Claude which files changed and have it read those again",
+      "If a lot has changed, a new session with a short structured summary is more reliable"
+    ],
+    "misconception": "Resume refreshes files and data by itself.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-8-task-statement-17-manage-session-state-r"
+    ]
+  },
+  {
+    "id": "d1-20",
+    "lessonId": "topic-1-4-lesson-2",
+    "step": 3,
+    "objective": "1.7",
+    "question": "so i make a new branch of the chat and trainee can edit files there, my files stay safe. like git right",
+    "means": "They mix up a session fork with a git branch and thinks that the files are separated too.",
+    "facts": [
+      "A fork copies only the conversation history, not the files on disk",
+      "If the forked session edits a file, that change is real and every session in the same folder sees it",
+      "What stays safe is the original conversation: the fork gets its own session ID and the original history does not change"
+    ],
+    "misconception": "fork_session gives a separate copy of the project files, as a git branch would.",
+    "passages": [
+      "agent-sdk/sessions#fork-to-explore-alternatives"
+    ]
+  },
+  {
+    "id": "d2-01",
+    "lessonId": "topic-2-1-lesson-1",
+    "step": 1,
+    "objective": "2.1",
+    "question": "if in system prompt i write \"always check the order first\" claude will call get_order_status every time? even when the description say dont use it for that",
+    "means": "They think of the description as the one rule that decides. They do not see why a normal sentence in the system prompt can also push Claude to a tool.",
+    "facts": [
+      "Yes, it can happen: broad or keyword-like wording in the system prompt can pull Claude to a tool even when the tool description is well written",
+      "The fix is to review the system prompt and reword that line so it agrees with the description, for example by saying when the order check is needed"
+    ],
+    "misconception": "A good description always wins over the system prompt, so making the description longer is enough.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-9-task-statement-21-design-effective-tool-"
+    ]
+  },
+  {
+    "id": "d2-02",
+    "lessonId": "topic-2-1-lesson-1",
+    "step": 2,
+    "objective": "2.1",
+    "question": "ok i have the input_schema but where is the code?? who run the function, claude or my server",
+    "means": "The Lesson assumed they know how a tool call works. They see only JSON and do not know that Claude just asks for the call and their own app does the work.",
+    "facts": [
+      "Their own application runs the code. Claude never runs their function; it only sends back a request with the tool name and the arguments (a tool_use block)",
+      "Their app runs the function and sends the output back to Claude in a tool_result block in the next request",
+      "Claude never sees their code, only the tool definition (name, description, input_schema) and the result they return"
+    ],
+    "misconception": "Claude, or Anthropic's server, runs their PHP function after they send the schema.",
+    "passages": [
+      "platform/how-tool-use-works#user-defined-tools-client-executed"
+    ]
+  },
+  {
+    "id": "d2-03",
+    "lessonId": "topic-2-1-lesson-1",
+    "step": 3,
+    "objective": "2.1",
+    "question": "pattern is like regex rule in laravel validation. so wrong id never arrive to my code, i can skip the check",
+    "means": "They believe the schema is a validator that runs before their code, like a Laravel FormRequest, so they can remove their own checks.",
+    "facts": [
+      "By default the schema tells Claude what to send, but it does not guarantee that each input is valid",
+      "To make tool inputs follow the schema, set strict: true on the tool definition",
+      "They should still check inputs in their own code. A well-formed ID can still be one that does not exist, and some rules, such as string length, are not enforced even with strict"
+    ],
+    "misconception": "Adding pattern to input_schema blocks bad values by itself, so server-side validation is not needed.",
+    "passages": [
+      "platform/structured-outputs#when-to-use-structured-outputs",
+      "platform/structured-outputs#considerations"
+    ]
+  },
+  {
+    "id": "d2-04",
+    "lessonId": "topic-2-1-lesson-1",
+    "step": 4,
+    "objective": "2.1",
+    "question": "why dispatch_hr is bad? in laravel i have one controller with many methods and its fine. and less tools is better no",
+    "means": "They heard that fewer tools is better, so one tool for everything looks best. They do not see what is lost when all actions share one loose data field.",
+    "facts": [
+      "A catch-all tool has no fixed fields for each action and mixes safe reads with risky changes, so Claude sends wrong arguments more often",
+      "Merge tools that do the same lookup and return the same result; split actions that have different effects or different required fields",
+      "Closely related actions can share one tool when it has an action field and clear typed inputs, so fewer tools is good only while each action stays clear"
+    ],
+    "misconception": "Fewer tools is always better, so one generic tool with a free data field is the best design.",
+    "passages": []
+  },
+  {
+    "id": "d2-05",
+    "lessonId": "topic-2-1-lesson-2",
+    "step": 1,
+    "objective": "2.3",
+    "question": "i can just give all 20 tools to every agent, claude will ignore what he dont need. simple",
+    "means": "They think extra tools cost nothing, like unused classes in a project.",
+    "facts": [
+      "Too many tools (for example 18 instead of 4-5) makes Claude's choice less reliable, and agents tend to misuse tools outside their role",
+      "The definitions of all the tools they pass are put in the prompt, so unused tools still take space",
+      "Give each agent only the tools for its role, plus one narrow tool from another role if it needs that often"
+    ],
+    "misconception": "Unused tools are harmless, or a system prompt line that says which tools to ignore is enough.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-10-task-statement-23-distribute-tools-appro",
+      "agent-sdk/agent-loop#keep-context-efficient"
+    ]
+  },
+  {
+    "id": "d2-06",
+    "lessonId": "topic-2-1-lesson-2",
+    "step": 2,
+    "objective": "2.3",
+    "question": "i dont get \"any\". in auto claude choose the tool, in any claude choose the tool also. same thing??",
+    "means": "They see that Claude picks the tool in both modes and misses that only auto lets Claude answer with no tool at all.",
+    "facts": [
+      "With auto, Claude may call a tool or just answer in text",
+      "With any, Claude must call one of the tools, but it still picks which one, so they do not get only a text answer",
+      "To force one exact tool, use type tool with its name"
+    ],
+    "misconception": "any means Claude is free to use any tool or none, so it is the same as auto.",
+    "passages": [
+      "platform/define-tools#tool-choice-options"
+    ]
+  },
+  {
+    "id": "d2-07",
+    "lessonId": "topic-2-1-lesson-2",
+    "step": 3,
+    "objective": "2.3",
+    "question": "wait so if i force the tool in first message it stay forced for all the chat? like saved in session",
+    "means": "They think tool_choice is a setting saved for the conversation, like a Laravel session value. They do not know it is sent again with each API request.",
+    "facts": [
+      "No. tool_choice is sent with each API request and applies only to that request",
+      "Force the tool only on the turn that needs it, then send auto on the next requests",
+      "If their loop sends the forced value every time, Claude has to call that tool each time and cannot finish with a normal text answer"
+    ],
+    "misconception": "Forcing once locks the tool for the whole conversation, or the forced value should stay in every request of the loop.",
+    "passages": []
+  },
+  {
+    "id": "d2-08",
+    "lessonId": "topic-2-1-lesson-2",
+    "step": 4,
+    "objective": "2.3",
+    "question": "why it give error when deep thinking is on and i force extract_invoice? and adaptive is the same error or not",
+    "means": "They call extended thinking 'deep thinking'. They mix up the manual and adaptive kinds and wants to know which one breaks with a forced tool.",
+    "facts": [
+      "Manual extended thinking (thinking type enabled) returns an error with tool_choice any or tool; use auto or none with it",
+      "Adaptive thinking works with a forced tool on models that support forcing, but Claude skips thinking on that turn",
+      "Some newer models reject any and tool whatever the thinking setting is, so there they must use auto (or none)"
+    ],
+    "misconception": "All thinking modes fail with a forced tool, or changing from tool to any fixes the error.",
+    "passages": [
+      "platform/define-tools#forcing-tool-use"
+    ]
+  },
+  {
+    "id": "d2-09",
+    "lessonId": "topic-2-2-lesson-1",
+    "step": 1,
+    "objective": "2.2",
+    "question": "isError is same as http 500 right. so i return response 500 from laravel and claude understand",
+    "means": "They map isError to an HTTP status code. They do not see that it is a field inside a normal tool result that Claude can read.",
+    "facts": [
+      "No. isError: true is a field in the tool result, next to a message in content; it is not an HTTP status code",
+      "When the tool runs but fails, return a result with isError: true and say what went wrong, because clients should pass that to Claude so it can recover",
+      "Protocol errors are for things like an unknown tool or a malformed request. Clients may pass those to Claude, but recovery is less likely"
+    ],
+    "misconception": "Any server error code reaches Claude in the same way, so a plain 500 is enough.",
+    "passages": [
+      "platform/handle-tool-calls#handling-errors-with-iserror"
+    ]
+  },
+  {
+    "id": "d2-10",
+    "lessonId": "topic-2-2-lesson-1",
+    "step": 2,
+    "objective": "2.2",
+    "question": "if isRetryable true then mcp will retry alone? like $tries = 3 in queue job",
+    "means": "They think isRetryable is a switch that starts automatic retries, like a Laravel queue worker. It is only information for the agent.",
+    "facts": [
+      "No. isRetryable is a field that their own tool adds to the content; only isError is defined by the MCP protocol",
+      "It tells the agent whether the same call can work later. The agent reads it and decides whether to call again",
+      "They must limit the number of retries in their own loop"
+    ],
+    "misconception": "MCP has a built-in retry worker that reads isRetryable and repeats the call by itself.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+    ]
+  },
+  {
+    "id": "d2-11",
+    "lessonId": "topic-2-2-lesson-1",
+    "step": 3,
+    "objective": "2.2",
+    "question": "search find 0 rows.. in my api i return 404 for this. so isError true no?",
+    "means": "They are used to 404 for nothing found, so they treat an empty search as a failure.",
+    "facts": [
+      "No. The search worked and found nothing, so it is a success: no error flag, and a result that says \"0 found\"",
+      "Use isError: true when the tool could not do the search, for example when the database timed out, because then it does not know if records exist",
+      "If the two look the same, Claude may retry for no reason or tell the user that nothing exists when the system was down"
+    ],
+    "misconception": "Nothing found is an error like 404, so mark it isError: true.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-9-task-statement-22-implement-structured-e"
+    ]
+  },
+  {
+    "id": "d2-12",
+    "lessonId": "topic-2-2-lesson-1",
+    "step": 4,
+    "objective": "2.2",
+    "question": "the appointment example, why not just rollback like mysql transaction and say failed? why so many fields",
+    "means": "They think every multi-step tool can be undone like a database transaction, so a simple 'failed' is enough. They miss that the old slot is already cancelled in this example.",
+    "facts": [
+      "In this example the old slot is already cancelled when the booking fails, so only 'failed' would hide a real change",
+      "The error must say what was saved, what failed, and how to retry only the failed part; repeating the whole call would cancel again",
+      "If their tool really can undo every step, that is fine, but the error should still say that nothing was saved and whether the whole call can be repeated"
+    ],
+    "misconception": "A plain 'failed' is enough because everything is rolled back automatically, so Claude can safely repeat the whole call.",
+    "passages": []
+  },
+  {
+    "id": "d2-13",
+    "lessonId": "topic-2-3-lesson-1",
+    "step": 1,
+    "objective": "2.4",
+    "question": "sorry but what is mcp server really. i must rent a vps for it or it run in my laptop",
+    "means": "The Lesson assumed they know what an MCP server is. The word 'server' makes them think of a hosted machine that they have to pay for and deploy.",
+    "facts": [
+      "An MCP server is a program that gives tools and data to an app such as Claude Code. It does not have to be a separate machine",
+      "A local (stdio) server runs as a process on their own laptop, and Claude Code starts it from the command in the config",
+      "A remote (http) server is hosted somewhere else and Claude Code connects to its URL, so they do not need to rent a VPS just to use MCP"
+    ],
+    "misconception": "A server always means a hosted machine, so they have to deploy something before they can use MCP.",
+    "passages": [
+      "mcp/architecture-overview#participants",
+      "claude-code/mcp#option-3-add-a-local-stdio-server"
+    ]
+  },
+  {
+    "id": "d2-14",
+    "lessonId": "topic-2-3-lesson-1",
+    "step": 2,
+    "objective": "2.4",
+    "question": "${MAPS_API_KEY} he take it from my laravel .env file yes? .env is in gitignore so all good",
+    "means": "They think ${VAR} works like env() in Laravel and reads the project's .env file. It reads the environment that Claude Code runs in.",
+    "facts": [
+      "${VAR} is filled from an environment variable, set in each developer's shell or in CI. They should not count on the Laravel .env file to supply it",
+      "If the variable is not set and has no default, Claude Code shows a warning and uses the text ${MAPS_API_KEY} as it is, so the login to the server will not work",
+      "They are right that the real key must stay out of git: .mcp.json is shared, so it holds only the ${VAR} name"
+    ],
+    "misconception": "Claude Code loads the project's .env by itself, as Laravel does, so a key in .env is enough.",
+    "passages": [
+      "claude-code/mcp#environment-variable-expansion-in-mcpjson",
+      "claude-code/mcp#unset-variables-without-a-default"
+    ]
+  },
+  {
+    "id": "d2-15",
+    "lessonId": "topic-2-3-lesson-1",
+    "step": 4,
+    "objective": "2.4",
+    "question": "why claude would use grep and not my mcp plugin?? i installed it so he should use it first",
+    "means": "They call the MCP server a 'plugin'. They think a connected server has priority over built-in tools, and do not know that Claude chooses by the description.",
+    "facts": [
+      "Connecting a server only makes its tools available. It does not give them priority over built-in tools such as Grep",
+      "Claude chooses mostly by the description, so a vague MCP tool can lose to Grep even when it can do more",
+      "Fix it by describing in detail what the tool can do that Grep can't and what it returns. If they do not own the server, wrap it or use a better one"
+    ],
+    "misconception": "Installed MCP tools always come first, so if Claude uses Grep the server must be broken.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-11-task-statement-24-integrate-mcp-servers-"
+    ]
+  },
+  {
+    "id": "d2-16",
+    "lessonId": "topic-2-3-lesson-2",
+    "step": 1,
+    "objective": "2.4",
+    "question": "so resource = GET route and tool = POST route. correct?",
+    "means": "They split them by read and write. That is half right, but a tool can also only read. The missing part is who decides to use it.",
+    "facts": [
+      "It is only half right: resources are read-only, but a tool can also only read, for example a search",
+      "The main difference is who decides: the app decides how a resource reaches Claude (a person may attach it), while Claude decides when to call a tool",
+      "Use resources for content with a fixed address, such as docs or a database schema, and tools for searches, calculations and changes"
+    ],
+    "misconception": "Everything that only reads must be a resource, and tools are only for changes.",
+    "passages": [
+      "mcp/architecture-overview#primitives",
+      "mcp/spec-server-resources#user-interaction-model",
+      "mcp/spec-server-tools#user-interaction-model"
+    ]
+  },
+  {
+    "id": "d2-17",
+    "lessonId": "topic-2-3-lesson-2",
+    "step": 3,
+    "objective": "2.4",
+    "question": "tickets://records/{ticket_id}/summary i put this in web.php? it is not http so how the browser open this link",
+    "means": "The Lesson assumed they know that a URI is not always a web address. They see {ticket_id}, thinks of a Laravel route, and calls it a link for the browser.",
+    "facts": [
+      "It is not a web route or a page for a browser. It is an address (URI) that the MCP server defines for its own data",
+      "The server announces the pattern through resources/templates/list, so it does not have to list thousands of tickets one by one",
+      "To get one ticket, the ID goes into the slot and the app's MCP client sends resources/read with that exact address; the server returns the content"
+    ],
+    "misconception": "It is a normal URL that needs a Laravel route and opens in a browser.",
+    "passages": [
+      "mcp/spec-server-resources#reading-resources",
+      "mcp/spec-server-resources#resource-templates"
+    ]
+  },
+  {
+    "id": "d2-18",
+    "lessonId": "topic-2-4-lesson-1",
+    "step": 1,
+    "objective": "2.5",
+    "question": "grep skip gitignore files.. so if the function is in vendor folder he never find it? in laravel vendor is ignored",
+    "means": "They apply the rule to their own project and worries that Claude cannot see package code at all.",
+    "facts": [
+      "Yes, a normal Grep over the project skips vendor when it is in .gitignore, so no match does not prove that the function does not exist",
+      "Claude can still search there when it gives Grep the path of the ignored file directly",
+      "Glob is different: by default it does find gitignored files, but it matches only names and paths, not the text inside"
+    ],
+    "misconception": "Claude can never search in vendor, or no Grep match means that the function does not exist.",
+    "passages": [
+      "claude-code/tools-reference#grep-tool-behavior"
+    ]
+  },
+  {
+    "id": "d2-19",
+    "lessonId": "topic-2-4-lesson-1",
+    "step": 2,
+    "objective": "2.5",
+    "question": "better he read all the project one time in the start no? then he know everything and dont need to search again",
+    "means": "They think Claude can load a whole repo and remember it for free. They do not see that everything it reads fills a limited working memory.",
+    "facts": [
+      "No. Everything Claude reads takes space in its context window, which is limited, so a whole project fills it with code that does not matter for the task",
+      "Start with Grep to find the right place, then use Read on those files and follow the imports step by step",
+      "In a long file, Read can take only the lines it needs with offset and limit"
+    ],
+    "misconception": "Reading all files first saves time and gives better answers because Claude then knows the whole project.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-11-task-statement-25-select-and-apply-built"
+    ]
+  },
+  {
+    "id": "d2-20",
+    "lessonId": "topic-2-4-lesson-1",
+    "step": 3,
+    "objective": "2.5",
+    "question": "the update tool say text is 2 times in file. why i cant just tell him line 88",
+    "means": "They call Edit the 'update tool'. They think it works by line number, like in an editor, but it finds the place by exact text.",
+    "facts": [
+      "Edit does not take a line number. It replaces an exact piece of text (old_string), and that text must appear only once in the file",
+      "The line number still helps: Claude can Read around line 88 and add nearby lines to old_string until it is unique",
+      "Use replace_all: true only to change every match. If no unique text exists, Read the full file and then Write it"
+    ],
+    "misconception": "Send the same Edit again with the line number, or use replace_all just to make the error go away.",
+    "passages": [
+      "claude-code/tools-reference#edit-tool-behavior"
+    ]
+  },
+  {
+    "id": "d3-01",
+    "lessonId": "topic-3-1-lesson-1",
+    "step": 1,
+    "objective": "3.1",
+    "question": "i put our test command in ~/.claude/CLAUDE.md and pushed. teammate pulled but his claude dont know it, what i did wrong",
+    "means": "They do not see that ~/.claude is in their home folder on their own machine, outside the repo, so git never carried the file.",
+    "facts": [
+      "~/.claude/CLAUDE.md is personal: it applies only to them, in all their projects, and is not shared through version control",
+      "Team instructions go in the project file, ./CLAUDE.md or ./.claude/CLAUDE.md, committed to git"
+    ],
+    "misconception": "The teammate must restart Claude, run /memory or change a setting to pick the file up.",
+    "passages": [
+      "claude-code/memory#choose-where-to-put-claudemd-files"
+    ]
+  },
+  {
+    "id": "d3-02",
+    "lessonId": "topic-3-1-lesson-1",
+    "step": 3,
+    "objective": "3.1",
+    "question": "ok so i split my big CLAUDE.md in 5 files with `@docs/...` now it load less at start right? like composer autoload, only when needed",
+    "means": "They think `@import` is lazy loading. They mix up tidy files with a smaller context.",
+    "facts": [
+      "Imported files are expanded and loaded together with the CLAUDE.md that imports them, so splitting does not reduce context",
+      "To load instructions only when needed, use .claude/rules/ files with a paths field (they load when Claude works with matching files)"
+    ],
+    "misconception": "Yes, @ imports are lazy like autoload and save tokens.",
+    "passages": [
+      "claude-code/memory#my-claudemd-is-too-large"
+    ]
+  },
+  {
+    "id": "d3-03",
+    "lessonId": "topic-3-1-lesson-3",
+    "step": 3,
+    "objective": "3.1",
+    "question": "local file is higher than project so my allow for aws s3 ls in settings.local.json win over the deny Bash(aws *) in project. correct?",
+    "means": "They apply the file ranking from Step 2 to permission rules. They do not see that allow and deny lists from all files are combined and then checked in a fixed order.",
+    "facts": [
+      "No, the command is blocked: rules are checked deny first, then ask, then allow, and the first match decides",
+      "A more specific allow rule cannot make an exception to a deny rule, and permission lists from different files merge instead of replacing each other"
+    ],
+    "misconception": "Yes, because project local settings rank above shared project settings, or because the allow rule is more specific.",
+    "passages": [
+      "claude-code/permissions#manage-permissions"
+    ]
+  },
+  {
+    "id": "d3-04",
+    "lessonId": "topic-3-1-lesson-3",
+    "step": 4,
+    "objective": "3.1",
+    "question": "hook is like middleware ok i get it. but exit 1 is also fail in bash no? so it block too, why they use 2",
+    "means": "They believe any non-zero exit code stops the tool call, as a failed command stops a normal deploy script.",
+    "facts": [
+      "For a PreToolUse hook, exit code 2 blocks the tool call, and the stderr text is the reason given to Claude",
+      "Exit code 1 is a non-blocking error by default, so the tool call can still go ahead"
+    ],
+    "misconception": "Yes, any non-zero exit code blocks the call; 2 is only a convention.",
+    "passages": [
+      "claude-code/hooks#other-exit-codes"
+    ]
+  },
+  {
+    "id": "d3-05",
+    "lessonId": "topic-3-2-lesson-1",
+    "step": 2,
+    "objective": "3.2",
+    "question": "wait so my personal skill win over the project one? but in settings last lesson the project win over my user file. which one is it",
+    "means": "They expect one precedence rule for everything in Claude Code and thinks the two lessons contradict each other.",
+    "facts": [
+      "Both are true, because skills and settings have different rules",
+      "Same skill name in both places: the personal one in ~/.claude/skills/ runs, not the project one",
+      "Same single-value settings key in both places: shared project settings override user settings"
+    ],
+    "misconception": "One of the lessons is wrong, or project always wins over personal.",
+    "passages": [
+      "claude-code/skills#resolve-skills-that-share-a-name"
+    ]
+  },
+  {
+    "id": "d3-06",
+    "lessonId": "topic-3-2-lesson-1",
+    "step": 3,
+    "objective": "3.2",
+    "question": "context: fork means it clone my repo to other folder like fork on github? then how i get the changes back",
+    "means": "The word fork makes them think of a git copy of the code. What is separate is the conversation, not the files.",
+    "facts": [
+      "context: fork runs the skill in a separate subagent with its own context; it is not a git fork or a copy of the repo",
+      "The subagent does not see the earlier chat, so the skill's instructions must stand on their own",
+      "Its long output stays out of the main conversation, which gets the result back"
+    ],
+    "misconception": "It makes a branch or a copy of the repo that has to be merged back.",
+    "passages": [
+      "claude-code/skills#run-skills-in-a-subagent"
+    ]
+  },
+  {
+    "id": "d3-07",
+    "lessonId": "topic-3-2-lesson-2",
+    "step": 4,
+    "objective": "3.2",
+    "question": "i dont get allowed-tools. i put only Read, Grep, Glob there so now this skill cant edit files, right?",
+    "means": "They read allowed-tools as a complete list of what the skill may use. The exam guide's own wording points them that way.",
+    "facts": [
+      "In Claude Code today, allowed-tools lets the listed tools run without asking; it does not block other tools, which still follow the normal permission settings",
+      "To block tools such as Edit and Write while the skill is active, list them in disallowed-tools",
+      "The exam guide describes allowed-tools as restricting tool access, so they should know both wordings"
+    ],
+    "misconception": "Yes, any tool missing from allowed-tools is blocked.",
+    "passages": [
+      "claude-code/skills#pre-approve-tools-for-a-skill"
+    ]
+  },
+  {
+    "id": "d3-08",
+    "lessonId": "topic-3-1-lesson-2",
+    "step": 1,
+    "objective": "3.3",
+    "question": "why not just load all rules always? its text, few kb. laravel load all config files too and nobody care",
+    "means": "They do not know why text costs anything here. The Lesson assumed they understand that everything loaded takes space and tokens in Claude's context, so they think about disk and memory size.",
+    "facts": [
+      "Rules that load go into Claude's context window, the same space that holds the conversation and the files it reads, so they use tokens",
+      "Instructions that do not matter for the task are noise: longer instruction files use more context and can make Claude follow them less well",
+      "A rule with paths loads only when Claude works with matching files"
+    ],
+    "misconception": "It is only about file size or start-up speed, so for a few kb it makes no difference.",
+    "passages": [
+      "claude-code/memory#my-claudemd-is-too-large"
+    ]
+  },
+  {
+    "id": "d3-09",
+    "lessonId": "topic-3-1-lesson-2",
+    "step": 4,
+    "objective": "3.3",
+    "question": "my tests are in every module, Modules/Billing/Tests, Modules/User/Tests.. so i put a CLAUDE.md in each one? or this regex thing",
+    "means": "They call glob patterns regex, and do not know which option fits one convention for files spread over many folders.",
+    "facts": [
+      "Use one file in .claude/rules/ with a paths pattern that matches the test files in all modules, for example Modules/**/Tests/**/*.php",
+      "A subfolder CLAUDE.md fits instructions for one folder; here it would mean the same text copied into every module",
+      "The patterns in paths are globs, not regex"
+    ],
+    "misconception": "Put a copy of CLAUDE.md in every Tests folder, or write a real regular expression in paths.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-13-task-statement-33-apply-path-specific-ru"
+    ]
+  },
+  {
+    "id": "d3-10",
+    "lessonId": "topic-3-3-lesson-1",
+    "step": 1,
+    "objective": "3.4",
+    "question": "so in this safe mode claude cant change anything on my disk. so i can just say yes to everything it ask?",
+    "means": "They mean Plan Mode and calls it safe mode. They think it is a full read-only lock, so approving commands has no risk.",
+    "facts": [
+      "The mode is called Plan Mode: Claude explores and proposes a plan before it starts the changes",
+      "Claude's file-editing tools are held back until they approve, but a shell command they approve during planning can still change files, so they must read each request"
+    ],
+    "misconception": "Yes, Plan Mode is fully read-only, so every approval is harmless.",
+    "passages": [
+      "agent-sdk/permissions#plan-mode-plan"
+    ]
+  },
+  {
+    "id": "d3-11",
+    "lessonId": "topic-3-3-lesson-1",
+    "step": 2,
+    "objective": "3.4",
+    "question": "can the explorer bot also fix the bug when it find it? or i must tell the normal claude again",
+    "means": "They mean the Explore subagent. They do not see that it only searches and reports back, and that the main session does the edit.",
+    "facts": [
+      "Explore is for searching and understanding code; it does not have the Edit, Write and NotebookEdit tools",
+      "It returns a summary to the main conversation, and the fix is made from there",
+      "The reason to use it is that the long search output stays out of the main conversation"
+    ],
+    "misconception": "Yes, Explore finds the bug and edits the file itself.",
+    "passages": [
+      "claude-code/sub-agents#built-in-subagents"
+    ]
+  },
+  {
+    "id": "d3-12",
+    "lessonId": "topic-3-3-lesson-1",
+    "step": 3,
+    "objective": "3.4",
+    "question": "sign in time is 1 line. in laravel i just edit config/session.php and done. why they say plan first, plan is for big changes no?",
+    "means": "They measure risk by the number of lines. They do not see that many apps can depend on that one line.",
+    "facts": [
+      "Size alone does not decide: a one-line change that many apps or callers depend on is worth planning first",
+      "Direct execution fits a clear, well-understood change with a small scope, such as a single-file bug fix with a clear stack trace"
+    ],
+    "misconception": "One line or one file always means direct execution, and Plan Mode is only for changes in many files.",
+    "passages": []
+  },
+  {
+    "id": "d3-13",
+    "lessonId": "topic-3-3-lesson-2",
+    "step": 1,
+    "objective": "3.5",
+    "question": "i wrote very clear \"clean the phone numbers\" and every time it give me other format. i need to write longer explanation?",
+    "means": "They think more words will fix it. They do not see that their sentence never says what the result must look like.",
+    "facts": [
+      "Give 2-3 concrete input and output examples; they work better than prose when a description is understood differently each time",
+      "Include an edge case, such as a null or missing phone number, with the exact output they want"
+    ],
+    "misconception": "Write a longer and stricter description, or just run it again until the format is right.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+    ]
+  },
+  {
+    "id": "d3-14",
+    "lessonId": "topic-3-3-lesson-2",
+    "step": 2,
+    "objective": "3.5",
+    "question": "if claude write the tests and also the code then he just make tests that pass.. whats the point",
+    "means": "They have a fair doubt about Claude checking its own work, but misses that the order matters: the tests come first and must fail first.",
+    "facts": [
+      "Have the tests written before the code, from the expected behavior, edge cases and performance needs",
+      "Run them before the code exists and check that they fail because the behavior is missing",
+      "Then share the real test failures with Claude and repeat until the tests pass"
+    ],
+    "misconception": "They are right that such tests are useless, or it is fine to write code and tests together and trust the green result.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+    ]
+  },
+  {
+    "id": "d3-15",
+    "lessonId": "topic-3-3-lesson-2",
+    "step": 3,
+    "objective": "3.5",
+    "question": "i have 3 bugs. api send total as string now, the js that read total is broken, and typo in footer. one message for each or all together?",
+    "means": "They want one rule for all bugs. They do not see that two of them are linked and the third has nothing to do with them.",
+    "facts": [
+      "Put the API bug and the JS bug in one detailed message, because the fixes affect each other",
+      "Fix the footer typo separately, because it is independent"
+    ],
+    "misconception": "Always one bug per message, like one commit per fix, or always everything in one message.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-15-task-statement-35-apply-iterative-refine"
+    ]
+  },
+  {
+    "id": "d3-16",
+    "lessonId": "topic-3-4-lesson-1",
+    "step": 1,
+    "objective": "3.6",
+    "question": "what is -p, password like in mysql? i have cron for artisan at night, i want put claude there same way",
+    "means": "They guess the flag from mysql -p. They really want to know how to start Claude from a job when nobody is there to type.",
+    "facts": [
+      "-p is short for --print: it runs Claude Code non-interactively; it is not a password",
+      "Claude takes the prompt, prints the result and exits, so a scheduled or CI job does not hang waiting for input"
+    ],
+    "misconception": "-p passes a password or the API key, or a plain claude command is the right way to start it in a job.",
+    "passages": [
+      "claude-code/best-practices#run-claude-from-a-script"
+    ]
+  },
+  {
+    "id": "d3-17",
+    "lessonId": "topic-3-4-lesson-1",
+    "step": 2,
+    "objective": "3.6",
+    "question": "this json-schema is like validation rules in FormRequest? and if claude answer in wrong format i get what, 422?",
+    "means": "The comparison is close, but they do not know where the checked data appears or what their script sees when there is none.",
+    "facts": [
+      "--json-schema with --output-format json describes the shape of the answer, and the data that fits it is in the structured_output field",
+      "There is no 422: if the run ends without valid structured output, the structured_output field is missing",
+      "The script must check is_error and that structured_output is there before it uses the data"
+    ],
+    "misconception": "Claude Code sends back a validation error like Laravel does, or structured_output is always there.",
+    "passages": [
+      "claude-code/headless#get-structured-output"
+    ]
+  },
+  {
+    "id": "d3-18",
+    "lessonId": "topic-3-4-lesson-1",
+    "step": 3,
+    "objective": "3.6",
+    "question": "--max-turns 5 is same like $tries = 5 in queue job? if it fail it run again 5 times",
+    "means": "The Lesson assumed they know what a turn or round is. They think it is a retry of the whole job.",
+    "facts": [
+      "No, it is not a retry count: a turn is one pass inside a single run, where Claude answers or calls tools and gets the results back",
+      "When the run reaches the limit it stops unfinished; --max-turns does not start it again",
+      "It limits the number of turns, not the money; --max-budget-usd limits the spend"
+    ],
+    "misconception": "Yes, it is the number of times the job is tried again after a failure.",
+    "passages": [
+      "agent-sdk/agent-loop#turns-and-messages"
+    ]
+  },
+  {
+    "id": "d3-19",
+    "lessonId": "topic-3-4-lesson-2",
+    "step": 1,
+    "objective": "3.6",
+    "question": "i added skip composer.lock to REVIEW.md in my branch but the review still comment on it in the same PR. is it bug?",
+    "means": "They expect the review to read REVIEW.md from their branch, as CI reads most files from the branch it tests.",
+    "facts": [
+      "Not a bug: Code Review reads REVIEW.md from the base or default branch, never from the pull request's own changes",
+      "Merge the REVIEW.md change first; then later reviews can use it",
+      "The default branch must also be protected for skip rules to be followed"
+    ],
+    "misconception": "The file has a mistake or is in the wrong place, or pushing again will make the review pick it up.",
+    "passages": [
+      "claude-code/code-review-customize#which-branch-reviewmd-is-read-from"
+    ]
+  },
+  {
+    "id": "d3-20",
+    "lessonId": "topic-3-4-lesson-2",
+    "step": 4,
+    "objective": "3.6",
+    "question": "why open new claude for review? the one who wrote the code know it best, he will check it faster",
+    "means": "They think knowing how the code was written helps the review. They do not see that the same session keeps the assumptions that led to the bug.",
+    "facts": [
+      "The session that wrote the code keeps its earlier reasoning, so it is less likely to question its own decisions",
+      "An independent instance without that conversation is better at finding problems in the change"
+    ],
+    "misconception": "The same session is the better reviewer because it has more context, or telling it to be strict is enough.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-"
+    ]
+  },
+  {
+    "id": "d4-01",
+    "lessonId": "topic-4-1-lesson-1",
+    "step": 1,
+    "objective": "4.1",
+    "question": "so if i write \"only report VERY serious bugs, be careful\" its same thing no? why i need to write the full list with code",
+    "means": "They think stronger wording does the same job as a rubric, so writing criteria and code examples looks like wasted work.",
+    "facts": [
+      "No: general instructions like \"be conservative\" or \"only very serious\" do not improve precision the way specific criteria do, because Claude still has to guess what serious means",
+      "Write criteria that say which issues to report and which to skip",
+      "Give each severity level an explicit definition with a concrete code example, so the same bug gets the same rating every time"
+    ],
+    "misconception": "Stronger words (VERY, careful, only critical) make Claude stricter in a reliable way.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
+    ]
+  },
+  {
+    "id": "d4-02",
+    "lessonId": "topic-4-1-lesson-1",
+    "step": 3,
+    "objective": "4.1",
+    "question": "these html tags <rubric> <diff> where they come from? is there a list in docs or i must register it somewhere like blade component",
+    "means": "They take the XML tags for a fixed language that some engine parses. The Lesson never said they are plain text in the prompt with names you choose yourself.",
+    "facts": [
+      "You make up the names: they are plain text inside the prompt, and nothing has to be registered",
+      "Use clear, descriptive names and keep them the same across your prompts",
+      "Their job is to help Claude tell rules, data and examples apart, so it misreads the prompt less often"
+    ],
+    "misconception": "The tags are HTML or a special Claude syntax with an official list, and a wrong name gives an error.",
+    "passages": [
+      "platform/prompt-engineering-xml-tags#structure-prompts-with-xml-tags"
+    ]
+  },
+  {
+    "id": "d4-03",
+    "lessonId": "topic-4-1-lesson-1",
+    "step": 4,
+    "objective": "4.1",
+    "question": "why turn off the noisy check, then we miss real bugs?? better too many alerts than miss one. also this review readme file, where it goes",
+    "means": "They believe extra false alarms cost nothing, so pausing a category looks like pure loss. They also call REVIEW.md a readme and do not know where it lives.",
+    "facts": [
+      "Too many false alarms in one category make developers stop trusting the accurate categories too, so real bugs get ignored anyway",
+      "The pause is temporary and only for the noisy category, while you improve its prompt; the accurate categories stay on",
+      "The file is REVIEW.md, in the root of the repository, and it holds review rules; it is not the README"
+    ],
+    "misconception": "More alerts is always safer, so a noisy category should stay on (or, the other way, it should be deleted for good).",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
+    ]
+  },
+  {
+    "id": "d4-04",
+    "lessonId": "topic-4-1-lesson-2",
+    "step": 1,
+    "objective": "4.2",
+    "question": "wait so i train claude one time with 3 examples and after that it knows for all my requests?",
+    "means": "They think few-shot examples are training that changes the model and stays, like saving a setting once.",
+    "facts": [
+      "No training happens: few-shot examples are text inside the prompt",
+      "They only help a request that contains them, so your code must include them in every request that needs them",
+      "A few are enough: the exam guide says 2-4 targeted examples and the docs say 3-5"
+    ],
+    "misconception": "Few-shot examples teach the model permanently, so you send them once.",
+    "passages": []
+  },
+  {
+    "id": "d4-05",
+    "lessonId": "topic-4-1-lesson-2",
+    "step": 2,
+    "objective": "4.2",
+    "question": "why put example where the answer is just [] ? claude learn nothing from empty",
+    "means": "They see an empty output as a wasted example and do not see that it shows Claude when to report nothing.",
+    "facts": [
+      "The empty answer is the lesson: it shows Claude an input where the right result is to report nothing",
+      "If every example finds a problem, Claude follows that pattern and reports problems on clean input too",
+      "Mix both kinds: examples with a real finding and examples with none, because only empty ones push Claude to miss real findings"
+    ],
+    "misconception": "Only examples with a finding are useful, so more positive examples are always better.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-17-task-statement-42-apply-few-shot-prompti"
+    ]
+  },
+  {
+    "id": "d4-06",
+    "lessonId": "topic-4-2-lesson-1",
+    "step": 1,
+    "objective": "4.3",
+    "question": "i dont get the tool part. i only want json back, i dont want claude to run some function",
+    "means": "They do not see why a tool is used to get data. They think defining a tool means Claude will execute something. The Lesson says a tool is a function but not that you can use it only for its input shape.",
+    "facts": [
+      "Claude does not run your function: it sends back a tool_use block with the tool name and a JSON object of arguments, and your own code decides what to do with it",
+      "For extraction you define a tool whose input schema is the shape you want, then read the data from that tool_use block",
+      "If you only want the reply itself as JSON, output_config.format (structured outputs) does that without a tool"
+    ],
+    "misconception": "A tool is code that Claude executes, so it has nothing to do with getting JSON.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-17-task-statement-43-enforce-structured-out"
+    ]
+  },
+  {
+    "id": "d4-07",
+    "lessonId": "topic-4-2-lesson-1",
+    "step": 1,
+    "objective": "4.3",
+    "question": "it has strict true but they say claude can still answer normal text?? then strict is for what",
+    "means": "They read strict: true as \"every reply is JSON\". They mix up the shape of a tool call with whether a tool call happens.",
+    "facts": [
+      "strict: true only makes the tool inputs match the schema when Claude calls the tool; it does not make Claude call it",
+      "tool_choice decides that: with auto, the default, Claude may answer in text, while any or a named tool means it must call one",
+      "The newest models reject forced tool calls with an error, so for JSON in every reply use output_config.format"
+    ],
+    "misconception": "strict: true guarantees that every reply is JSON.",
+    "passages": [
+      "platform/define-tools#alternatives-to-forced-tool-use"
+    ]
+  },
+  {
+    "id": "d4-08",
+    "lessonId": "topic-4-2-lesson-1",
+    "step": 2,
+    "objective": "4.3",
+    "question": "nullable AND required same time? in laravel validation required fails if its null. so which one is it",
+    "means": "In Laravel, required rejects null, so the two words contradict each other for them. In JSON Schema, required is about the key and the type is about the value.",
+    "facts": [
+      "Both: in JSON Schema, required means the key must be in the output, and it does not say the value cannot be null",
+      "A type such as [\"string\", \"null\"] is what allows null as the value",
+      "This lets Claude say that the document does not have the fact, instead of making up a value to fill the field"
+    ],
+    "misconception": "required means \"must have a real value\", as in Laravel, so a nullable field has to be left out of required.",
+    "passages": []
+  },
+  {
+    "id": "d4-09",
+    "lessonId": "topic-4-2-lesson-1",
+    "step": 4,
+    "objective": "4.3",
+    "question": "ok so with schema the api already validate everything, i can remove my validation and just do Model::create() with it",
+    "means": "They treat the JSON schema as a full replacement for their own validation and thinks valid JSON means correct data.",
+    "facts": [
+      "No, keep your validation: the schema fixes keys and types, but the values can still be wrong, such as line items that do not add up to the total or a value in the wrong field",
+      "The API does not enforce some rules, such as string length, so check those in your code",
+      "Check stop_reason before you parse, because a refusal or the token limit can end the reply early"
+    ],
+    "misconception": "Output that matches the schema is correct and safe to save.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-17-task-statement-43-enforce-structured-out"
+    ]
+  },
+  {
+    "id": "d4-10",
+    "lessonId": "topic-4-2-lesson-2",
+    "step": 2,
+    "objective": "4.4",
+    "question": "why send the whole document again in the retry, claude read it already 2 sec ago. just send the error no?",
+    "means": "They assume the API remembers the earlier request, like a session. The Lesson lists what to send but never says that each call only sees what you put in it.",
+    "facts": [
+      "A new request does not remember the earlier one: Claude only sees what you send in that request",
+      "Send three things: the original document, the failed extraction and the specific validation error",
+      "With only the error, Claude has no source to check against, so it would have to guess the fix"
+    ],
+    "misconception": "Claude keeps the document from the last call, so the error message alone is enough.",
+    "passages": []
+  },
+  {
+    "id": "d4-11",
+    "lessonId": "topic-4-2-lesson-2",
+    "step": 4,
+    "objective": "4.4",
+    "question": "po number is not in the pdf. i put 5 tries with backoff like in my queue job, at some point it will find it",
+    "means": "They treat a missing fact like a temporary failure that goes away with more tries, as with a failed queue job.",
+    "facts": [
+      "No: retries do not help when the information is not in the document that Claude was given",
+      "Retries do help with format or structure mistakes, when the right answer is in the text",
+      "Make the field nullable so Claude returns null, then get the PO number from another document or a person"
+    ],
+    "misconception": "Enough retries fix any failed field, and more tries can do no harm.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
+    ]
+  },
+  {
+    "id": "d4-12",
+    "lessonId": "topic-4-2-lesson-3",
+    "step": 3,
+    "objective": "4.4",
+    "question": "total is wrong by 500, so i just array_sum the lines in php and save that one. why ask claude or a human for simple math",
+    "means": "They see the mismatch as bad arithmetic to overwrite. They do not see it as a sign that a number was misread or that the document disagrees with itself.",
+    "facts": [
+      "Doing the sum in PHP is the right way to find the mismatch, but saving your sum over the printed total hides the reason for it",
+      "If Claude misread a number that is printed clearly, send a retry with the document, the failed draft and the exact error",
+      "If the document disagrees with itself, like the waived $500 fee still in the total, set conflict_detected and let a person decide, because a retry cannot settle it"
+    ],
+    "misconception": "The code's own sum is always the true total, so overwrite and move on.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-18-task-statement-44-implement-validation-r"
+    ]
+  },
+  {
+    "id": "d4-13",
+    "lessonId": "topic-4-3-lesson-1",
+    "step": 1,
+    "objective": "4.5",
+    "question": "it says most finish in 1 hour so i can tell my client max 2 hours right? its half price",
+    "means": "They read the usual time as a promise and wants to use a batch where somebody is waiting for the result.",
+    "facts": [
+      "No: under 1 hour is only typical. A batch can take up to 24 hours and there is no guaranteed finish time",
+      "Requests that are not done when the 24 hours end expire, so a result might not come at all",
+      "Use batches for work that nobody waits for, such as overnight reports, and the normal Messages API when the result is needed soon"
+    ],
+    "misconception": "\"Most finish within an hour\" is a safe number to promise, and half price makes it worth it.",
+    "passages": [
+      "platform/batch-processing#batch-limitations"
+    ]
+  },
+  {
+    "id": "d4-14",
+    "lessonId": "topic-4-3-lesson-1",
+    "step": 2,
+    "objective": "4.5",
+    "question": "why i need this job id for each row. i send array of 500 i get 500 back, i just use $i",
+    "means": "They expect results in the same order as the input array, and they call custom_id a job id, as if it were the ID of a queue job.",
+    "facts": [
+      "Batch results can come back in any order, so result number 5 may not belong to row number 5",
+      "It is called custom_id: you choose it for each request, and the result carries the same one back",
+      "It must be unique in the batch, so use something fixed from your own data, such as the primary key (invoice_4821), and not the loop index"
+    ],
+    "misconception": "Results keep the input order, so the array index is enough to match them.",
+    "passages": [
+      "platform/batch-processing#retrieving-batch-results"
+    ]
+  },
+  {
+    "id": "d4-15",
+    "lessonId": "topic-4-3-lesson-1",
+    "step": 3,
+    "objective": "4.5",
+    "question": "if 200 of 10000 fail is it rollback all like db transaction? or it retry them alone, i dont see the $tries setting",
+    "means": "They expect a batch to be either all-or-nothing like a MySQL transaction or to retry by itself like a Laravel job. It does neither.",
+    "facts": [
+      "No rollback: each request is handled on its own, so the ones that succeeded are kept",
+      "Failed requests are not run again for you: your code finds them by custom_id and sends only those in a new batch",
+      "Fix the invalid ones first, for example split a document that is too long; expired rows and server errors can be sent again as they are"
+    ],
+    "misconception": "One failure cancels the batch, or the API retries failed rows automatically.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-19-task-statement-45-design-efficient-batch"
+    ]
+  },
+  {
+    "id": "d4-16",
+    "lessonId": "topic-4-3-lesson-1",
+    "step": 4,
+    "objective": "4.5",
+    "question": "4 + 24 = 28 i dont get it. where the 4 comes from, batch takes 24 max no?",
+    "means": "They count only the processing time and misses that a document first waits until the next batch is sent.",
+    "facts": [
+      "The 4 is waiting time before the batch starts: if you send one every 4 hours, a document that just missed one waits up to 4 hours for the next",
+      "Then that batch can take up to 24 hours, so the worst case is 4 + 24 = 28 hours",
+      "With a 30-hour deadline, that leaves 2 hours to load results or fix failures"
+    ],
+    "misconception": "The worst case is 24 hours, so how often you submit does not matter.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-19-task-statement-45-design-efficient-batch"
+    ]
+  },
+  {
+    "id": "d4-17",
+    "lessonId": "topic-4-4-lesson-1",
+    "step": 1,
+    "objective": "4.6",
+    "question": "cant i just tell it in same chat \"now you are angry senior dev, check again\"? or turn on the thinking thing",
+    "means": "They think a stricter role or more reasoning in the same conversation is as good as a separate reviewer.",
+    "facts": [
+      "That is weaker: in the same session Claude still has its earlier reasoning in view, so it is less likely to question its own choices",
+      "A role or extended thinking does not remove that history",
+      "A separate Claude call that never saw that reasoning is better at catching subtle problems"
+    ],
+    "misconception": "The problem is lack of effort, so a tougher role or more thinking fixes it.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-"
+    ]
+  },
+  {
+    "id": "d4-18",
+    "lessonId": "topic-4-4-lesson-1",
+    "step": 2,
+    "objective": "4.6",
+    "question": "independent reviewer = second server with other claude installed? or i need to pay another model for it",
+    "means": "They read \"independent\" and \"separate Claude\" as separate machines, accounts or models. The Lesson assumes they know that a new API call with a new message list is already separate.",
+    "facts": [
+      "No second server is needed: it is just another Claude call that starts with an empty history",
+      "What makes it independent is that it does not get the reasoning of the call that wrote the code; it does not have to be a different model",
+      "Give it the code changes and the review rules, and leave out the first call's explanations"
+    ],
+    "misconception": "Independence comes from another machine, account or model, and not from an empty history.",
+    "passages": [
+      "claude-code/best-practices#know-what-subagents-cost"
+    ]
+  },
+  {
+    "id": "d4-19",
+    "lessonId": "topic-4-4-lesson-1",
+    "step": 3,
+    "objective": "4.6",
+    "question": "if cross file pass looks at all files anyway why pay for the 31 small ones before. just do the big one",
+    "means": "They think the cross-file pass is one big review of everything, so the per-file passes look like paying twice.",
+    "facts": [
+      "The two passes look for different things: per-file passes find local bugs inside one file, and the cross-file pass checks how data moves between files",
+      "One big review of everything spreads attention too thin, so it can miss bugs and give findings that contradict each other",
+      "The cross-file pass does not reread every file in full: it works from short change summaries and the shared contracts and types"
+    ],
+    "misconception": "The cross-file pass already covers what the per-file passes do, so one large call is cheaper and just as good.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
+    ]
+  },
+  {
+    "id": "d4-20",
+    "lessonId": "topic-4-4-lesson-1",
+    "step": 4,
+    "objective": "4.6",
+    "question": "wait before you said confidence score is bad and now we use confidence score?? which one for exam",
+    "means": "Topic 4.1 told them not to filter by self-rated confidence, and now this step adds confidence scores. They see a contradiction and wants one rule for the exam.",
+    "facts": [
+      "Both are true: it depends on what you use the score for",
+      "Bad use: a confidence cutoff in place of clear written rules about what to report and what to skip",
+      "Good use: a verification pass adds a confidence score to each finding to help decide where it goes, such as to a person, with the written rules still in place and the score checked against real review results"
+    ],
+    "misconception": "Confidence scores are always wrong on the exam, or now they can replace the written rules.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-16-task-statement-41-design-prompts-with-ex"
+    ]
+  },
+  {
+    "id": "d5-01",
+    "lessonId": "topic-5-1-lesson-1",
+    "step": 1,
+    "objective": "5.1",
+    "question": "i register the tools one time and claude remember them no? like routes in laravel. why it say every turn",
+    "means": "They think tools are registered once on Claude's side, like routes at boot, so they do not see why they cost room again on each turn.",
+    "facts": [
+      "The definition of every registered tool goes along with every request, so it takes up context window room on every turn, even if the tool is never used",
+      "So give the agent only the tools its job needs, or use tool search so definitions load only when needed"
+    ],
+    "misconception": "Wrong belief: tools are set up once and are then free, because Claude remembers them.",
+    "passages": [
+      "agent-sdk/agent-loop#keep-context-efficient"
+    ]
+  },
+  {
+    "id": "d5-02",
+    "lessonId": "topic-5-1-lesson-1",
+    "step": 3,
+    "objective": "5.1",
+    "question": "who is running lookup_order, claude or my php? if claude run it how can i filter before he see it",
+    "means": "The Lesson assumed they know how a tool call works. They do not know that their own code runs the tool, so 'filter the result before it reaches Claude' makes no sense to them.",
+    "facts": [
+      "Their own code runs lookup_order; Claude only sends a request with the tool name and the inputs",
+      "Claude sees only the result that their code sends back, so they can cut 40 fields to the few needed before sending it"
+    ],
+    "misconception": "Thinking Claude connects to the database and runs the function itself, so the full record always reaches it.",
+    "passages": [
+      "platform/how-tool-use-works#user-defined-tools-client-executed"
+    ]
+  },
+  {
+    "id": "d5-03",
+    "lessonId": "topic-5-1-lesson-1",
+    "step": 4,
+    "objective": "5.1",
+    "question": "wait so prompt cashing is like Cache::remember? same question = it give the old answer and dont call claude",
+    "means": "They mix up caching the work on the start of the prompt with caching the finished answer.",
+    "facts": [
+      "It reuses the work of reading the same opening of the prompt (the prefix), not a saved answer; Claude is still called and writes a new reply",
+      "The match covers tools, then system, then messages, and stops at the first difference, so put stable text first and changing values last"
+    ],
+    "misconception": "Wrong belief: prompt caching returns a stored response for a repeated question.",
+    "passages": [
+      "platform/prompt-caching-overview#how-prompt-caching-works"
+    ]
+  },
+  {
+    "id": "d5-04",
+    "lessonId": "topic-5-1-lesson-1",
+    "step": 3,
+    "objective": "5.1",
+    "question": "new claude has 1 million tokens i read. so 40 fields is nothing, it fit. why i must cut",
+    "means": "They think the only problem with long input is running out of room, so a big window makes trimming useless.",
+    "facts": [
+      "Fitting is not enough: the more tokens in the window, the worse the model recalls things from it",
+      "Facts in the middle of a long input are the easiest to miss, and unneeded fields pile up with every lookup, so keep only the fields the task needs"
+    ],
+    "misconception": "Wrong belief: a bigger context window removes the need to trim tool results.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
+    ]
+  },
+  {
+    "id": "d5-05",
+    "lessonId": "topic-5-1-lesson-2",
+    "step": 1,
+    "objective": "5.1",
+    "question": "it say my answer is wrong. but claude already read the 18000 budget in turn 1, how he can forget it. the sliding memory dont keep important things?",
+    "means": "They think Claude keeps what it read earlier somewhere outside the prompt, and that the window keeps important turns. They call the sliding window 'sliding memory'.",
+    "facts": [
+      "Claude knows only what is in the current request; a turn that is no longer sent is gone, even if Claude read it before",
+      "A sliding window drops the oldest turns by age, not by importance, so with four turns kept only turns 5 to 8 are left on turn 8",
+      "A summary of the older turns (compaction) or a case facts block would have carried the budget forward"
+    ],
+    "misconception": "Wrong belief: Claude has a memory between turns, so important facts said once stay known.",
+    "passages": []
+  },
+  {
+    "id": "d5-06",
+    "lessonId": "topic-5-1-lesson-2",
+    "step": 2,
+    "objective": "5.1",
+    "question": "case facts block is a table in mysql? where i put this thing",
+    "means": "They do not know what the block physically is or where it lives: a database table, a file, or part of the prompt.",
+    "facts": [
+      "It is a piece of text with the exact facts (IDs, amounts, dates, statuses) that their app includes in every prompt",
+      "It stays outside the summarized history, so a summary never rounds or rewords the facts",
+      "They may store the values in MySQL, but Claude sees them only if their code puts them in the prompt"
+    ],
+    "misconception": "Saying yes, a table is enough, without saying that the facts must be put in each prompt.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
+    ]
+  },
+  {
+    "id": "d5-07",
+    "lessonId": "topic-5-2-lesson-1",
+    "step": 1,
+    "objective": "5.2",
+    "question": "why carla go to a person, the bot can add the night himself. and ben is the angry one, he should go to human first no?",
+    "means": "Two questions at once: why a request the agent can do is handed over, and why anger does not trigger a handover. They have the two rules the wrong way round.",
+    "facts": [
+      "When a customer clearly asks for a person, hand over right away, even if the agent could finish the task",
+      "Anger alone is not a trigger, because sentiment is an unreliable sign of how hard the case is",
+      "For Ben, acknowledge the frustration and offer the fix, then hand over if they still want a person"
+    ],
+    "misconception": "Wrong belief: upset customers need a human, and easy tasks should be finished before any handover.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+    ]
+  },
+  {
+    "id": "d5-08",
+    "lessonId": "topic-5-2-lesson-1",
+    "step": 2,
+    "objective": "5.2",
+    "question": "2 priya found. cant it just take the last one he shared with? like latest()->first()",
+    "means": "They want the agent to pick the most likely match by a simple rule, as they would in a query, to save a question.",
+    "facts": [
+      "No: when several records match, the agent must not choose by a guess such as the most recent one",
+      "It asks the user one clear question, showing details that tell the matches apart or asking for one more identifier, before any tool that changes data runs"
+    ],
+    "misconception": "Accepting 'most recent' as a safe default, or sending the case to a human operator when the user can answer it.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-21-task-statement-52-design-effective-escal"
+    ]
+  },
+  {
+    "id": "d5-09",
+    "lessonId": "topic-5-2-lesson-1",
+    "step": 3,
+    "objective": "5.2",
+    "question": "ok so canUseTool hook is like middleware, it run before every tool. so i put my max refund limit there",
+    "means": "They think canUseTool sees every tool call like global middleware. They also call it a hook, so they mix it up with PreToolUse.",
+    "facts": [
+      "canUseTool is not a hook and do not run for every call: it runs only when a call was not already allowed or denied by an earlier step",
+      "Tools listed in allowedTools and bypassPermissions mode skip it, and dontAsk mode denies the call without asking it",
+      "A limit that must always hold goes in a PreToolUse hook, whose deny works even in bypassPermissions mode"
+    ],
+    "misconception": "Wrong belief: canUseTool is middleware for all tools, so it is a safe place for a hard limit.",
+    "passages": [
+      "agent-sdk/permissions#how-permissions-are-evaluated"
+    ]
+  },
+  {
+    "id": "d5-10",
+    "lessonId": "topic-5-2-lesson-2",
+    "step": 1,
+    "objective": "5.3",
+    "question": "errorCategory and isRetryable, claude send this automaticly or i code it? and what is MCP here",
+    "means": "They cannot tell which names are built in and which ones they invent. The Lesson also used MCP without explaining it.",
+    "facts": [
+      "errorCategory and isRetryable are not built into Claude: their own app defines and fills this format (the exam guide uses these names)",
+      "The only built-in part is one error flag: isError in MCP, is_error in the Messages API",
+      "MCP is a standard way to connect outside tools and data to an AI app"
+    ],
+    "misconception": "Saying that errorCategory and isRetryable are official Claude API fields that arrive automatically.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-25-exercise-1-build-a-multi-tool-agent-with"
+    ]
+  },
+  {
+    "id": "d5-11",
+    "lessonId": "topic-5-2-lesson-2",
+    "step": 2,
+    "objective": "5.3",
+    "question": "deploy history have 0 results and europe also give nothing. so both are clean?? i dont see the diference",
+    "means": "They treat 'found nothing' and 'could not look' as the same thing, because both give no rows.",
+    "facts": [
+      "Deploy-History ran correctly and found zero, so that is a real answer",
+      "Europe failed with a 403, so nobody looked there and it must be reported as not checked",
+      "A 403 will fail again until the access is fixed, so do not retry it; 429 and 503 are temporary and can be retried"
+    ],
+    "misconception": "Wrong belief: no results always means no problems.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag"
+    ]
+  },
+  {
+    "id": "d5-12",
+    "lessonId": "topic-5-2-lesson-2",
+    "step": 3,
+    "objective": "5.3",
+    "question": "in laravel when 1 job in the batch fail the batch is canceled. here same, coordinator stop all and start again later?",
+    "means": "They carry over the default of Laravel job batches and thinks one failed subagent should cancel the whole run.",
+    "facts": [
+      "No: keep the finished results of the other subagents and do not stop the whole workflow for one failure",
+      "The failed subagent first retries temporary errors a small, limited number of times, then reports the error with what it tried and any partial results",
+      "The final report says clearly which part is missing"
+    ],
+    "misconception": "Wrong belief: a clean full rerun is safer than a partial result. The opposite trap is to deliver the rest and stay silent about the gap.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag"
+    ]
+  },
+  {
+    "id": "d5-13",
+    "lessonId": "topic-5-1-lesson-2",
+    "step": 4,
+    "objective": "5.4",
+    "question": "i dont get /compress and /clear. both make the chat empty? and clear delete my files or what",
+    "means": "They cannot tell the two commands apart, uses the wrong name for /compact, and is afraid that /clear touches their project files.",
+    "facts": [
+      "/compact (not /compress) replaces the chat with a summary, so you can carry on with the same work",
+      "/clear starts an empty chat, which suits an unrelated next task; the old chat can be reopened with /resume",
+      "/clear empties the chat, not the project files, but save facts you still need in a notes file first"
+    ],
+    "misconception": "Saying the two do the same thing, or that /clear is the way to free space in the middle of a task.",
+    "passages": [
+      "claude-code/best-practices#keep-cost-and-context-down"
+    ]
+  },
+  {
+    "id": "d5-14",
+    "lessonId": "topic-5-1-lesson-2",
+    "step": 4,
+    "objective": "5.4",
+    "question": "i already told claude the rules in main chat so sub agent know them too right, its the same claude",
+    "means": "They think a subagent shares the main chat's memory, so they see no reason to write a brief.",
+    "facts": [
+      "No: a subagent normally starts fresh in its own context and do not get the main chat's history",
+      "So the rules, file paths and earlier findings it needs must be written in its brief",
+      "Only its final message comes back to the main chat, which keeps the noisy search out"
+    ],
+    "misconception": "Wrong belief: all agents in one session share the same conversation.",
+    "passages": [
+      "agent-sdk/subagents#what-subagents-inherit"
+    ]
+  },
+  {
+    "id": "d5-15",
+    "lessonId": "topic-5-3-lesson-1",
+    "step": 1,
+    "objective": "5.5",
+    "question": "if it say 95 sure then 95 from 100 are correct, no? what is there to calibrate",
+    "means": "They read the model's score as a measured probability, so calibration looks pointless to them.",
+    "facts": [
+      "No: the score is a number the model writes about itself, not a measured accuracy; in the Lesson only 164 of 200 dates scored 90 or more were right (82%)",
+      "Calibrating means comparing the scores with answers checked by people (a labeled validation set), for each field, and setting the review cutoff from the real accuracy"
+    ],
+    "misconception": "Wrong belief: 95% confidence means 95% correct. A second trap is to just raise the cutoff to 97.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+    ]
+  },
+  {
+    "id": "d5-16",
+    "lessonId": "topic-5-3-lesson-1",
+    "step": 1,
+    "objective": "5.5",
+    "question": "what is a warranty extractor?? some package? lesson start with it like i know",
+    "means": "The Lesson assumed they know that Claude is often used to pull fields out of documents. They think the extractor is a product to install.",
+    "facts": [
+      "It is not a package; it is an app you build that gives Claude a document and gets back named fields, such as the expiration date",
+      "In this example the model also gives a confidence score for each field, and that score is what the step is about"
+    ],
+    "misconception": "Describing it as a Claude feature or a library to install, or explaining calibration again without saying what an extractor is.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-27-exercise-3-build-a-structured-data-extra"
+    ]
+  },
+  {
+    "id": "d5-17",
+    "lessonId": "topic-5-3-lesson-1",
+    "step": 3,
+    "objective": "5.5",
+    "question": "this strategic sampling i dont understand. why people check the ones with high score, they are the good ones. check only the low is better",
+    "means": "They think a high score means correct, so checking those documents wastes time. They say 'strategic' for 'stratified'.",
+    "facts": [
+      "The model can be wrong and still give a high score, and if nobody checks those, nobody sees the errors",
+      "A small random sample of high-score items measures their real error rate and catches new kinds of mistakes",
+      "Stratified means splitting the documents into groups and sampling from each; low-score and risky ones still get most of the attention"
+    ],
+    "misconception": "Wrong belief: reviewing only low-confidence items is the best use of reviewers.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-23-task-statement-55-design-human-review-wo"
+    ]
+  },
+  {
+    "id": "d5-18",
+    "lessonId": "topic-5-3-lesson-2",
+    "step": 1,
+    "objective": "5.6",
+    "question": "i put all the links in the end of the report. source is there so why not enough",
+    "means": "They think having the sources somewhere in the report is the same as showing which source backs which claim.",
+    "facts": [
+      "A list at the end does not show which link backs which number or claim",
+      "Tie each claim to its own source: the document, the place in it, and the exact quote"
+    ],
+    "misconception": "Suggesting a tidier list at the end, with titles or groups, as the fix.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
+    ]
+  },
+  {
+    "id": "d5-19",
+    "lessonId": "topic-5-3-lesson-2",
+    "step": 3,
+    "objective": "5.6",
+    "question": "88.4 and 94.1 ... just take the 2025 one, new is always more correct. or make average?",
+    "means": "They want one number and thinks the newest source wins or that an average is fair. They miss that the two studies count 'on time' differently.",
+    "facts": [
+      "Do not pick one or average them: show both, each with its source, date and how it was measured",
+      "They can both be right, because one counts a train as on time within 3 minutes and the other within 6",
+      "A newer source replaces an older one only if it says so or has authority over the same rule"
+    ],
+    "misconception": "Wrong belief: the newest figure is always the correct one.",
+    "passages": [
+      "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
+    ]
+  },
+  {
+    "id": "d5-20",
+    "lessonId": "topic-5-3-lesson-2",
+    "step": 4,
+    "objective": "5.6",
+    "question": "error 400 is because my json is broken? i want json AND the quotes in 1 call",
+    "means": "They read the 400 as a syntax mistake they can fix, not as two features that cannot be used together.",
+    "facts": [
+      "The JSON is not broken: built-in citations (citations.enabled) and strict JSON output (output_config.format) cannot be in the same request, so the API returns 400",
+      "Use two requests: pass the claim records as structured data, and run the built-in citations in a separate one"
+    ],
+    "misconception": "Wrong belief: a corrected schema or a retry will make the combined request work.",
+    "passages": [
+      "platform/citations#feature-compatibility"
+    ]
+  }
+]

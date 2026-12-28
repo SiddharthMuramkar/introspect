@@ -307,6 +307,7 @@ function makeStrictTestTools(): Record<string, Tool> {
                 prompt: z.string().min(5).max(1200).optional(),
                 promptMarkdown: z.string().min(5).max(1200).optional(),
                 contextNote: z.string().max(500).optional(),
+                rightChoiceId: z.string().min(1).max(48).optional(),
                 choices: z
                   .array(
                     z
@@ -944,6 +945,146 @@ describe('repairTutorToolCall & boundProseText unit suite', () => {
     expect(parsedPatch.diagnostics.every((d) => d.length <= 300)).toBe(true);
     expect(parsedPatch.citations).toHaveLength(8);
   });
+
+  it('keeps invented tags un-aliased when strictNewViewTags is true and bounds rightChoiceId (#167)', () => {
+    const redactionState = createSseRedactionState();
+
+    // 1. Invented riskLevel ("moderate") must NOT be silently aliased when strictNewViewTags is true
+    const badRiskWalkthrough = {
+      title: 'Over-cap refund',
+      stages: [
+        {
+          stageId: 's1',
+          prompt: 'Customer asks for a $640 refund.',
+          rightChoiceId: 'block_in_hook',
+          choices: [
+            {
+              choiceId: 'block_in_hook',
+              label: 'Block in PreToolUse',
+              consequenceMarkdown: 'Stopped before payout.',
+              riskLevel: 'moderate',
+            },
+            {
+              choiceId: 'allow_all',
+              label: 'Allow every refund',
+              consequenceMarkdown: 'Over-cap payout fires.',
+              riskLevel: 'high',
+            },
+          ],
+        },
+      ],
+    };
+    expect(
+      repairTutorToolCall({
+        toolCall: { toolName: 'open_scenario_walkthrough', input: JSON.stringify(badRiskWalkthrough) },
+        error: makeInvalidInputError('open_scenario_walkthrough', badRiskWalkthrough),
+        tools,
+        redactionState,
+        strictNewViewTags: true,
+      })
+    ).toBeNull();
+
+    // 2. Invented diagram box role ("guard") and arrow kind ("block") must NOT be aliased when strictNewViewTags is true
+    const badRoleDiagram = {
+      title: 'Badge check',
+      layout: 'dag_tb',
+      nodes: [
+        { id: 'u', label: 'User', role: 'user' },
+        { id: 'g', label: 'Gate', role: 'guard' },
+      ],
+      edges: [{ id: 'e1', from: 'u', to: 'g', label: 'User sends id', kind: 'data' }],
+    };
+    expect(
+      repairTutorToolCall({
+        toolCall: { toolName: 'open_architecture_diagram', input: JSON.stringify(badRoleDiagram) },
+        error: makeInvalidInputError('open_architecture_diagram', badRoleDiagram),
+        tools,
+        redactionState,
+        strictNewViewTags: true,
+      })
+    ).toBeNull();
+
+    const badKindDiagram = {
+      title: 'Badge check',
+      layout: 'dag_tb',
+      nodes: [
+        { id: 'u', label: 'User', role: 'user' },
+        { id: 'h', label: 'Hook', role: 'hook' },
+      ],
+      edges: [{ id: 'e1', from: 'u', to: 'h', label: 'Hook blocks', kind: 'block' }],
+    };
+    expect(
+      repairTutorToolCall({
+        toolCall: { toolName: 'open_architecture_diagram', input: JSON.stringify(badKindDiagram) },
+        error: makeInvalidInputError('open_architecture_diagram', badKindDiagram),
+        tools,
+        redactionState,
+        strictNewViewTags: true,
+      })
+    ).toBeNull();
+
+    // 3. rightChoiceId identifier bounding & empty-string deletion still repair cleanly
+    const oversizedRightChoice = {
+      title: 'Over-cap refund',
+      stages: [
+        {
+          stageId: 's1',
+          prompt: 'Customer asks for a $640 refund.',
+          rightChoiceId: `   ${'block_refund_in_pretooluse_hook_'.repeat(3)}   `,
+          choices: [
+            {
+              choiceId: 'a',
+              label: 'Block in PreToolUse',
+              consequenceMarkdown: 'Stopped before payout.',
+              riskLevel: 'low',
+            },
+            {
+              choiceId: 'b',
+              label: 'Allow every refund',
+              consequenceMarkdown: 'Over-cap payout fires.',
+              riskLevel: 'high',
+            },
+          ],
+        },
+        {
+          stageId: 's2',
+          prompt: 'What happens next?',
+          rightChoiceId: '   ',
+          choices: [
+            {
+              choiceId: 'c',
+              label: 'Escalate',
+              consequenceMarkdown: 'Human reviews.',
+              riskLevel: 'low',
+            },
+            {
+              choiceId: 'd',
+              label: 'Skip',
+              consequenceMarkdown: 'Dropped.',
+              riskLevel: 'high',
+            },
+          ],
+        },
+      ],
+    };
+    const repairedWalkthrough = repairTutorToolCall({
+      toolCall: {
+        toolName: 'open_scenario_walkthrough',
+        input: JSON.stringify(oversizedRightChoice),
+      },
+      error: makeInvalidInputError('open_scenario_walkthrough', oversizedRightChoice),
+      tools,
+      redactionState,
+      strictNewViewTags: true,
+    });
+    expect(repairedWalkthrough).not.toBeNull();
+    const parsedWt = JSON.parse(repairedWalkthrough!.input) as {
+      stages: Array<{ rightChoiceId?: string }>;
+    };
+    expect(parsedWt.stages[0].rightChoiceId?.length).toBeLessThanOrEqual(48);
+    expect(parsedWt.stages[0].rightChoiceId?.startsWith('block_refund')).toBe(true);
+    expect(parsedWt.stages[1].rightChoiceId).toBeUndefined();
+  });
 });
 
 // End-to-end real Postgres integration tests replaying all 3 captured benchmark payloads through POST /api/tutor
@@ -1087,6 +1228,20 @@ describe('POST /api/tutor end-to-end tool-call repair for all 3 captured benchma
       databaseUrl: db.connectionString,
     });
 
+    // Allow hook_lifecycle simulator on Step 3 (beat_3_pre_tool_denial, authored ConceptCheck) for #167 allowlist
+    const rawLesson = await dbQuery<{ blueprint_json: Record<string, unknown> }>(
+      `SELECT blueprint_json FROM lessons WHERE content_release_id = 'rel-repair-v1' AND lesson_id = 'topic-1-3-lesson-3'`
+    );
+    const bp = structuredClone(rawLesson.rows[0].blueprint_json);
+    const beats = bp.teaching_beats as Array<Record<string, unknown>>;
+    const beat3 = beats.find((b) => b.beat_id === 'beat_3_pre_tool_denial');
+    if (beat3) beat3.another_way_simulators = ['hook_lifecycle'];
+    await dbQuery(
+      `UPDATE lessons SET blueprint_json = $1::jsonb WHERE content_release_id = 'rel-repair-v1' AND lesson_id = 'topic-1-3-lesson-3'`,
+      [JSON.stringify(bp)]
+    );
+    await closeDbPools();
+
     token = mintTestSessionToken({
       workosUserId: 'wos_tool_repair_e2e',
       email: 'tool-repair@example.com',
@@ -1121,6 +1276,7 @@ describe('POST /api/tutor end-to-end tool-call repair for all 3 captured benchma
 
   const cases: Array<{
     name: string;
+    beatIndex: number;
     prompt: string;
     toolName: string;
     expectedWidgetKind: string;
@@ -1128,20 +1284,36 @@ describe('POST /api/tutor end-to-end tool-call repair for all 3 captured benchma
   }> = [
     {
       name: 'lesson-08 open_scenario_walkthrough',
+      beatIndex: 0,
       prompt: 'Open a scenario walkthrough for the Kestrel $750 enterprise refund trade-off.',
       toolName: 'open_scenario_walkthrough',
       expectedWidgetKind: 'scenario_walkthrough',
-      payload: CAPTURED_LESSON_08_SCENARIO_PAYLOAD,
+      payload: {
+        ...CAPTURED_LESSON_08_SCENARIO_PAYLOAD,
+        stages: CAPTURED_LESSON_08_SCENARIO_PAYLOAD.stages.map((s, i) =>
+          i === 0 ? { ...s, rightChoiceId: 'keep_cap_escalate' } : s
+        ),
+        tutorAnnotation:
+          'Weigh what each refund policy option leaves open, then click Choose to see what follows.',
+        explanationNote: undefined,
+        hint: undefined,
+      },
     },
     {
       name: 'lesson-16 open_simulation_lab',
+      beatIndex: 2,
       prompt: 'Open a simulation lab comparing PreToolUse allow vs deny at the $500 refund cap.',
       toolName: 'open_simulation_lab',
       expectedWidgetKind: 'simulation_lab',
-      payload: CAPTURED_LESSON_16_SIM_LAB_PAYLOAD,
+      payload: {
+        ...CAPTURED_LESSON_16_SIM_LAB_PAYLOAD,
+        tutorAnnotation:
+          'Set "When a refund is over $" to 500 and click Check rules to compare both paths.',
+      },
     },
     {
       name: 'drill-03 open_config_inspector',
+      beatIndex: 1,
       prompt: 'Open a config inspector drill to repair hooks.json matcher rules.',
       toolName: 'open_config_inspector',
       expectedWidgetKind: 'config_inspector',
@@ -1149,7 +1321,7 @@ describe('POST /api/tutor end-to-end tool-call repair for all 3 captured benchma
     },
   ];
 
-  for (const [idx, tc] of cases.entries()) {
+  for (const tc of cases) {
     it(`streams valid data-a2ui with ZERO tool-input-error chunks for ${tc.name}`, async () => {
       setPineconeAdapter(
         createInMemoryPineconeAdapter(PRELOAD_CHUNKS, { namespace: 'ns-repair-v1' })
@@ -1163,7 +1335,7 @@ describe('POST /api/tutor end-to-end tool-call repair for all 3 captured benchma
             Origin: APP_ORIGIN,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ sessionId, action: 'go_to_beat', beatIndex: idx }),
+          body: JSON.stringify({ sessionId, action: 'go_to_beat', beatIndex: tc.beatIndex }),
         })
       );
       expect(navRes.status).toBe(200);

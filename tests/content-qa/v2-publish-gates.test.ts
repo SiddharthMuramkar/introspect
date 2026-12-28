@@ -41,6 +41,12 @@ async function buildValidV2SubsetBundle(): Promise<{
       'utf8'
     )
   ) as Record<string, unknown>;
+  // Single-lesson subset fixture omits topic-1-1-lesson-2 (which owns the agentic_loop simulator).
+  if (Array.isArray(lessonRaw.teaching_beats)) {
+    for (const beat of lessonRaw.teaching_beats as Array<Record<string, unknown>>) {
+      delete beat.another_way_simulators;
+    }
+  }
   const lessonRelPath = 'lessons/topic-1-1-lesson-1.yaml';
   await fs.writeFile(path.join(dir, lessonRelPath), stringifyYaml(lessonRaw), 'utf8');
 

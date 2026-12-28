@@ -665,7 +665,8 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
 
     const press1Sse = await runDiagramPress('lt_saw_press_1');
     expect(press1Sse).toContain('"status":"completed"');
-    expect(press1Sse).toContain('Another way to see it');
+    expect(press1Sse).toContain('Here is the same idea as a picture.');
+    expect(press1Sse).not.toContain('DSML');
 
     const press2Sse = await runDiagramPress('lt_saw_press_2');
     expect(press2Sse).toContain('"status":"completed"');
@@ -1199,7 +1200,7 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
               model: LITHOSAI_MODEL_ID,
               choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }],
               // Keep prompt_tokens realistic so scale stays ~1.1 while maxInputTokens leaves room for compactToolContext() but not paired tool exchange!
-              usage: { prompt_tokens: 7_200, completion_tokens: 60, total_tokens: 7_260 },
+              usage: { prompt_tokens: 7_400, completion_tokens: 60, total_tokens: 7_460 },
             },
           ]);
         }
@@ -1213,7 +1214,7 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
       sessionId,
       learnerId,
       turn: adm.turn,
-      maxInputTokens: 13_200,
+      maxInputTokens: 13_900,
       requestBody: {
         sessionId,
         messages: [

@@ -50,6 +50,7 @@ import {
   buildDebriefMockSummary,
   computeTopRecurringGapCluster,
 } from './mock-triage';
+import { resolveDebriefQuestion } from './question-numbers';
 import {
   ensureDebriefSessionPreloaded,
   selectDebriefItemsForAttempt,
@@ -668,6 +669,8 @@ export async function loadDebriefSessionById(params: {
   existingSession?: TutorSessionRow;
   activeReleasePair?: ActiveReleasePairDTO | null;
   forTutorTurn?: boolean;
+  /** The message of this turn. Null on a retry, when it is saved already. */
+  learnerText?: string | null;
 }): Promise<StartOrResumeDebriefResult> {
   const session =
     params.existingSession &&
@@ -732,6 +735,7 @@ export async function loadDebriefSessionById(params: {
       results: resultsOutcome.results,
       focusItemPosition: params.focusItemPosition ?? null,
       forTutorTurn,
+      learnerText: params.learnerText,
       activeReleasePairOverride: params.activeReleasePair,
       prefetched: {
         messages,
@@ -767,6 +771,7 @@ export async function loadDebriefSessionById(params: {
     results: resultsOutcome.results,
     focusItemPosition: params.focusItemPosition ?? null,
     forTutorTurn,
+    learnerText: params.learnerText,
     activeReleasePairOverride: params.activeReleasePair,
   });
 }
@@ -785,12 +790,38 @@ function isFocusedSourceRefSatisfied(
   return citations.some((c) => c.docSlug === rawVal || c.docSlug === baseSlug);
 }
 
+function resolveFocusForTurn(params: {
+  results: AttemptResultsDTO;
+  mockMeta: MockResultMetadataDTO | null;
+  cardPosition: number | null;
+  learnerText: string | null;
+  messages: readonly StoredMessageRow[];
+}): number | null {
+  const { results, mockMeta, messages } = params;
+  const preloaded = selectDebriefItemsForAttempt({ results, focusItemPosition: null, mockMeta });
+  const missed = results.items.filter((i) => !i.isCorrect);
+  const missedPositions = [
+    ...preloaded.items.filter((i) => !i.isCorrect).map((i) => i.itemPosition),
+    ...missed.filter((i) => !i.isUnanswered).map((i) => i.itemPosition),
+    ...missed.map((i) => i.itemPosition),
+  ];
+  return resolveDebriefQuestion({
+    learnerText:
+      params.learnerText ?? messages.findLast((m) => m.role === 'user')?.messageText ?? '',
+    cardPosition: params.cardPosition,
+    totalItems: results.totalItems,
+    missedPositions,
+    messages: messages.map((m) => ({ role: m.role, text: m.messageText })),
+  });
+}
+
 async function hydrateDebriefContext(params: {
   session: TutorSessionRow;
   isNew: boolean;
   results: AttemptResultsDTO;
   focusItemPosition: number | null;
   forTutorTurn?: boolean;
+  learnerText?: string | null;
   deferPreload?: boolean;
   activeReleasePairOverride?: ActiveReleasePairDTO | null;
   prefetched?: PrefetchedDebriefSessionData;
@@ -800,7 +831,7 @@ async function hydrateDebriefContext(params: {
   const deferPreload = Boolean(params.deferPreload) && !forTutorTurn;
   const pool = await getDbPool();
 
-  const normalizedFocus =
+  const cardPosition =
     params.focusItemPosition !== null &&
     Number.isInteger(params.focusItemPosition) &&
     params.focusItemPosition >= 0 &&
@@ -810,8 +841,9 @@ async function hydrateDebriefContext(params: {
 
   const needsActivePairFetch =
     !prefetched && params.activeReleasePairOverride === undefined;
+  const needsColdTurnMessages = !prefetched && forTutorTurn;
 
-  const [mockMeta, prefetchedActivePair] = await Promise.all([
+  const [mockMeta, prefetchedActivePair, coldTurnMessages] = await Promise.all([
     results.formKind === 'mock_exam'
       ? getMockResultMetadataForAttempt(
           pool,
@@ -828,6 +860,9 @@ async function hydrateDebriefContext(params: {
             ? prefetched.activeReleasePair
             : (params.activeReleasePairOverride ?? null)
         ),
+    needsColdTurnMessages
+      ? listTutorSessionMessages(session.id)
+      : Promise.resolve<StoredMessageRow[] | null>(null),
   ]);
 
   const activeReleasePair = prefetchedActivePair;
@@ -835,6 +870,17 @@ async function hydrateDebriefContext(params: {
   const enrichedResults: AttemptResultsDTO = mockMeta
     ? { ...results, mockMeta }
     : results;
+
+  // In a Tutor turn the question is the one the message means, and the card only the fallback.
+  const normalizedFocus = forTutorTurn
+    ? resolveFocusForTurn({
+        results: enrichedResults,
+        mockMeta,
+        cardPosition,
+        learnerText: params.learnerText ?? null,
+        messages: prefetched?.messages ?? coldTurnMessages ?? [],
+      })
+    : cardPosition;
 
   // Select missed / flagged / focused items via formKind strategy (bounded cluster on Mock Exams!)
   const { items: preloadedItems, triageSummaryLines, focusedItem } =
@@ -960,7 +1006,7 @@ async function hydrateDebriefContext(params: {
     let unfinishedState: { latestIncompleteTurn: TurnSummaryDTO | null; unfinishedTurns: TurnSummaryDTO[] };
     [messages, citations, runningTurn, unfinishedState, outOfScopeRules] =
       await Promise.all([
-        listTutorSessionMessages(session.id),
+        coldTurnMessages ? Promise.resolve(coldTurnMessages) : listTutorSessionMessages(session.id),
         shouldRunPreload
           ? listTutorSessionCitations(session.id)
           : Promise.resolve(existingCitations),
@@ -985,6 +1031,7 @@ async function hydrateDebriefContext(params: {
       preloadedItems,
       triageSummaryLines,
       focusItemPosition: focusedItem ? focusedItem.itemPosition : null,
+      cardPosition,
       focusedItem,
       focusedScenario,
       messages,

@@ -3,13 +3,15 @@
 import React, { useMemo } from 'react';
 import type { CitationRecord } from '@/lib/contracts';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
+import { markKey } from '@/lib/lesson/source-words';
 import { tokenizeInline, type InlineToken } from '@/lib/text/inline-tokens';
 import { SOURCE_CARD_ID } from './SourceCard';
 
 export interface CitationTextProps {
   text: string;
   citations: CitationRecord[];
-  onOpenCitation: (index: number, pill: HTMLElement) => void;
+  /** `excerpt` is given for a mark whose card starts at its own fact. */
+  onOpenCitation: (index: number, pill: HTMLElement, excerpt?: string) => void;
   /** Compact 15px scale for Tutor & Debrief sidebar threads so replies match user bubble scale. */
   compact?: boolean;
 }
@@ -388,7 +390,7 @@ function parseBlocks(raw: string): BlockNode[] {
 function renderInlineTokens(
   tokens: InlineToken[],
   verifiedCitationsByIndex: Map<number, CitationRecord>,
-  onOpenCitation: (index: number, pill: HTMLElement) => void,
+  onOpenCitation: CitationTextProps['onOpenCitation'],
   keyPrefix: string
 ): React.ReactNode[] {
   return tokens.map((token, partIdx) => {
@@ -455,7 +457,13 @@ function renderInlineTokens(
               popoverTarget={SOURCE_CARD_ID}
               data-citation-index={token.index}
               aria-label={`Source ${token.index}: ${cit.docTitle}`}
-              onClick={(e) => onOpenCitation(token.index, e.currentTarget)}
+              onClick={(e) =>
+                onOpenCitation(
+                  token.index,
+                  e.currentTarget,
+                  cit.markExcerpts?.find((m) => m.mark === token.mark)?.excerpt
+                )
+              }
             >
               {token.index}
             </button>
@@ -491,8 +499,37 @@ function tokenizeUntrustedInline(text: string): InlineToken[] {
   });
 }
 
+/** Gives every mark its name, from the text in front of it. */
+function nameMarks(blocks: TokenizedBlockNode[]): TokenizedBlockNode[] {
+  let shown = '';
+  const walk = (tokens: InlineToken[]) => {
+    for (const token of tokens) {
+      if (token.kind === 'citation') {
+        token.mark = markKey(shown);
+        shown += token.raw;
+      } else if (token.kind === 'text' || token.kind === 'code') {
+        shown += token.value;
+      } else {
+        walk(token.children);
+      }
+    }
+  };
+  const walkLine = (tokens: InlineToken[]) => {
+    shown += '\n';
+    walk(tokens);
+  };
+  for (const block of blocks) {
+    if (block.kind === 'code') shown += `\n${block.content}\n`;
+    else if (block.kind === 'ul') block.items.forEach(walkLine);
+    else if (block.kind === 'ol') block.items.forEach((item) => walkLine(item.tokens));
+    else if (block.kind === 'table') [block.headers, ...block.rows].flat().forEach(walkLine);
+    else if (block.kind !== 'hr') walkLine(block.tokens);
+  }
+  return blocks;
+}
+
 function tokenizeBlocks(raw: string): TokenizedBlockNode[] {
-  return parseBlocks(raw).map((block): TokenizedBlockNode => {
+  const blocks = parseBlocks(raw).map((block): TokenizedBlockNode => {
     switch (block.kind) {
       case 'code':
       case 'hr':
@@ -534,6 +571,7 @@ function tokenizeBlocks(raw: string): TokenizedBlockNode[] {
         };
     }
   });
+  return nameMarks(blocks);
 }
 
 function CitationTextImpl({

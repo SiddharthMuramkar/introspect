@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FINAL_RESPONSE_CLOSING_INSTRUCTION,
+  LESSON_FINAL_RESPONSE_CLOSING_INSTRUCTION,
+} from '@/lib/ai/another-way';
+import {
   buildCompactedPromptContext,
   buildDebriefImmutableSystemPrompt,
   buildLessonImmutableSystemPrompt,
@@ -79,13 +83,14 @@ describe('grounded Tutor final replies', () => {
     })],
   ] as const;
 
-  it.each(prompts)('provides explicit prose attribution instructions for %s', (_mode, prompt) => {
+  it.each(prompts)('asks for a source mark only where the source states the fact, for %s', (_mode, prompt) => {
     const system = prompt();
 
     expect(system).toContain('[1] Claude Agent SDK hooks');
-    expect(system).toContain('In the final learner-visible reply, place verified [n] handles beside the claims they support');
-    expect(system).toContain('Include handles in the reply even when a tool result or widget already contains citations.');
-    expect(system).toContain('If no relevant verified evidence is available, explain that limitation.');
+    expect(system).toContain('End a sentence with [n] ONLY when source n states that same fact');
+    expect(system).toContain('A sentence that no source states gets NO mark');
+    expect(system).toContain('call search_docs first');
+    expect(system).not.toMatch(/MUST cite|Every technical claim|at least one verified|with \[n\] citation/i);
   });
 
   it('instructs the Lesson Tutor to answer first, use plain words, stay within 120 words, and refer to the step on screen', () => {
@@ -100,6 +105,24 @@ describe('grounded Tutor final replies', () => {
     expect(lessonPrompt).toMatch(/explicitly asks.*lab or walkthrough/i);
     expect(lessonPrompt).toMatch(/unanswered Concept Check.*even if/i);
     expect(lessonPrompt).not.toContain('saying what you are checking');
+  });
+
+  it('instructs the Lesson Tutor to answer the case on screen, correct a wrong belief first and add nothing', () => {
+    const lessonPrompt = prompts[0][1]();
+    expect(lessonPrompt).toMatch(/names and numbers on screen/i);
+    expect(lessonPrompt).toMatch(/believes? something wrong[^\n]*first sentence/i);
+    expect(lessonPrompt).not.toMatch(/start with what would go wrong/i);
+    expect(lessonPrompt).toMatch(/two questions[^\n]*both/i);
+    expect(lessonPrompt).toMatch(/PHP or Laravel[^\n]*stops being true[^\n]*never bring up/i);
+    expect(lessonPrompt).toMatch(/new term[^\n]*same sentence[^\n]*everyday words[^\n]*no idioms/i);
+    expect(lessonPrompt).toMatch(/no extra fact/i);
+    expect(lessonPrompt).toMatch(/exam guide says[^\n]*true today[^\n]*no labels/i);
+    expect(LESSON_FINAL_RESPONSE_CLOSING_INSTRUCTION).not.toMatch(/check question/i);
+
+    // Going over mistakes stays as it is
+    const debriefPrompt = prompts[1][1]();
+    expect(debriefPrompt).not.toMatch(/PHP|true today/i);
+    expect(FINAL_RESPONSE_CLOSING_INSTRUCTION).toMatch(/ending with a brief check question/i);
   });
 
   it('instructs the Debrief Tutor to stay short, handle one mistake at a time, ask once, and avoid internal jargon or unsolicited policy reminders', () => {

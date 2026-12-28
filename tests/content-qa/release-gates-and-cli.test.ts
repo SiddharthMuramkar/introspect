@@ -24,6 +24,7 @@ import {
   type QaGateMode,
 } from '@/lib/content/qa/gate-config';
 import { runConfigRulesQaCheck } from '@/lib/content/qa/config-rules-check';
+import { runLessonFactsCheck } from '@/lib/content/qa/lesson-facts-check';
 import { evaluateReleaseGates } from '@/lib/content/qa/release-gates';
 import { toSafeAggregateReleaseGatesReport } from '@/lib/content/qa/safe-aggregate';
 import { formatReleaseGatesMarkdown } from '@/lib/content/qa/types';
@@ -54,6 +55,10 @@ vi.mock('@/lib/content/qa/config-rules-check', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/content/qa/config-rules-check')>();
   return { ...actual, runConfigRulesQaCheck: vi.fn(actual.runConfigRulesQaCheck) };
 });
+vi.mock('@/lib/content/qa/lesson-facts-check', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/content/qa/lesson-facts-check')>();
+  return { ...actual, runLessonFactsCheck: vi.fn(actual.runLessonFactsCheck) };
+});
 
 const execFileAsync = promisify(execFile);
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -66,6 +71,9 @@ async function cloneFullFixture(base: FullCourseFixtureHandle): Promise<{
   await fs.cp(base.dir, dir, { recursive: true });
   return { dir, cleanup: () => fs.rm(dir, { recursive: true, force: true }) };
 }
+
+const allSteps = (loaded: { lessons: Array<{ lesson: { teaching_beats: unknown[] } }> }) =>
+  loaded.lessons.reduce((sum, l) => sum + l.lesson.teaching_beats.length, 0);
 
 describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone adapter)', () => {
   let db: IsolatedTestDatabase;
@@ -838,7 +846,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     ).rejects.toThrow(/anchor regression|GATE3_/i);
   });
 
-  it('Gate 3: verifies preload coverage for all 38 Lessons and hard-blocks when a Lesson cannot cover every listed document within 16 slots', async () => {
+  it('Gate 3: wants a docs and an exam guide passage for every Step, and no longer every listed document among 16', async () => {
     const validLoaded = await loadContentRelease({ dir: full.dir });
     const passReport = await evaluateReleaseGates({
       loaded: validLoaded,
@@ -859,12 +867,11 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     expect(JSON.stringify([passReport, safeGates])).not.toContain('localItemDetails');
     expect(passReport.gates.pineconeAnchorsAndEval).toMatchObject({
       passed: true,
-      checkedLessonsPreload: 38,
-      lessonPreloadGaps: 0,
+      checkedSteps: allSteps(validLoaded),
+      stepSourceGaps: 0,
     });
 
-    // Give topic-2-1-lesson-1 17 distinct official documents (every single ref resolves >= 1 chunk,
-    // so unresolvedRefs === 0, yet the 16-passage preload ceiling MUST drop the 17th document!).
+    // topic-2-1-lesson-1 lists 17 documents, one more than the old limit of 16 passages.
     const seventeenDocs = CURATED_CORPUS_MANIFEST.filter(
       (entry) => entry.scopeStatus === 'core'
     ).slice(0, 17);
@@ -905,7 +912,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       }));
       await fs.writeFile(lessonPath, stringifyYaml(lessonDoc), 'utf8');
 
-      // Update approval hash for topic-2-1-lesson-1 so ONLY Gate 3 preload coverage fails
+      // Update approval hash for topic-2-1-lesson-1 so only Gate 3 could fail
       const loadedPre = await loadContentRelease({
         dir: seventeenClone.dir,
         requireApprovals: false,
@@ -947,22 +954,173 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         },
       });
 
-      expect(report.ok).toBe(false);
-      expect(report.gates.pineconeAnchorsAndEval.unresolvedRefs).toBe(0);
-      expect(report.gates.pineconeAnchorsAndEval.checkedLessonsPreload).toBe(38);
-      expect(report.gates.pineconeAnchorsAndEval.lessonPreloadGaps).toBe(1);
-      expect(
-        report.blockers.some(
-          (b) =>
-            b.code === 'GATE3_LESSON_PRELOAD_MISSING_DOCUMENT' &&
-            b.targetType === 'lesson' &&
-            b.targetId === 'topic-2-1-lesson-1' &&
-            b.message.includes(seventeenDocs[16].docSlug)
-        )
-      ).toBe(true);
+      expect(report.blockers).toEqual([]);
+      expect(report.ok).toBe(true);
+
+      // Without the exam guide, no Step can be published.
+      const withoutGuide = await evaluateReleaseGates({
+        loaded: validLoaded,
+        namespace: full.namespace,
+        releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
+        pineconeAdapter: createInMemoryPineconeAdapter(
+          full.pineconeChunks.filter((c) => c.docSlug !== 'exam-guide/ccar-f-v1.2'),
+          { namespace: full.namespace }
+        ),
+      });
+      expect(withoutGuide.ok).toBe(false);
+      expect(withoutGuide.gates.pineconeAnchorsAndEval.stepSourceGaps).toBe(allSteps(validLoaded));
+      expect(withoutGuide.blockers).toContainEqual(
+        expect.objectContaining({
+          code: 'GATE3_STEP_WITHOUT_SOURCES',
+          targetType: 'lesson',
+          targetId: 'topic-2-1-lesson-1',
+          message: expect.stringContaining('no passage from the exam guide'),
+        })
+      );
     } finally {
       await seventeenClone.cleanup();
     }
+  });
+
+  it('Gate 3 and the draft checks: a pinned passage must exist and be in scope, an excluded one must only exist', async () => {
+    const loaded = await loadContentRelease({ dir: full.dir });
+    const beat = loaded.lessons[0].lesson.teaching_beats[0];
+    const check = (chunks: RetrievedChunk[] = full.pineconeChunks) =>
+      evaluateReleaseGates({
+        loaded,
+        namespace: full.namespace,
+        releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
+        pineconeAdapter: createInMemoryPineconeAdapter(chunks, { namespace: full.namespace }),
+      });
+    // Editing the Lesson here outdates its approval, which is another gate's business.
+    const codes = async (chunks?: RetrievedChunk[]) =>
+      (await check(chunks)).blockers.filter((b) => b.category !== 'approvals').map((b) => b.code);
+    const target = full.pineconeChunks.find((c) => c.docSlug === 'agent-sdk/hooks')!;
+    const leftOut = [
+      ...full.pineconeChunks,
+      { ...target, id: 'x#000', sectionKey: 'agent-sdk/hooks#left-out', scopeStatus: 'out_of_scope_rule' },
+      { ...target, id: 'y#000', sectionKey: 'agent-sdk/hooks#concept', scopeStatus: 'conceptual_only' },
+      {
+        ...target,
+        id: 'z#000',
+        docSlug: 'claude-code/voice-dictation',
+        docTitle: 'Voice Dictation',
+        headingPath: 'Voice Dictation > Setup',
+        sectionKey: 'claude-code/voice-dictation#setup',
+        chunkText: 'Microphone dictation setup notes.',
+        citationUrl: 'https://code.claude.com/docs/en/voice-dictation#setup',
+        examDomains: [],
+        taskStatements: [],
+        scopeStatus: 'out_of_scope_rule',
+        symbols: [],
+      },
+    ];
+
+    beat.pinned_source_refs = ['agent-sdk/hooks#not-there'];
+    expect(await codes()).toContain('GATE3_UNRESOLVED_SOURCE_REF');
+    beat.pinned_source_refs = ['agent-sdk/hooks#left-out'];
+    expect(await codes(leftOut)).toContain('GATE3_OUT_OF_SCOPE_SOURCE_REF');
+    beat.pinned_source_refs = ['agent-sdk/hooks#concept'];
+    expect(await codes(leftOut)).toEqual([]);
+    beat.pinned_source_refs = ['claude-code/voice-dictation#setup'];
+    const pinnedSec17 = await codes(leftOut);
+    expect(pinnedSec17).toContain('SECTION_17_EXCLUSION_VIOLATION');
+    expect(pinnedSec17).toContain('GATE3_OUT_OF_SCOPE_SOURCE_REF');
+
+    beat.pinned_source_refs = undefined;
+    beat.excluded_source_refs = ['agent-sdk/hooks#not-there'];
+    expect(await codes()).toContain('GATE3_UNRESOLVED_SOURCE_REF');
+    beat.excluded_source_refs = [
+      'agent-sdk/hooks#left-out',
+      'agent-sdk/hooks#concept',
+      'claude-code/voice-dictation#setup',
+    ];
+    expect(await codes(leftOut)).toEqual([]);
+
+    beat.excluded_source_refs = undefined;
+  });
+
+  it('Gate 3 and the draft checks: checked_facts sources must exist and be in scope', async () => {
+    const loaded = await loadContentRelease({ dir: full.dir });
+    const lessonDoc = loaded.lessons[0].lesson;
+    const beat = lessonDoc.teaching_beats[0];
+    const check = (chunks: RetrievedChunk[] = full.pineconeChunks) =>
+      evaluateReleaseGates({
+        loaded,
+        namespace: full.namespace,
+        releaseProfile: 'full_course',
+        sampleFingerprints: full.sampleFingerprints,
+        pineconeAdapter: createInMemoryPineconeAdapter(chunks, { namespace: full.namespace }),
+      });
+    const codes = async (chunks?: RetrievedChunk[]) =>
+      (await check(chunks)).blockers.filter((b) => b.category !== 'approvals').map((b) => b.code);
+    const target = full.pineconeChunks.find((c) => c.docSlug === 'agent-sdk/hooks')!;
+    const leftOut = [
+      ...full.pineconeChunks,
+      { ...target, id: 'x#000', sectionKey: 'agent-sdk/hooks#left-out', scopeStatus: 'out_of_scope_rule' },
+      { ...target, id: 'y#000', sectionKey: 'agent-sdk/hooks#concept', scopeStatus: 'conceptual_only' },
+      {
+        ...target,
+        id: 'z#000',
+        docSlug: 'claude-code/voice-dictation',
+        docTitle: 'Voice Dictation',
+        headingPath: 'Voice Dictation > Setup',
+        sectionKey: 'claude-code/voice-dictation#setup',
+        chunkText: 'Microphone dictation setup notes.',
+        citationUrl: 'https://code.claude.com/docs/en/voice-dictation#setup',
+        examDomains: [],
+        taskStatements: [],
+        scopeStatus: 'out_of_scope_rule',
+        symbols: [],
+      },
+    ];
+    const factBase = {
+      id: 'hook_fact',
+      wrong_belief: 'A hook cannot deny a tool call.',
+      fact: 'A PreToolUse hook can deny a tool call.',
+      steps: [beat.beat_id],
+    };
+    const siblingFacts = [
+      {
+        id: 'hook_fact_two',
+        wrong_belief: 'PostToolUse hooks block calls before execution.',
+        fact: 'PostToolUse hooks run after a tool call finishes.',
+        steps: [beat.beat_id],
+        sources: ['agent-sdk/hooks#concept'],
+      },
+      {
+        id: 'hook_fact_three',
+        wrong_belief: 'Hooks only run on Bash tool calls.',
+        fact: 'Hook matchers can match any tool name.',
+        steps: [beat.beat_id],
+        sources: ['agent-sdk/hooks#concept'],
+      },
+    ];
+    lessonDoc.checked_facts = [
+      { ...factBase, sources: ['agent-sdk/hooks#not-there'] },
+      ...siblingFacts,
+    ];
+    expect(await codes(leftOut)).toContain('GATE3_UNRESOLVED_SOURCE_REF');
+    lessonDoc.checked_facts = [
+      { ...factBase, sources: ['agent-sdk/hooks#left-out'] },
+      ...siblingFacts,
+    ];
+    expect(await codes(leftOut)).toContain('GATE3_OUT_OF_SCOPE_SOURCE_REF');
+    lessonDoc.checked_facts = [
+      { ...factBase, sources: ['claude-code/voice-dictation#setup'] },
+      ...siblingFacts,
+    ];
+    const factSec17 = await codes(leftOut);
+    expect(factSec17).toContain('SECTION_17_EXCLUSION_VIOLATION');
+    expect(factSec17).toContain('GATE3_OUT_OF_SCOPE_SOURCE_REF');
+    lessonDoc.checked_facts = [
+      { ...factBase, sources: ['agent-sdk/hooks#concept'] },
+      ...siblingFacts,
+    ];
+    expect(await codes(leftOut)).toEqual([]);
+    lessonDoc.checked_facts = undefined;
   });
 
   it('preloads at least one passage per listed document for all 38 real Lessons in content/ (including topic-2-1-lesson-1)', async () => {
@@ -1356,8 +1514,10 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
 
       // F1: <= 30 queries for full 402-item / 152-asset course (vs 3,799 previously!)
       expect(publishQueryCount).toBeLessThanOrEqual(30);
-      // F3: Gate 3 fetched refs ONLY once (no duplicate fetch during runRetrievalEval!)
-      expect(fetchCallSizes.length).toBe(1);
+      // F3: Gate 3 fetched refs ONLY once (no duplicate fetch during runRetrievalEval!). The second
+      // fetch is the exam guide, for the sources of the Steps.
+      expect(fetchCallSizes.length).toBe(2);
+      expect(fetchCallSizes[1]).toBe(1);
 
       // Verify ragged secondary_task_statement_ids, supersedes_notes, and source_refs display_order gaps in DB
       const checkPool = new Pool({ connectionString: perfDb.connectionString });
@@ -1960,7 +2120,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     }
   });
 
-  it('going back to a full course published before the guessing, teaching-step and config-rule checks is never blocked by them', async () => {
+  it('going back to a full course published before the guessing, teaching-step, config-rule and facts checks is never blocked by them', async () => {
     const oldDb = await createIsolatedTestDatabase('pre_content_checks');
     const oldPool = new Pool({ connectionString: oldDb.connectionString });
     const old = await cloneFullFixture(full);
@@ -1982,6 +2142,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
             (c) =>
               c === 'MISSING_TEACHING_STEPS' ||
               c === 'CONFIG_VALIDATION_RULES_MISSING' ||
+              c === 'LESSON_FACTS_NOT_THREE' ||
               c.startsWith('GUESSING_CHECK_')
           )
       ),
@@ -1989,6 +2150,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
     const allNewChecks = [
       'MISSING_TEACHING_STEPS',
       'CONFIG_VALIDATION_RULES_MISSING',
+      'LESSON_FACTS_NOT_THREE',
       'GUESSING_CHECK_TOPIC_TEST_EXCEEDED',
     ];
     try {
@@ -2020,6 +2182,15 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
         if (asset.widget_kind !== 'config_inspector') continue;
         await fs.writeFile(assetPath, stringifyYaml({ ...asset, validation_rules: [] }), 'utf8');
       }
+      // Lessons as they were before #156: no checked facts
+      const lessonsDir = path.join(old.dir, 'lessons');
+      for (const name of await fs.readdir(lessonsDir)) {
+        const lessonPath = path.join(lessonsDir, name);
+        const { checked_facts: _facts, ...lesson } = parseYaml(
+          await fs.readFile(lessonPath, 'utf8')
+        ) as Record<string, unknown>;
+        await fs.writeFile(lessonPath, stringifyYaml(lesson), 'utf8');
+      }
       const { itemHashes, lessons } = await loadContentRelease({
         dir: old.dir,
         requireApprovals: false,
@@ -2046,7 +2217,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       }
       await fs.writeFile(ledgerPath, stringifyYaml(ledger), 'utf8');
 
-      // Published today, all three checks block it
+      // Published today, all four checks block it
       const refused = await publishOld('rel-refused').catch((e: unknown) => e);
       expect(refused).toBeInstanceOf(ReleaseGateError);
       expect(newCheckCodes((refused as ReleaseGateError).report.blockers)).toEqual(
@@ -2056,8 +2227,10 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       // Rebuild the old state: published while the checks could not block, without the stamp
       for (const mode of modes) for (const key of Object.keys(mode)) mode[key] = 'warning';
       vi.mocked(runConfigRulesQaCheck).mockReturnValue([]);
+      vi.mocked(runLessonFactsCheck).mockReturnValue([]);
       await publishOld('rel-old');
       vi.mocked(runConfigRulesQaCheck).mockReset();
+      vi.mocked(runLessonFactsCheck).mockReset();
       modes.forEach((mode, i) => Object.assign(mode, configured[i]));
 
       // While stamped as published under the checks, activation applies them
@@ -2104,6 +2277,7 @@ describe('Release-Blocking Publish & Activation Gates (real Postgres + Pinecone 
       );
     } finally {
       vi.mocked(runConfigRulesQaCheck).mockReset();
+      vi.mocked(runLessonFactsCheck).mockReset();
       modes.forEach((mode, i) => Object.assign(mode, configured[i]));
       await old.cleanup();
       await oldPool.end();

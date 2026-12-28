@@ -168,6 +168,19 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
       actor: 'test',
       databaseUrl: db.connectionString,
     });
+    // Allow hook_lifecycle simulator on Step 3 (beat_3_pre_tool_denial, authored ConceptCheck) for #167 allowlist
+    const rawLesson = await dbQuery<{ blueprint_json: Record<string, unknown> }>(
+      `SELECT blueprint_json FROM lessons WHERE content_release_id = 'rel-t30-v1' AND lesson_id = 'topic-1-3-lesson-3'`
+    );
+    const bp = structuredClone(rawLesson.rows[0].blueprint_json);
+    const beats = bp.teaching_beats as Array<Record<string, unknown>>;
+    const beat3 = beats.find((b) => b.beat_id === 'beat_3_pre_tool_denial');
+    if (beat3) beat3.another_way_simulators = ['hook_lifecycle'];
+    await dbQuery(
+      `UPDATE lessons SET blueprint_json = $1::jsonb WHERE content_release_id = 'rel-t30-v1' AND lesson_id = 'topic-1-3-lesson-3'`,
+      [JSON.stringify(bp)]
+    );
+    await closeDbPools();
   });
 
   afterEach(() => {
@@ -216,13 +229,26 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
         logicalTurnId: 'lt_all5_b0',
         calls: [
           {
-            id: 'c_sim',
-            name: 'open_simulation_lab',
+            id: 'c_cc',
+            name: 'open_concept_check',
             args: {
-              surfaceId: 'sim-agentic-1',
-              archetype: 'agentic_loop',
-              title: 'Agentic Loop Lab',
-              scenarioSummary: 'Trace stop_reason tool_use vs end_turn transitions.',
+              surfaceId: 'cc-hooks-1',
+              checkId: 'chk_hooks_1',
+              checkKind: 'single_choice',
+              prompt: 'Which hook prevents process_refund from executing over $500?',
+              examDomain: 'D1',
+              taskStatement: '1.5',
+              options: [
+                { id: 'A', label: 'PreToolUse with permissionDecision: "deny"' },
+                { id: 'B', label: 'PostToolUse audit log' },
+              ],
+              answerKey: 'A',
+              rationale: 'PreToolUse runs before side effects and blocks the tool call deterministically.',
+              perOptionRationales: {
+                A: 'PreToolUse intercepts process_refund before execution and returns deny.',
+                B: 'PostToolUse runs only after the payout has already executed.',
+              },
+              citationIndices: [1],
             },
           },
           {
@@ -239,7 +265,8 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
               ],
               messages: [
                 { id: 'm1', from: 'agent', to: 'hook', label: 'process_refund($640)', kind: 'data' },
-                { id: 'm2', from: 'hook', to: 'agent', label: 'permissionDecision: deny', kind: 'deny' },
+                { id: 'm2', from: 'hook', to: 'tool', label: 'Blocked before payout', kind: 'deny' },
+                { id: 'm3', from: 'hook', to: 'agent', label: 'permissionDecision: deny', kind: 'deny' },
               ],
             },
           },
@@ -278,17 +305,20 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
                 {
                   stageId: 's1',
                   promptMarkdown: 'Maya requests $640 refund (> $500 cap). How do you enforce the cap?',
+                  rightChoiceId: 'ch_hook',
                   choices: [
                     {
                       choiceId: 'ch_hook',
                       label: 'PreToolUse deny hook',
                       consequenceMarkdown: 'Deterministically blocks payout before execution.',
+                      riskLevel: 'low',
                       nextStageId: null,
                     },
                     {
                       choiceId: 'ch_prompt',
                       label: 'System prompt reminder',
                       consequenceMarkdown: 'Probabilistic and can fail under pressure.',
+                      riskLevel: 'high',
                       nextStageId: null,
                     },
                   ],
@@ -303,22 +333,11 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
         logicalTurnId: 'lt_all5_b2',
         calls: [
           {
-            id: 'c_cc',
-            name: 'open_concept_check',
+            id: 'c_sim',
+            name: 'open_simulation_lab',
             args: {
-              surfaceId: 'cc-hooks-1',
-              checkId: 'chk_hooks_1',
-              checkKind: 'single_choice',
-              prompt: 'Which hook prevents process_refund from executing over $500?',
-              examDomain: 'D1',
-              taskStatement: '1.5',
-              options: [
-                { id: 'A', label: 'PreToolUse with permissionDecision: "deny"' },
-                { id: 'B', label: 'PostToolUse audit log' },
-              ],
-              answerKey: 'A',
-              rationale: 'PreToolUse runs before side effects and blocks the tool call deterministically.',
-              citationIndices: [1],
+              surfaceId: 'sim-agentic-1',
+              archetype: 'hook_lifecycle',
             },
           },
         ],
@@ -817,23 +836,36 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
     expect(repairSse).toContain('data-a2ui');
     expect(repairSse).not.toContain('data-widget-fallback');
 
-    // Also open & save a learner draft on a SimulationLab to verify fallback preserves committed surfaces & drafts!
-    let stepOpenSim = 0;
+    // Also open & save a learner draft on a ConfigInspector to verify fallback preserves committed surfaces & drafts!
+    let stepOpenKeep = 0;
     setLithosAdapter({
       apiKey: 'test-key',
       baseUrl: 'https://lithosai.test/v1',
       fetch: async () =>
-        stepOpenSim++ === 0
+        stepOpenKeep++ === 0
           ? makeToolCallSse([
               {
-                id: 'sim_keep',
-                name: 'open_simulation_lab',
-                args: { surfaceId: 'sim_keep', archetype: 'hook_lifecycle' },
+                id: 'cfg_keep',
+                name: 'open_config_inspector',
+                args: {
+                  surfaceId: 'cfg_keep',
+                  title: 'Hooks Keep Draft',
+                  configFormat: 'hooks_json',
+                  tabs: [
+                    {
+                      id: 'hooks',
+                      label: 'hooks.json',
+                      fileKind: 'hooks_json',
+                      language: 'json',
+                      content: '{"hooks":{"PreToolUse":[]}}',
+                    },
+                  ],
+                },
               },
             ])
-          : makeTextSse('Opened sim [1].'),
+          : makeTextSse('Edit hooks.json and click **Check my work** [1].'),
     });
-    const openSimRes = await tutorPost(
+    const openKeepRes = await tutorPost(
       new Request(`${APP_ORIGIN}/api/tutor`, {
         method: 'POST',
         headers: {
@@ -843,16 +875,16 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
         },
         body: JSON.stringify({
           sessionId,
-          logicalTurnId: 'lt_keep_sim',
+          logicalTurnId: 'lt_keep_cfg',
           showAnotherWay: true,
-          messages: [{ id: 'us1', role: 'user', parts: [{ type: 'text', text: 'Open simulation lab.' }] }],
+          messages: [{ id: 'us1', role: 'user', parts: [{ type: 'text', text: 'Open config inspector.' }] }],
         }),
       })
     );
-    await openSimRes.text();
+    await openKeepRes.text();
 
     await surfacePatch(
-      new Request(`${APP_ORIGIN}/api/a2ui/surfaces/stage_sim_keep/state`, {
+      new Request(`${APP_ORIGIN}/api/a2ui/surfaces/stage_cfg_keep/state`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -865,7 +897,7 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
           patch: { notes: 'PRESERVE_THIS_DRAFT_ON_FALLBACK' },
         }),
       }),
-      { params: Promise.resolve({ surfaceId: 'stage_sim_keep' }) }
+      { params: Promise.resolve({ surfaceId: 'stage_cfg_keep' }) }
     );
 
     // Advance to Step 2 so Scenario B tests 2-attempt validation fallback (beat 0 already has 2 extra widgets)
@@ -944,7 +976,7 @@ describe('A2UI v1.0 5 typed widget tools, RendererState.commit validation, pure 
 
     // Previously committed surfaces & learner draft MUST remain completely untouched!
     const keptRow = await dbQuery<{ revision: number; state_json: string }>(
-      `SELECT revision, state_json FROM surfaces WHERE session_id = $1 AND surface_id = 'stage_sim_keep'`,
+      `SELECT revision, state_json FROM surfaces WHERE session_id = $1 AND surface_id = 'stage_cfg_keep'`,
       [sessionId]
     );
     expect(keptRow.rows[0].revision).toBe(2);

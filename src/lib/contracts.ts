@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai';
 import type { ActiveFixRoundDTO } from '@/lib/assessments/types';
+import type { TutorUsage } from '@/lib/limits/tutor-usage';
 
 export type LessonPhase =
   | 'intro'
@@ -159,7 +160,10 @@ export interface CitationRecord {
   scopeStatus: string;
   excerpt: string;
   corpusVersion?: string;
-  sourceStage: 'preload' | 'search_docs';
+  /** `step_source`: the Tutor's source for a Step. The page lists only the other two. */
+  sourceStage: 'preload' | 'search_docs' | 'step_source';
+  /** Marks in replies for which the source card starts at the fact instead of at `excerpt`. */
+  markExcerpts?: Array<{ mark: string; excerpt: string }>;
 }
 
 export type TurnStatus =
@@ -504,6 +508,8 @@ export interface SessionStateResponse {
   isGuest?: boolean;
   guestTutorMessagesUsed?: number;
   guestTutorMessageLimit?: number;
+  /** Signed-in Learners only. */
+  tutorUsage?: TutorUsage;
   phase: LessonPhase;
   activeTurnId: string | null;
   messages: UIMessage[];
@@ -609,6 +615,8 @@ export interface TutorRequestBody {
   quizQuestionIndex?: number;
   submissionId?: string;
   widgetEvent?: WidgetActionEvent;
+  /** "Go over your mistakes": position of the question on the focused card, from 0. */
+  focusItemPosition?: number;
   surfaceProjections?: SurfaceProjection[];
   /** Test-only fault injection hook: 'retry_then_succeed' | 'force_fallback' */
   injectWidgetFault?: 'retry_then_succeed' | 'force_fallback';
@@ -643,6 +651,12 @@ export interface DataNewViewPayload {
   beatId: string | null;
 }
 
+/** The focused card moves from one question of the test to another. Positions count from 0. */
+export interface DataQuestionFocusPayload {
+  from: number;
+  to: number;
+}
+
 export interface DataTelemetryPayload extends TelemetryEntry {
   phase: LessonPhase;
   turnId: string;
@@ -654,6 +668,7 @@ export type TutorDataParts = {
   telemetry: DataTelemetryPayload;
   'widget-fallback': DataWidgetFallbackPayload;
   'new-view': DataNewViewPayload;
+  'question-focus': DataQuestionFocusPayload;
   'turn-status': DataTurnStatusPayload;
 };
 

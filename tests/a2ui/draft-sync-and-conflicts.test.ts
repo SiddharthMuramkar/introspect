@@ -28,7 +28,7 @@ import {
 import {
   makeLessonComposerDraftKey,
   writeComposerDraft,
-  writeDebriefFocusedItem,
+  writeDebriefFocus,
 } from '@/lib/tutor/composer-storage';
 import { compileSimulationLabSurface } from '@/lib/a2ui/server-compiler';
 import { upsertProductionSurface } from '@/lib/a2ui/surface-store';
@@ -593,7 +593,7 @@ describe('Local drafts pinned to the content they were written against (release-
       updatedAt: '2026-12-28T00:00:02.000Z',
     });
     writeComposerDraft(makeLessonComposerDraftKey('learner_1', 'lesson_1'), 'late composer');
-    writeDebriefFocusedItem('introspect:debrief-focus:learner_1:att_1', 2);
+    writeDebriefFocus('introspect:debrief-focus:learner_1:att_1', { itemPosition: 2 });
 
     expect(localStorageMock.length).toBe(0);
     expect(sessionStorageMock.length).toBe(0);

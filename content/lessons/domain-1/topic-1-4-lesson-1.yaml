@@ -95,6 +95,10 @@ teaching_beats:
       them for the museum's wall labels.
     asset_ids:
       - asset_d1_t4_l1_decomp_walkthrough
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-"
+      - "anthropic-research/building-effective-agents#workflow-prompt-chaining"
     learner:
       title: "Break a job into separate calls"
       explain: |
@@ -125,6 +129,8 @@ teaching_beats:
       phone-number audit, because no one can list the steps in advance.
     asset_ids:
       - asset_d1_t4_l1_decomp_walkthrough
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
     learner:
       title: "Exploring code you don't know"
       explain: |
@@ -170,3 +176,31 @@ teaching_beats:
         - "How many subagents should run at once?"
         - "What if two of the eight guides fail?"
         - "What if one request in a message depends on another?"
+
+checked_facts:
+  - id: files_need_a_joint_review
+    wrong_belief: "If every file is reviewed separately, a check across files is double work."
+    fact: "A review of one file can't see problems between files, so a separate check across all files comes after the reviews of the single files."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-46-design-multi-instance-"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=8"
+    steps:
+      - beat_2_prompt_chaining_gates
+  - id: who_decides_the_steps
+    wrong_belief: "Dynamic decomposition is always better than a prompt chain, or it is a different technology from the loop."
+    fact: "In a prompt chain you fix the steps in advance; in dynamic decomposition the agent chooses the next steps from what it finds."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-8-task-statement-16-design-task-decomposit"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf#page=8"
+    steps:
+      - beat_3_dynamic_decomposition
+      - beat_2_prompt_chaining_gates
+  - id: gate_checks_output
+    wrong_belief: "In a prompt chain, a gate checks whether a user is allowed to run the next step."
+    fact: "In a prompt chain, a gate is a check in your own code between two calls to Claude: it looks at what the previous call produced, to make sure the work is still on track."
+    sources:
+      - "anthropic-research/building-effective-agents#workflow-prompt-chaining"
+    official_url: "https://www.anthropic.com/research/building-effective-agents#workflow-prompt-chaining"
+    steps:
+      - beat_2_prompt_chaining_gates

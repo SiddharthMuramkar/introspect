@@ -697,8 +697,7 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
     const openStream = await openRes.text();
     expect(openStream).toContain('"widgetKind":"config_inspector"');
     expect(openStream).toContain('Opened your multi-file ConfigInspector on Stage.');
-    expect(openStream).toContain('Configuration exercise sources [1]');
-    expect(openStream).not.toContain('Configuration exercise sources [999]');
+    expect(openStream).not.toContain('Configuration exercise sources');
     const resumed = await sessionGet(
       new Request(`${APP_ORIGIN}/api/lesson/session?sessionId=${sessionId}`, {
         headers: { Cookie: cookieHeader(token) },
@@ -706,7 +705,8 @@ describe('ConfigInspector: 7-format deterministic validator, reference diff, rea
     );
     expect(resumed.status).toBe(200);
     const resumedBody = await resumed.json();
-    expect(JSON.stringify(resumedBody.messages)).toContain('Configuration exercise sources [1]');
+    expect(JSON.stringify(resumedBody.messages)).toContain('Opened your multi-file ConfigInspector on Stage.');
+    expect(JSON.stringify(resumedBody.messages)).not.toContain('Configuration exercise sources');
 
     // 2. Run deterministic $0 `validateConfig` RPC against broken .mcp.json -> returns error + referenceDiff!
     const val1Res = await rpcPost(

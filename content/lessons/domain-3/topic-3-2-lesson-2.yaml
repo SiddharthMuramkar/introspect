@@ -67,6 +67,9 @@ teaching_beats:
     check_goal: "Learner resolves every CLAUDE.md diagnostic in Tab 1 while keeping shared team commands verifiable."
     asset_ids:
       - asset_d3_t2_l2_ex2_workspace_inspector
+    pinned_source_refs:
+      - "claude-code/memory#my-claudemd-is-too-large"
+      - "claude-code/memory#import-additional-files"
     learner:
       title: "Clean up the root CLAUDE.md"
       explain: |
@@ -148,6 +151,10 @@ teaching_beats:
     check_goal: "Learner audits a real SKILL.md file to diagnose why a forked audit came back empty and understands the four-file responsibility split."
     asset_ids:
       - asset_d3_t2_l2_ex2_lab_check
+    pinned_source_refs:
+      - "exam-guide/ccar-f-v1.2#page-13-task-statement-32-create-and-configure-c"
+      - "claude-code/skills#pre-approve-tools-for-a-skill"
+      - "claude-code/skills#run-skills-in-a-subagent"
     learner:
       title: "Put each job in its own config file"
       explain: |
@@ -165,3 +172,31 @@ teaching_beats:
         - "Can a skill define its own hooks in frontmatter?"
         - "When does a skill stay inline instead of forking?"
         - "How does $ARGUMENTS work inside a skill body?"
+
+checked_facts:
+  - id: allowed_tools_only_skips_the_question
+    wrong_belief: "A skill cannot use any tool that is missing from its allowed-tools line."
+    fact: "The exam guide says that allowed-tools limits what a skill can use, but today it only lets the listed tools run without asking you, and disallowed-tools is the line that blocks tools."
+    sources:
+      - "exam-guide/ccar-f-v1.2#page-13-task-statement-32-create-and-configure-c"
+      - "claude-code/skills#pre-approve-tools-for-a-skill"
+    official_url: "https://code.claude.com/docs/en/skills#pre-approve-tools-for-a-skill"
+    steps:
+      - beat_4_pair_forked_audit_skill
+  - id: forked_skill_starts_without_chat
+    wrong_belief: "A forked skill can read the conversation it was started from, so its text can say \"the folder we just talked about\"."
+    fact: "A skill with context: fork starts without your conversation, although the setting is called fork, so its SKILL.md must contain everything the task needs."
+    sources:
+      - "claude-code/skills#run-skills-in-a-subagent"
+    official_url: "https://code.claude.com/docs/en/skills#run-skills-in-a-subagent"
+    steps:
+      - beat_4_pair_forked_audit_skill
+  - id: imports_save_no_context
+    wrong_belief: "Moving text from CLAUDE.md into files imported with @ keeps it out of sessions that do not need it."
+    fact: "A file imported with @ is loaded together with the CLAUDE.md that imports it, while a rule file with a paths pattern loads only when Claude works with matching files."
+    sources:
+      - "claude-code/memory#my-claudemd-is-too-large"
+      - "claude-code/memory#import-additional-files"
+    official_url: "https://code.claude.com/docs/en/memory#my-claude-md-is-too-large"
+    steps:
+      - beat_1_refactor_root_claude_md
