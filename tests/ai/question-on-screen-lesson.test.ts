@@ -1,0 +1,142 @@
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { runMigrations } from '@/lib/db/migrate';
+import { closeDbPools } from '@/lib/db/pool';
+import {
+  createInMemoryPineconeAdapter,
+  resetAllTestAdapters,
+  setPineconeAdapter,
+} from '@/lib/testing/adapters';
+import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import { TUTOR_TEST_ORIGIN, createTutorLearner } from '../helpers/tutor-turns';
+
+const RELEASE = 'rel-t159-lesson';
+const NAMESPACE = 'ns-t159-lesson';
+const LESSON = 'topic-1-3-lesson-3';
+const STEP_CHECK = 'inline_asset_ex1_hooks_concept_check';
+const STEP_3 = { beatIndex: 2, beatId: 'beat_3_pre_tool_denial', lessonView: 'step' };
+const RIGHT = 'opt_p4n8v2k6';
+const WRONG = 'opt_t9m3x5w1';
+
+/** Words that are only in the stored explanation of a question, never in the question itself. */
+const STEP_CHECK_SECRET = 'Financial and compliance blocks must run in PreToolUse';
+const QUIZ_1_SECRET = 'Mandatory tool prerequisites belong in programmatic state gates';
+
+function questionBlock(context: string): string {
+  const start = context.indexOf('question_on_screen');
+  expect(start, 'the prompt names the question on screen').toBeGreaterThan(-1);
+  return context.slice(start, context.indexOf('surface_projections:', start));
+}
+
+function letterOf(block: string, optionText: string): string {
+  const line = block.split('\n').find((l) => l.includes(optionText));
+  return /^\s*([A-F])\./.exec(line ?? '')?.[1] ?? '';
+}
+
+describe('The Tutor sees the question on screen in a Lesson (#159)', () => {
+  let db: IsolatedTestDatabase;
+  const prevEnv = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
+    APP_ORIGIN: process.env.APP_ORIGIN,
+  };
+
+  beforeAll(async () => {
+    db = await createIsolatedTestDatabase('t159_lesson');
+    process.env.DATABASE_URL = db.connectionString;
+    process.env.DATABASE_URL_UNPOOLED = db.connectionString;
+    process.env.APP_ORIGIN = TUTOR_TEST_ORIGIN;
+    await runMigrations({ connectionString: db.connectionString });
+    const release = {
+      releaseId: RELEASE,
+      namespace: NAMESPACE,
+      actor: 't159',
+      databaseUrl: db.connectionString,
+    };
+    await publishRelease({ dir: path.resolve('content/fixtures/milestone-1'), ...release });
+    await activateRelease(release);
+  }, 120_000);
+
+  beforeEach(() => {
+    setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace: NAMESPACE }));
+  });
+  afterEach(() => resetAllTestAdapters());
+  afterAll(async () => {
+    resetAllTestAdapters();
+    await closeDbPools();
+    Object.assign(process.env, prevEnv);
+    await db.drop();
+  });
+
+  it('gives the open Quick check of the Step without its answer', async () => {
+    const learner = createTutorLearner('t159_open_check');
+    const { sessionId } = await learner.openLesson(LESSON);
+    await learner.progress(sessionId, 'go_to_beat', { beatIndex: 2 });
+
+    const turn = await learner.ask(sessionId, 'Is it B?', undefined, STEP_3);
+
+    const block = questionBlock(turn.context);
+    expect(block).toContain('NOT ANSWERED YET');
+    expect(block).toContain('calls `process_refund` for $640');
+    expect(letterOf(block, 'PreToolUse hook returning')).toMatch(/[A-D]/);
+    expect(letterOf(block, 'PostToolUse hook flagging')).toMatch(/[A-D]/);
+    expect(turn.sentToModel).not.toContain(STEP_CHECK_SECRET);
+    expect(block).not.toMatch(/correct answer:/i);
+  });
+
+  it('says that only the first pick is wrong between two tries, then gives the answer', async () => {
+    const learner = createTutorLearner('t159_two_tries');
+    const { sessionId } = await learner.openLesson(LESSON);
+    await learner.progress(sessionId, 'go_to_beat', { beatIndex: 2 });
+    await learner.answerCheck(sessionId, STEP_CHECK, { selectedOptionId: WRONG });
+    const between = questionBlock(
+      (await learner.ask(sessionId, 'Is it C?', undefined, STEP_3)).context
+    );
+    expect(between).toContain('NOT ANSWERED YET');
+    expect(between).toMatch(/PostToolUse hook flagging.*first try, wrong/);
+    expect(between).not.toContain(STEP_CHECK_SECRET);
+
+    await learner.answerCheck(sessionId, STEP_CHECK, { action: 'reveal_answer' });
+    const after = questionBlock(
+      (await learner.ask(sessionId, 'Why?', undefined, STEP_3)).context
+    );
+    expect(after).toContain('ANSWERED');
+    expect(after).not.toContain('NOT ANSWERED YET');
+    expect(after).toContain(STEP_CHECK_SECRET);
+    expect(after).toMatch(/PreToolUse hook returning.*\[right answer\]/);
+    expect(after).toMatch(/PostToolUse hook flagging.*\[the Learner's pick\]/);
+  });
+
+  it('talks about the Lesson Quiz question on screen and about no earlier check', async () => {
+    const learner = createTutorLearner('t159_quiz');
+    const { sessionId } = await learner.openLesson(LESSON);
+    await learner.progress(sessionId, 'go_to_beat', { beatIndex: 2 });
+    await learner.answerCheck(sessionId, STEP_CHECK, { selectedOptionId: RIGHT });
+    await learner.progress(sessionId, 'start_quiz');
+    const quiz = { lessonView: 'quiz', quizQuestionIndex: 0 };
+
+    const open = await learner.ask(sessionId, 'Is it A?', undefined, quiz);
+    const openBlock = questionBlock(open.context);
+    expect(openBlock).toContain('Lesson Quiz question 1');
+    expect(openBlock).toContain('NOT ANSWERED YET');
+    expect(openBlock).toContain('quotes an order ID requesting a refund');
+    expect(open.context).not.toContain(STEP_CHECK);
+    expect(open.sentToModel).not.toContain(QUIZ_1_SECRET);
+
+    await learner.answerCheck(sessionId, 'inline_asset_ex1_quiz_q1', {
+      selectedOptionId: 'opt_m2k8p4v7',
+    });
+    const done = questionBlock((await learner.ask(sessionId, 'Why?', undefined, quiz)).context);
+    expect(done).toContain('ANSWERED');
+    expect(done).toContain(QUIZ_1_SECRET);
+    expect(done).toMatch(/Check session verification state.*\[right answer, the Learner's pick\]/);
+
+    const second = questionBlock(
+      (await learner.ask(sessionId, 'And this one?', undefined, { ...quiz, quizQuestionIndex: 1 }))
+        .context
+    );
+    expect(second).toContain('Lesson Quiz question 2');
+    expect(second).toContain('NOT ANSWERED YET');
+  });
+});

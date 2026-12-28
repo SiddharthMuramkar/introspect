@@ -141,7 +141,7 @@ import {
   type TutorTurnKind,
 } from './lithosai';
 import { createTutorProseFilter, type TutorProseFilter } from './prose-filters';
-import { resolveQuestionOnScreen } from './question-on-screen';
+import { onlyChecksOnScreen, resolveQuestionOnScreen } from './question-on-screen';
 import { repairTutorToolCall } from './tool-call-repair';
 import { resolveTurnSources } from './turn-sources';
 
@@ -1139,6 +1139,7 @@ async function runProductionTutorTurnRegistered(
     lessonView: effectiveLessonView,
     quizQuestionIndex: effectiveQuizQuestionIndex,
   };
+  const shownProjections = onlyChecksOnScreen(turnContext, effectiveProjections);
   const [turnSources, lessonFacts, questionOnScreen] = await Promise.all([
     resolveTurnSources({
       ...turnContext,
@@ -1155,7 +1156,7 @@ async function runProductionTutorTurnRegistered(
     resolveQuestionOnScreen({
       ...turnContext,
       learnerText: latestUserText,
-      surfaceProjections: effectiveProjections,
+      surfaceProjections: shownProjections,
     }),
   ]);
   let compacted: CompactedPromptResult;
@@ -1184,7 +1185,7 @@ async function runProductionTutorTurnRegistered(
       focusedScenario: debriefContext.focusedScenario,
       dynamicCitations: turnSources.searchCitations,
       questionOnScreen,
-      surfaceProjections: effectiveProjections,
+      surfaceProjections: shownProjections,
       previousReplyStopped,
       maxInputTokens: historyInputBudget,
     });
@@ -1212,7 +1213,7 @@ async function runProductionTutorTurnRegistered(
       dynamicCitations: turnSources.searchCitations,
       stepSources: turnSources.stepSources,
       questionOnScreen,
-      surfaceProjections: effectiveProjections,
+      surfaceProjections: shownProjections,
       previousReplyStopped,
       maxInputTokens: historyInputBudget,
     });
