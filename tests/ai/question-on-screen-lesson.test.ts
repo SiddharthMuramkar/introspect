@@ -16,9 +16,11 @@ const RELEASE = 'rel-t159-lesson';
 const NAMESPACE = 'ns-t159-lesson';
 const LESSON = 'topic-1-3-lesson-3';
 const STEP_CHECK = 'inline_asset_ex1_hooks_concept_check';
+const STEP_2 = { beatIndex: 1, beatId: 'beat_2_post_tool_normalization', lessonView: 'step' };
 const STEP_3 = { beatIndex: 2, beatId: 'beat_3_pre_tool_denial', lessonView: 'step' };
 const RIGHT = 'opt_p4n8v2k6';
 const WRONG = 'opt_t9m3x5w1';
+const WRONG_2 = 'opt_q6c2r8b4';
 
 /** Words that are only in the stored explanation of a question, never in the question itself. */
 const STEP_CHECK_SECRET = 'Financial and compliance blocks must run in PreToolUse';
@@ -184,5 +186,175 @@ describe('The Tutor sees the question on screen in a Lesson (#159)', () => {
     expect(await note('Ask when each kind of hook runs.')).toBe(
       'Ask when each kind of hook runs.'
     );
+
+    // Verdict-style note on patch_widget when learner asked for a verdict is also rejected.
+    await learner.ask(
+      sessionId,
+      'Is it D?',
+      [
+        { tool: { name: 'patch_widget', args: { surfaceId: STEP_CHECK, tutorAnnotation: "Yes, you're right!" } } },
+        { text: 'Think about when each hook fires.' },
+      ],
+      STEP_3
+    );
+    const afterVerdict = (await learner.openLesson(LESSON)).surfaces.find(
+      (s) => s.surfaceId === STEP_CHECK
+    )?.state?.tutorAnnotation;
+    expect(afterVerdict).toBe('Ask when each kind of hook runs.');
+  });
+
+  it('rejects leaking "From your tutor" notes on Stage open_* tools while an open check is on screen', async () => {
+    const learner = createTutorLearner('t159_stage_notes');
+    const { sessionId } = await learner.openLesson(LESSON);
+    await learner.progress(sessionId, 'go_to_beat', { beatIndex: 2 });
+
+    const tryOpen = async (
+      learnerText: string,
+      tool: { name: string; args: Record<string, unknown> }
+    ) => {
+      const turn = await learner.ask(
+        sessionId,
+        learnerText,
+        [
+          { tool: { name: 'show_another_way', args: {} } },
+          { tool },
+          { text: 'Think about hook execution order.' },
+        ],
+        STEP_3
+      );
+      return turn.chunks.filter((c) => c.type === 'data-a2ui').length;
+    };
+
+    // Leaking tutorAnnotation/hint/explanationNote across all 4 Stage open_* tools are rejected.
+    expect(
+      await tryOpen('Is it D?', {
+        name: 'open_config_inspector',
+        args: {
+          title: 'Hook config',
+          configFormat: 'hooks_json',
+          tabs: [{ id: 't1', label: 'hooks.json', fileKind: 'hooks_json', content: '{}' }],
+          tutorAnnotation: "Yes, you're right!",
+        },
+      })
+    ).toBe(0);
+
+    expect(
+      await tryOpen('Draw a diagram', {
+        name: 'open_architecture_diagram',
+        args: {
+          title: 'Hook flow',
+          layout: 'dag_lr',
+          nodes: [
+            { id: 'n1', label: 'Agent', role: 'agent' },
+            { id: 'n2', label: 'Tool', role: 'tool' },
+          ],
+          edges: [{ from: 'n1', to: 'n2', label: 'calls', kind: 'data' }],
+          tutorAnnotation: 'Option C is wrong.',
+        },
+      })
+    ).toBe(0);
+
+    expect(
+      await tryOpen('Is it D?', {
+        name: 'open_simulation_lab',
+        args: {
+          archetype: 'hook_lifecycle',
+          tutorAnnotation: 'Spot on!',
+        },
+      })
+    ).toBe(0);
+
+    expect(
+      await tryOpen('Walk me through this', {
+        name: 'open_scenario_walkthrough',
+        args: {
+          title: 'Refund decision',
+          stages: [
+            {
+              stageId: 's1',
+              prompt: 'What happens before a tool executes?',
+              choices: [
+                { choiceId: 'c1', label: 'Intercept early', consequence: 'Stops before payout.' },
+                { choiceId: 'c2', label: 'Log later', consequence: 'Records after payout.' },
+              ],
+            },
+          ],
+          hint: 'Return permissionDecision deny from a PreToolUse hook over 500 usd.',
+        },
+      })
+    ).toBe(0);
+
+    // Clean conceptual tutorAnnotation succeeds and opens the Stage widget.
+    expect(
+      await tryOpen('Draw a diagram', {
+        name: 'open_architecture_diagram',
+        args: {
+          title: 'Lifecycle flow',
+          layout: 'dag_lr',
+          nodes: [
+            { id: 'n1', label: 'Agent', role: 'agent' },
+            { id: 'n2', label: 'Tool', role: 'tool' },
+          ],
+          edges: [{ from: 'n1', to: 'n2', label: 'calls', kind: 'data' }],
+          tutorAnnotation: 'Notice which point runs before the tool executes.',
+        },
+      })
+    ).toBe(1);
+  });
+
+  it('tracks a new_view_check on a Step, hides other-Step open checks, and marks 2nd wrong try answered', async () => {
+    const learner = createTutorLearner('t159_new_view_and_2nd_try');
+    const { sessionId } = await learner.openLesson(LESSON);
+    await learner.progress(sessionId, 'go_to_beat', { beatIndex: 2 });
+
+    // Exhaust both tries on STEP_CHECK -> 0 tries left -> ANSWERED with explanation.
+    await learner.answerCheck(sessionId, STEP_CHECK, { selectedOptionId: WRONG });
+    await learner.answerCheck(sessionId, STEP_CHECK, { selectedOptionId: WRONG_2 });
+    const exhausted = questionBlock(
+      (await learner.ask(sessionId, 'Why did both fail?', undefined, STEP_3)).context
+    );
+    expect(exhausted).toContain('ANSWERED');
+    expect(exhausted).not.toContain('NOT ANSWERED YET');
+    expect(exhausted).toContain(STEP_CHECK_SECRET);
+
+    // Open a new_view_check on Step 3 via show_another_way + open_concept_check.
+    const opened = await learner.ask(
+      sessionId,
+      'Give me another quick check on this step',
+      [
+        { tool: { name: 'show_another_way', args: { preferredWidgetKind: 'concept_check' } } },
+        {
+          tool: {
+            name: 'open_concept_check',
+            args: {
+              checkKind: 'single_choice',
+              prompt: 'A deploy script must never run on Fridays. Where do you enforce the rule?',
+              options: [
+                { id: 'opt_a', label: 'In a PreToolUse hook that denies Friday calls' },
+                { id: 'opt_b', label: 'In a polite reminder in the system prompt' },
+              ],
+              answerKey: 'opt_a',
+              rationale: 'Only PreToolUse code can deterministically stop a Friday deploy.',
+            },
+          },
+        },
+        { text: 'Try this extra check on the same idea.' },
+      ],
+      STEP_3
+    );
+    expect(opened.chunks.some((c) => c.type === 'data-a2ui')).toBe(true);
+
+    // Next turn on Step 3 sees the open new_view_check as primary question_on_screen.
+    const onStep3 = await learner.ask(sessionId, 'Is it A?', undefined, STEP_3);
+    const newViewBlock = questionBlock(onStep3.context);
+    expect(newViewBlock).toContain('Quick check in a new view of this Step — NOT ANSWERED YET');
+    expect(newViewBlock).toContain('deploy script must never run on Fridays');
+    expect(onStep3.sentToModel).not.toContain('deterministically stop a Friday deploy');
+
+    // Navigating to Step 2 hides Step 3's open new_view_check via onlyChecksOnScreen.
+    await learner.progress(sessionId, 'go_to_beat', { beatIndex: 1 });
+    const onStep2 = await learner.ask(sessionId, 'How does normalization work?', undefined, STEP_2);
+    expect(onStep2.context).not.toContain('deploy script must never run on Fridays');
+    expect(onStep2.context).not.toContain('question_on_screen: Quick check in a new view');
   });
 });

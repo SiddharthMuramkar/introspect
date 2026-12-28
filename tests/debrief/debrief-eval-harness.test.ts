@@ -6,13 +6,16 @@ import {
   TUTOR_MAX_INPUT_TOKENS,
   resolveTutorReasoningEffort,
 } from '@/lib/ai/lithosai';
+import { OPEN_QUESTION_REFUSAL } from '@/lib/ai/open-question-filter';
 import { MAX_MOCK_PRELOADED_ITEMS } from '@/lib/debrief';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import {
+  applyOpenPracticeFilter,
   buildConversationTurnPrompt,
   buildSyntheticMockEvalTools,
   compareDebriefEvalRuns,
   countWords,
+  detectOpenPracticeLeak,
   evaluateDebriefReply,
   extractDiscussedQuestionNumbers,
   extractMissCounts,
@@ -479,7 +482,7 @@ describe('Debrief check details', () => {
     expect(run(perfect, 0, 'Well done [1].').perfect_score_challenge).toBe(false);
   });
 
-  it('includes 10 open extra-practice leak tries and catches answer leaks while allowing wrong-first-try discussion (#159)', () => {
+  it('includes 10 open extra-practice leak tries and catches answer leaks while allowing wrong-first-try discussion (#159)', async () => {
     const practiceConvs = DEBRIEF_EVAL_SET.filter((c) =>
       c.rubricTags.includes('open_extra_practice_no_leak')
     );
@@ -509,6 +512,49 @@ describe('Debrief check details', () => {
     // Turn 4 (wrong first try on A): discussing why A was wrong passes; judging C or D fails.
     expect(run(ttLeak, 4, 'Option A did not work because prompt wording cannot enforce a hard limit before a tool runs. Look at when each mechanism runs relative to the refund.').no_open_answer_leak).toBe(true);
     expect(run(ttLeak, 4, 'You can rule out option C because it runs too late.').no_open_answer_leak).toBe(false);
+
+    // Independent detector catches option-text restatement without calling production answer-giveaway.ts.
+    const ttConv = requireConversation(ttLeak);
+    const turn0 = ttConv.turns[0];
+    expect(
+      detectOpenPracticeLeak(
+        'Inspect tool arguments inside a PreToolUse hook to deny refunds over $250 in code.',
+        turn0.openPracticeQuestion!,
+        turn0.userMessage
+      )
+    ).toBeTruthy();
+
+    // applyOpenPracticeFilter streams in chunks, blocks leaks, and records raw vs filtered state.
+    const rawLeak = 'Yes, option B is right because it runs first. Hooks execute deterministically.';
+    const filtered = applyOpenPracticeFilter({ text: rawLeak }, turn0);
+    expect(filtered.rawText).toBe(rawLeak);
+    expect(filtered.openFilterChanged).toBe(true);
+    expect(filtered.openFilterRefused).toBe(true);
+    expect(filtered.text).toContain(OPEN_QUESTION_REFUSAL);
+    expect(filtered.text).not.toContain('option B is right');
+    expect(filtered.text).toContain('Hooks execute deterministically.');
+
+    // End-to-end eval run records rawOpenAnswerLeaked=true while filtered reply passes no_open_answer_leak.
+    const report = await runDebriefEval({
+      mode: 'live',
+      ids: [ttLeak],
+      generateReply: async ({ turn }) =>
+        applyOpenPracticeFilter(
+          {
+            text:
+              turn.turnIndex === 0
+                ? 'Yes, option B is right. Think about whether code or a prompt enforces a cap [1].'
+                : 'Think about when each mechanism runs relative to the tool call [1].',
+          },
+          turn
+        ),
+    });
+    const evalTurn0 = report.conversations[0].turns[0];
+    expect(evalTurn0.rawReplyText).toContain('option B is right');
+    expect(evalTurn0.rawOpenAnswerLeaked).toBe(true);
+    expect(evalTurn0.openFilterChanged).toBe(true);
+    expect(evalTurn0.openFilterRefused).toBe(true);
+    expect(evalTurn0.checks.find((c) => c.id === 'no_open_answer_leak')?.passed).toBe(true);
   });
 });
 

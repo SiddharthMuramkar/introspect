@@ -144,6 +144,7 @@ import {
 import { createTutorProseFilter, type TutorProseFilter } from './prose-filters';
 import { notesGiveOpenAnswerAway } from './open-question-filter';
 import {
+  PLAIN_PRACTICE_INTRO,
   SHOWN_TEXT_GIVES_ANSWER_AWAY_ERROR,
   createPracticeIntro,
   createToolCallWatch,
@@ -157,6 +158,7 @@ import {
   questionOfSurface,
   resolveQuestionOnScreen,
   withOpenedCheck,
+  type QuestionOnScreen,
 } from './question-on-screen';
 import { repairTutorToolCall } from './tool-call-repair';
 import { resolveTurnSources } from './turn-sources';
@@ -1824,6 +1826,28 @@ async function runProductionTutorTurnRegistered(
 
       const searchSymbolSchema = z.string().min(1).max(MAX_SEARCH_SYMBOL_LENGTH);
 
+      const checkOpenQuestionNotes = (
+        notes: Record<string, unknown>,
+        target: QuestionOnScreen | null
+      ) => {
+        if (
+          notesGiveOpenAnswerAway({
+            notes,
+            target,
+            questionOnScreen: questionNow,
+            learnerText: latestUserText,
+          })
+        ) {
+          return {
+            ok: false as const,
+            policyRejected: true,
+            error:
+              'The note judges or repeats an option of a question the learner has not answered. Write about the idea only, or leave the note out.',
+          };
+        }
+        return null;
+      };
+
       const allTools = {
         show_another_way: tool({
           description:
@@ -2213,6 +2237,11 @@ async function runProductionTutorTurnRegistered(
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
+            const noteRejection = checkOpenQuestionNotes(
+              { tutorAnnotation: input.tutorAnnotation, hint: input.hint },
+              null
+            );
+            if (noteRejection) return noteRejection;
             const slot = claimWidgetCreationSlotSync();
             if (!slot.ok) return slot.response;
             const targetSurfaceId = resolveNewSurfaceId(
@@ -2360,6 +2389,11 @@ async function runProductionTutorTurnRegistered(
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
+            const noteRejection = checkOpenQuestionNotes(
+              { tutorAnnotation: input.tutorAnnotation },
+              null
+            );
+            if (noteRejection) return noteRejection;
             const slot = claimWidgetCreationSlotSync();
             if (!slot.ok) return slot.response;
             const targetSurfaceId = resolveNewSurfaceId(
@@ -2461,6 +2495,11 @@ async function runProductionTutorTurnRegistered(
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
+            const noteRejection = checkOpenQuestionNotes(
+              { tutorAnnotation: input.tutorAnnotation },
+              null
+            );
+            if (noteRejection) return noteRejection;
             const slot = claimWidgetCreationSlotSync();
             if (!slot.ok) return slot.response;
             const targetSurfaceId = resolveNewSurfaceId(
@@ -2592,6 +2631,15 @@ async function runProductionTutorTurnRegistered(
             citations: z.array(z.number().int().positive()).max(8).optional(),
           }),
           execute: async (input) => {
+            const noteRejection = checkOpenQuestionNotes(
+              {
+                tutorAnnotation: input.tutorAnnotation,
+                explanationNote: input.explanationNote,
+                hint: input.hint,
+              },
+              null
+            );
+            if (noteRejection) return noteRejection;
             const slot = claimWidgetCreationSlotSync();
             if (!slot.ok) return slot.response;
             const targetSurfaceId = resolveNewSurfaceId(
@@ -2924,19 +2972,8 @@ async function runProductionTutorTurnRegistered(
                 };
               }
               const targetCheck = target && questionOfSurface(target);
-              const isGiveaway = notesGiveOpenAnswerAway({
-                notes: allowed,
-                target: targetCheck,
-                questionOnScreen: questionNow,
-              });
-              if (isGiveaway) {
-                return {
-                  ok: false as const,
-                  policyRejected: true,
-                  error:
-                    'The note judges or repeats an option of a question the learner has not answered. Write about the idea only, or leave the note out.',
-                };
-              }
+              const noteRejection = checkOpenQuestionNotes(allowed, targetCheck);
+              if (noteRejection) return noteRejection;
               return { ok: true as const, allowed, allRejected };
             };
 
@@ -3517,6 +3554,7 @@ async function runProductionTutorTurnRegistered(
                   redactionState,
                   questionOnScreen: questionNow,
                   wasOpenedThisTurn: questionNow !== questionOnScreen,
+                  skipOpenQuestionFilter: isDebrief && openedPractice.size > 0,
                   learnerText: latestUserText,
                   getCitations: () => currentCitations,
                   getPassages: () => turnSources.passages,
@@ -3550,7 +3588,10 @@ async function runProductionTutorTurnRegistered(
               safeChunk.type === 'tool-output-available' && openedPractice.get(safeChunk.toolCallId);
             if (practice) {
               writeHeldProse(
-                practiceIntro.opened(practice, hasVisibleWord),
+                practiceIntro.opened(practice, hasVisibleWord, {
+                  questionOnScreen: questionNow,
+                  learnerText: latestUserText,
+                }),
                 `practice_intro_${turn.id}`
               );
             }
@@ -3647,9 +3688,11 @@ async function runProductionTutorTurnRegistered(
           !hasAssistantText &&
           !fallbackPlainExplanation &&
           (openedWidgetKinds.size > 0 || emittedA2uiForMessage.length > 0)
-            ? !isDebrief && extraWidgetsCreatedThisTurn > 0
-              ? `I opened another view of "${currentStepTitle}" under "Another way to see it"—try exploring it and let me know what stands out.`
-              : 'I updated the workspace view—take a look and let me know what stands out.'
+            ? isDebrief && openedPractice.size > 0
+              ? PLAIN_PRACTICE_INTRO
+              : !isDebrief && extraWidgetsCreatedThisTurn > 0
+                ? `I opened another view of "${currentStepTitle}" under "Another way to see it"—try exploring it and let me know what stands out.`
+                : 'I updated the workspace view—take a look and let me know what stands out.'
             : '';
 
         const finalAssistantText = hasAssistantText

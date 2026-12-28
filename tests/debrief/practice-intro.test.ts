@@ -143,4 +143,49 @@ describe('The introduction of a practice question (#159)', () => {
     const words = turn.chunks.filter((c) => c.type === 'text-delta').map((c) => c.delta);
     expect(words).toEqual(['First words. ', 'More words.']);
   });
+
+  it('replaces a leaking Step-2 intro on tool-first practice turns with "Here is one to try."', async () => {
+    for (const [name, step2Text] of [
+      ['t159_tool_first_leak_words', LEAK],
+      ['t159_tool_first_leak_letter', 'The answer is A. Try it.'],
+      ['t159_tool_first_leak_ordinal', 'Look closely at the last option.'],
+    ] as const) {
+      const { turn, savedText } = await ask(name, 'Give me a practice question', [
+        { tool: practice() },
+        { text: step2Text },
+      ]);
+      expect(opened(turn), name).toBe(1);
+      expect(turn.text, name).toBe(PLAIN_PRACTICE_INTRO);
+      expect(savedText, name).toBe(PLAIN_PRACTICE_INTRO);
+      expect(turn.text, name).not.toContain('workspace view');
+      expect(turn.text, name).not.toContain('…');
+    }
+
+    // Tool-first with whitespace-padded answerKey still resolves canonical right option and catches leaks.
+    const paddedPractice = practice();
+    paddedPractice.args.answerKey = ' opt_0 ';
+    const padded = await ask('t159_tool_first_padded_key', 'Give me a practice question', [
+      { tool: paddedPractice },
+      { text: LEAK },
+    ]);
+    expect(padded.turn.text).toBe(PLAIN_PRACTICE_INTRO);
+    expect(padded.savedText).toBe(PLAIN_PRACTICE_INTRO);
+
+    // Tool-first with safe Step-2 intro preserves the safe intro verbatim.
+    const safeIntro = 'Try applying the same timing principle to a deploy script.';
+    const safe = await ask('t159_tool_first_safe', 'Give me a practice question', [
+      { tool: practice() },
+      { text: safeIntro },
+    ]);
+    expect(safe.turn.text).toBe(safeIntro);
+    expect(safe.savedText).toBe(safeIntro);
+
+    // Tool-first with no Step-2 text at all falls back to PLAIN_PRACTICE_INTRO (not generic workspace copy).
+    const empty = await ask('t159_tool_first_empty', 'Give me a practice question', [
+      { tool: practice() },
+      {},
+    ]);
+    expect(empty.turn.text).toBe(PLAIN_PRACTICE_INTRO);
+    expect(empty.savedText).toBe(PLAIN_PRACTICE_INTRO);
+  });
 });

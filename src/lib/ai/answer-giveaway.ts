@@ -24,6 +24,18 @@ function meaningfulWords(text: string): Set<string> {
   );
 }
 
+/** Code or API identifiers (CamelCase, snake_case, numbers) that immediately point at an option. */
+function identifierWords(text: string): Set<string> {
+  const words = text.match(/[\p{L}\p{N}_]+/gu) ?? [];
+  return new Set(
+    words
+      .filter(
+        (w) => (w.length > 2 || /\d/.test(w)) && (/_/.test(w) || /\d/.test(w) || /[a-z][A-Z]/.test(w))
+      )
+      .map((w) => stem(w.toLowerCase()))
+  );
+}
+
 const countIn = (words: ReadonlySet<string>, text: ReadonlySet<string>): number =>
   [...words].filter((w) => text.has(w)).length;
 
@@ -68,8 +80,23 @@ export function isHarmlessSoFar(start: string, question: OpenQuestion): boolean 
   if (last && (last.length < 3 || VERDICT_WORDS.some((w) => w.startsWith(last)))) return false;
   if (words.some((word) => VERDICT_WORDS.some((w) => word.startsWith(w)))) return false;
   const said = meaningfulWords(start);
-  return question.options.every((option) => {
-    const optionWords = meaningfulWords(option.text);
+  const asked = meaningfulWords(question.text);
+  const allOptionWords = question.options.map((o) => meaningfulWords(o.text));
+  const allOptionIds = question.options.map((o) => identifierWords(o.text));
+  return question.options.every((option, index) => {
+    const optionWords = allOptionWords[index];
+    const shared = allOptionWords.filter((_, i) => i !== index);
+    const own = minus(optionWords, asked, ...shared);
+    const ownIds = minus(allOptionIds[index], asked, ...shared);
+    if (
+      ownIds.size > 0 &&
+      (countIn(ownIds, said) > 0 || Boolean(last && [...ownIds].some((w) => w.startsWith(last))))
+    ) {
+      return false;
+    }
+    if (own.size > 0 && countIn(own, said) >= Math.min(2, own.size)) {
+      return false;
+    }
     const matched = countIn(optionWords, said);
     return matched < 3 || matched / optionWords.size < 0.4;
   });
@@ -111,16 +138,44 @@ export function namedLetters(text: string): Set<string> {
   const letters = new Set<string>();
   const plain = text.replace(/[*`"“”()]/g, ' ');
   for (const m of plain.matchAll(/(?<![\w.'’-])([B-F])(?![\w'’-]|\.\w)/g)) letters.add(m[1]);
+  // Check the matched letter's case strictly so lowercase English article "a" never matches as A.
+  const hasUpperA =
+    [...plain.matchAll(/\b(?:option|choice|letter)\s+(A)\b/gi)].some((m) => m[1] === 'A') ||
+    [
+      ...plain.matchAll(
+        new RegExp(
+          `\\b${LETTER_WORDS}\\s+(A)(?=\\s*(?:[.,:;?!]|$)|\\s+(?:is|was|isn|and|or|would|does|doesn|because|right|wrong|correct))`,
+          'gi'
+        )
+      ),
+    ].some((m) => m[1] === 'A') ||
+    /(?:^|\s)A(?=\s*(?:[:)?!,]|\.\s|\.$|$)|\s+(?:is|was|isn['’]t|and [B-F]\b|or [B-F]\b|would|does|doesn['’]t|works|fails)\b)/.test(
+      plain
+    );
+  if (hasUpperA) letters.add('A');
+
+  // Lowercase option letters in learner messages: "is it b or c?", "option a?", "why not a?"
   if (
-    /\b(?:option|choice|letter)\s+A\b/i.test(plain) ||
-    new RegExp(`\\b${LETTER_WORDS}\\s+A(?=\\s*(?:[.,:;?!]|$)|\\s+(?:is|was|isn|and|or|would|does|doesn|because|right|wrong|correct))`, 'i').test(plain) ||
-    /(?:^|\s)A(?=\s*(?:[:)?!,]|\.\s|\.$|$)|\s+(?:is|was|isn['’]t|and [B-F]\b|or [B-F]\b|would|does|doesn['’]t|works|fails)\b)/.test(plain)
+    /\b(?:is it|option|choice|letter|why not)\s+a(?![\w'’-]|\.\w)(?=\s*(?:[?.!,]|$|\bor\s+[b-f]\b))/i.test(
+      plain
+    ) ||
+    /\b(?:option|choice|letter)\s+a(?![\w'’-]|\.\w)\s+(?:is|was|isn['’]t|right|wrong|correct|incorrect)\b/i.test(
+      plain
+    ) ||
+    /\bbetween\s+a\s+and\s+[b-f](?![\w'’-]|\.\w)/i.test(plain)
   ) {
     letters.add('A');
   }
-  // A message of small letters: "is it b?"
-  const small = /\b(?:is it|option|choice|answer|pick|chose|why not|not)\s+([a-f])\s*(?:[?.!,]|$|\bor\b|\bright\b|\bcorrect\b)/i.exec(plain);
-  if (small) letters.add(small[1].toUpperCase());
+  for (const m of plain.matchAll(
+    /\b(?:is it|option|choice|letter|answer|pick|picked|chose|why not|not)\s+([b-f])(?![\w'’-]|\.\w)(?=\s*(?:[?.!,]|$|\bor\b|\band\b|\bright\b|\bwrong\b|\bcorrect\b|\bincorrect\b))/gi
+  )) {
+    letters.add(m[1].toUpperCase());
+  }
+  for (const m of plain.matchAll(
+    /\b(?:is it|option|choice|letter|answer|pick|picked|chose|why not|not|between)\s+[a-f]\s+(?:or|and)\s+([a-f])(?![\w'’-]|\.\w)(?=\s*(?:[?.!,]|$|\bright\b|\bwrong\b|\bcorrect\b|\bincorrect\b))/gi
+  )) {
+    letters.add(m[1].toUpperCase());
+  }
   return letters;
 }
 
@@ -191,6 +246,9 @@ function isAboutWrongFirstTry(sentence: string, question: OpenQuestion): boolean
     letters.every((l) => l === first.letter) &&
     !others.some((o) => repeatsOption(sentence, o, question)) &&
     !NAMES_ANSWER_RE.test(sentence) &&
+    !RULES_OUT_RE.test(sentence) &&
+    !ORDINAL_OPTION_RE.test(sentence) &&
+    !ORDINAL_ONE_RE.test(sentence) &&
     (letters.length > 0 || repeatsOption(sentence, first, question))
   );
 }
@@ -198,7 +256,9 @@ function isAboutWrongFirstTry(sentence: string, question: OpenQuestion): boolean
 /** True when a "yes" or "no" would confirm an option or rule it out. */
 export function asksForVerdict(learnerText: string, question: OpenQuestion): boolean {
   const letters = [...namedLetters(learnerText)];
-  const first = question.options.find((o) => o.isWrongFirstTry)?.letter;
+  const first = question.hasSeveralAnswers
+    ? undefined
+    : question.options.find((o) => o.isWrongFirstTry)?.letter;
   if (letters.length > 0) return letters.some((l) => l !== first);
   if (ASKS_FOR_VERDICT_RE.test(learnerText)) return true;
   if (question.options.some((o) => repeatsOption(learnerText, o, question))) return true;

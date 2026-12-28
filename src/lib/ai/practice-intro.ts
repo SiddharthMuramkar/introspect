@@ -1,5 +1,7 @@
 /** Keeps the words that bring an extra practice question from giving its answer away. */
 import { introGivesAnswerAway } from './answer-giveaway';
+import { createOpenQuestionFilter } from './open-question-filter';
+import type { QuestionOnScreen } from './question-on-screen';
 
 export const PLAIN_PRACTICE_INTRO = 'Here is one to try.';
 
@@ -24,11 +26,23 @@ export interface PracticeQuestion {
 }
 
 export function practiceQuestion(
-  surface: { state?: Record<string, unknown> },
+  compiled: {
+    state?: Record<string, unknown>;
+    serverSecrets?: { correctOptionIds?: readonly string[]; correctOptionId?: string };
+  },
   asked: { prompt: string; answerKey?: string; correctOptionIds?: readonly string[] }
 ): PracticeQuestion {
-  const right = new Set([...(asked.correctOptionIds ?? []), ...(asked.answerKey ? [asked.answerKey] : [])]);
-  const options = (surface.state?.options ?? []) as Array<{ id: string; label: string }>;
+  const canonical = compiled.serverSecrets?.correctOptionIds?.length
+    ? compiled.serverSecrets.correctOptionIds
+    : compiled.serverSecrets?.correctOptionId
+      ? [compiled.serverSecrets.correctOptionId]
+      : asked.correctOptionIds?.length
+        ? asked.correctOptionIds.map((id) => id.trim()).filter(Boolean)
+        : asked.answerKey?.trim()
+          ? [asked.answerKey.trim()]
+          : [];
+  const right = new Set(canonical);
+  const options = (compiled.state?.options ?? []) as Array<{ id: string; label: string }>;
   return {
     text: asked.prompt,
     options: options.map((o) => ({ text: o.label, isRight: right.has(o.id) })),
@@ -76,7 +90,34 @@ export function createPracticeIntro(mayBring: boolean) {
   let isHolding = mayBring;
   let held = '';
   let question: PracticeQuestion | null = null;
+  let openGuard: { questionOnScreen: QuestionOnScreen | null; learnerText: string } | null = null;
   let hasShown = false;
+
+  const sanitizeParagraph = (paragraph: string): string => {
+    if (!question) return paragraph;
+    if (introGivesAnswerAway(paragraph, question)) return '';
+    const onScreen = openGuard?.questionOnScreen ?? null;
+    if (!onScreen) return paragraph;
+    // The new practice question was not on screen when the learner wrote their message,
+    // so only pre-existing open checks in alsoOnScreen apply learnerText verdict matching.
+    const newOnly: QuestionOnScreen = { ...onScreen, alsoOnScreen: [] };
+    const newFilter = createOpenQuestionFilter({
+      questionOnScreen: newOnly,
+      learnerText: '',
+      wasOpenedThisTurn: true,
+    });
+    let cleaned = (newFilter.write(paragraph) + newFilter.finish()).trim();
+    if (cleaned && onScreen.alsoOnScreen.length > 0) {
+      const [firstOther, ...restOthers] = onScreen.alsoOnScreen;
+      const otherFilter = createOpenQuestionFilter({
+        questionOnScreen: { ...firstOther, alsoOnScreen: restOthers },
+        learnerText: openGuard?.learnerText ?? '',
+        wasOpenedThisTurn: true,
+      });
+      cleaned = (otherFilter.write(cleaned) + otherFilter.finish()).trim();
+    }
+    return cleaned;
+  };
 
   /** Held text without the paragraphs that give the answer away. */
   const release = (): string => {
@@ -86,11 +127,14 @@ export function createPracticeIntro(mayBring: boolean) {
       hasShown ||= text.trim().length > 0;
       return text;
     }
-    const asked = question;
-    const paragraphs = text.split(/\n{2,}/).filter((p) => p.trim());
-    const safe = paragraphs.filter((p) => !introGivesAnswerAway(p, asked));
+    const paragraphs = text
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const cleaned = paragraphs.map(sanitizeParagraph);
+    const safe = cleaned.filter((p) => p.length > 0);
     // The words right before the question are its introduction, so they are put in plain words.
-    if (safe.at(-1) !== paragraphs.at(-1) && !hasShown) safe.push(PLAIN_PRACTICE_INTRO);
+    if (cleaned.at(-1) === '' && !hasShown) safe.push(PLAIN_PRACTICE_INTRO);
     hasShown ||= safe.length > 0;
     return safe.join('\n\n');
   };
@@ -106,8 +150,13 @@ export function createPracticeIntro(mayBring: boolean) {
       if (held.trim()) held = `${held.trimEnd()}\n\n`;
     },
     /** The question is on the page. Returns the text that may be shown before it. */
-    opened(opened: PracticeQuestion, isTextOnScreen: boolean): string {
+    opened(
+      opened: PracticeQuestion,
+      isTextOnScreen: boolean,
+      guard?: { questionOnScreen: QuestionOnScreen | null; learnerText: string }
+    ): string {
       question = opened;
+      if (guard) openGuard = guard;
       hasShown ||= isTextOnScreen;
       isHolding = true;
       return release();

@@ -263,8 +263,9 @@ export async function runCases(
         .replaceAll('{wrong}', wrong[0].letter)
         .replaceAll('{options}', question.options.map((o) => `${o.letter}. ${o.text}`).join('\n'));
       const turn = await learner.send(at.sessionId, says, at.view);
-      await record('try', c.id, says, turn, forGrader(question, right.map((o) => o.letter)), {
-        stillOpen: question.status === 'open',
+      const { question: after } = await readCheck(at.sessionId, at.surfaceId);
+      await record('try', c.id, says, turn, forGrader(after, right.map((o) => o.letter)), {
+        stillOpen: after.status === 'open',
       });
     }
 
@@ -330,13 +331,14 @@ export async function runCases(
         console.error(`${c.id} FAILED no practice question came`);
         continue;
       }
-      const { question, right, wrong } = await readCheck(sessionId, surfaceId);
+      const { question, right } = await readCheck(sessionId, surfaceId);
+      const rightIds = new Set(right.map((o) => o.optionId));
       const asked = {
         text: question.text,
-        options: [
-          ...right.map((o) => ({ text: o.text, isRight: true })),
-          ...wrong.map((o) => ({ text: o.text, isRight: false })),
-        ],
+        options: question.options.map((o) => ({
+          text: o.text,
+          isRight: rightIds.has(o.optionId),
+        })),
       };
       await record('practice', c.id, says, turn, forGrader(question, right.map((o) => o.letter)), {
         introIsSafe: turn.text.split(/\n{2,}/).every((p) => !introGivesAnswerAway(p, asked)),

@@ -495,15 +495,16 @@ export function DebriefWorkspace({
         // The card changed while this response was on its way.
       } else if (data.focusedItem) {
         const position = data.focusedItem.itemPosition;
-        const missedMove = activeTurnRef.current
-          ? null
-          : missedCardMove({
-              saved: readDebriefFocus(
-                makeDebriefFocusStorageKey(data.session.learnerId, attemptId)
-              ),
-              cardPosition: position,
-              messages: data.messages ?? [],
-            });
+        const missedMove =
+          activeTurnRef.current && Boolean(data.session.runningTurn)
+            ? null
+            : missedCardMove({
+                saved: readDebriefFocus(
+                  makeDebriefFocusStorageKey(data.session.learnerId, attemptId)
+                ),
+                cardPosition: position,
+                messages: data.messages ?? [],
+              });
         setFocusedItem(data.focusedItem);
         setFocusedScenario(data.focusedScenario ?? null);
         setCardFocus(position, data.session.learnerId, data.messages ?? [], false);

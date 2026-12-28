@@ -208,4 +208,83 @@ describe('The Tutor and the focused card in "Go over your mistakes" (#159)', () 
     while (tools.includes('load_attempt_item')) tools = await toolsWith((words += 100));
     expect(tools).toEqual(expect.arrayContaining(['open_concept_check', 'search_docs']));
   }, 60_000);
+
+  it('resolves extra_practice while open, alongside named Q44, and immediately after answering', async () => {
+    const { learner, sessionId } = await mockExamDebrief('t159_extra_practice_lifecycle');
+    const SECRET_RATIONALE = 'Only deterministic PreToolUse code blocks Friday deploys every time.';
+
+    // Turn 1: open an extra practice check in Debrief.
+    const openTurn = await learner.ask(
+      sessionId,
+      'Give me a practice question',
+      [
+        {
+          tool: {
+            name: 'open_concept_check',
+            args: {
+              checkKind: 'single_choice',
+              prompt: 'A deploy script must never run on Fridays. Where do you put the rule?',
+              options: [
+                { id: 'opt_right', label: 'In a PreToolUse hook that denies Friday deploys' },
+                { id: 'opt_wrong', label: 'In a capitalized reminder in the system prompt' },
+              ],
+              answerKey: 'opt_right',
+              rationale: SECRET_RATIONALE,
+            },
+          },
+        },
+        { text: 'Here is a similar case to try.' },
+      ],
+      { focusItemPosition: 7 }
+    );
+    const a2ui = openTurn.chunks.find((c) => c.type === 'data-a2ui') as
+      | { data: { surfaceId: string } }
+      | undefined;
+    expect(a2ui?.data.surfaceId).toBeTruthy();
+    const practiceSurfaceId = a2ui!.data.surfaceId;
+
+    // Turn 2: follow-up without a question number -> extra_practice is primary and NOT ANSWERED YET.
+    const openFollowup = await learner.ask(
+      sessionId,
+      'Is it A?',
+      [{ text: 'Yes, A is right. Think about hooks.' }],
+      { focusItemPosition: 7 }
+    );
+    const openBlock = questionBlock(openFollowup.context);
+    expect(openBlock).toContain('question_on_screen: extra practice question — NOT ANSWERED YET');
+    expect(openBlock).toContain('deploy script must never run on Fridays');
+    expect(openFollowup.sentToModel).not.toContain(SECRET_RATIONALE);
+    expect(openFollowup.text).not.toContain('A is right');
+
+    // Turn 3: naming Q44 while extra_practice is still open makes Q44 primary and keeps extra_practice in also_on_screen + protected.
+    const namedWhileOpen = await learner.ask(
+      sessionId,
+      'Wait, what about Q44?',
+      [
+        {
+          text: 'You got question 44 right. Also use a PreToolUse hook that denies Friday deploys.',
+        },
+      ],
+      { focusItemPosition: 7 }
+    );
+    expect(namedWhileOpen.context).toContain('question_on_screen: question 44 of the submitted test');
+    expect(namedWhileOpen.context).toContain(
+      'also_on_screen: extra practice question — NOT ANSWERED YET'
+    );
+    expect(namedWhileOpen.text).toContain('You got question 44 right.');
+    expect(namedWhileOpen.text).not.toContain('denies Friday deploys');
+
+    // Turn 4: answer the extra_practice check -> next turn without a number prioritizes extra_practice (isJustAnswered) as ANSWERED with explanation.
+    await learner.answerCheck(sessionId, practiceSurfaceId, { selectedOptionId: 'opt_right' });
+    const afterAnswer = await learner.ask(
+      sessionId,
+      'Why does that work?',
+      [{ text: 'Because hooks run in code before execution.' }],
+      { focusItemPosition: 7 }
+    );
+    const answeredBlock = questionBlock(afterAnswer.context);
+    expect(answeredBlock).toContain('question_on_screen: extra practice question — ANSWERED');
+    expect(answeredBlock).not.toContain('NOT ANSWERED YET');
+    expect(answeredBlock).toContain(SECRET_RATIONALE);
+  }, 60_000);
 });

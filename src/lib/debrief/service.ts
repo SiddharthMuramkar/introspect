@@ -841,8 +841,9 @@ async function hydrateDebriefContext(params: {
 
   const needsActivePairFetch =
     !prefetched && params.activeReleasePairOverride === undefined;
+  const needsColdTurnMessages = !prefetched && forTutorTurn;
 
-  const [mockMeta, prefetchedActivePair] = await Promise.all([
+  const [mockMeta, prefetchedActivePair, coldTurnMessages] = await Promise.all([
     results.formKind === 'mock_exam'
       ? getMockResultMetadataForAttempt(
           pool,
@@ -859,6 +860,9 @@ async function hydrateDebriefContext(params: {
             ? prefetched.activeReleasePair
             : (params.activeReleasePairOverride ?? null)
         ),
+    needsColdTurnMessages
+      ? listTutorSessionMessages(session.id)
+      : Promise.resolve<StoredMessageRow[] | null>(null),
   ]);
 
   const activeReleasePair = prefetchedActivePair;
@@ -874,7 +878,7 @@ async function hydrateDebriefContext(params: {
         mockMeta,
         cardPosition,
         learnerText: params.learnerText ?? null,
-        messages: prefetched?.messages ?? [],
+        messages: prefetched?.messages ?? coldTurnMessages ?? [],
       })
     : cardPosition;
 
@@ -1002,7 +1006,7 @@ async function hydrateDebriefContext(params: {
     let unfinishedState: { latestIncompleteTurn: TurnSummaryDTO | null; unfinishedTurns: TurnSummaryDTO[] };
     [messages, citations, runningTurn, unfinishedState, outOfScopeRules] =
       await Promise.all([
-        listTutorSessionMessages(session.id),
+        coldTurnMessages ? Promise.resolve(coldTurnMessages) : listTutorSessionMessages(session.id),
         shouldRunPreload
           ? listTutorSessionCitations(session.id)
           : Promise.resolve(existingCitations),

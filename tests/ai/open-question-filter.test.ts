@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { introGivesAnswerAway } from '@/lib/ai/answer-giveaway';
-import { OPEN_QUESTION_REFUSAL, createOpenQuestionFilter } from '@/lib/ai/open-question-filter';
+import { asksForVerdict, introGivesAnswerAway, namedLetters } from '@/lib/ai/answer-giveaway';
+import {
+  OPEN_QUESTION_REFUSAL,
+  createOpenQuestionFilter,
+  notesGiveOpenAnswerAway,
+} from '@/lib/ai/open-question-filter';
 import type { QuestionOnScreen } from '@/lib/ai/question-on-screen';
 
 const TEXTS = [
@@ -130,6 +134,191 @@ describe('A reply while a question is open (#159)', () => {
     const reply = 'D is right. It runs first.';
     expect(read(reply, 'Is it D?', question({ status: 'answered' }))).toBe(reply);
     expect(read(reply, 'Is it D?', null)).toBe(reply);
+  });
+
+  it('does not treat the lowercase English article "a" as option letter A', () => {
+    for (const phrase of [
+      'Use a hook with a correct matcher to guard the tool.',
+      'That is a wrong mental model for how hooks execute.',
+      "It's a wrong assumption to rely on prompts.",
+      'A prompt rule is not a right fit for hard limits.',
+      'That is not a correct assumption.',
+      'Try a right-sized approach for enforcement.',
+      'Give the option a clear name so tools stay distinct.',
+    ]) {
+      expect([...namedLetters(phrase)], phrase).toEqual([]);
+      expect(read(phrase, 'Tell me more')).toBe(phrase);
+    }
+
+    // Learner conceptual question containing "is a wrong" must not trigger asksForVerdict.
+    expect([...namedLetters('Why is a wrong schema rejected?')]).toEqual([]);
+    expect(asksForVerdict('Why is a wrong schema rejected?', question())).toBe(false);
+    expect(
+      read('Yes, a schema validator rejects bad fields.', 'Why is a wrong schema rejected?')
+    ).toBe('Yes, a schema validator rejects bad fields.');
+
+    // Explicit uppercase A and lowercase option-letter queries still match all named letters.
+    expect([...namedLetters('Option A is wrong.')]).toEqual(['A']);
+    expect([...namedLetters('With A, it runs later.')]).toEqual(['A']);
+    expect([...namedLetters('is it a?')]).toEqual(['A']);
+    expect([...namedLetters('is it b or c?')].sort()).toEqual(['B', 'C']);
+    expect([...namedLetters('is it a or b?')].sort()).toEqual(['A', 'B']);
+    expect([...namedLetters('why not a?')]).toEqual(['A']);
+  });
+
+  it('holds back option-exclusive words during streaming and never emits dangling ellipses after refusing', () => {
+    const filter = createOpenQuestionFilter({
+      questionOnScreen: question(),
+      learnerText: 'Help me with this',
+    });
+    const out1 = filter.write('You need a PreToolUse hook that returns ');
+    const out2 = filter.write('permissionDecision deny when amount_usd > 500. ');
+    const out3 = filter.write('Also consider PostToolUse flagging amounts above $500. ');
+    const rest = filter.finish();
+    const seen = out1 + out2 + out3 + rest;
+    expect(out1).not.toContain('PreToolUse');
+    expect(seen).not.toContain('PreToolUse');
+    expect(seen).not.toContain('permissionDecision');
+    expect(seen).not.toContain('PostToolUse');
+    expect(seen).toContain(OPEN_QUESTION_REFUSAL);
+    // Second blocked sentence after refusal must not leak a dangling "… ".
+    expect(seen).not.toMatch(/…\s*$/);
+
+    // wasOpenedThisTurn: starts with hasRefused = true -> drops leaks silently with no refusal and no "… ".
+    const openedFilter = createOpenQuestionFilter({
+      questionOnScreen: question({ place: 'extra_practice' }),
+      learnerText: 'Give me a practice question',
+      wasOpenedThisTurn: true,
+    });
+    const openedOut =
+      openedFilter.write('Think about hooks, so D is right. ') +
+      openedFilter.write('Try applying the concept here.') +
+      openedFilter.finish();
+    expect(openedOut).toBe('Try applying the concept here.');
+    expect(openedOut).not.toContain('…');
+    expect(openedOut).not.toContain(OPEN_QUESTION_REFUSAL);
+  });
+
+  it('preserves chunk invariance on numbered lists without flushing orphan list numbers', () => {
+    const blockedChunks = ['1. ', 'D is right. ', '2. ', 'Hooks run in code.\n'];
+    const filterBlocked = createOpenQuestionFilter({
+      questionOnScreen: question(),
+      learnerText: 'Which one?',
+    });
+    const blockedChunked =
+      blockedChunks.map((c) => filterBlocked.write(c)).join('') + filterBlocked.finish();
+    const blockedWhole = read(blockedChunks.join(''), 'Which one?');
+    expect(blockedChunked).toBe(blockedWhole);
+    expect(blockedChunked).not.toMatch(/^1\.\s/);
+
+    const okChunks = ['1. ', 'A sign asks people to stay out.\n', '2. ', 'A lock keeps them out.'];
+    const filterOk = createOpenQuestionFilter({
+      questionOnScreen: question(),
+      learnerText: 'Why?',
+    });
+    const okChunked = okChunks.map((c) => filterOk.write(c)).join('') + filterOk.finish();
+    expect(okChunked).toBe(okChunks.join(''));
+  });
+
+  it('protects multi-select checks between tries from yes/no verdicts and single-select wrong tries from ordinal/rule-out hints', () => {
+    const multiBetween = question({
+      hasSeveralAnswers: true,
+      firstTryWrong: true,
+      options: TEXTS.map((text, i) => ({
+        letter: 'ABCD'[i],
+        optionId: `opt_${i}`,
+        text,
+        isPicked: false,
+        isWrongFirstTry: i === 0 || i === 1,
+        rationale: null,
+      })),
+    });
+    expect(asksForVerdict('Is A right?', multiBetween)).toBe(true);
+    expect(asksForVerdict('Was B wrong?', multiBetween)).toBe(true);
+    expect(read('A is wrong.', 'Was A wrong?', multiBetween)).toContain(OPEN_QUESTION_REFUSAL);
+    expect(read('Yes.', 'Is A right?', multiBetween)).toContain(OPEN_QUESTION_REFUSAL);
+    expect(read('No.', 'Is A right?', multiBetween)).toContain(OPEN_QUESTION_REFUSAL);
+
+    const singleBetween = question({}, 'A');
+    expect(
+      read('A is wrong, and you can rule out the last option.', 'Why was A wrong?', singleBetween)
+    ).toContain(OPEN_QUESTION_REFUSAL);
+    expect(
+      read('A is wrong; try the second option.', 'Why was A wrong?', singleBetween)
+    ).toContain(OPEN_QUESTION_REFUSAL);
+    expect(
+      read('A is wrong; look at the last one.', 'Why was A wrong?', singleBetween)
+    ).toContain(OPEN_QUESTION_REFUSAL);
+  });
+
+  it('blocks leaking closed or unclosed fenced code blocks and handles open extra_practice test references', () => {
+    const closedCode =
+      'Try this:\n\n```json\n// PreToolUse hook returning permissionDecision: "deny" when amount_usd > 500\n```\n\nThink about timing.';
+    const seenClosed = read(closedCode, 'Show me');
+    expect(seenClosed).toContain(OPEN_QUESTION_REFUSAL);
+    expect(seenClosed).not.toContain('permissionDecision');
+    expect(seenClosed).toContain('Think about timing.');
+
+    const unclosedCode =
+      '```json\n// PreToolUse hook returning permissionDecision: "deny" when amount_usd > 500';
+    const seenUnclosed = read(unclosedCode, 'Show me');
+    expect(seenUnclosed).toContain(OPEN_QUESTION_REFUSAL);
+    expect(seenUnclosed).not.toContain('permissionDecision');
+
+    const extraPractice = question({ place: 'extra_practice' });
+    expect(read('You picked B in question 5.', 'Explain question 5', extraPractice)).toBe(
+      'You picked B in question 5.'
+    );
+    expect(read('B is right.', 'Is it B?', extraPractice)).toContain(OPEN_QUESTION_REFUSAL);
+  });
+
+  it('checks notesGiveOpenAnswerAway for verdict notes, sibling Stage widgets, nested fields, and answered checks', () => {
+    const open = question();
+    // Verdict notes are blocked when learnerText asked for a verdict.
+    expect(
+      notesGiveOpenAnswerAway({
+        notes: { tutorAnnotation: "Yes, you're right!" },
+        target: open,
+        questionOnScreen: open,
+        learnerText: 'Is it D?',
+      })
+    ).toBe(true);
+    expect(
+      notesGiveOpenAnswerAway({
+        notes: { hint: 'Not quite — look at the last one.' },
+        target: null,
+        questionOnScreen: open,
+        learnerText: 'Is it the last one?',
+      })
+    ).toBe(true);
+    // Sibling Stage widget (target: null) and nested note objects cannot leak the open check.
+    expect(
+      notesGiveOpenAnswerAway({
+        notes: { nested: { note: 'Option D is right.' } },
+        target: null,
+        questionOnScreen: open,
+        learnerText: 'Show me a diagram',
+      })
+    ).toBe(true);
+    // Harmless conceptual note passes even on an open question.
+    expect(
+      notesGiveOpenAnswerAway({
+        notes: { tutorAnnotation: 'Compare when code runs relative to the tool call.' },
+        target: null,
+        questionOnScreen: open,
+        learnerText: 'Is it D?',
+      })
+    ).toBe(false);
+    // Answered target check allows letters when no other open check is on screen.
+    const answered = question({ status: 'answered' });
+    expect(
+      notesGiveOpenAnswerAway({
+        notes: { tutorAnnotation: 'Option D is right.' },
+        target: answered,
+        questionOnScreen: answered,
+        learnerText: 'Why?',
+      })
+    ).toBe(false);
   });
 });
 

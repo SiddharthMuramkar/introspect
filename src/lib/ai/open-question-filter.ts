@@ -27,14 +27,15 @@ export function notesGiveOpenAnswerAway(params: {
   /** The check the notes are for, when it is one. */
   target: QuestionOnScreen | null;
   questionOnScreen: QuestionOnScreen | null;
+  learnerText?: string;
 }): boolean {
-  const { target, questionOnScreen } = params;
+  const { target, questionOnScreen, learnerText = '' } = params;
   const others = openQuestions(questionOnScreen).filter((q) => q.surfaceId !== target?.surfaceId);
   const sentences = allStrings(params.notes).flatMap(splitSentences);
   const isGivenAway = (questions: readonly QuestionOnScreen[], lettersMeanThisQuestion: boolean) =>
     questions.some((q) =>
       sentences.some((s) =>
-        givesOpenAnswerAway(s, q, { learnerText: '', lettersMeanThisQuestion })
+        givesOpenAnswerAway(s, q, { learnerText, lettersMeanThisQuestion })
       )
     );
   return (
@@ -123,10 +124,12 @@ export function createOpenQuestionFilter(ctx: {
     shownLength = 0;
     const result = pass(sentence);
     if (!shown) return result;
-    return result === sentence ? sentence.slice(shown.length) : `… ${result}`;
+    if (result === sentence) return sentence.slice(shown.length);
+    return result ? `… ${result}` : '…';
   };
 
   const canShowStart = (start: string): boolean =>
+    !hasRefused &&
     !isAskedForVerdict &&
     !isAfterGiveaway &&
     codeBlock === null &&
@@ -138,7 +141,9 @@ export function createOpenQuestionFilter(ctx: {
       pending += delta;
       const parts = splitSentences(pending);
       const last = parts.at(-1) ?? '';
-      const isComplete = /\n$/.test(last) || /[.!?]["'”’)*\]]*[ \t]+$/.test(last);
+      const isComplete =
+        /\n$/.test(last) ||
+        (/[.!?]["'”’)*\]]*[ \t]+$/.test(last) && !/(?:^|\n)\s*\d{1,2}\.[ \t]+$/.test(last));
       pending = isComplete ? '' : last;
       const complete = (isComplete ? parts : parts.slice(0, -1)).map(passRest).join('');
       if (pending.length <= shownLength || !canShowStart(pending)) return complete;
