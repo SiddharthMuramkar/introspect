@@ -403,8 +403,7 @@ test.describe('Ticket #165 — Fix Rounds across Mock Exam Results, Lessons, Cou
 
   test('runs an 8-Step round across 5 Lessons with single-counted overlap, double-click safety, unchanged non-current Step buttons, and preserved progress', async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Run full 8-step lifecycle on desktop viewport');
+  }) => {
     test.setTimeout(120_000);
 
     const uid = `wos_e2e_fr165_8step_${Date.now()}`;
@@ -530,8 +529,7 @@ test.describe('Ticket #165 — Fix Rounds across Mock Exam Results, Lessons, Cou
 
   test('persists Fix 4 of 8 across browser close to next day, mirrors on About the exam, keeps top block compact, and stops immediately', async ({
     browser,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Run cross-day browser persistence on desktop');
+  }) => {
     test.setTimeout(120_000);
 
     const uid = `wos_e2e_fr165_nextday_${Date.now()}`;
@@ -599,8 +597,7 @@ test.describe('Ticket #165 — Fix Rounds across Mock Exam Results, Lessons, Cou
 
   test('isolates practice retakes, closes open round on another mock first attempt, and switches CTA to Back to course after all four mocks', async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Run mock lifecycle test on desktop');
+  }) => {
     test.setTimeout(120_000);
 
     const uid = `wos_e2e_fr165_lifecycle_${Date.now()}`;
@@ -665,8 +662,7 @@ test.describe('Ticket #165 — Fix Rounds across Mock Exam Results, Lessons, Cou
 
   test('runs a 3-step Topic Test round without adding extra buttons/lists, updates CTA while open, and finishes with "3 of 3 steps reviewed."', async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop-chrome', 'Run topic test round on desktop');
+  }) => {
     test.setTimeout(90_000);
 
     const uid = `wos_e2e_fr165_tt_${Date.now()}`;
