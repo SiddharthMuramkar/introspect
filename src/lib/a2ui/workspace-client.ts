@@ -8,6 +8,7 @@ import type {
   CitationRecord,
   DataA2uiPayload,
   DataNewViewPayload,
+  DataQuestionFocusPayload,
   DataTurnStatusPayload,
   DataWidgetFallbackPayload,
   LessonViewMode,
@@ -34,6 +35,7 @@ export interface TutorStreamHandlers {
   onSurface?: (payload: DataA2uiPayload) => void;
   onWidgetFallback?: (payload: DataWidgetFallbackPayload) => void;
   onNewView?: (payload: DataNewViewPayload) => void;
+  onQuestionFocus?: (payload: DataQuestionFocusPayload) => void;
 }
 
 export interface TutorStreamResult {
@@ -110,6 +112,8 @@ export async function readTutorStream(
         handlers.onWidgetFallback?.(chunk.data as unknown as DataWidgetFallbackPayload);
       } else if (chunk.type === 'data-new-view') {
         handlers.onNewView?.(chunk.data as unknown as DataNewViewPayload);
+      } else if (chunk.type === 'data-question-focus') {
+        handlers.onQuestionFocus?.(chunk.data as unknown as DataQuestionFocusPayload);
       }
     } catch {
       // Skip this frame and keep reading.

@@ -4,6 +4,7 @@ import { BookOpen, ExternalLink } from 'lucide-react';
 import type { CitationRecord } from '@/lib/contracts';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { formatSourceCardExcerpt } from '@/lib/lesson/source-card-excerpt';
+import { sourceName } from '@/lib/lesson/source-names';
 
 export const SOURCE_CARD_ID = 'source-card';
 
@@ -15,6 +16,7 @@ export const SOURCE_CARD_ID = 'source-card';
 export function SourceCard({ citation }: { citation: CitationRecord | undefined }) {
   const verifiedUrl =
     citation && isAllowedOfficialUrl(citation.citationUrl) ? citation.citationUrl : null;
+  const name = citation ? sourceName(citation) : null;
   const cleanedExcerpt = citation
     ? formatSourceCardExcerpt(citation.excerpt, citation.headingPath)
     : '';
@@ -32,11 +34,9 @@ export function SourceCard({ citation }: { citation: CitationRecord | undefined 
           <span>Verified source</span>
         </p>
         <p id="source-card-title" className="mt-1 font-semibold text-ink">
-          {citation ? citation.docTitle : 'Source not available'}
+          {name ? name.page : 'Source not available'}
         </p>
-        {citation && (
-          <p className="mt-0.5 text-note text-ink-faint">{citation.headingPath}</p>
-        )}
+        {name?.section && <p className="mt-0.5 text-note text-ink-faint">{name.section}</p>}
       </div>
       {citation && (
         <>

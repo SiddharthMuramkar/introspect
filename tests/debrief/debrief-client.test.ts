@@ -1,10 +1,14 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { FocusedItemPicks } from '@/components/debrief/FocusedItemPicks';
 import type { UIMessage } from 'ai';
 import {
   buildCheckpointMessage,
   buildDebriefTutorBody,
   buildSurfacePatchBody,
   buildSurfaceRpcBody,
+  missedCardMove,
   planDraftRestore,
   shouldClearDraftAfterRpc,
   wasMessageSaved,
@@ -60,7 +64,6 @@ const turn = {
   retry: false,
   userMessage: userMessage('usr_1', 'Why did I miss question 58?'),
   focusItemPosition: 57,
-  focusSubmissionId: 'focus_1',
 };
 
 describe('Tutor request body', () => {
@@ -98,7 +101,8 @@ describe('Tutor request body', () => {
         ROUTE_MAX_SUMMARY_BYTES
       );
     }
-    expect(body.widgetEvent?.context).toEqual({ focusItemPosition: 57 });
+    expect(body.focusItemPosition).toBe(57);
+    expect(body).not.toHaveProperty('widgetEvent');
   });
 
   it('keeps a discussed submission id out of the top level, so a second click is accepted', () => {
@@ -119,6 +123,67 @@ describe('Tutor request body', () => {
     expect(text).toBe("Let's discuss my answer.");
     expect(body).not.toHaveProperty('submissionId');
     expect(body.widgetEvent).toEqual(event);
+    // The question on the card goes along with every message.
+    expect(body.focusItemPosition).toBe(57);
+  });
+});
+
+describe('a card move that the page missed (#159)', () => {
+  const reply = (id: string, from: number, to: number): UIMessage => ({
+    id,
+    role: 'assistant',
+    parts: [
+      { type: 'text', text: "Let's look at question 9." },
+      { type: 'data-question-focus', data: { from, to } },
+    ],
+  });
+  const messages = [userMessage('usr_1', 'next'), reply('asst_2', 7, 8)];
+
+  it('follows the last reply when the card still shows the earlier question', () => {
+    const saved = { itemPosition: 7, afterMessageId: 'asst_1' };
+    expect(missedCardMove({ saved, cardPosition: 7, messages })).toBe(8);
+  });
+
+  it.each([
+    ['the move was made already', { itemPosition: 8, afterMessageId: 'asst_1' }, 8],
+    ['the Learner went back afterwards', { itemPosition: 7, afterMessageId: 'asst_2' }, 7],
+    ['the Learner closed the card', { itemPosition: null, afterMessageId: 'asst_1' }, null],
+    ['the page was opened for a question', { itemPosition: 8, afterMessageId: 'asst_2' }, 7],
+    ['nothing was saved on this device', undefined, 7],
+  ])('stays when %s', (_name, saved, cardPosition) => {
+    expect(missedCardMove({ saved, cardPosition, messages })).toBeNull();
+  });
+});
+
+describe('the pick lines on the focused card (#159)', () => {
+  const option = (displayLetter: 'A' | 'B', textMarkdown: string, isSelected: boolean) => ({
+    displayLetter,
+    optionId: `opt_${displayLetter}`,
+    textMarkdown,
+    isCorrect: displayLetter === 'A',
+    isSelected,
+    rationale: '',
+  });
+  const words = (isPicked: boolean) =>
+    renderToStaticMarkup(
+      createElement(FocusedItemPicks, {
+        item: {
+          isCorrect: false,
+          options: [option('A', 'Block it in `PreToolUse`', false), option('B', 'Ask nicely', isPicked)],
+        },
+      })
+    )
+      .replace(/<\/div><div/g, '</div>\n<div')
+      .replace(/<[^>]+>/g, '');
+
+  it('says what each option says', () => {
+    expect(words(true)).toContain('Your pick: B. Ask nicely');
+    expect(words(true)).toContain('Correct: A. Block it in PreToolUse');
+  });
+
+  it('keeps "Blank" for a question without a pick', () => {
+    expect(words(false)).toMatch(/^Your pick: Blank/);
+    expect(words(false)).toContain('Correct: A. Block it in PreToolUse');
   });
 });
 
