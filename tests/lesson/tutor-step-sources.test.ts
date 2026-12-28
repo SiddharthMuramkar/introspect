@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
+import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
 import type { StepSource, StepSourceOrigin } from '@/lib/content/step-sources';
 import type { CitationRecord } from '@/lib/contracts';
@@ -11,6 +12,7 @@ import { closeDbPools, dbQuery } from '@/lib/db/pool';
 import { computeChunkSha256 } from '@/lib/lesson/citations';
 import { partitionStepSources } from '@/lib/lesson/step-sources';
 import type { RetrievedChunk } from '@/lib/pinecone/client';
+import { EXAM_GUIDE_V1_2_PDF_URL } from '@/lib/pinecone/corpus-manifest';
 import {
   TEST_SESSION_COOKIE_NAME,
   createInMemoryPineconeAdapter,
@@ -413,18 +415,20 @@ describe('Sources of the Step in a Tutor message', () => {
     useIndex([listedA, listedB]);
     const old = chunk('claude-code/hooks#old', 0, passage('Old'));
     const current = chunk('claude-code/hooks#current', 0, passage('Current'));
-    await storeStepSources(0, [stepSource(1, 'docs', [old])]);
-    await storeStepSources(1, [stepSource(1, 'docs', [old])]);
-    await storeStepSources(0, [stepSource(1, 'docs', [current])], newer);
     const requests = useModel(() => reply('Yes [1].'));
     const lesson = await openLesson();
     await dbQuery("UPDATE lesson_progress SET status = 'completed', completed_at = now() WHERE lesson_id = $1", [LESSON_ID]);
 
     try {
       await activateRelease({ namespace: newer, ...release });
+      await storeStepSources(0, [stepSource(1, 'docs', [old])]);
+      await storeStepSources(1, [stepSource(1, 'docs', [old])]);
+      await storeStepSources(0, [stepSource(1, 'docs', [current])], newer);
       await lesson.ask('First Step?', { beatIndex: 0 });
       await lesson.ask('Second Step?', { beatIndex: 1 });
     } finally {
+      // Activating checks that every Step has sources as soon as one has.
+      await dbQuery('DELETE FROM lesson_step_sources');
       await activateRelease({ namespace: NAMESPACE, ...release });
     }
 
@@ -671,5 +675,39 @@ describe('Sources of the Step in a Tutor message', () => {
     await lesson.ask('Second Step?', { beatIndex: 1 });
     await lesson.load();
     expect(calls).toEqual(['fetch']);
+  });
+
+  it('gives the Tutor what publishing chose for the Step', async () => {
+    const published = 'ns-step-sources-published';
+    const release = { releaseId: RELEASE, actor: 'test', databaseUrl: db.connectionString };
+    const { lessons } = await loadContentRelease({ dir: FIXTURE_DIR });
+    const ids = [...new Set(lessons.flatMap((l) => l.lesson.task_statement_ids))];
+    const objectives = ids.map((id) =>
+      chunk(`exam-guide/ccar-f-v1.2#page-5-task-statement-${id}`, 0, passage(`Objective ${id}`), {
+        headingPath: `Exam Guide > Task Statement ${id}: Something`,
+        citationUrl: `${EXAM_GUIDE_V1_2_PDF_URL}#page=5`,
+      })
+    );
+    await publishRelease({
+      dir: FIXTURE_DIR,
+      namespace: published,
+      pineconeAdapter: createInMemoryPineconeAdapter([listedA, listedB, ...objectives]),
+      withStepSources: true,
+      ...release,
+    });
+    useIndex([listedA]);
+    const requests = useModel(() => reply('Yes [1].'));
+    try {
+      await activateRelease({ namespace: published, ...release });
+      const lesson = await openLesson();
+      await lesson.ask('How do I block a tool call?');
+    } finally {
+      await activateRelease({ namespace: NAMESPACE, ...release });
+    }
+
+    const context = lastUserText(requests[0]);
+    for (const part of [listedA, listedB, ...objectives]) {
+      expect(context).toContain(part.chunkText);
+    }
   });
 });

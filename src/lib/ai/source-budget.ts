@@ -1,9 +1,6 @@
-import type { SourcePassagePart } from '@/lib/content/step-sources';
+import { MAX_SOURCE_CHARACTERS, type SourcePassagePart } from '@/lib/content/step-sources';
 import type { CitationRecord } from '@/lib/contracts';
 import type { CitationPassages, NumberedStepSource, TurnSources } from './turn-sources';
-
-/** At most 6,000 tokens of official text in one message, counted as four characters each. */
-export const MAX_SOURCE_CHARS = 6_000 * 4;
 
 /** Passages of one number, in the order that says which are closest. */
 export interface FoundPassages {
@@ -113,7 +110,7 @@ export function createSourceBudget(sources: TurnSources): SourceBudget {
     let total = foundChars + entries.reduce((sum, entry) => sum + entry.chars, 0);
     const left = new Set<Entry>();
     for (const turn of ['first', 'later'] as const) {
-      for (let i = entries.length - 1; i >= 0 && total > MAX_SOURCE_CHARS; i -= 1) {
+      for (let i = entries.length - 1; i >= 0 && total > MAX_SOURCE_CHARACTERS; i -= 1) {
         if (entries[i].goes !== turn) continue;
         left.add(entries[i]);
         total -= entries[i].chars;
@@ -156,7 +153,7 @@ export function createSourceBudget(sources: TurnSources): SourceBudget {
           (sum, e) => sum + (e.goes === 'never' || holding.includes(e) ? e.chars : 0),
           foundChars + charsOf(missing)
         );
-        if (fixed > MAX_SOURCE_CHARS) continue;
+        if (fixed > MAX_SOURCE_CHARACTERS) continue;
         for (const entry of holding) entry.goes = 'never';
         found.set(index, [...(found.get(index) ?? []), ...missing]);
         foundChars += charsOf(missing);
