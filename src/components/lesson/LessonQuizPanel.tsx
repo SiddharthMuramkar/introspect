@@ -19,6 +19,7 @@ import type {
   PersistedSurfaceDTO,
   StepWidgetLoadErrorDTO,
 } from '@/lib/contracts';
+import type { RecallQuestionMetaDTO } from '@/lib/recall/types';
 import { formatStepNumbersList } from '@/lib/assessments/teaching-steps';
 import { DynamicA2uiSurface } from '@/components/a2ui/DynamicA2uiSurface';
 import {
@@ -124,6 +125,7 @@ export function computeLessonQuizProgress(
 }
 
 export interface LessonQuizNavButtonsProps {
+  mode?: 'lesson' | 'recall';
   quizQuestions: LessonQuizQuestionMetaDTO[];
   questionIndex: number;
   surfaces: PersistedSurfaceDTO[];
@@ -137,6 +139,7 @@ export interface LessonQuizNavButtonsProps {
 }
 
 export function LessonQuizNavButtons({
+  mode = 'lesson',
   quizQuestions,
   questionIndex,
   surfaces,
@@ -163,6 +166,15 @@ export function LessonQuizNavButtons({
           <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span>Previous question</span>
         </button>
+      ) : mode === 'recall' ? (
+        <Link
+          href="/course"
+          data-testid="quiz-back-to-course-link"
+          className="btn-quiet gap-1.5"
+        >
+          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span>Back to course</span>
+        </Link>
       ) : (
         <button
           type="button"
@@ -222,6 +234,8 @@ export function LessonQuizNavButtons({
 }
 
 export interface LessonQuizPanelProps {
+  mode?: 'lesson' | 'recall';
+  recallMetaByQuestionIndex?: ReadonlyMap<number, RecallQuestionMetaDTO>;
   quizQuestions: LessonQuizQuestionMetaDTO[];
   questionIndex: number;
   surfaces: PersistedSurfaceDTO[];
@@ -239,6 +253,8 @@ export interface LessonQuizPanelProps {
 }
 
 export function LessonQuizPanel({
+  mode = 'lesson',
+  recallMetaByQuestionIndex,
   quizQuestions,
   questionIndex,
   surfaces,
@@ -270,10 +286,12 @@ export function LessonQuizPanel({
     correctCount,
     firstUnansweredIndex,
   } = computeLessonQuizProgress(quizQuestions, questionIndex, surfaces);
+  const currentRecallMeta =
+    mode === 'recall' ? recallMetaByQuestionIndex?.get(safeIndex) : undefined;
 
   return (
     <section
-      aria-label="Lesson quiz"
+      aria-label={mode === 'recall' ? 'Questions from earlier lessons' : 'Lesson quiz'}
       data-testid="lesson-quiz-panel"
       className="flex min-w-0 flex-col gap-6"
     >
@@ -387,29 +405,51 @@ export function LessonQuizPanel({
         </div>
       )}
 
-      {currentQuestion && currentGrading && !currentGrading.isCorrect && (
-        <div
-          data-testid="quiz-missed-step-callout"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/30 border-l-2 border-l-warn bg-warn/[0.06] px-4 py-3 text-ui"
-        >
-          <p className="inline-flex min-w-0 items-start gap-2 text-ink-muted">
-            <RotateCcw aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
-            <span>
-              Need a quick refresher? This question covers Step {currentQuestion.coversBeatIndex + 1}.
-            </span>
-          </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onGoToStep(currentQuestion.coversBeatIndex)}
-            data-testid="quiz-missed-step-link"
-            className="btn-quiet max-w-full min-w-0 text-left text-accent"
+      {currentQuestion && currentGrading && !currentGrading.isCorrect &&
+        (mode === 'recall' ? (
+          currentRecallMeta?.lessonTitle && currentRecallMeta?.stepHref ? (
+            <div
+              data-testid="quiz-missed-step-callout"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/30 border-l-2 border-l-warn bg-warn/[0.06] px-4 py-3 text-ui"
+            >
+              <p className="inline-flex min-w-0 items-start gap-2 text-ink-muted">
+                <RotateCcw aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+                <span>
+                  Need a quick refresher? This question is from {currentRecallMeta.lessonTitle}.
+                </span>
+              </p>
+              <Link
+                href={currentRecallMeta.stepHref}
+                data-testid="quiz-missed-step-link"
+                className="btn-quiet max-w-full min-w-0 text-left text-accent"
+              >
+                Open the step
+              </Link>
+            </div>
+          ) : null
+        ) : (
+          <div
+            data-testid="quiz-missed-step-callout"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warn/30 border-l-2 border-l-warn bg-warn/[0.06] px-4 py-3 text-ui"
           >
-            Review Step {currentQuestion.coversBeatIndex + 1}:{' '}
-            <InlineText text={currentQuestion.coversStepTitle} />
-          </button>
-        </div>
-      )}
+            <p className="inline-flex min-w-0 items-start gap-2 text-ink-muted">
+              <RotateCcw aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+              <span>
+                Need a quick refresher? This question covers Step {currentQuestion.coversBeatIndex + 1}.
+              </span>
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onGoToStep(currentQuestion.coversBeatIndex)}
+              data-testid="quiz-missed-step-link"
+              className="btn-quiet max-w-full min-w-0 text-left text-accent"
+            >
+              Review Step {currentQuestion.coversBeatIndex + 1}:{' '}
+              <InlineText text={currentQuestion.coversStepTitle} />
+            </button>
+          </div>
+        ))}
     </section>
   );
 }
@@ -492,6 +532,8 @@ function renderUncoveredStepsSentence(params: {
 }
 
 export interface LessonEndScreenProps {
+  mode?: 'lesson' | 'recall';
+  recallMetaByQuestionIndex?: ReadonlyMap<number, RecallQuestionMetaDTO>;
   quizQuestions: LessonQuizQuestionMetaDTO[];
   surfaces: PersistedSurfaceDTO[];
   totalBeats?: number;
@@ -504,6 +546,8 @@ export interface LessonEndScreenProps {
 }
 
 export function LessonEndScreen({
+  mode = 'lesson',
+  recallMetaByQuestionIndex,
   quizQuestions,
   surfaces,
   totalBeats,
@@ -528,6 +572,7 @@ export function LessonEndScreen({
 
   const correctCount = reviewItems.filter((item) => item.grading?.isCorrect).length;
   const totalQuestions = quizQuestions.length;
+  const missedCount = Math.max(0, totalQuestions - correctCount);
 
   const effectiveNextStep: LessonNextStepDTO = nextStep ?? {
     kind: 'course_home',
@@ -593,34 +638,41 @@ export function LessonEndScreen({
   );
 
   const isPerfectScore = totalQuestions > 0 && correctCount === totalQuestions;
-  const scoreSummaryNode: ReactNode = isPerfectScore ? (
-    <>
-      {coveredSteps.length > 0
-        ? `Nice work. The quiz covered ${formatStepNumbersList(coveredSteps)}.`
-        : 'Nice work.'}
-      {uncoveredSteps.length > 0 ? (
-        <>
-          {' '}
-          {renderUncoveredStepsSentence({
-            uncoveredSteps,
-            tail: 'in it.',
-            busy,
-            onGoToStep,
-          })}
-        </>
-      ) : null}
-    </>
-  ) : totalQuestions === 0 ? (
-    'This lesson is complete.'
-  ) : correctCount > 0 ? (
-    'This lesson is complete. Jump back to any step below if you want another look.'
-  ) : (
-    'This lesson is complete. Revisit any step below whenever you want another pass.'
-  );
+  const scoreSummaryNode: ReactNode =
+    mode === 'recall' ? (
+      missedCount === 0
+        ? 'Nice work.'
+        : missedCount === 1
+          ? 'The one you missed comes back tomorrow.'
+          : `The ${missedCount} you missed come back tomorrow.`
+    ) : isPerfectScore ? (
+      <>
+        {coveredSteps.length > 0
+          ? `Nice work. The quiz covered ${formatStepNumbersList(coveredSteps)}.`
+          : 'Nice work.'}
+        {uncoveredSteps.length > 0 ? (
+          <>
+            {' '}
+            {renderUncoveredStepsSentence({
+              uncoveredSteps,
+              tail: 'in it.',
+              busy,
+              onGoToStep,
+            })}
+          </>
+        ) : null}
+      </>
+    ) : totalQuestions === 0 ? (
+      'This lesson is complete.'
+    ) : correctCount > 0 ? (
+      'This lesson is complete. Jump back to any step below if you want another look.'
+    ) : (
+      'This lesson is complete. Revisit any step below whenever you want another pass.'
+    );
 
   return (
     <section
-      aria-label="Lesson complete"
+      aria-label={mode === 'recall' ? 'Done for today' : 'Lesson complete'}
       data-testid="lesson-end-screen"
       className="flex min-w-0 flex-col gap-6"
     >
@@ -629,7 +681,7 @@ export function LessonEndScreen({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className={`inline-flex items-center gap-1.5 text-note font-semibold ${scoreBanner.eyebrow}`}>
               <ScoreIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
-              <span>Lesson complete</span>
+              <span>{mode === 'recall' ? 'Done for today' : 'Lesson complete'}</span>
             </p>
             {totalQuestions > 0 && (
               <span
@@ -651,67 +703,82 @@ export function LessonEndScreen({
         </div>
 
         <div data-testid="lesson-end-actions" className="flex flex-col gap-3 pt-1">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-            {isGuest ? (
-              <>
-                <Link
-                  href={`/sign-up?returnTo=${encodeURIComponent(effectiveNextStep.href)}`}
-                  data-testid="lesson-end-next-cta"
-                  className="btn-primary btn-lg shrink-0 gap-2 whitespace-nowrap"
-                >
-                  <span>{primaryLabel}</span>
-                  <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-                </Link>
-                <p
-                  data-testid="lesson-end-guest-note"
-                  className="min-w-0 max-w-[44ch] text-ui text-ink-muted"
-                >
-                  {guestNoteText}
-                </p>
-              </>
-            ) : (
-              <>
-                <Link
-                  href={effectiveNextStep.href}
-                  data-testid="lesson-end-next-cta"
-                  className="btn-primary btn-lg shrink-0 gap-2 whitespace-nowrap"
-                >
-                  <span>{primaryLabel}</span>
-                  <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-                </Link>
-                {nextStepBesideText && (
-                  <p
-                    data-testid="lesson-end-next-title"
-                    className="min-w-0 text-ui font-medium text-ink-muted"
-                  >
-                    {nextStepBesideText}
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            {isGuest && (
+          {mode === 'recall' ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
               <Link
-                href={`/sign-in?returnTo=${encodeURIComponent(effectiveNextStep.href)}`}
-                data-testid="lesson-end-signin-link"
-                className="btn-quiet"
+                href="/course"
+                data-testid="lesson-end-next-cta"
+                className="btn-primary btn-lg shrink-0 gap-2 whitespace-nowrap"
               >
-                Sign in
+                <span>Back to course</span>
+                <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
               </Link>
-            )}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onRetakeQuiz}
-              data-testid="lesson-quiz-retake-button"
-              className="btn-quiet gap-1.5"
-            >
-              <RotateCcw aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-              <span>Take the quiz again</span>
-            </button>
-          </div>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+                {isGuest ? (
+                  <>
+                    <Link
+                      href={`/sign-up?returnTo=${encodeURIComponent(effectiveNextStep.href)}`}
+                      data-testid="lesson-end-next-cta"
+                      className="btn-primary btn-lg shrink-0 gap-2 whitespace-nowrap"
+                    >
+                      <span>{primaryLabel}</span>
+                      <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+                    </Link>
+                    <p
+                      data-testid="lesson-end-guest-note"
+                      className="min-w-0 max-w-[44ch] text-ui text-ink-muted"
+                    >
+                      {guestNoteText}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      href={effectiveNextStep.href}
+                      data-testid="lesson-end-next-cta"
+                      className="btn-primary btn-lg shrink-0 gap-2 whitespace-nowrap"
+                    >
+                      <span>{primaryLabel}</span>
+                      <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+                    </Link>
+                    {nextStepBesideText && (
+                      <p
+                        data-testid="lesson-end-next-title"
+                        className="min-w-0 text-ui font-medium text-ink-muted"
+                      >
+                        {nextStepBesideText}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                {isGuest && (
+                  <Link
+                    href={`/sign-in?returnTo=${encodeURIComponent(effectiveNextStep.href)}`}
+                    data-testid="lesson-end-signin-link"
+                    className="btn-quiet"
+                  >
+                    Sign in
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={onRetakeQuiz}
+                  data-testid="lesson-quiz-retake-button"
+                  className="btn-quiet gap-1.5"
+                >
+                  <RotateCcw aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  <span>Take the quiz again</span>
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -723,6 +790,10 @@ export function LessonEndScreen({
           >
             {reviewItems.map(({ meta, prompt, grading }) => {
               const isCorrect = Boolean(grading?.isCorrect);
+              const recallMeta =
+                mode === 'recall'
+                  ? recallMetaByQuestionIndex?.get(meta.questionIndex)
+                  : undefined;
               return (
                 <li
                   key={meta.assetId}
@@ -755,27 +826,40 @@ export function LessonEndScreen({
                           <InlineText text={grading.rationale} />
                         </p>
                       )}
-                      {!isCorrect && (
-                        <div className="pt-1">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => onGoToStep(meta.coversBeatIndex)}
-                            data-testid={`end-missed-step-link-${meta.questionIndex}`}
-                            className="btn-quiet text-accent"
-                          >
-                            Review Step {meta.coversBeatIndex + 1}:{' '}
-                            <InlineText text={meta.coversStepTitle} />
-                          </button>
-                        </div>
-                      )}
+                      {!isCorrect &&
+                        (mode === 'recall' ? (
+                          recallMeta?.stepHref ? (
+                            <div className="pt-1">
+                              <Link
+                                href={recallMeta.stepHref}
+                                data-testid={`end-missed-step-link-${meta.questionIndex}`}
+                                className="btn-quiet text-accent"
+                              >
+                                Open the step
+                              </Link>
+                            </div>
+                          ) : null
+                        ) : (
+                          <div className="pt-1">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => onGoToStep(meta.coversBeatIndex)}
+                              data-testid={`end-missed-step-link-${meta.questionIndex}`}
+                              className="btn-quiet text-accent"
+                            >
+                              Review Step {meta.coversBeatIndex + 1}:{' '}
+                              <InlineText text={meta.coversStepTitle} />
+                            </button>
+                          </div>
+                        ))}
                     </div>
                   </div>
                 </li>
               );
             })}
           </ul>
-          {!isPerfectScore && uncoveredSteps.length > 0 && (
+          {mode !== 'recall' && !isPerfectScore && uncoveredSteps.length > 0 && (
             <p
               data-testid="lesson-end-uncovered-steps"
               className="mt-3 text-note text-ink-muted"

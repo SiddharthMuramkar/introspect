@@ -153,13 +153,20 @@ import { useTutorUsage } from './useTutorUsage';
 type SessionFetchOutcome = Awaited<ReturnType<typeof requestLessonSession>>;
 const inflightInitialSessionFetches = new Map<string, Promise<SessionFetchOutcome>>();
 
-function fetchLessonSessionOnce(lessonId: string, isGuest: boolean): Promise<SessionFetchOutcome> {
-  const existing = inflightInitialSessionFetches.get(lessonId);
+function fetchLessonSessionOnce(
+  lessonId: string,
+  isGuest: boolean,
+  fromQuestions?: boolean
+): Promise<SessionFetchOutcome> {
+  const key = fromQuestions ? `${lessonId}::fq` : lessonId;
+  const existing = inflightInitialSessionFetches.get(key);
   if (existing) return existing;
-  const promise = requestLessonSession(lessonId, isGuest ? 'POST' : 'GET').finally(() => {
-    inflightInitialSessionFetches.delete(lessonId);
+  const promise = requestLessonSession(lessonId, isGuest ? 'POST' : 'GET', {
+    fromQuestions,
+  }).finally(() => {
+    inflightInitialSessionFetches.delete(key);
   });
-  inflightInitialSessionFetches.set(lessonId, promise);
+  inflightInitialSessionFetches.set(key, promise);
   return promise;
 }
 
@@ -933,6 +940,7 @@ export interface ProductionLessonWorkspaceProps {
   initialStepNumber?: number | null;
   initialView?: 'quiz' | 'complete' | null;
   initialQuizQuestionNumber?: number | null;
+  initialFromQuestions?: boolean;
 }
 
 export function ProductionLessonWorkspace({
@@ -944,6 +952,7 @@ export function ProductionLessonWorkspace({
   initialStepNumber = null,
   initialView = null,
   initialQuizQuestionNumber = null,
+  initialFromQuestions = false,
 }: ProductionLessonWorkspaceProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -1603,7 +1612,7 @@ export function ProductionLessonWorkspace({
               ensureBeatIndex: options?.ensureBeatIndex,
               timeoutMs: options?.timeoutMs,
             })
-          : await fetchLessonSessionOnce(lessonId, isGuest);
+          : await fetchLessonSessionOnce(lessonId, isGuest, initialFromQuestions);
         if (epoch !== navigationEpochRef.current) return 'superseded';
         if (status === 401) {
           const returnTo = `/lessons/${encodeURIComponent(lessonId)}${window.location.search}`;
@@ -1706,7 +1715,9 @@ export function ProductionLessonWorkspace({
                 // Both StrictMode mounts wait for the same request
                 linkedStepRequestRef.current ??= requestLinkedStep(
                   sessionData.sessionId,
-                  targetBeatIndex
+                  targetBeatIndex,
+                  500,
+                  { fromQuestions: initialFromQuestions }
                 ).finally(() => {
                   linkedStepRequestRef.current = null;
                 });
@@ -1799,6 +1810,7 @@ export function ProductionLessonWorkspace({
       initialStepNumber,
       initialView,
       initialQuizQuestionNumber,
+      initialFromQuestions,
       hydrateFromSession,
       applyServerSurfaces,
       extractAssessmentLockFrom403,

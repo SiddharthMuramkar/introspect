@@ -77,6 +77,7 @@ export async function requestLessonSession(
   options?: {
     ensureBeatId?: string | null;
     ensureBeatIndex?: number | null;
+    fromQuestions?: boolean;
     timeoutMs?: number;
   }
 ): Promise<{ status: number; body: unknown }> {
@@ -85,6 +86,9 @@ export async function requestLessonSession(
     qs.set('beatId', options.ensureBeatId);
   } else if (typeof options?.ensureBeatIndex === 'number' && Number.isInteger(options.ensureBeatIndex)) {
     qs.set('beatIndex', String(options.ensureBeatIndex));
+  }
+  if (options?.fromQuestions) {
+    qs.set('from', 'questions');
   }
   const signal =
     typeof options?.timeoutMs === 'number' &&
@@ -128,14 +132,20 @@ export type LinkedStepOutcome =
 export async function requestLinkedStep(
   sessionId: string,
   beatIndex: number,
-  retryDelayMs = 500
+  retryDelayMs = 500,
+  options?: { fromQuestions?: boolean }
 ): Promise<LinkedStepOutcome> {
   for (let attempt = 1; ; attempt += 1) {
     const res = await fetch('/api/lesson/progress', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, action: 'go_to_beat', beatIndex }),
+      body: JSON.stringify({
+        sessionId,
+        action: 'go_to_beat',
+        beatIndex,
+        ...(options?.fromQuestions ? { fromQuestions: true } : {}),
+      }),
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as StepMoveBody | null | undefined;
     if (res?.ok && body) return { kind: 'moved', body };
@@ -158,13 +168,20 @@ export function addressWithoutLinkedStep(
 ): string | null {
   if (location.pathname !== `/lessons/${encodeURIComponent(lessonId)}`) return null;
   const params = new URLSearchParams(location.search);
-  if (!params.has('beat') && !params.has('step') && !params.has('view') && !params.has('question')) {
+  if (
+    !params.has('beat') &&
+    !params.has('step') &&
+    !params.has('view') &&
+    !params.has('question') &&
+    !params.has('from')
+  ) {
     return null;
   }
   params.delete('beat');
   params.delete('step');
   params.delete('view');
   params.delete('question');
+  params.delete('from');
   const query = params.toString();
   return `${location.pathname}${query ? `?${query}` : ''}${location.hash}`;
 }
