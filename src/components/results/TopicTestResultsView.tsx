@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { BookOpen, ExternalLink, Flag, MessageSquare } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
@@ -14,7 +15,9 @@ import type {
   AttemptResultsDTO,
   ResultsFilterTab,
   ResultsItemDTO,
+  TopicTestFixRoundSummaryDTO,
 } from '@/lib/assessments/types';
+import { createDoubleClickGuard } from '@/lib/ui/double-click-guard';
 import {
   formatExamObjectiveLabel,
   sanitizeHumanTitle,
@@ -31,12 +34,18 @@ import {
 export interface TopicTestResultsViewProps {
   results: AttemptResultsDTO;
   learnerEmail: string | null;
+  /** Optional server-provided Fix Round summary for eligible Topic Tests. */
+  fixRoundSummary?: TopicTestFixRoundSummaryDTO | null;
   /** Optional server-provided flag indicating an existing 1-to-1 Debrief session. */
   hasExistingDebrief?: boolean;
   /** Non-breaking extension slot for Ticket #34's opt-in Debrief CTA. */
   debriefActionSlot?: React.ReactNode;
   /** Non-breaking per-item extension hook for Ticket #34's "Ask Tutor in Debrief" jump. */
   renderItemActions?: (item: ResultsItemDTO) => React.ReactNode;
+}
+
+function formatTopicTestRoundDoneSentence(totalSteps: number): string {
+  return `${totalSteps} of ${totalSteps} ${totalSteps === 1 ? 'step' : 'steps'} reviewed.`;
 }
 
 export function formatElapsedTime(totalSeconds: number): string {
@@ -152,14 +161,19 @@ function MasteryDeltaRow({
 export function TopicTestResultsView({
   results,
   learnerEmail,
+  fixRoundSummary,
   hasExistingDebrief: initialHasExistingDebrief,
   debriefActionSlot,
   renderItemActions,
 }: TopicTestResultsViewProps) {
+  const router = useRouter();
   const [activeFilter, setActiveFilter] = useState<ResultsFilterTab>(results.defaultFilter);
   const [hasExistingDebrief, setHasExistingDebrief] = useState<boolean>(
     initialHasExistingDebrief ?? false
   );
+  const [fixRoundError, setFixRoundError] = useState<string | null>(null);
+  const startRoundGuardRef = useRef(createDoubleClickGuard());
+  const startRoundInFlightRef = useRef<boolean>(false);
 
   // Lightweight read-only $0 check to update CTA label ("Resume Debrief") when a Debrief exists
   useEffect(() => {
@@ -200,30 +214,110 @@ export function TopicTestResultsView({
     [visibleItems]
   );
 
+  const hasEligibleFixRound = Boolean(
+    fixRoundSummary?.eligible && fixRoundSummary.steps.length > 0
+  );
+  const fixRoundState = hasEligibleFixRound ? (fixRoundSummary?.round ?? null) : null;
+  const isFixRoundCompleted =
+    !results.isPractice && fixRoundSummary?.round?.status === 'completed';
+  const fixRoundPrimaryTarget = useMemo(() => {
+    if (!hasEligibleFixRound || !fixRoundSummary) return null;
+    if (fixRoundState?.status === 'open' && fixRoundState.currentStep) {
+      return {
+        href: fixRoundState.currentStep.href,
+        label: `Review this: ${fixRoundState.currentStep.stepTitle}`,
+        startOnClick: false,
+      };
+    }
+    if (fixRoundState?.status === 'completed') {
+      return {
+        href: fixRoundSummary.steps[0].href,
+        label: `Review this: ${fixRoundSummary.steps[0].stepTitle}`,
+        startOnClick: false,
+      };
+    }
+    return {
+      href: fixRoundSummary.steps[0].href,
+      label: `Review this: ${fixRoundSummary.steps[0].stepTitle}`,
+      startOnClick: true,
+    };
+  }, [fixRoundState, fixRoundSummary, hasEligibleFixRound]);
+
+  const handlePrimaryFixRoundClick = useCallback(
+    async (e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (
+        !fixRoundPrimaryTarget?.startOnClick ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.button !== 0
+      ) {
+        return;
+      }
+      e.preventDefault();
+      if (startRoundInFlightRef.current || startRoundGuardRef.current.isGuarded()) {
+        return;
+      }
+      startRoundGuardRef.current.arm();
+      startRoundInFlightRef.current = true;
+      setFixRoundError(null);
+      try {
+        const res = await fetch('/api/fix-rounds', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ attemptId: results.attemptId }),
+        });
+        const data = (await res.json().catch(() => null)) as
+          | { ok?: boolean; firstHref?: string; message?: string }
+          | null;
+        if (!res.ok || !data?.firstHref) {
+          setFixRoundError(
+            data?.message || 'Could not start the review round. Please try again.'
+          );
+          startRoundInFlightRef.current = false;
+          return;
+        }
+        router.push(data.firstHref);
+      } catch {
+        setFixRoundError('Could not start the review round. Please try again.');
+        startRoundInFlightRef.current = false;
+      }
+    },
+    [fixRoundPrimaryTarget, results.attemptId, router]
+  );
+
   const primaryCtaHref = results.topicUrl ?? results.returnUrl;
   const primaryCtaLabel = results.topicUrl ? 'Back to topic' : 'Retake topic test';
   const debriefCtaLabel = hasExistingDebrief
     ? 'Continue going over mistakes'
     : 'Go over your mistakes';
-  const prioritizeFirstStep = firstMissedStep !== null;
+  const prioritizeFirstStep = fixRoundPrimaryTarget !== null || firstMissedStep !== null;
   const prioritizeDebrief = !prioritizeFirstStep && results.missedCount > 0 && !debriefActionSlot;
-  const primaryAction = prioritizeFirstStep
+  const primaryAction = fixRoundPrimaryTarget
     ? {
-        href: firstMissedStep.href,
+        href: fixRoundPrimaryTarget.href,
         testId: 'results-review-first-step-cta',
-        label: `Review this: ${firstMissedStep.stepTitle}`,
+        label: fixRoundPrimaryTarget.label,
       }
-    : prioritizeDebrief
+    : firstMissedStep
       ? {
-          href: results.debriefUrl,
-          testId: 'results-open-debrief-cta',
-          label: debriefCtaLabel,
+          href: firstMissedStep.href,
+          testId: 'results-review-first-step-cta',
+          label: `Review this: ${firstMissedStep.stepTitle}`,
         }
-      : {
-          href: primaryCtaHref,
-          testId: 'results-primary-cta',
-          label: primaryCtaLabel,
-        };
+      : prioritizeDebrief
+        ? {
+            href: results.debriefUrl,
+            testId: 'results-open-debrief-cta',
+            label: debriefCtaLabel,
+          }
+        : {
+            href: primaryCtaHref,
+            testId: 'results-primary-cta',
+            label: primaryCtaLabel,
+          };
   const sanitizedTopicTitle = sanitizeHumanTitle(results.topicTitle, '', {
     forbiddenIds: [results.topicId],
   });
@@ -304,7 +398,9 @@ export function TopicTestResultsView({
           <p className="mt-3 max-w-[62ch] text-lead text-ink-muted">
             {results.isPractice
               ? 'Your score, and why each option is right or wrong. Lessons and the Tutor are available again.'
-              : 'Your score, how your progress changed, and why each option is right or wrong. Lessons and the Tutor are available again.'}
+              : isFixRoundCompleted && fixRoundSummary?.round
+                ? `Your score, how your progress changed, and why each option is right or wrong. ${formatTopicTestRoundDoneSentence(fixRoundSummary.round.totalSteps)}`
+                : 'Your score, how your progress changed, and why each option is right or wrong. Lessons and the Tutor are available again.'}
           </p>
 
           <dl
@@ -374,6 +470,7 @@ export function TopicTestResultsView({
             <Link
               href={primaryAction.href}
               data-testid={primaryAction.testId}
+              onClick={fixRoundPrimaryTarget?.startOnClick ? handlePrimaryFixRoundClick : undefined}
               className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
             >
               {primaryAction.label}
@@ -445,6 +542,15 @@ export function TopicTestResultsView({
               Course
             </Link>
           </div>
+          {fixRoundError && (
+            <p
+              role="alert"
+              data-testid="results-fix-round-error"
+              className="mt-2 text-note text-bad"
+            >
+              {fixRoundError}
+            </p>
+          )}
         </section>
 
         {/* Mastery Delta Banner */}

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { BookOpen, ChevronDown, ExternalLink, Flag, MessageSquare } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
@@ -14,9 +15,11 @@ import {
 } from '@/lib/assessments/teaching-steps';
 import type {
   AttemptResultsDTO,
+  MockFixRoundSummaryDTO,
   ResultsFilterTab,
   ResultsItemDTO,
 } from '@/lib/assessments/types';
+import { createDoubleClickGuard } from '@/lib/ui/double-click-guard';
 import {
   formatExamDomainWeight,
   formatExamObjectiveLabel,
@@ -32,12 +35,37 @@ export interface MockExamResultsViewProps {
   results: AttemptResultsDTO;
   mockMeta: MockResultMetadataDTO;
   learnerEmail: string | null;
+  /** Optional server-provided Fix Round summary for first-attempt weak-objective review. */
+  fixRoundSummary?: MockFixRoundSummaryDTO | null;
   /** Optional server-provided flag indicating an existing 1-to-1 Debrief session. */
   hasExistingDebrief?: boolean;
   /** Clean extension slot for Ticket #36 (Mock Exam Debrief CTA). */
   debriefActionSlot?: React.ReactNode;
   /** Clean per-item extension hook for Ticket #36 ("Ask Tutor in Debrief"). */
   renderItemActions?: (item: ResultsItemDTO) => React.ReactNode;
+}
+
+function formatMockFixSummaryHeader(params: {
+  stepCount: number;
+  coveredMistakeCount: number;
+  totalMistakeCount: number;
+  roundCompleted: boolean;
+}): string {
+  const { stepCount, coveredMistakeCount, totalMistakeCount, roundCompleted } = params;
+  if (roundCompleted) {
+    return `${stepCount} of ${stepCount} ${stepCount === 1 ? 'step' : 'steps'} reviewed`;
+  }
+  if (stepCount === 1 && totalMistakeCount === 1) {
+    return 'This step is behind your mistake.';
+  }
+  if (stepCount === 1) {
+    return `This step is behind ${coveredMistakeCount} of your ${totalMistakeCount} mistakes.`;
+  }
+  return `These ${stepCount} steps are behind ${coveredMistakeCount} of your ${totalMistakeCount} mistakes.`;
+}
+
+function formatQuestionMissedLabel(count: number): string {
+  return count === 1 ? '1 question missed' : `${count} questions missed`;
 }
 
 const RESULTS_LARGE_LIST_THRESHOLD = 10;
@@ -454,10 +482,12 @@ export function MockExamResultsView({
   results,
   mockMeta,
   learnerEmail,
+  fixRoundSummary,
   hasExistingDebrief: initialHasExistingDebrief,
   debriefActionSlot,
   renderItemActions,
 }: MockExamResultsViewProps) {
+  const router = useRouter();
   const [activeFilter, setActiveFilter] = useState<ResultsFilterTab>(results.defaultFilter);
   const [selectedScenarioId, setSelectedScenarioId] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -469,9 +499,48 @@ export function MockExamResultsView({
   const [hasExistingDebrief, setHasExistingDebrief] = useState<boolean>(
     initialHasExistingDebrief ?? false
   );
+  const [showAllObjectives, setShowAllObjectives] = useState<boolean>(false);
+  const [startingRound, setStartingRound] = useState<boolean>(false);
+  const [fixRoundError, setFixRoundError] = useState<string | null>(null);
+  const startRoundGuardRef = useRef(createDoubleClickGuard());
+  const startRoundInFlightRef = useRef<boolean>(false);
   const [expiredUnsavedSentence, setExpiredUnsavedSentence] = useState<string | null>(null);
   const [pageChangeSeq, setPageChangeSeq] = useState<number>(0);
   const questionListRef = useRef<HTMLOListElement | null>(null);
+
+  const handleStartFixRound = useCallback(async () => {
+    if (startRoundInFlightRef.current || startRoundGuardRef.current.isGuarded()) {
+      return;
+    }
+    startRoundGuardRef.current.arm();
+    startRoundInFlightRef.current = true;
+    setStartingRound(true);
+    setFixRoundError(null);
+    try {
+      const res = await fetch('/api/fix-rounds', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ attemptId: results.attemptId }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | { ok?: boolean; firstHref?: string; message?: string }
+        | null;
+      if (!res.ok || !data?.firstHref) {
+        setFixRoundError(
+          data?.message || 'Could not start the review round. Please try again.'
+        );
+        setStartingRound(false);
+        startRoundInFlightRef.current = false;
+        return;
+      }
+      router.push(data.firstHref);
+    } catch {
+      setFixRoundError('Could not start the review round. Please try again.');
+      setStartingRound(false);
+      startRoundInFlightRef.current = false;
+    }
+  }, [results.attemptId, router]);
 
   useEffect(() => {
     if (!(results.status === 'expired' || mockMeta.autoSubmittedOnExpiry)) {
@@ -992,60 +1061,200 @@ export function MockExamResultsView({
             </p>
           ) : (
             <div className="mt-4 space-y-5">
-              {mockMeta.reviewSuggestionsRaised.length > 0 && (
-                <div
-                  data-testid="mock-results-raised-flags"
-                  className={`panel p-5 ${
-                    hasBadRaisedFlag
-                      ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
-                      : 'border-accent/35 border-l-2 border-l-accent bg-surface'
-                  }`}
-                >
-                  <p
-                    className={`text-ui font-medium ${
-                      hasBadRaisedFlag ? 'text-bad' : 'text-accent'
+              {mockMeta.reviewSuggestionsRaised.length > 0 &&
+                (mockMeta.isFirstAttempt && fixRoundSummary && fixRoundSummary.steps.length > 0 ? (
+                  <div
+                    data-testid="mock-results-raised-flags"
+                    className={`panel p-5 ${
+                      hasBadRaisedFlag
+                        ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
+                        : 'border-accent/35 border-l-2 border-l-accent bg-surface'
                     }`}
                   >
-                    Added or refreshed ({mockMeta.reviewSuggestionsRaised.length}{' '}
-                    {mockMeta.reviewSuggestionsRaised.length === 1
-                      ? 'exam objective'
-                      : 'exam objectives'}{' '}
-                    below 80%)
-                  </p>
-                  <ul className="mt-3 divide-y divide-line border-t border-line">
-                    {mockMeta.reviewSuggestionsRaised.map((ev) => (
-                      <li
-                        key={ev.taskStatementId}
-                        data-testid={`raised-flag-${ev.taskStatementId}`}
-                        className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                    <p
+                      data-testid="mock-results-fix-summary"
+                      className="text-note font-medium text-ink-muted"
+                    >
+                      {formatMockFixSummaryHeader({
+                        stepCount: fixRoundSummary.steps.length,
+                        coveredMistakeCount: fixRoundSummary.coveredMistakeCount,
+                        totalMistakeCount: fixRoundSummary.totalMistakeCount,
+                        roundCompleted: fixRoundSummary.round?.status === 'completed',
+                      })}
+                    </p>
+
+                    <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-canvas">
+                      {fixRoundSummary.steps.map((step, idx) => (
+                        <li
+                          key={`${step.lessonId}::${step.beatId}`}
+                          data-testid={`mock-results-fix-step-row-${idx}`}
+                          className="flex flex-col gap-1.5 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-ui font-medium text-ink break-words">
+                              {step.stepTitle}
+                            </p>
+                            <p className="mt-0.5 text-note text-ink-faint">{step.lessonTitle}</p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-4">
+                            <span className="text-note font-medium tabular-nums text-bad">
+                              {formatQuestionMissedLabel(step.missedCount)}
+                            </span>
+                            <Link
+                              href={step.href}
+                              data-testid={`mock-results-open-step-${idx}`}
+                              className="btn-quiet"
+                            >
+                              Open Step
+                            </Link>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                      {fixRoundSummary.round?.status === 'completed' ? (
+                        <Link
+                          href={fixRoundSummary.suggestedNextAction.href}
+                          data-testid="mock-results-fix-round-cta"
+                          className="btn-secondary"
+                        >
+                          {fixRoundSummary.suggestedNextAction.label}
+                        </Link>
+                      ) : fixRoundSummary.round?.status === 'open' &&
+                        fixRoundSummary.round.currentStep ? (
+                        <Link
+                          href={fixRoundSummary.round.currentStep.href}
+                          data-testid="mock-results-fix-round-cta"
+                          className="btn-secondary"
+                        >
+                          Go on
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={startingRound}
+                          onClick={handleStartFixRound}
+                          data-testid="mock-results-fix-round-cta"
+                          className="btn-secondary"
+                        >
+                          Start with the first one
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        aria-expanded={showAllObjectives}
+                        onClick={() => setShowAllObjectives((v) => !v)}
+                        data-testid="mock-results-toggle-all-objectives"
+                        className="btn-quiet"
                       >
-                        <div className="min-w-0">
-                          <p className="text-ui font-medium text-ink break-words">
-                            <span className="text-accent">
-                              {formatExamObjectiveLabel(ev.taskStatementId)}
-                            </span>{' '}
-                            · {ev.title}
-                          </p>
-                          <p className="text-note text-ink-muted">{ev.topicTitle}</p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-4 text-note tabular-nums">
-                          <span
-                            className={`font-semibold ${getAccuracyTextClass(ev.accuracyPct)}`}
+                        {showAllObjectives ? 'Hide all objectives' : 'Show all objectives'}
+                      </button>
+                    </div>
+
+                    {fixRoundError && (
+                      <p
+                        role="alert"
+                        data-testid="mock-results-fix-round-error"
+                        className="mt-2 text-note text-bad"
+                      >
+                        {fixRoundError}
+                      </p>
+                    )}
+
+                    {showAllObjectives && (
+                      <ul
+                        data-testid="mock-results-all-objectives-list"
+                        className="mt-4 divide-y divide-line border-t border-line"
+                      >
+                        {mockMeta.reviewSuggestionsRaised.map((ev) => (
+                          <li
+                            key={ev.taskStatementId}
+                            data-testid={`mock-results-raised-${ev.taskStatementId}`}
+                            className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                           >
-                            {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
-                          </span>
-                          <Link
-                            href={`/topics/${encodeURIComponent(ev.topicId)}`}
-                            className="btn-quiet"
-                          >
-                            Study topic
-                          </Link>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+                            <div className="min-w-0">
+                              <p className="text-ui font-medium text-ink break-words">
+                                <span className="text-accent">
+                                  {formatExamObjectiveLabel(ev.taskStatementId)}
+                                </span>{' '}
+                                · {ev.title}
+                              </p>
+                              <p className="text-note text-ink-muted">{ev.topicTitle}</p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-4 text-note tabular-nums">
+                              <span
+                                className={`font-semibold ${getAccuracyTextClass(ev.accuracyPct)}`}
+                              >
+                                {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
+                              </span>
+                              <Link
+                                href={`/topics/${encodeURIComponent(ev.topicId)}`}
+                                className="btn-quiet"
+                              >
+                                Study topic
+                              </Link>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : (
+                  <div
+                    data-testid="mock-results-raised-flags"
+                    className={`panel p-5 ${
+                      hasBadRaisedFlag
+                        ? 'border-bad/40 border-l-2 border-l-bad bg-surface'
+                        : 'border-accent/35 border-l-2 border-l-accent bg-surface'
+                    }`}
+                  >
+                    <p
+                      className={`text-ui font-medium ${
+                        hasBadRaisedFlag ? 'text-bad' : 'text-accent'
+                      }`}
+                    >
+                      Added or refreshed ({mockMeta.reviewSuggestionsRaised.length}{' '}
+                      {mockMeta.reviewSuggestionsRaised.length === 1
+                        ? 'exam objective'
+                        : 'exam objectives'}{' '}
+                      below 80%)
+                    </p>
+                    <ul className="mt-3 divide-y divide-line border-t border-line">
+                      {mockMeta.reviewSuggestionsRaised.map((ev) => (
+                        <li
+                          key={ev.taskStatementId}
+                          data-testid={`raised-flag-${ev.taskStatementId}`}
+                          className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-ui font-medium text-ink break-words">
+                              <span className="text-accent">
+                                {formatExamObjectiveLabel(ev.taskStatementId)}
+                              </span>{' '}
+                              · {ev.title}
+                            </p>
+                            <p className="text-note text-ink-muted">{ev.topicTitle}</p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-4 text-note tabular-nums">
+                            <span
+                              className={`font-semibold ${getAccuracyTextClass(ev.accuracyPct)}`}
+                            >
+                              {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
+                            </span>
+                            <Link
+                              href={`/topics/${encodeURIComponent(ev.topicId)}`}
+                              className="btn-quiet"
+                            >
+                              Study topic
+                            </Link>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
 
               {mockMeta.reviewSuggestionsCleared.length > 0 && (
                 <div

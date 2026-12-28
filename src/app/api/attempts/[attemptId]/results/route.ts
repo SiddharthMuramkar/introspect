@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireLearner } from '@/lib/auth/session';
+import { buildMockFixRoundSummaryForAttempt, buildTopicTestFixRoundSummaryForAttempt } from '@/lib/assessments/fix-rounds';
 import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
 import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
@@ -65,16 +66,33 @@ export async function GET(
         outcome.results.pinnedContentReleaseId,
         outcome.results.formId
       );
+      const fixRoundSummary = await buildMockFixRoundSummaryForAttempt(pool, {
+        learnerId: learner.learnerId,
+        results: outcome.results,
+        mockMeta,
+      });
       return NextResponse.json(
         {
           ...outcome.results,
           mockMeta,
+          fixRoundSummary,
         },
         { status: 200 }
       );
     }
 
-    return NextResponse.json(outcome.results, { status: 200 });
+    const pool = await getDbPool();
+    const fixRoundSummary = await buildTopicTestFixRoundSummaryForAttempt(pool, {
+      learnerId: learner.learnerId,
+      results: outcome.results,
+    });
+    return NextResponse.json(
+      {
+        ...outcome.results,
+        fixRoundSummary,
+      },
+      { status: 200 }
+    );
   } catch (err) {
     if (isNeonOutageError(err)) {
       return NextResponse.json(
