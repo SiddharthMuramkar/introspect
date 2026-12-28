@@ -1058,6 +1058,7 @@ export function ProductionLessonWorkspace({
   const composerDraftWriteSeqRef = useRef<number>(0);
   const hasRestoredComposerDraftRef = useRef<boolean>(false);
   const programmaticLessonScrollRef = useRef<boolean>(false);
+  const programmaticLessonScrollSeqRef = useRef<number>(0);
   const pendingAutoViewScrollRef = useRef<{
     logicalTurnId: string;
     originBeatIndex: number;
@@ -3957,10 +3958,13 @@ export function ProductionLessonWorkspace({
     pendingHeadingFocusRef.current = false;
     if (pendingManualViewScrollRef.current) return;
     if (lessonScrollRef.current) {
+      const scrollSeq = ++programmaticLessonScrollSeqRef.current;
       programmaticLessonScrollRef.current = true;
       lessonScrollRef.current.scrollTop = 0;
       requestAnimationFrame(() => {
-        programmaticLessonScrollRef.current = false;
+        if (programmaticLessonScrollSeqRef.current === scrollSeq) {
+          programmaticLessonScrollRef.current = false;
+        }
       });
     }
     const target =
@@ -4238,6 +4242,7 @@ export function ProductionLessonWorkspace({
         topPaddingPx: 12,
       });
 
+      const scrollSeq = ++programmaticLessonScrollSeqRef.current;
       programmaticLessonScrollRef.current = true;
       container.scrollTop = nextTop;
       if (!hasFocusedTarget) {
@@ -4246,7 +4251,9 @@ export function ProductionLessonWorkspace({
       }
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          programmaticLessonScrollRef.current = false;
+          if (programmaticLessonScrollSeqRef.current === scrollSeq) {
+            programmaticLessonScrollRef.current = false;
+          }
         });
       });
 

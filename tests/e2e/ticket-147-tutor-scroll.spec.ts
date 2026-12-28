@@ -332,7 +332,11 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
                 if (!pane || !h) return false;
                 const pRect = pane.getBoundingClientRect();
                 const hRect = h.getBoundingClientRect();
-                return hRect.top >= pRect.top - 2 && hRect.bottom <= pRect.bottom + 2;
+                return (
+                  hRect.top >= pRect.top - 2 &&
+                  hRect.bottom <= pRect.bottom + 2 &&
+                  document.activeElement === h
+                );
               }),
             { timeout: 500, intervals: [25, 50, 75] }
           )
@@ -375,7 +379,11 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
                   if (!pane || !el) return false;
                   const pRect = pane.getBoundingClientRect();
                   const eRect = el.getBoundingClientRect();
-                  return eRect.top >= pRect.top - 2 && eRect.top <= pRect.bottom - 24;
+                  return (
+                    eRect.top >= pRect.top - 2 &&
+                    eRect.top <= pRect.bottom - 24 &&
+                    document.activeElement === el
+                  );
                 }),
               { timeout: 500, intervals: [25, 50, 75] }
             )
