@@ -53,6 +53,16 @@ const CASES: Array<[name: string, reply: string, shown: string]> = [
   ['a mark that fits', 'Exit code 2 blocks the call [1].', 'Exit code 2 blocks the call [1].'],
   ['a missing passage', 'Exit code 2 blocks the call [9].', 'Exit code 2 blocks the call.'],
   ['no word in common', 'A hook blocks the call [2].', 'A hook blocks the call.'],
+  [
+    'a sentence that points back to the one before it',
+    "Compaction makes a short version. That's why early details vanish [2]. Your teammate gets it with the next pull [2].",
+    "Compaction makes a short version. That's why early details vanish [2]. Your teammate gets it with the next pull.",
+  ],
+  [
+    'a sentence about something new after one that fits',
+    'Compaction makes a short version. Early details vanish [2].',
+    'Compaction makes a short version. Early details vanish.',
+  ],
   ['a passage we do not know', 'Anything at all [3].', 'Anything at all [3].'],
   ['a link that is not official', 'Exit code 2 blocks the call [4].', 'Exit code 2 blocks the call.'],
   ['one of two', 'Exit code 2 blocks the call [1][2]. Next.', 'Exit code 2 blocks the call [1]. Next.'],

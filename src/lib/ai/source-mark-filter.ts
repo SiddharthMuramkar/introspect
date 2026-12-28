@@ -44,6 +44,9 @@ const UNFINISHED_FENCE_RE = /^[ \t]*(?:`{0,2}|~{0,2})$/;
 const LIST_PREFIX_RE = /^\s*(?:[-*+>]|\d{1,3}\.)?\s*$/;
 const PLAIN_RUN_RE = /^[^`\s([]+/;
 
+/** "That's why it has to travel along" is about what the sentence before it says. */
+const POINTS_BACK_RE = /^[^\p{L}]*(?:that|this|these|those|so|it|they|both|either)\b|\b(?:it|them)\b/iu;
+
 /** Sentences are shorter. The limits only keep text without a full stop from waiting or piling up. */
 const MAX_WAIT_CHARS = 400;
 const MAX_SENTENCE_CHARS = 800;
@@ -96,7 +99,7 @@ export function createSourceMarkFilter(ctx: {
   /** A sentence like "It can't." says too little by itself and borrows the one before it. */
   const claimWords = (claim: string) => {
     const words = contentWords(claim);
-    return words.size < 2 ? contentWords(`${previousSentence} ${claim}`) : words;
+    return words.size < 2 || POINTS_BACK_RE.test(claim) ? contentWords(`${previousSentence} ${claim}`) : words;
   };
 
   const noteExcerpt = (index: number, claim: string, shownBefore: string) => {
