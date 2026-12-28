@@ -1,0 +1,144 @@
+asset_id: asset_d5_t1_l1_guides_request
+lesson_id: topic-5-1-lesson-1
+widget_kind: request_lab
+title: "Campsite rules and guides"
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  Campsite assistant answering what guests may bring. Core rules (one tent per pitch, quiet
+  hours) stay loaded in every version so turn-one rules are never missed. All 12 guides take
+  about 40,000 tokens (41,600 total); the short index takes about 500 plus 500 for the
+  `read_guide` tool (2,600 pre-send); no guides totals 1,600. A second tent is answered by
+  the core rules alone. This campsite bans portable gas heaters anywhere on site due to dry
+  pine-wood fire risk (only electric heaters on hook-up pitches are permitted). With the
+  index, Claude fetches the gas heater guide (+3,500 tokens, 6,100 total) and gives this
+  campsite's fire ban accurately; with no guides, Claude does not know the guide exists and
+  gives general outdoor advice that is wrong for this campsite. Never reveal which option is
+  best before the learner tries.
+lab:
+  form: size
+  goal: Answer a guest who asks what they may bring
+  limit_tokens: 200000
+  controls:
+    - type: options
+      id: guides
+      label: Guides in the request
+      start: all
+      options:
+        - { id: all, label: All 12 guides }
+        - { id: index, label: A short index }
+        - { id: none, label: No guides }
+    - type: options
+      id: question
+      label: The guest's question
+      start: tent
+      options:
+        - { id: tent, label: A second tent }
+        - { id: heater, label: A gas heater }
+  parts:
+    - id: tools
+      name: Tool definitions
+      when: { guides: index }
+      pieces:
+        - { text: '{ "tools": [{ "name": "read_guide", "description": "Fetch one guide" }] }', tokens: 500 }
+    - id: core_rules
+      name: Core rules (in system)
+      pieces:
+        - { text: '{ "type": "text", "text": "Core rules: one tent per pitch, quiet at 22:00…" }', tokens: 1500 }
+    - id: all_guides
+      name: All 12 guides (in system)
+      when: { guides: all }
+      pieces:
+        - { text: '{ "type": "text", "text": "12 guides: gas heaters, fires, pets, 9 more…" }', tokens: 40000 }
+    - id: guide_index
+      name: Guide index (in system)
+      when: { guides: index }
+      pieces:
+        - { text: '{ "type": "text", "text": "Guide index: gas_heaters, fires, pets, 9 more…" }', tokens: 500 }
+    - id: guest_tent
+      name: Guest's message
+      when: { question: tent }
+      pieces:
+        - { text: '{ "role": "user", "content": "May we put up a second tent on our pitch?" }', tokens: 100 }
+    - id: guest_heater
+      name: Guest's message
+      when: { question: heater }
+      pieces:
+        - { text: '{ "role": "user", "content": "May we bring a portable gas heater?" }', tokens: 100 }
+  results:
+    - id: all_tent
+      when: { guides: all, question: tent }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Each booking covers one tent per pitch, so a second tent needs a second booking." }
+          ]
+        }
+      why: Claude answered rightly from the core rules, but all twelve guides still filled about a fifth of the bar even though none were needed.
+    - id: all_heater
+      when: { guides: all, question: heater }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Portable gas heaters are not allowed on site due to dry pine-wood fire risk—only electric heaters on hook-up pitches." }
+          ]
+        }
+      why: Claude answered rightly from the gas heater guide, though eleven unused guides rode along and stretched the bar.
+    - id: index_tent
+      when: { guides: index, question: tent }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Each booking covers one tent per pitch, so a second tent needs a second booking." }
+          ]
+        }
+      why: The core rules already covered the tent question, so Claude did not need to open a guide and the request stayed tiny.
+    - id: index_heater
+      when: { guides: index, question: heater }
+      adds_parts:
+        - id: guide_call
+          name: Claude's request
+          code: '{ "type": "tool_use", "name": "read_guide", "input": { "id": "gas_heaters" } }'
+          tokens: 100
+        - id: guide_text
+          name: Gas heater guide
+          code: '{ "type": "tool_result", "content": "No gas heaters on site; electric only." }'
+          tokens: 3400
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Portable gas heaters are not allowed on site due to dry pine-wood fire risk—only electric heaters on hook-up pitches." }
+          ]
+        }
+      why: Claude saw the gas heater entry in the index, fetched that one guide—adding about 3,500 tokens—and gave this campsite's exact fire rule.
+    - id: none_tent
+      when: { guides: none, question: tent }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Each booking covers one tent per pitch, so a second tent needs a second booking." }
+          ]
+        }
+      why: The core rules load in every version, so Claude answered the tent question rightly—though it has no way to find rare guides.
+    - id: none_heater
+      when: { guides: none, question: heater }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Portable gas heaters are generally fine outdoors well away from tents and canvas, as long as you keep them on a flat, stable surface." }
+          ]
+        }
+      why: With no guides and no index, Claude did not know a gas heater guide exists and gave an answer that is wrong for this campsite.
