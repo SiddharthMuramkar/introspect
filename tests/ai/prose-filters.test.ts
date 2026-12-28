@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createSseRedactionState } from '@/lib/a2ui/redaction';
 import { createTutorProseFilter, runInOrder } from '@/lib/ai/prose-filters';
+import type { CitationRecord } from '@/lib/contracts';
+
+const source = { index: 1, citationUrl: 'https://code.claude.com/docs/en/hooks' } as CitationRecord;
 
 function newFilter() {
   const redactionState = createSseRedactionState();
@@ -9,7 +12,7 @@ function newFilter() {
     isDebrief: false,
     redactionState,
     questionOnScreen: null,
-    getCitations: () => [],
+    getCitations: () => [source],
     getPassages: () => new Map(),
   });
 }

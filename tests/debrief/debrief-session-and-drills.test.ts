@@ -1666,7 +1666,7 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
         return makeTextSse([
           'PreToolUse hooks return permissionDecision deny in official docs [1].',
           ' Unverified [spec](ht', 'TPS:/', '/unverified.example/spec).',
-          ' Another URL: h', 'ttp://other.example', '[2]', '. Keep this path  ',
+          ' Another PreToolUse URL: h', 'ttp://other.example', '[2]', '. Keep this path  ',
         ]);
       },
     });

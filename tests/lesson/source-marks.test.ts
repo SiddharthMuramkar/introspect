@@ -25,6 +25,7 @@ import {
 import { CitationText } from '@/components/lesson/CitationText';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
+/** Full text by number. A number that is not in it has an unknown passage. */
 const passages = vi.hoisted(() => new Map<number, string>());
 
 vi.mock('@/lib/ai/turn-sources', async (importOriginal) => {
@@ -33,7 +34,6 @@ vi.mock('@/lib/ai/turn-sources', async (importOriginal) => {
     ...original,
     async resolveTurnSources(input: Parameters<typeof original.resolveTurnSources>[0]) {
       const sources: TurnSources = await original.resolveTurnSources(input);
-      if (passages.size === 0) return sources;
       return {
         ...sources,
         passages: new Map(

@@ -1154,7 +1154,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       apiKey: 'test-lithos-key',
       baseUrl: 'https://lithosai.test/v1',
       fetch: async () =>
-        makeTextSseResponse({ content: 'Recovered cleanly after expired lease [1].' }),
+        makeTextSseResponse({ content: 'PreToolUse blocks the call after an expired lease [1].' }),
     });
 
     const afterExpiryRes = await tutorPost(
@@ -1175,7 +1175,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       })
     );
     expect(afterExpiryRes.status).toBe(200);
-    expect(await afterExpiryRes.text()).toContain('Recovered cleanly after expired lease [1].');
+    expect(await afterExpiryRes.text()).toContain('PreToolUse blocks the call after an expired lease [1].');
 
     const orphanStatus = await dbQuery<{ status: string; finish_reason: string }>(
       `SELECT status, finish_reason FROM turns WHERE id = 'turn_orphan_1'`
@@ -1234,11 +1234,11 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     setLithosAdapter({
       apiKey: 'test-lithos-key',
       baseUrl: 'https://lithosai.test/v1',
-      fetch: async () => makeTextSseResponse({ content: 'Recovered while the remote turn settled [1].' }),
+      fetch: async () => makeTextSseResponse({ content: 'PreToolUse blocks the call while the remote turn settled [1].' }),
     });
     const recovery = await nextTurn();
     expect(recovery.status).toBe(200);
-    expect(await recovery.text()).toContain('Recovered while the remote turn settled [1].');
+    expect(await recovery.text()).toContain('PreToolUse blocks the call while the remote turn settled [1].');
 
     const reservationId = held.reservation.id;
     const outstanding = await dbQuery<{ status: string; settled_at: string | null }>(
@@ -1333,7 +1333,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       baseUrl: 'https://lithosai.test/v1',
       fetch: async () =>
         makeTextSseResponse({
-          content: 'Complete concise explanation of all 4 checks [1].',
+          content: 'Complete concise explanation of all 4 PreToolUse checks [1].',
           finishReason: 'stop',
         }),
     });
@@ -1355,7 +1355,7 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
       })
     );
     expect(retryLenRes.status).toBe(200);
-    expect(await retryLenRes.text()).toContain('Complete concise explanation of all 4 checks [1].');
+    expect(await retryLenRes.text()).toContain('Complete concise explanation of all 4 PreToolUse checks [1].');
 
     const msgsAfterRetryLen = await dbQuery<{ role: string }>(
       `SELECT role FROM messages WHERE session_id = $1 AND turn_id IS NOT NULL ORDER BY seq ASC`,
@@ -2690,28 +2690,28 @@ describe('Production Tutor Turn Engine: Base max, compaction, citations, stop fe
     const basic = await runScenario({
       scenarioId: 'basic',
       beforeToolText: 'Checking that step.',
-      afterToolText: 'Here is how matcher works [1].',
+      afterToolText: 'Here is how PreToolUse works [1].',
     });
-    expect(basic.streamedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
-    expect(basic.persistedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
+    expect(basic.streamedText).toBe('Checking that step.\n\nHere is how PreToolUse works [1].');
+    expect(basic.persistedText).toBe('Checking that step.\n\nHere is how PreToolUse works [1].');
 
     // Case 2: Leading horizontal space on step 2 token -> clean paragraph break with no leading space
     const leadingSpace = await runScenario({
       scenarioId: 'lead_space',
       beforeToolText: 'Checking that step.',
-      afterToolText: ' Here is how matcher works [1].',
+      afterToolText: ' Here is how PreToolUse works [1].',
     });
-    expect(leadingSpace.streamedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
-    expect(leadingSpace.persistedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
+    expect(leadingSpace.streamedText).toBe('Checking that step.\n\nHere is how PreToolUse works [1].');
+    expect(leadingSpace.persistedText).toBe('Checking that step.\n\nHere is how PreToolUse works [1].');
 
     // Case 3: Prior block already ends in \n\n -> no extra blank lines
     const alreadyBroken = await runScenario({
       scenarioId: 'already_broken',
       beforeToolText: 'Checking that step.\n\n',
-      afterToolText: 'Here is how matcher works [1].',
+      afterToolText: 'Here is how PreToolUse works [1].',
     });
-    expect(alreadyBroken.streamedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
-    expect(alreadyBroken.persistedText).toBe('Checking that step.\n\nHere is how matcher works [1].');
+    expect(alreadyBroken.streamedText).toBe('Checking that step.\n\nHere is how PreToolUse works [1].');
+    expect(alreadyBroken.persistedText).toBe('Checking that step.\n\nHere is how PreToolUse works [1].');
   });
 
   it('delivers the current step learner text (when present) and open widget state to the Tutor while redacting secrets', async () => {
