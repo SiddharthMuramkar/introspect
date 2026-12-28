@@ -598,7 +598,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       "Claude can't run your code or reach your systems."
     );
     await expect(page.getByTestId('step-try-it')).toContainText(
-      'Play the part of the program below. Press Send to Claude'
+      'Click Send to Claude. Pick a tool result card below.'
     );
     const step1Surface = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request');
     await expect(step1Surface).toBeVisible();
@@ -706,12 +706,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
       // Step 1 opener & 3 step-specific suggested questions visible immediately with 0 model calls
       await expect(page.getByTestId('message-assistant').first()).toContainText(
-        "Try sending Ana's message and walking through both results in this step. After you've tried both paths, tell me what you noticed about who runs the tools and what your program has to send each time—or ask me anything about a reply."
+        "New to Claude? Ask me any basic question. Try both paths—who ran the calendar tool, and why did you resend Ana's message?"
       );
       await expect(page.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
       await expect(page.getByTestId('tutor-starter-1')).toHaveText('Show me a real example');
       await expect(page.getByTestId('tutor-starter-2')).toHaveText(
-        'When is a fixed script better than a loop?'
+        'Why does Claude forget between requests?'
       );
 
       // AC 7: Focus order is text -> widget -> step buttons -> Tutor
@@ -766,7 +766,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       const sheet = page.getByTestId('tutor-sheet');
       await expect(sheet).toBeVisible();
       await expect(sheet.getByTestId('message-assistant').first()).toContainText(
-        "Try sending Ana's message and walking through both results in this step. After you've tried both paths, tell me what you noticed about who runs the tools and what your program has to send each time—or ask me anything about a reply."
+        "New to Claude? Ask me any basic question. Try both paths—who ran the calendar tool, and why did you resend Ana's message?"
       );
       await expect(sheet.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
 
@@ -831,12 +831,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     // AC 7: Screen-reader aria-live announces the newly appended Step 2 opener
     await expect(page.getByTestId('tutor-live-announcement')).toContainText(
-      'Try the starting rule on the four example replies in this step.'
+      'Guess how many replies the starting settings handle'
     );
 
     await openTutorIfMobile(page, isMobile);
     await expect(page.getByTestId('message-assistant').last()).toContainText(
-      'Try the starting rule on the four example replies in this step.'
+      'Guess how many replies the starting settings handle, then click Run.'
     );
     await expect(page.getByTestId('tutor-starter-0')).toHaveText('What is max_tokens for?');
     await expect(page.getByTestId('tutor-starter-1')).toHaveText('How big is a token?');
@@ -1714,7 +1714,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(initialItems[0]).toMatchObject({
       kind: 'opener',
       text: expect.stringContaining(
-        "Try sending Ana's message and walking through both results in this step"
+        'New to Claude? Ask me any basic question. Try both paths'
       ),
     });
     await closeTutorIfMobile(page, isMobile);
@@ -1736,7 +1736,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
     await expect(liveRegion).toContainText(
-      'Try the starting rule on the four example replies in this step.'
+      'Guess how many replies the starting settings handle'
     );
 
     await page.waitForTimeout(550);
@@ -1747,12 +1747,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await page.waitForTimeout(550);
     await page.getByTestId('step-next-button').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
-    await expect(liveRegion).toContainText('Start with a guess for the two jobs in this step');
+    await expect(liveRegion).toContainText('Guess what the starting settings will do to both jobs');
 
     await jumpToStep(page, 0);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
     await expect(liveRegion).toContainText(
-      "Try sending Ana's message and walking through both results in this step"
+      'New to Claude? Ask me any basic question. Try both paths'
     );
     expect(tutorCalls).toBe(0);
 
@@ -1762,12 +1762,14 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     );
     expect(recordedAnnouncements).toHaveLength(4);
     expect(recordedAnnouncements[0]).toContain(
-      'Try the starting rule on the four example replies in this step.'
+      'Guess how many replies the starting settings handle'
     );
     expect(recordedAnnouncements[1]).toContain('when the traveler asked for Sunday instead');
-    expect(recordedAnnouncements[2]).toContain('Start with a guess for the two jobs in this step');
+    expect(recordedAnnouncements[2]).toContain(
+      'Guess what the starting settings will do to both jobs'
+    );
     expect(recordedAnnouncements[3]).toContain(
-      "Try sending Ana's message and walking through both results in this step"
+      'New to Claude? Ask me any basic question. Try both paths'
     );
 
     // Re-selecting already-active Step 1 does not emit a spurious duplicate announcement
@@ -1790,7 +1792,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       expect(items[1]).toMatchObject({
         kind: 'opener',
         text: expect.stringContaining(
-          'Try the starting rule on the four example replies in this step.'
+          'Guess how many replies the starting settings handle, then click Run.'
         ),
       });
       expect(items[2]).toMatchObject({
@@ -1807,7 +1809,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       });
       expect(items[5]).toMatchObject({
         kind: 'opener',
-        text: expect.stringContaining('Start with a guess for the two jobs in this step'),
+        text: expect.stringContaining(
+          'Guess what the starting settings will do to both jobs, then click Run.'
+        ),
       });
       expect(items[6]).toMatchObject({
         kind: 'divider',
@@ -1816,7 +1820,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       expect(items[7]).toMatchObject({
         kind: 'opener',
         text: expect.stringContaining(
-          "Try sending Ana's message and walking through both results in this step"
+          'New to Claude? Ask me any basic question. Try both paths'
         ),
       });
       await assertLatestOpenerScrolledIntoView(page, isMobile);
@@ -1977,12 +1981,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     ]);
     expect(phaseAItems[1].text).toBe('Step 2 · One field says what to do next');
     expect(phaseAItems[2].text).toContain(
-      'Try the starting rule on the four example replies in this step.'
+      'Guess how many replies the starting settings handle, then click Run.'
     );
     expect(phaseAItems[3].text).toContain('What is max_tokens for?');
     expect(phaseAItems[4].text).toContain('ran out of output space mid-reply');
     expect(phaseAItems[8].text).toContain(
-      'Try the starting rule on the four example replies in this step.'
+      'Guess how many replies the starting settings handle, then click Run.'
     );
     await assertLatestOpenerScrolledIntoView(page, isMobile);
     await closeTutorIfMobile(page, isMobile);
@@ -2017,19 +2021,21 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       ]);
       expect(items[0].text).toBe('Step 2 · One field says what to do next');
       expect(items[1].text).toContain(
-        'Try the starting rule on the four example replies in this step.'
+        'Guess how many replies the starting settings handle, then click Run.'
       );
       expect(items[2].text).toContain('What is max_tokens for?');
       expect(items[3].text).toContain('ran out of output space mid-reply');
       expect(items[4].text).toBe('Step 2 · One field says what to do next');
       expect(items[5].text).toContain(
-        'Try the starting rule on the four example replies in this step.'
+        'Guess how many replies the starting settings handle, then click Run.'
       );
       expect(items[6].text).toBe('Step 4 · A safety limit is not the finish line');
-      expect(items[7].text).toContain('Start with a guess for the two jobs in this step');
+      expect(items[7].text).toContain(
+        'Guess what the starting settings will do to both jobs, then click Run.'
+      );
       expect(items[8].text).toBe('Step 1 · An agent is a loop');
       expect(items[9].text).toContain(
-        "Try sending Ana's message and walking through both results in this step"
+        'New to Claude? Ask me any basic question. Try both paths'
       );
       expect(items[10].text).toBe('Step 3 · Match every answer to its request');
       expect(items[11].text).toContain('when the traveler asked for Sunday instead');
@@ -2140,7 +2146,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
     await expect(page.getByTestId('tutor-starter-1')).toHaveText('Show me a real example');
     await expect(page.getByTestId('tutor-starter-2')).toHaveText(
-        'When is a fixed script better than a loop?'
+        'Why does Claude forget between requests?'
       );
     await expect(page.getByTestId('tutor-starters-toggle')).toHaveCount(0);
     await expect(page.getByTestId('show-another-way-button')).toBeVisible();

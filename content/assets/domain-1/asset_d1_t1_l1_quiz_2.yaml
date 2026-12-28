@@ -17,10 +17,12 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
-tutor_notes: >
-  The bug is in the history, not in the results: only Claude's text was saved. Ask which
-  message call_7 and call_8 are meant to match. Failed tools still need a matching result with
-  is_error: true.
+tutor_notes: >-
+  The bug is in the message list, not in the results: only Claude's text was saved. Ask which
+  message call_7 and call_8 are meant to match. Failed tools still need a matching tool_result
+  with is_error: true. Note per official docs that splitting results into separate user
+  messages is combined by the API rather than causing an unmatched-ID error, though it
+  discourages parallel tool calls later.
 prompt_markdown: >-
   Claude asks a payroll assistant's program for two tools in one reply, with the IDs `call_7`
   and `call_8`. The program runs both, then sends the messages above. The API rejects them.
@@ -48,22 +50,11 @@ server_only:
   correct_option_ids:
     - opt_j4v7b6q3
   per_option_rationales:
-    opt_m6x3p9r5: >
-      Results for one reply belong together in the single next `user` message. Splitting
-      them would leave one request unmatched.
-    opt_k2w8n4t7: >
-      `user` is the right role. It means your side of the conversation, and that includes
-      the tools your program runs.
-    opt_j4v7b6q3: >
-      The loop saved Claude's text and dropped the requests. A result is valid when the
-      `assistant` message before it holds the `tool_use` block with the same ID, so keep
-      the whole reply.
-    opt_d9h5c2f8: >
-      `is_error` is optional. Without it, a result counts as a success.
-  explanation_summary: >
-    Keep Claude's full `assistant` reply in the history, with every `tool_use` block in it.
-    Then send one matching `tool_result` for each ID, all in the next `user` message. If a
-    tool fails, its result still goes back, marked `is_error: true`.
+    opt_m6x3p9r5: "Sharing one `user` message is right. Splitting results across separate `user` messages doesn't help and teaches Claude to make fewer parallel calls later."
+    opt_k2w8n4t7: "`user` is right. In the message list, `user` means your side—both the person and your tool results."
+    opt_j4v7b6q3: "Your code saved Claude's text and dropped its `tool_use` blocks. Every `tool_result` must match a `tool_use` ID in the reply right before it."
+    opt_d9h5c2f8: "`is_error` is optional. Without it, a result counts as success."
+  explanation_summary: "Keep Claude's full `assistant` reply unchanged, with every `tool_use` block. Send one matching `tool_result` per ID together in the next `user` message—and include `is_error: true` if a tool fails."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/agent-loop"
