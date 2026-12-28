@@ -2532,6 +2532,11 @@ export function ProductionLessonWorkspace({
     [invokeSurfaceRpc]
   );
 
+  const handleLabAction = useCallback<NonNullable<WidgetCallbacksValue['onLabAction']>>(
+    (surfaceId, request) => invokeSurfaceRpc({ surfaceId, ...request }, { usesDraft: true }),
+    [invokeSurfaceRpc]
+  );
+
   const handleRunSimulation = useCallback(
     async (surfaceId: string, config: SimulationConfigDraft) => {
       await invokeSurfaceRpc(
@@ -3890,6 +3895,7 @@ export function ProductionLessonWorkspace({
       onDraftChange: handleDraftChange,
       onRunSimulation: handleRunSimulation,
       onStepSimulation: handleStepSimulation,
+      onLabAction: handleLabAction,
       onSubmitConceptCheck: handleSubmitConceptCheck,
       onRevealConceptAnswer: handleRevealConceptAnswer,
       onValidateConfig: handleValidateConfig,
@@ -3915,6 +3921,7 @@ export function ProductionLessonWorkspace({
       handleDraftChange,
       handleRunSimulation,
       handleStepSimulation,
+      handleLabAction,
       handleSubmitConceptCheck,
       handleRevealConceptAnswer,
       handleValidateConfig,

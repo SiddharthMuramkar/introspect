@@ -14,6 +14,7 @@ import {
   type SourceRefInput,
   type TopicTestItemDocument,
 } from '@/lib/content/schemas';
+import { collectLabTexts } from '@/lib/labs/lab-schemas';
 import { detectOutOfScopeSubtree } from '@/lib/pinecone/corpus-manifest';
 import {
   detectDuplicateAndSampleMatches,
@@ -838,6 +839,10 @@ export function runDraftPrQaOnLoadedRelease(
             field: `edges[${e}].label`,
             text: asset.edges[e].label,
           });
+        }
+      } else if (asset.widget_kind === 'request_lab' || asset.widget_kind === 'what_if_lab') {
+        for (const { field, text } of collectLabTexts(asset.lab)) {
+          sec17Inputs.push({ targetType: 'lesson_asset', targetId: asset.asset_id, field, text });
         }
       }
     }

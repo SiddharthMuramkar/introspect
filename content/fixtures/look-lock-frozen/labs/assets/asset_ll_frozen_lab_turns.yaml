@@ -1,0 +1,104 @@
+asset_id: asset_ll_frozen_lab_turns
+lesson_id: topic-1-1-lesson-1
+widget_kind: request_lab
+title: Fernhill planting course
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+lab:
+  form: turns
+  goal: Get Omar a place in the pruning course on Saturday.
+  intro: "Your program offers two tools: `check_course` counts free places, `join_course` signs somebody up."
+  choices_label: What does the tool return?
+  resend_note: The whole list goes again. Claude remembers nothing between two requests.
+  all_paths_note: Same program, same tools. Claude chose a different next step because the result was different.
+  messages:
+    - name: Omar's message
+      code: |
+        {
+          "role": "user",
+          "content": "Can I join the pruning course on Saturday?"
+        }
+  first_reply: ask_places
+  replies:
+    - id: ask_places
+      name_in_list: Claude's request
+      note: Claude can't count the places. It asks you to.
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "name": "check_course",
+              "input": { "day": "Saturday" }
+            }
+          ]
+        }
+      results:
+        - id: two_left
+          label: 2 places are free
+          next_reply: ask_join
+          message:
+            name: Result from your program
+            code: |
+              {
+                "role": "user",
+                "content": [
+                  { "type": "tool_result", "content": "2 places are free" }
+                ]
+              }
+        - id: none_left
+          label: The course is full
+          next_reply: offer_waiting
+          message:
+            name: Result from your program
+            code: |
+              {
+                "role": "user",
+                "content": [
+                  { "type": "tool_result", "content": "The course is full" }
+                ]
+              }
+    - id: ask_join
+      name_in_list: Claude's request
+      note: Claude can't sign Omar up. It asks you to.
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "name": "join_course",
+              "input": { "day": "Saturday", "guest": "Omar" }
+            }
+          ]
+        }
+      results:
+        - id: signed_up
+          label: Omar is on the list
+          next_reply: confirm
+          message:
+            name: Result from your program
+            code: |
+              {
+                "role": "user",
+                "content": [
+                  { "type": "tool_result", "content": "Omar is on the list" }
+                ]
+              }
+    - id: confirm
+      code: |
+        {
+          "role": "assistant",
+          "content": "You're in, Omar. See you on Saturday."
+        }
+    - id: offer_waiting
+      code: |
+        {
+          "role": "assistant",
+          "content": "Saturday is full. Which other day suits you?"
+        }

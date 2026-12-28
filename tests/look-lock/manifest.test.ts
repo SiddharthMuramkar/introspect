@@ -6,9 +6,9 @@ import {
 } from '@/lib/look-lock/manifest';
 
 describe('Look-lock manifest and Linux x64 host guard', () => {
-  it('defines all 93 unique canonical screenshot names across both laptop viewports (1512x850 and 1728x990)', () => {
-    expect(LOOK_LOCK_SCREENSHOT_NAMES).toHaveLength(93);
-    expect(new Set(LOOK_LOCK_SCREENSHOT_NAMES).size).toBe(93);
+  it('defines all unique canonical screenshot names across both laptop viewports (1512x850 and 1728x990)', () => {
+    expect(LOOK_LOCK_SCREENSHOT_NAMES).toHaveLength(112);
+    expect(new Set(LOOK_LOCK_SCREENSHOT_NAMES).size).toBe(112);
     for (const name of [
       'lesson-quiz-done',
       'course-test-failed',

@@ -1,0 +1,126 @@
+asset_id: asset_ll_frozen_lab_build
+lesson_id: topic-1-1-lesson-1
+widget_kind: request_lab
+title: Fernhill delivery change
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+lab:
+  form: build
+  goal: Change the delivery to clay pots.
+  messages:
+    - name: The customer's message
+      code: |
+        {
+          "role": "user",
+          "content": "What do 40 plastic pots cost?"
+        }
+    - name: Claude's request
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "tool_use", "id": "call_301", "name": "get_price",
+              "input": { "item": "plastic pot" } }
+          ]
+        }
+  rounds:
+    - id: canceled
+      pieces_label: What goes into the next message?
+      next_message_name: The next message
+      pieces:
+        - id: result_301
+          label: Result for `call_301`, flagged `is_error`
+          code: '{ "type": "tool_result", "tool_use_id": "call_301", "is_error": true, "content": "Canceled" }'
+        - id: result_300
+          label: Result for `call_300`, flagged `is_error`
+          code: '{ "type": "tool_result", "tool_use_id": "call_300", "is_error": true, "content": "Canceled" }'
+        - id: new_text
+          label: "The customer's text: Make it clay pots instead"
+          code: '{ "type": "text", "text": "Make it clay pots instead" }'
+      results:
+        - pieces:
+            - [result_300]
+            - [result_300, result_301]
+            - [result_301, result_300]
+            - [result_300, new_text]
+            - [new_text, result_300]
+            - [result_301, result_300, new_text]
+            - [result_301, new_text, result_300]
+            - [result_300, result_301, new_text]
+            - [result_300, new_text, result_301]
+            - [new_text, result_301, result_300]
+            - [new_text, result_300, result_301]
+          outcome:
+            type: error
+            code: "messages.2.content.{position:result_300}: unexpected `tool_use_id` found in `tool_result` blocks: call_300. Each `tool_result` block must have a corresponding `tool_use` block in the previous message."
+            why: Claude never asked for `call_300` in its last reply.
+        - pieces:
+            - [new_text]
+            - [new_text, result_301]
+          outcome:
+            type: error
+            code: "messages.2: `tool_use` ids were found without `tool_result` blocks immediately after: call_301. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
+            why: The API looks for the result of `call_301` first. It found text there.
+        - pieces:
+            - [result_301]
+          outcome:
+            type: reply
+            code: |
+              {
+                "role": "assistant",
+                "content": "The price check was canceled. Shall I try it again?"
+              }
+            why: Claude doesn't know about the clay pots, because the text is missing.
+        - pieces:
+            - [result_301, new_text]
+          outcome:
+            type: next_round
+            name_in_list: Claude's request
+            code: |
+              {
+                "role": "assistant",
+                "content": [
+                  { "type": "tool_use", "id": "call_302", "name": "get_price",
+                    "input": { "item": "clay pot" } },
+                  { "type": "tool_use", "id": "call_303", "name": "get_stock",
+                    "input": { "item": "clay pot" } }
+                ]
+              }
+    - id: both
+      pieces_label: What goes into the next message?
+      next_message_name: The next message
+      pieces:
+        - id: result_302
+          label: Result for `call_302`
+          code: '{ "type": "tool_result", "tool_use_id": "call_302", "content": "3 euros each" }'
+        - id: result_303
+          label: Result for `call_303`
+          code: '{ "type": "tool_result", "tool_use_id": "call_303", "content": "65 in stock" }'
+      results:
+        - pieces:
+            - [result_302]
+          outcome:
+            type: error
+            code: "messages.4: `tool_use` ids were found without `tool_result` blocks immediately after: call_303. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
+            why: Claude asked for two things. The result for `call_303` is missing.
+        - pieces:
+            - [result_303]
+          outcome:
+            type: error
+            code: "messages.4: `tool_use` ids were found without `tool_result` blocks immediately after: call_302. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
+            why: Claude asked for two things. The result for `call_302` is missing.
+        - pieces:
+            - [result_302, result_303]
+            - [result_303, result_302]
+          outcome:
+            type: done
+            code: |
+              {
+                "role": "assistant",
+                "content": "40 clay pots cost 120 euros. They are in stock."
+              }
+            why: Every tool request gets a result, and all results go together in the next message, before any new text.

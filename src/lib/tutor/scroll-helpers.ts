@@ -166,3 +166,41 @@ export function findVerticalScrollContainer(el: HTMLElement): HTMLElement | null
   }
   return null;
 }
+
+/**
+ * Scrolls just enough to show all `elements` together, or not at all if they are visible already.
+ * If they don't fit, the top of the first one stays in view.
+ */
+export function revealElements(elements: ReadonlyArray<HTMLElement | null>): void {
+  const targets = elements.filter((el) => el !== null);
+  const docEl = typeof document === 'undefined' ? null : document.scrollingElement;
+  if (targets.length === 0 || !docEl) return;
+  const rects = targets.map((el) => el.getBoundingClientRect());
+  const target = {
+    targetTop: Math.min(...rects.map((r) => r.top)),
+    targetBottom: Math.max(...rects.map((r) => r.bottom)),
+  };
+  const container = findVerticalScrollContainer(targets[0]);
+  if (container) {
+    const view = container.getBoundingClientRect();
+    const nextTop = computeMinimalRevealScrollTop({
+      scrollTop: container.scrollTop,
+      scrollHeight: container.scrollHeight,
+      clientHeight: container.clientHeight,
+      viewTop: view.top,
+      viewBottom: view.bottom,
+      ...target,
+    });
+    if (nextTop !== null) container.scrollTop = nextTop;
+    return;
+  }
+  const nextTop = computeMinimalRevealScrollTop({
+    scrollTop: window.scrollY,
+    scrollHeight: docEl.scrollHeight,
+    clientHeight: window.innerHeight,
+    viewTop: 0,
+    viewBottom: window.innerHeight,
+    ...target,
+  });
+  if (nextTop !== null) window.scrollTo({ top: nextTop, behavior: 'auto' });
+}

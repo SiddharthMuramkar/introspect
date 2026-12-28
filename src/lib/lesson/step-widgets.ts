@@ -8,6 +8,7 @@ import {
   compileArchitectureDiagramSurface,
   compileConceptCheckSurface,
   compileConfigInspectorSurface,
+  compileLabSurface,
   compileScenarioWalkthroughSurface,
   compileSimulationLabSurface,
 } from '@/lib/a2ui/server-compiler';
@@ -135,7 +136,7 @@ export function extractInitialSimulationVariables(
 }
 
 /**
- * Deterministically compiles any of the 5 authored Lesson widget asset kinds into a
+ * Deterministically compiles any authored Lesson widget asset kinds into a
  * validated A2UI v1.0 surface with zero model calls.
  * ConceptCheck `server_only` keys/rationales are isolated strictly into `serverSecrets`.
  */
@@ -247,6 +248,25 @@ export function compileAuthoredWidgetAsset(params: {
       surfaceId: compiled.surfaceId,
       placement: 'stage',
       widgetKind: 'scenario_walkthrough',
+      title: compiled.title,
+      createSurfaceMessage: compiled.createSurfaceMessage,
+      state: compiled.state,
+      serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+    };
+  }
+
+  if (asset.widget_kind === 'request_lab' || asset.widget_kind === 'what_if_lab') {
+    const compiled = compileLabSurface({
+      kind: asset.widget_kind,
+      assetId: asset.asset_id,
+      title: asset.title,
+      lab: asset.lab,
+      citations: citationIndices,
+    });
+    return {
+      surfaceId: compiled.surfaceId,
+      placement: 'stage',
+      widgetKind: asset.widget_kind,
       title: compiled.title,
       createSurfaceMessage: compiled.createSurfaceMessage,
       state: compiled.state,

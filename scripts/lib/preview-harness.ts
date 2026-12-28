@@ -28,6 +28,7 @@ import type {
   SurfaceStatePatchRequest,
   SurfaceStatePatchResponse,
   TutorRequestBody,
+  RpcFn,
   WidgetKind,
 } from '../../src/lib/contracts';
 import { auditTutorProseCitations } from '../../src/lib/lesson/citations';
@@ -438,6 +439,8 @@ const VALID_WIDGET_KINDS = new Set<WidgetKind>([
   'simulation_lab',
   'scenario_walkthrough',
   'concept_check',
+  'request_lab',
+  'what_if_lab',
   'debrief_summary',
 ]);
 
@@ -2199,7 +2202,7 @@ export async function startFreshAssessmentAttempt(
  * valid option/stage/choice IDs on live Preview deployments.
  */
 export function buildDynamicRpcArgs(
-  fn: 'validateConfig' | 'stepSimulation' | 'commitScenarioStage' | 'checkConceptAnswer',
+  fn: RpcFn,
   a2uiPayload?: DataA2uiPayload
 ): Record<string, unknown> {
   const createMsg = a2uiPayload?.messages?.find(

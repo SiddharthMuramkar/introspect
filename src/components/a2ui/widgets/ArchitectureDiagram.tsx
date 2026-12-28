@@ -21,10 +21,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { ArchitectureLayout } from '@/lib/contracts';
-import {
-  computeMinimalRevealScrollTop,
-  findVerticalScrollContainer,
-} from '@/lib/tutor/scroll-helpers';
+import { revealElements } from '@/lib/tutor/scroll-helpers';
 import { focusElementAfterAction } from '@/lib/a2ui/step-resilience';
 import {
   ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS,
@@ -774,44 +771,7 @@ export function ArchitectureDiagramView({ context }: { context: ComponentContext
 
     const el = inspectorRef.current;
     if (!el || typeof window === 'undefined') return;
-    const rafId = window.requestAnimationFrame(() => {
-      const target = inspectorRef.current;
-      if (!target) return;
-      const scrollContainer = findVerticalScrollContainer(target);
-      const targetRect = target.getBoundingClientRect();
-      if (scrollContainer) {
-        const containerRect = scrollContainer.getBoundingClientRect();
-        const nextTop = computeMinimalRevealScrollTop({
-          scrollTop: scrollContainer.scrollTop,
-          scrollHeight: scrollContainer.scrollHeight,
-          clientHeight: scrollContainer.clientHeight,
-          viewTop: containerRect.top,
-          viewBottom: containerRect.bottom,
-          targetTop: targetRect.top,
-          targetBottom: targetRect.bottom,
-          marginPx: 12,
-        });
-        if (nextTop !== null) {
-          scrollContainer.scrollTop = nextTop;
-        }
-      } else {
-        const docEl = document.scrollingElement;
-        if (!docEl) return;
-        const nextTop = computeMinimalRevealScrollTop({
-          scrollTop: window.scrollY,
-          scrollHeight: docEl.scrollHeight,
-          clientHeight: window.innerHeight,
-          viewTop: 0,
-          viewBottom: window.innerHeight,
-          targetTop: targetRect.top,
-          targetBottom: targetRect.bottom,
-          marginPx: 12,
-        });
-        if (nextTop !== null) {
-          window.scrollTo({ top: nextTop, behavior: 'auto' });
-        }
-      }
-    });
+    const rafId = window.requestAnimationFrame(() => revealElements([inspectorRef.current]));
     return () => window.cancelAnimationFrame(rafId);
   }, [selectionClickSeq, selectedNode, selectedMessage, nodeById]);
 

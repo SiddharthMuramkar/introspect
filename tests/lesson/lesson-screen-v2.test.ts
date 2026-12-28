@@ -25,6 +25,7 @@ import {
   setPineconeAdapter,
 } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import { LESSON_111_ASSET_IDS } from '../helpers/lesson-assets';
 
 const APP_ORIGIN = 'http://127.0.0.1:3199';
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
@@ -99,12 +100,7 @@ async function createLesson111CombinedFixture(): Promise<{
     path.join(dir, 'lessons/topic-1-1-lesson-1.yaml')
   );
   for (const assetFile of [
-    'asset_d1_t1_l1_loop_arch.yaml',
-    'asset_d1_t1_l1_stop_reason_check.yaml',
-    'asset_d1_t1_l1_limit_check.yaml',
-    'asset_d1_t1_l1_quiz_1.yaml',
-    'asset_d1_t1_l1_quiz_2.yaml',
-    'asset_d1_t1_l1_quiz_3.yaml',
+    ...LESSON_111_ASSET_IDS.map((id) => `${id}.yaml`),
   ]) {
     await fs.copyFile(
       path.join(PUBLIC_CONTENT_DIR, 'assets/domain-1', assetFile),
@@ -120,12 +116,7 @@ async function createLesson111CombinedFixture(): Promise<{
   };
   manifest.lessons.unshift('lessons/topic-1-1-lesson-1.yaml');
   manifest.widget_assets.unshift(
-    'assets/asset_d1_t1_l1_loop_arch.yaml',
-    'assets/asset_d1_t1_l1_stop_reason_check.yaml',
-    'assets/asset_d1_t1_l1_limit_check.yaml',
-    'assets/asset_d1_t1_l1_quiz_1.yaml',
-    'assets/asset_d1_t1_l1_quiz_2.yaml',
-    'assets/asset_d1_t1_l1_quiz_3.yaml'
+    ...LESSON_111_ASSET_IDS.map((id) => `assets/${id}.yaml`)
   );
   await fs.writeFile(manifestPath, stringifyYaml(manifest), 'utf8');
 

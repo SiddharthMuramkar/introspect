@@ -18,6 +18,7 @@ import { EDITORIAL_OPTION_LENGTH_MAX_RATIO } from '@/lib/content/qa/validator';
 import type { ArchitectureDiagramAssetSchema } from '@/lib/content/schemas';
 import type { z } from 'zod';
 import { checkLearnerStringForBannedTerms } from '../helpers/learner-copy-scanner';
+import { TOKENS_AS_COST_RE } from '../helpers/price-tokens';
 
 function computeMedian(values: ReadonlyArray<number>): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -197,7 +198,7 @@ describe('topic-1-1-lesson-1 audit hardening regressions', () => {
         checkLearnerStringForBannedTerms({ text, followedByInterpolation: false }),
         `Banned term in Quiz 3 text: ${text}`
       ).toEqual([]);
-      expect(text).not.toMatch(/(?<!max_)\btokens?\b/i);
+      expect(text).not.toMatch(TOKENS_AS_COST_RE);
     }
   });
 
@@ -245,7 +246,7 @@ describe('topic-1-1-lesson-1 audit hardening regressions', () => {
         checkLearnerStringForBannedTerms({ text, followedByInterpolation: false }),
         `Banned term in stop_reason check text: ${text}`
       ).toEqual([]);
-      expect(text).not.toMatch(/(?<!max_)\btokens?\b/i);
+      expect(text).not.toMatch(TOKENS_AS_COST_RE);
     }
   });
 

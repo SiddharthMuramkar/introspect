@@ -176,6 +176,7 @@ const LEARNER_DRAFT_PROJECTION_ALLOWLIST = new Set([
   'activeFileId',
   'userInput',
   'selectedEventId',
+  'labDraft',
 ]);
 
 const AllowlistedTutorPatchValuesSchema = z

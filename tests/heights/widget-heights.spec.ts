@@ -135,6 +135,8 @@ const WIDGET_ROOT_TESTID: Record<string, string> = {
   config_inspector: 'config-inspector-widget',
   simulation_lab: 'simulation-lab-widget',
   architecture_diagram: 'architecture-diagram-widget',
+  request_lab: 'request-lab-widget',
+  what_if_lab: 'what-if-lab-widget',
 };
 
 async function clickAndWaitForRpc(page: Page, clickAction: () => Promise<void>): Promise<void> {
@@ -155,6 +157,8 @@ async function clickAndWaitForRpc(page: Page, clickAction: () => Promise<void>):
  * - ConceptCheck: selects the first option and presses Check answer once
  * - ConfigInspector: presses Check my work once
  * - SimulationLab: selects first option (if any) and presses its main button once
+ * - Request Lab and What-if Lab: chooses the first card if one is needed, then presses the main
+ *   button once. The form without a button gets a click on its first card.
  * - ArchitectureDiagram: no main button
  */
 async function performStepAction(params: {
@@ -265,6 +269,23 @@ async function performStepAction(params: {
           .not.toBe(prevStepCount);
       }
     }
+    return;
+  }
+
+  if (asset.widget_kind === 'request_lab' || asset.widget_kind === 'what_if_lab') {
+    const widget = region.getByTestId(WIDGET_ROOT_TESTID[asset.widget_kind]);
+    const actBtn = widget.getByTestId('lab-act-button');
+    if ((await actBtn.count()) === 0) {
+      const firstCard = widget.locator('[data-testid^="lab-card-"]').first();
+      await clickAndWaitForRpc(page, () => firstCard.click());
+    } else {
+      if (!(await actBtn.isEnabled())) {
+        // The last group of cards is the one that waits for a choice: the guess or the pieces.
+        await widget.locator('fieldset').last().locator('[data-testid^="lab-option-"]').first().click();
+      }
+      await clickAndWaitForRpc(page, () => actBtn.click());
+    }
+    await expect(widget).not.toHaveAttribute('data-lab-busy', 'true', { timeout: 10_000 });
   }
 }
 

@@ -7,6 +7,7 @@ import {
   isExamWordRule,
   type ExamWordTextSlice,
 } from '@/lib/content/qa/exam-words';
+import { collectLabTexts } from '@/lib/labs/lab-schemas';
 
 /**
  * Shared AST + YAML scanner helper for Ticket #64 AC 1 & Glossary plain-words gates.
@@ -47,6 +48,7 @@ export const LEARNER_FACING_LIB_FILES = [
   'src/lib/course/learner-copy.ts',
   'src/lib/debrief/types.ts',
   'src/lib/debrief/mock-triage.ts',
+  'src/lib/labs/shared/form.ts',
   'src/lib/lesson/quiz.ts',
   'src/lib/lesson/step-openers.ts',
   'src/lib/lesson/step-widgets.ts',
@@ -711,13 +713,16 @@ function extractLearnerStringsFromAssetYaml(file: string, rawYaml: string): Extr
     }
     if (value && typeof value === 'object') {
       for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-        if (ASSET_NON_LEARNER_KEYS.has(k)) continue;
+        if (ASSET_NON_LEARNER_KEYS.has(k) || k === 'lab') continue;
         walk(v);
       }
     }
   }
 
   walk(parsed);
+  // A lab knows its own ids, so its texts come from the same list as the Section 17 scan.
+  const lab = (parsed as { lab?: unknown } | null)?.lab;
+  for (const { text } of collectLabTexts(lab)) walk(text);
   return out;
 }
 

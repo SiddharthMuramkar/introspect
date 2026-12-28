@@ -13,6 +13,8 @@ export type WidgetKind =
   | 'simulation_lab'
   | 'scenario_walkthrough'
   | 'concept_check'
+  | 'request_lab'
+  | 'what_if_lab'
   | 'debrief_summary';
 
 export type SurfacePlacement = 'stage' | 'inline';
@@ -144,7 +146,9 @@ export type RpcFn =
   | 'validateConfig'
   | 'stepSimulation'
   | 'commitScenarioStage'
-  | 'checkConceptAnswer';
+  | 'checkConceptAnswer'
+  | 'runRequestLab'
+  | 'runWhatIfLab';
 
 export interface CitationRecord {
   index: number;

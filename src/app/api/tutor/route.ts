@@ -188,6 +188,8 @@ const SurfaceProjectionSchema = z.object({
     'simulation_lab',
     'scenario_walkthrough',
     'concept_check',
+    'request_lab',
+    'what_if_lab',
     'debrief_summary',
   ]),
   placement: z.enum(['stage', 'inline']),

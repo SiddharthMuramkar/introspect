@@ -1,0 +1,36 @@
+asset_id: asset_ll_frozen_lab_quiz_2
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: Fernhill Quiz 2
+check_id: chk_ll_lab_q2
+check_kind: single_choice
+covers_beat_id: beat_1_turns
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+prompt_markdown: What does the program send after it ran a tool?
+options:
+  - option_id: opt_flq2k4m8x2
+    label: "The result, together with the whole list so far"
+  - option_id: opt_flq2v7n3p9
+    label: "Only the word done"
+  - option_id: opt_flq2w2c5r6
+    label: "Nothing, because Claude saw it run"
+  - option_id: opt_flq2h9t4b1
+    label: "A new list without the first message"
+server_only:
+  correct_option_ids:
+    - opt_flq2k4m8x2
+  per_option_rationales:
+    opt_flq2k4m8x2: "Right. The result, together with the whole list so far."
+    opt_flq2v7n3p9: "Wrong. The result, together with the whole list so far."
+    opt_flq2w2c5r6: "Wrong. The result, together with the whole list so far."
+    opt_flq2h9t4b1: "Wrong. The result, together with the whole list so far."
+  explanation_summary: "The result, together with the whole list so far."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: platform/handle-tool-calls
+      scope_constraint: standard

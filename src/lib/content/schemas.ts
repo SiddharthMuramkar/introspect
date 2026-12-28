@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RequestLabSchema, WhatIfLabSchema } from '@/lib/labs/lab-schemas';
 
 /**
  * Controlled 6-tag distractor flaw_type enum locked in CCAR-F content authoring spec.
@@ -32,6 +33,8 @@ export const WIDGET_KINDS = [
   'simulation_lab',
   'scenario_walkthrough',
   'concept_check',
+  'request_lab',
+  'what_if_lab',
 ] as const;
 
 export type ContentWidgetKind = (typeof WIDGET_KINDS)[number];
@@ -774,12 +777,32 @@ export const ConceptCheckAssetSchema = z
     }
   });
 
+/** Request Lab (#138): the Learner sends a request and sees Claude's reply. */
+export const RequestLabAssetSchema = z
+  .object({
+    ...WidgetAssetBaseFields,
+    widget_kind: z.literal('request_lab'),
+    lab: RequestLabSchema,
+  })
+  .strict();
+
+/** What-if Lab (#138): the Learner changes one thing and sees the result. */
+export const WhatIfLabAssetSchema = z
+  .object({
+    ...WidgetAssetBaseFields,
+    widget_kind: z.literal('what_if_lab'),
+    lab: WhatIfLabSchema,
+  })
+  .strict();
+
 export const WidgetAssetSchema = z.discriminatedUnion('widget_kind', [
   ConfigInspectorAssetSchema,
   ArchitectureDiagramAssetSchema,
   SimulationLabAssetSchema,
   ScenarioWalkthroughAssetSchema,
   ConceptCheckAssetSchema,
+  RequestLabAssetSchema,
+  WhatIfLabAssetSchema,
 ]);
 
 export type WidgetAssetDocument = z.infer<typeof WidgetAssetSchema>;

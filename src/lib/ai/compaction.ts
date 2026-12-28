@@ -25,6 +25,8 @@ import type {
 } from '@/lib/debrief/types';
 import type { StoredMessageRow } from '@/lib/db/tutor-sessions';
 import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
+import { summarizeLabForTutor } from '@/lib/labs/engine';
+import { isLabWidgetKind } from '@/lib/labs/kinds';
 import { isStepOpenerMessage } from '@/lib/lesson/step-openers';
 import { getServerClock } from '@/lib/testing/adapters';
 import { TUTOR_MAX_INPUT_TOKENS } from './lithosai';
@@ -626,14 +628,18 @@ function buildPromptSurfaceSummary(
     return out;
   }
 
+  if (isLabWidgetKind(projection.widgetKind)) {
+    return summarizeLabForTutor(projection.widgetKind, raw);
+  }
+
   return raw;
 }
 
 function formatSurfaceProjectionLine(projection: SurfaceProjection, maxChars: number): string {
   const safeId = sanitizeSurfaceIdForPrompt(projection.surfaceId);
-  // Letters must survive the cut. A walkthrough also carries its past decisions.
+  // Letters must survive the cut. A walkthrough also carries its past decisions, a lab its request.
   const limit =
-    projection.widgetKind === 'scenario_walkthrough'
+    projection.widgetKind === 'scenario_walkthrough' || isLabWidgetKind(projection.widgetKind)
       ? Math.max(maxChars, 3200)
       : projection.widgetKind === 'concept_check'
         ? Math.max(maxChars, 1600)
@@ -651,6 +657,8 @@ const HANDS_ON_WIDGETS: ReadonlySet<string> = new Set([
   'simulation_lab',
   'config_inspector',
   'scenario_walkthrough',
+  'request_lab',
+  'what_if_lab',
 ]);
 
 /** Sits right after the learner's message, where the model follows it more reliably than the long system prompt. */

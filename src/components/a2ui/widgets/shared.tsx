@@ -51,6 +51,15 @@ export interface WidgetCallbacksValue {
     surfaceId: string,
     args: { stageId: string; choiceId: string; submissionId?: string }
   ) => Promise<void> | void;
+  /** Sends one action of a Request Lab or What-if Lab. Used by `labs/use-lab.ts` only. */
+  onLabAction?: (
+    surfaceId: string,
+    request: {
+      fn: 'runRequestLab' | 'runWhatIfLab';
+      args: Record<string, unknown>;
+      submissionId: string;
+    }
+  ) => Promise<RpcResponse>;
   onResetScenarioWalkthrough?: (surfaceId: string, submissionId?: string) => Promise<void> | void;
   /** Fetches the latest server state for a surface after a lost request/reply without reloading. */
   onRefreshSurfaceState?: (surfaceId: string) => Promise<PersistedSurfaceDTO | null>;

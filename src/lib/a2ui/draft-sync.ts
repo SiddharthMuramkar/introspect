@@ -49,6 +49,7 @@ const SERVER_OWNED_MERGE_KEYS = new Set([
   'initialVariables',
   'initialConfig',
   'layout',
+  'lab',
 ]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

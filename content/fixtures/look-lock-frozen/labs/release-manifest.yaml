@@ -1,0 +1,20 @@
+schema_version: 1
+version_label: look-lock-frozen-labs-v1
+pinecone_namespace: cca-f-look-lock-v1
+corpus_version: 2026-06-15
+syllabus: syllabus.yaml
+lessons:
+  - lessons/topic-1-1-lesson-1.yaml
+widget_assets:
+  - assets/asset_ll_frozen_lab_turns.yaml
+  - assets/asset_ll_frozen_lab_build.yaml
+  - assets/asset_ll_frozen_lab_size.yaml
+  - assets/asset_ll_frozen_lab_order.yaml
+  - assets/asset_ll_frozen_lab_guess.yaml
+  - assets/asset_ll_frozen_lab_fact.yaml
+  - assets/asset_ll_frozen_lab_quiz_1.yaml
+  - assets/asset_ll_frozen_lab_quiz_2.yaml
+  - assets/asset_ll_frozen_lab_quiz_3.yaml
+topic_tests: []
+mock_exams: []
+approvals: approvals.yaml
