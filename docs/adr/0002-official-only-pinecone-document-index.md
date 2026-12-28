@@ -1,5 +1,7 @@
 # Official-Only Pinecone Document Index with Neon-Owned Lessons and Assessments
 
+> **Amended ([#154](https://github.com/SiddharthMuramkar/introspect/issues/154); see [Sources per Step](#sources-per-step)):** The **Tutor**'s sources for a **Lesson** are now chosen per Step when content is published, from the whole index. The index still holds official sources only.
+
 In v1, **Pinecone** runs on the **Builder** plan inside a dedicated Introspect project as a single `aws/us-east-1` serverless **Document Index** (`API 2026-10`) storing curated public official Anthropic and MCP documentation only, while all original authored **Lessons**, **Topic** mappings, **Topic Tests**, and **Mock Exams** live exclusively in **Neon** Postgres and join to Pinecone through stable page (`doc_slug`) and section (`section_key`) references. The immutable index schema declares integrated `llama-text-embed-v2` (1024d), unstemmed BM25 `full_text_search`, and upfront `pinecone-sparse-english-v0` on `chunk_text` (plus unstemmed FTS on `heading_path` and `identifiers`), addressed at runtime by exact versioned namespace name via **Neon**'s single atomic active-release pointer (`(content_release_id, pinecone_namespace)`, per `ADR-0004`).
 
 ## Considered Options
@@ -14,3 +16,13 @@ In v1, **Pinecone** runs on the **Builder** plan inside a dedicated Introspect p
 - Zero assessment content exists in Pinecone, making unassisted **Topic Test** and **Mock Exam** leakage via RAG architecturally impossible; **Tutor** endpoints additionally enforce a server-side cross-tab `403` lock until submission, explicit abandonment, or timed expiry auto-submission.
 - **Lessons** and **Debriefs** resolve the active Neon `(content_release_id, pinecone_namespace)` pair once per **Tutor** turn and deterministically fetch curated official chunks by `section_key`/`doc_slug` from that exact namespace before invoking `search_docs`, preserving LithosAI prefix caching and cutting reranker usage under Builder's 1,000 req/mo `bge-reranker-v2-m3` cap.
 - Candidate `(content_release_id, pinecone_namespace)` pairs must pass Neon referential-integrity (`section_key`/`doc_slug`), content QA, and golden retrieval eval gates before single-transaction activation in Neon; **Neon** persists per-session citation snapshots (`citation_url`, `excerpt`, `corpus_version`) so resumed sessions serve historical `[n]` citations from saved evidence while routing new `search_docs` queries to the active namespace, and retired Pinecone namespaces stay retained through the rollback window and until in-flight reads finish.
+
+## Sources per Step
+
+A **Lesson** used to give the **Tutor** up to 16 passages of the pages it lists, in alphabetical order of their sections. That often left out the passage a Step is about.
+
+- Publishing a content release now chooses the sources of each Step: the 14 passages closest to the Step's title and text, found in the whole index with the search the **Tutor** uses (dense and BM25 fused by rank, no filters, no reranker), and the Exam Guide's text for the **Lesson**'s **Task Statements**. Every Exam Guide passage is tagged with all 30 **Task Statements**, so that text is found by its heading.
+- Passages marked `out_of_scope_rule` are never chosen. Several parts of one section share one source number. Of two pages with almost the same text, only the closer one is used.
+- An author can pin a passage to a Step (`pinned_source_refs`, first and within the 14) or exclude one (`excluded_source_refs`).
+- They are stored in **Neon** in `lesson_step_sources` for one `(content_release_id, pinecone_namespace)` pair, with their full text, outside the hashed content. They stay when the release is published again or rolled back. A release without them was published before this change, and the **Tutor** then uses the pages the **Lesson** lists.
+- Publishing fails when a Step has no passage from the docs or none from the Exam Guide. This replaces the check that every page a **Lesson** lists is among its 16 passages. Activation checks the stored sources and doesn't choose again.

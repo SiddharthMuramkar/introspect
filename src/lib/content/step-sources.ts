@@ -94,6 +94,8 @@ export async function getStepSources(
 /** Passages per Step, pinned ones included and the exam objectives' own text not. */
 export const CLOSEST_PASSAGES_PER_STEP = 14;
 export const EXAM_GUIDE_DOC_SLUG = 'exam-guide/ccar-f-v1.2';
+/** One message to the Tutor carries at most this much source text: 6,000 tokens of four characters. */
+export const MAX_SOURCE_CHARACTERS = 24_000;
 
 /** Asked for more than 14, because some that come back can't be used. */
 const SEARCH_RESULTS_PER_STEP = 50;
@@ -272,4 +274,110 @@ export async function selectStepSources(
   };
   await Promise.all(Array.from({ length: Math.min(SEARCHES_AT_ONCE, steps.length) }, work));
   return selected;
+}
+
+/** What the publish checks need to know about one stored or chosen source. */
+export interface StepSourceSummary {
+  lessonId: string;
+  beatId: string;
+  origin: StepSourceOrigin;
+  docSlug: string;
+  characters: number;
+}
+
+export function summarizeStepSources(selected: readonly SelectedStepSources[]): StepSourceSummary[] {
+  return selected.flatMap(({ lessonId, beatId, sources }) =>
+    sources.map(({ origin, docSlug, parts }) => ({
+      lessonId,
+      beatId,
+      origin,
+      docSlug,
+      characters: parts.reduce((sum, part) => sum + part.text.length, 0),
+    }))
+  );
+}
+
+type ReleasePairKey = { contentReleaseId: string; pineconeNamespace: string };
+
+export async function readStoredStepSourceSummaries(
+  db: DbQueryable,
+  key: ReleasePairKey
+): Promise<StepSourceSummary[]> {
+  const { rows } = await db.query<{
+    lesson_id: string;
+    beat_id: string;
+    origin: StepSourceOrigin;
+    doc_slug: string;
+    characters: number;
+  }>(
+    `SELECT lesson_id, beat_id, origin, doc_slug,
+            (SELECT SUM(LENGTH(part->>'text'))::int FROM jsonb_array_elements(parts) AS part) AS characters
+       FROM lesson_step_sources
+      WHERE content_release_id = $1 AND pinecone_namespace = $2`,
+    [key.contentReleaseId, key.pineconeNamespace]
+  );
+  return rows.map((row) => ({
+    lessonId: row.lesson_id,
+    beatId: row.beat_id,
+    origin: row.origin,
+    docSlug: row.doc_slug,
+    characters: row.characters,
+  }));
+}
+
+const ROWS_PER_INSERT = 250;
+
+/**
+ * Stores the chosen sources of one release and namespace, after its `release_pairs` and `lessons`
+ * rows. A pair that already has sources keeps them: a release never changes after it is published.
+ */
+export async function storeStepSources(
+  db: DbQueryable,
+  key: ReleasePairKey,
+  selected: readonly SelectedStepSources[]
+): Promise<void> {
+  const pair = [key.contentReleaseId, key.pineconeNamespace];
+  const stored = await db.query(
+    `SELECT 1 FROM lesson_step_sources
+      WHERE content_release_id = $1 AND pinecone_namespace = $2 LIMIT 1`,
+    pair
+  );
+  if (stored.rows.length > 0) return;
+
+  const rows = selected.flatMap(({ lessonId, beatId, sources }) =>
+    sources.map((source) => ({ lessonId, beatId, ...source }))
+  );
+  for (let i = 0; i < rows.length; i += ROWS_PER_INSERT) {
+    const batch = rows.slice(i, i + ROWS_PER_INSERT);
+    await db.query(
+      `INSERT INTO lesson_step_sources (
+         content_release_id, pinecone_namespace, lesson_id, beat_id, rank, origin, section_key,
+         doc_slug, doc_title, heading_path, citation_url, scope_status, corpus_version,
+         closest_chunk_id, parts
+       )
+       SELECT $1, $2, u.lesson_id, u.beat_id, u.rank, u.origin, u.section_key,
+              u.doc_slug, u.doc_title, u.heading_path, u.citation_url, u.scope_status, u.corpus_version,
+              u.closest_chunk_id, u.parts::jsonb
+         FROM unnest($3::text[], $4::text[], $5::int[], $6::text[], $7::text[], $8::text[], $9::text[],
+                     $10::text[], $11::text[], $12::text[], $13::text[], $14::text[], $15::text[])
+           AS u(lesson_id, beat_id, rank, origin, section_key, doc_slug, doc_title, heading_path,
+                citation_url, scope_status, corpus_version, closest_chunk_id, parts)`,
+      [
+        ...pair,
+        batch.map((r) => r.lessonId),
+        batch.map((r) => r.beatId),
+        batch.map((r) => r.rank),
+        batch.map((r) => r.origin),
+        batch.map((r) => r.sectionKey),
+        batch.map((r) => r.docSlug),
+        batch.map((r) => r.docTitle),
+        batch.map((r) => r.headingPath),
+        batch.map((r) => r.citationUrl),
+        batch.map((r) => r.scopeStatus),
+        batch.map((r) => r.corpusVersion),
+        batch.map((r) => r.closestChunkId),
+        batch.map((r) => JSON.stringify(r.parts)),
+      ]
+    );
+  }
 }
