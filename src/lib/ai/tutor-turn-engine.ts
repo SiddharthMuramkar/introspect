@@ -142,6 +142,7 @@ import {
 } from './lithosai';
 import { createTutorProseFilter, type TutorProseFilter } from './prose-filters';
 import { resolveQuestionOnScreen } from './question-on-screen';
+import { createSourceBudget } from './source-budget';
 import { repairTutorToolCall } from './tool-call-repair';
 import { resolveTurnSources } from './turn-sources';
 
@@ -1158,6 +1159,8 @@ async function runProductionTutorTurnRegistered(
       surfaceProjections: effectiveProjections,
     }),
   ]);
+  const sourceBudget = createSourceBudget(turnSources);
+  const messageSources = sourceBudget.current();
   let compacted: CompactedPromptResult;
 
   const lastNonOpenerAssistant = [...committedMessages]
@@ -1189,12 +1192,19 @@ async function runProductionTutorTurnRegistered(
       maxInputTokens: historyInputBudget,
     });
   } else if (lessonLoadedContext) {
-    const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
+    const systemPromptParams = {
       lesson: lessonLoadedContext.lesson,
       beats: lessonLoadedContext.beats,
-      preloadedCitations: turnSources.prefixCitations,
       outOfScopeRules: lessonLoadedContext.outOfScopeRules,
       facts: lessonFacts,
+    };
+    const immutableSystemPrompt = buildLessonImmutableSystemPrompt({
+      ...systemPromptParams,
+      preloadedCitations: messageSources.prefixCitations,
+      sources: {
+        passages: turnSources.passages,
+        inEachMessage: turnSources.stepSources.length > 0,
+      },
     });
     const effectiveProgress = {
       ...lessonLoadedContext.progress,
@@ -1202,6 +1212,14 @@ async function runProductionTutorTurnRegistered(
     };
     compacted = buildCompactedPromptContext({
       immutableSystemPrompt,
+      shortSources: {
+        immutableSystemPrompt: buildLessonImmutableSystemPrompt({
+          ...systemPromptParams,
+          preloadedCitations: turnSources.citations,
+          sources: { passages: turnSources.passages },
+        }),
+        dynamicCitations: turnSources.citations.filter((c) => c.sourceStage === 'search_docs'),
+      },
       committedMessages,
       pendingUserMessage: incomingUserMessage,
       existingSummary: loadedSession.compactionSummary,
@@ -1210,7 +1228,7 @@ async function runProductionTutorTurnRegistered(
       lessonView: effectiveLessonView,
       quizQuestionIndex: effectiveQuizQuestionIndex,
       dynamicCitations: turnSources.searchCitations,
-      stepSources: turnSources.stepSources,
+      stepSources: messageSources.stepSources,
       questionOnScreen,
       surfaceProjections: effectiveProjections,
       previousReplyStopped,
@@ -1256,6 +1274,7 @@ async function runProductionTutorTurnRegistered(
   let spentCompletionTokens = 0;
   const stepCompletionCaps: number[] = [];
   let currentCitations: CitationRecord[] = [...turnSources.citations];
+  let currentPassages = turnSources.passages;
   let accumulatedAssistantText = '';
   let hasVisibleWord = false;
   let finalized = false;
@@ -1511,6 +1530,13 @@ async function runProductionTutorTurnRegistered(
   const stream = createUIMessageStream<TutorUIMessage>({
     originalMessages: originalUiMessages,
     execute: async ({ writer }) => {
+      if (turnSources.changedCitations.length > 0) {
+        writer.write({
+          type: 'data-citation',
+          data: { citations: turnSources.changedCitations },
+          transient: true,
+        });
+      }
       const openedWidgetKinds = new Set<WidgetKind>();
       const configSources = new Set<number>();
       const emitValidatedA2ui = (payload: DataA2uiPayload) => {
@@ -1993,6 +2019,7 @@ async function runProductionTutorTurnRegistered(
                   { fencedTurn }
                 );
                 currentCitations = upserted.allCitations;
+                currentPassages = upserted.passages;
 
                 if (!turnAbort.signal.aborted) {
                   writer.write({
@@ -3419,7 +3446,7 @@ async function runProductionTutorTurnRegistered(
                   redactionState,
                   questionOnScreen,
                   getCitations: () => currentCitations,
-                  getPassages: () => turnSources.passages,
+                  getPassages: () => currentPassages,
                 })
               );
             } else if (safeChunk.type === 'text-delta') {

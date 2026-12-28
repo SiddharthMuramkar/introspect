@@ -1,0 +1,332 @@
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { GET as sessionGet } from '@/app/api/lesson/session/route';
+import { POST as tutorPost } from '@/app/api/tutor/route';
+import { LITHOSAI_MODEL_ID } from '@/lib/ai/lithosai';
+import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import type { StepSource, StepSourceOrigin } from '@/lib/content/step-sources';
+import type { CitationRecord } from '@/lib/contracts';
+import { runMigrations } from '@/lib/db/migrate';
+import { closeDbPools, dbQuery } from '@/lib/db/pool';
+import { computeChunkSha256 } from '@/lib/lesson/citations';
+import { partitionStepSources } from '@/lib/lesson/step-sources';
+import type { RetrievedChunk } from '@/lib/pinecone/client';
+import {
+  TEST_SESSION_COOKIE_NAME,
+  createInMemoryPineconeAdapter,
+  mintTestSessionToken,
+  resetAllTestAdapters,
+  setLithosAdapter,
+  setPineconeAdapter,
+} from '@/lib/testing/adapters';
+import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+
+const APP_ORIGIN = 'http://127.0.0.1:3199';
+const FIXTURE_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
+const LESSON_ID = 'topic-1-3-lesson-3';
+const RELEASE = 'rel-step-sources';
+const NAMESPACE = 'ns-step-sources';
+const CORPUS = '2026-12-23';
+
+interface ModelRequest {
+  messages: Array<{ role: string; content: unknown }>;
+  tools?: Array<{ function: { name: string } }>;
+}
+
+/** Text of a stored passage: a first sentence that says which it is, and a last one behind the 380 characters. */
+function passage(name: string, chars = 900): string {
+  const start = `${name} begins here.`;
+  const end = `${name} ends here.`;
+  return `${start} ${'Filler words of the official text. '.repeat(200).slice(0, chars - start.length - end.length - 2)} ${end}`;
+}
+
+function chunk(
+  sectionKey: string,
+  part: number,
+  text: string,
+  extra: Partial<RetrievedChunk> = {}
+): RetrievedChunk {
+  const [docSlug, anchor] = sectionKey.split('#');
+  return {
+    id: `${sectionKey}#${String(part).padStart(3, '0')}`,
+    score: null,
+    chunkText: text,
+    headingPath: `${docSlug} > ${anchor}`,
+    sectionKey,
+    docSlug,
+    sourcePortal: 'code_docs',
+    examDomains: ['d1'],
+    taskStatements: ['1.5'],
+    productArea: 'agent-sdk',
+    scopeStatus: 'in_scope',
+    symbols: [],
+    citationUrl: `https://code.claude.com/docs/en/${docSlug}#${anchor}`,
+    docTitle: `Page ${docSlug}`,
+    docVersion: CORPUS,
+    chunkIndex: part,
+    chunkCount: part + 1,
+    ...extra,
+  };
+}
+
+function stepSource(
+  rank: number,
+  origin: StepSourceOrigin,
+  chunks: RetrievedChunk[],
+  closest = chunks[0]
+): StepSource {
+  return {
+    rank,
+    origin,
+    sectionKey: closest.sectionKey,
+    docSlug: closest.docSlug,
+    docTitle: closest.docTitle,
+    headingPath: closest.headingPath,
+    citationUrl: closest.citationUrl,
+    scopeStatus: closest.scopeStatus,
+    corpusVersion: closest.docVersion,
+    closestChunkId: closest.id,
+    parts: chunks.map((c) => ({
+      chunkId: c.id,
+      chunkIndex: c.chunkIndex,
+      contentSha256: computeChunkSha256(c.chunkText),
+      citationUrl: c.citationUrl,
+      text: c.chunkText,
+    })),
+  };
+}
+
+function sse(chunks: Array<Record<string, unknown>>): Response {
+  return new Response(
+    chunks
+      .map(
+        (c) =>
+          `data: ${JSON.stringify({ id: 'c1', object: 'chat.completion.chunk', created: 1, model: LITHOSAI_MODEL_ID, ...c })}\n\n`
+      )
+      .join('') + 'data: [DONE]\n\n',
+    { status: 200, headers: { 'content-type': 'text/event-stream' } }
+  );
+}
+
+function reply(content: string, promptTokens = 240): Response {
+  return sse([
+    { choices: [{ index: 0, delta: { role: 'assistant', content }, finish_reason: null }] },
+    {
+      choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+      usage: { prompt_tokens: promptTokens, completion_tokens: 40, total_tokens: promptTokens + 40 },
+    },
+  ]);
+}
+
+function toolCall(
+  calls: Array<{ name: string; args: Record<string, unknown> }>,
+  promptTokens = 300
+): Response {
+  return sse([
+    {
+      choices: [
+        {
+          index: 0,
+          delta: {
+            role: 'assistant',
+            tool_calls: calls.map((call, index) => ({
+              index,
+              id: `call_${Math.random().toString(36).slice(2)}`,
+              type: 'function',
+              function: { name: call.name, arguments: JSON.stringify(call.args) },
+            })),
+          },
+          finish_reason: null,
+        },
+      ],
+    },
+    {
+      choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }],
+      usage: { prompt_tokens: promptTokens, completion_tokens: 40, total_tokens: promptTokens + 40 },
+    },
+  ]);
+}
+
+function textOf(content: unknown): string {
+  if (typeof content === 'string') return content;
+  return (content as Array<{ text?: string }>).map((part) => part.text ?? '').join('');
+}
+
+const systemText = (request: ModelRequest) => textOf(request.messages[0].content);
+const lastUserText = (request: ModelRequest) =>
+  textOf(request.messages.findLast((m) => m.role === 'user' && textOf(m.content).includes('[LIVE_LESSON_CONTEXT]'))?.content ?? '');
+
+/** The number in front of the passage with this text in what the Tutor gets. */
+function numberOf(text: string, name: string): number {
+  const before = text.slice(0, text.indexOf(`${name} begins here.`));
+  return Number([...before.matchAll(/<official_source index="(\d+)">/g)].at(-1)?.[1]);
+}
+
+describe('Sources of the Step in a Tutor message', () => {
+  let db: IsolatedTestDatabase;
+  let beatIds: string[];
+  let learner = 0;
+  const previousEnv = { ...process.env };
+
+  const listedA = chunk('agent-sdk/hooks#outputs', 0, passage('Listed A'));
+  const listedB = chunk('claude-code/hooks#posttooluse', 0, passage('Listed B'), {
+    productArea: 'claude-code',
+  });
+
+  beforeAll(async () => {
+    db = await createIsolatedTestDatabase('t154_tutor');
+    process.env.DATABASE_URL = db.connectionString;
+    process.env.DATABASE_URL_UNPOOLED = db.connectionString;
+    process.env.APP_ORIGIN = APP_ORIGIN;
+    await runMigrations({ connectionString: db.connectionString });
+    await publishRelease({
+      dir: FIXTURE_DIR,
+      releaseId: RELEASE,
+      namespace: NAMESPACE,
+      actor: 'test',
+      databaseUrl: db.connectionString,
+    });
+    await activateRelease({
+      releaseId: RELEASE,
+      namespace: NAMESPACE,
+      actor: 'test',
+      databaseUrl: db.connectionString,
+    });
+    const lesson = await dbQuery<{ blueprint_json: unknown }>(
+      'SELECT blueprint_json FROM lessons WHERE content_release_id = $1 AND lesson_id = $2',
+      [RELEASE, LESSON_ID]
+    );
+    const raw = lesson.rows[0].blueprint_json;
+    const blueprint = (typeof raw === 'string' ? JSON.parse(raw) : raw) as {
+      teaching_beats: Array<{ beat_id: string }>;
+    };
+    beatIds = blueprint.teaching_beats.map((beat) => beat.beat_id);
+  });
+
+  afterEach(async () => {
+    resetAllTestAdapters();
+    await dbQuery('DELETE FROM lesson_step_sources');
+  });
+
+  afterAll(async () => {
+    resetAllTestAdapters();
+    await closeDbPools();
+    process.env.DATABASE_URL = previousEnv.DATABASE_URL;
+    process.env.DATABASE_URL_UNPOOLED = previousEnv.DATABASE_URL_UNPOOLED;
+    process.env.APP_ORIGIN = previousEnv.APP_ORIGIN;
+    await db.drop();
+  });
+
+  async function storeStepSources(step: number, sources: StepSource[]) {
+    await dbQuery(
+      `INSERT INTO lesson_step_sources (
+         content_release_id, pinecone_namespace, lesson_id, beat_id, rank, origin, section_key,
+         doc_slug, doc_title, heading_path, citation_url, scope_status, corpus_version,
+         closest_chunk_id, parts)
+       SELECT $1, $2, $3, $4, s.rank, s.origin, s."sectionKey", s."docSlug", s."docTitle",
+              s."headingPath", s."citationUrl", s."scopeStatus", s."corpusVersion",
+              s."closestChunkId", s.parts
+         FROM jsonb_to_recordset($5::jsonb) AS s(
+           rank int, origin text, "sectionKey" text, "docSlug" text, "docTitle" text,
+           "headingPath" text, "citationUrl" text, "scopeStatus" text, "corpusVersion" text,
+           "closestChunkId" text, parts jsonb)`,
+      [RELEASE, NAMESPACE, LESSON_ID, beatIds[step], JSON.stringify(sources)]
+    );
+  }
+
+  function useIndex(chunks: RetrievedChunk[]) {
+    setPineconeAdapter(createInMemoryPineconeAdapter(chunks, { namespace: NAMESPACE }));
+  }
+
+  function useModel(respond: (request: ModelRequest, call: number) => Response): ModelRequest[] {
+    const requests: ModelRequest[] = [];
+    setLithosAdapter({
+      apiKey: 'test-lithos-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        requests.push(JSON.parse(String(init?.body)) as ModelRequest);
+        return respond(requests.at(-1)!, requests.length);
+      },
+    });
+    return requests;
+  }
+
+  async function openLesson() {
+    const cookie = `${TEST_SESSION_COOKIE_NAME}=${mintTestSessionToken({ workosUserId: `wos_t154_${++learner}` })}`;
+    const load = async () => {
+      const response = await sessionGet(
+        new Request(`${APP_ORIGIN}/api/lesson/session?lessonId=${LESSON_ID}`, {
+          headers: { Cookie: cookie },
+        })
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as {
+        sessionId: string;
+        citations: CitationRecord[];
+        surfaces: Parameters<typeof partitionStepSources>[1];
+      };
+    };
+    const session = await load();
+    let turn = 0;
+    const ask = async (text: string, extra: Record<string, unknown> = {}) => {
+      turn += 1;
+      const response = await tutorPost(
+        new Request(`${APP_ORIGIN}/api/tutor`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: APP_ORIGIN, Cookie: cookie },
+          body: JSON.stringify({
+            sessionId: session.sessionId,
+            logicalTurnId: `lt_${learner}_${turn}`,
+            messages: [{ id: `m_${learner}_${turn}`, role: 'user', parts: [{ type: 'text', text }] }],
+            ...extra,
+          }),
+        })
+      );
+      const stream = await response.text();
+      expect(response.status, stream).toBe(200);
+      return stream;
+    };
+    return { ...session, load, ask };
+  }
+
+  it('gives the Tutor every passage of the Step in full, at the end of the message, under numbers that open', async () => {
+    useIndex([listedA, listedB]);
+    const near = chunk('claude-code/hooks#blocking', 1, passage('Near'));
+    const nearNext = chunk('claude-code/hooks#blocking', 2, passage('Near next'));
+    const guide = chunk('exam-guide/ccar-f-v1.2#1-5', 0, passage('Guide', 1700));
+    await storeStepSources(0, [
+      stepSource(1, 'docs', [near, nearNext], nearNext),
+      stepSource(2, 'docs', [listedA]),
+      stepSource(3, 'exam_guide', [guide]),
+    ]);
+    const requests = useModel(() => reply('It is blocked [3].'));
+
+    const lesson = await openLesson();
+    const stream = await lesson.ask('How do I block a tool call?');
+
+    const context = lastUserText(requests[0]);
+    for (const part of [near, nearNext, listedA, guide]) {
+      expect(context).toContain(part.chunkText);
+      expect(systemText(requests[0])).not.toContain(part.chunkText.slice(0, 60));
+    }
+    expect(systemText(requests[0])).not.toContain('Listed B begins here.');
+    expect(context.indexOf('reply_rules:')).toBeGreaterThan(context.indexOf('Guide ends here.'));
+
+    // The page's own source keeps its number, a new section gets one, its parts share it.
+    expect(numberOf(context, 'Listed A')).toBe(
+      lesson.citations.find((c) => c.sectionKey === listedA.sectionKey)!.index
+    );
+    expect(numberOf(context, 'Near')).toBe(numberOf(context, 'Near next'));
+
+    const after = await lesson.load();
+    const opened = after.citations.find((c) => c.index === numberOf(context, 'Near'))!;
+    expect(opened.excerpt).toMatch(/^Near next begins here\./);
+    expect(opened.excerpt.length).toBeLessThanOrEqual(380);
+    expect(stream).toContain(opened.excerpt.slice(0, 40));
+
+    // The "Sources:" row stays as it was.
+    expect(partitionStepSources(after.citations, after.surfaces)).toEqual(
+      partitionStepSources(lesson.citations, lesson.surfaces)
+    );
+  });
+});

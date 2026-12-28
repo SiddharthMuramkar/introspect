@@ -325,6 +325,7 @@ export function buildLessonImmutableSystemPrompt(params: {
   preloadedCitations: CitationRecord[];
   outOfScopeRules: OutOfScopeRuleSummary[];
   facts?: readonly LessonFact[];
+  sources?: Parameters<typeof officialSourcesSection>[1];
 }): string {
   return `${lessonIdentitySection(params.lesson)}
 
@@ -344,7 +345,7 @@ ${lessonLookupAndScopeSection(params.outOfScopeRules)}
 
 ${misconceptionRulesSection()}${lessonFactsBlock(params.facts ?? [])}
 
-${officialSourcesSection(params.preloadedCitations)}`;
+${officialSourcesSection(params.preloadedCitations, params.sources)}`;
 }
 
 
@@ -563,6 +564,15 @@ function formatCompactionSummaryBlock(summary: CompactionSummary): string {
   return parts.join('\n');
 }
 
+/**
+ * The prompt with the short source excerpts from before #154. How many old messages are kept is
+ * decided by this size, so that longer sources never push a message out.
+ */
+export interface ShortSources {
+  immutableSystemPrompt: string;
+  dynamicCitations: CitationRecord[];
+}
+
 export interface CompactedPromptResult {
   /** Byte-identical immutable initial system prompt (NEVER modified by compaction). */
   immutableSystemPrompt: string;
@@ -579,6 +589,7 @@ export interface CompactedPromptResult {
  */
 export function buildCompactedPromptContext(params: {
   immutableSystemPrompt: string;
+  shortSources?: ShortSources;
   committedMessages: StoredMessageRow[];
   pendingUserMessage: UIMessage | null;
   existingSummary: CompactionSummary | null;
@@ -594,19 +605,30 @@ export function buildCompactedPromptContext(params: {
   maxInputTokens?: number;
 }): CompactedPromptResult {
   const maxInputTokens = params.maxInputTokens ?? TUTOR_MAX_INPUT_TOKENS;
-  const systemTokens = estimateTokens(params.immutableSystemPrompt);
-  const dynamicTail = buildDynamicContextTail({
+  const systemTokens = estimateTokens(
+    params.shortSources?.immutableSystemPrompt ?? params.immutableSystemPrompt
+  );
+  const tailParams = {
     beats: params.beats,
     progress: params.progress,
     lessonView: params.lessonView,
     quizQuestionIndex: params.quizQuestionIndex,
-    dynamicCitations: params.dynamicCitations,
-    stepSources: params.stepSources,
     questionOnScreen: params.questionOnScreen,
     surfaceProjections: params.surfaceProjections,
     previousReplyStopped: params.previousReplyStopped,
+  };
+  const dynamicTail = buildDynamicContextTail({
+    ...tailParams,
+    dynamicCitations: params.dynamicCitations,
+    stepSources: params.stepSources,
   });
-  const tailTokens = estimateModelInputTokens(dynamicTail) + 16;
+  const countedTail = params.shortSources
+    ? buildDynamicContextTail({
+        ...tailParams,
+        dynamicCitations: params.shortSources.dynamicCitations,
+      })
+    : dynamicTail;
+  const tailTokens = estimateModelInputTokens(countedTail) + 16;
 
   // Exclude synthetic authored step openers (assistant-only!) from model turn history so
   // leading or consecutive assistant openers never break provider role alternation or prefix caching;
