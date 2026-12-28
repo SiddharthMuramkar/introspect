@@ -108,7 +108,7 @@ teaching_beats:
           "isError": true,
           "content": [{
             "type": "text",
-            "text": "{\"errorCategory\":\"validation\",\"isRetryable\":false,\"message\":\"Unknown instrument number; check the ID.\"}"
+            "text": "Bad instrument ID; errorCategory: validation, isRetryable: false"
           }]
         }
         ```

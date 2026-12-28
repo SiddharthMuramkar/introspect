@@ -417,7 +417,8 @@ test.describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', (
     await expect(step2Code).toBeVisible();
     const step2CodeText = (await step2Code.textContent()) ?? '';
     expect(step2CodeText).toMatch(/"isError"\s*:\s*true/);
-    expect(step2CodeText).toContain('"validation"');
+    expect(step2CodeText).toContain('validation');
+    expect(step2CodeText).toContain('isRetryable');
 
     await expect(widget.getByTestId('lab-act-button')).toBeDisabled();
     await expect(widget.getByTestId('lab-result')).toHaveCount(0);
@@ -467,10 +468,10 @@ test.describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', (
     await expect(widget.getByTestId('lab-tick-access_retry')).not.toBeChecked();
 
     // -------------------------------------------------------------------------
-    // Step 3: untouched Quick check renders cleanly
+    // Step 3: renders cleanly (owned by #164 — What-if Lab change_a_fact)
     // -------------------------------------------------------------------------
     await advanceStep(page, 3);
-    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('what-if-lab-widget')).toBeVisible({ timeout: 15_000 });
 
     // -------------------------------------------------------------------------
     // Step 4: asset_d2_t2_l1_partial_invites_lab

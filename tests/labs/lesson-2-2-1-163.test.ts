@@ -890,9 +890,10 @@ describe('Ticket #163 — Lesson 2.2.1 What-if Labs (Steps 1, 2, and 4)', () => 
       expect(firstBlock.type).toBe('text');
       expect(typeof firstBlock.text).toBe('string');
 
-      const innerPayload = JSON.parse(firstBlock.text as string) as Record<string, unknown>;
-      expect(innerPayload.errorCategory).toBe('validation');
-      expect(innerPayload.isRetryable).toBe(false);
+      const firstText = firstBlock.text as string;
+      expect(firstText).toMatch(/errorCategory["']?\s*:\s*["']?validation/i);
+      expect(firstText).toMatch(/isRetryable["']?\s*:\s*false/i);
+      expect(firstText).toMatch(/instrument/i);
     });
   });
 });
