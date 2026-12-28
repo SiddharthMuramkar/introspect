@@ -158,6 +158,7 @@ teaching_beats:
     pinned_source_refs:
       - "claude-code/code-review-customize#use-reviewmd-for-review-only-rules"
       - "claude-code/code-review-customize#customize-code-review"
+      - "claude-code/code-review-customize#use-claudemd-or-agentsmd-for-project-wide-rules"
       - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
     learner:
       title: "When one noisy check ruins trust in the rest"
@@ -177,10 +178,11 @@ teaching_beats:
 checked_facts:
   - id: review_rules_files
     wrong_belief: "REVIEW.md is a kind of README, and it is the only file that can hold review rules."
-    fact: "The exam guide says that CLAUDE.md gives Claude Code its review rules in automated runs and that REVIEW.md holds instructions for code review only; today's docs say that Code Review, the service that checks your pull requests, reads both files, and that the main REVIEW.md goes in the top folder of the repository."
+    fact: "The exam guide names CLAUDE.md for giving CI-invoked Claude Code project context (testing standards, fixture conventions, and review criteria), and REVIEW.md as repository instructions for code review only. In today's docs, CLAUDE.md holds project-wide instructions that Claude Code reads for every task including reviews, while REVIEW.md holds review-only instructions (not a general README); Code Review, the service that checks pull requests, reads both files along with AGENTS.md (another project-wide rules file). The main REVIEW.md goes in the top folder of the repository, and on a protected branch most subfolders can also have a REVIEW.md to add checks."
     sources:
       - "claude-code/code-review-customize#use-reviewmd-for-review-only-rules"
       - "claude-code/code-review-customize#customize-code-review"
+      - "claude-code/code-review-customize#use-claudemd-or-agentsmd-for-project-wide-rules"
       - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
     official_url: "https://code.claude.com/docs/en/code-review-customize#use-review-md-for-review-only-rules"
     steps:

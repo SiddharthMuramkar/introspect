@@ -69,6 +69,7 @@ teaching_beats:
     pinned_source_refs:
       - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
       - "claude-code/code-review-customize#customize-code-review"
+      - "claude-code/code-review-customize#use-claudemd-or-agentsmd-for-project-wide-rules"
       - "claude-code/code-review-customize#which-branch-reviewmd-is-read-from"
     learner:
       title: "Keep review rules in REVIEW.md"
@@ -197,10 +198,11 @@ teaching_beats:
 checked_facts:
   - id: where_ci_review_rules_go
     wrong_belief: "Rules for an automatic review can only go in CLAUDE.md."
-    fact: "The exam guide names two files, CLAUDE.md for project context that includes review criteria and REVIEW.md for code review only, and today the Code Review service reads both."
+    fact: "The exam guide names CLAUDE.md for giving CI-invoked Claude Code project context (testing standards, fixture conventions, and review criteria), and REVIEW.md as repository instructions for code review only. In today's docs, CLAUDE.md holds project-wide instructions that Claude Code reads for every task including reviews, and REVIEW.md holds review-only rules; the Code Review service reads both, along with AGENTS.md (another project-wide rules file)."
     sources:
       - "exam-guide/ccar-f-v1.2#page-15-task-statement-36-integrate-claude-code-"
       - "claude-code/code-review-customize#customize-code-review"
+      - "claude-code/code-review-customize#use-claudemd-or-agentsmd-for-project-wide-rules"
     official_url: "https://code.claude.com/docs/en/code-review-customize"
     steps:
       - beat_1_review_md_purpose

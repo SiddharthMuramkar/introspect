@@ -174,7 +174,7 @@ checked_facts:
       - beat_4_when_not_to_retry
   - id: new_request_remembers_nothing
     wrong_belief: "Claude still has the document from the last request, so the error message alone is enough."
-    fact: "By default, the Messages API remembers nothing from earlier requests, so each new request must contain everything that Claude needs, the document included."
+    fact: "By default, a new Messages API request cannot see earlier ones, so each new request must contain everything that Claude needs, the document included."
     sources: []
     official_url: "https://platform.claude.com/docs/en/build-with-claude/working-with-messages#multiple-conversational-turns"
     steps:
