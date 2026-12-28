@@ -4,34 +4,47 @@ import type { TutorUsage } from '@/lib/limits/tutor-usage';
 /** From here on, the Learner sees how many messages are left. */
 const FEW_LEFT = 10;
 
+interface TutorCount {
+  used: number;
+  limit: number;
+  changesAtMs: number;
+}
+
+/**
+ * A reply brings the new count but not when it changes next, so the known time stays. With none
+ * known (the page is older than the first message) it is due at once, and the hook asks.
+ */
+export function nextTutorCount(
+  prev: TutorCount | null,
+  { used, limit, nextChangeInSeconds }: TutorUsage,
+  nowMs: number
+): TutorCount {
+  return {
+    used,
+    limit,
+    changesAtMs:
+      nextChangeInSeconds !== null
+        ? nowMs + nextChangeInSeconds * 1000
+        : (prev?.changesAtMs ?? 0),
+  };
+}
+
 /** The signed-in Learner's Tutor messages, kept right when used messages come back. */
 export function useTutorUsage(): {
   /** "10 of 100 left", or `null` while the Learner has plenty. */
   fewLeftText: string | null;
   applyTutorUsage: (usage: TutorUsage | null | undefined) => void;
 } {
-  const [state, setState] = useState<{
-    used: number;
-    limit: number;
-    changesAtMs: number | null;
-  } | null>(null);
+  const [state, setState] = useState<TutorCount | null>(null);
 
   const applyTutorUsage = useCallback((usage: TutorUsage | null | undefined) => {
     if (!usage) return;
-    const { used, limit, nextChangeInSeconds } = usage;
-    setState((prev) => ({
-      used,
-      limit,
-      changesAtMs:
-        nextChangeInSeconds !== null
-          ? Date.now() + nextChangeInSeconds * 1000
-          : (prev?.changesAtMs ?? null),
-    }));
+    setState((prev) => nextTutorCount(prev, usage, Date.now()));
   }, []);
 
   const left = state ? Math.max(0, state.limit - state.used) : null;
   const fewLeft = left !== null && left <= FEW_LEFT;
-  const changesAtMs = fewLeft ? (state?.changesAtMs ?? null) : null;
+  const changesAtMs = state && fewLeft ? state.changesAtMs : null;
 
   useEffect(() => {
     if (changesAtMs === null) return;

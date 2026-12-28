@@ -528,7 +528,7 @@ test.describe('Look-lock visual capture suite', () => {
     await captureViewportPage(page, captureDir, viewportId, 'lesson-end-missed');
 
     // =========================================================================
-    // 4. Tutor limit states (2): `tutor-guest-limit` & `tutor-limit`
+    // 4. Tutor limit states (7)
     // =========================================================================
     // 4a. `tutor-guest-limit`: isolated guest browser context with 5 used guest messages
     const guestContext = await browser.newContext({
@@ -585,42 +585,79 @@ test.describe('Look-lock visual capture suite', () => {
         viewportId,
         'tutor-guest-limit'
       );
+
+      // `diagram-guest-limit`: "Ask about this" is off once the free messages are used
+      await guestPage.getByTestId('arch-node-stop_gate').click();
+      await expect(guestPage.getByTestId('architecture-ask-about-selected')).toBeDisabled();
+      await captureUnclippedWidget(
+        guestPage,
+        '[data-testid="architecture-diagram-widget"]',
+        captureDir,
+        viewportId,
+        'diagram-guest-limit'
+      );
     } finally {
       await guestContext.close();
     }
 
-    // 4b. `tutor-limit`: signed-in learner hits Tutor daily limit (30 turns) -> DegradationNotice above lesson
-    const { learnerId: limitLearnerId } = await signInVisualLearner(page, {
-      workosUserId: `visual_limit_${viewportId}`,
-      email: 'visual-limit@example.com',
-    });
-    const limitPool = new Pool({ connectionString: dbUrl });
-    try {
-      for (let i = 1; i <= 30; i += 1) {
+    // 4b. Signed-in limits: a learner per state, so that no count leaks into another picture
+    const openWithUsage = async (
+      state: string,
+      used: { count: number; at: string; tokens?: number }
+    ) => {
+      const { learnerId } = await signInVisualLearner(page, {
+        workosUserId: `visual_${state}_${viewportId}`,
+        email: 'visual-limit@example.com',
+      });
+      const limitPool = new Pool({ connectionString: dbUrl });
+      try {
         await limitPool.query(
           `INSERT INTO spend_reservations (
              id, learner_id, turn_id, logical_turn_id, mode, attempt_number,
              reserved_completion_tokens, actual_completion_tokens,
              reserved_cost_microusd, actual_cost_microusd, status, is_guest, created_at, settled_at
-           ) VALUES ($1, $2, $3, $4, 'lesson', 1, 1000, 120, 1000, 120, 'settled', FALSE, $5, $5)`,
-          [
-            `resv_ll_limit_${viewportId}_${i}`,
-            limitLearnerId,
-            `turn_ll_limit_${viewportId}_${i}`,
-            `lturn_ll_limit_${viewportId}_${i}`,
-            LOOK_LOCK_FIXED_NOW_ISO,
-          ]
+           )
+           SELECT 'resv_ll_' || $1 || i, $2, 'turn_ll_' || $1 || i, 'lturn_ll_' || $1 || i, 'lesson', 1,
+                  $3, $3, 120, 120, 'settled', FALSE, $4, $4
+             FROM generate_series(1, $5::int) AS i`,
+          [`${state}_${viewportId}_`, learnerId, used.tokens ?? 120, used.at, used.count]
         );
+      } finally {
+        await limitPool.end();
       }
-    } finally {
-      await limitPool.end();
-    }
-    await page.goto('/lessons/topic-2-1-lesson-1');
-    await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
-    await page.locator('#lesson-tutor-composer').fill('Can you summarize tool descriptions?');
-    await page.getByTestId('tutor-send-button').click();
-    await expect(page.getByTestId('degradation-notice')).toBeVisible({ timeout: 15_000 });
-    await captureViewportPage(page, captureDir, viewportId, 'tutor-limit');
+      await page.goto('/lessons/topic-2-1-lesson-1');
+      await expect(page.getByTestId('concept-check-card')).toBeVisible({ timeout: 20_000 });
+    };
+    const askAndCaptureNotice = async (name: string) => {
+      await page.locator('#lesson-tutor-composer').fill('Can you summarize tool descriptions?');
+      await page.getByTestId('tutor-send-button').click();
+      await expect(page.getByTestId('degradation-notice')).toBeVisible({ timeout: 15_000 });
+      await captureViewportPage(page, captureDir, viewportId, name);
+    };
+
+    await openWithUsage('few_left', { count: 90, at: '2026-06-14T21:40:00.000Z' });
+    await expect(page.getByTestId('tutor-messages-left')).toHaveText('10 of 100 left');
+    await captureElement(
+      page,
+      page.getByTestId('workspace-tutor-pane'),
+      captureDir,
+      viewportId,
+      'tutor-few-left'
+    );
+
+    await openWithUsage('limit', { count: 100, at: '2026-06-14T21:40:00.000Z' });
+    await askAndCaptureNotice('tutor-limit');
+
+    await openWithUsage('wait', { count: 5, at: '2026-06-15T13:59:24.000Z' });
+    await askAndCaptureNotice('tutor-wait-a-minute');
+
+    await openWithUsage('long_replies', { count: 5, at: '2026-06-15T09:40:00.000Z', tokens: 50_000 });
+    await askAndCaptureNotice('tutor-long-replies');
+
+    await openWithUsage('shared_limit', { count: 0, at: LOOK_LOCK_FIXED_NOW_ISO });
+    await configureVisualAdapters(page, { quotaOverride: { aggregateDailyCapMicrousd: 0 } });
+    await askAndCaptureNotice('tutor-shared-limit');
+    await configureVisualAdapters(page, { quotaOverride: null });
 
     // =========================================================================
     // 5. Widget states: Walkthrough (6), Simulator (4), Config (6), Diagram (2)
