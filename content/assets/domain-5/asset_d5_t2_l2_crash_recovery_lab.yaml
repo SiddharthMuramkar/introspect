@@ -1,0 +1,139 @@
+asset_id: asset_d5_t2_l2_crash_recovery_lab
+lesson_id: topic-5-2-lesson-2
+widget_kind: what_if_lab
+title: "Mail-sending search: timeout, then restart"
+task_statement_ids:
+  - "5.3"
+  - "5.4"
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-22-task-statement-53-implement-error-propag"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "claude-code/best-practices#know-what-subagents-cost"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "agent-sdk/sessions#work-with-sessions"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner through a multi-agent search of an old Laravel app for code that sends mail:
+  three subagents run via the Messages API directly (so nothing is kept unless saved), one hits a
+  timeout that doesn't clear today, and the laptop restarts before the next group begins. Do not
+  reveal the winning combination (Up to three, Go on and name the gap, In files with a manifest,
+  With a summary of findings) before the learner reaches the goal. Help them connect each setting
+  to its row: capped retries give a temporary error a chance without hanging the run, naming the
+  gap preserves finished peer work, files with a manifest survive a restart, and a summary in the
+  next group's brief stops fresh subagents from searching everything again.
+lab:
+  form: guess_and_run
+  goal: "Give the failed search a second chance, name what is missing, and search nothing twice."
+  controls:
+    - type: options
+      id: tries
+      label: "Tries after the timeout"
+      start: none
+      options:
+        - { id: none, label: "None" }
+        - { id: up_to_three, label: "Up to three" }
+        - { id: no_limit, label: "No limit" }
+    - type: options
+      id: on_fail
+      label: "If it still fails"
+      joined: true
+      start: stop_all
+      options:
+        - { id: stop_all, label: "Stop all" }
+        - { id: go_on, label: "Go on, name the gap" }
+    - type: options
+      id: kept
+      label: "Findings are kept"
+      joined: true
+      start: memory
+      options:
+        - { id: memory, label: "In memory" }
+        - { id: files, label: "In files, with a manifest" }
+    - type: options
+      id: brief
+      label: "The next group's brief"
+      joined: true
+      start: question_only
+      options:
+        - { id: question_only, label: "The question alone" }
+        - { id: with_summary, label: "With a summary of findings" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: goes_on, label: "The next group goes on" }
+      - { id: searches_again, label: "It searches everything again" }
+      - { id: never_starts, label: "It never starts" }
+  rows:
+    - id: failed_search
+      title: "The failed search"
+      outcomes:
+        - when: { tries: none }
+          right: false
+          text: "Gave up on the first timeout, though a second try often helps."
+        - when: { tries: up_to_three }
+          right: true
+          text: "Tried up to three times, then reported the timeout."
+        - when: { tries: no_limit }
+          right: false
+          text: "Still trying when the laptop restarted, stalling the run."
+    - id: finished_lists
+      title: "The two finished lists"
+      outcomes:
+        - when: { kept: memory }
+          right: false
+          text: "Gone after the laptop restarted; nothing was saved to disk."
+        - when: { kept: files }
+          right: true
+          text: "Still there after the restart, indexed by the manifest."
+    - id: report
+      title: "The report"
+      outcomes:
+        - when: { tries: no_limit }
+          right: false
+          text: "There is none; uncapped retries stalled before any report."
+        - when: { tries: [none, up_to_three], on_fail: stop_all }
+          right: false
+          text: "There is none; stopping all discarded the finished work."
+        - when: { tries: [none, up_to_three], on_fail: go_on }
+          right: true
+          text: "Names the gap alongside what the other searches finished."
+    - id: next_group
+      title: "The next group"
+      outcomes:
+        - when: { tries: no_limit }
+          right: false
+          text: "Never starts; the timed-out worker was still retrying at restart."
+        - when: { tries: [none, up_to_three], on_fail: stop_all }
+          right: false
+          text: "Never starts; the run stopped when one search failed."
+        - when: { tries: [none, up_to_three], on_fail: go_on, kept: memory }
+          right: false
+          text: "Searches everything again; the in-memory lists vanished at restart."
+        - when: { tries: [none, up_to_three], on_fail: go_on, kept: files, brief: question_only }
+          right: false
+          text: "Searches everything again; the brief held only the question."
+        - when: { tries: [none, up_to_three], on_fail: go_on, kept: files, brief: with_summary }
+          right: true
+          text: "Goes on from the saved lists and summary, skipping done work."
+  results:
+    - when: { tries: no_limit }
+      line: "It never starts."
+      why: "Uncapped retries hung until the restart, so no report ran and the next group never started."
+    - when: { tries: [none, up_to_three], on_fail: stop_all }
+      line: "It never starts."
+      why: "Stopping all after one failure blocked the report and kept the next group from starting."
+    - when: { tries: [none, up_to_three], on_fail: go_on, kept: memory }
+      line: "It searches everything again."
+      why: "The restart wiped findings kept in memory, so the next group has to redo all three searches."
+    - when: { tries: [none, up_to_three], on_fail: go_on, kept: files, brief: question_only }
+      line: "It searches everything again."
+      why: "The files survived the restart, yet a bare question leaves fresh subagents redoing done work."
+    - when: { tries: none, on_fail: go_on, kept: files, brief: with_summary }
+      line: "The next group goes on, yet the timeout got no retry."
+      why: "Files, manifest and summary let the next group move on, but skipping retries gave up too fast."
+    - when: { tries: up_to_three, on_fail: go_on, kept: files, brief: with_summary }
+      line: "The next group goes on."
+      why: "Capped retries, files with a manifest, gap reporting and a findings summary keep work moving."
