@@ -285,12 +285,13 @@ describe('Ticket #66 — Show me another way (unified path, low effort, per-step
     expect(step0Tools).toEqual(
       expect.arrayContaining([
         'open_architecture_diagram',
-        'open_simulation_lab',
         'open_config_inspector',
         'open_scenario_walkthrough',
         'open_concept_check',
       ])
     );
+    // Step 1 does not list another_way_simulators (and already shows hook_lifecycle) (#167)
+    expect(step0Tools).not.toContain('open_simulation_lab');
     expect(step0Tools).not.toContain('open_lesson_widget');
     expect(step0Tools).not.toContain('advance_beat');
     expect(capturedPayloads[1].tools ?? []).toHaveLength(0);

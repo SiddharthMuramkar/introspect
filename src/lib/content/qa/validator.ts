@@ -14,6 +14,7 @@ import {
   type SourceRefInput,
   type TopicTestItemDocument,
 } from '@/lib/content/schemas';
+import { findSimulatorListProblems } from '@/lib/ai/another-way-simulators';
 import { listAuthoredTutorRefs } from '@/lib/content/authored-tutor-refs';
 import { detectOutOfScopeSubtree } from '@/lib/pinecone/corpus-manifest';
 import {
@@ -287,11 +288,26 @@ export function runDraftPrQaOnLoadedRelease(
   // ============================================================================
   // 1b. Lesson v2 Teaching Step & Quiz structural integrity (defense-in-depth for both YAML & DB loads)
   // ============================================================================
+  const allReleaseAssets = loaded.lessons.flatMap((bundle) =>
+    bundle.assets.map((loadedAsset) => loadedAsset.asset)
+  );
   for (const bundle of loaded.lessons) {
     const lesson = bundle.lesson;
     const beatIds = new Set(lesson.teaching_beats.map((b) => b.beat_id));
     const stepAssetIds = new Set(lesson.teaching_beats.flatMap((b) => b.asset_ids));
     const assetById = new Map(bundle.assets.map((a) => [a.asset.asset_id, a.asset]));
+
+    for (const problem of findSimulatorListProblems(lesson.teaching_beats, allReleaseAssets)) {
+      blockers.push({
+        code: 'INVALID_ANOTHER_WAY_SIMULATOR',
+        severity: 'blocker',
+        category: 'structural_integrity',
+        targetType: 'lesson',
+        targetId: lesson.lesson_id,
+        message: `Lesson "${lesson.lesson_id}": ${problem.message}`,
+        detail: { beatId: problem.beatId },
+      });
+    }
 
     const seenStepConceptCheckIds = new Set<string>();
     for (const beat of lesson.teaching_beats) {

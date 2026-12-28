@@ -57,6 +57,7 @@ import type {
   DataTurnStatusPayload,
   DataWidgetFallbackPayload,
   PersistedSurfaceDTO,
+  SimulationArchetype,
   SurfaceProjection,
   TutorRequestBody,
   TutorUIMessage,
@@ -95,6 +96,7 @@ import {
 import {
   startOrResumeLessonSession,
 } from '@/lib/lesson/session-service';
+import { compileAuthoredWidgetAsset } from '@/lib/lesson/step-widgets';
 import { buildPineconeDegradationPayload } from '@/lib/limits/degradation';
 import {
   evaluateDependencyOutageAlert,
@@ -116,8 +118,36 @@ import {
   MAX_EXTRA_WIDGETS_PER_STEP,
   SHOW_ANOTHER_WAY_INTRO_CLOSING_INSTRUCTION,
   SHOW_ANOTHER_WAY_WORDS_ONLY_CLOSING_INSTRUCTION,
+  buildNewViewIntroClosingInstruction,
   buildShowAnotherWayDirective,
 } from './another-way';
+import {
+  loadReleaseSimulatorAssets,
+  openableSimulators,
+  readAllowedSimulatorsForBeat,
+  simulatorForStep,
+  type SimulatorAsset,
+  type SimulatorStep,
+} from './another-way-simulators';
+import { extractWrongFirstTry } from './prompt/first-try-block';
+import { scanSection17Exclusions } from '@/lib/content/qa/section17-scanner';
+import { WIDGET_MAX_DEFAULT_HEIGHT_PX } from '@/lib/widget-heights/check';
+import { NewViewRefusedError, assertNewViewMayBeShown, type ViewProblem } from './view-checks';
+import {
+  checkViewText,
+  describeFinishedView,
+  introductionToShowForViews,
+  type FinishedView,
+  type OpenQuestion,
+} from './view-controls';
+import { HEIGHT_MARGIN_PX, estimateSimulationOpeningHeight } from './view-height';
+import {
+  buildSafeWordsOnlyFallback,
+  promisesUnopenedView,
+  stripRawToolMarkupAndWidgetJson,
+} from './view-prose-guard';
+import { withoutRightChoices } from './view-right-choice';
+import { tagMeaningLines } from './view-tags';
 import {
   buildCompactedPromptContext,
   buildDebriefCompactedPromptContext,
@@ -311,7 +341,6 @@ const STATIC_TOOL_NAMES = new Set([
   'open_scenario_walkthrough',
   'patch_widget',
 ]);
-const DSML_ARTIFACT_RE = /<[｜|]\s*DSML\s*[｜|][^]*$/i;
 
 /** What the Tutor gets for one number that a search found in this turn. */
 interface SearchEvidence {
@@ -942,8 +971,8 @@ async function runProductionTutorTurnRegistered(
     lessonLoadedContext?.lesson.title ||
     'Current step';
   const currentStepIdea =
-    currentBeat?.learner?.explain ||
     currentBeat?.targetConcept ||
+    currentBeat?.learner?.explain ||
     (typeof lessonLoadedContext?.lesson.blueprint.learning_goal === 'string'
       ? lessonLoadedContext.lesson.blueprint.learning_goal
       : '');
@@ -1201,6 +1230,124 @@ async function runProductionTutorTurnRegistered(
     };
   });
 
+  const parseJsonRecord = (value: unknown): Record<string, unknown> | null => {
+    if (typeof value === 'string') {
+      try {
+        const parsed = JSON.parse(value);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : null;
+      } catch {
+        return null;
+      }
+    }
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  };
+
+  const extractConceptCheckPromptFromSnapshot = (
+    snapshot: unknown,
+    stateObj?: Record<string, unknown> | null
+  ): string => {
+    const snap = parseJsonRecord(snapshot);
+    const createSurface = parseJsonRecord(snap?.createSurface);
+    const components = Array.isArray(createSurface?.components)
+      ? createSurface.components
+      : [];
+    for (const comp of components) {
+      const rec = parseJsonRecord(comp);
+      if (typeof rec?.prompt === 'string' && rec.prompt.trim().length > 0) {
+        return rec.prompt.trim();
+      }
+    }
+    if (typeof stateObj?.prompt === 'string' && stateObj.prompt.trim().length > 0) {
+      return stateObj.prompt.trim();
+    }
+    return '';
+  };
+
+  const conceptCheckPromptBySurfaceId = new Map<string, string>();
+  for (const s of orderedSurfaces) {
+    if (s.widgetKind !== 'concept_check') continue;
+    const promptText = extractConceptCheckPromptFromSnapshot(
+      s.createSurfaceMessage,
+      parseJsonRecord(s.state)
+    );
+    if (promptText) {
+      conceptCheckPromptBySurfaceId.set(s.surfaceId, promptText);
+    }
+  }
+
+  const loadOpenQuestionsOnCurrentStep = async (): Promise<OpenQuestion[]> => {
+    if (isDebrief || !isLessonStepView || !lessonLoadedContext) return [];
+    const pool = await getDbPool();
+    const res = await pool.query<{
+      surface_id: string;
+      asset_id: string | null;
+      beat_id: string | null;
+      beat_index: number | null;
+      state_json: unknown;
+      server_secrets_json: unknown;
+      public_snapshot_json: unknown;
+    }>(
+      `SELECT surface_id, asset_id, beat_id, beat_index, state_json, server_secrets_json, public_snapshot_json
+       FROM surfaces
+       WHERE session_id = $1 AND widget_kind = 'concept_check'`,
+      [sessionId]
+    );
+    const out: OpenQuestion[] = [];
+    for (const row of res.rows) {
+      if (quizSurfaceIds.has(row.surface_id)) continue;
+      const isCurrentStepAuthored =
+        (row.asset_id !== null && currentStepAuthoredAssetIds.has(row.asset_id)) ||
+        currentStepAuthoredSurfaceIds.has(row.surface_id);
+      const isCurrentStepExtra =
+        row.asset_id === null &&
+        (row.beat_id != null
+          ? row.beat_id === currentBeat?.beatId
+          : row.beat_index != null
+            ? row.beat_index === currentBeatIndex
+            : false);
+      if (!isCurrentStepAuthored && !isCurrentStepExtra) continue;
+
+      const st = parseJsonRecord(row.state_json) ?? {};
+      if (st.grading && typeof st.grading === 'object' && !Array.isArray(st.grading)) {
+        continue;
+      }
+      const secrets = parseJsonRecord(row.server_secrets_json) ?? {};
+      const rightIds = new Set<string>();
+      if (Array.isArray(secrets.correctOptionIds)) {
+        for (const id of secrets.correctOptionIds) {
+          if (typeof id === 'string') rightIds.add(id);
+        }
+      }
+      if (typeof secrets.correctOptionId === 'string') {
+        rightIds.add(secrets.correctOptionId);
+      }
+      if (typeof secrets.answerKey === 'string') {
+        rightIds.add(secrets.answerKey);
+      }
+      if (rightIds.size === 0) continue;
+
+      const rawOptions = Array.isArray(st.options) ? st.options : [];
+      const right: string[] = [];
+      const wrong: string[] = [];
+      for (const opt of rawOptions) {
+        if (!opt || typeof opt !== 'object') continue;
+        const o = opt as Record<string, unknown>;
+        if (typeof o.id !== 'string' || typeof o.label !== 'string') continue;
+        if (rightIds.has(o.id)) right.push(o.label);
+        else wrong.push(o.label);
+      }
+      if (right.length === 0) continue;
+      const promptText = extractConceptCheckPromptFromSnapshot(row.public_snapshot_json, st);
+      const prompt = `${promptText} ${typeof st.codeSnippet === 'string' ? st.codeSnippet : ''}`.trim();
+      out.push({ prompt, right, wrong });
+    }
+    return out;
+  };
+
   // Leave room to resend the pinned context with verified tool results for final prose.
   // History uses a 4-char estimate; the serialized provider estimate below budgets 3 UTF-8 bytes.
   const historyInputBudget = Math.floor(maxInputTokens * 3 / 8);
@@ -1212,7 +1359,13 @@ async function runProductionTutorTurnRegistered(
     quizQuestionIndex: effectiveQuizQuestionIndex,
   };
   const shownProjections = onlyChecksOnScreen(turnContext, effectiveProjections);
-  const [turnSources, lessonFacts, questionOnScreen] = await Promise.all([
+  const [
+    turnSources,
+    lessonFacts,
+    questionOnScreen,
+    releaseSimulatorAssets,
+    openQuestionsOnPage,
+  ] = await Promise.all([
     resolveTurnSources({
       ...turnContext,
       citations: initialCitations,
@@ -1230,6 +1383,12 @@ async function runProductionTutorTurnRegistered(
       learnerText: latestUserText,
       surfaceProjections: shownProjections,
     }),
+    !isDebrief && isLessonStepView && lessonLoadedContext?.lesson.contentReleaseId
+      ? getDbPool().then((pool) =>
+          loadReleaseSimulatorAssets(pool, lessonLoadedContext.lesson.contentReleaseId)
+        )
+      : ([] as SimulatorAsset[]),
+    loadOpenQuestionsOnCurrentStep(),
   ]);
   const sourceBudget = createSourceBudget(turnSources);
   const messageSources = sourceBudget.current();
@@ -1382,9 +1541,7 @@ async function runProductionTutorTurnRegistered(
   };
   const initialUserMessageJson = buildSanitizedUserMessageJson();
   const currentCleanVisibleText = (): string => {
-    const stripped = DSML_ARTIFACT_RE.test(accumulatedAssistantText)
-      ? accumulatedAssistantText.replace(DSML_ARTIFACT_RE, '').trimEnd()
-      : accumulatedAssistantText;
+    const stripped = stripRawToolMarkupAndWidgetJson(accumulatedAssistantText);
     return scrubSecretText(stripped, redactionState.knownSecretLiterals);
   };
   attachActiveTurnSnapshotProvider(turn.id, () => ({
@@ -1451,7 +1608,10 @@ async function runProductionTutorTurnRegistered(
     }
   };
   const widgetFailuresByKind = new Map<WidgetKind, number>();
+  let lessonNewViewFailuresThisTurn = 0;
+  const finishedNewViewsThisTurn: FinishedView[] = [];
   let lastWidgetRepairNote: { widgetKind: WidgetKind; error: string } | null = null;
+  let pendingTagRepairHint: string | null = null;
   let searchDocsCalledThisTurn = false;
   let searchQueue: Promise<void> = Promise.resolve();
   let searchAttempts = 0;
@@ -1465,19 +1625,108 @@ async function runProductionTutorTurnRegistered(
   const createdLessonViewsThisTurn: DataNewViewPayload[] = [];
   const pendingNewViewEmitBySurfaceId = new Map<string, DataNewViewPayload>();
 
+  const syllabusRulesForNewView = (lessonLoadedContext?.outOfScopeRules ?? []).map((rule) => ({
+    rule_id: rule.ruleId,
+    title: rule.title,
+    keywords: rule.keywords,
+  }));
+  const newViewCheckContext = {
+    syllabusRules: syllabusRulesForNewView,
+    openQuestions: openQuestionsOnPage,
+  };
+
+  const stepAllowedSimulators: SimulationArchetype[] =
+    !isDebrief && lessonLoadedContext
+      ? readAllowedSimulatorsForBeat(
+          lessonLoadedContext.lesson.blueprint,
+          currentBeat?.beatId,
+          currentBeatIndex
+        )
+      : [];
+  const stepOpenedSimulators = (): SimulationArchetype[] =>
+    [...currentStepExtraSurfaceById.values()]
+      .filter((s) => s.widgetKind === 'simulation_lab')
+      .map((s) => (s.state as Record<string, unknown> | undefined)?.archetype)
+      .filter(isSimulationArchetype);
+  const currentStepSimulatorSpec = (): SimulatorStep => ({
+    assetIds: currentBeat?.assetIds ?? [],
+    allowed: stepAllowedSimulators,
+    opened: stepOpenedSimulators(),
+  });
+  const currentOpenableSimulators = (): SimulatorAsset[] =>
+    !isDebrief && isLessonStepView
+      ? openableSimulators(currentStepSimulatorSpec(), releaseSimulatorAssets)
+      : [];
+
+  const authoredWidgetTitlesOnStep = (lessonLoadedContext?.lesson.widgetAssets ?? [])
+    .filter((a) => currentStepAuthoredAssetIds.has(a.assetId))
+    .map((a) => a.title)
+    .filter((t) => typeof t === 'string' && t.trim().length > 0);
+  const currentStepWidgetFocus = [
+    authoredWidgetTitlesOnStep.length > 0
+      ? `Authored widget: ${authoredWidgetTitlesOnStep.join(', ')}`
+      : '',
+    currentBeat?.checkGoal ? currentBeat.checkGoal.trim() : '',
+  ]
+    .filter(Boolean)
+    .join(' — ');
+  const currentStepEarlierCases = (): string[] => {
+    const list: string[] = [];
+    if (currentBeat?.learner?.title?.trim()) {
+      list.push(`This step: ${currentBeat.learner.title.trim()}`);
+    }
+    for (const extra of currentStepExtraSurfaceById.values()) {
+      const stateObj = (extra.state ?? {}) as Record<string, unknown>;
+      const label =
+        extra.title?.trim() ||
+        (typeof stateObj.prompt === 'string' ? stateObj.prompt.trim().slice(0, 100) : '') ||
+        extra.widgetKind;
+      if (label) list.push(label);
+    }
+    return list;
+  };
+  const currentStepConceptCheckSurfaceIds = [
+    ...currentStepAuthoredSurfaceIds,
+    ...(currentBeat?.assetIds ?? []),
+    ...currentStepExtraSurfaceIds,
+  ].filter((id) => !quizSurfaceIds.has(id));
+  const currentStepWrongFirstTry =
+    !isDebrief && isLessonStepView
+      ? extractWrongFirstTry(
+          effectiveProjections,
+          currentStepConceptCheckSurfaceIds,
+          conceptCheckPromptBySurfaceId
+        )
+      : null;
+
+  const buildStepShowAnotherWayDirective = (opts: {
+    capReached: boolean;
+    preferredWidgetKind?: WidgetKind;
+  }) =>
+    buildShowAnotherWayDirective({
+      stepTitle: currentStepTitle,
+      stepIdea: currentStepIdea,
+      widgetFocus: currentStepWidgetFocus || undefined,
+      earlierCases: currentStepEarlierCases(),
+      authoredWidgetKinds: authoredWidgetKindsOnStep,
+      existingExtraWidgetKinds: currentStepExtraWidgetKinds,
+      preferredWidgetKind: opts.preferredWidgetKind,
+      openableSimulators: currentOpenableSimulators().map((asset) => ({
+        archetype: asset.archetype,
+        title: asset.title,
+        scenarioSummary: asset.scenario_summary,
+      })),
+      wrongFirstTry: currentStepWrongFirstTry,
+      capReached: opts.capReached,
+    });
+
   // Unified "Show me another way" state shared by BOTH the button and typed widget requests (#66)
   let showAnotherWayCapReached =
     showAnotherWayButtonRequested && remainingExtraSlotsForStep() <= 0;
   let showAnotherWayMode =
     showAnotherWayButtonRequested && !showAnotherWayCapReached;
   let activeShowAnotherWayDirective: string | null = showAnotherWayButtonRequested
-    ? buildShowAnotherWayDirective({
-        stepTitle: currentStepTitle,
-        stepIdea: currentStepIdea,
-        authoredWidgetKinds: authoredWidgetKindsOnStep,
-        existingExtraWidgetKinds: currentStepExtraWidgetKinds,
-        capReached: showAnotherWayCapReached,
-      })
+    ? buildStepShowAnotherWayDirective({ capReached: showAnotherWayCapReached })
     : null;
   let extraWidgetsCreatedThisTurn = 0;
 
@@ -1699,13 +1948,17 @@ async function runProductionTutorTurnRegistered(
       const executeWidgetWithSelfRepair = async <TResult extends Record<string, unknown>>(
         kind: WidgetKind,
         surfaceIdHint: string | undefined,
-        runFn: () => Promise<TResult>
+        runFn: () => Promise<TResult>,
+        options?: { isNewView?: boolean }
       ): Promise<Record<string, unknown>> => {
         if (turnAbort.signal.aborted) {
           return { ok: false, aborted: true };
         }
 
-        const priorFailures = widgetFailuresByKind.get(kind) ?? 0;
+        const countsTowardLessonNewViewCap = !isDebrief && Boolean(options?.isNewView);
+        const priorFailures = countsTowardLessonNewViewCap
+          ? lessonNewViewFailuresThisTurn
+          : (widgetFailuresByKind.get(kind) ?? 0);
         if (priorFailures >= 2) {
           return {
             ok: false,
@@ -1749,7 +2002,12 @@ async function runProductionTutorTurnRegistered(
             ]);
           }
 
-          return await runFn();
+          const runResult = await runFn();
+          if (runResult.ok !== false) {
+            lastWidgetRepairNote = null;
+            pendingTagRepairHint = null;
+          }
+          return runResult;
         } catch (err) {
           if (isTurnFencedError(err)) {
             abortFencedTurn();
@@ -1760,13 +2018,7 @@ async function runProductionTutorTurnRegistered(
             return {
               ok: false,
               capReached: true,
-              instruction: buildShowAnotherWayDirective({
-                stepTitle: currentStepTitle,
-                stepIdea: currentStepIdea,
-                authoredWidgetKinds: authoredWidgetKindsOnStep,
-                existingExtraWidgetKinds: currentStepExtraWidgetKinds,
-                capReached: true,
-              }),
+              instruction: buildStepShowAnotherWayDirective({ capReached: true }),
             };
           }
           const rawReason = err instanceof Error ? err.message : String(err);
@@ -1774,7 +2026,10 @@ async function runProductionTutorTurnRegistered(
             scrubSecretText(rawReason, redactionState.knownSecretLiterals)
           );
           const nextFailures = priorFailures + 1;
-          widgetFailuresByKind.set(kind, nextFailures);
+          widgetFailuresByKind.set(kind, (widgetFailuresByKind.get(kind) ?? 0) + 1);
+          if (countsTowardLessonNewViewCap) {
+            lessonNewViewFailuresThisTurn = nextFailures;
+          }
 
           if (nextFailures === 1) {
             lastWidgetRepairNote = { widgetKind: kind, error: safeReason };
@@ -1784,11 +2039,14 @@ async function runProductionTutorTurnRegistered(
               attempt: 1,
               error: safeReason,
               instruction:
-                'A2UI validation failed on attempt 1. Fix the schema/parameter error and retry ONCE.',
+                err instanceof NewViewRefusedError
+                  ? safeReason
+                  : 'A2UI validation failed on attempt 1. Fix the schema/parameter error and retry ONCE.',
             };
           }
 
           lastWidgetRepairNote = null;
+          pendingTagRepairHint = null;
           // Second failure: leave ALL committed surfaces & drafts untouched, emit data-widget-fallback
           // with static learner-safe copy (never exposing raw internal error text to SSE/DB).
           const fallbackPayload: DataWidgetFallbackPayload = {
@@ -1812,7 +2070,7 @@ async function runProductionTutorTurnRegistered(
             fallbackActivated: true,
             error: safeReason,
             instruction:
-              'Widget creation could not complete. Existing surfaces and learner drafts were preserved intact. Do NOT mention any error, widget failure, or retry—explain the current step\'s idea clearly in plain words from a fresh angle.',
+              'Widget creation could not complete. Existing surfaces and learner drafts were preserved intact. Do NOT mention any error, widget failure, or retry, and do NOT promise a view—explain the current step\'s idea clearly in plain words using a new example.',
           };
         }
       };
@@ -1832,13 +2090,7 @@ async function runProductionTutorTurnRegistered(
           return {
             ok: false,
             capReached: true,
-            instruction: buildShowAnotherWayDirective({
-              stepTitle: currentStepTitle,
-              stepIdea: currentStepIdea,
-              authoredWidgetKinds: authoredWidgetKindsOnStep,
-              existingExtraWidgetKinds: currentStepExtraWidgetKinds,
-              capReached: true,
-            }),
+            instruction: buildStepShowAnotherWayDirective({ capReached: true }),
           };
         }
         return null;
@@ -1974,13 +2226,9 @@ async function runProductionTutorTurnRegistered(
               };
             }
             const capReached = remainingExtraSlotsForStep() <= 0;
-            activeShowAnotherWayDirective = buildShowAnotherWayDirective({
-              stepTitle: currentStepTitle,
-              stepIdea: currentStepIdea,
-              authoredWidgetKinds: authoredWidgetKindsOnStep,
-              existingExtraWidgetKinds: currentStepExtraWidgetKinds,
-              preferredWidgetKind: input.preferredWidgetKind,
+            activeShowAnotherWayDirective = buildStepShowAnotherWayDirective({
               capReached,
+              preferredWidgetKind: input.preferredWidgetKind,
             });
             if (capReached) {
               showAnotherWayCapReached = true;
@@ -2375,77 +2623,93 @@ async function runProductionTutorTurnRegistered(
             );
             let succeeded = false;
             try {
-              const res = await executeWidgetWithSelfRepair('config_inspector', targetSurfaceId, async () => {
-                const citations = currentCitations
-                  .filter((citation) => input.citations?.includes(citation.index) && isAllowedOfficialUrl(citation.citationUrl))
-                  .map((citation) => citation.index);
-                const compiled = compileConfigInspectorSurface({
-                  surfaceId: targetSurfaceId,
-                  useStagePrefix: true,
-                  sessionId,
-                  title: input.title,
-                  subtitle: input.subtitle,
-                  configFormat: input.configFormat,
-                  tabs: input.tabs,
-                  referenceFiles: input.referenceFiles,
-                  activeTab: input.activeTab,
-                  activeFileId: input.activeFileId,
-                  tutorAnnotation: input.tutorAnnotation,
-                  hint: input.hint,
-                  citations,
-                });
+              const res = await executeWidgetWithSelfRepair(
+                'config_inspector',
+                targetSurfaceId,
+                async () => {
+                  if (!isDebrief) {
+                    assertNewViewMayBeShown(
+                      { kind: 'config_inspector', input },
+                      newViewCheckContext
+                    );
+                  }
+                  const citations = currentCitations
+                    .filter((citation) => input.citations?.includes(citation.index) && isAllowedOfficialUrl(citation.citationUrl))
+                    .map((citation) => citation.index);
+                  const compiled = compileConfigInspectorSurface({
+                    surfaceId: targetSurfaceId,
+                    useStagePrefix: true,
+                    sessionId,
+                    title: input.title,
+                    subtitle: input.subtitle,
+                    configFormat: input.configFormat,
+                    tabs: input.tabs,
+                    referenceFiles: input.referenceFiles,
+                    activeTab: input.activeTab,
+                    activeFileId: input.activeFileId,
+                    tutorAnnotation: input.tutorAnnotation,
+                    hint: input.hint,
+                    citations,
+                  });
 
-                const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
-                  scrubStrings: true,
-                  knownSecretLiterals: redactionState.knownSecretLiterals,
-                });
-                const scrubbedState = redactSecretsDeep(compiled.state, {
-                  scrubStrings: true,
-                  knownSecretLiterals: redactionState.knownSecretLiterals,
-                });
+                  const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
+                    scrubStrings: true,
+                    knownSecretLiterals: redactionState.knownSecretLiterals,
+                  });
+                  const scrubbedState = redactSecretsDeep(compiled.state, {
+                    scrubStrings: true,
+                    knownSecretLiterals: redactionState.knownSecretLiterals,
+                  });
 
-                await assertTurnNotFenced();
-                const persisted = await upsertProductionSurface({
-                  sessionId,
-                  fencedTurn,
-                  surfaceId: compiled.surfaceId,
-                  placement: 'stage',
-                  widgetKind: 'config_inspector',
-                  title: compiled.title,
-                  createSurfaceMessage: scrubbedMessage,
-                  state: scrubbedState,
-                  serverSecrets:
-                    'serverSecrets' in compiled
-                      ? (compiled as { serverSecrets?: Record<string, unknown> | null }).serverSecrets
-                      : undefined,
-                  activateStageTab: true,
-                  beatIndex: !isDebrief ? currentBeatIndex : null,
-                  beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
-                  maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
-                });
+                  await assertTurnNotFenced();
+                  const persisted = await upsertProductionSurface({
+                    sessionId,
+                    fencedTurn,
+                    surfaceId: compiled.surfaceId,
+                    placement: 'stage',
+                    widgetKind: 'config_inspector',
+                    title: compiled.title,
+                    createSurfaceMessage: scrubbedMessage,
+                    state: scrubbedState,
+                    serverSecrets:
+                      'serverSecrets' in compiled
+                        ? (compiled as { serverSecrets?: Record<string, unknown> | null }).serverSecrets
+                        : undefined,
+                    activateStageTab: true,
+                    beatIndex: !isDebrief ? currentBeatIndex : null,
+                    beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
+                    maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
+                  });
 
-                recordCreatedLessonExtraSurface(persisted);
-                emitValidatedA2ui({
-                  surfaceId: persisted.surfaceId,
-                  placement: persisted.placement,
-                  widgetKind: persisted.widgetKind,
-                  title: persisted.title,
-                  revision: persisted.revision,
-                  ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
-                  ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
-                  messages: [persisted.createSurfaceMessage],
-                });
+                  recordCreatedLessonExtraSurface(persisted);
+                  if (!isDebrief) {
+                    finishedNewViewsThisTurn.push(
+                      describeFinishedView({ kind: 'config_inspector', input })
+                    );
+                  }
+                  emitValidatedA2ui({
+                    surfaceId: persisted.surfaceId,
+                    placement: persisted.placement,
+                    widgetKind: persisted.widgetKind,
+                    title: persisted.title,
+                    revision: persisted.revision,
+                    ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
+                    ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
+                    messages: [persisted.createSurfaceMessage],
+                  });
 
-                succeeded = true;
-                return {
-                  ok: true,
-                  surfaceId: persisted.surfaceId,
-                  placement: persisted.placement,
-                  widgetKind: persisted.widgetKind,
-                  revision: persisted.revision,
-                  citations,
-                };
-              });
+                  succeeded = true;
+                  return {
+                    ok: true,
+                    surfaceId: persisted.surfaceId,
+                    placement: persisted.placement,
+                    widgetKind: persisted.widgetKind,
+                    revision: persisted.revision,
+                    citations,
+                  };
+                },
+                { isNewView: true }
+              );
               return res;
             } finally {
               slot.release(succeeded);
@@ -2526,70 +2790,89 @@ async function runProductionTutorTurnRegistered(
             );
             let succeeded = false;
             try {
-              return await executeWidgetWithSelfRepair('architecture_diagram', targetSurfaceId, async () => {
-                const compiled = compileArchitectureDiagramSurface({
-                  surfaceId: targetSurfaceId,
-                  useStagePrefix: true,
-                  title: input.title,
-                  subtitle: input.subtitle,
-                  layout: input.layout,
-                  nodes: input.nodes,
-                  edges: input.edges,
-                  participants: input.participants,
-                  messages: input.messages,
-                  activeTraceNodeIds: input.activeTraceNodeIds,
-                  activeTraceEdgeIds: input.activeTraceEdgeIds,
-                  tutorAnnotation: input.tutorAnnotation,
-                  citations: input.citations,
-                });
+              return await executeWidgetWithSelfRepair(
+                'architecture_diagram',
+                targetSurfaceId,
+                async () => {
+                  if (!isDebrief) {
+                    assertNewViewMayBeShown(
+                      { kind: 'architecture_diagram', input },
+                      newViewCheckContext
+                    );
+                  }
+                  const compiled = compileArchitectureDiagramSurface({
+                    surfaceId: targetSurfaceId,
+                    useStagePrefix: true,
+                    title: input.title,
+                    subtitle: input.subtitle,
+                    layout: input.layout,
+                    nodes: input.nodes,
+                    edges: input.edges,
+                    participants: input.participants,
+                    messages: input.messages,
+                    activeTraceNodeIds: input.activeTraceNodeIds,
+                    activeTraceEdgeIds: input.activeTraceEdgeIds,
+                    tutorAnnotation: input.tutorAnnotation,
+                    citations: input.citations,
+                  });
 
-                const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
-                  scrubStrings: true,
-                  knownSecretLiterals: redactionState.knownSecretLiterals,
-                });
-                const scrubbedState = redactSecretsDeep(compiled.state, {
-                  scrubStrings: true,
-                  knownSecretLiterals: redactionState.knownSecretLiterals,
-                });
+                  const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
+                    scrubStrings: true,
+                    knownSecretLiterals: redactionState.knownSecretLiterals,
+                  });
+                  const scrubbedState = redactSecretsDeep(compiled.state, {
+                    scrubStrings: true,
+                    knownSecretLiterals: redactionState.knownSecretLiterals,
+                  });
 
-                await assertTurnNotFenced();
-                const persisted = await upsertProductionSurface({
-                  sessionId,
-                  fencedTurn,
-                  surfaceId: compiled.surfaceId,
-                  placement: 'stage',
-                  widgetKind: 'architecture_diagram',
-                  title: compiled.title,
-                  createSurfaceMessage: scrubbedMessage,
-                  state: scrubbedState,
-                  activateStageTab: true,
-                  beatIndex: !isDebrief ? currentBeatIndex : null,
-                  beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
-                  maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
-                });
+                  await assertTurnNotFenced();
+                  const persisted = await upsertProductionSurface({
+                    sessionId,
+                    fencedTurn,
+                    surfaceId: compiled.surfaceId,
+                    placement: 'stage',
+                    widgetKind: 'architecture_diagram',
+                    title: compiled.title,
+                    createSurfaceMessage: scrubbedMessage,
+                    state: scrubbedState,
+                    activateStageTab: true,
+                    beatIndex: !isDebrief ? currentBeatIndex : null,
+                    beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
+                    maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
+                  });
 
-                recordCreatedLessonExtraSurface(persisted);
-                emitValidatedA2ui({
-                  surfaceId: persisted.surfaceId,
-                  placement: persisted.placement,
-                  widgetKind: persisted.widgetKind,
-                  title: persisted.title,
-                  revision: persisted.revision,
-                  ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
-                  ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
-                  messages: [persisted.createSurfaceMessage],
-                });
+                  recordCreatedLessonExtraSurface(persisted);
+                  if (!isDebrief) {
+                    finishedNewViewsThisTurn.push(
+                      describeFinishedView({
+                        kind: 'architecture_diagram',
+                        input,
+                      })
+                    );
+                  }
+                  emitValidatedA2ui({
+                    surfaceId: persisted.surfaceId,
+                    placement: persisted.placement,
+                    widgetKind: persisted.widgetKind,
+                    title: persisted.title,
+                    revision: persisted.revision,
+                    ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
+                    ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
+                    messages: [persisted.createSurfaceMessage],
+                  });
 
-                succeeded = true;
-                return {
-                  ok: true,
-                  surfaceId: persisted.surfaceId,
-                  placement: persisted.placement,
-                  widgetKind: persisted.widgetKind,
-                  layout: input.layout,
-                  revision: persisted.revision,
-                };
-              });
+                  succeeded = true;
+                  return {
+                    ok: true,
+                    surfaceId: persisted.surfaceId,
+                    placement: persisted.placement,
+                    widgetKind: persisted.widgetKind,
+                    layout: input.layout,
+                    revision: persisted.revision,
+                  };
+                },
+                { isNewView: true }
+              );
             } finally {
               slot.release(succeeded);
             }
@@ -2599,7 +2882,7 @@ async function runProductionTutorTurnRegistered(
         // 3. open_simulation_lab (Stage — all 5 CCA-F archetypes)
         open_simulation_lab: tool({
           description:
-            'Open a persistent Stage SimulationLab backed by a deterministic $0 declarative state machine across all 5 CCA-F archetypes (agentic_loop, hook_lifecycle, tool_choice_router, context_compaction, validation_retry). Keep scenarioSummary concise (<= 550 chars) and tutorAnnotation <= 550 chars. Preserves existing learner config and notes.',
+            'Open a persistent Stage SimulationLab backed by a deterministic $0 declarative state machine across all 5 CCA-F archetypes (agentic_loop, hook_lifecycle, tool_choice_router, context_compaction, validation_retry). On a Lesson step it opens with its own Lesson title and case; leave tutorAnnotation blank unless you have a very short 1-sentence note so the view stays within the 1,140 px opening height.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             archetype: z
@@ -2633,65 +2916,164 @@ async function runProductionTutorTurnRegistered(
             const targetIdHint = targetSurfaceId || `stage_sim_${input.archetype}`;
             let succeeded = false;
             try {
-              return await executeWidgetWithSelfRepair('simulation_lab', targetIdHint, async () => {
-                const compiled = compileSimulationLabSurface({
-                  surfaceId: targetSurfaceId || `sim_${input.archetype}`,
-                  useStagePrefix: true,
-                  archetype: input.archetype,
-                  title: input.title,
-                  scenarioSummary: input.scenarioSummary,
-                  config: input.archetype === 'hook_lifecycle' ? DEFAULT_SIMULATION_CONFIG : undefined,
-                  tutorAnnotation: input.tutorAnnotation,
-                  citations: input.citations,
-                });
+              return await executeWidgetWithSelfRepair(
+                'simulation_lab',
+                targetIdHint,
+                async () => {
+                  let compiled: {
+                    surfaceId: string;
+                    title: string;
+                    createSurfaceMessage: Record<string, unknown>;
+                    state: Record<string, unknown>;
+                  };
+                  let finishedSim: FinishedView | null = null;
 
-                const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
-                  scrubStrings: true,
-                  knownSecretLiterals: redactionState.knownSecretLiterals,
-                });
-                const scrubbedState = redactSecretsDeep(compiled.state, {
-                  scrubStrings: true,
-                  knownSecretLiterals: redactionState.knownSecretLiterals,
-                });
+                  if (!isDebrief) {
+                    const simLookup = simulatorForStep(
+                      input.archetype,
+                      currentStepSimulatorSpec(),
+                      releaseSimulatorAssets
+                    );
+                    if (!simLookup.ok) {
+                      throw new NewViewRefusedError([
+                        { code: 'simulator_not_allowed', message: simLookup.reason },
+                      ]);
+                    }
+                    finishedSim = describeFinishedView({
+                      kind: 'simulation_lab',
+                      asset: simLookup.asset,
+                    });
+                    const simProblems: ViewProblem[] = [
+                      ...checkViewText(
+                        input.tutorAnnotation,
+                        finishedSim,
+                        '"tutorAnnotation"',
+                        openQuestionsOnPage
+                      ),
+                    ];
+                    if (input.tutorAnnotation?.trim()) {
+                      const scopeHits = scanSection17Exclusions(
+                        [
+                          {
+                            targetType: 'lesson_asset',
+                            targetId: simLookup.asset.asset_id,
+                            field: 'tutorAnnotation',
+                            text: input.tutorAnnotation,
+                          },
+                        ],
+                        syllabusRulesForNewView
+                      );
+                      for (const matched of new Set(scopeHits.map((v) => v.matchedText))) {
+                        simProblems.push({
+                          code: 'out_of_scope',
+                          message: `"${matched}" isn't part of this exam. Use a case without it.`,
+                        });
+                      }
+                    }
+                    const simHeight = estimateSimulationOpeningHeight(simLookup.asset, {
+                      tutorAnnotation: input.tutorAnnotation,
+                    });
+                    if (simHeight.totalPx > WIDGET_MAX_DEFAULT_HEIGHT_PX - HEIGHT_MARGIN_PX) {
+                      simProblems.push({
+                        code: 'too_tall',
+                        message: input.tutorAnnotation?.trim()
+                          ? `This view would open at about ${Math.round(simHeight.totalPx)} px (limit ${WIDGET_MAX_DEFAULT_HEIGHT_PX} px). Leave out tutorAnnotation when opening this simulator so it fits cleanly.`
+                          : `This view would open at about ${Math.round(simHeight.totalPx)} px (limit ${WIDGET_MAX_DEFAULT_HEIGHT_PX} px). Pick a more compact view kind for this step.`,
+                      });
+                    }
+                    if (simProblems.length > 0) {
+                      throw new NewViewRefusedError(simProblems);
+                    }
+                    const authoredCompiled = compileAuthoredWidgetAsset({
+                      asset: { ...simLookup.asset, asset_id: targetSurfaceId || `sim_${input.archetype}` },
+                      sessionId,
+                      citationIndices: input.citations ?? [],
+                    });
+                    if (input.tutorAnnotation?.trim()) {
+                      const patched = applyAllowlistedPatch(
+                        authoredCompiled.createSurfaceMessage,
+                        { tutorAnnotation: input.tutorAnnotation.trim() },
+                        { widgetKind: 'simulation_lab' }
+                      );
+                      compiled = {
+                        surfaceId: authoredCompiled.surfaceId,
+                        title: authoredCompiled.title,
+                        createSurfaceMessage: patched.nextCreateSurfaceMessage,
+                        state: patched.nextState,
+                      };
+                    } else {
+                      compiled = {
+                        surfaceId: authoredCompiled.surfaceId,
+                        title: authoredCompiled.title,
+                        createSurfaceMessage: authoredCompiled.createSurfaceMessage,
+                        state: authoredCompiled.state,
+                      };
+                    }
+                  } else {
+                    compiled = compileSimulationLabSurface({
+                      surfaceId: targetSurfaceId || `sim_${input.archetype}`,
+                      useStagePrefix: true,
+                      archetype: input.archetype,
+                      title: input.title,
+                      scenarioSummary: input.scenarioSummary,
+                      config: input.archetype === 'hook_lifecycle' ? DEFAULT_SIMULATION_CONFIG : undefined,
+                      tutorAnnotation: input.tutorAnnotation,
+                      citations: input.citations,
+                    });
+                  }
 
-                await assertTurnNotFenced();
-                const persisted = await upsertProductionSurface({
-                  sessionId,
-                  fencedTurn,
-                  surfaceId: compiled.surfaceId,
-                  placement: 'stage',
-                  widgetKind: 'simulation_lab',
-                  title: compiled.title,
-                  createSurfaceMessage: scrubbedMessage,
-                  state: scrubbedState,
-                  activateStageTab: true,
-                  beatIndex: !isDebrief ? currentBeatIndex : null,
-                  beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
-                  maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
-                });
+                  const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
+                    scrubStrings: true,
+                    knownSecretLiterals: redactionState.knownSecretLiterals,
+                  });
+                  const scrubbedState = redactSecretsDeep(compiled.state, {
+                    scrubStrings: true,
+                    knownSecretLiterals: redactionState.knownSecretLiterals,
+                  });
 
-                recordCreatedLessonExtraSurface(persisted);
-                emitValidatedA2ui({
-                  surfaceId: persisted.surfaceId,
-                  placement: persisted.placement,
-                  widgetKind: persisted.widgetKind,
-                  title: persisted.title,
-                  revision: persisted.revision,
-                  ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
-                  ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
-                  messages: [persisted.createSurfaceMessage],
-                });
+                  await assertTurnNotFenced();
+                  const persisted = await upsertProductionSurface({
+                    sessionId,
+                    fencedTurn,
+                    surfaceId: compiled.surfaceId,
+                    placement: 'stage',
+                    widgetKind: 'simulation_lab',
+                    title: compiled.title,
+                    createSurfaceMessage: scrubbedMessage,
+                    state: scrubbedState,
+                    activateStageTab: true,
+                    beatIndex: !isDebrief ? currentBeatIndex : null,
+                    beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
+                    maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
+                  });
 
-                succeeded = true;
-                return {
-                  ok: true,
-                  surfaceId: persisted.surfaceId,
-                  archetype: input.archetype,
-                  placement: persisted.placement,
-                  widgetKind: persisted.widgetKind,
-                  revision: persisted.revision,
-                };
-              });
+                  recordCreatedLessonExtraSurface(persisted);
+                  if (!isDebrief && finishedSim) {
+                    finishedNewViewsThisTurn.push(finishedSim);
+                  }
+                  emitValidatedA2ui({
+                    surfaceId: persisted.surfaceId,
+                    placement: persisted.placement,
+                    widgetKind: persisted.widgetKind,
+                    title: persisted.title,
+                    revision: persisted.revision,
+                    ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
+                    ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
+                    messages: [persisted.createSurfaceMessage],
+                  });
+
+                  succeeded = true;
+                  return {
+                    ok: true,
+                    surfaceId: persisted.surfaceId,
+                    archetype: input.archetype,
+                    placement: persisted.placement,
+                    widgetKind: persisted.widgetKind,
+                    revision: persisted.revision,
+                  };
+                },
+                { isNewView: true }
+              );
             } finally {
               slot.release(succeeded);
             }
@@ -2701,7 +3083,7 @@ async function runProductionTutorTurnRegistered(
         // 4. open_scenario_walkthrough (Stage)
         open_scenario_walkthrough: tool({
           description:
-            'Open a persistent Stage ScenarioWalkthrough widget with multi-stage authored branching enterprise decisions, deterministic consequences, trade-off notes, and risk levels. EVERY stage MUST include a non-empty choices array (2-4 choices, each with consequenceMarkdown); keep to 2-3 concise stages so every stage has complete choices, and keep tutorAnnotation/explanationNote <= 550 chars. Never refer to choices by letter or position in consequences, trade-off notes or explanations: choices are shuffled on screen, so name what the choice does.',
+            'Open a persistent Stage ScenarioWalkthrough widget with multi-stage authored branching enterprise decisions, deterministic consequences, trade-off notes, and risk levels. EVERY stage MUST include a non-empty choices array (2-3 choices, each with consequenceMarkdown and riskLevel "low", "medium", or "high") and rightChoiceId (for server checks, stripped before browser sees it, never higher riskLevel than a wrong choice); keep to at most 2 concise stages (decisions) so every stage has complete choices, and keep tutorAnnotation/explanationNote <= 550 chars. Never refer to choices by letter or position in consequences, trade-off notes or explanations: choices are shuffled on screen, so name what the choice does.',
           inputSchema: z.object({
             surfaceId: z.string().min(1).max(60).optional(),
             scenarioId: z.string().min(1).max(60).optional(),
@@ -2716,6 +3098,7 @@ async function runProductionTutorTurnRegistered(
                     prompt: z.string().min(5).max(1200).optional(),
                     promptMarkdown: z.string().min(5).max(1200).optional(),
                     contextNote: z.string().max(500).optional(),
+                    rightChoiceId: z.string().min(1).max(48).optional(),
                     choices: z
                       .array(
                         z
@@ -2772,67 +3155,89 @@ async function runProductionTutorTurnRegistered(
             );
             let succeeded = false;
             try {
-              return await executeWidgetWithSelfRepair('scenario_walkthrough', targetSurfaceId, async () => {
-                const compiled = compileScenarioWalkthroughSurface({
-                  surfaceId: targetSurfaceId,
-                  sessionId,
-                  scenarioId: input.scenarioId,
-                  title: input.title,
-                  subtitle: input.subtitle,
-                  stages: input.stages,
-                  tutorAnnotation: input.tutorAnnotation,
-                  explanationNote: input.explanationNote,
-                  hint: input.hint,
-                  citations: input.citations,
-                });
+              return await executeWidgetWithSelfRepair(
+                'scenario_walkthrough',
+                targetSurfaceId,
+                async () => {
+                  let finishedWalkthrough: FinishedView | null = null;
+                  if (!isDebrief) {
+                    assertNewViewMayBeShown(
+                      { kind: 'scenario_walkthrough', input },
+                      newViewCheckContext
+                    );
+                    finishedWalkthrough = describeFinishedView({
+                      kind: 'scenario_walkthrough',
+                      input,
+                    });
+                  }
+                  const publicInput = withoutRightChoices(input);
+                  const compiled = compileScenarioWalkthroughSurface({
+                    surfaceId: targetSurfaceId,
+                    sessionId,
+                    scenarioId: publicInput.scenarioId,
+                    title: publicInput.title,
+                    subtitle: publicInput.subtitle,
+                    stages: publicInput.stages,
+                    tutorAnnotation: publicInput.tutorAnnotation,
+                    explanationNote: publicInput.explanationNote,
+                    hint: publicInput.hint,
+                    citations: publicInput.citations,
+                  });
 
-                const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
-                  scrubStrings: true,
-                  knownSecretLiterals: redactionState.knownSecretLiterals,
-                });
-                const scrubbedState = redactSecretsDeep(compiled.state, {
-                  scrubStrings: true,
-                  knownSecretLiterals: redactionState.knownSecretLiterals,
-                });
+                  const scrubbedMessage = redactSecretsDeep(compiled.createSurfaceMessage, {
+                    scrubStrings: true,
+                    knownSecretLiterals: redactionState.knownSecretLiterals,
+                  });
+                  const scrubbedState = redactSecretsDeep(compiled.state, {
+                    scrubStrings: true,
+                    knownSecretLiterals: redactionState.knownSecretLiterals,
+                  });
+                  assertZeroSecretsSerialized(scrubbedState, 'walkthroughState');
+                  assertZeroSecretsSerialized(scrubbedMessage, 'walkthroughMessage');
 
-                await assertTurnNotFenced();
-                const persisted = await upsertProductionSurface({
-                  sessionId,
-                  fencedTurn,
-                  surfaceId: compiled.surfaceId,
-                  placement: 'stage',
-                  widgetKind: 'scenario_walkthrough',
-                  title: compiled.title,
-                  createSurfaceMessage: scrubbedMessage,
-                  state: scrubbedState,
-                  serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
-                  activateStageTab: true,
-                  beatIndex: !isDebrief ? currentBeatIndex : null,
-                  beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
-                  maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
-                });
+                  await assertTurnNotFenced();
+                  const persisted = await upsertProductionSurface({
+                    sessionId,
+                    fencedTurn,
+                    surfaceId: compiled.surfaceId,
+                    placement: 'stage',
+                    widgetKind: 'scenario_walkthrough',
+                    title: compiled.title,
+                    createSurfaceMessage: scrubbedMessage,
+                    state: scrubbedState,
+                    serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+                    activateStageTab: true,
+                    beatIndex: !isDebrief ? currentBeatIndex : null,
+                    beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
+                    maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
+                  });
 
-                recordCreatedLessonExtraSurface(persisted);
-                emitValidatedA2ui({
-                  surfaceId: persisted.surfaceId,
-                  placement: persisted.placement,
-                  widgetKind: persisted.widgetKind,
-                  title: persisted.title,
-                  revision: persisted.revision,
-                  ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
-                  ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
-                  messages: [persisted.createSurfaceMessage],
-                });
+                  recordCreatedLessonExtraSurface(persisted);
+                  if (!isDebrief && finishedWalkthrough) {
+                    finishedNewViewsThisTurn.push(finishedWalkthrough);
+                  }
+                  emitValidatedA2ui({
+                    surfaceId: persisted.surfaceId,
+                    placement: persisted.placement,
+                    widgetKind: persisted.widgetKind,
+                    title: persisted.title,
+                    revision: persisted.revision,
+                    ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
+                    ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
+                    messages: [persisted.createSurfaceMessage],
+                  });
 
-                succeeded = true;
-                return {
-                  ok: true,
-                  surfaceId: persisted.surfaceId,
-                  placement: persisted.placement,
-                  widgetKind: persisted.widgetKind,
-                  revision: persisted.revision,
-                };
-              });
+                  succeeded = true;
+                  return {
+                    ok: true,
+                    surfaceId: persisted.surfaceId,
+                    placement: persisted.placement,
+                    widgetKind: persisted.widgetKind,
+                    revision: persisted.revision,
+                  };
+                },
+                { isNewView: true }
+              );
             } finally {
               slot.release(succeeded);
             }
@@ -2912,80 +3317,96 @@ async function runProductionTutorTurnRegistered(
 
             let succeeded = false;
             try {
-              const res = await executeWidgetWithSelfRepair('concept_check', targetSurfaceId, async () => {
-                const compiled = compileConceptCheckSurface({
-                  surfaceId: targetSurfaceId,
-                  useInlinePrefix: true,
-                  checkId,
-                  checkKind: input.checkKind,
-                  maxAttempts: !isDebrief && loadedSession.lessonView !== 'quiz' ? 2 : 1,
-                  prompt: input.prompt,
-                  codeSnippet: input.codeSnippet,
-                  codeLanguage: input.codeLanguage,
-                  examDomain: input.examDomain,
-                  taskStatement: input.taskStatement,
-                  options: input.options,
-                  answerKey: input.answerKey,
-                  correctOptionIds: input.correctOptionIds,
-                  rationale: input.rationale,
-                  perOptionRationales: input.perOptionRationales,
-                  flawTypes: input.flawTypes,
-                  citationIndices: namedCitationIndices,
-                });
-                const practice = practiceQuestion(compiled, input);
-                if (isDebrief && !practiceIntro.isHolding) {
-                  await toolCallsRead.wait(toolCallId);
-                  if (shownTextGivesAnswerAway(accumulatedAssistantText, practice)) {
-                    throw new Error(SHOWN_TEXT_GIVES_ANSWER_AWAY_ERROR);
+              const res = await executeWidgetWithSelfRepair(
+                'concept_check',
+                targetSurfaceId,
+                async () => {
+                  if (!isDebrief) {
+                    assertNewViewMayBeShown(
+                      { kind: 'concept_check', input },
+                      newViewCheckContext
+                    );
                   }
-                }
+                  const compiled = compileConceptCheckSurface({
+                    surfaceId: targetSurfaceId,
+                    useInlinePrefix: true,
+                    checkId,
+                    checkKind: input.checkKind,
+                    maxAttempts: !isDebrief && loadedSession.lessonView !== 'quiz' ? 2 : 1,
+                    prompt: input.prompt,
+                    codeSnippet: input.codeSnippet,
+                    codeLanguage: input.codeLanguage,
+                    examDomain: input.examDomain,
+                    taskStatement: input.taskStatement,
+                    options: input.options,
+                    answerKey: input.answerKey,
+                    correctOptionIds: input.correctOptionIds,
+                    rationale: input.rationale,
+                    perOptionRationales: input.perOptionRationales,
+                    flawTypes: input.flawTypes,
+                    citationIndices: namedCitationIndices,
+                  });
+                  const practice = practiceQuestion(compiled, input);
+                  if (isDebrief && !practiceIntro.isHolding) {
+                    await toolCallsRead.wait(toolCallId);
+                    if (shownTextGivesAnswerAway(accumulatedAssistantText, practice)) {
+                      throw new Error(SHOWN_TEXT_GIVES_ANSWER_AWAY_ERROR);
+                    }
+                  }
 
-                await assertTurnNotFenced();
-                const persisted = await upsertProductionSurface({
-                  sessionId,
-                  fencedTurn,
-                  surfaceId: compiled.surfaceId,
-                  placement: 'inline',
-                  widgetKind: 'concept_check',
-                  title: compiled.title,
-                  createSurfaceMessage: compiled.createSurfaceMessage,
-                  state: compiled.state,
-                  serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
-                  beatIndex: !isDebrief ? currentBeatIndex : null,
-                  beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
-                  maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
-                });
+                  await assertTurnNotFenced();
+                  const persisted = await upsertProductionSurface({
+                    sessionId,
+                    fencedTurn,
+                    surfaceId: compiled.surfaceId,
+                    placement: 'inline',
+                    widgetKind: 'concept_check',
+                    title: compiled.title,
+                    createSurfaceMessage: compiled.createSurfaceMessage,
+                    state: compiled.state,
+                    serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+                    beatIndex: !isDebrief ? currentBeatIndex : null,
+                    beatId: !isDebrief ? (currentBeat?.beatId ?? null) : null,
+                    maxExtraPerStep: !isDebrief ? MAX_EXTRA_WIDGETS_PER_STEP : undefined,
+                  });
 
-                questionNow = withOpenedCheck(
-                  questionNow,
-                  persisted,
-                  isDebrief ? 'extra_practice' : 'new_view_check'
-                );
-                if (isDebrief) openedPractice.set(toolCallId, practice);
-                recordCreatedLessonExtraSurface(persisted);
+                  questionNow = withOpenedCheck(
+                    questionNow,
+                    persisted,
+                    isDebrief ? 'extra_practice' : 'new_view_check'
+                  );
+                  if (isDebrief) openedPractice.set(toolCallId, practice);
+                  recordCreatedLessonExtraSurface(persisted);
+                  if (!isDebrief) {
+                    finishedNewViewsThisTurn.push(
+                      describeFinishedView({ kind: 'concept_check', input })
+                    );
+                  }
 
-                emitValidatedA2ui({
-                  surfaceId: persisted.surfaceId,
-                  placement: persisted.placement,
-                  widgetKind: persisted.widgetKind,
-                  title: persisted.title,
-                  revision: persisted.revision,
-                  ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
-                  ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
-                  messages: [persisted.createSurfaceMessage],
-                });
+                  emitValidatedA2ui({
+                    surfaceId: persisted.surfaceId,
+                    placement: persisted.placement,
+                    widgetKind: persisted.widgetKind,
+                    title: persisted.title,
+                    revision: persisted.revision,
+                    ...(persisted.beatIndex !== undefined ? { beatIndex: persisted.beatIndex } : {}),
+                    ...(persisted.beatId !== undefined ? { beatId: persisted.beatId } : {}),
+                    messages: [persisted.createSurfaceMessage],
+                  });
 
-                succeeded = true;
-                return {
-                  ok: true,
-                  surfaceId: persisted.surfaceId,
-                  checkId,
-                  checkKind: input.checkKind,
-                  excludedFromMastery: true,
-                  placement: persisted.placement,
-                  revision: persisted.revision,
-                };
-              });
+                  succeeded = true;
+                  return {
+                    ok: true,
+                    surfaceId: persisted.surfaceId,
+                    checkId,
+                    checkKind: input.checkKind,
+                    excludedFromMastery: true,
+                    placement: persisted.placement,
+                    revision: persisted.revision,
+                  };
+                },
+                { isNewView: true }
+              );
               if (!res.ok) {
                 inlineConceptChecksThisTurn = Math.max(0, inlineConceptChecksThisTurn - 1);
               }
@@ -3268,7 +3689,10 @@ async function runProductionTutorTurnRegistered(
           if (extraWidgetsCreatedThisTurn >= 1 || remainingExtraSlotsForStep() <= 0) {
             return [];
           }
-          const candidates: string[] = [...CREATABLE_WIDGET_TOOL_NAMES];
+          const allowSimulator = currentOpenableSimulators().length > 0;
+          const candidates: string[] = CREATABLE_WIDGET_TOOL_NAMES.filter(
+            (name) => name !== 'open_simulation_lab' || allowSimulator
+          );
           // Only offer search_docs inside Show me another way when the Lesson has zero preloaded citations;
           // otherwise build directly from the balanced preloaded sources for faster latency and room to self-repair.
           if (canSearch && currentCitations.length === 0) {
@@ -3475,7 +3899,13 @@ async function runProductionTutorTurnRegistered(
 
       const buildClosingNoteMessage = (): ModelMessage => {
         if (!isDebrief && extraWidgetsCreatedThisTurn > 0) {
-          return { role: 'user', content: SHOW_ANOTHER_WAY_INTRO_CLOSING_INSTRUCTION };
+          const latestView = finishedNewViewsThisTurn[finishedNewViewsThisTurn.length - 1] ?? null;
+          return {
+            role: 'user',
+            content: latestView
+              ? buildNewViewIntroClosingInstruction(latestView)
+              : SHOW_ANOTHER_WAY_INTRO_CLOSING_INSTRUCTION,
+          };
         }
         if (!isDebrief && (showAnotherWayCapReached || emittedFallbacksForMessage.length > 0)) {
           return { role: 'user', content: SHOW_ANOTHER_WAY_WORDS_ONLY_CLOSING_INSTRUCTION };
@@ -3534,6 +3964,7 @@ async function runProductionTutorTurnRegistered(
             error,
             tools,
             redactionState,
+            strictNewViewTags: !isDebrief && showAnotherWayMode,
           });
           if (repaired) return repaired;
 
@@ -3547,13 +3978,36 @@ async function runProductionTutorTurnRegistered(
             const safeReason = scrubTelemetryString(
               scrubSecretText(rawReason, redactionState.knownSecretLiterals)
             );
-            const priorFailures = widgetFailuresByKind.get(failedWidgetKind) ?? 0;
+            const priorFailures = !isDebrief
+              ? lessonNewViewFailuresThisTurn
+              : (widgetFailuresByKind.get(failedWidgetKind) ?? 0);
             const nextFailures = priorFailures + 1;
-            widgetFailuresByKind.set(failedWidgetKind, nextFailures);
+            widgetFailuresByKind.set(
+              failedWidgetKind,
+              (widgetFailuresByKind.get(failedWidgetKind) ?? 0) + 1
+            );
+            if (!isDebrief) {
+              lessonNewViewFailuresThisTurn = nextFailures;
+            }
             if (nextFailures === 1) {
-              lastWidgetRepairNote = { widgetKind: failedWidgetKind, error: safeReason };
+              const tagHint =
+                !isDebrief &&
+                showAnotherWayMode &&
+                (failedWidgetKind === 'architecture_diagram' ||
+                  failedWidgetKind === 'scenario_walkthrough') &&
+                /(?:role|kind|riskLevel|Invalid option|expected one of)/i.test(safeReason)
+                  ? `Valid tags only:\n${tagMeaningLines(failedWidgetKind).join('\n')}`
+                  : '';
+              lastWidgetRepairNote = {
+                widgetKind: failedWidgetKind,
+                error: tagHint ? `${safeReason} ${tagHint}` : safeReason,
+              };
+              pendingTagRepairHint = tagHint
+                ? `[WIDGET_TAG_REPAIR] Your ${failedWidgetKind} call used an invalid tag. Retry ONCE now using ONLY valid tags by meaning.\n${tagHint}`
+                : null;
             } else {
               lastWidgetRepairNote = null;
+              pendingTagRepairHint = null;
               const fallbackPayload: DataWidgetFallbackPayload = {
                 widgetKind: failedWidgetKind,
                 reason: STATIC_WIDGET_FALLBACK_REASON,
@@ -3581,6 +4035,23 @@ async function runProductionTutorTurnRegistered(
             stepNumber < TUTOR_MAX_STEPS - 1 &&
             turnCompletionLimit() - spentCompletionTokens >=
               RESERVED_FINAL_RESPONSE_TOKENS + MIN_TOOL_STEP_COMPLETION_TOKENS;
+          const repairHintMessage: ModelMessage | null = pendingTagRepairHint
+            ? { role: 'user', content: pendingTagRepairHint }
+            : null;
+          const withPendingRepairHint = (candidate: ModelMessage[]): ModelMessage[] => {
+            if (!repairHintMessage) return candidate;
+            // compactToolContext already embeds lastWidgetRepairNote (including tagHint).
+            const lastMsg = candidate[candidate.length - 1];
+            const alreadyHasCompactNote =
+              Array.isArray(lastMsg?.content) &&
+              lastMsg.content.some(
+                (p) =>
+                  p.type === 'text' &&
+                  typeof p.text === 'string' &&
+                  p.text.includes('[VERIFIED_CURRENT_TURN_TOOL_CONTEXT]')
+              );
+            return alreadyHasCompactNote ? candidate : [...candidate, repairHintMessage];
+          };
           /** The messages that leave room for these tools, their result and the final reply. */
           const messagesFor = (names: string[]) => {
             if (!canUseTools || names.length === 0) return undefined;
@@ -3593,14 +4064,17 @@ async function runProductionTutorTurnRegistered(
               (estimatedInput(withClosingNote(candidates[candidates.length - 1], stepNumber + 1), []) +
                 resultReserve) *
               scale;
-            return candidates.find((messages) =>
-              estimatedInput(messages, names) * scale + finalInputReserve <= inputRemaining);
+            return candidates
+              .map(withPendingRepairHint)
+              .find((messages) =>
+                estimatedInput(messages, names) * scale + finalInputReserve <= inputRemaining);
           };
           // A long mock exam leaves no room for the loaders' results. The question on screen is in
           // the prompt already, so practice and search stay.
           const withoutLoaders = allToolNames.filter((name) => !extraDebriefToolNames.includes(name));
           const availableTools = messagesFor(allToolNames) ? allToolNames : withoutLoaders;
           const toolMessages = messagesFor(availableTools);
+          pendingTagRepairHint = null;
           const activeTools = toolMessages ? availableTools : [];
           const messages =
             toolMessages ??
@@ -3656,6 +4130,11 @@ async function runProductionTutorTurnRegistered(
             saveMarkExcerpt(sessionId, { index, mark, excerpt }).catch(() => {})
           );
         });
+        const bufferedParts = new Map<string, { raw: string }>();
+        const deferredAnotherWayParts: Array<{ id: string; text: string }> = [];
+        let sawStrippedRawToolOrJson = false;
+        let wroteCheckedIntro = false;
+        let hasPostFallbackProse = false;
         const silentToolCallIds = new Set<string>();
         let firstVisibleWordPerfMs: number | null = null;
         let needsParagraphBreak = false;
@@ -3666,6 +4145,13 @@ async function runProductionTutorTurnRegistered(
           lastByteAt = performance.now();
           writer.write({ type: 'text-delta', id, delta: '' });
         };
+        const shouldBufferAnotherWayProse = () =>
+          !isDebrief &&
+          (showAnotherWayButtonRequested ||
+            showAnotherWayMode ||
+            showAnotherWayCapReached ||
+            extraWidgetsCreatedThisTurn > 0 ||
+            emittedFallbacksForMessage.length > 0);
         const writeProse = (chunk: Extract<UIMessageChunk, { type: 'text-delta' }>) => {
           if (!practiceIntro.isHolding) return writeShownProse(chunk);
           practiceIntro.hold(chunk.delta);
@@ -3711,6 +4197,16 @@ async function runProductionTutorTurnRegistered(
           writer.write({ type: 'text-end', id });
           needsParagraphBreak = true;
           flushProgress(true);
+        };
+        const emitBufferedTextPart = (id: string, text: string) => {
+          if (!text.trim()) return;
+          writer.write({ type: 'text-start', id });
+          writeProse({ type: 'text-delta', id, delta: text });
+          writer.write({ type: 'text-end', id });
+          if (accumulatedAssistantText.trim().length > 0) {
+            needsParagraphBreak = true;
+            if (hasVisibleWord) flushProgress(true);
+          }
         };
         try {
           while (true) {
@@ -3762,18 +4258,58 @@ async function runProductionTutorTurnRegistered(
                   sourceMarks,
                 })
               );
+              if (shouldBufferAnotherWayProse()) {
+                bufferedParts.set(safeChunk.id, { raw: '' });
+                continue;
+              }
             } else if (safeChunk.type === 'text-delta') {
               const proseFilter = proseFilters.get(safeChunk.id);
+              const filtered = proseFilter
+                ? proseFilter.write(safeChunk.delta)
+                : scrubSecretText(safeChunk.delta, redactionState.knownSecretLiterals);
+              const buffered = bufferedParts.get(safeChunk.id);
+              if (buffered) {
+                buffered.raw += filtered;
+                continue;
+              }
               writeProse({
                 ...safeChunk,
-                delta: proseFilter
-                  ? proseFilter.write(safeChunk.delta)
-                  : scrubSecretText(safeChunk.delta, redactionState.knownSecretLiterals),
+                delta: filtered,
               });
               continue;
             } else if (safeChunk.type === 'text-end') {
               const heldBack = proseFilters.get(safeChunk.id)?.finish() ?? '';
               proseFilters.delete(safeChunk.id);
+              const buffered = bufferedParts.get(safeChunk.id);
+              if (buffered) {
+                bufferedParts.delete(safeChunk.id);
+                const fullBlock = buffered.raw + heldBack;
+                const stripped = stripRawToolMarkupAndWidgetJson(fullBlock);
+                if (fullBlock.trim() !== stripped) {
+                  sawStrippedRawToolOrJson = true;
+                }
+                if (finishedNewViewsThisTurn.length > 0 && extraWidgetsCreatedThisTurn > 0) {
+                  deferredAnotherWayParts.length = 0;
+                  if (stripped.length > 0 && !wroteCheckedIntro) {
+                    const checkedIntro = introductionToShowForViews(
+                      stripped,
+                      finishedNewViewsThisTurn,
+                      openQuestionsOnPage
+                    );
+                    emitBufferedTextPart(safeChunk.id, checkedIntro);
+                    wroteCheckedIntro = true;
+                  }
+                } else if (emittedFallbacksForMessage.length > 0 || showAnotherWayCapReached) {
+                  deferredAnotherWayParts.length = 0;
+                  if (stripped.length > 0 && !promisesUnopenedView(stripped)) {
+                    emitBufferedTextPart(safeChunk.id, stripped);
+                    hasPostFallbackProse = true;
+                  }
+                } else if (stripped.length > 0) {
+                  deferredAnotherWayParts.push({ id: safeChunk.id, text: stripped });
+                }
+                continue;
+              }
               writeProse({ type: 'text-delta', id: safeChunk.id, delta: heldBack });
               practiceIntro.endPart();
               if (accumulatedAssistantText.trim().length > 0) {
@@ -3803,7 +4339,32 @@ async function runProductionTutorTurnRegistered(
           }
         } finally {
           proseFilters.clear();
+          bufferedParts.clear();
           reader.releaseLock();
+        }
+
+        if (
+          !turnAbort.signal.aborted &&
+          deferredAnotherWayParts.length > 0 &&
+          !hasPostFallbackProse &&
+          extraWidgetsCreatedThisTurn === 0 &&
+          emittedFallbacksForMessage.length === 0
+        ) {
+          const combined = deferredAnotherWayParts.map((p) => p.text).join('\n\n').trim();
+          const shouldReplacePromise =
+            (showAnotherWayButtonRequested || showAnotherWayMode) &&
+            promisesUnopenedView(combined);
+          if (shouldReplacePromise) {
+            emitBufferedTextPart(
+              deferredAnotherWayParts[0].id,
+              buildSafeWordsOnlyFallback(currentStepTitle, currentStepIdea, openQuestionsOnPage)
+            );
+            hasPostFallbackProse = true;
+          } else {
+            for (const part of deferredAnotherWayParts) {
+              emitBufferedTextPart(part.id, part.text);
+            }
+          }
         }
 
         if (turnAbort.signal.aborted) {
@@ -3838,14 +4399,24 @@ async function runProductionTutorTurnRegistered(
           : null;
 
         // Classify outcome: incomplete_length vs incomplete_empty vs completed
-        const dsmlStrippedText = DSML_ARTIFACT_RE.test(accumulatedAssistantText)
-          ? accumulatedAssistantText.replace(DSML_ARTIFACT_RE, '').trimEnd()
-          : accumulatedAssistantText;
+        const dsmlStrippedText = stripRawToolMarkupAndWidgetJson(accumulatedAssistantText);
         const cleanedAssistantText = scrubSecretText(
           dsmlStrippedText,
           redactionState.knownSecretLiterals
         );
         const hasAssistantText = cleanedAssistantText.trim().length > 0;
+        const needsPostFailureAppend =
+          !isDebrief &&
+          extraWidgetsCreatedThisTurn === 0 &&
+          !hasPostFallbackProse &&
+          (emittedFallbacksForMessage.length > 0 || showAnotherWayCapReached);
+        const needsWordsOnlyFallback =
+          needsPostFailureAppend ||
+          (!isDebrief &&
+            !hasAssistantText &&
+            extraWidgetsCreatedThisTurn === 0 &&
+            (showAnotherWayButtonRequested || showAnotherWayMode) &&
+            sawStrippedRawToolOrJson);
 
         let outcomeStatus: Exclude<TurnStatus, 'running'>;
         if (
@@ -3857,6 +4428,7 @@ async function runProductionTutorTurnRegistered(
           outcomeStatus = 'incomplete_length';
         } else if (
           !hasAssistantText &&
+          !needsWordsOnlyFallback &&
           openedWidgetKinds.size === 0 &&
           emittedA2uiForMessage.length === 0 &&
           emittedFallbacksForMessage.length === 0
@@ -3867,12 +4439,8 @@ async function runProductionTutorTurnRegistered(
         }
 
         const fallbackPlainExplanation =
-          !isDebrief &&
-          outcomeStatus === 'completed' &&
-          !hasAssistantText &&
-          emittedFallbacksForMessage.length > 0
-            ? (currentStepIdea.trim() ||
-                `Focus on the key idea in "${currentStepTitle}" and ask me any part you want walked through step by step.`)
+          outcomeStatus === 'completed' && needsWordsOnlyFallback
+            ? buildSafeWordsOnlyFallback(currentStepTitle, currentStepIdea, openQuestionsOnPage)
             : '';
 
         const synthesizedWidgetIntro =
@@ -3882,14 +4450,20 @@ async function runProductionTutorTurnRegistered(
           (openedWidgetKinds.size > 0 || emittedA2uiForMessage.length > 0)
             ? isDebrief && openedPractice.size > 0
               ? PLAIN_PRACTICE_INTRO
+              : !isDebrief && extraWidgetsCreatedThisTurn > 0 && finishedNewViewsThisTurn.length > 0
+                ? introductionToShowForViews('', finishedNewViewsThisTurn, openQuestionsOnPage)
               : !isDebrief && extraWidgetsCreatedThisTurn > 0
                 ? `I opened another view of "${currentStepTitle}" under "Another way to see it"—try exploring it and let me know what stands out.`
                 : 'I updated the workspace view—take a look and let me know what stands out.'
             : '';
 
-        const finalAssistantText = hasAssistantText
-          ? cleanedAssistantText
-          : fallbackPlainExplanation || synthesizedWidgetIntro;
+        const appendFallbackToPreamble =
+          hasAssistantText && needsPostFailureAppend && Boolean(fallbackPlainExplanation);
+        const finalAssistantText = appendFallbackToPreamble
+          ? `${cleanedAssistantText}\n\n${fallbackPlainExplanation}`
+          : hasAssistantText
+            ? cleanedAssistantText
+            : fallbackPlainExplanation || synthesizedWidgetIntro;
 
         const assistantParts: UIMessage['parts'] = [];
         if (finalAssistantText) {
@@ -3944,11 +4518,16 @@ async function runProductionTutorTurnRegistered(
         }
 
         moveCard(cardAtEnd);
-        const appendedSyntheticText = fallbackPlainExplanation || synthesizedWidgetIntro;
+        const appendedSyntheticText = appendFallbackToPreamble
+          ? `\n\n${fallbackPlainExplanation}`
+          : hasAssistantText
+            ? ''
+            : fallbackPlainExplanation || synthesizedWidgetIntro;
         if (appendedSyntheticText && commitResult.committed) {
-          const id = fallbackPlainExplanation
-            ? `plain_fallback_${turn.id}`
-            : `widget_intro_${turn.id}`;
+          const id =
+            appendFallbackToPreamble || fallbackPlainExplanation
+              ? `plain_fallback_${turn.id}`
+              : `widget_intro_${turn.id}`;
           if (firstVisibleWordPerfMs === null && /\S/.test(appendedSyntheticText)) {
             firstVisibleWordPerfMs = performance.now();
           }
