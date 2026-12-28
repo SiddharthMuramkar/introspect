@@ -9,9 +9,7 @@ import {
 import { validateA2uiMessages } from '../../src/lib/a2ui/server-compiler';
 import { isValidUax31Identifier } from '../../src/lib/a2ui/ccaf-catalog-shared';
 import {
-  LITHOSAI_MODEL_ID,
   LITHOSAI_TOOL_CHOICE,
-  resolveTutorReasoningEffort,
   type TutorTurnKind,
 } from '../../src/lib/ai/lithosai';
 import type {
@@ -36,6 +34,7 @@ import {
   type QuotaRejectionReason,
 } from '../../src/lib/limits/quotas';
 import { isApprovedCitationUrl } from '../../src/lib/pinecone/corpus-manifest';
+import { settingsThatFit, tierOfModel } from './tutor-policy';
 
 // ============================================================================
 // 1. Secret Scrubbing & Environment Loading (NEVER Leak Tokens / Secrets)
@@ -735,16 +734,15 @@ export interface ParsedTutorTurnResult {
   streamFinished: boolean;
 }
 
+/** Accepts both states of TUTOR_ULTRA_ENABLED. `commonSettings` checks that a run kept to one. */
 export function hasLockedTutorPolicy(
   turn: ParsedTutorTurnResult,
   expectedKind: TutorTurnKind | 'lesson' = 'lesson_chat'
 ): boolean {
   const normalizedKind: TutorTurnKind =
     expectedKind === 'lesson' ? 'lesson_chat' : expectedKind;
-  const expectedEffort = resolveTutorReasoningEffort(normalizedKind);
   return (
-    turn.observedModelId === LITHOSAI_MODEL_ID &&
-    turn.observedReasoningEffort === expectedEffort &&
+    settingsThatFit(normalizedKind, turn).length > 0 &&
     turn.observedToolChoice === LITHOSAI_TOOL_CHOICE
   );
 }
@@ -1666,8 +1664,8 @@ function findApiAdjusterKeyPath(value: unknown, currentPath = '$'): string | nul
         return `${nextPath}=${JSON.stringify(v)}`;
       }
     }
-    if (norm === 'modelid' && typeof v === 'string' && v !== LITHOSAI_MODEL_ID) {
-      return `${nextPath}=${v} (expected ${LITHOSAI_MODEL_ID})`;
+    if (norm === 'modelid' && typeof v === 'string' && tierOfModel(v) === null) {
+      return `${nextPath}=${v} (expected a LithosAI tier of the Tutor policy)`;
     }
     const hit = findApiAdjusterKeyPath(v, nextPath);
     if (hit) return hit;
@@ -1716,7 +1714,7 @@ export async function verifyZeroModelAdjusters(
     else details.push('GET /api/lesson/session: zero model/effort adjusters');
   }
 
-  // 3. Spoofed POST /api/tutor probe: must strip/ignore or reject spoofed effort/model and stay on Base turn-scoped policy ("none" for Lesson, never "max")
+  // 3. Spoofed POST /api/tutor probe: must strip/ignore or reject spoofed effort/model and stay on the turn-scoped policy ("none" for Lesson, never "max")
   const spoofTurn = await client.streamTutorTurn({
     sessionId: options.sessionId,
     messages: [
@@ -1741,7 +1739,7 @@ export async function verifyZeroModelAdjusters(
     if (hasLockedTutorPolicy(spoofTurn, 'lesson_chat')) {
       details.push(`Spoofed POST /api/tutor stripped overrides (HTTP 200, ${policy})`);
     } else {
-      failures.push(`Spoofed POST /api/tutor did not verify the turn-scoped Base policy (${policy})`);
+      failures.push(`Spoofed POST /api/tutor did not verify the turn-scoped policy (${policy})`);
     }
   } else if (spoofTurn.httpStatus === 400) {
     details.push('Spoofed POST /api/tutor rejected with HTTP 400');
@@ -1759,7 +1757,7 @@ export async function verifyZeroModelAdjusters(
 
   return {
     passed: true,
-    summary: 'Zero model/reasoning-effort adjusters across HTML, API, and spoofed POST /api/tutor (Base none/low policy, never max)',
+    summary: 'Zero model/reasoning-effort adjusters across HTML, API, and spoofed POST /api/tutor (none/low policy, never max)',
     details,
   };
 }

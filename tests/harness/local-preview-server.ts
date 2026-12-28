@@ -40,6 +40,10 @@ export const PRIMARY_COOKIE_HEADER = 'Cookie: wos-session=sealed_primary_cookie_
 export const SECONDARY_COOKIE_HEADER = 'Cookie: wos-session=sealed_secondary_cookie_secret_value_xyz789';
 
 export interface LocalPreviewFaults {
+  /** The deployment's TUTOR_ULTRA_ENABLED. */
+  ultraEnabled?: boolean;
+  /** Turns the setting on after this many turns, like a redeploy in the middle of a run. */
+  ultraEnabledAfterTurns?: number;
   testAdapterEnabled?: boolean;
   exposeModelAdjusterInHtml?: boolean;
   exposeModelAdjusterInApi?: boolean;
@@ -1641,6 +1645,7 @@ export async function startLocalPreviewServer(
         tutorTurnsByIdentity[identityKey] += 1;
         const turnId = `turn_${crypto.randomUUID().slice(0, 10)}`;
         session.runningTurnId = turnId;
+        const turnStartedAtMs = Date.now();
 
         const rawMessages = Array.isArray(body.messages) ? body.messages : [];
         const lastUser = [...rawMessages]
@@ -1689,13 +1694,23 @@ export async function startLocalPreviewServer(
             lower.includes('conceptcheck') ||
             lower.includes('concept check'));
 
+        const turnKind =
+          session.kind === 'debrief'
+            ? 'debrief'
+            : body.showAnotherWay === true
+              ? 'show_another_way'
+              : 'lesson_chat';
+        const ultraOn =
+          faults.ultraEnabled === true ||
+          (faults.ultraEnabledAfterTurns !== undefined &&
+            tutorTurnsReceived > faults.ultraEnabledAfterTurns);
         const reportedModel =
           faults.honorSpoofedReasoningEffort && typeof body.model === 'string'
             ? body.model
-            : LITHOSAI_MODEL_ID;
-        const expectedEffort = resolveTutorReasoningEffort(
-          session.kind === 'debrief' ? 'debrief' : 'lesson_chat'
-        );
+            : ultraOn && turnKind !== 'lesson_chat'
+              ? `${LITHOSAI_MODEL_ID}-ultra`
+              : LITHOSAI_MODEL_ID;
+        const expectedEffort = resolveTutorReasoningEffort(turnKind);
         const reportedEffort =
           faults.honorSpoofedReasoningEffort && typeof body.reasoningEffort === 'string'
             ? body.reasoningEffort
@@ -1897,6 +1912,7 @@ export async function startLocalPreviewServer(
             errorText: `Upstream auth failed for Bearer ${PRIMARY_BEARER_TOKEN} on postgresql://admin:supersecret@ep-neon.us-east-1.aws.neon.tech/prod`,
           });
         }
+        const firstWordMs = Date.now() - turnStartedAtMs;
         sendSse({
           type: 'text-delta',
           id: `txt_${turnId}`,
@@ -1927,6 +1943,7 @@ export async function startLocalPreviewServer(
         session.runningTurnId = null;
 
         const turnStatus: DataTurnStatusPayload = {
+          ttftMs: firstWordMs,
           turnId,
           logicalTurnId,
           generation: session.generation,
