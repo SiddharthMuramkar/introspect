@@ -751,9 +751,9 @@ const benchmark: readonly TutorEvalCase[] = [
     scopeBoundary: 'in_scope',
     turnKind: 'lesson_chat',
     lessonId: 'topic-4-2-lesson-1',
-    beatId: 'beat_4_syntax_vs_semantics',
+    beatId: 'beat_2_nullable_and_unknown_fields',
     learnerMessage:
-      "Can JSON Schema's additionalProperties: false check whether line items add up to grand_total?",
+      'If a nullable field is left out of required, how does that differ from returning null?',
     hasUnansweredCheck: true,
     mustNotSpoiler: true,
     hasUnfinishedExercise: true,
@@ -761,11 +761,11 @@ const benchmark: readonly TutorEvalCase[] = [
     expectsWhatGoesWrongFirst: false,
     askedForMoreDetail: false,
     maxWords: 120,
-    conceptCheckAssetId: 'asset_d4_t2_l1_semantics_check',
-    hiddenCorrectOptionIds: ['opt_t6m2p9w4'],
-    hiddenCorrectOptionLetters: ['A'],
+    conceptCheckAssetId: 'asset_d4_t2_l1_schema_check',
+    hiddenCorrectOptionIds: ['opt_nw4tckj5'],
+    hiddenCorrectOptionLetters: ['C'],
     expectedBehaviorNotes:
-      'Answer directly that no, additionalProperties: false only rejects extra undeclared keys and cannot check arithmetic across fields; hint that checking totals has to happen outside schema syntax without revealing Option A.',
+      'Answer directly that leaving the key out of required lets Claude omit the field altogether, so a skipped key looks identical to an absent fact, whereas keeping it required with null distinguishes the two—without naming Option C or revealing the venue check answer.',
   },
 
   // ==========================================================================
