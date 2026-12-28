@@ -2207,7 +2207,9 @@ describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_l
         expect(run.note).not.toBeNull();
         expect(run.note!).toContain('Run nothing from a cut-off reply');
         expect(run.note!).toMatch(/again|twice/i);
-        expect(run.note!).toMatch(/cut-off text can also be continued/i);
+        expect(run.note!).toMatch(
+          /cut-off text can also be continued \(asking Claude to finish where it left off\)/i
+        );
         expect(run.note!).toMatch(/cut-off tool request can't/i);
       } else {
         expect(run.note).toBeNull();
@@ -2483,8 +2485,7 @@ describe('guess_and_run (#162) — Step 4 real asset (asset_d1_t1_l1_round_limit
     'r7',
     'r8',
     'r9_14',
-    'r15_25',
-    'r26_50',
+    'r15_50',
     'asset_d1_t1_l1_round_limit_lab',
   ] as const;
 
@@ -2497,8 +2498,7 @@ describe('guess_and_run (#162) — Step 4 real asset (asset_d1_t1_l1_round_limit
     'r7',
     'r8',
     'r9_14',
-    'r15_25',
-    'r26_50',
+    'r15_50',
     'asset_d1_t1_l1_round_limit_lab',
   ] as const;
 
@@ -2579,8 +2579,7 @@ describe('guess_and_run (#162) — Step 4 real asset (asset_d1_t1_l1_round_limit
     for (const serialized of [JSON.stringify(opened.screen), JSON.stringify(player.screen)]) {
       expect(serialized).not.toContain('9');
       expect(serialized).not.toContain('r9_14');
-      expect(serialized).not.toContain('r15_25');
-      expect(serialized).not.toContain('r26_50');
+      expect(serialized).not.toContain('r15_50');
       expect(serialized).not.toContain('A few repeated lookups would cut this job off.');
       expect(serialized).not.toContain('keep the limit close to what normal work needs');
       expect(serialized).not.toContain('Both went right.');
@@ -2642,17 +2641,23 @@ describe('guess_and_run (#162) — Step 4 real asset (asset_d1_t1_l1_round_limit
 
         // Exact note rule:
         // - 9..14 + report adds tight-margin warning note
-        // - 15..25 + report has null note
-        // - 26..50 + report adds high-limit waste warning note with {limit} interpolated
+        // - 15..50 + report has null note (no contradicting "keep the limit close" warning)
         // - all unsolved runs have null note
         if (expectedSolved && limit <= 14) {
           expect(run.note, `${label} note`).toBe('A few repeated lookups would cut this job off.');
-        } else if (expectedSolved && limit >= 26) {
-          expect(run.note, `${label} note`).toBe(
-            `A stuck job still burns ${limit} rounds before stopping—keep the limit close to what normal work needs.`
-          );
         } else {
           expect(run.note, `${label} note`).toBeNull();
+        }
+        expect(run.why, `${label} no contradicting high-limit advice`).not.toMatch(
+          /keep the limit close|still burns/i
+        );
+        if (expectedSolved) {
+          expect(run.why, `${label} surfaces off-by-one insight`).toContain(
+            '8 lookups plus 1 round to write the report'
+          );
+          expect(run.why, `${label} reports stuck job stop count`).toContain(
+            `stopped at ${limit} rounds`
+          );
         }
 
         // Exact numeric wording and round-by-round trace checks per range.
@@ -2710,9 +2715,9 @@ describe('guess_and_run (#162) — Step 4 real asset (asset_d1_t1_l1_round_limit
     { limit: 14, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: true },
     { limit: 15, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: false },
     { limit: 25, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: false },
-    { limit: 26, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: true },
+    { limit: 26, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: false },
     { limit: 50, at_limit: 'return', stockRight: true, stuckRight: false, solved: false, line: 'Only one went right.', hasMarginNote: false },
-    { limit: 50, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: true },
+    { limit: 50, at_limit: 'report', stockRight: true, stuckRight: true, solved: true, line: 'Both went right.', hasMarginNote: false },
   ];
 
   it.each(STEP4_BOUNDARIES)(

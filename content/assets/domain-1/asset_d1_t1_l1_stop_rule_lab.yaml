@@ -143,4 +143,4 @@ lab:
     - when: { rule: stop_reason, cut_off: retry_higher }
       line: "It handled 4 of 4."
       why: 'Checking `stop_reason` alone (a "DONE" marker still misfires on ordinary text) handles all four replies, and resending with a higher `max_tokens` finishes both cut-offs.'
-      note: "Run nothing from a cut-off reply, since resending may ask for an earlier tool again and run it twice. Cut-off text can also be continued, a cut-off tool request can't."
+      note: "Run nothing from a cut-off reply, since resending may ask for an earlier tool again and run it twice. Cut-off text can also be continued (asking Claude to finish where it left off), while a cut-off tool request can't."

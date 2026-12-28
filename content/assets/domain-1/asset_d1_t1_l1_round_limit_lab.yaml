@@ -35,8 +35,7 @@ lab:
         - { id: r7, from: 7, to: 7 }
         - { id: r8, from: 8, to: 8 }
         - { id: r9_14, from: 9, to: 14 }
-        - { id: r15_25, from: 15, to: 25 }
-        - { id: r26_50, from: 26, to: 50 }
+        - { id: r15_50, from: 15, to: 50 }
     - type: options
       id: at_limit
       label: "When the limit is reached"
@@ -78,7 +77,7 @@ lab:
         - when: { limit: r8, at_limit: report }
           right: false
           text: "Rounds 1–8 checked warehouses 1–8. All 8 lookups ran, with no round left for the report. It reported the stop, so the job isn't finished."
-        - when: { limit: [r9_14, r15_25, r26_50] }
+        - when: { limit: [r9_14, r15_50] }
           right: true
           text: "Finished in 9 rounds: rounds 1–8 checked all 8 warehouses; round 9 wrote the final report and ended on `end_turn`."
     - id: stuck_job
@@ -87,13 +86,13 @@ lab:
         - when: { limit: r1, at_limit: return }
           right: false
           text: "Ran 1 round: round 1 called the tool and hit the limit, then returned what it had as if the job finished."
-        - when: { limit: [r2_6, r7, r8, r9_14, r15_25, r26_50], at_limit: return }
+        - when: { limit: [r2_6, r7, r8, r9_14, r15_50], at_limit: return }
           right: false
           text: "Ran {limit} rounds: rounds 1–{limit} kept calling the same tool, then returned what it had as if the job finished."
         - when: { limit: r1, at_limit: report }
           right: true
           text: "Ran 1 round: round 1 called the tool and hit the limit, then stopped and reported that the job isn't finished."
-        - when: { limit: [r2_6, r7, r8, r9_14, r15_25, r26_50], at_limit: report }
+        - when: { limit: [r2_6, r7, r8, r9_14, r15_50], at_limit: report }
           right: true
           text: "Ran {limit} rounds: rounds 1–{limit} kept calling the same tool, then stopped and reported that the job isn't finished."
   results:
@@ -114,12 +113,8 @@ lab:
       why: "The stock check ended on `end_turn` after 9 rounds, but the stuck job ran for {limit} rounds and returned an unfinished result as if it were done."
     - when: { stock_check: true, stuck_job: true, limit: r9_14 }
       line: "Both went right."
-      why: "The stock check finished on `end_turn` after 9 rounds, and the stuck job was stopped and reported instead of looking finished."
+      why: "The stock check finished on `end_turn` after 9 rounds (8 lookups plus 1 round to write the report), and the stuck job stopped at {limit} rounds and reported that it wasn't finished."
       note: "A few repeated lookups would cut this job off."
-    - when: { stock_check: true, stuck_job: true, limit: r15_25 }
+    - when: { stock_check: true, stuck_job: true, limit: r15_50 }
       line: "Both went right."
-      why: "The stock check finished on `end_turn` after 9 rounds, and the stuck job was stopped and reported instead of looking finished."
-    - when: { stock_check: true, stuck_job: true, limit: r26_50 }
-      line: "Both went right."
-      why: "The stock check finished on `end_turn` after 9 rounds, and the stuck job was stopped and reported instead of looking finished."
-      note: "A stuck job still burns {limit} rounds before stopping—keep the limit close to what normal work needs."
+      why: "The stock check finished on `end_turn` after 9 rounds (8 lookups plus 1 round to write the report), and the stuck job stopped at {limit} rounds and reported that it wasn't finished."

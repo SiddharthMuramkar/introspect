@@ -105,6 +105,7 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
     expect(s1.learner.explain).toMatch(/\*\*model\*\*\s*\([^)]+\)/);
     expect(s1.learner.explain).toMatch(/\*\*API\*\*\s*\([^)]+\)/);
     expect(s1.learner.explain).toMatch(/\*\*request\*\*/);
+    expect(s1.learner.explain).toContain('from `user` (your side, including tool results)');
     expect(s1.learner.explain).toMatch(/\*\*reply\*\*/);
     expect(s1.learner.explain).toMatch(/\*\*tools?\*\*\s*\([^)]+\)/);
     expect(s1.learner.explain).toMatch(/\bloop\s+\(an \*\*agentic loop\*\*\)/);
@@ -116,11 +117,11 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
     expect(s1Text).not.toMatch(/\bstop_reason\b|\bblocks?\b|\btokens?\b|\bmax_tokens\b|\bend_turn\b|\bdeterministic\b/i);
 
     // Step 2 introduces blocks, stop_reason, token, max_tokens, end_turn, deterministic (explained at first use)
-    expect(s2.learner.explain).toMatch(/\*\*blocks\*\*\s*\([^)]+\)/);
+    expect(s2.learner.explain).toMatch(/\*\*blocks\*\*\s*\([^)]*`content`[^)]*\)/);
     expect(s2.learner.explain).toMatch(/`stop_reason`[^.]*saying why Claude stopped/i);
     expect(s2.learner.explain).toMatch(/\*\*token\*\*\s+is\s+a\s+piece\s+of\s+text/i);
     expect(s2.learner.explain).toMatch(/`max_tokens`\s+caps/i);
-    expect(s2.learner.explain).toMatch(/`end_turn`\s*\([^)]+\)/);
+    expect(s2.learner.explain).toMatch(/`end_turn`\s*\([^)]*final answer[^)]*\)/i);
     expect(s2.learner.explain).toMatch(/\(the exam says \*deterministic\*\)/);
 
     // Exam-word rule across the whole Lesson: deterministic appears exactly once with plain explanation, 0x in assets
@@ -169,7 +170,9 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
     expect(s3.learner.explain).toContain('"type": "tool_result"');
     expect(s3.learner.explain).toContain('"tool_use_id"');
     expect(s3.learner.explain).toContain('`is_error: true`');
+    expect(s3.learner.explain).toMatch(/`is_error: true`\s*\([^)]*error flag[^)]*Claude treats the result as success[^)]*\)/i);
     expect(s3.learner.explain).toContain('**parallel tool calls**');
+    expect(s3.learner.explain).toContain('at the same time (**parallel tool calls**)');
 
     // Step 4-only term must NOT appear before Step 4
     const s1s2s3Text = [
@@ -183,8 +186,11 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
     expect(s1s2s3Text).not.toMatch(/\bround limit\b/i);
 
     // Step 4 introduces rounds and round limit
-    expect(s4.learner.explain).toMatch(/\*\*rounds\*\*\s*\([^)]+\)/);
-    expect(s4.learner.explain).toMatch(/\*\*round limit\*\*/);
+    expect(s4.learner.explain).toMatch(/\*\*rounds\*\*\s*\(each request to Claude and its reply\)/);
+    expect(s4.learner.explain).toMatch(
+      /\*\*round limit\*\*\s*\(a maximum number of rounds, set well above a normal job\)/
+    );
+    expect(s4.learner.try_it).toContain('match the warehouse count');
   });
 
   it('forbids "context", internal lab names, price-meaning "token", and "prose" across Lesson 1.1.1 learner copy and assets', async () => {
@@ -322,6 +328,18 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
       const splitRationale = quiz2.server_only.per_option_rationales.opt_m6x3p9r5;
       expect(splitRationale).toMatch(/fewer parallel calls/i);
       expect(splitRationale).not.toMatch(/unmatched/i);
+    }
+
+    // Quiz 3 explanation_summary avoids unconditional overstatement about fixed scripts
+    const quiz3 = assets.find((a) => a.asset.asset_id === 'asset_d1_t1_l1_quiz_3')?.asset;
+    expect(quiz3?.widget_kind).toBe('concept_check');
+    if (quiz3?.widget_kind === 'concept_check') {
+      expect(quiz3.server_only.explanation_summary).toContain(
+        'A fixed script runs the same steps whether they are needed or not.'
+      );
+      expect(quiz3.server_only.explanation_summary).not.toContain(
+        'A fixed script runs unnecessary steps.'
+      );
     }
   });
 

@@ -39,7 +39,7 @@ server_only:
     opt_c3j6p2v9: "Running tools up front still orders a pointless soil test, and later lookups often depend on earlier results."
     opt_w9f3k7m2: "Your harness runs what Claude asks for and sends back the result. For the fern, Claude can look up the plant and answer—no soil test needed."
     opt_x7d2q5h4: "Claude can't run your code or reach your systems. It sends a tool request; your harness runs it and returns the result."
-  explanation_summary: "In an agentic loop, your harness runs the tools Claude requests and returns each result. Claude reads what came back and picks the next step—another tool or a final reply. A fixed script runs unnecessary steps."
+  explanation_summary: "In an agentic loop, your harness runs the tools Claude requests and returns each result. Claude reads what came back and picks the next step—another tool or a final reply. A fixed script runs the same steps whether they are needed or not."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/agent-loop"
