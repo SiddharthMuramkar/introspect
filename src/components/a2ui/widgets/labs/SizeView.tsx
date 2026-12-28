@@ -7,7 +7,7 @@ import { buildSizeRequest, cleanSizeDraft } from '@/lib/labs/request-lab/size/ev
 import type { SizeAction, SizeDraft, SizeScreen } from '@/lib/labs/request-lab/size/types';
 import type { LabSettings } from '@/lib/labs/shared/settings';
 import { ClaudeRepliesBox, ProgramSendsBox, SizeLine, type CodePart } from './boxes';
-import { ControlsPanel, SettingsControls } from './controls';
+import { ControlsPanel, SettingsControls, firstFocusableInput } from './controls';
 import {
   ASK_ABOUT_REPLY,
   AskAboutButton,
@@ -27,6 +27,7 @@ export function SizeView({ context }: { context: ComponentContext }) {
   const controlsRef = useRef<HTMLDivElement>(null);
   const sendBtnRef = useRef<HTMLButtonElement>(null);
   const replyBoxRef = useRef<HTMLDivElement>(null);
+  const replyWhyRef = useRef<HTMLDivElement>(null);
 
   const lab = useLab<SizeScreen, SizeDraft, SizeAction>(context, {
     kind: 'request_lab',
@@ -36,14 +37,12 @@ export function SizeView({ context }: { context: ComponentContext }) {
       if (action.type === 'reset') {
         return {
           reveal: [controlsRef.current],
-          focus:
-            controlsRef.current?.querySelector<HTMLElement>('input:not(:disabled)') ??
-            sendBtnRef.current,
+          focus: firstFocusableInput(controlsRef.current) ?? sendBtnRef.current,
           announce: `Reset. ${formatSizeText(nextRequest.totalTokens, next.screen.limitTokens)}.`,
         };
       }
       return {
-        reveal: [sendBtnRef.current, replyBoxRef.current],
+        reveal: [sendBtnRef.current, replyBoxRef.current, replyWhyRef.current],
         focus: sendBtnRef.current,
         announce: next.screen.reply
           ? next.screen.reply.addedParts.length > 0
@@ -86,32 +85,36 @@ export function SizeView({ context }: { context: ComponentContext }) {
   return (
     <LabFrame lab={lab} testId="request-lab-widget">
       <GoalLine text={screen.goal} />
-      <div ref={controlsRef} className="min-w-0">
-        <ControlsPanel>
-          <SettingsControls
-            controls={screen.controls}
-            settings={draft.settings}
-            disabled={lab.busy}
-            onChange={handleControlChange}
-          />
-        </ControlsPanel>
+      <div className="space-y-3">
+        <div ref={controlsRef} className="min-w-0">
+          <ControlsPanel>
+            <SettingsControls
+              controls={screen.controls}
+              settings={draft.settings}
+              disabled={lab.busy}
+              onChange={handleControlChange}
+            />
+          </ControlsPanel>
+        </div>
+        <SizeLine tokens={request.totalTokens} limit={screen.limitTokens} />
+        <ProgramSendsBox parts={codeParts} />
+        <LabActions
+          lab={lab}
+          label="Send to Claude"
+          busyLabel="Sending…"
+          actionType="send"
+          canAct
+          actionRef={sendBtnRef}
+        />
       </div>
-      <SizeLine tokens={request.totalTokens} limit={screen.limitTokens} />
-      <ProgramSendsBox parts={codeParts} />
-      <LabActions
-        lab={lab}
-        label="Send to Claude"
-        busyLabel="Sending…"
-        actionType="send"
-        canAct
-        actionRef={sendBtnRef}
-      />
       {activeReply && (
-        <>
+        <div className="space-y-3">
           <ClaudeRepliesBox key={lab.actionCount} code={activeReply.code} boxRef={replyBoxRef} />
-          <PlainLine text={activeReply.why} />
+          <div ref={replyWhyRef}>
+            <PlainLine text={activeReply.why} />
+          </div>
           <AskAboutButton lab={lab} prompt={ASK_ABOUT_REPLY} />
-        </>
+        </div>
       )}
     </LabFrame>
   );

@@ -4,8 +4,9 @@ import { useRef } from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
 import { cleanTurnsDraft, listOnScreen } from '@/lib/labs/request-lab/turns/evaluate';
 import type { TurnsAction, TurnsDraft, TurnsScreen } from '@/lib/labs/request-lab/turns/types';
+import { revealElements } from '@/lib/tutor/scroll-helpers';
 import { ClaudeRepliesBox, ProgramSendsBox, type CodePart } from './boxes';
-import { ControlGroup, OptionCards } from './controls';
+import { ControlGroup, OptionCards, firstFocusableInput } from './controls';
 import {
   ASK_ABOUT_REPLY,
   AskAboutButton,
@@ -26,6 +27,7 @@ export function TurnsView({ context }: { context: ComponentContext }) {
   const programSendsRef = useRef<HTMLDivElement | null>(null);
   const sendButtonRef = useRef<HTMLButtonElement | null>(null);
   const replyBoxRef = useRef<HTMLDivElement | null>(null);
+  const replyNoteRef = useRef<HTMLDivElement | null>(null);
   const cardsRef = useRef<HTMLDivElement | null>(null);
 
   const lab = useLab<TurnsScreen, TurnsDraft, TurnsAction>(context, {
@@ -40,8 +42,8 @@ export function TurnsView({ context }: { context: ComponentContext }) {
         };
       }
       return {
-        reveal: [sendButtonRef.current, replyBoxRef.current],
-        focus: cardsRef.current?.querySelector<HTMLElement>('input:not(:disabled)') ?? null,
+        reveal: [sendButtonRef.current, replyBoxRef.current, replyNoteRef.current, cardsRef.current],
+        focus: firstFocusableInput(cardsRef.current),
         announce: next.screen.reply?.note
           ? `New reply from Claude. ${next.screen.reply.note}`
           : `New reply from Claude. ${formatMessageCount(next.screen.sentCount)}.`,
@@ -64,7 +66,17 @@ export function TurnsView({ context }: { context: ComponentContext }) {
 
   const canSend = screen.reply === null || draft.cardId !== null;
   const sentCountText = formatMessageCount(screen.sentCount);
-  const sentLine = screen.resendNote ? `${sentCountText}. ${screen.resendNote}` : sentCountText;
+  const sentLine =
+    screen.pathEnded && draft.cardId !== null
+      ? `List rewound to ${messages.length} messages. Click Send to Claude to try this branch.`
+      : screen.resendNote
+        ? `${sentCountText}. ${screen.resendNote}`
+        : sentCountText;
+  const choicesLabel = screen.pathEnded
+    ? screen.allPathsTaken
+      ? 'Try either result from the first step again'
+      : 'Try the other result from the first step'
+    : screen.choicesLabel;
 
   return (
     <LabFrame lab={lab} testId="request-lab-widget">
@@ -87,18 +99,29 @@ export function TurnsView({ context }: { context: ComponentContext }) {
       {screen.reply !== null && (
         <div className="space-y-3">
           <ClaudeRepliesBox key={lab.actionCount} code={screen.reply.code} boxRef={replyBoxRef} />
-          {screen.reply.note && <PlainLine text={screen.reply.note} />}
+          {screen.reply.note && (
+            <div ref={replyNoteRef}>
+              <PlainLine text={screen.reply.note} />
+            </div>
+          )}
           <AskAboutButton lab={lab} prompt={ASK_ABOUT_REPLY} />
         </div>
       )}
       {screen.cards.length > 0 && (
         <div ref={cardsRef}>
-          <ControlGroup label={screen.choicesLabel} bare>
+          <ControlGroup label={choicesLabel} bare>
             <OptionCards
               options={screen.cards}
               value={draft.cardId}
               disabled={lab.busy}
-              onChange={(cardId) => lab.setDraft({ cardId })}
+              onChange={(cardId) => {
+                lab.setDraft({ cardId });
+                if (typeof window !== 'undefined') {
+                  window.requestAnimationFrame(() => {
+                    revealElements([cardsRef.current]);
+                  });
+                }
+              }}
             />
           </ControlGroup>
         </div>

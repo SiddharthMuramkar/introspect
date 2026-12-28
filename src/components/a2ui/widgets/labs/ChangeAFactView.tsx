@@ -10,7 +10,7 @@ import type {
 } from '@/lib/labs/what-if-lab/change-a-fact/types';
 import { InlineText } from '../shared';
 import { FeedbackBox, ResultBox } from './boxes';
-import { ActionCards, type ActionCard } from './controls';
+import { ActionCards, firstFocusableInput, type ActionCard } from './controls';
 import {
   ASK_ABOUT_RESULT,
   AskAboutButton,
@@ -34,10 +34,6 @@ function bestAnswerPhrase(screen: ChangeAFactScreen): string | null {
   if (index < 0) return null;
   const letter = String.fromCharCode(65 + index);
   return `Best answer now: ${letter}, ${screen.answers[index].text}`;
-}
-
-function firstEnabledInput(el: HTMLElement | null): HTMLElement | null {
-  return el?.querySelector<HTMLElement>('input:not(:disabled)') ?? null;
 }
 
 /** The "change_a_fact" form on screen (#164). Built from `useLab`, `LabFrame`, `boxes` and `controls`. */
@@ -72,7 +68,7 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
         case 'reset':
           return {
             reveal: [goalRef.current, caseRef.current],
-            focus: firstEnabledInput(caseRef.current),
+            focus: firstFocusableInput(caseRef.current),
             announce: `Started again. ${nextScreen.task}`,
           };
 
@@ -82,7 +78,9 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
             ? [replyPrefix(reply.tone), reply.text].filter(Boolean).join(' ')
             : undefined;
           return {
-            reveal: [caseRef.current, replyRef.current, ...(nextScreen.solved ? [nextRef.current] : [])],
+            reveal: nextScreen.solved
+              ? [replyRef.current, nextRef.current]
+              : [caseRef.current, replyRef.current],
             focus: nextScreen.solved
               ? nextRef.current
               : (caseRef.current?.querySelector<HTMLElement>(
@@ -135,16 +133,19 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
             .filter(Boolean)
             .join(' ');
           return {
-            reveal: [
-              replyRef.current,
-              bestAnswerCard(nextScreen),
-              answersRef.current,
-              ...(nextScreen.phase !== 'free' && nextScreen.solved ? [nextRef.current] : []),
-            ],
+            reveal:
+              nextScreen.phase === 'free'
+                ? [...factGroupEls(), replyRef.current, bestAnswerCard(nextScreen)]
+                : [
+                    replyRef.current,
+                    bestAnswerCard(nextScreen),
+                    answersRef.current,
+                    ...(nextScreen.solved ? [nextRef.current] : []),
+                  ],
             focus:
               nextScreen.phase !== 'free' && nextScreen.solved
                 ? nextRef.current
-                : firstEnabledInput(caseRef.current),
+                : firstFocusableInput(caseRef.current),
             announce: announce || undefined,
           };
         }
@@ -158,8 +159,8 @@ export function ChangeAFactView({ context }: { context: ComponentContext }) {
             ],
             focus:
               nextScreen.phase === 'trick'
-                ? firstEnabledInput(answersRef.current)
-                : firstEnabledInput(caseRef.current),
+                ? firstFocusableInput(answersRef.current)
+                : firstFocusableInput(caseRef.current),
             announce: nextScreen.task,
           };
       }

@@ -20,9 +20,12 @@ import {
   useDataModelSlice,
   useWidgetCallbacks,
 } from '../shared';
+import { firstFocusableInput } from './controls';
 
 /** A second press of the same button within this time does nothing (#145). */
 const SAME_ACTION_COOLDOWN_MS = 500;
+/** A second pointer press within this radius and cooldown is treated as a double-click even across shifted controls (#8). */
+const SAME_SPOT_COOLDOWN_PX = 24;
 
 const RPC_FN = { request_lab: 'runRequestLab', what_if_lab: 'runWhatIfLab' } as const;
 const STATE_PATH = { request_lab: '/requestLab', what_if_lab: '/whatIfLab' } as const;
@@ -100,7 +103,12 @@ function firstUsableControl(container: HTMLElement | null): HTMLElement | null {
   if (!container?.isConnected) return null;
   for (const selector of [USABLE_CONTROL_SELECTOR, FALLBACK_FOCUSABLE_SELECTOR]) {
     for (const candidate of container.querySelectorAll<HTMLElement>(selector)) {
-      if (isUsableFocusTarget(candidate)) return candidate;
+      if (!isUsableFocusTarget(candidate)) continue;
+      if (candidate.tagName === 'INPUT') {
+        const input = firstFocusableInput(container);
+        if (isUsableFocusTarget(input)) return input;
+      }
+      return candidate;
     }
   }
   return null;
@@ -172,7 +180,12 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
   const [error, setError] = useState<Lab<TScreen, TDraft, TAction>['error']>(null);
   const [announcement, setAnnouncement] = useState('');
   const busyRef = useRef(false);
-  const lastPressRef = useRef<{ action: unknown; at: number } | null>(null);
+  const lastPressRef = useRef<{
+    action: unknown;
+    at: number;
+    pointer: { x: number; y: number } | null;
+  } | null>(null);
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
   /** An action whose reply never came. The server may have run it. */
   const lostRef = useRef<PendingAction<TAction> | null>(null);
   const doneRef = useRef<PendingDone<TAction> | null>(null);
@@ -187,6 +200,8 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
 
   const lab = isRecord(state?.lab) ? (state.lab as unknown as LabState<TScreen>) : null;
   const actionCount = lab?.actionCount ?? 0;
+  const labActionCount = lab?.actionCount;
+  const labLastSubmissionId = lab?.lastSubmissionId;
   const overlay = callbacks.dirtyDraftOverlay?.[surfaceId]?.labDraft;
   const heldOverlay = heldOverlayRef.current;
   // When a background PATCH 200 clears dirtyDraftOverlay in the same React batch as setSurfaces,
@@ -217,6 +232,45 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     afterActionRef.current = afterAction;
     latestStateRef.current = state;
   });
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onPointerDown = (event: Event) => {
+      const pointerEvent = event as PointerEvent;
+      if (
+        typeof pointerEvent.clientX === 'number' &&
+        typeof pointerEvent.clientY === 'number' &&
+        Number.isFinite(pointerEvent.clientX) &&
+        Number.isFinite(pointerEvent.clientY)
+      ) {
+        lastPointerRef.current = { x: pointerEvent.clientX, y: pointerEvent.clientY };
+      }
+    };
+    const onKeyDown = () => {
+      lastPointerRef.current = null;
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, []);
+
+  useEffect(() => {
+    lostRef.current = null;
+  }, [surfaceId]);
+
+  useEffect(() => {
+    const lost = lostRef.current;
+    if (!lost || labActionCount === undefined) return;
+    if (
+      labLastSubmissionId === lost.submissionId ||
+      labActionCount > lost.args.actionCount
+    ) {
+      lostRef.current = null;
+    }
+  }, [labLastSubmissionId, labActionCount]);
 
   useEffect(() => {
     if (isRecord(overlay)) {
@@ -280,19 +334,25 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     const now = performance.now();
     const last = lastPressRef.current;
     if (busyRef.current || !callbacks.onLabAction) return;
-    if (
-      last &&
-      now - last.at < SAME_ACTION_COOLDOWN_MS &&
-      canonicalDeepEqual(last.action, action)
-    ) {
+    const pointer = lastPointerRef.current;
+    lastPointerRef.current = null;
+    const withinCooldown = last !== null && now - last.at < SAME_ACTION_COOLDOWN_MS;
+    const sameAction = withinCooldown && canonicalDeepEqual(last.action, action);
+    const sameSpotPointer =
+      withinCooldown &&
+      pointer !== null &&
+      last.pointer !== null &&
+      Math.hypot(pointer.x - last.pointer.x, pointer.y - last.pointer.y) <= SAME_SPOT_COOLDOWN_PX;
+    if (sameAction || sameSpotPointer) {
       return;
     }
-    lastPressRef.current = { action, at: now };
+    lastPressRef.current = { action, at: now, pointer };
     busyRef.current = true;
     failedRef.current = null;
     doneRef.current = null;
     const fromPointer =
-      event?.nativeEvent instanceof MouseEvent ? event.nativeEvent.detail > 0 : false;
+      pointer !== null ||
+      (event?.nativeEvent instanceof MouseEvent ? event.nativeEvent.detail > 0 : false);
     const pressed = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     const container = pressed?.closest<HTMLElement>(LAB_CONTAINER_SELECTOR) ?? null;
     setError(null);
@@ -368,6 +428,8 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
           recordFailure(fresh, stateBeforeRefresh);
           setError({ kind: 'server_error', message: LAB_CHANGED_ELSEWHERE_MESSAGE });
           return;
+        } else if (freshLab) {
+          lostRef.current = null;
         }
       }
       await callbacks.onLabAction(surfaceId, { fn: RPC_FN[kind], ...request });

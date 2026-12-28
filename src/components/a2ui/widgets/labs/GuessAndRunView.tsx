@@ -15,8 +15,15 @@ import type {
   GuessAndRunDraft,
   GuessAndRunScreen,
 } from '@/lib/labs/what-if-lab/guess-and-run/types';
+import { findVerticalScrollContainer } from '@/lib/tutor/scroll-helpers';
 import { ResultBox, ResultRows } from './boxes';
-import { ControlGroup, ControlsPanel, OptionCards, SettingsControls } from './controls';
+import {
+  ControlGroup,
+  ControlsPanel,
+  OptionCards,
+  SettingsControls,
+  firstFocusableInput,
+} from './controls';
 import { ASK_ABOUT_RESULT, AskAboutButton, GoalLine, LabActions, LabFrame } from './LabFrame';
 import { useLab } from './use-lab';
 
@@ -69,8 +76,7 @@ export function GuessAndRunView({ context }: { context: ComponentContext }) {
     afterAction: (action, next) => {
       if (action.type === 'reset') {
         lastChangedRef.current = null;
-        const firstInput =
-          controlsRef.current?.querySelector<HTMLElement>('input:not(:disabled)') ?? null;
+        const firstInput = firstFocusableInput(controlsRef.current);
         return {
           reveal: [firstInput],
           focus: firstInput,
@@ -78,8 +84,26 @@ export function GuessAndRunView({ context }: { context: ComponentContext }) {
         };
       }
       const lastChangedEl = findLastChangedElement(controlsRef.current, lastChangedRef.current);
+      lastChangedRef.current = null;
+      let revealAnchor: HTMLElement | null = runBtnRef.current;
+      if (lastChangedEl && resultLineRef.current) {
+        const container = findVerticalScrollContainer(resultLineRef.current);
+        const viewHeight = container
+          ? container.clientHeight
+          : typeof window !== 'undefined'
+            ? window.innerHeight
+            : 0;
+        const viewTop = container ? container.getBoundingClientRect().top : 0;
+        const changedRect = lastChangedEl.getBoundingClientRect();
+        const resultRect = resultLineRef.current.getBoundingClientRect();
+        const span = resultRect.bottom - changedRect.top;
+        const maxSpan = viewHeight > 0 ? Math.max(0, viewHeight - 24) : Infinity;
+        if (changedRect.top >= viewTop - 1 && span <= maxSpan) {
+          revealAnchor = lastChangedEl;
+        }
+      }
       return {
-        reveal: [lastChangedEl ?? runBtnRef.current, resultLineRef.current],
+        reveal: [revealAnchor, resultLineRef.current],
         focus: runBtnRef.current,
         announce: next.screen.run ? buildRunAnnouncement(next.screen.run) : undefined,
       };
@@ -109,53 +133,55 @@ export function GuessAndRunView({ context }: { context: ComponentContext }) {
 
   return (
     <LabFrame lab={lab} testId="what-if-lab-widget">
-      <GoalLine text={screen.goal} reached={goalReached} />
-      <div ref={controlsRef}>
-        <ControlsPanel>
-          <SettingsControls
-            controls={screen.controls}
-            settings={draft.settings}
-            disabled={lab.busy}
-            onChange={handleSettingChange}
-          />
-          <ControlGroup label={screen.guess.label} testId="lab-control-guess">
-            <OptionCards
-              options={screen.guess.options}
-              value={draft.guess}
+      <div className="space-y-3">
+        <GoalLine text={screen.goal} reached={goalReached} />
+        <div ref={controlsRef}>
+          <ControlsPanel>
+            <SettingsControls
+              controls={screen.controls}
+              settings={draft.settings}
               disabled={lab.busy}
-              onChange={(guess) => lab.setDraft({ guess })}
+              onChange={handleSettingChange}
             />
-          </ControlGroup>
-        </ControlsPanel>
+            <ControlGroup label={screen.guess.label} testId="lab-control-guess">
+              <OptionCards
+                options={screen.guess.options}
+                value={draft.guess}
+                disabled={lab.busy}
+                onChange={(guess) => lab.setDraft({ guess })}
+              />
+            </ControlGroup>
+          </ControlsPanel>
+        </div>
+        <LabActions
+          lab={lab}
+          label="Run"
+          busyLabel="Running…"
+          actionType="run"
+          canAct={canRunGuessAndRun(screen, draft)}
+          actionRef={runBtnRef}
+        />
+        {screen.run &&
+          (outOfDate ? (
+            <ResultBox tone="neutral" line="Run again" lineRef={resultLineRef} />
+          ) : (
+            <ResultBox
+              tone={screen.run.goalReached ? 'right' : 'wrong'}
+              line={formatResultLine(screen.run)}
+              why={formatResultWhy(screen.run)}
+              lineRef={resultLineRef}
+            />
+          ))}
+        <ResultRows
+          rows={screen.rows.map((row) => ({
+            id: row.id,
+            title: row.title,
+            detail: row.detail,
+            outcome: screen.run ? (screen.run.rows[row.id] ?? null) : null,
+          }))}
+        />
+        {screen.run && <AskAboutButton lab={lab} prompt={ASK_ABOUT_RESULT} />}
       </div>
-      <LabActions
-        lab={lab}
-        label="Run"
-        busyLabel="Running…"
-        actionType="run"
-        canAct={canRunGuessAndRun(screen, draft)}
-        actionRef={runBtnRef}
-      />
-      {screen.run &&
-        (outOfDate ? (
-          <ResultBox tone="neutral" line="Run again" lineRef={resultLineRef} />
-        ) : (
-          <ResultBox
-            tone={screen.run.goalReached ? 'right' : 'wrong'}
-            line={formatResultLine(screen.run)}
-            why={formatResultWhy(screen.run)}
-            lineRef={resultLineRef}
-          />
-        ))}
-      <ResultRows
-        rows={screen.rows.map((row) => ({
-          id: row.id,
-          title: row.title,
-          detail: row.detail,
-          outcome: screen.run ? (screen.run.rows[row.id] ?? null) : null,
-        }))}
-      />
-      {screen.run && <AskAboutButton lab={lab} prompt={ASK_ABOUT_RESULT} />}
     </LabFrame>
   );
 }

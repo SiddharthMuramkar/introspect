@@ -20,6 +20,8 @@ export interface CodePart {
   tag?: ReactNode;
   /** At the right of the part: "Up" and "Down". */
   actions?: ReactNode;
+  /** Anchor `followNewest` scrolling to this part instead of the last part (#44, #66, #83). */
+  followTarget?: boolean;
 }
 
 /**
@@ -51,15 +53,45 @@ function CodeBox({
     lineCount += lines.length;
     return { part, lines, firstNumber };
   });
-  const contentKey = parts.map((p) => `${p.id}:${p.code.length}`).join('|');
+  const contentKey = parts
+    .map((p) => `${p.id}:${p.code.length}:${p.followTarget ? '1' : '0'}`)
+    .join('|');
+  let followIdx = parts.length - 1;
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    if (parts[i].followTarget) {
+      followIdx = i;
+      break;
+    }
+  }
 
   useEffect(() => {
     const body = bodyRef.current;
     const newest = newestRef.current;
     if (!followNewest || !body || !newest) return;
-    const offset = newest.getBoundingClientRect().top - body.getBoundingClientRect().top;
-    // A part taller than the box starts at the top. The browser stops at the end of the list.
-    body.scrollTop += offset;
+    const maxScrollTop = Math.max(0, body.scrollHeight - body.clientHeight);
+    if (maxScrollTop <= 0) {
+      body.scrollTop = 0;
+      return;
+    }
+    const bodyTop = body.getBoundingClientRect().top;
+    const rawTarget = body.scrollTop + (newest.getBoundingClientRect().top - bodyTop);
+    const desired = Math.max(0, Math.min(maxScrollTop, rawTarget));
+    const rows = body.querySelectorAll<HTMLElement>('[data-code-row]');
+    let snapped = Math.round(desired);
+    if (rows.length > 0) {
+      let best = 0;
+      for (const row of rows) {
+        const rowTop = Math.round(body.scrollTop + (row.getBoundingClientRect().top - bodyTop));
+        if (rowTop <= desired + 1) {
+          best = rowTop;
+        } else {
+          break;
+        }
+      }
+      snapped = Math.max(0, Math.min(maxScrollTop, best));
+    }
+    // Snap onto a whole row top so the first visible line and line number are never sliced.
+    body.scrollTop = snapped;
   }, [followNewest, contentKey]);
 
   return (
@@ -79,51 +111,64 @@ function CodeBox({
           </span>
         )}
       </div>
-      <div
-        ref={bodyRef}
-        role="region"
-        data-code-block="true"
-        tabIndex={0}
-        aria-label={label}
-        className="max-h-[356px] overflow-x-auto overflow-y-auto py-2.5 font-mono text-note leading-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
-      >
-        {numbered.map(({ part, lines, firstNumber }, idx) => (
-          <div
-            key={part.id}
-            ref={idx === parts.length - 1 ? newestRef : undefined}
-            data-testid={`lab-part-${part.id}`}
-          >
-            {part.name !== undefined && (
-              <div className="flex min-w-0 px-3 font-sans text-ink-muted">
-                <span aria-hidden="true" className="mr-4 w-7 shrink-0" />
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5">
-                  <span className="font-medium">
-                    <InlineText text={part.name} />
-                  </span>
-                  {part.detail && <span className="tabular-nums">{part.detail}</span>}
-                  {part.tag}
-                  {part.actions && <span className="ml-auto">{part.actions}</span>}
+      <div className="py-2.5">
+        <div
+          ref={bodyRef}
+          role="region"
+          data-code-block="true"
+          tabIndex={0}
+          aria-label={label}
+          className="max-h-[336px] overflow-x-auto overflow-y-auto font-mono text-note leading-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+        >
+          {numbered.map(({ part, lines, firstNumber }, idx) => (
+            <div
+              key={part.id}
+              ref={idx === followIdx ? newestRef : undefined}
+              data-testid={`lab-part-${part.id}`}
+              className={!followNewest && idx > 0 && part.name !== undefined ? 'mt-2' : undefined}
+            >
+              {part.name !== undefined && (
+                <div data-code-row="true" className="flex min-w-0 px-3 font-sans text-ink-muted">
+                  <span aria-hidden="true" className="mr-4 w-7 shrink-0" />
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5">
+                    <span className="font-medium">
+                      <InlineText text={part.name} />
+                    </span>
+                    {part.detail && <span className="tabular-nums">{part.detail}</span>}
+                    {part.tag}
+                    {part.actions && <span className="ml-auto">{part.actions}</span>}
+                  </div>
                 </div>
-              </div>
-            )}
-            {lines.map((line, lineIdx) => (
-              <div key={lineIdx} className="flex min-w-0 px-3">
-                <span
-                  aria-hidden="true"
-                  className="mr-4 w-7 shrink-0 select-none text-right text-ink-faint tabular-nums"
-                >
-                  {firstNumber + lineIdx}
-                </span>
-                <code className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">
-                  {highlightCodeLine(line, part.language ?? 'json')}
-                </code>
-                {lineIdx === 0 && part.name === undefined && part.actions && (
-                  <span className="ml-3 shrink-0">{part.actions}</span>
-                )}
-              </div>
-            ))}
-          </div>
-        ))}
+              )}
+              {lines.map((line, lineIdx) => {
+                const indent = /^ +/.exec(line)?.[0].length ?? 0;
+                return (
+                  <div key={lineIdx} data-code-row="true" className="flex min-w-0 px-3">
+                    <span
+                      aria-hidden="true"
+                      className="mr-4 w-7 shrink-0 select-none text-right text-ink-faint tabular-nums"
+                    >
+                      {firstNumber + lineIdx}
+                    </span>
+                    <code
+                      style={
+                        indent > 0
+                          ? { paddingLeft: `${indent}ch`, textIndent: `-${indent}ch` }
+                          : undefined
+                      }
+                      className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-ink"
+                    >
+                      {highlightCodeLine(line, part.language ?? 'json')}
+                    </code>
+                    {lineIdx === 0 && part.name === undefined && part.actions && (
+                      <span className="ml-3 shrink-0">{part.actions}</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -244,7 +289,10 @@ export function ResultBox({
     >
       <Icon aria-hidden="true" className={`mt-0.5 size-5 shrink-0 ${icon}`} />
       <div className="min-w-0 flex-1 break-words">
-        <p ref={lineRef} className={`font-medium ${icon}`}>
+        <p
+          ref={lineRef}
+          className={`${tone !== 'neutral' && why ? 'text-body font-semibold' : 'font-medium'} ${icon}`}
+        >
           <InlineText text={line} />
         </p>
         {why && (
@@ -282,26 +330,31 @@ export function ResultRows({
     <ol data-testid="lab-rows" className="panel divide-y divide-line overflow-hidden">
       {rows.map(({ id, title, detail, outcome }) => {
         const look = !outcome
-          ? 'border-l-line'
+          ? ''
           : outcome.right
-            ? 'border-l-ok'
-            : 'border-l-bad bg-bad/[0.04]';
+            ? ' border-l-[3px] border-l-ok'
+            : ' border-l-[3px] border-l-bad bg-bad/[0.04]';
         return (
           <li
             key={id}
             data-testid={`lab-row-${id}`}
             data-right={outcome ? String(outcome.right) : undefined}
-            className={`relative flex gap-3 border-l-[3px] px-4 text-ui sm:px-5 ${
+            className={`relative flex gap-3 px-4 text-ui sm:px-5 ${
               oneLine ? 'items-center py-2' : 'py-3'
-            } ${look}`}
+            }${look}`}
           >
-            <span
-              aria-hidden="true"
-              className={`${oneLine ? '' : 'mt-0.5 '}grid size-5 shrink-0 place-items-center`}
-            >
-              {outcome?.right === true && <Check className="size-5 text-ok" />}
-              {outcome?.right === false && <X className="size-5 text-bad" />}
-            </span>
+            {outcome && (
+              <span
+                aria-hidden="true"
+                className={`${oneLine ? '' : 'mt-0.5 '}grid size-5 shrink-0 place-items-center`}
+              >
+                {outcome.right ? (
+                  <Check className="size-5 text-ok" />
+                ) : (
+                  <X className="size-5 text-bad" />
+                )}
+              </span>
+            )}
             {oneLine ? (
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
                 <span className="font-medium text-ink">
