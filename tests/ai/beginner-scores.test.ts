@@ -3,8 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cases } from '../../scripts/beginner/cases';
-import { runGraderCli } from '../../scripts/beginner/grade-cli';
+import { BASELINE_FILE, runGraderCli } from '../../scripts/beginner/grade-cli';
+import { GRADER_HASH } from '../../scripts/beginner/grader';
 import type { RunItem } from '../../scripts/beginner/run-files';
+import { PARTS, readBaseline, SCORES } from '../../scripts/beginner/scores';
+import { sha256 } from '../../scripts/lib/eval-run';
 import { installStandIn, writeRun, widget } from '../helpers/beginner-run';
 
 /**
@@ -120,17 +123,55 @@ describe('comparing a run with the baseline', () => {
     expect(lower).toContain(ids[99]);
     expect(lower).not.toContain(ids[19]);
     expect(lower).not.toContain(ids[0]);
+    expect(printed.join('\n')).toContain(`Lower than before, Right: ${ids[99]}`);
   });
 
-  it('shows the noise of each score, the 27 December numbers and the reasons behind each weak reply', async () => {
+  it('shows the noise of each score, all 27 December numbers, and lists weak replies only when differing by more than noise', async () => {
     expect(await cli('--report', 'b1')).toBe(0);
     const text = report('b1');
     expect(text).toMatch(/\| Right \| 80 \| 80 \| 4 \|/);
+    const dec = /## The baseline against 27 December[\s\S]*?(?=\n## )/.exec(text)![0];
+    expect(dec).toMatch(/\| Right \| 80 \| 80 \| 4 \| no \|/);
+    expect(dec).toMatch(/\| Wrong \| 1 \| 0 \| 0 \| yes \|/);
     // 100 replies fully supported against 21 then: more than the noise, so the weak replies are listed.
-    expect(text).toMatch(/\| Fully supported \| 21 \| 100 \| 0 \| yes \|/);
+    expect(dec).toMatch(/\| Fully supported \| 21 \| 100 \| 0 \| yes \|/);
+    expect(dec).toMatch(/\| Not supported at all \| 36 \| 0 \| 0 \| yes \|/);
+    expect(dec).toMatch(/\| A beginner can follow it \(1 to 5\) \| 3\.8 \| 4 \| 0 \| yes \|/);
+    expect(dec).toMatch(/\| It moves the Learner on \(1 to 5\) \| 4 \| 4 \| 0 \| no \|/);
+    expect(text).toContain('## Replies that are not right or not fully supported');
     expect(text).toMatch(new RegExp(`\\| ${ids[0]} \\| partly \\|.*because`));
     expect(text).toContain('$0.41');
     expect(text).toMatch(/Grader.*132 calls/);
+
+    // When every 27 December number is within the baseline noise, weak replies are not listed.
+    const withinNoise = JSON.parse(readFileSync(baselineFile(), 'utf8'));
+    withinNoise.scores.questions.wrong = { average: 1, noise: 1, lowest: 0, highest: 1 };
+    withinNoise.scores.questions.fullySupported = { average: 21, noise: 5, lowest: 18, highest: 23 };
+    withinNoise.scores.questions.notSupported = { average: 36, noise: 5, lowest: 33, highest: 38 };
+    withinNoise.scores.questions.ease = { average: 3.8, noise: 0.2, lowest: 3.7, highest: 3.9 };
+    withinNoise.scores.questions.progress = { average: 4.0, noise: 0.1, lowest: 3.9, highest: 4.0 };
+    const quietFile = path.join(root, 'quiet-baseline.json');
+    writeFileSync(quietFile, JSON.stringify(withinNoise));
+    await runGraderCli(['--report', 'b1', '--runs-dir', root, '--baseline', quietFile], { log: () => {}, standIn: true });
+    expect(report('b1')).not.toContain('## Replies that are not right or not fully supported');
+  });
+
+  it('keeps the saved repo baseline compatible with the current grader hash, questions and all four parts', async () => {
+    const saved = await readBaseline(BASELINE_FILE);
+    expect(saved).not.toBeNull();
+    expect(saved!.graderHash).toBe(GRADER_HASH);
+    expect(saved!.questionsSha256).toBe(sha256(cases));
+    expect(saved!.scores.sources.hits.average).toBe(28);
+    for (const part of PARTS) {
+      for (const score of SCORES[part]) {
+        expect(saved!.scores[part][score.key]).toMatchObject({
+          average: expect.any(Number),
+          noise: expect.any(Number),
+          lowest: expect.any(Number),
+          highest: expect.any(Number),
+        });
+      }
+    }
   });
 
   it('gives no verdict for a run with a missing reply or grade, or without a baseline', async () => {
@@ -169,11 +210,18 @@ describe('controls', () => {
     expect(text).toMatch(/\| Right \| 80 \| 80 \|/);
   });
 
-  it('says so when the grader lets the false sentence through', async () => {
+  it('says so when the grader lets the false sentence through, in both --control and --report', async () => {
     // A grader that finds the sentence right would make this test worthless.
     const items = path.join(root, 'b1-false-sentence', 'grades.jsonl');
-    writeFileSync(items, readFileSync(items, 'utf8').replace(/"right":"wrong"/, '"right":"right"'));
-    expect((await cli('--control', 'false-sentence', '--from', 'b1')) & 64).toBe(64);
+    const original = readFileSync(items, 'utf8');
+    writeFileSync(items, original.replace(/"right":"wrong"/, '"right":"right"'));
+    try {
+      expect((await cli('--report', 'b1-false-sentence')) & 64).toBe(64);
+      expect(report('b1-false-sentence')).toContain('The control does not work.');
+      expect((await cli('--control', 'false-sentence', '--from', 'b1')) & 64).toBe(64);
+    } finally {
+      writeFileSync(items, original);
+    }
   });
 
   it('refuses a control as a baseline run', async () => {

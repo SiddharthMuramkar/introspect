@@ -55,6 +55,18 @@ it('grades nothing without Claude Code', () => {
     });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('Claude Code');
+
+    const answerMarks = spawnSync(process.execPath, [...cli, '--answer-marks', path.join(root, 'run')], {
+      encoding: 'utf8', env: { NODE_ENV: 'test', PATH: '/missing' },
+    });
+    expect(answerMarks.status).toBe(1);
+    expect(answerMarks.stderr).toContain('Claude Code');
+
+    const ciRefused = spawnSync(process.execPath, [...cli, '--answer-marks', path.join(root, 'run')], {
+      encoding: 'utf8', env: { NODE_ENV: 'test', CI: '1', PATH: '/missing' },
+    });
+    expect(ciRefused.status).toBe(1);
+    expect(ciRefused.stderr).toContain('CI must not call real models');
   } finally {
     rmSync(root, { recursive: true });
   }

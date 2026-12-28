@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { cases } from '../../scripts/beginner/cases';
@@ -119,7 +119,20 @@ const marks = [...(block('marks') || '').matchAll(/^(M\\d+): \\[(\\d+)\\]/gm)].m
 const out = { facts, falseWords: lie ? [{ words: lie[0], effect: 'a wrong idea', harm: 'misleads' }] : reply.includes('LOOSE') ? [{ words: 'LOOSE', effect: 'none', harm: 'harmless' }] : [], rightReason: 'because', answer: lie ? 'false' : 'true', marks,
   easeReason: 'plain', ease: reply.includes('HARD') ? 2 : 4, progressReason: 'next', progress: 4 };
 if (schema.properties.aboutStep) Object.assign(out, { aboutStepReason: 'same', aboutStep: true, labelsReason: 'fine', labelsTrue: !JSON.stringify(block('widget')).includes('BADLABEL') });
-setTimeout(() => { done(); envelope({ structured_output: out }); }, plan.delayMs || 0);
+const finish = () => { done(); envelope({ structured_output: out }); };
+if (plan.barrier > 1) {
+  const bdir = path.join(here, 'barrier');
+  fs.mkdirSync(bdir, { recursive: true });
+  fs.writeFileSync(path.join(bdir, process.pid + '-' + Math.random().toString(36).slice(2)), '');
+  const deadline = Date.now() + 3000;
+  const poll = () => {
+    if (fs.readdirSync(bdir).length >= plan.barrier || Date.now() >= deadline) setTimeout(finish, 10);
+    else setTimeout(poll, 10);
+  };
+  poll();
+} else {
+  setTimeout(finish, plan.delayMs || 0);
+}
 `;
 
 export interface StandInCall { args: string[]; prompt: string; cwd: string; files: string[]; env: string[]; start: number; end: number }
@@ -128,7 +141,10 @@ export function installStandIn(plan: Record<string, unknown> = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'stand-in-claude-'));
   writeFileSync(path.join(dir, 'claude'), STAND_IN);
   chmodSync(path.join(dir, 'claude'), 0o755);
-  const setPlan = (next: Record<string, unknown>) => writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(next));
+  const setPlan = (next: Record<string, unknown>) => {
+    rmSync(path.join(dir, 'barrier'), { recursive: true, force: true });
+    writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(next));
+  };
   setPlan(plan);
   const gradingCalls = (): StandInCall[] => {
     const file = path.join(dir, 'calls.jsonl');

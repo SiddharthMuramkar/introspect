@@ -82,13 +82,14 @@ describe('grading a saved run', () => {
   });
 
   it('grades several replies at the same time, and only the missing ones after a stop', async () => {
-    standIn.setPlan({ delayMs: 300 });
+    standIn.setPlan({ barrier: 4 });
     const dir = writeRun(root, 'r1', { only: ['d1-01', 'd1-02', 'd1-03', 'd1-04'] });
     expect(await cli('--grade', 'r1')).toBe(0);
     const calls = standIn.gradingCalls();
     expect(Math.max(...calls.map((call) => call.start))).toBeLessThan(Math.min(...calls.map((call) => call.end)));
 
     // A process that is killed can leave half a line behind.
+    standIn.setPlan({});
     const lines = readFileSync(path.join(dir, 'grades.jsonl'), 'utf8').trim().split('\n');
     const lost = JSON.parse(lines[3]).itemId;
     writeFileSync(path.join(dir, 'grades.jsonl'), `${lines.slice(0, 3).join('\n')}\n${lines[3].slice(0, 40)}`);

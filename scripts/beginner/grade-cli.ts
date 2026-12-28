@@ -83,7 +83,8 @@ export async function runGraderCli(argv: readonly string[], options: GraderCliOp
   const writeReport = async (dir: string, control?: Control): Promise<number> => {
     const run = await readScoredRun(dir);
     const verdict = compare(run, baseline);
-    const controlProblem = control && !verdict.gaps.length ? checkControl(control, run, verdict) : null;
+    const resolvedControl = control ?? CONTROLS.find((name) => name === run.info.control);
+    const controlProblem = resolvedControl && !verdict.gaps.length ? checkControl(resolvedControl, run, verdict) : null;
     const report = renderReport({ run, verdict, baseline, agreements: await readAgreements(dir), controlProblem,
       answerMarks: answerMarkSummary(await readAnswerMarks(dir), run.items),
     });
@@ -91,7 +92,7 @@ export async function runGraderCli(argv: readonly string[], options: GraderCliOp
     for (const file of files) await writeFileAtomic(file, report);
     const exitCode = verdict.exitCode | (controlProblem ? EXIT.brokenControl : 0);
     log(report.slice(0, report.indexOf('\n## ')).trimEnd());
-    for (const { label, itemIds } of control ? [] : verdict.lower) log(`Lower than before, ${label}: ${itemIds.join(', ')}`);
+    for (const { label, itemIds } of resolvedControl ? [] : verdict.lower) log(`Lower than before, ${label}: ${itemIds.join(', ')}`);
     log(`Report: ${files.join(', ')} (exit code ${exitCode})`);
     return exitCode;
   };
