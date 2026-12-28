@@ -4,7 +4,7 @@ import { loadavg } from 'node:os';
 import path from 'node:path';
 import { runMigrations } from '@/lib/db/migrate';
 import { dbQuery, closeDbPools } from '@/lib/db/pool';
-import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { publishRelease } from '@/lib/content/release-cli';
 import { fetchCoreLessonSources, searchDocs, type RetrievedChunk } from '@/lib/pinecone/client';
 import { setPineconeAdapter, type PineconeTestAdapter } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase, DEFAULT_LOCAL_TEST_POSTGRES_URL } from '../../tests/helpers/pg-test-db';
@@ -113,12 +113,17 @@ export async function collect(options: CollectOptions, index: PineconeTestAdapte
     const { adapter, passageText } = recordPassages(index);
     setPineconeAdapter(adapter);
     await runMigrations({ connectionString: db.connectionString });
-    const release = {
-      releaseId: 'beginner-test', namespace: options.namespace, privateDir: options.privateDir,
-      databaseUrl: db.connectionString, releaseProfile: 'fixture_slice' as const,
-    };
-    await publishRelease({ ...release, dir: options.contentDir ?? 'content', requireApprovals: false });
-    await activateRelease(release);
+    const releaseId = 'beginner-test';
+    await publishRelease({
+      dir: options.contentDir ?? 'content', privateDir: options.privateDir, releaseId, namespace: options.namespace,
+      databaseUrl: db.connectionString, releaseProfile: 'fixture_slice', requireApprovals: false,
+    });
+    // `activateRelease` insists on approvals, which edited Lessons do not have yet. This database is this run's own.
+    await dbQuery(
+      `INSERT INTO active_release (singleton_id, content_release_id, pinecone_namespace) VALUES (1, $1, $2)`,
+      [releaseId, options.namespace]
+    );
+    await dbQuery(`UPDATE content_releases SET status = 'published' WHERE id = $1`, [releaseId]);
 
     // Open every Lesson first: a missing Step or source stops the run before the Tutor costs anything.
     const sources: SourcesFile = { questions: {}, hits: 0, of: 0 };
