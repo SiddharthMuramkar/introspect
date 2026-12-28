@@ -20,6 +20,16 @@ import {
   threeWayMergeDraftState,
   writeLocalSurfaceDraft,
 } from '@/lib/a2ui/draft-sync';
+import {
+  isBrowserDraftStorageLocked,
+  resetBrowserDraftStorageLockForTests,
+  signOutAndPurgeDrafts,
+} from '@/lib/auth/client-storage';
+import {
+  makeLessonComposerDraftKey,
+  writeComposerDraft,
+  writeDebriefFocusedItem,
+} from '@/lib/tutor/composer-storage';
 import { compileSimulationLabSurface } from '@/lib/a2ui/server-compiler';
 import { upsertProductionSurface } from '@/lib/a2ui/surface-store';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
@@ -365,6 +375,7 @@ describe('Local drafts pinned to the content they were written against (release-
   const HASH_V2 = 'b'.repeat(64);
 
   afterEach(() => {
+    resetBrowserDraftStorageLockForTests();
     vi.unstubAllGlobals();
   });
 
@@ -497,5 +508,94 @@ describe('Local drafts pinned to the content they were written against (release-
       },
       { sessionId: 'sess_1', expectedRevision: 3, patch: { notes: 'mine' } },
     ]);
+  });
+
+  it('blocks browser draft re-writes once sign-out begins and unlocks if sign-out fails', async () => {
+    const localStorageMock = createMemoryStorage();
+    const sessionStorageMock = createMemoryStorage();
+    const assignMock = vi.fn();
+    vi.stubGlobal('window', {
+      localStorage: localStorageMock,
+      sessionStorage: sessionStorageMock,
+      location: { assign: assignMock },
+    });
+
+    ensureBrowserDraftScopeForLearner('learner_1');
+    writeLocalSurfaceDraft({
+      learnerId: 'learner_1',
+      sessionId: 'sess_1',
+      surfaceId: 'stage_sim_1',
+      baseRevision: 1,
+      baseState: { notes: '' },
+      patch: { notes: 'Unsaved note before sign out' },
+      dirty: true,
+      updatedAt: '2026-12-28T00:00:00.000Z',
+    });
+    expect(localStorageMock.length).toBe(2);
+
+    // 1. Failed sign-out releases lock so learner drafts continue saving
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ error: 'temporary' }), { status: 503 }))
+    );
+    const failed = await signOutAndPurgeDrafts();
+    expect(failed.ok).toBe(false);
+    expect(isBrowserDraftStorageLocked()).toBe(false);
+    writeComposerDraft(makeLessonComposerDraftKey('learner_1', 'lesson_1'), 'still working');
+    expect(localStorageMock.getItem(makeLessonComposerDraftKey('learner_1', 'lesson_1'))).toBe(
+      'still working'
+    );
+
+    // 2. While POST /sign-out is in flight (e.g., an in-flight draft PUT hits 401) AND after
+    //    purgeBrowserDraftStorage() runs, no introspect:* keys can be written back!
+    let resolveSignOut!: (res: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveSignOut = resolve;
+          })
+      )
+    );
+    const signOutPromise = signOutAndPurgeDrafts();
+    expect(isBrowserDraftStorageLocked()).toBe(true);
+
+    // Simulated 401 handler firing while sign-out is in flight
+    ensureBrowserDraftScopeForLearner('learner_1');
+    writeLocalSurfaceDraft({
+      learnerId: 'learner_1',
+      sessionId: 'sess_1',
+      surfaceId: 'stage_sim_2',
+      baseRevision: 1,
+      baseState: {},
+      patch: { notes: 'in-flight race' },
+      dirty: true,
+      updatedAt: '2026-12-28T00:00:01.000Z',
+    });
+
+    resolveSignOut(new Response(JSON.stringify({ ok: true, redirectTo: '/' }), { status: 200 }));
+    const okResult = await signOutPromise;
+    expect(okResult).toEqual({ ok: true });
+    expect(assignMock).toHaveBeenCalledWith('/');
+    expect(localStorageMock.length).toBe(0);
+
+    // Simulated late async callback firing after purge before page unload
+    ensureBrowserDraftScopeForLearner('learner_1');
+    writeLocalSurfaceDraft({
+      learnerId: 'learner_1',
+      sessionId: 'sess_1',
+      surfaceId: 'stage_sim_1',
+      baseRevision: 1,
+      baseState: {},
+      patch: { notes: 'late 401 re-write' },
+      dirty: true,
+      updatedAt: '2026-12-28T00:00:02.000Z',
+    });
+    writeComposerDraft(makeLessonComposerDraftKey('learner_1', 'lesson_1'), 'late composer');
+    writeDebriefFocusedItem('introspect:debrief-focus:learner_1:att_1', 2);
+
+    expect(localStorageMock.length).toBe(0);
+    expect(sessionStorageMock.length).toBe(0);
   });
 });
