@@ -49,19 +49,19 @@ lab:
       pieces:
         - { text: '{ "tools": [{ "name": "read_guide", "description": "Fetch one guide" }] }', tokens: 500 }
     - id: core_rules
-      name: Core rules (in system)
+      name: Core rules
       pieces:
-        - { text: '{ "type": "text", "text": "Core rules: one tent per pitch, quiet at 22:00…" }', tokens: 1500 }
+        - { text: '{ "system": "Core rules: one tent per pitch, quiet at 22:00…" }', tokens: 1500 }
     - id: all_guides
-      name: All 12 guides (in system)
+      name: All 12 guides
       when: { guides: all }
       pieces:
-        - { text: '{ "type": "text", "text": "12 guides: gas heaters, fires, pets, 9 more…" }', tokens: 40000 }
+        - { text: '{ "system": "12 guides: gas heaters, fires, pets, 9 more…" }', tokens: 40000 }
     - id: guide_index
-      name: Guide index (in system)
+      name: Guide index
       when: { guides: index }
       pieces:
-        - { text: '{ "type": "text", "text": "Guide index: gas_heaters, fires, pets, 9 more…" }', tokens: 500 }
+        - { text: '{ "system": "Index: gas heaters (safety rules), fires, pets, 9 more…" }', tokens: 500 }
     - id: guest_tent
       name: Guest's message
       when: { question: tent }
@@ -78,9 +78,7 @@ lab:
       code: |
         {
           "role": "assistant",
-          "content": [
-            { "type": "text", "text": "Each booking covers one tent per pitch, so a second tent needs a second booking." }
-          ]
+          "content": [{"type": "text", "text": "Each booking covers one tent per pitch, so a second tent needs a second booking."}]
         }
       why: Claude answered rightly from the core rules, but all twelve guides still filled about a fifth of the bar even though none were needed.
     - id: all_heater
@@ -88,9 +86,7 @@ lab:
       code: |
         {
           "role": "assistant",
-          "content": [
-            { "type": "text", "text": "Portable gas heaters are not allowed on site due to dry pine-wood fire risk—only electric heaters on hook-up pitches." }
-          ]
+          "content": [{"type": "text", "text": "Portable gas heaters are not allowed due to pine-wood fire risk; only electric heaters on hook-up pitches."}]
         }
       why: Claude answered rightly from the gas heater guide, though eleven unused guides rode along and stretched the bar.
     - id: index_tent
@@ -98,9 +94,7 @@ lab:
       code: |
         {
           "role": "assistant",
-          "content": [
-            { "type": "text", "text": "Each booking covers one tent per pitch, so a second tent needs a second booking." }
-          ]
+          "content": [{"type": "text", "text": "Each booking covers one tent per pitch, so a second tent needs a second booking."}]
         }
       why: The core rules already covered the tent question, so Claude did not need to open a guide and the request stayed tiny.
     - id: index_heater
@@ -117,19 +111,15 @@ lab:
       code: |
         {
           "role": "assistant",
-          "content": [
-            { "type": "text", "text": "Portable gas heaters are not allowed on site due to dry pine-wood fire risk—only electric heaters on hook-up pitches." }
-          ]
+          "content": [{"type": "text", "text": "Portable gas heaters are not allowed due to pine-wood fire risk; only electric heaters on hook-up pitches."}]
         }
-      why: Claude saw the gas heater entry in the index, fetched that one guide—adding about 3,500 tokens—and gave this campsite's exact fire rule.
+      why: In a second round trip, Claude called read_guide for the gas heater guide (+3,500 tokens) and gave this campsite's exact fire rule.
     - id: none_tent
       when: { guides: none, question: tent }
       code: |
         {
           "role": "assistant",
-          "content": [
-            { "type": "text", "text": "Each booking covers one tent per pitch, so a second tent needs a second booking." }
-          ]
+          "content": [{"type": "text", "text": "Each booking covers one tent per pitch, so a second tent needs a second booking."}]
         }
       why: The core rules load in every version, so Claude answered the tent question rightly—though it has no way to find rare guides.
     - id: none_heater
@@ -137,8 +127,6 @@ lab:
       code: |
         {
           "role": "assistant",
-          "content": [
-            { "type": "text", "text": "Portable gas heaters are generally fine outdoors well away from tents and canvas, as long as you keep them on a flat, stable surface." }
-          ]
+          "content": [{"type": "text", "text": "Portable gas heaters are generally fine outdoors well away from tents and canvas, as long as you keep them on a flat, stable surface."}]
         }
       why: With no guides and no index, Claude did not know a gas heater guide exists and gave an answer that is wrong for this campsite.

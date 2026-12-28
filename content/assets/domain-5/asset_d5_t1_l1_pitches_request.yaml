@@ -53,10 +53,10 @@ lab:
     - id: lookup_meadow
       name: First lookup (20 meadow pitches)
       pieces: &pitch_fields
-        - { text: '{"type": "tool_result", "content": "id', tokens: 500 }
+        - { text: '{"type":"tool_result","content":"id', tokens: 500 }
         - { text: ", size/power/lake", tokens: 1000, when: { essentials: true } }
-        - { text: ", name/photos", tokens: 2000, when: { photos: true } }
-        - { text: ", 34 more", tokens: 8500, when: { extra: true } }
+        - { text: ", photos", tokens: 2000, when: { photos: true } }
+        - { text: ", repairs, 33 more", tokens: 8500, when: { extra: true } }
         - { text: '"}', tokens: 0 }
     - id: note_middle
       name: The guest's condition
@@ -95,8 +95,8 @@ lab:
           ]
         }
       why: Claude missed the small children—in a long request, facts in the middle are missed more often (lost in the middle), not always, though newer models do better.
-    - id: right_trimmed
-      when: { essentials: true, extra: false }
+    - id: right_trimmed_lean
+      when: { essentials: true, photos: false, extra: false }
       code: |
         {
           "role": "assistant",
@@ -104,7 +104,17 @@ lab:
             { "type": "text", "text": "Try pitch M-12—it fits a family tent, has power, and sits 250 meters from the lake, well away from the water for your small children." }
           ]
         }
-      why: With the extra fields (like repair history) trimmed out, the request stays short and Claude easily keeps the small-children condition in mind.
+      why: With the extra fields (like repair history) trimmed out, only the needed fields remain and Claude easily keeps the small-children condition in mind.
+    - id: right_trimmed_with_photos
+      when: { essentials: true, photos: true, extra: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Try pitch M-12—it fits a family tent, has power, and sits 250 meters from the lake, well away from the water for your small children." }
+          ]
+        }
+      why: With the extra fields (like repair history) trimmed out, Claude easily keeps the small-children condition in mind—though Name and photos still adds about 6,000 tokens not needed for this question.
     - id: right_edges
       when: { essentials: true, extra: true, condition: [first, last] }
       code: |
