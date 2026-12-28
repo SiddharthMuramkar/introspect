@@ -6,7 +6,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { computeLessonBundleSha256 } from '@/lib/content/hash';
 import { loadContentRelease } from '@/lib/content/loader';
 import { activateRelease, publishRelease } from '@/lib/content/release-cli';
+import { LOOK_LOCK_SAMPLE_COURSE_REL_DIR } from '@/lib/look-lock/manifest';
 import { seedFullMockExamCourseRelease } from '../mocks/mock-fixture';
+import { LOOK_LOCK_NAMESPACE, resolveLookLockReleaseId } from '../visual/helpers';
 
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
 const MILESTONE_1_DIR = path.resolve(process.cwd(), 'content/fixtures/milestone-1');
@@ -1062,103 +1064,125 @@ test.describe('Ticket #147 — Bring what the Tutor adds into view, and make it 
   }, testInfo) => {
     const isMobile = testInfo.project.name.includes('mobile');
     test.setTimeout(60_000);
+    const lookLockDir = path.resolve(process.cwd(), LOOK_LOCK_SAMPLE_COURSE_REL_DIR);
+    const lookLockReleaseId = await resolveLookLockReleaseId(lookLockDir);
+    await publishRelease({
+      dir: lookLockDir,
+      releaseId: lookLockReleaseId,
+      namespace: LOOK_LOCK_NAMESPACE,
+      actor: 'e2e-t147',
+      databaseUrl: TEST_DB_URL,
+      releaseProfile: 'fixture_slice',
+      requireApprovals: true,
+    });
     await activateRelease({
-      releaseId: lessonReleaseId,
-      namespace: NAMESPACE,
+      releaseId: lookLockReleaseId,
+      namespace: LOOK_LOCK_NAMESPACE,
       actor: 'e2e-t147',
       databaseUrl: TEST_DB_URL,
       releaseProfile: 'fixture_slice',
     });
-    await page.setViewportSize(isMobile ? { width: 390, height: 620 } : { width: 1512, height: 620 });
-    await authenticateLearner(page, `wos_t147_diagram_${testInfo.project.name}_${Date.now()}`);
-    await configureAdapter(page, {});
 
-    await page.goto('/lessons/topic-1-1-lesson-1');
-    const diagram = page.getByTestId('architecture-diagram-widget');
-    await expect(diagram).toBeVisible({ timeout: 20_000 });
+    try {
+      await page.setViewportSize(isMobile ? { width: 390, height: 620 } : { width: 1512, height: 620 });
+      await authenticateLearner(page, `wos_t147_diagram_${testInfo.project.name}_${Date.now()}`);
+      await configureAdapter(page, { namespace: LOOK_LOCK_NAMESPACE });
 
-    // Start at top of Lesson so the area below the diagram is off-screen
-    await page.evaluate(() => {
-      const pane = document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]');
-      if (pane) pane.scrollTop = 0;
-    });
+      await page.goto('/lessons/topic-1-1-lesson-1');
+      const diagram = page.getByTestId('architecture-diagram-widget');
+      await expect(diagram).toBeVisible({ timeout: 20_000 });
 
-    const firstNode = diagram.locator('[data-testid^="arch-node-"]').first();
-    await firstNode.click();
-    const inspector = diagram.getByTestId('architecture-inspector');
-    await expect(inspector).toBeVisible({ timeout: 10_000 });
+      // Start at top of Lesson so the area below the diagram is off-screen
+      await page.evaluate(() => {
+        const pane = document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]');
+        if (pane) pane.scrollTop = 0;
+      });
 
-    // Whole explanation is visible inside lesson-teaching-pane
-    await expect
-      .poll(async () =>
-        page.evaluate(() => {
-          const pane = document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]');
-          const insp = document.querySelector<HTMLElement>('[data-testid="architecture-inspector"]');
-          if (!pane || !insp) return false;
+      const firstNode = diagram.locator('[data-testid^="arch-node-"]').first();
+      await firstNode.click();
+      const inspector = diagram.getByTestId('architecture-inspector');
+      await expect(inspector).toBeVisible({ timeout: 10_000 });
+
+      // Whole explanation is visible inside lesson-teaching-pane
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const pane = document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]');
+            const insp = document.querySelector<HTMLElement>('[data-testid="architecture-inspector"]');
+            if (!pane || !insp) return false;
+            const pRect = pane.getBoundingClientRect();
+            const iRect = insp.getBoundingClientRect();
+            return iRect.top >= pRect.top - 1 && iRect.bottom <= pRect.bottom + 1;
+          })
+        )
+        .toBe(true);
+
+      // Explanation stays below the diagram flow/sequence view and is announced in aria-live="polite"
+      const a11yCheck = await page.evaluate(() => {
+        const flow = document.querySelector<HTMLElement>(
+          '[data-testid="architecture-flow-view"], [data-testid="architecture-sequence-view"]'
+        );
+        const insp = document.querySelector<HTMLElement>('[data-testid="architecture-inspector"]');
+        const live = document.querySelector<HTMLElement>('[data-testid="architecture-inspector-live"]');
+        return {
+          belowDiagram: Boolean(
+            flow && insp && insp.getBoundingClientRect().top >= flow.getBoundingClientRect().bottom - 2
+          ),
+          ariaLive: live?.getAttribute('aria-live'),
+          liveText: live?.textContent?.trim() ?? '',
+        };
+      });
+      expect(a11yCheck.belowDiagram).toBe(true);
+      expect(a11yCheck.ariaLive).toBe('polite');
+      expect(a11yCheck.liveText.length).toBeGreaterThan(5);
+
+      // Clicking a box when BOTH the box and the whole explanation are ALREADY inside lesson-teaching-pane does NOT move the page!
+      await page.setViewportSize(isMobile ? { width: 390, height: 1400 } : { width: 1512, height: 990 });
+      await page.evaluate(() => {
+        const pane = document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]');
+        const nodes = document.querySelectorAll<HTMLElement>('[data-testid^="arch-node-"]');
+        const last = nodes[nodes.length - 1];
+        if (pane && last) {
           const pRect = pane.getBoundingClientRect();
-          const iRect = insp.getBoundingClientRect();
-          return iRect.top >= pRect.top - 1 && iRect.bottom <= pRect.bottom + 1;
-        })
-      )
-      .toBe(true);
-
-    // Explanation stays below the diagram flow/sequence view and is announced in aria-live="polite"
-    const a11yCheck = await page.evaluate(() => {
-      const flow = document.querySelector<HTMLElement>(
-        '[data-testid="architecture-flow-view"], [data-testid="architecture-sequence-view"]'
-      );
-      const insp = document.querySelector<HTMLElement>('[data-testid="architecture-inspector"]');
-      const live = document.querySelector<HTMLElement>('[data-testid="architecture-inspector-live"]');
-      return {
-        belowDiagram: Boolean(
-          flow && insp && insp.getBoundingClientRect().top >= flow.getBoundingClientRect().bottom - 2
-        ),
-        ariaLive: live?.getAttribute('aria-live'),
-        liveText: live?.textContent?.trim() ?? '',
-      };
-    });
-    expect(a11yCheck.belowDiagram).toBe(true);
-    expect(a11yCheck.ariaLive).toBe('polite');
-    expect(a11yCheck.liveText.length).toBeGreaterThan(5);
-
-    // Clicking a box when BOTH the box and the whole explanation are ALREADY inside lesson-teaching-pane does NOT move the page!
-    await page.setViewportSize(isMobile ? { width: 390, height: 1400 } : { width: 1512, height: 990 });
-    await page.evaluate(() => {
-      const pane = document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]');
-      const nodes = document.querySelectorAll<HTMLElement>('[data-testid^="arch-node-"]');
-      const last = nodes[nodes.length - 1];
-      if (pane && last) {
+          const nRect = last.getBoundingClientRect();
+          pane.scrollTop = Math.max(0, Math.round(pane.scrollTop + (nRect.top - pRect.top) - 40));
+        }
+      });
+      const lastNode = diagram.locator('[data-testid^="arch-node-"]').last();
+      const fullyVisibleBefore = await page.evaluate(() => {
+        const pane = document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]');
+        const insp = document.querySelector<HTMLElement>('[data-testid="architecture-inspector"]');
+        const nodes = document.querySelectorAll<HTMLElement>('[data-testid^="arch-node-"]');
+        const last = nodes[nodes.length - 1];
+        if (!pane || !insp || !last) return false;
         const pRect = pane.getBoundingClientRect();
+        const iRect = insp.getBoundingClientRect();
         const nRect = last.getBoundingClientRect();
-        pane.scrollTop = Math.max(0, Math.round(pane.scrollTop + (nRect.top - pRect.top) - 40));
-      }
-    });
-    const lastNode = diagram.locator('[data-testid^="arch-node-"]').last();
-    const fullyVisibleBefore = await page.evaluate(() => {
-      const pane = document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]');
-      const insp = document.querySelector<HTMLElement>('[data-testid="architecture-inspector"]');
-      const nodes = document.querySelectorAll<HTMLElement>('[data-testid^="arch-node-"]');
-      const last = nodes[nodes.length - 1];
-      if (!pane || !insp || !last) return false;
-      const pRect = pane.getBoundingClientRect();
-      const iRect = insp.getBoundingClientRect();
-      const nRect = last.getBoundingClientRect();
-      return (
-        nRect.top >= pRect.top &&
-        nRect.bottom <= pRect.bottom &&
-        iRect.top >= pRect.top &&
-        iRect.bottom <= pRect.bottom - 60
+        return (
+          nRect.top >= pRect.top &&
+          nRect.bottom <= pRect.bottom &&
+          iRect.top >= pRect.top &&
+          iRect.bottom <= pRect.bottom - 60
+        );
+      });
+      expect(fullyVisibleBefore).toBe(true);
+      const scrollBeforeSecondClick = await page.evaluate(
+        () => document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]')?.scrollTop ?? -1
       );
-    });
-    expect(fullyVisibleBefore).toBe(true);
-    const scrollBeforeSecondClick = await page.evaluate(
-      () => document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]')?.scrollTop ?? -1
-    );
-    await lastNode.click();
-    await page.waitForTimeout(150);
-    const scrollAfterSecondClick = await page.evaluate(
-      () => document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]')?.scrollTop ?? -1
-    );
-    expect(scrollAfterSecondClick).toBe(scrollBeforeSecondClick);
+      await lastNode.click();
+      await page.waitForTimeout(150);
+      const scrollAfterSecondClick = await page.evaluate(
+        () => document.querySelector<HTMLElement>('[data-testid="lesson-teaching-pane"]')?.scrollTop ?? -1
+      );
+      expect(scrollAfterSecondClick).toBe(scrollBeforeSecondClick);
+    } finally {
+      await activateRelease({
+        releaseId: lessonReleaseId,
+        namespace: NAMESPACE,
+        actor: 'e2e-t147',
+        databaseUrl: TEST_DB_URL,
+        releaseProfile: 'fixture_slice',
+      });
+    }
   });
 });

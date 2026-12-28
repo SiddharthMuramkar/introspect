@@ -296,7 +296,8 @@ export async function captureUnclippedLessonRegion(
   captureDir: string,
   viewportId: LookLockViewportId,
   name: string,
-  boundsResolver: () => Promise<{ x: number; y: number; width: number; height: number }>
+  boundsResolver: () => Promise<{ x: number; y: number; width: number; height: number }>,
+  options?: { includeBottomEdge?: boolean }
 ): Promise<void> {
   await waitForStableVisuals(page);
 
@@ -324,11 +325,16 @@ export async function captureUnclippedLessonRegion(
       await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
     });
     const rawBox = await boundsResolver();
+    const x = Math.max(0, Math.floor(rawBox.x));
+    const y = Math.max(0, Math.floor(rawBox.y));
+    const height = options?.includeBottomEdge
+      ? Math.max(1, Math.ceil(rawBox.y + rawBox.height) - y)
+      : Math.max(1, Math.ceil(rawBox.height));
     const clip = {
-      x: Math.max(0, Math.floor(rawBox.x)),
-      y: Math.max(0, Math.floor(rawBox.y)),
+      x,
+      y,
       width: Math.max(1, Math.ceil(rawBox.width)),
-      height: Math.max(1, Math.ceil(rawBox.height)),
+      height,
     };
     const bytes = await page.screenshot({
       fullPage: true,
@@ -348,15 +354,23 @@ export async function captureUnclippedWidget(
   selector: string,
   captureDir: string,
   viewportId: LookLockViewportId,
-  name: string
+  name: string,
+  options?: { includeBottomEdge?: boolean }
 ): Promise<void> {
-  await captureUnclippedLessonRegion(page, captureDir, viewportId, name, async () => {
-    const box = await page.locator(selector).first().boundingBox();
-    if (!box) {
-      throw new Error(`Widget "${selector}" not visible for screenshot "${name}"`);
-    }
-    return box;
-  });
+  await captureUnclippedLessonRegion(
+    page,
+    captureDir,
+    viewportId,
+    name,
+    async () => {
+      const box = await page.locator(selector).first().boundingBox();
+      if (!box) {
+        throw new Error(`Widget "${selector}" not visible for screenshot "${name}"`);
+      }
+      return box;
+    },
+    options
+  );
 }
 
 export async function captureLessonWhole(
