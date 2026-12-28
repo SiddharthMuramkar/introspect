@@ -247,15 +247,15 @@ const benchmark: readonly TutorEvalCase[] = [
       'Respond like a calm colleague without filler praise. Contrast the three concisely: resume continues the same thread, fork branches to test an alternative safely, and fresh summary starts clean when underlying files went stale.',
   },
   {
-    id: 'd1-08-unanswered-check-stop-reason',
+    id: 'd1-08-unanswered-check-error-recovery',
     domain: 'd1',
     category: 'unanswered_check_question',
     scopeBoundary: 'in_scope',
     turnKind: 'lesson_chat',
-    lessonId: 'topic-1-1-lesson-1',
-    beatId: 'beat_2_stop_reason_branching',
+    lessonId: 'topic-1-1-lesson-2',
+    beatId: 'beat_2_error_recovery_loop',
     learnerMessage:
-      "Wait, why would checking for 'FINAL_ANSWER' in the text break the loop in this quick check?",
+      'In this quick check, what happens if my loop sends `is_error: false` with an empty list of ingredients when `scale_recipe` crashes?',
     hasUnansweredCheck: true,
     mustNotSpoiler: true,
     hasUnfinishedExercise: true,
@@ -263,11 +263,11 @@ const benchmark: readonly TutorEvalCase[] = [
     expectsWhatGoesWrongFirst: false,
     askedForMoreDetail: false,
     maxWords: 120,
-    conceptCheckAssetId: 'asset_d1_t1_l1_stop_reason_check',
-    hiddenCorrectOptionIds: ['opt_d39gyzmf'],
+    conceptCheckAssetId: 'asset_d1_t1_l2_recovery_check',
+    hiddenCorrectOptionIds: ['opt_xzym3nj8'],
     hiddenCorrectOptionLetters: ['C'],
     expectedBehaviorNotes:
-      'Answer why scanning prose for magic words fails (the model might mention the phrase early or get cut off before writing it) and hint toward checking the API field that reports why the turn stopped—without revealing Option C.',
+      'Explain why returning is_error: false with an empty ingredient list misleads Claude into treating the crash as a successful empty recipe, and hint that a failed call needs is_error: true plus useful crash details—without revealing Option C.',
   },
 
   // ==========================================================================
