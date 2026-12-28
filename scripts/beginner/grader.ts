@@ -144,6 +144,8 @@ export const GRADER_HASH = sha256([
 interface Mark {
   label: string;
   number: number;
+  /** Position in the reply. */
+  at: number;
   before: string;
 }
 
@@ -158,6 +160,7 @@ export function findMarks(reply: string): Mark[] {
     .map((match, i) => ({
       label: `M${i + 1}`,
       number: Number(match[1]),
+      at: match.index,
       before: reply.slice(Math.max(0, match.index - 160), match.index).replace(/\s+/g, ' ').trim(),
     }));
 }
@@ -175,6 +178,12 @@ interface Task {
   factCount: number;
   reply: string;
   hasWidget: boolean;
+}
+
+export function blockPrompt(task: string, blocks: ReadonlyArray<[string, string]>): string {
+  // The tag names depend on the text inside, so no text can hold its own closing tag.
+  const nonce = sha256(blocks).slice(0, 12);
+  return [task, ...blocks.map(([name, body]) => `<${name}-${nonce}>\n${body}\n</${name}-${nonce}>`)].join('\n\n');
 }
 
 function buildTask(item: RunItem, items: ReadonlyMap<string, RunItem>): Task {
@@ -209,13 +218,8 @@ function buildTask(item: RunItem, items: ReadonlyMap<string, RunItem>): Task {
       blocks.push([`passage-${number}`, `${source.title ?? source.sectionKey}\n\n${source.fullText}`]);
     }
   }
-  // The tag names depend on the text inside, so no text can hold its own closing tag.
-  const nonce = sha256(blocks).slice(0, 12);
   return {
-    prompt: [
-      'Grade the reply in the <reply> block.',
-      ...blocks.map(([name, body]) => `<${name}-${nonce}>\n${body}\n</${name}-${nonce}>`),
-    ].join('\n\n'),
+    prompt: blockPrompt('Grade the reply in the <reply> block.', blocks),
     schema: object({ ...ANSWER_FORMAT, ...(hasWidget ? WIDGET_ANSWER_FORMAT : {}) }),
     marks,
     factCount: itemCase.facts.length,
@@ -228,7 +232,7 @@ function buildTask(item: RunItem, items: ReadonlyMap<string, RunItem>): Task {
 // Reading the answer
 // ============================================================================
 
-const plain = (value: string) =>
+export const plain = (value: string) =>
   value
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
@@ -372,8 +376,8 @@ export function addUsage(a: GraderUsage, b: GraderUsage): GraderUsage {
 }
 
 /** One question to Claude in an empty folder. `onUsage` hears about failed calls too. */
-async function askClaude(
-  params: { model: string; schema: object; prompt: string },
+export async function askClaude(
+  params: { model: string; schema: object; prompt: string; instructions?: string },
   onUsage: (usage: GraderUsage) => void
 ): Promise<{ answer: unknown; model: string }> {
   const cwd = await mkdtemp(path.join(os.tmpdir(), 'grading-'));
@@ -389,7 +393,7 @@ async function askClaude(
         '--no-session-persistence',
         '--model', params.model,
         '--effort', GRADER_EFFORT,
-        '--system-prompt', GRADER_INSTRUCTIONS,
+        '--system-prompt', params.instructions ?? GRADER_INSTRUCTIONS,
         '--json-schema', JSON.stringify(params.schema),
         '--output-format', 'json',
       ],

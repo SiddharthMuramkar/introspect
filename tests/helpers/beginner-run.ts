@@ -98,6 +98,7 @@ const log = { args, prompt, cwd: process.cwd(), files: fs.readdirSync('.'), env:
 const done = () => { log.end = Date.now(); fs.appendFileSync(path.join(here, 'calls.jsonl'), JSON.stringify(log) + '\\n'); };
 const block = name => (new RegExp('<' + name + '-([0-9a-f]+)>\\\\n([\\\\s\\\\S]*?)\\\\n</' + name + '-\\\\1>').exec(prompt) || [])[2];
 const reply = block('reply');
+if (schema.properties.answerSentence) { done(); envelope({ structured_output: { answerSentence: plan.answerSentence ?? (reply.split(/(?<=\\.)\\s+/).find(s => s.includes('topic-')) || '') } }); process.exit(0); }
 for (const [text, how] of Object.entries(plan.fail || {})) {
   if (!reply.includes(text)) continue;
   const seen = fs.existsSync(path.join(here, 'calls.jsonl')) ? fs.readFileSync(path.join(here, 'calls.jsonl'), 'utf8').split('\\n').filter(l => l && JSON.parse(l).prompt === prompt).length : 0;

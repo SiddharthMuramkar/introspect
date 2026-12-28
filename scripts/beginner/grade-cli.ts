@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseFlags, writeFileAtomic } from '../lib/eval-run';
+import { answerMarkSummary, checkAnswerMarks, readAnswerMarks } from './answer-mark';
 import { GRADER_MODEL } from './claude-check';
 import { checkControl, CONTROLS, makeControl, type Control } from './controls';
 import { gradeRun } from './grader';
@@ -10,7 +11,7 @@ import { RUNS_DIR } from './run-files';
 import { resolveRunDir } from './saved-run';
 import { compare, EXIT, readBaseline, readScoredRun, saveBaseline } from './scores';
 
-export const GRADER_MODES = ['--grade', '--report', '--save-baseline', '--control', '--regrade'] as const;
+export const GRADER_MODES = ['--grade', '--report', '--save-baseline', '--control', '--regrade', '--answer-marks'] as const;
 
 export const BASELINE_FILE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -19,6 +20,7 @@ export const BASELINE_FILE = path.resolve(
 
 export const GRADER_USAGE = `Start one of these by hand:
   --grade <run>                                 grade the saved replies, or go on after a stop
+  --answer-marks <run>                          is there a mark on the sentence that answers the question?
   --report <run> [--out <file>]                 compare with the baseline and write report.md
   --save-baseline <run> <run> <run>             make the average of three runs the baseline
   --control false-sentence|wrong-marks --from <run> [--out <file>]
@@ -82,7 +84,9 @@ export async function runGraderCli(argv: readonly string[], options: GraderCliOp
     const run = await readScoredRun(dir);
     const verdict = compare(run, baseline);
     const controlProblem = control && !verdict.gaps.length ? checkControl(control, run, verdict) : null;
-    const report = renderReport({ run, verdict, baseline, agreements: await readAgreements(dir), controlProblem });
+    const report = renderReport({ run, verdict, baseline, agreements: await readAgreements(dir), controlProblem,
+      answerMarks: answerMarkSummary(await readAnswerMarks(dir), run.items),
+    });
     const files = [path.join(dir, 'report.md'), ...(values['--out'] ? [path.resolve(values['--out'])] : [])];
     for (const file of files) await writeFileAtomic(file, report);
     const exitCode = verdict.exitCode | (controlProblem ? EXIT.brokenControl : 0);
@@ -96,6 +100,11 @@ export async function runGraderCli(argv: readonly string[], options: GraderCliOp
     case '--grade': {
       const left = await gradeRun(dirOf(values['--grade']!), grading);
       log(left ? `${left} replies have no grade. Start the same command again.` : 'Every reply has a grade.');
+      return left ? EXIT.noResult : 0;
+    }
+    case '--answer-marks': {
+      const left = await checkAnswerMarks(dirOf(values['--answer-marks']!), grading);
+      log(left ? `${left} replies have no result. Start the same command again.` : 'Every reply has a result.');
       return left ? EXIT.noResult : 0;
     }
     case '--report':
@@ -140,7 +149,7 @@ function parseArguments(argv: readonly string[]) {
   }
   const { values } = parseFlags(rest, {
     switches: [],
-    values: ['--grade', '--report', '--control', '--regrade', '--from', '--model', '--out', '--runs-dir', '--baseline', '--concurrency'],
+    values: ['--grade', '--report', '--control', '--regrade', '--answer-marks', '--from', '--model', '--out', '--runs-dir', '--baseline', '--concurrency'],
   });
   return { values, runs };
 }
