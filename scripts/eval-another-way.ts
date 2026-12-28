@@ -806,16 +806,18 @@ async function streamLiveTutorPress(params: {
   };
 }
 
-async function openStepSession(params: {
+export async function openStepSession(params: {
   baseUrl: string;
   cookie: string;
   lessonId: string;
   beatIndex: number;
+  fetchImpl?: typeof fetch;
 }): Promise<{
   sessionId: string;
   surfaces: Array<{ surfaceId: string; widgetKind: string; assetId?: string }>;
 }> {
-  const sessRes = await fetch(
+  const doFetch = params.fetchImpl ?? fetch;
+  const sessRes = await doFetch(
     `${params.baseUrl}/api/lesson/session?lessonId=${encodeURIComponent(params.lessonId)}`,
     { headers: { Cookie: params.cookie } }
   );
@@ -825,26 +827,32 @@ async function openStepSession(params: {
   const sess = (await sessRes.json()) as {
     sessionId: string;
     surfaces: Array<{ surfaceId: string; widgetKind: string; assetId?: string }>;
+    progress?: { currentBeatIndex?: number };
+    lessonView?: string;
   };
-  if (params.beatIndex > 0) {
-    const navRes = await fetch(`${params.baseUrl}/api/lesson/progress`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: params.baseUrl,
-        Cookie: params.cookie,
-      },
-      body: JSON.stringify({
-        sessionId: sess.sessionId,
-        action: 'go_to_beat',
-        beatIndex: params.beatIndex,
-      }),
-    });
-    if (!navRes.ok) {
-      throw new Error(`POST /api/lesson/progress failed (${navRes.status}) for ${params.lessonId}`);
-    }
+  const needsNavigation =
+    sess.progress?.currentBeatIndex !== params.beatIndex ||
+    (sess.lessonView !== undefined && sess.lessonView !== 'step');
+  if (!needsNavigation) {
+    return sess;
   }
-  const freshRes = await fetch(
+  const navRes = await doFetch(`${params.baseUrl}/api/lesson/progress`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: params.baseUrl,
+      Cookie: params.cookie,
+    },
+    body: JSON.stringify({
+      sessionId: sess.sessionId,
+      action: 'go_to_beat',
+      beatIndex: params.beatIndex,
+    }),
+  });
+  if (!navRes.ok) {
+    throw new Error(`POST /api/lesson/progress failed (${navRes.status}) for ${params.lessonId}`);
+  }
+  const freshRes = await doFetch(
     `${params.baseUrl}/api/lesson/session?sessionId=${encodeURIComponent(sess.sessionId)}`,
     { headers: { Cookie: params.cookie } }
   );

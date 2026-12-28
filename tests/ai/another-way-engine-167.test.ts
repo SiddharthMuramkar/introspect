@@ -1394,7 +1394,72 @@ describe('Ticket #167 — Show me another way engine checks, simulators, walkthr
     expect(strictSse).toContain('"widgetKind":"architecture_diagram"');
     expect(strictSse).not.toContain('DSML');
     expect(strictSse).toContain('Follow the arrows from Nurse request to Verified chart reply');
-    expect(strictPrompts[1]).toMatch(/riskLevel|low|medium|high/i);
+    // Uncompacted retry step MUST directly surface the tag-meaning hint (not only under compaction),
+    // and the closing intro step after retry succeeds MUST NOT keep the stale repair note.
+    expect(strictPrompts[1]).toContain('[WIDGET_TAG_REPAIR]');
+    expect(strictPrompts[1]).toContain('Valid tags only:');
+    expect(strictPrompts[1]).toContain('Risk tags (riskLevel), one on every choice:');
+    expect(strictPrompts[2]).not.toContain('[WIDGET_TAG_REPAIR]');
+
+    // 1b. strictNewViewTags on open_architecture_diagram invented box role ("database") ->
+    //     uncompacted retry step receives [WIDGET_TAG_REPAIR] with Box & Arrow tag meanings!
+    const diagSession = await startSession('learner_167_edges_diag');
+    const diagRetryPrompts: string[] = [];
+    let diagStrictAttempt = 0;
+    setLithosAdapter({
+      apiKey: 'test-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        diagRetryPrompts.push(String(init?.body ?? ''));
+        diagStrictAttempt += 1;
+        if (diagStrictAttempt === 1) {
+          return makeToolCallSse([
+            {
+              id: 'c_bad_box_role',
+              name: 'open_architecture_diagram',
+              args: {
+                ...VALID_DIAGRAM_ARGS,
+                nodes: [
+                  { id: 'u', label: 'Nurse request', role: 'user' },
+                  { id: 'h', label: 'PreToolUse identity gate', role: 'hook' },
+                  { id: 't', label: 'chart_lookup', role: 'database' },
+                  { id: 'done', label: 'Verified chart reply', role: 'user' },
+                ],
+              },
+            },
+          ]);
+        }
+        if (diagStrictAttempt === 2) {
+          return makeToolCallSse([
+            {
+              id: 'c_fixed_box_role',
+              name: 'open_architecture_diagram',
+              args: { ...VALID_DIAGRAM_ARGS, title: 'Library badge gate' },
+            },
+          ]);
+        }
+        return makeTextSse('Follow the arrows and press any box.');
+      },
+    });
+    const diagStrictRes = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers: diagSession.headers,
+        body: JSON.stringify({
+          sessionId: diagSession.sessionId,
+          logicalTurnId: 'lt_167_strict_diag_role',
+          showAnotherWay: true,
+          messages: [{ id: 'u_e1b', role: 'user', parts: [{ type: 'text', text: 'Show me another way' }] }],
+        }),
+      })
+    );
+    expect(diagStrictRes.status).toBe(200);
+    const diagStrictSse = await diagStrictRes.text();
+    expect(diagStrictSse).toContain('"widgetKind":"architecture_diagram"');
+    expect(diagRetryPrompts[1]).toContain('[WIDGET_TAG_REPAIR]');
+    expect(diagRetryPrompts[1]).toContain('Box tags (role).');
+    expect(diagRetryPrompts[1]).toContain('Arrow tags (kind):');
+    expect(diagRetryPrompts[2]).not.toContain('[WIDGET_TAG_REPAIR]');
 
     // 2. Typed show_another_way with pre-tool preamble + 2 failures + view-promising post-failure prose
     //    MUST still append a safe words-only fallback!

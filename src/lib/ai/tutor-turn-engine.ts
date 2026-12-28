@@ -1499,6 +1499,7 @@ async function runProductionTutorTurnRegistered(
   let lessonNewViewFailuresThisTurn = 0;
   const finishedNewViewsThisTurn: FinishedView[] = [];
   let lastWidgetRepairNote: { widgetKind: WidgetKind; error: string } | null = null;
+  let pendingTagRepairHint: string | null = null;
   let searchDocsCalledThisTurn = false;
   let searchQueue: Promise<void> = Promise.resolve();
   let searchAttempts = 0;
@@ -1870,7 +1871,12 @@ async function runProductionTutorTurnRegistered(
             ]);
           }
 
-          return await runFn();
+          const runResult = await runFn();
+          if (runResult.ok !== false) {
+            lastWidgetRepairNote = null;
+            pendingTagRepairHint = null;
+          }
+          return runResult;
         } catch (err) {
           if (isTurnFencedError(err)) {
             abortFencedTurn();
@@ -1909,6 +1915,7 @@ async function runProductionTutorTurnRegistered(
           }
 
           lastWidgetRepairNote = null;
+          pendingTagRepairHint = null;
           // Second failure: leave ALL committed surfaces & drafts untouched, emit data-widget-fallback
           // with static learner-safe copy (never exposing raw internal error text to SSE/DB).
           const fallbackPayload: DataWidgetFallbackPayload = {
@@ -3705,14 +3712,18 @@ async function runProductionTutorTurnRegistered(
                 (failedWidgetKind === 'architecture_diagram' ||
                   failedWidgetKind === 'scenario_walkthrough') &&
                 /(?:role|kind|riskLevel|Invalid option|expected one of)/i.test(safeReason)
-                  ? ` Valid tags only:\n${tagMeaningLines(failedWidgetKind).join('\n')}`
+                  ? `Valid tags only:\n${tagMeaningLines(failedWidgetKind).join('\n')}`
                   : '';
               lastWidgetRepairNote = {
                 widgetKind: failedWidgetKind,
-                error: `${safeReason}${tagHint}`,
+                error: tagHint ? `${safeReason} ${tagHint}` : safeReason,
               };
+              pendingTagRepairHint = tagHint
+                ? `[WIDGET_TAG_REPAIR] Your ${failedWidgetKind} call used an invalid tag. Retry ONCE now using ONLY valid tags by meaning.\n${tagHint}`
+                : null;
             } else {
               lastWidgetRepairNote = null;
+              pendingTagRepairHint = null;
               const fallbackPayload: DataWidgetFallbackPayload = {
                 widgetKind: failedWidgetKind,
                 reason: STATIC_WIDGET_FALLBACK_REASON,
@@ -3750,10 +3761,33 @@ async function runProductionTutorTurnRegistered(
             availableTools.length > 0 && stepNumber < TUTOR_MAX_STEPS - 1 &&
             TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens >=
               RESERVED_FINAL_RESPONSE_TOKENS + MIN_TOOL_STEP_COMPLETION_TOKENS;
+          const repairHintMessage: ModelMessage | null = pendingTagRepairHint
+            ? { role: 'user', content: pendingTagRepairHint }
+            : null;
+          const withPendingRepairHint = (candidate: ModelMessage[]): ModelMessage[] => {
+            if (!repairHintMessage) return candidate;
+            // compactToolContext already embeds lastWidgetRepairNote (including tagHint).
+            const lastMsg = candidate[candidate.length - 1];
+            const alreadyHasCompactNote =
+              Array.isArray(lastMsg?.content) &&
+              lastMsg.content.some(
+                (p) =>
+                  p.type === 'text' &&
+                  typeof p.text === 'string' &&
+                  p.text.includes('[VERIFIED_CURRENT_TURN_TOOL_CONTEXT]')
+              );
+            return alreadyHasCompactNote ? candidate : [...candidate, repairHintMessage];
+          };
           const toolMessages = canUseTools
-            ? candidates.find((messages) =>
-                estimatedInput(messages, availableTools) * scale + finalInputReserve <= inputRemaining)
+            ? candidates
+                .map(withPendingRepairHint)
+                .find(
+                  (messages) =>
+                    estimatedInput(messages, availableTools) * scale + finalInputReserve <=
+                    inputRemaining
+                )
             : undefined;
+          pendingTagRepairHint = null;
           const activeTools = toolMessages ? availableTools : [];
           const messages =
             toolMessages ??

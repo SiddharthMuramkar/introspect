@@ -7,6 +7,7 @@ import {
   evaluateLivePressChecks,
   extractTutorNoteFromA2uiPayload,
   formatEvalAnotherWayMarkdown,
+  openStepSession,
   parseEvalAnotherWayArgs,
   parseEvalSseTranscript,
   scoreThreePressSequence,
@@ -308,5 +309,82 @@ describe('scripts/eval-another-way (#167 post-merge live eval runner)', () => {
     ]);
     expect(threeViews.withinTwoViewCap).toBe(false);
     expect(threeViews.passed).toBe(false);
+  });
+
+  it('openStepSession navigates back to beatIndex 0 when a persisted session is parked on a non-zero beat or quiz view', async () => {
+    const calls: Array<{ url: string; method: string; body?: unknown }> = [];
+    let persistedBeat = 1;
+    let persistedView: 'step' | 'quiz' = 'step';
+
+    const mockFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const method = init?.method ?? 'GET';
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      calls.push({ url, method, body });
+
+      if (url.includes('/api/lesson/progress') && method === 'POST') {
+        const payload = body as { action: string; beatIndex: number };
+        expect(payload.action).toBe('go_to_beat');
+        persistedBeat = payload.beatIndex;
+        persistedView = 'step';
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+
+      return new Response(
+        JSON.stringify({
+          sessionId: 'sess_43',
+          progress: { currentBeatIndex: persistedBeat },
+          lessonView: persistedView,
+          surfaces: [
+            {
+              surfaceId: `inline_beat_${persistedBeat}`,
+              widgetKind: 'concept_check',
+              assetId: `asset_beat_${persistedBeat}`,
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    // 1. Session parked at beatIndex 1, target beatIndex 0 -> MUST call go_to_beat(0) and return refreshed surfaces
+    const res0 = await openStepSession({
+      baseUrl: 'http://127.0.0.1:3750',
+      cookie: 'introspect_session=test',
+      lessonId: 'topic-4-3-lesson-1',
+      beatIndex: 0,
+      fetchImpl: mockFetch,
+    });
+    expect(persistedBeat).toBe(0);
+    expect(res0.surfaces[0]?.surfaceId).toBe('inline_beat_0');
+    expect(calls.some((c) => c.url.includes('/api/lesson/progress') && (c.body as { beatIndex: number }).beatIndex === 0)).toBe(true);
+
+    // 2. Already on beatIndex 0 in step view -> skips redundant POST /api/lesson/progress
+    calls.length = 0;
+    const resSame = await openStepSession({
+      baseUrl: 'http://127.0.0.1:3750',
+      cookie: 'introspect_session=test',
+      lessonId: 'topic-4-3-lesson-1',
+      beatIndex: 0,
+      fetchImpl: mockFetch,
+    });
+    expect(resSame.surfaces[0]?.surfaceId).toBe('inline_beat_0');
+    expect(calls.some((c) => c.url.includes('/api/lesson/progress'))).toBe(false);
+
+    // 3. Parked in quiz view on beatIndex 0, target beatIndex 0 -> MUST call go_to_beat(0) to exit quiz view
+    persistedView = 'quiz';
+    calls.length = 0;
+    await openStepSession({
+      baseUrl: 'http://127.0.0.1:3750',
+      cookie: 'introspect_session=test',
+      lessonId: 'topic-4-3-lesson-1',
+      beatIndex: 0,
+      fetchImpl: mockFetch,
+    });
+    expect(persistedView).toBe('step');
+    expect(calls.some((c) => c.url.includes('/api/lesson/progress') && (c.body as { beatIndex: number }).beatIndex === 0)).toBe(true);
   });
 });
