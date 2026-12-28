@@ -24,6 +24,7 @@ test.describe('Issue #86 — Home page (/) product preview, layout budget, zero-
   }) => {
     await page.goto('/');
     await page.waitForLoadState('networkidle');
+    await page.evaluate(() => document.fonts.ready);
 
     // Header: VisitorHeader (Logo + About the exam + Sign in; no Sign out, no jump links, no Create a free account)
     const header = page.locator('header').first();
@@ -40,11 +41,11 @@ test.describe('Issue #86 — Home page (/) product preview, layout budget, zero-
     const h1 = page.locator('h1');
     await expect(h1).toHaveCount(1);
     await expect(h1).toHaveText('Get ready for the Claude Certified Architect exam');
-    await expect(
-      page.getByText(
-        "Short lessons with an AI Tutor beside you. Read a little, try it, and ask about anything that isn't clear. You don't need any background in agents."
-      )
-    ).toBeVisible();
+    const heroSubline = page.locator('h1 + p');
+    await expect(heroSubline).toBeVisible();
+    await expect(heroSubline).toHaveText(
+      "Short lessons with an AI Tutor beside you. Read a little, try it, and ask about anything that isn't clear. No experience with Claude is needed."
+    );
 
     const primaryCta = page.locator('.btn-primary');
     await expect(primaryCta).toHaveCount(1);
@@ -81,7 +82,17 @@ test.describe('Issue #86 — Home page (/) product preview, layout budget, zero-
     }));
     expect(metrics.scrollWidth - metrics.viewportWidth).toBeLessThanOrEqual(1);
     const maxScreens = metrics.viewportWidth >= 1024 ? 2.5 : 3.5;
-    expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.viewportHeight * maxScreens);
+    const maxScrollHeight = metrics.viewportHeight * maxScreens;
+    expect(metrics.scrollHeight).toBeLessThanOrEqual(maxScrollHeight);
+    if (viewport.width >= 1024) {
+      const heroLineCount = await heroSubline.evaluate((el) => {
+        const { height } = el.getBoundingClientRect();
+        const lineHeight = parseFloat(window.getComputedStyle(el).lineHeight);
+        return Math.round(height / lineHeight);
+      });
+      expect(heroLineCount).toBe(2);
+      expect(metrics.scrollHeight).toBeLessThanOrEqual(1925);
+    }
 
     // Preview content & honest caption
     await expect(preview).toContainText('How an agent knows when to stop');
@@ -99,6 +110,19 @@ test.describe('Issue #86 — Home page (/) product preview, layout budget, zero-
 
     const q1Button = page.getByTestId('landing-preview-question-harness');
     const q2Button = page.getByTestId('landing-preview-question-example');
+    if (viewport.width >= 1024) {
+      for (const questionButton of [q1Button, q2Button]) {
+        const labelMetrics = await questionButton
+          .locator('span')
+          .first()
+          .evaluate((el) => ({
+            height: el.getBoundingClientRect().height,
+            lineHeight: parseFloat(window.getComputedStyle(el).lineHeight),
+          }));
+        expect(labelMetrics.lineHeight).toBeGreaterThan(0);
+        expect(labelMetrics.height).toBeLessThanOrEqual(labelMetrics.lineHeight * 1.4);
+      }
+    }
     await q1Button.scrollIntoViewIfNeeded();
     await page.waitForLoadState('networkidle');
 
@@ -117,6 +141,18 @@ test.describe('Issue #86 — Home page (/) product preview, layout budget, zero-
       await expect(tutorResponse).toContainText(
         "It's the program around Claude. Claude asks for a tool, the harness runs it and hands back the result."
       );
+      const q1Metrics = await page.evaluate(() => ({
+        scrollHeight: document.documentElement.scrollHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+      }));
+      expect(q1Metrics.scrollWidth - q1Metrics.viewportWidth).toBeLessThanOrEqual(1);
+      expect(q1Metrics.scrollHeight).toBeLessThanOrEqual(maxScrollHeight);
+      const q1PreviewBox = await preview.boundingBox();
+      expect(q1PreviewBox).not.toBeNull();
+      if (viewport.width >= 1024) {
+        expect(q1PreviewBox!.height).toBeLessThanOrEqual(560);
+      }
 
       await q2Button.click();
       await expect(q1Button).toHaveAttribute('aria-pressed', 'false');
@@ -125,6 +161,42 @@ test.describe('Issue #86 — Home page (/) product preview, layout budget, zero-
       await expect(tutorResponse).toContainText(
         'A customer wants a refund. Claude asks for the order, your code looks it up, and Claude sees it was already refunded. So it skips the refund and replies.'
       );
+      const q2Metrics = await page.evaluate(() => ({
+        scrollHeight: document.documentElement.scrollHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+      }));
+      expect(q2Metrics.scrollWidth - q2Metrics.viewportWidth).toBeLessThanOrEqual(1);
+      expect(q2Metrics.scrollHeight).toBeLessThanOrEqual(maxScrollHeight);
+      const q2PreviewBox = await preview.boundingBox();
+      expect(q2PreviewBox).not.toBeNull();
+      if (viewport.width >= 1024) {
+        expect(q2PreviewBox!.height).toBeLessThanOrEqual(560);
+
+        // Keyboard activation keeps focus on the button with zero network requests
+        await q1Button.focus();
+        await expect(q1Button).toBeFocused();
+        await page.keyboard.press('Space');
+        await expect(q1Button).toHaveAttribute('aria-pressed', 'true');
+        await expect(q2Button).toHaveAttribute('aria-pressed', 'false');
+        await expect(q1Button).toBeFocused();
+        await expect(tutorResponse).toContainText('What does the harness do?');
+
+        await q2Button.focus();
+        await expect(q2Button).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(q1Button).toHaveAttribute('aria-pressed', 'false');
+        await expect(q2Button).toHaveAttribute('aria-pressed', 'true');
+        await expect(q2Button).toBeFocused();
+        await expect(tutorResponse).toContainText('Show me a real example');
+
+        await q1Button.focus();
+        await expect(q1Button).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(q1Button).toHaveAttribute('aria-pressed', 'true');
+        await expect(q2Button).toHaveAttribute('aria-pressed', 'false');
+        await expect(q1Button).toBeFocused();
+      }
     } finally {
       page.off('request', onRequest);
     }
@@ -133,6 +205,7 @@ test.describe('Issue #86 — Home page (/) product preview, layout budget, zero-
     // Copy hygiene across full page: CCAR-F v1.2 exactly once, zero domain weights or objective ranges
     const bodyText = (await page.locator('body').innerText()) ?? '';
     expect((bodyText.match(/CCAR-F v1\.2/gi) ?? []).length).toBe(1);
+    expect(bodyText).not.toContain("You don't need any background in agents.");
     expect(bodyText).not.toContain('% of the exam');
     expect(bodyText).not.toContain('Exam objectives');
     expect(bodyText).not.toMatch(/introspect/i);

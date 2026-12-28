@@ -74,17 +74,17 @@ teaching_beats:
     learner:
       title: "An agent is a loop"
       explain: |
-        Claude is a model behind a web API. Your program sends a request with messages and tools, and gets a reply, like any other service. By default, the API keeps nothing between requests.
+        No experience with Claude is needed—web developers fit right in. After this lesson, you can connect Claude to your app and control when it stops.
 
-        Claude can't run your code or reach your systems. For data or an action, it asks for a **tool**. Your program runs it and sends the result. Claude reads it, then asks for another tool or gives a final answer. That round trip is an **agentic loop**. The program around Claude is the **harness**.
+        Claude is an AI **model** (software that reads and writes text) behind a web **API** (a service you call). Your code sends a **request**—messages from `user` (your side) and `assistant` (Claude)—and gets a **reply**. By default, Claude remembers nothing between requests.
 
-        You don't script the steps or look everything up in advance. Claude picks the next step from the last result. If an order is already refunded, it skips the refund.
-      try_it: "Play the part of the program below. Press Send to Claude, pick what the tool returns, and keep sending until Claude answers Ana. Then try the other result from the first choice. Watch what your program sends each time and what Claude asks for next."
-      opener: "Try sending Ana's message and walking through both results in this step. After you've tried both paths, tell me what you noticed about who runs the tools and what your program has to send each time—or ask me anything about a reply."
+        Claude can't run your code or reach your systems. Each request lists **tools** (functions you run). Claude asks for one (`tool_use`), you send the result (`tool_result`), and it asks again or answers—don't script steps or run tools up front. Repeating that loop (an **agentic loop**) makes an **agent**; your code is the **harness**.
+      try_it: "Click **Send to Claude**. Pick a tool result card below. Keep sending until Claude answers Ana. Then try the other starting card."
+      opener: "New to Claude? Ask me any basic question. Try both paths—who ran the calendar tool, and why did you resend Ana's message?"
       starters:
         - "What does the harness do?"
         - "Show me a real example"
-        - "When is a fixed script better than a loop?"
+        - "Why does Claude forget between requests?"
 
   - beat_id: beat_2_stop_reason_branching
     title: "Branching Strictly on stop_reason"
@@ -107,19 +107,13 @@ teaching_beats:
     learner:
       title: "One field says what to do next"
       explain: |
-        Every reply is a list of **blocks** (such as text or tool requests) with a `stop_reason` field saying why Claude stopped.
+        In Step 1, you ran tools by hand; now your harness needs a stopping rule.
 
-        A **token** is a piece of text, often a part of a word. `max_tokens` is the most Claude may write in one reply.
+        Every reply is a list of **blocks** (such as text or tool requests) with a `stop_reason` field saying why Claude stopped. A **token** is a piece of text, often part of a word; `max_tokens` caps how much Claude may write in one reply. Several `stop_reason` values exist, and three drive most loops: `tool_use` (tools requested), `end_turn` (finished), and `max_tokens` (cut off).
 
-        The API defines several `stop_reason` values; three drive most loops:
-
-        - `tool_use`: Claude asked for one or more tools. Run them, return results, and keep going.
-        - `end_turn`: Claude finished. Return the final answer.
-        - `max_tokens`: Claude hit the output limit mid-reply. If you can't get a whole reply—even by asking for a smaller part at a time—stop with a clear error.
-
-        Loop control sits in code every time (the exam says *deterministic*).
-      try_it: 'Four example replies sit below, starting with a rule that looks for "DONE". Pick a guess for how many it handles, then click Run. Change one setting at a time until all four replies are handled right.'
-      opener: "Try the starting rule on the four example replies in this step. Guess how many it will handle right, click Run, and see what changes as you test other settings."
+        For long jobs, ask for a smaller part at a time; if a cut-off reply still won't come back whole, stop with a clear error. Your harness enforces its stopping rule in code every time (the exam says *deterministic*).
+      try_it: "Check the settings and four replies below. Pick your guess for how many go right. Click **Run**. Test other settings until all four go right."
+      opener: "Guess how many replies the starting settings handle, then click **Run**. After testing a few rules, which reply surprised you?"
       starters:
         - "What is max_tokens for?"
         - "How big is a token?"
@@ -144,17 +138,17 @@ teaching_beats:
     learner:
       title: "Match every answer to its request"
       explain: |
-        `stop_reason: "tool_use"` says why Claude stopped, while a `tool_use` block is one tool request with its own `id`. One reply can hold several requests at once, called **parallel tool calls**.
+        Once `stop_reason` shows Claude asked for tools, your code must match each result to its request.
 
-        Messages alternate between `assistant` (Claude) and `user` (your side). Keep Claude's full `assistant` reply in the message list unchanged. Answer a tool request in the next `user` message with a `tool_result` block that holds the matching `tool_use_id` and its `content`, such as `{"type": "tool_result", "tool_use_id": "call_1", "content": "..."}`.
+        Don't confuse `stop_reason: "tool_use"` (why Claude stopped) with a `tool_use` block (one request with a unique `id`, like `call_1`). One reply can request several tools at once (**parallel tool calls**). Messages alternate between `assistant` (Claude) and `user` (your side—the person and tool results).
 
-        When a tool fails, still send its `tool_result` with `is_error: true` so Claude knows it failed. Without `is_error`, a result counts as a success.
-      try_it: "Claude asked for Saturday seat prices with `call_101`. Before the lookup finished, the traveler typed \"Make it Sunday instead\", so your program canceled it. Pick what belongs in the next message below and press Send to Claude. If the API refuses or Claude misses the change, adjust your message and try again."
-      opener: "Your program canceled `call_101` when the traveler asked for Sunday instead. Build the next message and press Send to Claude to see how the API responds. If anything surprises you or an error comes back, ask me what went wrong."
+        Keep Claude's full `assistant` reply unchanged. Answer each request in the next `user` message: `{"type": "tool_result", "tool_use_id": "call_1", "content": "..."}`. If a tool fails, still send its result with `is_error: true` (without it, a result counts as success).
+      try_it: "The traveler asked for Sunday instead, so your code canceled `call_101`. Tick pieces to build the next message. Use **Up** and **Down** to reorder them. Click **Send to Claude**."
+      opener: "Your code canceled the seat-price lookup when the traveler asked for Sunday instead. Build and send the next message—if anything fails, read why."
       starters:
-        - "How does a tool_use block differ from stop_reason?"
-        - "Why must Claude's reply stay in the message list unchanged?"
-        - "Why does a tool_result use the role user?"
+        - "Why do tool results go in a user message?"
+        - "Why keep Claude's full reply in the list?"
+        - "Can I run several requested tools at once?"
 
   - beat_id: beat_4_termination_antipatterns
     title: "Safety Circuit Breakers vs. Primary Termination"
@@ -173,14 +167,14 @@ teaching_beats:
     learner:
       title: "A safety limit is not the finish line"
       explain: |
-        Normal endings come from `stop_reason: "end_turn"`. Claude decides when it has enough tool results to write a final reply.
+        Now your harness can run multiple **rounds** (one trip to Claude and back), bringing one last risk: a stuck loop.
 
-        Still, a stuck loop without a limit keeps calling tools and costing money. Harness code sets a **round limit**—how many times the loop may go round—well above what a normal job needs. Claude can't see your program's round counter, and telling it the limit in its instructions won't stop the counter from ending the run.
+        Normal runs end on `stop_reason: "end_turn"`, when Claude decides it has enough results to answer. Without a **round limit**—a cap set well above a normal job—a stuck loop keeps calling tools and spending money. Claude can't see your counter, and telling it the limit won't stop the counter from cutting a run short.
 
-        Think of the limit as a smoke alarm: silent in a normal run, and when it fires, the loop stops with the work unfinished. In the stock check below, each reply looks up one warehouse.
-      try_it: "Two jobs are ready below with the starting settings. Pick a guess for what will happen, then click Run. Change the limit and what the program does when the limit is reached until both jobs go right."
-      opener: "Start with a guess for the two jobs in this step, then click Run. Once you see what the starting settings do, try a few different limits and watch how each job behaves."
+        Treat the limit like a smoke alarm: silent in a normal run, firing when work isn't finished. Below, each reply looks up one warehouse.
+      try_it: "Check the two jobs and settings below. Pick what you think will happen. Click **Run**. Change settings until both jobs go right."
+      opener: "Guess what the starting settings will do to both jobs, then click **Run**. Once both go right, what surprised you?"
       starters:
         - "How is a round limit different from max_tokens?"
-        - "Why doesn't telling Claude the limit in its instructions help?"
-        - "What can make a loop get stuck?"
+        - "Why doesn't telling Claude the limit help?"
+        - "What makes a loop get stuck?"

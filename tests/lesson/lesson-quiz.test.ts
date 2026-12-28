@@ -623,13 +623,13 @@ function assertNoQuizSecretsBeforeGrading(payload: unknown, label: string): void
   expect(serialized, `${label}: leaked perOptionRationales`).not.toContain('perOptionRationales');
   expect(serialized, `${label}: leaked server_only`).not.toContain('server_only');
   expect(serialized, `${label}: leaked Q1 rationale`).not.toContain(
-    "Don't run it or leave it unmatched in the history"
+    'lets Claude write both tool requests whole, and each runs once'
   );
   expect(serialized, `${label}: leaked Q2 rationale`).not.toContain(
-    "The loop saved Claude's text and dropped the requests"
+    "Your code saved Claude's text and dropped its"
   );
   expect(serialized, `${label}: leaked Q3 rationale`).not.toContain(
-    'your harness runs each tool Claude asks for'
+    'Your harness runs what Claude asks for and sends back the result'
   );
 }
 

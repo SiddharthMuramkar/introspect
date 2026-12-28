@@ -443,7 +443,7 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     expect(opened.messages).toHaveLength(1);
     expect(opened.messages[0].role).toBe('assistant');
     expect(JSON.stringify(opened.messages[0].parts)).toContain(
-      "Try sending Ana's message and walking through both results in this step."
+      "New to Claude? Ask me any basic question. Try both paths—who ran the calendar tool, and why did you resend Ana's message?"
     );
 
     // Reloading on Step 1 does NOT duplicate the opener and makes 0 LithosAI calls
@@ -496,7 +496,7 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     );
     expect(step2Body.messages).toHaveLength(2);
     expect(JSON.stringify(step2Body.messages[1].parts)).toContain(
-      'Try the starting rule on the four example replies in this step.'
+      'Guess how many replies the starting settings handle, then click **Run**.'
     );
 
     // Calling go_to_beat for the SAME step (1) is idempotent and does NOT duplicate the opener
@@ -558,7 +558,7 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
         : JSON.stringify(sentMsgs[1].content);
     expect(userPayloadText).toContain('One field says what to do next');
     expect(userPayloadText).toContain(
-      'Try the starting rule on the four example replies in this step.'
+      'Guess how many replies the starting settings handle, then click **Run**.'
     );
 
     // 4. Jump to Step 4 -> appends Step 4 opener AFTER the Q&A, opens asset_d1_t1_l1_round_limit_lab, persists on reload!
@@ -628,7 +628,7 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
       'assistant',
     ]);
     expect(JSON.stringify(step4Body.messages[4].parts)).toContain(
-      'Start with a guess for the two jobs in this step, then click Run.'
+      'Guess what the starting settings will do to both jobs, then click **Run**.'
     );
 
     // Full reload stays on Step 4 with exact 5 messages intact

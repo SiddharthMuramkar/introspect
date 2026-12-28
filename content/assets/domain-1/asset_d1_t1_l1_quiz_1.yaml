@@ -14,10 +14,11 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
-tutor_notes: >
-  Take the two requests one at a time. The second is cut off, so it can't run. The first
+tutor_notes: >-
+  Take the two tool requests one at a time. The second is cut off, so it can't run. The first
   looks fine, so ask what the next reply will hold if the request is sent again. Continuing
-  is fine for text, but a tool_use block needs a matching result.
+  works for cut-off text, but a tool_use block in the message list needs a matching
+  tool_result.
 prompt_markdown: >-
   A flower shop's agent gets one reply with `stop_reason: "max_tokens"`. It holds two tool
   requests. The first, `reserve_van`, has all of its inputs. The second, `print_card`,
@@ -35,23 +36,11 @@ server_only:
   correct_option_ids:
     - opt_v3p9k6w4
   per_option_rationales:
-    opt_q7m4n2x8: >
-      The new reply starts from the same place, so Claude is likely to ask for the van
-      again. The shop could end up with two vans for one delivery.
-    opt_v3p9k6w4: >
-      The reply was cut off, so treat it as unfinished. With more room, Claude can write
-      both requests in full, and your program runs each of them once.
-    opt_b5r2t8j6: >
-      The IDs would match, but the card would be printed with half a greeting. Inputs that
-      were cut off aren't safe to run.
-    opt_f8c4h9d2: >
-      That works for cut-off text. Here the history would hold two tool requests with no
-      matching results, and the API rejects that.
-  explanation_summary: >
-    When `stop_reason` is `max_tokens`, Claude ran out of output space mid-reply. If a tool
-    request was cut off, run nothing from that reply. Raise `max_tokens` and send the
-    request again, so each tool runs once with complete inputs. If only text was cut off,
-    you can also ask Claude to continue.
+    opt_q7m4n2x8: "The resend starts from the same request, so Claude may ask for the van again—booking two vans for one delivery."
+    opt_v3p9k6w4: "The reply was cut off, so run nothing from it. A higher `max_tokens` lets Claude write both tool requests whole, and each runs once."
+    opt_b5r2t8j6: "The IDs would match, but the card prints half a greeting. Never run a cut-off tool request."
+    opt_f8c4h9d2: "That works for cut-off text, not tool requests. Two `tool_use` blocks would have no matching `tool_result`, which the API refuses."
+  explanation_summary: "On `stop_reason: \"max_tokens\"`, run nothing from a cut-off reply that holds a tool request. Resend with a higher `max_tokens` so each tool runs once with full inputs. Cut-off text can be continued; a cut-off tool request can't."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/handling-stop-reasons"

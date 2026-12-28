@@ -252,7 +252,7 @@ describe('topic-1-1-lesson-1 audit hardening regressions', () => {
     const beat2 = bundle.lesson.teaching_beats.find(
       (b) => b.beat_id === 'beat_2_stop_reason_branching'
     );
-    expect(beat1?.learner.opener).toContain('in this step');
-    expect(beat2?.learner.opener).toContain('four example replies in this step');
+    expect(beat1?.learner.opener).toContain('Try both paths');
+    expect(beat2?.learner.opener).toContain('Guess how many replies the starting settings handle');
   });
 });
