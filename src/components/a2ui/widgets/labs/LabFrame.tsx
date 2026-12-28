@@ -39,7 +39,7 @@ export function LabFrame({
     <div
       className={`@container flex min-w-0 flex-col gap-5${panel ? ' panel p-4 sm:p-5' : ''}`}
       data-testid={testId}
-      data-lab-busy={lab.busy ? 'true' : undefined}
+      data-lab-busy={lab.busy || lab.settling ? 'true' : undefined}
       {...(hideHeader ? { role: 'region', 'aria-label': lab.title } : {})}
     >
       {!hideHeader && (

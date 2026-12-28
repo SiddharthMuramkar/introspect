@@ -4717,4 +4717,157 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
     });
     expect(doc.activeElement).toBe(resetBtn);
   });
+
+  it('keeps data-lab-busy="true" until A2uiSurfaceHost commits the new DataModel and lab-announcement updates', async () => {
+    const initialScreen: GuessAndRunScreen = {
+      goal: 'Handle all rows',
+      controls: [
+        {
+          id: 'rule',
+          type: 'options',
+          label: 'When to stop',
+          start: 'done',
+          options: [
+            { id: 'done', label: 'Wait until done' },
+            { id: 'text', label: 'Stop on text' },
+          ],
+        },
+      ],
+      guess: {
+        label: 'What do you expect?',
+        options: [
+          { id: 'all', label: 'All 4' },
+          { id: 'none', label: 'None' },
+        ],
+      },
+      rows: [{ id: 'r1', title: 'Reply 1', detail: null }],
+      run: null,
+    };
+
+    let deferredCommit: (() => void) | null = null;
+    let actionNum = 0;
+
+    const { Host } = createGenericLabHarness<
+      GuessAndRunScreen,
+      { settings: Record<string, string>; guess: string | null }
+    >({
+      kind: 'what_if_lab',
+      form: 'guess_and_run',
+      initial: {
+        revision: 1,
+        state: {
+          lab: {
+            form: 'guess_and_run',
+            actionCount: 0,
+            lastSubmissionId: null,
+            screen: initialScreen,
+          },
+          labDraft: { settings: { rule: 'text' }, guess: 'all' },
+          completed: false,
+        },
+      },
+      renderView: (context) => <GuessAndRunView context={context} />,
+      onLabAction: async (ctrl, req) => {
+        actionNum += 1;
+        const guessed = actionNum === 1 ? 'All 4' : null;
+        const nextSnap = {
+          revision: actionNum + 1,
+          state: {
+            lab: {
+              form: 'guess_and_run',
+              actionCount: actionNum,
+              lastSubmissionId: req.submissionId,
+              screen: {
+                ...initialScreen,
+                run: {
+                  settings: { rule: 'text' },
+                  goalReached: false,
+                  guessed,
+                  line: 'It handled 1 of 4.',
+                  why: 'Stopping early quits.',
+                  note: null,
+                  rows: {
+                    r1: { right: false, text: 'Stopped', changed: false },
+                  },
+                  number: actionNum,
+                },
+              },
+            },
+            labDraft: { settings: { rule: 'text' }, guess: null },
+            completed: false,
+          },
+        };
+        // Simulate onLabAction resolving before A2uiSurfaceHost commits the updated DataModel
+        deferredCommit = () => ctrl.setServerState(nextSnap);
+        return { ok: true, revision: nextSnap.revision, surface: nextSnap } as unknown as RpcResponse;
+      },
+    });
+
+    await React.act(async () => {
+      root.render(<Host />);
+    });
+
+    const widget = doc.querySelector('[data-testid="what-if-lab-widget"]')!;
+    const runBtn = doc.querySelector('[data-testid="lab-act-button"]')!;
+    const announcement = doc.querySelector('[data-testid="lab-announcement"]')!;
+
+    // Run 1 (with guess = "All 4")
+    await React.act(async () => {
+      runBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+      await nextTick();
+    });
+    // RPC returned, but DataModel has not committed yet -> data-lab-busy must stay "true"
+    expect(widget.getAttribute('data-lab-busy')).toBe('true');
+
+    await React.act(async () => {
+      deferredCommit?.();
+      deferredCommit = null;
+      await nextTick();
+    });
+    expect(widget.getAttribute('data-lab-busy')).toBeNull();
+    expect(announcement.textContent).toBe('You expected: All 4. It handled 1 of 4. Stopping early quits.');
+
+    // Advance past double-click cooldown for Run 2 (guess cleared -> different announcement)
+    const nowSpy = vi.spyOn(performance, 'now');
+    try {
+      const baseNow = performance.now();
+      nowSpy.mockReturnValue(baseNow + 1000);
+      await React.act(async () => {
+        runBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+        await nextTick();
+      });
+      expect(widget.getAttribute('data-lab-busy')).toBe('true');
+      // Stale Run 1 announcement is still present while data-lab-busy="true"
+      expect(announcement.textContent).toContain('You expected: All 4.');
+
+      await React.act(async () => {
+        deferredCommit?.();
+        deferredCommit = null;
+        await nextTick();
+      });
+      expect(widget.getAttribute('data-lab-busy')).toBeNull();
+      const run2Announcement = announcement.textContent ?? '';
+      expect(run2Announcement).toBe('It handled 1 of 4. Stopping early quits.');
+
+      // Run 3 (identical settings, no guess -> must toggle \u200B before data-lab-busy clears)
+      nowSpy.mockReturnValue(baseNow + 2000);
+      await React.act(async () => {
+        runBtn.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+        await nextTick();
+      });
+      expect(widget.getAttribute('data-lab-busy')).toBe('true');
+
+      await React.act(async () => {
+        deferredCommit?.();
+        deferredCommit = null;
+        await nextTick();
+      });
+      expect(widget.getAttribute('data-lab-busy')).toBeNull();
+      const run3Announcement = announcement.textContent ?? '';
+      expect(run3Announcement.replace(/\u200B/g, '')).toBe(run2Announcement.replace(/\u200B/g, ''));
+      expect(run3Announcement).not.toBe(run2Announcement);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
 });

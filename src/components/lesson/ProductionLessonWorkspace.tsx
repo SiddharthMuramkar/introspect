@@ -1027,6 +1027,7 @@ export function ProductionLessonWorkspace({
   const hasRestoredComposerDraftRef = useRef<boolean>(false);
   const programmaticLessonScrollRef = useRef<boolean>(false);
   const programmaticLessonScrollSeqRef = useRef<number>(0);
+  const lessonManualScrollSeqRef = useRef<number>(0);
   const pendingAutoViewScrollRef = useRef<{
     logicalTurnId: string;
     originBeatIndex: number;
@@ -1329,10 +1330,25 @@ export function ProductionLessonWorkspace({
   const closeTutorSheet = useCallback(() => {
     setTutorSheetOpen(false);
     const savedScroll = savedLessonScrollTopRef.current;
+    const scrollAtClose = lessonScrollRef.current?.scrollTop ?? savedScroll;
+    const manualScrollSeqAtClose = lessonManualScrollSeqRef.current;
     const returnFocusEl = savedFocusBeforeSheetRef.current ?? openTutorSheetBtnRef.current;
     requestAnimationFrame(() => {
-      if (lessonScrollRef.current) {
-        lessonScrollRef.current.scrollTop = savedScroll;
+      const pane = lessonScrollRef.current;
+      if (
+        pane &&
+        lessonManualScrollSeqRef.current === manualScrollSeqAtClose &&
+        pane.scrollTop !== savedScroll &&
+        (pane.scrollTop === scrollAtClose || (pane.scrollTop === 0 && savedScroll > 0))
+      ) {
+        const scrollSeq = ++programmaticLessonScrollSeqRef.current;
+        programmaticLessonScrollRef.current = true;
+        pane.scrollTop = savedScroll;
+        requestAnimationFrame(() => {
+          if (programmaticLessonScrollSeqRef.current === scrollSeq) {
+            programmaticLessonScrollRef.current = false;
+          }
+        });
       }
       if (returnFocusEl && document.contains(returnFocusEl)) {
         returnFocusEl.focus({ preventScroll: true });
@@ -4430,8 +4446,11 @@ export function ProductionLessonWorkspace({
         tabIndex={-1}
         data-testid="lesson-teaching-pane"
         onScroll={() => {
-          if (!programmaticLessonScrollRef.current && pendingAutoViewScrollRef.current) {
-            pendingAutoViewScrollRef.current.cancelled = true;
+          if (!programmaticLessonScrollRef.current) {
+            lessonManualScrollSeqRef.current += 1;
+            if (pendingAutoViewScrollRef.current) {
+              pendingAutoViewScrollRef.current.cancelled = true;
+            }
           }
         }}
         onWheel={() => {

@@ -835,6 +835,7 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
     await expect(step2).not.toHaveAttribute('data-lab-busy', 'true');
     const rawAnnouncementRun2 = (await announcement.textContent()) ?? '';
     expect(rawAnnouncementRun2).toContain('It handled 1 of 4.');
+    expect(rawAnnouncementRun2).not.toContain('You expected:');
 
     await page.waitForTimeout(550);
     const run3Rpc = page.waitForResponse(

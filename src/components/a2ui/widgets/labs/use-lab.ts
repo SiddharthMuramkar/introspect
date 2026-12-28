@@ -51,6 +51,8 @@ export interface Lab<TScreen, TDraft, TAction> {
   /** 0 until the first action. "Reset" also counts. */
   actionCount: number;
   busy: boolean;
+  /** True from action start until the new server state, focus and announcement have committed. */
+  settling?: boolean;
   error: { kind: LessonActionErrorKind; message: string } | null;
   announcement: string;
   /** Changes the draft now and saves it like every other widget draft. */
@@ -194,6 +196,7 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
   const state = useDataModelSlice<Record<string, unknown>>(context, statePath);
 
   const [busy, setBusy] = useState(false);
+  const [settling, setSettling] = useState(false);
   const [error, setError] = useState<Lab<TScreen, TDraft, TAction>['error']>(null);
   const [announcement, setAnnouncement] = useState('');
   const busyRef = useRef(false);
@@ -300,6 +303,9 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     lostRef.current = null;
     lastOwnSubmissionIdRef.current = null;
     pendingDraftRef.current = null;
+    doneRef.current = null;
+    failedRef.current = null;
+    setSettling(false);
   }, [surfaceId]);
 
   useEffect(() => {
@@ -414,6 +420,7 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
         return;
       }
       failedRef.current = null;
+      setSettling(false);
       const container = findLabContainer(failed.target, failed.container, surfaceId);
       focusElementAfterAction(usableElement(failed.target, container), {
         fromPointer: failed.fromPointer,
@@ -422,8 +429,13 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
       return;
     }
     const done = doneRef.current;
-    if (!done || !lab || draft === null || actionCount < done.minActionCount) return;
+    if (!done) {
+      if (settling) setSettling(false);
+      return;
+    }
+    if (!lab || draft === null || actionCount < done.minActionCount) return;
     doneRef.current = null;
+    setSettling(false);
     const next = afterActionRef.current(done.action, { screen: lab.screen, draft, completed });
     if (next.announce) announce(next.announce);
     const containerNow = findLabContainer(done.target, done.container, surfaceId);
@@ -445,7 +457,7 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
       revealElements(reveal ?? []);
     });
     pendingRafIdsRef.current.add(rafId);
-  }, [busy, focusTick, actionCount, state, lab, draft, completed, surfaceId, announce]);
+  }, [busy, settling, focusTick, actionCount, state, lab, draft, completed, surfaceId, announce]);
 
   if (!lab || draft === null) return null;
 
@@ -454,6 +466,7 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     lastPressRef.current = null;
     setError(null);
     failedRef.current = null;
+    if (settling && !doneRef.current) setSettling(false);
     pendingDraftRef.current = {
       actionCount,
       stateAtClear: undefined,
@@ -494,6 +507,7 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     const container = pressed?.closest<HTMLElement>(LAB_CONTAINER_SELECTOR) ?? null;
     setError(null);
     setBusy(true);
+    setSettling(true);
 
     const lost = lostRef.current;
     const args = { action, labDraft: draft, actionCount };
@@ -669,6 +683,7 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     completed,
     actionCount,
     busy,
+    settling,
     error,
     announcement,
     setDraft,
