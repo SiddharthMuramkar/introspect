@@ -12,35 +12,22 @@ import {
 } from '@/lib/telemetry/alerts';
 import { getServerClock, isTestAdaptersEnabled } from '@/lib/testing/adapters';
 import { TUTOR_FALLBACK_AVAILABILITY_GUIDANCE } from './degradation';
+import { LITHOSAI_BASE_PRICING, MICROUSD_PER_USD } from './pricing';
 import {
+  SPEND_RESERVATION_TURN_KEY_SQL,
   resolveTutorQuotaConfig,
+  spendReservationTurnKeySql,
   type QuotaRejectionReason,
   type TutorQuotaConfig,
   type TutorQuotaMode,
 } from './quotas';
 
-/**
- * Shared canonical `turn_key` SQL expression used by `reserveTutorAttemptBudget`
- * and guest usage counters (`getGuestTutorUsage`) so UI counts and quota enforcement
- * count billable turns identically (tutor-quota-F11 / observability-spend-telemetry-F11).
- */
-export const SPEND_RESERVATION_TURN_KEY_SQL = `CASE
-  WHEN turn_id IS NOT NULL THEN 'turn:' || turn_id
-  WHEN attempt_number = 1
-    AND logical_turn_id IS NOT NULL
-    AND ROW_NUMBER() OVER (
-          PARTITION BY logical_turn_id, attempt_number
-          ORDER BY created_at ASC, id ASC
-        ) > 1
-    THEN 'dup:' || id
-  ELSE 'lt:' || COALESCE(logical_turn_id, id)
-END` as const;
+export { SPEND_RESERVATION_TURN_KEY_SQL, spendReservationTurnKeySql };
 
 /**
- * Shared SQL expressions for crash recovery 150s after a reply began (#146):
+ * Shared SQL expressions for crash recovery after `inFlightLeaseMs` (#146):
  * an unclosed `'reserved'` row older than `leaseCutoff` is treated as closed and booked
- * at its turn's input estimate + saved text token estimate (using LITHOSAI_BASE_PRICING
- * rates: $0.15/1M uncached input = 150_000 microusd, $1.20/1M output = 1_200_000 microusd).
+ * at its turn's input estimate + saved text token estimate using `LITHOSAI_BASE_PRICING`.
  */
 const CRASHED_COMPLETION_TOKENS_SQL = `COALESCE(
   t.estimated_completion_tokens,
@@ -49,10 +36,39 @@ const CRASHED_COMPLETION_TOKENS_SQL = `COALESCE(
 )`;
 
 const CRASHED_COST_MICROUSD_SQL = `((
-  COALESCE(t.estimated_input_tokens, 0)::bigint * 150000 +
-  (${CRASHED_COMPLETION_TOKENS_SQL})::bigint * 1200000 +
-  999999
-) / 1000000)::bigint`;
+  COALESCE(t.estimated_input_tokens, 0)::bigint * ${LITHOSAI_BASE_PRICING.inputMicrousdPer1M} +
+  (${CRASHED_COMPLETION_TOKENS_SQL})::bigint * ${LITHOSAI_BASE_PRICING.completionMicrousdPer1M} +
+  ${MICROUSD_PER_USD - 1}
+) / ${MICROUSD_PER_USD})::bigint`;
+
+function aggregateSpendSelectSql(dayStartParam: string, leaseCutoffParam: string): string {
+  const effectiveCost = `CASE
+    WHEN s.status = 'reserved' AND s.created_at <= ${leaseCutoffParam} THEN ${CRASHED_COST_MICROUSD_SQL}
+    ELSE COALESCE(s.actual_cost_microusd, s.reserved_cost_microusd)
+  END`;
+  return `COALESCE(
+    SUM(
+      CASE
+        WHEN s.created_at >= ${dayStartParam} AND s.is_guest = TRUE THEN ${effectiveCost}
+        ELSE 0
+      END
+    ),
+    0
+  )::text AS guest_daily_microusd,
+  COALESCE(
+    SUM(
+      CASE
+        WHEN s.created_at >= ${dayStartParam} THEN ${effectiveCost}
+        ELSE 0
+      END
+    ),
+    0
+  )::text AS daily_microusd,
+  COALESCE(
+    SUM(${effectiveCost}),
+    0
+  )::text AS monthly_microusd`;
+}
 
 function hasCustomTestClock(): boolean {
   if (!isTestAdaptersEnabled()) return false;
@@ -424,17 +440,7 @@ export async function reserveTutorAttemptBudget(
                THEN COALESCE(t.has_visible_output, FALSE)
              ELSE COALESCE(s.counts_for_guest_limit, TRUE)
            END AS eff_counts_for_guest,
-           CASE
-             WHEN s.turn_id IS NOT NULL THEN 'turn:' || s.turn_id
-             WHEN s.attempt_number = 1
-               AND s.logical_turn_id IS NOT NULL
-               AND ROW_NUMBER() OVER (
-                     PARTITION BY s.logical_turn_id, s.attempt_number
-                     ORDER BY s.created_at ASC, s.id ASC
-                   ) > 1
-               THEN 'dup:' || s.id
-             ELSE 'lt:' || COALESCE(s.logical_turn_id, s.id)
-           END AS turn_key
+           ${spendReservationTurnKeySql('s')} AS turn_key
            FROM spend_reservations s
            LEFT JOIN turns t ON t.id = s.turn_id
           WHERE s.learner_id = $1
@@ -518,41 +524,7 @@ export async function reserveTutorAttemptBudget(
        ),
        agg_spend AS (
          SELECT
-           COALESCE(
-             SUM(
-               CASE
-                 WHEN s.created_at >= $8 AND s.is_guest = TRUE THEN
-                   CASE
-                     WHEN s.status = 'reserved' AND s.created_at <= $5 THEN ${CRASHED_COST_MICROUSD_SQL}
-                     ELSE COALESCE(s.actual_cost_microusd, s.reserved_cost_microusd)
-                   END
-                 ELSE 0
-               END
-             ),
-             0
-           )::text AS guest_daily_microusd,
-           COALESCE(
-             SUM(
-               CASE
-                 WHEN s.created_at >= $8 THEN
-                   CASE
-                     WHEN s.status = 'reserved' AND s.created_at <= $5 THEN ${CRASHED_COST_MICROUSD_SQL}
-                     ELSE COALESCE(s.actual_cost_microusd, s.reserved_cost_microusd)
-                   END
-                 ELSE 0
-               END
-             ),
-             0
-           )::text AS daily_microusd,
-           COALESCE(
-             SUM(
-               CASE
-                 WHEN s.status = 'reserved' AND s.created_at <= $5 THEN ${CRASHED_COST_MICROUSD_SQL}
-                 ELSE COALESCE(s.actual_cost_microusd, s.reserved_cost_microusd)
-               END
-             ),
-             0
-           )::text AS monthly_microusd
+           ${aggregateSpendSelectSql('$8', '$5')}
            FROM spend_reservations s
            LEFT JOIN turns t ON t.id = s.turn_id
           WHERE s.status IN ('reserved', 'settled', 'ceiling_retained')
@@ -1150,41 +1122,7 @@ export async function getAggregateSpendSummary(options?: {
     monthly_microusd: string;
   }>(
     `SELECT
-       COALESCE(
-         SUM(
-           CASE
-             WHEN s.created_at >= $1 AND s.is_guest = TRUE THEN
-               CASE
-                 WHEN s.status = 'reserved' AND s.created_at <= $5 THEN ${CRASHED_COST_MICROUSD_SQL}
-                 ELSE COALESCE(s.actual_cost_microusd, s.reserved_cost_microusd)
-               END
-             ELSE 0
-           END
-         ),
-         0
-       )::text AS guest_daily_microusd,
-       COALESCE(
-         SUM(
-           CASE
-             WHEN s.created_at >= $1 THEN
-               CASE
-                 WHEN s.status = 'reserved' AND s.created_at <= $5 THEN ${CRASHED_COST_MICROUSD_SQL}
-                 ELSE COALESCE(s.actual_cost_microusd, s.reserved_cost_microusd)
-               END
-             ELSE 0
-           END
-         ),
-         0
-       )::text AS daily_microusd,
-       COALESCE(
-         SUM(
-           CASE
-             WHEN s.status = 'reserved' AND s.created_at <= $5 THEN ${CRASHED_COST_MICROUSD_SQL}
-             ELSE COALESCE(s.actual_cost_microusd, s.reserved_cost_microusd)
-           END
-         ),
-         0
-       )::text AS monthly_microusd
+       ${aggregateSpendSelectSql('$1', '$5')}
      FROM spend_reservations s
      LEFT JOIN turns t ON t.id = s.turn_id
      WHERE s.status IN ('reserved', 'settled', 'ceiling_retained')

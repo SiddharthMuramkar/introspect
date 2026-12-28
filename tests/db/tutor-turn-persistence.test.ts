@@ -364,4 +364,69 @@ describe('Ticket #146 DB turn persistence, anchor_seq ordering, stop preservatio
     );
     expect(msgsAfterTest[2].messageStatus).toBe('stopped');
   });
+
+  it('reveals stopped replies and unfinished turns as soon as a timed Mock Exam passes expires_at even before lazy finalization runs', async () => {
+    const { learner, session } = await createSession('hide_for_expired_mock');
+
+    // Insert a timed Mock Exam that is still `in_progress` with expires_at in the future
+    await dbQuery(
+      `INSERT INTO attempts (id, learner_id, form_id, form_kind, topic_id, pinned_content_release_id, pinned_corpus_namespace, status, started_at, expires_at)
+       VALUES ('att_mock_exp_1', $1, 'mock-1', 'mock_exam', NULL, $2, $3, 'in_progress', now() - INTERVAL '10 minutes', now() + INTERVAL '110 minutes')`,
+      [learner.id, RELEASE_ID, NAMESPACE]
+    );
+
+    // 1. Stopped turn WITH visible output (writes hidden messages rows)
+    await dbQuery(
+      `INSERT INTO turns (id, session_id, learner_id, logical_turn_id, generation, status, lease_expires_at, user_message_json, partial_assistant_text, has_visible_output, anchor_seq)
+       VALUES ('turn_mock_partial', $1, $2, 'lt_mock_partial', 1, 'running', now() + INTERVAL '150 seconds', $3, $4, TRUE, 2)`,
+      [
+        session.id,
+        learner.id,
+        JSON.stringify({ id: 'usr_mp', role: 'user', parts: [{ type: 'text', text: 'Question before timed mock' }] }),
+        'Partial reply hidden during mock.',
+      ]
+    );
+    await stopRunningTutorTurn({
+      sessionId: session.id,
+      learnerId: learner.id,
+      turnId: 'turn_mock_partial',
+      hiddenForAttemptId: 'att_mock_exp_1',
+    });
+
+    // 2. Stopped-early turn WITHOUT visible output (stays in `turns` with hidden_for_attempt_id)
+    await dbQuery(
+      `INSERT INTO turns (id, session_id, learner_id, logical_turn_id, generation, status, lease_expires_at, user_message_json, partial_assistant_text, has_visible_output, anchor_seq)
+       VALUES ('turn_mock_early', $1, $2, 'lt_mock_early', 1, 'running', now() + INTERVAL '150 seconds', $3, '', FALSE, 4)`,
+      [
+        session.id,
+        learner.id,
+        JSON.stringify({ id: 'usr_me', role: 'user', parts: [{ type: 'text', text: 'Stopped early before timed mock' }] }),
+      ]
+    );
+    await stopRunningTutorTurn({
+      sessionId: session.id,
+      learnerId: learner.id,
+      turnId: 'turn_mock_early',
+      hiddenForAttemptId: 'att_mock_exp_1',
+    });
+
+    // While expires_at > now: BOTH are hidden
+    expect(await listTutorSessionMessages(session.id)).toHaveLength(1);
+    expect(await getLatestIncompleteTurnForSession(session.id)).toBeNull();
+
+    // Advance mock past expiry WITHOUT flipping attempts.status (simulating before lazy finalization runs)
+    await dbQuery(
+      `UPDATE attempts SET expires_at = now() - INTERVAL '1 second' WHERE id = 'att_mock_exp_1'`
+    );
+
+    const msgsAfterExpiry = await listTutorSessionMessages(session.id);
+    expect(msgsAfterExpiry).toHaveLength(3);
+    expect((msgsAfterExpiry[2].message.parts[0] as { text?: string })?.text).toBe(
+      'Partial reply hidden during mock.'
+    );
+    expect(msgsAfterExpiry[2].messageStatus).toBe('stopped');
+
+    const unfinishedAfterExpiry = await getLatestIncompleteTurnForSession(session.id);
+    expect(unfinishedAfterExpiry?.logicalTurnId).toBe('lt_mock_early');
+  });
 });

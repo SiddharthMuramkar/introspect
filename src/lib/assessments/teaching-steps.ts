@@ -49,6 +49,15 @@ export function buildTeachingStepHref(lessonId: string, beatId: string): string 
   return `/lessons/${encodeURIComponent(lessonId)}?beat=${encodeURIComponent(beatId)}`;
 }
 
+/** Formats 1-based step numbers into learner prose (`"Step 1"`, `"Steps 1 and 2"`, `"Steps 1, 2 and 3"`). */
+export function formatStepNumbersList(stepNumbers: readonly number[]): string {
+  const unique = [...new Set(stepNumbers)].sort((a, b) => a - b);
+  if (unique.length === 0) return '';
+  if (unique.length === 1) return `Step ${unique[0]}`;
+  if (unique.length === 2) return `Steps ${unique[0]} and ${unique[1]}`;
+  return `Steps ${unique.slice(0, -1).join(', ')} and ${unique[unique.length - 1]}`;
+}
+
 export function getTeachingStepKey(
   step: Pick<ResultsTeachingStepDTO, 'lessonId' | 'beatId'>
 ): string {

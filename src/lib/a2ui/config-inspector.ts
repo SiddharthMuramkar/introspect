@@ -206,13 +206,8 @@ export interface ValidateConfigFilesParams {
   nowIso?: string;
 }
 
-export function formatStepNumbersList(stepNumbers: readonly number[]): string {
-  const unique = [...new Set(stepNumbers)].sort((a, b) => a - b);
-  if (unique.length === 0) return '';
-  if (unique.length === 1) return `Step ${unique[0]}`;
-  if (unique.length === 2) return `Steps ${unique[0]} and ${unique[1]}`;
-  return `Steps ${unique.slice(0, -1).join(', ')} and ${unique[unique.length - 1]}`;
-}
+export { formatStepNumbersList } from '@/lib/assessments/teaching-steps';
+import { formatStepNumbersList } from '@/lib/assessments/teaching-steps';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -3438,21 +3433,42 @@ export function compileHookMatcher(matcher: string): ((toolName: string) => bool
   }
 }
 
+function matchStarWildcardLinear(pattern: string, text: string): boolean {
+  const parts = pattern.split('*');
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  if (first && !text.startsWith(first)) return false;
+  if (last && !text.endsWith(last)) return false;
+  let pos = first.length;
+  const end = text.length - last.length;
+  if (end < pos) return false;
+  for (let i = 1; i < parts.length - 1; i += 1) {
+    const segment = parts[i];
+    if (!segment) continue;
+    const found = text.indexOf(segment, pos);
+    if (found === -1 || found + segment.length > end) return false;
+    pos = found + segment.length;
+  }
+  return true;
+}
+
 function matchBashPermissionSpec(spec: string, cmdArg: string): boolean {
-  const normalizedSpec = spec.trim().replace(/:\*$/, ' *');
+  const trimmedSpec = spec.trim();
+  if (trimmedSpec.length > MAX_GLOB_LENGTH) return false;
+  const normalizedSpec = trimmedSpec.replace(/:\*$/, ' *').replace(/\*+/g, '*');
   const trimmedCmd = cmdArg.trim();
   if (!normalizedSpec || normalizedSpec === '*' || normalizedSpec === '* *') return true;
   if (normalizedSpec.endsWith(' *')) {
     const prefix = normalizedSpec.slice(0, -2).trimEnd();
-    return trimmedCmd === prefix || trimmedCmd.startsWith(`${prefix} `);
+    if (!prefix.includes('*')) {
+      return trimmedCmd === prefix || trimmedCmd.startsWith(`${prefix} `);
+    }
   }
   if (!normalizedSpec.includes('*')) {
     return trimmedCmd === normalizedSpec;
   }
-  // Wildcard matching where `*` matches any sequence of characters (including spaces and slashes)
-  const parts = normalizedSpec.split('*').map((p) => escapeRegExp(p));
-  const re = new RegExp(`^${parts.join('.*')}$`);
-  return re.test(trimmedCmd);
+  // Linear-time wildcard matching where `*` matches any sequence of characters (no regex backtracking)
+  return matchStarWildcardLinear(normalizedSpec, trimmedCmd);
 }
 
 function matchFilePermissionSpec(spec: string, fileArg: string): boolean {
@@ -5088,11 +5104,6 @@ function evaluateValidationRule(
         const matchingSections = sections.filter((sec) => headingRe.test(sec.heading));
 
         if (matchingSections.length === 0) {
-          // Even without a matching heading, check if a body line is about the topic (e.g., ambiguous prose)
-          const topicLine = bodyLines.find((entry) => topicRes.some((re) => re.test(entry.text)));
-          if (topicLine && matchesAcceptedUnits(bodyLines.map((l) => l.text))) {
-            return [{ rule, diag: makeMeaningError(1, rule.message), ...reviewSuppressions() }];
-          }
           return [{ rule, diag: makeMeaningError(1, rule.message), ...reviewSuppressions() }];
         }
 
