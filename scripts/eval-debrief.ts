@@ -8,6 +8,7 @@ import {
   type CompactedPromptResult,
 } from '../src/lib/ai/compaction';
 import {
+  TUTOR_ALLOWED_REASONING_EFFORTS,
   TUTOR_MAX_INPUT_TOKENS,
   TUTOR_MAX_STEPS,
   createLithosChatModel,
@@ -18,7 +19,6 @@ import {
 } from '../src/lib/ai/lithosai';
 import type { StoredMessageRow } from '../src/lib/db/tutor-sessions';
 import { buildDebriefSummaryDTO, selectDebriefItemsForAttempt } from '../src/lib/debrief';
-import { LITHOSAI_BASE_PRICING } from '../src/lib/limits/pricing';
 import {
   DEBRIEF_EVAL_SET,
   type DebriefEvalConversation,
@@ -733,7 +733,7 @@ export function buildConversationTurnPrompt(params: {
 
   // The server's model table says which efforts are allowed (ADR-0007)
   const reasoningEffort = resolveTutorReasoningEffort('debrief');
-  const allowedEfforts: readonly string[] = LITHOSAI_BASE_PRICING.allowedReasoningLevels;
+  const allowedEfforts: readonly string[] = TUTOR_ALLOWED_REASONING_EFFORTS;
   if (!allowedEfforts.includes(reasoningEffort)) {
     throw new Error(
       `ADR-0007 violation: debrief reasoningEffort must be one of ${allowedEfforts.join(', ')}, got "${reasoningEffort}"`
