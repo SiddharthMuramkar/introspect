@@ -17,13 +17,17 @@ ALTER TABLE turns
   ADD COLUMN IF NOT EXISTS has_visible_output BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS estimated_input_tokens INTEGER,
   ADD COLUMN IF NOT EXISTS estimated_completion_tokens INTEGER,
+  -- Intentionally not a FK to attempts(id): startAssessmentAttempt pre-allocates attemptId
+  -- and tags stopped turns/messages before inserting the attempts row in the same transaction.
   ADD COLUMN IF NOT EXISTS hidden_for_attempt_id TEXT,
   ADD COLUMN IF NOT EXISTS beat_index INTEGER,
   ADD COLUMN IF NOT EXISTS beat_id TEXT,
-  ADD COLUMN IF NOT EXISTS lesson_view TEXT;
+  ADD COLUMN IF NOT EXISTS lesson_view TEXT
+    CHECK (lesson_view IS NULL OR lesson_view IN ('step', 'quiz', 'complete'));
 
 ALTER TABLE messages
-  ADD COLUMN IF NOT EXISTS message_status TEXT,
+  ADD COLUMN IF NOT EXISTS message_status TEXT
+    CHECK (message_status IS NULL OR message_status IN ('stopped')),
   ADD COLUMN IF NOT EXISTS hidden_for_attempt_id TEXT;
 
 ALTER TABLE spend_reservations

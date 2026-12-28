@@ -116,6 +116,7 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
     // 3. Submit via Review before submitting (2 unanswered!)
     await page.getByTestId('review-submit-button').click();
     await expect(page.getByTestId('confirm-submit-button')).toHaveText('Submit with 2 unanswered');
+    await page.waitForTimeout(550);
     await page.getByTestId('confirm-submit-button').click();
 
     // 4. Land directly on deterministic $0 Results
@@ -271,6 +272,7 @@ test.describe('Ticket #33 — Deterministic $0 Topic Test Results, Live Mastery 
       await expect(page).toHaveURL(/\/attempts\/att_/, { timeout: 20_000 });
       const firstAttemptUrl = page.url();
       await page.getByTestId('review-submit-button').click();
+      await page.waitForTimeout(550);
       await page.getByTestId('confirm-submit-button').click();
       await expect(page).toHaveURL(/\/results$/, { timeout: 20_000 });
       await expectNoOverflow();

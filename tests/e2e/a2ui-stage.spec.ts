@@ -536,12 +536,29 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
       'Stage 1: Over-Cap Enforcement'
     );
 
-    // Click "Discuss trade-offs with Tutor" -> sends scoped architectural question!
+    // Click "Discuss trade-offs with Tutor" immediately after "Choose" completes the walkthrough (#151)
     await scnPanel.getByTestId('scenario-discuss-tradeoffs').click();
     await expect(page.getByTestId('message-assistant').last()).toContainText(
       'deterministic PreToolUse hook trades a small amount of harness code',
       { timeout: 10_000 }
     );
+
+    // Double-clicking "Start over" on the completed walkthrough still guards against accidental choice selection (#151)
+    if (isMobileProject) {
+      await page.getByTestId('tutor-sheet-close').click();
+      await expect(page.getByTestId('tutor-sheet')).toBeHidden();
+    }
+    const resetBtn = scnPanel.getByTestId('scenario-reset-walkthrough');
+    await resetBtn.scrollIntoViewIfNeeded();
+    const resetBox = await resetBtn.boundingBox();
+    expect(resetBox).not.toBeNull();
+    await page.mouse.click(resetBox!.x + resetBox!.width / 2, resetBox!.y + resetBox!.height / 2);
+    await page.waitForTimeout(120);
+    await page.mouse.click(resetBox!.x + resetBox!.width / 2, resetBox!.y + resetBox!.height / 2);
+    await expect(scnPanel.getByTestId('scenario-completed-banner')).toHaveCount(0, {
+      timeout: 10_000,
+    });
+    await expect(scnPanel.locator('input[type="radio"]:checked')).toHaveCount(0);
 
     // 10. Verify zero horizontal overflow on both desktop (1280px) and mobile (390px)!
     const overflow = await page.evaluate(
@@ -756,8 +773,9 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
       await expect(radio).toHaveAccessibleName(choice.accessibleName);
     }
 
-    // The first listed choice starts selected
-    await expect(simPanel.getByRole('radio').first()).toBeChecked();
+    // Multi-choice states start with NO event selected and Run event disabled (#145)
+    await expect(simPanel.locator('input[type="radio"]:checked')).toHaveCount(0);
+    await expect(simPanel.getByTestId('sim-step-button')).toBeDisabled();
     await expect(simPanel.locator('fieldset')).not.toContainText('Fault');
 
     // 3. Timeline & "Why" disclosure remain intact
@@ -774,6 +792,8 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     await expect(
       simPanel.getByTestId('sim-event-model_returns_end_turn').locator('input[type="radio"]')
     ).toBeChecked();
+    await expect(simPanel.getByTestId('sim-step-button')).toBeEnabled();
+    await page.waitForTimeout(550);
     await simPanel.getByTestId('sim-step-button').click();
     await expect(simPanel.getByTestId('simulation-current-state')).toHaveAttribute(
       'data-state-id',
