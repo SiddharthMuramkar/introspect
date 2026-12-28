@@ -4,6 +4,7 @@ import {
   registerImmutableReleaseCacheClearer,
   type DbQueryable,
 } from '@/lib/content/projections';
+import { CANONICAL_EXAM_DOMAINS } from '@/lib/course/blueprint';
 import {
   formatAssessmentName,
   formatLearnerTitle,
@@ -48,6 +49,10 @@ const MANIFEST_BY_SLUG = new Map<string, CuratedDocEntry>(
   CURATED_CORPUS_MANIFEST.map((entry) => [entry.docSlug, entry])
 );
 
+const CANONICAL_DOMAIN_WEIGHT_BY_ID = new Map<string, number>(
+  CANONICAL_EXAM_DOMAINS.map((d) => [d.domainId, d.weightPercent])
+);
+
 const MAX_CACHED_TEACHING_CATALOG_RELEASES = 16;
 const releaseTeachingCatalogPoolCache = new WeakMap<
   Pool,
@@ -63,7 +68,7 @@ registerImmutableReleaseCacheClearer((pool) => {
  * Memoized per Pool instance (ADR-0004) so warm Results/Debrief reads incur zero extra
  * `lessons` queries while still validating cross-release upgrades cleanly.
  */
-async function loadReleaseLessonTeachingCatalog(
+export async function loadReleaseLessonTeachingCatalog(
   db: DbQueryable,
   releaseId: string
 ): Promise<ReadonlyMap<string, LessonTeachingCatalogEntry>> {
@@ -79,13 +84,17 @@ async function loadReleaseLessonTeachingCatalog(
     learner_title: string | null;
     teaching_beats: unknown;
     curriculum_order: number | string;
+    domain_id: string | null;
+    domain_weight_percent: number | string;
   }>(
     `SELECT
        l.lesson_id,
        l.title,
        NULLIF(BTRIM(l.blueprint_json->>'learner_title'), '') AS learner_title,
        COALESCE(l.blueprint_json->'teaching_beats', '[]'::jsonb) AS teaching_beats,
-       (COALESCE(d.display_order, 0) * 10000 + COALESCE(t.display_order, 0) * 100 + COALESCE(l.display_order, 0)) AS curriculum_order
+       (COALESCE(d.display_order, 0) * 10000 + COALESCE(t.display_order, 0) * 100 + COALESCE(l.display_order, 0)) AS curriculum_order,
+       d.domain_id,
+       COALESCE(d.weight_percent, 0) AS domain_weight_percent
      FROM lessons l
      LEFT JOIN topics t
        ON t.content_release_id = l.content_release_id
@@ -99,6 +108,13 @@ async function loadReleaseLessonTeachingCatalog(
 
   const catalog = new Map<string, LessonTeachingCatalogEntry>();
   for (const row of res.rows) {
+    const rawWeight = Number(row.domain_weight_percent);
+    const domainWeightPercent =
+      Number.isFinite(rawWeight) && rawWeight > 0
+        ? rawWeight
+        : row.domain_id
+          ? (CANONICAL_DOMAIN_WEIGHT_BY_ID.get(row.domain_id) ?? 0)
+          : 0;
     catalog.set(
       row.lesson_id,
       buildLessonTeachingCatalogEntry({
@@ -106,6 +122,7 @@ async function loadReleaseLessonTeachingCatalog(
         title: row.title,
         learnerTitle: row.learner_title,
         displayOrder: Number(row.curriculum_order),
+        domainWeightPercent,
         blueprint: { teaching_beats: row.teaching_beats },
       })
     );
@@ -152,7 +169,13 @@ export async function loadTeachingStepResolver(
       ? null
       : loadReleaseLessonTeachingCatalog(db, params.pinnedReleaseId),
   ]);
-  return (raw) => resolveTeachingStepRefsFromCatalog(raw, targetCatalog, pinnedCatalog);
+  return (raw) =>
+    resolveTeachingStepRefsFromCatalog(raw, targetCatalog, pinnedCatalog, {
+      // Preserve existing ResultsTeachingStepDTO shape on /results (strict toEqual in
+      // tests/assessments/teaching-step-links.test.ts). Fix-round builders enrich from
+      // the cached loadReleaseLessonTeachingCatalog directly.
+      includeDomainWeight: false,
+    });
 }
 
 export type GradingIntegrityErrorCode = 'MISSING_PINNED_ITEMS' | 'OPTION_KEY_MISMATCH';
