@@ -17,9 +17,12 @@ import { RUNS_DIR, type RunInfo, type SourcesFile } from './run-files';
 
 /**
  * How many test Learners ask at once. Every run uses the same number, because later runs are
- * compared with the baseline's times.
+ * compared with the baseline's times. On 28 December, 30 questions asked by three Learners at once
+ * had slower late replies (90th percentile 1,163 ms against 987 ms), so Learners take turns.
  */
-export const LEARNERS_AT_ONCE = 3;
+export const LEARNERS_AT_ONCE = 1;
+/** Opening Lessons is not timed. */
+const LESSONS_OPENED_AT_ONCE = 4;
 
 export interface CollectOptions {
   /** Run folder. Defaults to a new folder outside the repository. */
@@ -129,7 +132,7 @@ export async function collect(options: CollectOptions, index: PineconeTestAdapte
     const sources: SourcesFile = { questions: {}, hits: 0, of: 0 };
     const opened: OpenVisit[] = [];
     let saving = Promise.resolve();
-    await inParallel(visits, learnersAtOnce, async (visit, position) => {
+    await inParallel(visits, LESSONS_OPENED_AT_ONCE, async (visit, position) => {
       opened[position] = await openVisit(visit);
       if (visit.items[0].part !== 'question') return;
       const right = cases.questions.find(q => q.id === visit.items[0].caseId)!.passages;
