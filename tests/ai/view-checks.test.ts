@@ -1,7 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { checkNewView } from '@/lib/ai/view-checks';
 import type { WidgetAssetDocument } from '@/lib/content/schemas';
-import { assetsOfKind, loadPublicCourse, walkthroughAsTutorInput } from '../helpers/new-view-inputs';
+import {
+  assetsOfKind,
+  diagramAsTutorInput,
+  loadPublicCourse,
+  walkthroughAsTutorInput,
+} from '../helpers/new-view-inputs';
 
 let assets: WidgetAssetDocument[];
 beforeAll(async () => {
@@ -92,5 +97,160 @@ describe('A new Scenario Walkthrough (#167)', () => {
         .map((problem) => `${asset.asset_id}: ${problem.code}`)
     );
     expect(wrongTags).toEqual([]);
+  });
+});
+
+describe('A new Architecture Diagram (#167)', () => {
+  const loop = () =>
+    diagramAsTutorInput(assetById('architecture_diagram', 'asset_d1_t1_l1_loop_arch'));
+  type DiagramInput = Extract<
+    Parameters<typeof checkNewView>[0],
+    { kind: 'architecture_diagram' }
+  >['input'];
+  const codes = (input: DiagramInput) =>
+    checkNewView({ kind: 'architecture_diagram', input }).map((problem) => problem.code);
+  /** A refund that a hook stops: person asks, Claude calls, the hook hands it to a person. */
+  const box = (label: string, role: string, detail?: string): DiagramInput => ({
+    title: 'A refund above the limit',
+    layout: 'dag_lr',
+    nodes: [
+      { id: 'ask', label: 'Refund request', role: 'user' },
+      { id: 'middle', label, role, ...(detail ? { detail } : {}) },
+      { id: 'desk', label: 'Refund desk lead', role: 'human' },
+    ],
+    edges: [
+      { from: 'ask', to: 'middle', label: 'Asks for a $900 refund', kind: 'data' },
+      { from: 'middle', to: 'desk', label: 'Hands over the case', kind: 'escalate' },
+    ],
+  });
+
+  it('passes the authored agent loop, which returns to the program and still ends', () => {
+    expect(codes(loop())).toEqual([]);
+  });
+
+  it('passes a box for each tag that fits what it shows', () => {
+    for (const [label, role, detail] of [
+      ['Claude', 'agent'],
+      ['Billing subagent', 'agent'],
+      ['PreToolUse hook', 'hook'],
+      ['Refund limit check', 'hook', 'A PreToolUse script that runs before process_refund.'],
+      ['process_refund', 'tool'],
+      ['File reader', 'tool'],
+      ['Refund limit of $500', 'policy'],
+      ['.claude/settings.json deny rule', 'policy'],
+    ] as const) {
+      expect(codes(box(label, role, detail)), `${label} as ${role}`).toEqual([]);
+    }
+  });
+
+  it('fails a box whose tag is missing or is not one of the tags that exist', () => {
+    for (const role of ['', 'config', 'reviewer', 'database']) {
+      expect(codes(box('Refund ledger', role)), role).toEqual(['box_tag_missing']);
+    }
+  });
+
+  it('fails a box whose tag says something that is not true of it', () => {
+    for (const [label, role] of [
+      ['Personal settings file', 'human'],
+      ['~/.claude/settings.json', 'human'],
+      ['Claude', 'human'],
+      ['MCP server', 'human'],
+      ['CLAUDE.md', 'agent'],
+      ['orders.csv', 'tool'],
+      ['Message history', 'policy'],
+      ['Support specialist', 'policy'],
+      ['Claude', 'tool'],
+      ['Claude', 'user'],
+      ['process_refund', 'hook'],
+    ] as const) {
+      expect(codes(box(label, role)), `${label} as ${role}`).toEqual(['box_tag_wrong']);
+    }
+  });
+
+  it('fails a person whose box the page would show under another tag', () => {
+    const input = box('Orders MCP server', 'tool');
+    input.nodes![0].label = 'Customer prompt';
+    expect(codes(input)).toEqual(['box_tag_wrong']);
+  });
+
+  it('fails an arrow without a tag, or without words for what is sent', () => {
+    const untagged = loop();
+    untagged.edges[0].kind = 'next';
+    expect(codes(untagged)).toEqual(['arrow_tag_missing']);
+    for (const label of ['', '->', 'then', 'Sends', 'data', 'Step 2']) {
+      const input = loop();
+      input.edges[0].label = label;
+      expect(codes(input), label).toEqual(['arrow_says_nothing']);
+    }
+  });
+
+  it('fails an arrow that leads to no box, or back to the same box', () => {
+    const nowhere = loop();
+    nowhere.edges.push({ from: 'tool_runner', to: 'ledger', label: 'Saves the order', kind: 'data' });
+    expect(codes(nowhere)).toEqual(['arrow_to_nowhere']);
+    const itself = loop();
+    itself.edges.push({ from: 'claude_model', to: 'claude_model', label: 'Thinks again', kind: 'data' });
+    expect(codes(itself)).toEqual(['arrow_to_itself']);
+  });
+
+  it('fails when nothing starts or nothing ends', () => {
+    const noStart = loop();
+    noStart.edges.push({ from: 'tool_runner', to: 'user_goal', label: 'Shows the result', kind: 'data' });
+    expect(codes(noStart)).toEqual(['no_start']);
+    const noEnd = loop();
+    noEnd.edges.push(
+      { from: 'final_output', to: 'loop_harness', label: 'Asks a new question', kind: 'data' },
+      { from: 'truncation_guard', to: 'loop_harness', label: 'Asks again with more room', kind: 'data' }
+    );
+    expect(codes(noEnd)).toEqual(['no_end']);
+  });
+
+  it('fails when a box is on no path from the start to an end', () => {
+    const loose = loop();
+    loose.nodes.push({ id: 'audit', label: 'Audit trail writer', role: 'tool', detail: 'Writes a line.' });
+    expect(codes(loose)).toEqual(['box_off_the_path']);
+    const deadCircle = loop();
+    deadCircle.nodes.push(
+      { id: 'a', label: 'Flight search', role: 'tool', detail: 'Finds flights.' },
+      { id: 'b', label: 'Hotel search', role: 'tool', detail: 'Finds hotels.' }
+    );
+    deadCircle.edges.push(
+      { from: 'a', to: 'b', label: 'Sends the dates', kind: 'data' },
+      { from: 'b', to: 'a', label: 'Returns the hotel', kind: 'data' }
+    );
+    expect(codes(deadCircle)).toEqual(['box_off_the_path']);
+  });
+
+  it('fails without any arrow', () => {
+    expect(codes({ ...loop(), edges: [] })).toEqual(['no_arrows']);
+  });
+
+  const sequence = (): DiagramInput => ({
+    title: 'One tool call',
+    layout: 'sequence',
+    participants: [
+      { id: 'customer', label: 'Customer', role: 'user' },
+      { id: 'claude', label: 'Claude', role: 'agent' },
+      { id: 'lookup', label: 'lookup_order', role: 'tool' },
+    ],
+    messages: [
+      { id: 'm1', from: 'customer', to: 'claude', label: 'Asks where order 41 is', kind: 'data' },
+      { id: 'm2', from: 'claude', to: 'lookup', label: 'Sends order id 41', kind: 'data' },
+      { id: 'm3', from: 'lookup', to: 'claude', label: 'Returns "in transit"', kind: 'data' },
+      { id: 'm4', from: 'claude', to: 'customer', label: 'Says the order is on its way', kind: 'data' },
+    ],
+  });
+
+  it('passes a sequence that returns to the person who asked', () => {
+    expect(codes(sequence())).toEqual([]);
+  });
+
+  it('fails a sequence where somebody speaks before anything reached them, or never', () => {
+    const outOfOrder = sequence();
+    outOfOrder.messages!.reverse();
+    expect(codes(outOfOrder)).toContain('box_off_the_path');
+    const silent = sequence();
+    silent.participants!.push({ id: 'lead', label: 'Shift lead', role: 'human' });
+    expect(codes(silent)).toEqual(['box_off_the_path']);
   });
 });

@@ -6,6 +6,8 @@
  * Tutor for its one retry. They never say which choice is right.
  */
 
+import { checkDiagram, type NewDiagram } from './view-diagram-checks';
+
 export interface ViewProblem {
   code: string;
   message: string;
@@ -39,7 +41,9 @@ export interface NewWalkthrough {
   stages: NewWalkthroughStage[];
 }
 
-export type NewView = { kind: 'scenario_walkthrough'; input: NewWalkthrough };
+export type NewView =
+  | { kind: 'scenario_walkthrough'; input: NewWalkthrough }
+  | { kind: 'architecture_diagram'; input: NewDiagram };
 
 export const MAX_NEW_WALKTHROUGH_DECISIONS = 2;
 
@@ -108,5 +112,7 @@ export function checkNewView(view: NewView): ViewProblem[] {
   switch (view.kind) {
     case 'scenario_walkthrough':
       return checkWalkthrough(view.input);
+    case 'architecture_diagram':
+      return checkDiagram(view.input);
   }
 }
