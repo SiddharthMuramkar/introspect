@@ -321,13 +321,15 @@ export interface ResultRow {
 export function ResultRows({
   rows,
   compact,
+  boxRef,
 }: {
   rows: readonly ResultRow[];
   compact?: boolean;
+  boxRef?: Ref<HTMLOListElement>;
 }) {
   const oneLine = compact ?? (rows.length > 4 && rows.every((row) => !row.detail));
   return (
-    <ol data-testid="lab-rows" className="panel divide-y divide-line overflow-hidden">
+    <ol ref={boxRef} data-testid="lab-rows" className="panel divide-y divide-line overflow-hidden">
       {rows.map(({ id, title, detail, outcome }) => {
         const look = !outcome
           ? ''
@@ -433,10 +435,18 @@ export function LabTag({
 }
 
 /** "About 52,000 of 200,000 tokens" with the thin bar of the simulators under it (#169). */
-export function SizeLine({ tokens, limit }: { tokens: number; limit: number }) {
+export function SizeLine({
+  tokens,
+  limit,
+  boxRef,
+}: {
+  tokens: number;
+  limit: number;
+  boxRef?: Ref<HTMLDivElement>;
+}) {
   const text = `About ${tokens.toLocaleString('en-US')} of ${limit.toLocaleString('en-US')} tokens`;
   return (
-    <div data-testid="lab-size-line" className="space-y-1.5">
+    <div ref={boxRef} data-testid="lab-size-line" className="space-y-1.5">
       <p className="text-note text-ink-muted tabular-nums">{text}</p>
       <div
         role="progressbar"

@@ -66,17 +66,8 @@ export function TurnsView({ context }: { context: ComponentContext }) {
 
   const canSend = screen.reply === null || draft.cardId !== null;
   const sentCountText = formatMessageCount(screen.sentCount);
-  const sentLine =
-    screen.pathEnded && draft.cardId !== null
-      ? `List rewound to ${messages.length} messages. Click Send to Claude to try this branch.`
-      : screen.resendNote
-        ? `${sentCountText}. ${screen.resendNote}`
-        : sentCountText;
-  const choicesLabel = screen.pathEnded
-    ? screen.allPathsTaken
-      ? 'Try either result from the first step again'
-      : 'Try the other result from the first step'
-    : screen.choicesLabel;
+  const sentLine = screen.resendNote ? `${sentCountText}. ${screen.resendNote}` : sentCountText;
+  const choicesLabel = screen.choicesLabel;
 
   return (
     <LabFrame lab={lab} testId="request-lab-widget">

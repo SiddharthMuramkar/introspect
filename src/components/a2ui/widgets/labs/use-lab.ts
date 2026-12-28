@@ -33,7 +33,7 @@ const STATE_PATH = { request_lab: '/requestLab', what_if_lab: '/whatIfLab' } as 
 /** Where the page goes after an action, once its result is on screen. */
 export interface AfterAction {
   /** Shown together, with as little scrolling as possible: the button or control, and the result. */
-  reveal?: Array<HTMLElement | null>;
+  reveal?: Array<HTMLElement | null> | (() => Array<HTMLElement | null>);
   focus?: HTMLElement | null;
   /** Read out by screen readers. */
   announce?: string;
@@ -66,6 +66,9 @@ export type LabAction<TAction> = TAction | { type: 'reset' };
 interface PendingAction<TAction> {
   submissionId: string;
   args: { action: LabAction<TAction>; labDraft: unknown; actionCount: number };
+  fromPointer: boolean;
+  target: HTMLElement | null;
+  container: HTMLElement | null;
 }
 
 const LAB_CONTAINER_SELECTOR = '[data-testid$="-lab-widget"]';
@@ -262,15 +265,36 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
   }, [surfaceId]);
 
   useEffect(() => {
+    if (busy || busyRef.current) return;
     const lost = lostRef.current;
     if (!lost || labActionCount === undefined) return;
-    if (
-      labLastSubmissionId === lost.submissionId ||
-      labActionCount > lost.args.actionCount
-    ) {
+    if (labLastSubmissionId === lost.submissionId) {
       lostRef.current = null;
+      setError((prev) => (prev?.kind === 'no_answer' ? null : prev));
+      doneRef.current = {
+        action: lost.args.action,
+        fromPointer: lost.fromPointer,
+        minActionCount: labActionCount,
+        target: lost.target,
+        container: lost.container,
+      };
+      setFocusTick((tick) => tick + 1);
+    } else if (labActionCount > lost.args.actionCount) {
+      lostRef.current = null;
+      setError((prev) => (prev?.kind === 'no_answer' ? null : prev));
+      const container = findLabContainer(lost.target, lost.container, surfaceId);
+      failedRef.current = {
+        target: usableElement(lost.target, container),
+        container,
+        fromPointer: lost.fromPointer,
+        prevActionCount: labActionCount,
+        waitForActionCount: null,
+        stateBeforeRefresh: undefined,
+        waitForStateChange: false,
+      };
+      setFocusTick((tick) => tick + 1);
     }
-  }, [labLastSubmissionId, labActionCount]);
+  }, [busy, labLastSubmissionId, labActionCount, surfaceId]);
 
   useEffect(() => {
     if (isRecord(overlay)) {
@@ -310,7 +334,8 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     if (next.announce) announce(next.announce);
     // No cleanup: a render in between must not cancel the scroll of a finished action.
     window.requestAnimationFrame(() => {
-      revealElements(next.reveal ?? []);
+      const reveal = typeof next.reveal === 'function' ? next.reveal() : next.reveal;
+      revealElements(reveal ?? []);
       const container = findLabContainer(done.target, done.container, surfaceId);
       focusElementAfterAction(usableElement(next.focus, container, done.target), {
         fromPointer: done.fromPointer,
@@ -364,6 +389,9 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
     const request: PendingAction<TAction> = {
       submissionId: isRepeat ? lost.submissionId : makeSubmissionId('lab'),
       args,
+      fromPointer,
+      target: pressed,
+      container,
     };
     const finish = (finished: LabAction<TAction>, minActionCount: number) => {
       lostRef.current = null;
@@ -412,9 +440,22 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
           // It ran. Clear the lost marker so any follow-up action is tracked independently.
           lostRef.current = null;
           const sameAction = canonicalDeepEqual(lost.args.action, action);
+          const cleaned =
+            freshLab.screen !== undefined ? cleanDraft(freshLab.screen as TScreen, draft) : null;
           const draftFits =
-            freshLab.screen !== undefined &&
-            canonicalDeepEqual(cleanDraft(freshLab.screen as TScreen, draft), draft);
+            cleaned !== null &&
+            (canonicalDeepEqual(cleaned, draft) ||
+              (isRecord(draft) &&
+                isRecord(cleaned) &&
+                canonicalDeepEqual(cleaned, {
+                  ...draft,
+                  ...(draft.changed === false && typeof cleaned.changed === 'boolean'
+                    ? { changed: cleaned.changed }
+                    : {}),
+                  ...(draft.moved === false && typeof cleaned.moved === 'boolean'
+                    ? { moved: cleaned.moved }
+                    : {}),
+                })));
           if (isRepeat || (action.type !== 'reset' && (!sameAction || !draftFits))) {
             if (canonicalDeepEqual(lost.args.labDraft, draft) || !draftFits) {
               callbacks.onClearSurfaceDraft?.(surfaceId);
@@ -422,7 +463,19 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
             finish(lost.args.action, freshCount);
             return;
           }
-          request.args = { ...args, actionCount: freshCount };
+          if (action.type !== 'reset' && cleaned !== null) {
+            context.dataContext.dataModel.set(`${statePath}/labDraft`, cleaned);
+            callbacks.onDraftChange(surfaceId, {
+              labDraft: cleaned as Record<string, unknown>,
+            });
+            request.args = { ...args, labDraft: cleaned, actionCount: freshCount };
+          } else {
+            request.args = {
+              ...args,
+              ...(cleaned !== null ? { labDraft: cleaned } : {}),
+              actionCount: freshCount,
+            };
+          }
         } else if (freshCount !== actionCount) {
           lostRef.current = null;
           recordFailure(fresh, stateBeforeRefresh);
@@ -432,7 +485,11 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
           lostRef.current = null;
         }
       }
-      await callbacks.onLabAction(surfaceId, { fn: RPC_FN[kind], ...request });
+      await callbacks.onLabAction(surfaceId, {
+        fn: RPC_FN[kind],
+        submissionId: request.submissionId,
+        args: request.args,
+      });
       finish(action, request.args.actionCount + 1);
     } catch (err) {
       lastPressRef.current = null;
