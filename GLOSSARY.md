@@ -46,9 +46,19 @@ _Learner label_: Step
 _Avoid_: Slide, page, section, card
 
 **Interactive Widget**:
-A live visual or hands-on surface embedded within a **Lesson**, **Debrief**, or **Drill**—such as a simulation, configuration inspector, diagram, scenario walkthrough, or **Concept Check**—that the learner manipulates directly.
+A live visual or hands-on surface embedded within a **Lesson**, **Debrief**, or **Drill**—such as a simulation, configuration inspector, diagram, scenario walkthrough, **Concept Check**, **Request Lab**, or **What-if Lab**—that the learner manipulates directly.
 _Learner label_: (never shown)
 _Avoid_: Component, block, card, sandbox
+
+**Request Lab**:
+An **Interactive Widget** in which the learner is the program: they send a request, see Claude's example reply or the API's error, and change what goes into the next request. Its author writes every reply, so the **Tutor** never opens one.
+_Learner label_: (never shown)
+_Avoid_: API playground, request simulator, chat demo
+
+**What-if Lab**:
+An **Interactive Widget** with one goal, in which the learner guesses, changes one thing, and sees the result under it. In its second form they change one fact in a short case and another answer becomes the best one. Its author writes every result, so the **Tutor** never opens one.
+_Learner label_: (never shown)
+_Avoid_: Experiment, sandbox, scenario simulator
 
 **Stage**:
 The stateful **Interactive Widget** workspace inside a **Lesson** or **Debrief**, shown immediately when a **Teaching beat** opens and preserved across **Tutor** turns.

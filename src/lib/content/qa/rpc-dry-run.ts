@@ -1,6 +1,7 @@
 import type {
   ConceptCheckGradingResult,
   ConfigValidationResult,
+  RpcFn,
   ScenarioCommitResult,
   SimulationConfigDraft,
   SimulationMachineState,
@@ -10,6 +11,7 @@ import {
   compileArchitectureDiagramSurface,
   compileConceptCheckSurface,
   compileConfigInspectorSurface,
+  compileLabSurface,
   compileScenarioWalkthroughSurface,
   compileSimulationLabSurface,
   extractSurfaceState,
@@ -22,6 +24,10 @@ import { SIMULATION_ARCHETYPE_TABLES } from '@/lib/a2ui/simulations';
 import type { ProductionSurfaceRowInternal } from '@/lib/a2ui/surface-store';
 import { assertNoSecretFields, stripConceptCheckSecrets } from '@/lib/content/projections';
 import type { WidgetAssetDocument } from '@/lib/content/schemas';
+import type { LabSurfaceFields } from '@/lib/labs/engine';
+import type { LabWidgetKind } from '@/lib/labs/kinds';
+import { getLabForm } from '@/lib/labs/registry';
+import type { LabPlayer } from '@/lib/labs/shared/form';
 import { extractInitialSimulationVariables } from '@/lib/lesson/step-widgets';
 
 export interface WidgetQaDryRunResult {
@@ -629,11 +635,84 @@ function dryRunConceptCheck(
   return { rpcExecuted, errors };
 }
 
+const LAB_RPC_FN: Record<LabWidgetKind, RpcFn> = {
+  request_lab: 'runRequestLab',
+  what_if_lab: 'runWhatIfLab',
+};
+
+/**
+ * Opens a lab and plays it through the production compiler and RPC handler. Every step checks that
+ * the surface still renders and holds no secret. The table tests use it too.
+ */
+export function createLabPlayer(
+  asset: LabAsset
+): LabPlayer<unknown, Record<string, unknown>, { type: string }> {
+  const kind = asset.widget_kind;
+  const compiled = compileLabSurface({
+    kind,
+    assetId: asset.asset_id,
+    title: asset.title,
+    lab: asset.lab,
+  });
+  let surface = makeSyntheticSurfaceRow({
+    surfaceId: compiled.surfaceId,
+    placement: 'stage',
+    widgetKind: kind,
+    title: compiled.title,
+    createSurfaceMessage: compiled.createSurfaceMessage,
+    serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+  });
+  const fields = () => surface.state as unknown as LabSurfaceFields;
+
+  return {
+    get screen() {
+      return fields().lab.screen;
+    },
+    get draft() {
+      return fields().labDraft;
+    },
+    get completed() {
+      return fields().completed;
+    },
+    act(action, draft = {}) {
+      const { actionCount } = fields().lab;
+      const out = executeDeterministicRpcHandler({
+        fn: LAB_RPC_FN[kind],
+        surface,
+        submissionId: `qa_lab_${asset.asset_id}_${actionCount}`,
+        args: { action, labDraft: draft, actionCount },
+      });
+      validateA2uiMessages([out.nextCreateSurfaceMessage]);
+      assertZeroSecretsSerialized(out.nextCreateSurfaceMessage, `qa:${asset.asset_id}`);
+      surface = {
+        ...surface,
+        publicSnapshot: out.nextCreateSurfaceMessage,
+        state: extractSurfaceState(out.nextCreateSurfaceMessage),
+      };
+    },
+  };
+}
+
+type LabAsset = Extract<WidgetAssetDocument, { widget_kind: LabWidgetKind }>;
+
+/** Plays every combination, order or path of a lab and compares it with the author's table. */
+function dryRunLab(asset: LabAsset): { rpcExecuted: string[]; errors: string[] } {
+  const { played, problems } = getLabForm(asset.widget_kind, asset.lab.form).dryRun(
+    asset.lab,
+    () => createLabPlayer(asset)
+  );
+  return {
+    rpcExecuted: played.map((name) => `${LAB_RPC_FN[asset.widget_kind]}:${name}`),
+    errors: problems.map((problem) => `Lab "${asset.asset_id}": ${problem}`),
+  };
+}
+
 /**
  * Compiles an authored Lesson Interactive Widget asset through the REAL production
  * `src/lib/a2ui/server-compiler.ts` (`RendererState.commit`) and executes deterministic
  * dry-runs of its corresponding RPC engine (`validateConfig`, `stepSimulation`,
- * `commitScenarioStage`, or `checkConceptAnswer` + secret-stripping verification).
+ * `commitScenarioStage`, or `checkConceptAnswer` + secret-stripping verification). A lab plays every
+ * combination of its table.
  */
 export function runWidgetAssetQaDryRun(
   asset: WidgetAssetDocument,
@@ -656,6 +735,10 @@ export function runWidgetAssetQaDryRun(
         break;
       case 'concept_check':
         outcome = dryRunConceptCheck(asset, examDomain);
+        break;
+      case 'request_lab':
+      case 'what_if_lab':
+        outcome = dryRunLab(asset);
         break;
       default: {
         const exhaustive: never = asset;

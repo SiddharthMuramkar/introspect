@@ -11,7 +11,7 @@ learning_goal: >
   key facts first or last before lost-in-the-middle recall degrades, and structuring stable
   prompt prefixes for conceptual prefix-caching awareness.
 summary: >
-  Designing lean context windows that prevent tool-schema bloat, attention dilution and
+  Designing lean context windows that prevent tool-schema bloat, context rot and
   lost-in-the-middle recall failures across noisy tool results, and avoidable prefix-cache
   invalidations across multi-turn agent sessions.
 task_statement_ids:
@@ -41,10 +41,10 @@ out_of_scope_guardrails:
       within the active context window.
 
 widget_asset_ids:
-  - asset_d5_t1_l1_request_tools_check
-  - asset_d5_t1_l1_request_guides_check
-  - asset_d5_t1_l1_request_results_check
-  - asset_d5_t1_l1_budget_concept_check
+  - asset_d5_t1_l1_tools_request
+  - asset_d5_t1_l1_guides_request
+  - asset_d5_t1_l1_pitches_request
+  - asset_d5_t1_l1_cache_request
 
 quiz_asset_ids:
   - asset_d5_t1_l1_quiz_1
@@ -55,17 +55,23 @@ teaching_beats:
   - beat_id: beat_1_tool_definition_overhead
     title: "Context Window Accounting & Tool-Definition Overhead"
     target_concept: >
-      Every registered tool schema, system instruction block, and preloaded reference file
-      consumes input budget on every turn before the user asks a question. Bloated catalogs
-      with dozens of overlapping schemas reduce reasoning headroom and increase tool selection
-      errors. Attach only concise, role-scoped tool subsets with clear parameter descriptions.
+      Every registered tool schema, system prompt, and file loaded up front uses context
+      window space on every request. Bloated catalogs cause wrong tool choices; keep
+      role-scoped tools with clear input descriptions and cut sample responses. In alternate
+      views, keep "From your tutor" and Situation boxes strictly neutral—NEVER state the
+      trimming or scoping rule above choices. Prefer plain words (context window, working
+      space); explain any term like attention budget or context engineering inline if used.
     exam_traps:
       - "Assuming tool definitions are free metadata excluded from the model's context budget"
       - "Registering an entire organization's tool catalog on every agent instead of role-scoped subsets"
       - "Stripping tool parameter descriptions completely to save space, causing malformed calls"
-    check_goal: "Learner identifies how redundant tool definitions erode context headroom and degrade accuracy."
+      - "In alternate views, stating the rule (e.g., keep input descriptions, cut sample responses) inside a Situation box or 'From your tutor' above choices, or using jargon like 'context engineering' or 'attention budget' without explaining it"
+    check_goal: >
+      Learner tests how tool groups change request size and tool choice at check-in. In
+      alternate views: keep Situation boxes and "From your tutor" neutral (never state rules
+      like cutting sample responses above choices) and avoid unexplained jargon.
     asset_ids:
-      - asset_d5_t1_l1_request_tools_check
+      - asset_d5_t1_l1_tools_request
     pinned_source_refs:
       - "claude-code/mcp#scale-with-mcp-tool-search"
       - "agent-sdk/mcp#mcp-tool-search"
@@ -73,17 +79,17 @@ teaching_beats:
     learner:
       title: "Every tool definition uses up working space"
       explain: |
-        Before a user types a message, Claude's working space, called the **context window**, already holds your opening instructions (the system prompt), any preloaded files, and the definition of every registered tool. A tool definition, or **schema**, says what the tool does and explains each input (its parameter descriptions). It takes up room on every turn (each back-and-forth exchange).
+        Everything Claude reads and writes fills its **context window**, measured in **tokens** (words or word parts). Most Claude models hold 1,000,000 tokens; this campsite caps requests at 200,000 because Claude's **attention budget** (limited focus) shrinks as context grows. Managing context is **context engineering**.
 
-        Imagine a refund agent that needs five order tools, yet your app registers all fifty company tools. The extras crowd the window, and Claude picks wrong more often.
+        System prompts, files loaded up front, and tool definitions (**schemas** explaining their jobs and inputs) go with every request. Cut sample responses, not input descriptions: bare names make Claude guess inputs (calls can fail). Merging unrelated tools while keeping those samples stays bloated and blurs inputs; system-prompt instructions to ignore unused tools leave them in the window.
 
-        Give each agent only the tools its job needs. If that's still many, **tool search** keeps definitions out of the window until Claude searches for words in their names or descriptions.
-      try_it: "Read the clinic request file below. Pick the change that repairs its `tools` list, then click Check answer. You'll repair the rest of this file in the next two steps."
-      opener: "Look at the `tools` list in the clinic request. What does Claude carry into every turn, and what does it use each part for?"
+        **Tool search** keeps large catalogs out of the window until Claude searches tool names, descriptions, and inputs for matching words.
+      try_it: "Send the campsite check-in request for pitch (campsite spot) 14 as it stands and check both the size bar and Claude's reply. Then try different combinations of tool groups and send again."
+      opener: "Look at the campsite request before you change anything. How much room do the tool definitions take compared to the guest's message, and what happens when you send it?"
       starters:
-        - "How should I split tools across two agent roles?"
-        - "How short is too short for a tool description?"
-        - "How do I notice that a tool list is too long?"
+        - "How do I trim a bulky tool definition safely?"
+        - "When should I turn on tool search?"
+        - "Why cap requests at 200,000 if a model holds 1,000,000?"
 
   - beat_id: beat_2_progressive_disclosure
     title: "Progressive Disclosure & On-Demand Reference Loading"
@@ -91,95 +97,121 @@ teaching_beats:
       Instead of stuffing bulky manuals, schemas, or repository docs into the initial system
       prompt, keep required core policy rules alongside a compact index of lightweight pointers
       and load detailed specifications or skill files only when the active task requires them.
+      In alternate views and analogies, prefer plain words already taught (context window,
+      working space) and explain any term like attention budget inline; keep "From your tutor"
+      and Situation boxes strictly neutral without stating the rule or answer above choices.
     exam_traps:
       - "Preloading every team runbook up front so the model has complete knowledge on turn one"
       - "Confusing progressive disclosure with dropping required core policy rules from startup"
-    check_goal: "Learner contrasts upfront prompt stuffing against lightweight indexes paired with on-demand reads."
+      - "In alternate views or analogies, using jargon like 'attention budget' or 'context engineering' without defining it in plain words, or stating the startup-vs-index rule inside 'From your tutor' or a Situation box above choices"
+    check_goal: >
+      Learner compares all guides, a short index, or no guides across tent and gas heater
+      questions. In alternate views: use plain words (explain any term like attention budget
+      inline) and keep "From your tutor" and Situation boxes neutral without spoiling rules.
     asset_ids:
-      - asset_d5_t1_l1_request_guides_check
+      - asset_d5_t1_l1_guides_request
+    pinned_source_refs:
+      - "anthropic-articles/effective-context-engineering#context-retrieval-and-agentic-search"
+      - "anthropic-articles/effective-context-engineering#why-context-engineering-is-important-to-building-capable-agents"
+      - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
     learner:
       title: "Choosing what loads at startup"
       explain: |
-        Instead of pasting every company manual into the opening instructions on turn one, give Claude a short index of guide names and brief summaries, then let it fetch a full guide only when a task calls for it. Loading specialized details on demand like this is called **progressive disclosure**. Word each index line around what people mention, so requests find the right guide.
+        Rules that apply to every chat must load at startup (in the system prompt of every request); if they wait in an index, Claude can break them on the first reply. Manuals needed only in some chats are different. Loading them only when needed is **progressive disclosure**.
 
-        For example, a travel support agent keeps a short index of baggage guides up front and opens the winter-sports guide only when a traveler asks about skis.
+        Rather than pasting every manual at startup, or moving them into the first user message where they still fill the window on every request, list their names and short summaries in an index worded as people ask. Claude fetches one full guide when needed, keeping exact details complete.
 
-        Stuffing unrelated manuals into startup wastes working space and clouds the active request. Keep required core rules loaded from turn one, and leave rare guides on the shelf until needed.
-      try_it: "Go back to the same clinic request file below. Pick the change that repairs its system prompt, then click Check answer."
-      opener: "Look at what `system` loads in the clinic request. What does Claude read before it answers a patient who wants to confirm a time?"
+        Loading every manual up front slows chats and can mix up procedures, while a one-page overview drops exact details and can be unsafe.
+      try_it: "Send the request as it opens, then try each guide option with both guest questions (hook-up pitches are campsite spots with power). Watch the size bar, the parts your program sends, and Claude's reply."
+      opener: "Try both guest questions across the three guide options. Notice how the size bar and Claude's reply change each time—what stays in the request no matter which option you pick?"
       starters:
-        - "How detailed should each line in a guide index be?"
-        - "Should a fetched guide stay loaded for later turns?"
-        - "Where is the line between core rules and rare guides?"
+        - "How do I tell a core rule from a rare guide?"
+        - "How should I word entries in a guide index?"
+        - "Why not put guides in a one-page overview instead?"
 
   - beat_id: beat_3_trimming_raw_tool_outputs
     title: "Trimming Verbose Tool Outputs & Lost-in-the-Middle Recall"
     target_concept: >
-      Raw API payloads and multi-kilobyte log dumps accumulate rapidly across turns, creating
-      context rot and lost-in-the-middle degradation where critical constraints buried in the
-      middle of long noisy history are overlooked. Place key facts first or last where attention
-      is strongest, and filter tool responses to task-relevant fields at the tool boundary
-      while keeping raw records archived in external storage. When several results are joined
-      into one input, open with a summary of the key findings and give each result an explicit
-      section heading.
+      Raw API payloads and verbose logs pile up across turns, causing context rot and
+      lost-in-the-middle recall drops where facts buried in the middle are missed. Place key
+      facts first or last, filter tool outputs to needed fields at the tool boundary (keeping
+      raw records in storage), and open joined results with a key-findings summary and section
+      headings. In alternate views, keep "From your tutor" and Situation boxes neutral (never
+      state the rule above choices) and use plain words already taught.
     exam_traps:
       - "Returning full 40-field database records or unfiltered stack traces on every tool call"
-      - "Assuming larger context windows eliminate attention dilution from irrelevant intermediate logs"
+      - "Assuming larger context windows eliminate context rot (weaker recall) from irrelevant intermediate logs"
       - "Leaving critical rules buried in the middle of noisy multi-turn tool outputs instead of placing key facts first or last"
-    check_goal: "Learner explains why field projection at the tool boundary and placing key facts first or last prevent context rot and missed rules."
+      - "In alternate views, stating the trimming or start-vs-end rule inside 'From your tutor' or a Situation box above choices, or using unexplained jargon"
+    check_goal: >
+      Learner trims pitch lookup fields and moves the guest's condition across start, middle,
+      and end to see recall trade-offs. In alternate views: keep "From your tutor" and
+      Situation boxes neutral without spoiling rules, and explain any new term inline.
     asset_ids:
-      - asset_d5_t1_l1_request_results_check
+      - asset_d5_t1_l1_pitches_request
     pinned_source_refs:
+      - "anthropic-articles/effective-context-engineering#context-retrieval-and-agentic-search"
       - "anthropic-articles/effective-context-engineering#why-context-engineering-is-important-to-building-capable-agents"
       - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
     learner:
       title: "What noisy tool results do to recall"
       explain: |
-        Even inside a large context window, raw tool results pile up and stretch Claude's focus thin. This drop in recall is called **context rot**. Facts in the middle of a long history are the easiest to miss (**lost in the middle**), so put key rules and facts first or last.
+        By default, the API keeps nothing between requests, so the whole conversation, with every old tool result, goes along each time. Even inside a large context window, raw results pile up and weaken recall (**context rot**).
 
-        Suppose `lookup_order` returns forty database fields when a refund check needs just the status, amount and delivery date. Filter the result, or do any counting, in your code right after the tool runs, before it reaches Claude. The full record can stay in your own storage.
+        Filter results in your code right after a tool runs, before Claude sees them, while full records stay in your storage. Trim to what the question needs, and no further. Do any counting in code too: code counts the same each time, while Claude's totals can vary, and full records beside right totals still crowd the window and can mix up numbers.
 
-        When you send several results together, open with a short summary of the key findings, and give each result its own heading.
-      try_it: "Finish repairing the clinic request file below. Pick the change that gives the manager totals she can trust and the right people to phone, then click Check answer."
-      opener: "Look at `runVisitReport` in the clinic request. The manager asks for two things. What does Claude have to do with these records to answer each one?"
+        When joining several results, open with a short summary of key findings and give each result its own heading.
+      try_it: "Send the campsite pitch request with its three earlier tool results as it opens and check whether the offered pitch fits the guest. Then change which fields each lookup keeps and where the guest's condition sits, and send again."
+      opener: "Look at the three pitch lookups in the request before you send it. When you press Send to Claude, check whether the pitch it offers matches the guest's note—and what changes when you trim fields or move that note."
       starters:
-        - "What if Claude later needs a field my tool omitted?"
-        - "Should I trim results inside the tool or in my app code?"
-        - "How do I keep a key constraint at the end in long chats?"
+        - "Why shouldn't Claude count rows across raw records?"
+        - "What if Claude later needs a field I trimmed out?"
+        - "How should I format several tool results joined together?"
 
   - beat_id: beat_4_conceptual_prefix_stability
     title: "Conceptual Prefix-Caching Awareness & Static-First Layout"
     target_concept: >
-      Prefix caching reuses computation only across the longest identical leading portion of
-      a prompt. Keep static system rules, fixed-order tool definitions, and stable background
-      references at the front, and place volatile per-turn values such as timestamps, live
-      queue or ticket counts, turn counters, and the user's latest message at the tail so the
-      leading prefix stays unchanged across turns.
+      Prompt caching reuses reading work across the longest identical prefix (tools, system,
+      messages) up to the first difference—swapping unchanged parts between requests breaks
+      reuse at the swap even within 5 minutes. Put static parts before changing values
+      (timestamps, counts, messages). Default cache lasts 5 minutes: reuse examples MUST sit
+      under 5 minutes apart (e.g. 2 minutes); over 5 minutes expires. Alternate views: keep
+      "From your tutor"/Situation purely procedural (NEVER state prefix-reuse or ordering
+      rules), use plausible distractors obeying all stated constraints, and plain words.
     exam_traps:
       - "Injecting dynamic wall-clock timestamps or session turn numbers at the very top of the system prompt"
-      - "Reordering tool schemas dynamically on each request, breaking prefix reuse across turns"
-    check_goal: "Learner places static instructions and fixed-order schemas first and isolates volatile state at the end."
+      - "Swapping or reordering unchanged parts (such as Rules and Price list, or tool schemas) between two requests breaks prefix reuse at the swap even within the 5-minute default cache lifetime—never answer 'yes' to whether swapping order between requests reuses the swapped parts"
+      - "Assuming a default 5-minute cache still hits after a longer gap (such as 20 minutes); in alternate views, any example showing cache reuse MUST place the two requests well under 5 minutes apart (e.g., 2 minutes)"
+      - "In alternate views, stating any prefix-reuse or ordering rule (such as 'reading work is reused up to the first difference' or 'changeless text kept together at the start') inside 'From your tutor' or a Situation box above choices—keep 'From your tutor' purely procedural (just tell the learner what to pick)"
+      - "In alternate views, writing absurd throwaway distractors (such as 'shuffle all five parts') or choices that contradict constraints stated in the prompt (such as moving fixed parts)—every distractor must be a plausible engineering mistake obeying the scenario's constraints"
+    check_goal: >
+      Learner orders campsite parts across two guests (2 minutes apart) for cache reuse.
+      Alternate views: keep requests under 5 minutes apart, make "From your tutor"/Situation
+      purely procedural (no prefix/ordering rules), and use plausible distractors obeying all
+      constraints.
     asset_ids:
-      - asset_d5_t1_l1_budget_concept_check
+      - asset_d5_t1_l1_cache_request
+    pinned_source_refs:
+      - "platform/prompt-caching-overview#how-prompt-caching-works"
     learner:
       title: "What lets Claude reuse earlier work"
       explain: |
-        When two turns begin with exactly the same text (the **prefix**), **prompt caching**, once you switch it on, lets Claude reuse the work it already did on that opening. Long sessions get noticeably faster.
+        When two requests start with the exact same text (the **prefix**), **prompt caching**, once switched on, reuses reading work—not a finished answer. It saves time, not context-window space: cached tokens still count. Saved reading work (a **cache entry**) lasts five minutes by default.
 
-        Claude reads a request in this order: tool definitions, then the system prompt, then the messages. Reuse stops at the first difference, so one changed line near the top means everything after it is read again. A chat that just grows at its end still matches, so its earlier turns can be reused.
+        Claude reads tool definitions, system prompt, then messages. Your program marks where reusable parts end, and Claude reuses its work up to the last matching mark. Reuse stops at the first difference (even reordered parts with no word changed), so everything from there on is read again.
 
-        Put the pieces that never change first, such as fixed rules and stable reference text. Put values that change each turn at the end, such as today's date and the latest message.
-      try_it: "Inspect the translation assistant's request builder below, pick the edit that restores prefix reuse across turns, and click Check answer."
-      opener: "Read the request builder in this step. Follow how the system prompt is put together. Would two turns in a row begin with the same text?"
+        A chat growing only at its end still matches: earlier turns can be reused; restarting loses them without helping. Text repeated in each new message is read again.
+      try_it: "Your program sets marks (cache breakpoints) after the first four parts. Click Send to Claude twice to answer both campsite guests and see what Claude reads again. Then move the middle parts with Up and Down and try again."
+      opener: "Look at the five parts of the campsite request. Send it twice to answer both guests—after the second reply, which parts were read again, and why?"
       starters:
-        - "How can I check whether my prefix is being reused?"
-        - "Where should an on-demand guide be placed once fetched?"
-        - "Does prefix reuse matter for a one-turn request?"
+        - "Why does the time between two requests matter?"
+        - "Why can't I move tool definitions or the guest's message?"
+        - "Does caching make a request smaller in the context window?"
 
 checked_facts:
   - id: mcp_tool_definitions_load_when_needed
     wrong_belief: "Every connected MCP tool puts its full definition into the context window from the start."
-    fact: "The exam guide says that the tools of all connected MCP servers are found at the start and are available at the same time, but today Claude Code and the Agent SDK normally add a tool's full definition only when Claude needs it."
+    fact: "The exam guide says tools from all configured MCP servers are discovered at connection time and available simultaneously, while today Claude Code and the Agent SDK normally defer MCP tool definitions and load a tool's full definition into the context window only when Claude needs it."
     sources:
       - "claude-code/mcp#scale-with-mcp-tool-search"
       - "agent-sdk/mcp#mcp-tool-search"
@@ -188,18 +220,21 @@ checked_facts:
     steps:
       - beat_1_tool_definition_overhead
   - id: prompt_caching_does_not_store_answers
-    wrong_belief: "Prompt caching saves an answer and returns it when the same question comes again."
-    fact: "Prompt caching saves Claude from reading the same beginning of a prompt again, but it does not store answers: Claude still writes a new reply each time."
-    sources: []
-    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-storage-and-sharing"
+    wrong_belief: "Prompt caching saves an answer and returns it when the same question comes again, or lets your code reorder tools, system, and messages by JSON or PHP key order."
+    fact: "Prompt caching reuses Claude's reading work on an exact matching prompt prefix—never a saved answer, so Claude still writes a new reply—and always evaluates that prefix in the fixed API hierarchy tools, system, and messages (in that order) regardless of PHP or JSON key order, so you cannot move tools after system or messages and can only reorder blocks inside the system prompt with static parts before changing parts."
+    sources:
+      - "platform/prompt-caching-overview#how-prompt-caching-works"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#how-prompt-caching-works"
     steps:
       - beat_4_conceptual_prefix_stability
   - id: bigger_window_still_needs_trimming
-    wrong_belief: "A bigger context window makes it unnecessary to trim tool results."
-    fact: "The more text there is in the context window, the less reliably Claude finds a detail in it, above all in the middle, so keep only the fields of a tool result that the task needs, even when everything would fit."
+    wrong_belief: "A bigger context window makes it unnecessary to trim tool results, or putting required core policy rules into a lazy guide index saves tokens safely."
+    fact: "Because recall decreases as tokens accumulate (context rot) and details in the middle of long inputs can be missed even when everything fits, keep required core rules loaded up front in every request's system prompt so Claude cannot violate them on turn one, use an on-demand guide index (progressive disclosure) only for specialized guides needed in some chats, and trim raw tool outputs down to task-relevant fields."
     sources:
+      - "anthropic-articles/effective-context-engineering#context-retrieval-and-agentic-search"
       - "anthropic-articles/effective-context-engineering#why-context-engineering-is-important-to-building-capable-agents"
       - "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
     official_url: "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents#why-context-engineering-is-important-to-building-capable-agents"
     steps:
+      - beat_2_progressive_disclosure
       - beat_3_trimming_raw_tool_outputs

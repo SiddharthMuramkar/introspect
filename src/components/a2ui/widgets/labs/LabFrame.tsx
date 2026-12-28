@@ -1,0 +1,254 @@
+'use client';
+
+import type { ReactNode, Ref } from 'react';
+import { CheckCircle2, ChevronDown, ChevronRight, ChevronUp, MessageSquare, RotateCcw } from 'lucide-react';
+import { focusElementAfterAction } from '@/lib/a2ui/step-resilience';
+import {
+  ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS,
+  InlineText,
+  Sources,
+  TutorNote,
+  useWidgetCallbacks,
+  WidgetError,
+} from '../shared';
+import type { Lab } from './use-lab';
+
+/** Frame, lines and buttons that every lab form uses. Built from the classes of today's widgets. */
+
+// The forms have different types, and the frame needs none of them.
+type AnyLab = Lab<any, any, any>;
+
+/**
+ * The box around a lab: title outside a Lesson Step, children, error, Tutor's note, sources and the
+ * live region. The name of the kind is never shown.
+ */
+export function LabFrame({
+  lab,
+  testId,
+  panel = false,
+  children,
+}: {
+  lab: AnyLab;
+  testId: 'request-lab-widget' | 'what-if-lab-widget';
+  /** Wraps the frame in the Quick check `.panel` box, without its header row (#164). */
+  panel?: boolean;
+  children: ReactNode;
+}) {
+  const { hideHeader } = useWidgetCallbacks();
+  return (
+    <div
+      className={`@container flex min-w-0 flex-col gap-5${panel ? ' panel p-4 sm:p-5' : ''}`}
+      data-testid={testId}
+      data-lab-busy={lab.busy || lab.settling ? 'true' : undefined}
+      {...(hideHeader ? { role: 'region', 'aria-label': lab.title } : {})}
+    >
+      {!hideHeader && (
+        <h3 className="text-lead leading-snug font-medium break-words text-ink">
+          <InlineText text={lab.title} />
+        </h3>
+      )}
+      {children}
+      {lab.error && (
+        <WidgetError signedOut={lab.error.kind === 'signed_out'} testId="lab-error">
+          {lab.error.message}
+        </WidgetError>
+      )}
+      <TutorNote state={lab.state} />
+      <Sources indices={lab.state?.citations} />
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-testid="lab-announcement"
+        className="sr-only"
+      >
+        {lab.announcement}
+      </div>
+    </div>
+  );
+}
+
+/** The goal or task, like the question of a Quick check. `reached` turns it green (#162). */
+export function GoalLine({ text, reached = false }: { text: string; reached?: boolean }) {
+  return (
+    <p
+      data-testid="lab-goal"
+      data-reached={reached ? 'true' : undefined}
+      className={`flex items-start gap-2 text-body leading-snug font-medium break-words ${
+        reached ? 'text-ok' : 'text-ink'
+      }`}
+    >
+      {reached && <CheckCircle2 aria-label="Goal reached:" className="mt-0.5 size-5 shrink-0" />}
+      <span className="min-w-0 flex-1">
+        <InlineText text={text} />
+      </span>
+    </p>
+  );
+}
+
+/** A plain sentence between the parts, such as the tools of the program. */
+export function PlainLine({ text }: { text: string }) {
+  return (
+    <p className="text-ui break-words text-ink-muted">
+      <InlineText text={text} />
+    </p>
+  );
+}
+
+/** The small line below a button or a box. */
+export function SmallLine({ children, testId }: { children: ReactNode; testId?: string }) {
+  return (
+    <p data-testid={testId} className="text-note break-words text-ink-muted tabular-nums">
+      {children}
+    </p>
+  );
+}
+
+/** The one main button of a form with "Reset" beside it: "Send to Claude" or "Run". */
+export function LabActions({
+  lab,
+  label,
+  busyLabel,
+  actionType,
+  canAct,
+  actionRef,
+  resetRef,
+}: {
+  lab: AnyLab;
+  label: string;
+  busyLabel: string;
+  actionType: string;
+  canAct: boolean;
+  actionRef?: Ref<HTMLButtonElement>;
+  resetRef?: Ref<HTMLButtonElement>;
+}) {
+  return (
+    <div className="action-row">
+      <button
+        ref={actionRef}
+        type="button"
+        data-testid="lab-act-button"
+        className="btn-primary"
+        disabled={lab.busy || !canAct}
+        onClick={(e) => void lab.act({ type: actionType }, e)}
+      >
+        {lab.busy ? busyLabel : label}
+      </button>
+      <ResetButton lab={lab} buttonRef={resetRef} />
+    </div>
+  );
+}
+
+/** "Reset" works at any time, so a Learner can always start again. */
+export function ResetButton({
+  lab,
+  buttonRef,
+}: {
+  lab: AnyLab;
+  buttonRef?: Ref<HTMLButtonElement>;
+}) {
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      data-testid="lab-reset-button"
+      className="btn-quiet inline-flex items-center gap-1.5"
+      disabled={lab.busy}
+      onClick={(e) => void lab.reset(e)}
+    >
+      <RotateCcw aria-hidden="true" className="size-4" />
+      Reset
+    </button>
+  );
+}
+
+/** "Next question", as in the quiz (#164). */
+export function NextQuestionButton({
+  lab,
+  canGoOn,
+  buttonRef,
+}: {
+  lab: AnyLab;
+  canGoOn: boolean;
+  buttonRef?: Ref<HTMLButtonElement>;
+}) {
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      data-testid="lab-next-button"
+      className="btn-primary gap-1.5"
+      disabled={lab.busy || !canGoOn}
+      onClick={(e) => void lab.act({ type: 'next' }, e)}
+    >
+      Next question
+      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+    </button>
+  );
+}
+
+export const ASK_ABOUT_REPLY = 'Explain this reply from Claude.';
+export const ASK_ABOUT_API_ERROR = 'Explain this error from the API.';
+export const ASK_ABOUT_RESULT = 'Explain this result.';
+
+/**
+ * "Ask about this": sends `prompt` to the Tutor, who reads the lab's state from the server. It waits
+ * while the Tutor is writing, and keeps the focus.
+ */
+export function AskAboutButton({ lab, prompt }: { lab: AnyLab; prompt: string }) {
+  const { isTutorStreaming, onAskTutorAboutElement } = useWidgetCallbacks();
+  return (
+    <button
+      type="button"
+      data-testid="lab-ask-button"
+      aria-disabled={isTutorStreaming || undefined}
+      className={`btn-secondary !min-h-10 inline-flex items-center gap-2 self-start whitespace-nowrap ${ASK_TUTOR_SECONDARY_ARIA_DISABLED_CLASS}`}
+      onClick={(e) => {
+        if (isTutorStreaming) return;
+        onAskTutorAboutElement?.(prompt, { surfaceId: lab.surfaceId, title: lab.title });
+        focusElementAfterAction(e.currentTarget, { fromPointer: e.detail > 0 });
+      }}
+    >
+      <MessageSquare aria-hidden="true" className="size-4" />
+      Ask about this
+    </button>
+  );
+}
+
+/** "Up" and "Down" beside a piece or a part. `name` completes the label for screen readers. */
+export function MoveButtons({
+  name,
+  canMoveUp,
+  canMoveDown,
+  disabled = false,
+  onMove,
+}: {
+  name: string;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  disabled?: boolean;
+  onMove: (by: -1 | 1) => void;
+}) {
+  const move = (by: -1 | 1, label: 'Up' | 'Down', enabled: boolean) => {
+    const Icon = by === -1 ? ChevronUp : ChevronDown;
+    return (
+      <button
+        type="button"
+        data-testid={`lab-move-${label.toLowerCase()}`}
+        className="btn-quiet inline-flex items-center gap-1 !py-0 font-sans !text-note"
+        aria-label={`${label}: ${name}`}
+        disabled={disabled || !enabled}
+        onClick={() => onMove(by)}
+      >
+        <Icon aria-hidden="true" className="size-3.5" />
+        {label}
+      </button>
+    );
+  };
+  return (
+    <span className="flex shrink-0 items-center gap-3">
+      {move(-1, 'Up', canMoveUp)}
+      {move(1, 'Down', canMoveDown)}
+    </span>
+  );
+}

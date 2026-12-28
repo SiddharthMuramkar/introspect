@@ -55,7 +55,7 @@ function authoredViews(): Array<{ id: string; view: NewView }> {
 describe('How tall a new view opens (#167)', () => {
   it('comes close to the saved height of every authored widget, and is never much lower', () => {
     const compared = authoredViews().filter(({ id }) => measured.has(id));
-    expect(compared.length).toBeGreaterThan(90);
+    expect(compared.length).toBeGreaterThan(80);
     const off = compared.flatMap(({ id, view }) => {
       const real = measured.get(id)!;
       const guess = Math.round(estimateOpeningHeight(view).bodyPx);

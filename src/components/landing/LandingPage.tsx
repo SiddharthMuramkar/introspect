@@ -57,7 +57,7 @@ export function LandingPage({ learner }: LandingPageProps) {
               </h1>
               <p className="mt-2.5 max-w-[58ch] text-body leading-relaxed text-ink-body sm:mt-3.5 sm:text-lead">
                 Short lessons with an AI Tutor beside you. Read a little, try it, and ask about
-                anything that isn&apos;t clear. You don&apos;t need any background in agents.
+                anything that isn&apos;t clear. No experience with Claude is needed.
               </p>
               <div className="action-row mt-4 sm:mt-6 sm:pt-0.5">
                 <Link

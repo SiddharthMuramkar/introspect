@@ -1,0 +1,125 @@
+lesson_id: topic-1-1-lesson-1
+topic_id: topic-1-1
+title: "Topic 1.1 · Lesson 1: Fernhill Nursery Labs"
+learner_title: Try both lab kinds
+slug: topic-1-1-lesson-1-fernhill-labs
+display_order: 1
+is_lab: false
+learning_goal: Work through every form of the Request Lab and the What-if Lab.
+summary: Invented samples of the six lab forms at Fernhill Nursery.
+task_statement_ids:
+  - "1.1"
+v1_2_flags: []
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+out_of_scope_guardrails: []
+widget_asset_ids:
+  - asset_ll_frozen_lab_turns
+  - asset_ll_frozen_lab_build
+  - asset_ll_frozen_lab_size
+  - asset_ll_frozen_lab_order
+  - asset_ll_frozen_lab_guess
+  - asset_ll_frozen_lab_fact
+quiz_asset_ids:
+  - asset_ll_frozen_lab_quiz_1
+  - asset_ll_frozen_lab_quiz_2
+  - asset_ll_frozen_lab_quiz_3
+teaching_beats:
+  - beat_id: beat_1_turns
+    title: Run the tool for Claude
+    target_concept: Build the loop by hand.
+    exam_traps: []
+    check_goal: Send the request, then choose what the tool returns.
+    asset_ids:
+      - asset_ll_frozen_lab_turns
+    learner:
+      title: Run the tool for Claude
+      explain: Build the loop by hand. Fernhill Nursery is an invented shop for plants.
+      try_it: Send the request, then choose what the tool returns.
+      opener: Send the request, then choose what the tool returns.
+      starters:
+        - What does this part show?
+        - What happens after this?
+        - Where does the result come from?
+  - beat_id: beat_2_build
+    title: Put the next message together
+    target_concept: Every tool request needs its result.
+    exam_traps: []
+    check_goal: Choose the pieces and send them.
+    asset_ids:
+      - asset_ll_frozen_lab_build
+    learner:
+      title: Put the next message together
+      explain: Every tool request needs its result. Fernhill Nursery is an invented shop for plants.
+      try_it: Choose the pieces and send them.
+      opener: Choose the pieces and send them.
+      starters:
+        - What does this part show?
+        - What happens after this?
+        - Where does the result come from?
+  - beat_id: beat_3_size
+    title: See what fills a request
+    target_concept: Everything in a request counts.
+    exam_traps: []
+    check_goal: Change a choice and watch the size line.
+    asset_ids:
+      - asset_ll_frozen_lab_size
+    learner:
+      title: See what fills a request
+      explain: Everything in a request counts. Fernhill Nursery is an invented shop for plants.
+      try_it: Change a choice and watch the size line.
+      opener: Change a choice and watch the size line.
+      starters:
+        - What does this part show?
+        - What happens after this?
+        - Where does the result come from?
+  - beat_id: beat_4_order
+    title: Order the parts for the cache
+    target_concept: A cache reuses the start of a request.
+    exam_traps: []
+    check_goal: Move the parts and send both requests.
+    asset_ids:
+      - asset_ll_frozen_lab_order
+    learner:
+      title: Order the parts for the cache
+      explain: A cache reuses the start of a request. Fernhill Nursery is an invented shop for plants.
+      try_it: Move the parts and send both requests.
+      opener: Move the parts and send both requests.
+      starters:
+        - What does this part show?
+        - What happens after this?
+        - Where does the result come from?
+  - beat_id: beat_5_guess
+    title: Guess before you run
+    target_concept: A limit decides how a job ends.
+    exam_traps: []
+    check_goal: Set the controls, guess, then run.
+    asset_ids:
+      - asset_ll_frozen_lab_guess
+    learner:
+      title: Guess before you run
+      explain: A limit decides how a job ends. Fernhill Nursery is an invented shop for plants.
+      try_it: Set the controls, guess, then run.
+      opener: Set the controls, guess, then run.
+      starters:
+        - What does this part show?
+        - What happens after this?
+        - Where does the result come from?
+  - beat_id: beat_6_fact
+    title: Change one fact
+    target_concept: One fact can decide the best answer.
+    exam_traps: []
+    check_goal: Click the sentence that decides.
+    asset_ids:
+      - asset_ll_frozen_lab_fact
+    learner:
+      title: Change one fact
+      explain: One fact can decide the best answer. Fernhill Nursery is an invented shop for plants.
+      try_it: Click the sentence that decides.
+      opener: Click the sentence that decides.
+      starters:
+        - What does this part show?
+        - What happens after this?
+        - Where does the result come from?

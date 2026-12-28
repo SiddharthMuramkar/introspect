@@ -58,6 +58,9 @@ import {
   DEBRIEF_SUMMARY_SURFACE_ID,
   type DebriefSummaryDTO,
 } from '@/lib/debrief/types';
+import { mergeLabDraft, openLab, type LabSurfaceFields } from '@/lib/labs/engine';
+import { isLabWidgetKind, type LabWidgetKind } from '@/lib/labs/kinds';
+import type { RequestLab, WhatIfLab } from '@/lib/labs/lab-schemas';
 
 export class DraftValidationError extends Error {
   constructor(message: string) {
@@ -189,6 +192,14 @@ export const SCENARIO_WALKTHROUGH_TUTOR_PATCH_ALLOWLIST = new Set([
   'explanationNote',
 ]);
 
+/** The labs have no diagnostics, lines or traces that the Tutor could mark. */
+export const LAB_TUTOR_PATCH_ALLOWLIST = new Set([
+  'tutorAnnotation',
+  'citations',
+  'hint',
+  'explanationNote',
+]);
+
 export const DEBRIEF_SUMMARY_TUTOR_PATCH_ALLOWLIST = new Set([
   'tutorAnnotation',
   'citations',
@@ -224,6 +235,8 @@ export const LEARNER_OWNED_FIELDS = new Set([
   'remainingStageRange',
   'completed',
   'stages',
+  'lab',
+  'labDraft',
 ]);
 
 const LEARNER_DRAFT_ALLOWLIST = new Set([
@@ -239,6 +252,7 @@ const LEARNER_DRAFT_ALLOWLIST = new Set([
   'activeFileId',
   'userInput',
   'selectedEventId',
+  'labDraft',
 ]);
 
 const FLAT_SIM_CONFIG_KEYS = new Set([
@@ -1092,6 +1106,55 @@ export function compileScenarioWalkthroughSurface(params: {
 }
 
 // ============================================================================
+// 5b. Request Lab & What-if Lab Compiler (authored only, never a Tutor tool)
+// ============================================================================
+
+const LAB_COMPONENTS: Record<LabWidgetKind, { component: string; stateKey: string }> = {
+  request_lab: { component: 'RequestLab', stateKey: 'requestLab' },
+  what_if_lab: { component: 'WhatIfLab', stateKey: 'whatIfLab' },
+};
+
+/** The author's table stays in `serverSecrets`. The state holds only what is on screen. */
+export function compileLabSurface(params: {
+  kind: LabWidgetKind;
+  assetId: string;
+  title: string;
+  lab: RequestLab | WhatIfLab;
+  citations?: number[];
+}): {
+  surfaceId: string;
+  title: string;
+  state: Record<string, unknown>;
+  createSurfaceMessage: Record<string, unknown>;
+  serverSecrets: { lab: RequestLab | WhatIfLab };
+} {
+  const surfaceId = makeStageSurfaceId(params.assetId);
+  const title = params.title.trim();
+  const { component, stateKey } = LAB_COMPONENTS[params.kind];
+  const state: Record<string, unknown> = {
+    title,
+    ...openLab(params.kind, params.lab),
+    tutorAnnotation: '',
+    explanationNote: '',
+    hint: null,
+    citations: params.citations ?? [],
+  };
+  const createSurfaceMessage: Record<string, unknown> = {
+    version: '1.0',
+    createSurface: {
+      surfaceId,
+      catalogId: CCAF_CATALOG_ID,
+      components: [{ id: 'root', component, title, statePath: `/${stateKey}` }],
+      dataModel: { [stateKey]: state },
+    },
+  };
+
+  assertZeroSecretsSerialized(createSurfaceMessage, 'compileLabSurface');
+  validateA2uiMessages([createSurfaceMessage]);
+  return { surfaceId, title, state, createSurfaceMessage, serverSecrets: { lab: params.lab } };
+}
+
+// ============================================================================
 // 6. DebriefSummary Compiler (100% Server-Built from Frozen Neon Outcomes)
 // ============================================================================
 
@@ -1175,6 +1238,7 @@ function getAllowlistForWidgetKind(widgetKind?: WidgetKind): Set<string> {
   if (widgetKind === 'config_inspector') return CONFIG_INSPECTOR_TUTOR_PATCH_ALLOWLIST;
   if (widgetKind === 'scenario_walkthrough') return SCENARIO_WALKTHROUGH_TUTOR_PATCH_ALLOWLIST;
   if (widgetKind === 'debrief_summary') return DEBRIEF_SUMMARY_TUTOR_PATCH_ALLOWLIST;
+  if (isLabWidgetKind(widgetKind)) return LAB_TUTOR_PATCH_ALLOWLIST;
   return TUTOR_PATCH_ALLOWLIST;
 }
 
@@ -1192,6 +1256,10 @@ function inferWidgetKindFromComponentName(componentName: string): WidgetKind | u
       return 'concept_check';
     case 'DebriefSummary':
       return 'debrief_summary';
+    case 'RequestLab':
+      return 'request_lab';
+    case 'WhatIfLab':
+      return 'what_if_lab';
     default:
       return undefined;
   }
@@ -1503,6 +1571,15 @@ export function applyLearnerDraftMerge(
           stateObj.highlightLines = {};
         }
       }
+    } else if (key === 'labDraft') {
+      const kind = inferWidgetKindFromComponentName(componentName);
+      if (!isLabWidgetKind(kind)) {
+        throw new DraftValidationError('Draft field "labDraft" is only permitted on lab surfaces');
+      }
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new DraftValidationError('Draft field "labDraft" must be a plain object');
+      }
+      stateObj.labDraft = mergeLabDraft(kind, stateObj, value);
     } else if (key === 'userInput' || key === 'selectedEventId') {
       if (value !== null && typeof value !== 'string') {
         throw new DraftValidationError(`Draft field "${key}" must be a string or null`);
@@ -1654,6 +1731,11 @@ export function applyRpcResultToSurface(
       stateObj.history = r.committedHistory;
     }
     stateObj.selectedChoiceId = null;
+  } else if (isLabWidgetKind(kind)) {
+    const next = result as unknown as LabSurfaceFields;
+    stateObj.lab = next.lab;
+    stateObj.labDraft = next.labDraft;
+    stateObj.completed = next.completed;
   } else {
     throw new Error(`RPC result application unsupported for widget kind "${kind}"`);
   }

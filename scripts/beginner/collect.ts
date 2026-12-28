@@ -12,9 +12,9 @@ import { setPineconeAdapter, type PineconeTestAdapter } from '@/lib/testing/adap
 import { createIsolatedTestDatabase, DEFAULT_LOCAL_TEST_POSTGRES_URL } from '../../tests/helpers/pg-test-db';
 import { sha256, writeJsonAtomic } from '../lib/eval-run';
 import { APP_ORIGIN, askTutor, openVisit, type OpenVisit } from './ask';
-import { cases } from './cases';
+import { cases, widgetQuestions } from './cases';
 import { guardOutgoing } from './outgoing-guard';
-import { planVisits } from './plan';
+import { planVisits, planWidgetVisits } from './plan';
 import { RUNS_DIR, type RunInfo, type SourcesFile } from './run-files';
 
 /**
@@ -39,6 +39,10 @@ export interface CollectOptions {
   /** Item IDs to try. Such a run is never complete. */
   only?: string[];
   learnersAtOnce?: number;
+  /** Collect only the 6 widget questions (#171), apart from the 100 core questions. */
+  widgetQuestionsOnly?: boolean;
+  /** Include the 6 widget questions alongside a full core run (defaults to true when not `--sources-only`). */
+  includeWidgetQuestions?: boolean;
 }
 
 /** The app's own index calls, keeping every full passage that passes through. */
@@ -95,22 +99,30 @@ export async function collect(options: CollectOptions, index: PineconeTestAdapte
   requireLocalPostgres();
   const learnersAtOnce = options.learnersAtOnce ?? LEARNERS_AT_ONCE;
   if (!Number.isInteger(learnersAtOnce) || learnersAtOnce < 1) throw new Error('--learners must be a whole number of at least 1.');
-  const visits = planVisits(options.only).filter(v => !options.sourcesOnly || v.items[0].part === 'question');
+  const visits = options.widgetQuestionsOnly
+    ? planWidgetVisits(options.only)
+    : options.sourcesOnly
+      ? planVisits(options.only).filter(v => v.items[0].part === 'question')
+      : planVisits(options.only, { includeWidgetQuestions: options.includeWidgetQuestions ?? true });
 
   const git = readGit();
   const startedAt = new Date().toISOString();
-  const runId = `${startedAt.replace(/[-:]|\.\d+/g, '')}-${options.sourcesOnly ? 'sources' : 'run'}`;
+  const runKind = options.sourcesOnly ? 'sources' : options.widgetQuestionsOnly ? 'widget-questions' : 'run';
+  const runId = `${startedAt.replace(/[-:]|\.\d+/g, '')}-${runKind}`;
   const out = path.resolve(options.out ?? path.join(RUNS_DIR, runId));
   await mkdir(path.dirname(out), { recursive: true });
   // Fails when the folder exists, so two runs never mix.
   await mkdir(out);
 
+  const hasWidgets = options.widgetQuestionsOnly || (!options.sourcesOnly && (options.includeWidgetQuestions ?? true));
   const run: RunInfo = {
     runId: path.basename(out), startedAt, finishedAt: null, git,
     questionsSha256: sha256(cases), namespace: options.namespace, learnersAtOnce,
     machineLoad: { start: loadavg(), end: null },
     tutorCostMicrousd: null, attemptsAtFullReservation: null,
     itemsPlanned: visits.reduce((sum, v) => sum + v.items.length, 0), itemsSaved: 0, complete: false,
+    ...(hasWidgets ? { widgetQuestionsSha256: sha256(widgetQuestions) } : {}),
+    ...(options.widgetQuestionsOnly ? { mode: 'widget_questions' as const } : {}),
   };
   const saveRun = () => writeJsonAtomic(path.join(out, 'run.json'), run);
   await saveRun();
@@ -178,7 +190,9 @@ export async function collect(options: CollectOptions, index: PineconeTestAdapte
       saving = saving.then(() => writeJsonAtomic(path.join(out, 'sources.json'), sources));
       await saving;
     });
-    console.error(`Sources: a right passage is loaded for ${sources.hits} of ${sources.of} questions.`);
+    if (!options.widgetQuestionsOnly) {
+      console.error(`Sources: a right passage is loaded for ${sources.hits} of ${sources.of} questions.`);
+    }
     if (options.sourcesOnly) return { out, run, sources };
 
     // Loading code and opening connections would slow the first replies, so one unsaved round goes first.

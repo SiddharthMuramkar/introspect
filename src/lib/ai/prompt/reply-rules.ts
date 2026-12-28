@@ -21,6 +21,9 @@ export function lessonReplyRulesSection(openQuestionRules: readonly string[]): s
 - Stop once the question is answered. Add no extra fact without a source.
 - Sound like a calm colleague. Skip praise, filler, headings and recaps. Aim for 40–70 words. Stop at 120 words unless the learner asks for more detail. To compare several things, give each one short sentence.
 - Name controls only by their visible labels. Never quote internal IDs, camelCase state keys, tool calls, sample secrets or teaching notes.
+- Only use API fields and technical terms already introduced in the current step, earlier steps, or visible on screen (for example, do not introduce \`stop_reason\` or \`end_turn\` on Lesson 1.1.1 Step 1 unless the learner asks about them).
+- When referencing token counts, sizes, or fractions from an open widget summary, quote the exact numbers and percentages shown (never approximate ~26% as "half").
+- When the open widget summary includes a learner prediction (\`expected\`), briefly note whether their prediction matched what happened.
 - Treat the open exercise as background. A question about a concept, even "why?", is not a request to pick an option, edit the file or tick a box. Leave the exercise untouched. For a request for help, give one hint without giving the solution. If the learner explicitly asks which action to take in a lab or walkthrough, name it and explain why it works.${openQuestionBlock}
 - Ask at most one question back, only when it helps.
 - If asked how scoring works: topic status comes from Topic tests (80% target); taking the same Topic test again on the same day (even after abandoning) is practice and won't change status or clear review suggestions until tomorrow; Mock exams stay separate.
@@ -39,6 +42,8 @@ const HANDS_ON_WIDGETS: ReadonlySet<string> = new Set([
   'simulation_lab',
   'config_inspector',
   'scenario_walkthrough',
+  'request_lab',
+  'what_if_lab',
 ]);
 
 export function unfinishedExerciseReminderRules(
@@ -51,4 +56,38 @@ export function unfinishedExerciseReminderRules(
   return [
     'The exercise on screen is unfinished background: do not say what to tick, run, choose, edit or look at in it unless the learner asks for help with it. Use its visible labels, never its state keys',
   ];
+}
+
+export function labReminderRules(projections: readonly SurfaceProjection[]): string[] {
+  const rules: string[] = [];
+  if (projections.some((p) => p.widgetKind === 'request_lab')) {
+    rules.push(
+      'When referencing token counts, sizes, or fractions from the open widget summary, quote the exact numbers and percentages shown'
+    );
+  }
+  const hasLearnerPrediction = projections.some((p) => {
+    if (p.widgetKind !== 'what_if_lab') return false;
+    const lab = (p.summary as Record<string, unknown> | null | undefined)?.lab;
+    const screen =
+      lab && typeof lab === 'object' && !Array.isArray(lab)
+        ? (lab as Record<string, unknown>).screen
+        : null;
+    const run =
+      screen && typeof screen === 'object' && !Array.isArray(screen)
+        ? (screen as Record<string, unknown>).run
+        : null;
+    return (
+      Boolean(run) &&
+      typeof run === 'object' &&
+      !Array.isArray(run) &&
+      typeof (run as Record<string, unknown>).guessed === 'string' &&
+      ((run as Record<string, unknown>).guessed as string).length > 0
+    );
+  });
+  if (hasLearnerPrediction) {
+    rules.push(
+      'When the open widget summary includes a learner prediction (expected), briefly note whether their prediction matched what happened'
+    );
+  }
+  return rules;
 }

@@ -1,0 +1,129 @@
+asset_id: asset_d5_t1_l1_pitches_request
+lesson_id: topic-5-1-lesson-1
+widget_kind: request_lab
+title: "Campsite pitch lookup results"
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  Campsite pitch advisor with three area lookups (20 pitches each, 40 fields including full
+  repair history, about 12,000 tokens per lookup when untrimmed). The guest noted once that
+  small children are coming, so the pitch cannot be near the lake. Without size, power, and
+  distance to the lake, Claude cannot pick a pitch. With "Everything else" ticked and the
+  condition in the middle, Claude misses the note and offers a lakeside pitch—facts in the
+  middle of a long request are missed more often (lost in the middle), not always, and newer
+  models do better. In all other cases Claude offers a safe meadow pitch. Never tell the
+  learner which checkboxes or position to pick before they try. In alternate views, keep
+  "From your tutor" and Situation boxes strictly neutral without stating the trimming or
+  placement rule above choices, and stick to plain words already taught.
+lab:
+  form: size
+  goal: Offer a pitch that suits the guest
+  limit_tokens: 200000
+  controls:
+    - type: ticks
+      id: fields
+      label: Fields of each pitch
+      ticks:
+        - { id: essentials, label: "Size, power and distance to the lake", start: true }
+        - { id: photos, label: Name and photos, start: true }
+        - { id: extra, label: Everything else, start: true }
+    - type: options
+      id: condition
+      label: The guest's condition
+      start: middle
+      options:
+        - { id: first, label: At the start }
+        - { id: middle, label: In the middle }
+        - { id: last, label: At the end }
+  parts:
+    - id: rules
+      name: Rules
+      pieces:
+        - { text: '{ "system": "Offer one campsite pitch that suits the guest. …" }', tokens: 1500 }
+    - id: note_first
+      name: The guest's condition
+      when: { condition: first }
+      pieces:
+        - { text: '{ "role": "user", "content": "Small children coming—not near the lake." }', tokens: 100 }
+    - id: lookup_meadow
+      name: First lookup (20 meadow pitches)
+      pieces: &pitch_fields
+        - { text: '{"type":"tool_result","content":"id', tokens: 500 }
+        - { text: ", size/power/lake", tokens: 1000, when: { essentials: true } }
+        - { text: ", name/photos", tokens: 2000, when: { photos: true } }
+        - { text: ", repairs, …", tokens: 8500, when: { extra: true } }
+        - { text: '"}', tokens: 0 }
+    - id: note_middle
+      name: The guest's condition
+      when: { condition: middle }
+      pieces:
+        - { text: '{ "role": "user", "content": "Small children coming—not near the lake." }', tokens: 100 }
+    - id: lookup_woods
+      name: Second lookup (20 woods pitches)
+      pieces: *pitch_fields
+    - id: lookup_lakeside
+      name: Third lookup (20 lakeside pitches)
+      pieces: *pitch_fields
+    - id: note_last
+      name: The guest's condition
+      when: { condition: last }
+      pieces:
+        - { text: '{ "role": "user", "content": "Small children coming—not near the lake." }', tokens: 100 }
+  results:
+    - id: no_essentials
+      when: { essentials: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "I can't tell which pitches fit your tent, have power, or sit away from the lake because those fields are missing." }
+          ]
+        }
+      why: Claude needs each pitch's size, power, and distance to the lake—trim to what the question needs, and no further.
+    - id: missed_middle
+      when: { essentials: true, extra: true, condition: middle }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Try pitch L-04—it fits a family tent, has power, and sits right beside the lake." }
+          ]
+        }
+      why: Claude missed the small children—in a long request, facts in the middle are missed more often (lost in the middle), not always, though newer models do better.
+    - id: right_trimmed_lean
+      when: { essentials: true, photos: false, extra: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Try pitch M-12—it fits a family tent, has power, and sits 250 meters from the lake, well away from the water for your small children." }
+          ]
+        }
+      why: With the extra fields (like repair history) trimmed out, only the needed fields remain and Claude easily keeps the small-children condition in mind.
+    - id: right_trimmed_with_photos
+      when: { essentials: true, photos: true, extra: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Try pitch M-12—it fits a family tent, has power, and sits 250 meters from the lake, well away from the water for your small children." }
+          ]
+        }
+      why: With the extra fields (like repair history) trimmed out, Claude easily keeps the small-children condition in mind—though Name and photos still adds about 6,000 tokens not needed for this question.
+    - id: right_edges
+      when: { essentials: true, extra: true, condition: [first, last] }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Try pitch M-12—it fits a family tent, has power, and sits 250 meters from the lake, well away from the water for your small children." }
+          ]
+        }
+      why: Claude spotted the small-children condition because placing key facts at the start or end helps in a long request, though the extra fields (like repair history) still fill the window.

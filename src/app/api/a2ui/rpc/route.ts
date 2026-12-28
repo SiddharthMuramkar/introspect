@@ -29,6 +29,8 @@ const RpcRequestSchema = z.object({
     'stepSimulation',
     'commitScenarioStage',
     'checkConceptAnswer',
+    'runRequestLab',
+    'runWhatIfLab',
   ]),
   args: z.record(z.string(), z.unknown()).default({}),
   expectedAuthoredContentSha256: z.string().min(1).max(128).nullable().optional(),

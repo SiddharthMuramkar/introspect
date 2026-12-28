@@ -1,0 +1,159 @@
+asset_id: asset_d2_t2_l1_partial_invites_lab
+lesson_id: topic-2-2-lesson-1
+widget_kind: what_if_lab
+title: "Concert invitations stopped halfway"
+task_statement_ids:
+  - "2.2"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they test combinations of what a partially finished concert-invitation tool
+  reports and what Claude should repeat after stopping at four of seven families. Help them see
+  why reporting Batch status: "Done" (isError: false) silently drops three families, why repeating
+  all seven duplicates the first four invitations, and why Claude cannot retry only the unfinished
+  invitations unless the reply includes a per-family status list. Do not reveal the winning pair
+  before the learner tries it. In alternate views: keep "From your tutor" a neutral framing prompt
+  that never hints at rules or per-item replies, keep all choice labels short and matched in
+  length and detail (putting field details in outcomes rather than packing them into the winning
+  label), frame every option positively without deficit words like "only", "just", "generic",
+  "opaque", "without", or "no detail", use only realistic engineering distractors, and never mark
+  retrying a failed subset with isRetryable: false (such as a permission block) as low risk.
+lab:
+  form: guess_and_run
+  goal: "All seven families get one invitation."
+  controls:
+    - type: options
+      id: reply_says
+      label: "What the reply says"
+      start: done
+      options:
+        - { id: done, label: "Batch status: \"Done\"" }
+        - { id: error_only, label: "Timeout error message" }
+        - { id: itemized, label: "Per-family status list" }
+    - type: options
+      id: repeat_scope
+      label: "What Claude should repeat"
+      start: nothing
+      options:
+        - { id: nothing, label: "No repeat (stop here)" }
+        - { id: whole_call, label: "All seven invitations" }
+        - { id: failed_only, label: "Unfinished invitations" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: guess_all_one, label: "All seven get one" }
+      - { id: guess_four_two, label: "Four get two" }
+      - { id: guess_three_none, label: "Three get none" }
+  rows:
+    - id: fam_1
+      title: "Alvarez family"
+      outcomes:
+        - when: { reply_says: [error_only, itemized], repeat_scope: whole_call }
+          right: false
+          text: "Got 2 invitations."
+        - when: [{ reply_says: done }, { repeat_scope: [nothing, failed_only] }]
+          right: true
+          text: "Got 1 invitation."
+    - id: fam_2
+      title: "Chen family"
+      outcomes:
+        - when: { reply_says: [error_only, itemized], repeat_scope: whole_call }
+          right: false
+          text: "Got 2 invitations."
+        - when: [{ reply_says: done }, { repeat_scope: [nothing, failed_only] }]
+          right: true
+          text: "Got 1 invitation."
+    - id: fam_3
+      title: "Okafor family"
+      outcomes:
+        - when: { reply_says: [error_only, itemized], repeat_scope: whole_call }
+          right: false
+          text: "Got 2 invitations."
+        - when: [{ reply_says: done }, { repeat_scope: [nothing, failed_only] }]
+          right: true
+          text: "Got 1 invitation."
+    - id: fam_4
+      title: "Patel family"
+      outcomes:
+        - when: { reply_says: [error_only, itemized], repeat_scope: whole_call }
+          right: false
+          text: "Got 2 invitations."
+        - when: [{ reply_says: done }, { repeat_scope: [nothing, failed_only] }]
+          right: true
+          text: "Got 1 invitation."
+    - id: fam_5
+      title: "Kowalski family"
+      outcomes:
+        - when:
+            - { reply_says: [error_only, itemized], repeat_scope: whole_call }
+            - { reply_says: itemized, repeat_scope: failed_only }
+          right: true
+          text: "Got 1 invitation on the second call."
+        - when:
+            - { reply_says: done }
+            - { repeat_scope: nothing }
+            - { reply_says: error_only, repeat_scope: failed_only }
+          right: false
+          text: "Got no invitation."
+    - id: fam_6
+      title: "Nguyen family"
+      outcomes:
+        - when:
+            - { reply_says: [error_only, itemized], repeat_scope: whole_call }
+            - { reply_says: itemized, repeat_scope: failed_only }
+          right: true
+          text: "Got 1 invitation on the second call."
+        - when:
+            - { reply_says: done }
+            - { repeat_scope: nothing }
+            - { reply_says: error_only, repeat_scope: failed_only }
+          right: false
+          text: "Got no invitation."
+    - id: fam_7
+      title: "Sato family"
+      outcomes:
+        - when:
+            - { reply_says: [error_only, itemized], repeat_scope: whole_call }
+            - { reply_says: itemized, repeat_scope: failed_only }
+          right: true
+          text: "Got 1 invitation on the second call."
+        - when:
+            - { reply_says: done }
+            - { repeat_scope: nothing }
+            - { reply_says: error_only, repeat_scope: failed_only }
+          right: false
+          text: "Got no invitation."
+  results:
+    - when: { reply_says: done, repeat_scope: nothing }
+      line: "Three families got no invitation."
+      why: "Returning Batch status: \"Done\" (`isError: false`) hides the partial failure, so Claude stops and silently drops the last three families."
+    - when: { reply_says: done, repeat_scope: whole_call }
+      line: "Three families got no invitation."
+      why: "Returning Batch status: \"Done\" (`isError: false`) tells Claude the batch succeeded, so it ignores retry instructions and silently drops the last three families."
+    - when: { reply_says: done, repeat_scope: failed_only }
+      line: "Three families got no invitation."
+      why: "Returning Batch status: \"Done\" (`isError: false`) both hides the failure and omits which three families missed out, so Claude stops and can't retry only those."
+    - when: { reply_says: error_only, repeat_scope: nothing }
+      line: "Three families got no invitation."
+      why: "A timeout error (`isError: true`) surfaces the failure, yet stopping without retrying (`isRetryable: false` behavior—right for a `permission` or `business` block, not a brief outage) leaves the last three families uninvited."
+    - when: { reply_says: error_only, repeat_scope: whole_call }
+      line: "Four families got two invitations."
+      why: "A timeout error alone (`isError: true`) leaves Claude with a blind full retry: all seven run again, sending duplicate invitations to the first four families."
+    - when: { reply_says: error_only, repeat_scope: failed_only }
+      line: "Three families got no invitation."
+      why: "A timeout error alone (`isError: true`) doesn't name which three families failed, so Claude can't retry only the unfinished invitations and they get none."
+    - when: { reply_says: itemized, repeat_scope: nothing }
+      line: "Three families got no invitation."
+      why: "The per-family status list (`isError: true`) named the three missed families, yet stopping without retrying (`isRetryable: false`—right for a non-retryable block, not a brief outage) still leaves them uninvited."
+    - when: { reply_says: itemized, repeat_scope: whole_call }
+      line: "Four families got two invitations."
+      why: "Even with a per-family status list (`isError: true`), repeating all seven invitations resends to the first four families and creates duplicates."
+    - when: { reply_says: itemized, repeat_scope: failed_only }
+      line: "All seven families got one invitation."
+      why: "A per-family status list (`isError: true`) names the four sent and three missed with `isRetryable: true` on the failed part, so repeating only the unfinished invitations delivers all seven with zero duplicates."
+      note: "If the failed items hit a `validation`, `business`, or `permission` block instead, mark them `isRetryable: false` with the fix or approver; if the tool undid all its work, say nothing was saved so a full retry is safe."

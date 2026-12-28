@@ -28,8 +28,14 @@ export type LessonActionErrorKind = 'no_answer' | 'signed_out' | 'server_error';
 export class LessonActionError extends Error {
   readonly kind: LessonActionErrorKind;
   readonly status?: number;
+  readonly code?: string;
 
-  constructor(kind: LessonActionErrorKind, message?: string, status?: number) {
+  constructor(
+    kind: LessonActionErrorKind,
+    message?: string,
+    status?: number,
+    code?: string
+  ) {
     const resolvedMessage =
       kind === 'signed_out'
         ? SIGNED_OUT_MESSAGE_FULL
@@ -40,6 +46,7 @@ export class LessonActionError extends Error {
     this.name = 'LessonActionError';
     this.kind = kind;
     this.status = status;
+    this.code = code;
   }
 }
 

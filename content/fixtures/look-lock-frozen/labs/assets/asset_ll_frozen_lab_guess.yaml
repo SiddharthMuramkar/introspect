@@ -1,0 +1,77 @@
+asset_id: asset_ll_frozen_lab_guess
+lesson_id: topic-1-1-lesson-1
+widget_kind: what_if_lab
+title: Fernhill watering jobs
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+lab:
+  form: guess_and_run
+  goal: Water all six greenhouses, and say so when a job doesn't finish.
+  controls:
+    - type: number
+      id: limit
+      label: Limit on rounds
+      min: 1
+      max: 30
+      start: 2
+      error: Enter a whole number from 1 to 30.
+      ranges:
+        - { id: too_low, from: 1, to: 6 }
+        - { id: just_enough, from: 7, to: 9 }
+        - { id: plenty, from: 10, to: 30 }
+    - type: options
+      id: at_limit
+      label: When the limit is reached
+      start: return
+      options:
+        - { id: report, label: Report what's missing }
+        - { id: return, label: Return what it has }
+  guess:
+    label: What do you think will happen?
+    options:
+      - { id: both, label: Both go right }
+      - { id: one, label: Only one }
+      - { id: none, label: Neither }
+  rows:
+    - id: watering
+      title: Water six greenhouses
+      outcomes:
+        - when: { limit: too_low, at_limit: return }
+          right: false
+          text: Stopped after {limit} rounds. The report looks finished.
+        - when: { limit: too_low, at_limit: report }
+          right: false
+          text: Stopped after {limit} rounds and said so. The job isn't done.
+        - when: { limit: [just_enough, plenty] }
+          right: true
+          text: Finished after 7 rounds.
+    - id: stuck
+      title: A valve that never opens
+      outcomes:
+        - when: { at_limit: return }
+          right: false
+          text: Ran {limit} rounds and reported a finished job.
+        - when: { at_limit: report }
+          right: true
+          text: Ran {limit} rounds, then said that the valve is stuck.
+  results:
+    - when: { watering: false, stuck: false }
+      line: Neither went right.
+      why: The limit cut the watering off, and nobody heard about it.
+    - when: { watering: false, stuck: true }
+      line: Only one went right.
+      why: The stuck job was reported. The watering needed more than {limit} rounds.
+    - when: { watering: true, stuck: false }
+      line: Only one went right.
+      why: The watering had enough rounds. The stuck job looks finished in the report.
+    - when: { watering: true, stuck: true, limit: just_enough }
+      line: Both went right.
+      why: The watering ended by itself, and the stuck job was stopped and reported.
+      note: A few repeated rounds would cut the watering off.
+    - when: { watering: true, stuck: true, limit: plenty }
+      line: Both went right.
+      why: The watering ended by itself, and the stuck job was stopped and reported.

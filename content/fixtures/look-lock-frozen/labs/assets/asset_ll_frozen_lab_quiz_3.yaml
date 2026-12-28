@@ -1,0 +1,36 @@
+asset_id: asset_ll_frozen_lab_quiz_3
+lesson_id: topic-1-1-lesson-1
+widget_kind: concept_check
+title: Fernhill Quiz 3
+check_id: chk_ll_lab_q3
+check_kind: single_choice
+covers_beat_id: beat_1_turns
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+prompt_markdown: What does Claude keep between two requests?
+options:
+  - option_id: opt_flq3k4m8x2
+    label: "Nothing. The list carries everything"
+  - option_id: opt_flq3v7n3p9
+    label: "The last three replies"
+  - option_id: opt_flq3w2c5r6
+    label: "Every tool result"
+  - option_id: opt_flq3h9t4b1
+    label: "The names of all users"
+server_only:
+  correct_option_ids:
+    - opt_flq3k4m8x2
+  per_option_rationales:
+    opt_flq3k4m8x2: "Right. Nothing. The list carries everything."
+    opt_flq3v7n3p9: "Wrong. Nothing. The list carries everything."
+    opt_flq3w2c5r6: "Wrong. Nothing. The list carries everything."
+    opt_flq3h9t4b1: "Wrong. Nothing. The list carries everything."
+  explanation_summary: "Nothing. The list carries everything."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: platform/handle-tool-calls
+      scope_constraint: standard

@@ -1,0 +1,75 @@
+asset_id: asset_ll_frozen_lab_fact
+lesson_id: topic-1-1-lesson-1
+widget_kind: what_if_lab
+title: Fernhill plant search
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+lab:
+  form: change_a_fact
+  first_task: Click the sentence that decides.
+  sentences:
+    - id: asks
+      text: Tess wants yellow tulips.
+      reply: True, but every answer still fits it.
+    - id: stock
+      text: The stock list could not be opened.
+      other: The stock list opened.
+      decides: true
+      reply: Nobody knows yet if there are tulips, so Tess can only wait.
+    - id: found
+      text: No tulip was found.
+      other: 90 tulips were found.
+      reply: True, but the list never opened, so this doesn't tell you much.
+    - id: page
+      text: One reply holds 20 plants.
+      other: One reply holds 100 plants.
+      reply: True, but the size of a reply doesn't matter yet.
+  answers:
+    - { id: retry, text: Ask Tess to come back in a minute, fits: The stock list could not be opened. }
+    - { id: empty, text: Tell Tess there are none, fits: The list opened and has no tulip. }
+    - { id: full, text: Show Tess all 90 of them, fits: The list opened and all 90 tulips fit in one reply. }
+    - { id: part, text: Show Tess 20 of them and mention the other 70, fits: The list opened and only 20 of 90 tulips fit. }
+  results:
+    - when: { stock: start }
+      best: retry
+      why: The list never opened, so another try can still find tulips.
+    - when: { stock: other, found: start }
+      best: empty
+      why: The list opened and has no tulip. That is an answer.
+    - when: { stock: other, found: other, page: other }
+      best: full
+      why: Tess can see all 90 tulips at once.
+    - when: { stock: other, found: other, page: start }
+      best: part
+      why: Only 20 of the 90 tulips fit, so the reply says how many there are.
+  rounds:
+    - type: switch
+      task: Change one fact so that B becomes the best answer.
+      target: empty
+      replies:
+        stock: The list opened and has no tulip. Tess can stop waiting.
+        found: The list still didn't open, so A stays the best answer.
+        page: The list still didn't open, so the size of a reply doesn't matter.
+    - type: trick
+      task: One reply now holds 100 plants. Which answer is best now?
+      switches: page
+      reply: There is still no tulip to send, so the size of a reply changes nothing.
+    - type: switch
+      task: Change one fact so that C becomes the best answer.
+      target: full
+      replies:
+        stock: Now the list didn't open, so A is the best answer.
+        found: 90 tulips were found, and all of them fit in one reply.
+        page: There is still no tulip to send, so B stays the best answer.
+    - type: switch
+      task: Change one fact so that D becomes the best answer.
+      target: part
+      replies:
+        stock: Now the list didn't open, so A is the best answer.
+        found: Now there is no tulip, so B is the best answer.
+        page: Only 20 of the 90 tulips fit, so the reply says how many there are.
+  free_task: Now switch any fact you like.

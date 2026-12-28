@@ -25,6 +25,7 @@ import {
   setPineconeAdapter,
 } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import { LESSON_111_ASSET_IDS } from '../helpers/lesson-assets';
 
 const APP_ORIGIN = 'http://127.0.0.1:3199';
 const PUBLIC_CONTENT_DIR = path.resolve(process.cwd(), 'content');
@@ -112,12 +113,7 @@ async function createLesson111CombinedFixture(): Promise<{
     'utf8'
   );
   for (const assetFile of [
-    'asset_d1_t1_l1_loop_arch.yaml',
-    'asset_d1_t1_l1_stop_reason_check.yaml',
-    'asset_d1_t1_l1_limit_check.yaml',
-    'asset_d1_t1_l1_quiz_1.yaml',
-    'asset_d1_t1_l1_quiz_2.yaml',
-    'asset_d1_t1_l1_quiz_3.yaml',
+    ...LESSON_111_ASSET_IDS.map((id) => `${id}.yaml`),
   ]) {
     await fs.copyFile(
       path.join(PUBLIC_CONTENT_DIR, 'assets/domain-1', assetFile),
@@ -133,12 +129,7 @@ async function createLesson111CombinedFixture(): Promise<{
   };
   manifest.lessons.unshift('lessons/topic-1-1-lesson-1.yaml');
   manifest.widget_assets.unshift(
-    'assets/asset_d1_t1_l1_loop_arch.yaml',
-    'assets/asset_d1_t1_l1_stop_reason_check.yaml',
-    'assets/asset_d1_t1_l1_limit_check.yaml',
-    'assets/asset_d1_t1_l1_quiz_1.yaml',
-    'assets/asset_d1_t1_l1_quiz_2.yaml',
-    'assets/asset_d1_t1_l1_quiz_3.yaml'
+    ...LESSON_111_ASSET_IDS.map((id) => `assets/${id}.yaml`)
   );
   await fs.writeFile(manifestPath, stringifyYaml(manifest), 'utf8');
 
@@ -298,7 +289,7 @@ describe('Ticket #61 Slice 1 — TeachingBeat learner schema & Lesson 1.1.1 auth
     expect(lessonParsed.success).toBe(true);
   });
 
-  it('loads and validates Lesson 1.1.1 authored learner text and asset_d1_t1_l1_limit_check cleanly via public content QA', async () => {
+  it('loads and validates Lesson 1.1.1 authored learner text and Step 2 / Step 4 What-if Labs cleanly via public content QA', async () => {
     const loaded = await loadContentRelease({
       dir: PUBLIC_CONTENT_DIR,
       publicOnly: true,
@@ -310,17 +301,17 @@ describe('Ticket #61 Slice 1 — TeachingBeat learner schema & Lesson 1.1.1 auth
     expect(lesson111!.lesson.teaching_beats).toHaveLength(4);
 
     expect(lesson111!.lesson.teaching_beats.map((b) => b.asset_ids)).toEqual([
-      ['asset_d1_t1_l1_loop_arch'],
-      ['asset_d1_t1_l1_stop_reason_check'],
-      ['asset_d1_t1_l1_loop_arch'],
-      ['asset_d1_t1_l1_limit_check'],
+      ['asset_d1_t1_l1_visit_request'],
+      ['asset_d1_t1_l1_stop_rule_lab'],
+      ['asset_d1_t1_l1_next_message'],
+      ['asset_d1_t1_l1_round_limit_lab'],
     ]);
 
     expect(lesson111!.lesson.teaching_beats.map((b) => b.learner?.title)).toEqual([
       'An agent is a loop',
-      'One field says what to do next',
+      'Deciding when the loop ends',
       'Match every answer to its request',
-      'A safety limit is not the finish line',
+      'Putting a limit on rounds',
     ]);
 
     for (const beat of lesson111!.lesson.teaching_beats) {
@@ -331,25 +322,36 @@ describe('Ticket #61 Slice 1 — TeachingBeat learner schema & Lesson 1.1.1 auth
       expect(beat.learner!.opener.length).toBeGreaterThan(20);
     }
 
-    const limitCheck = lesson111!.assets.find(
-      (a) => a.asset.asset_id === 'asset_d1_t1_l1_limit_check'
+    const stopRuleLab = lesson111!.assets.find(
+      (a) => a.asset.asset_id === 'asset_d1_t1_l1_stop_rule_lab'
     );
-    expect(limitCheck).toBeDefined();
-    expect(limitCheck!.asset.widget_kind).toBe('concept_check');
-    if (limitCheck!.asset.widget_kind === 'concept_check') {
-      expect(limitCheck!.asset.prompt_markdown).toContain(
-        'An agent checks stock in eight warehouses, one lookup per round.'
-      );
-      expect(limitCheck!.asset.options).toHaveLength(4);
-      const correctId = limitCheck!.asset.server_only.correct_option_ids[0];
-      const correctOpt = limitCheck!.asset.options.find((o) => o.option_id === correctId);
-      expect(correctOpt?.label).toBe(
-        'Exit on `end_turn`, raise the cap far above eight rounds, and report any run that hits it.'
-      );
-      expect(correctId).toBe('opt_v6n3x8b5');
-      expect(limitCheck!.asset.server_only.per_option_rationales[correctId]).toContain(
-        'reporting it means a cut-off run is never mistaken'
-      );
+    expect(stopRuleLab).toBeDefined();
+    expect(stopRuleLab!.asset.widget_kind).toBe('what_if_lab');
+    if (stopRuleLab!.asset.widget_kind === 'what_if_lab') {
+      expect(stopRuleLab!.asset.lab.form).toBe('guess_and_run');
+      if (stopRuleLab!.asset.lab.form === 'guess_and_run') {
+        expect(stopRuleLab!.asset.lab.goal).toBe('Handle all four example replies the right way.');
+        expect(stopRuleLab!.asset.lab.rows).toHaveLength(4);
+      }
+    }
+
+    const roundLimitLab = lesson111!.assets.find(
+      (a) => a.asset.asset_id === 'asset_d1_t1_l1_round_limit_lab'
+    );
+    expect(roundLimitLab).toBeDefined();
+    expect(roundLimitLab!.asset.widget_kind).toBe('what_if_lab');
+    if (roundLimitLab!.asset.widget_kind === 'what_if_lab') {
+      expect(roundLimitLab!.asset.lab.form).toBe('guess_and_run');
+      if (roundLimitLab!.asset.lab.form === 'guess_and_run') {
+        expect(roundLimitLab!.asset.lab.goal).toContain('eight warehouses');
+        expect(roundLimitLab!.asset.lab.controls[0]).toMatchObject({
+          type: 'number',
+          min: 1,
+          max: 50,
+          start: 3,
+          error: 'Enter a whole number from 1 to 50.',
+        });
+      }
     }
 
     const qaReport = await validateContentRelease({
@@ -449,12 +451,12 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     expect(opened.beats).toHaveLength(4);
     expect(opened.beats![0].learner?.title).toBe('An agent is a loop');
     expect(opened.surfaces.map((s) => s.surfaceId)).toContain(
-      'stage_asset_d1_t1_l1_loop_arch'
+      'stage_asset_d1_t1_l1_visit_request'
     );
     expect(opened.messages).toHaveLength(1);
     expect(opened.messages[0].role).toBe('assistant');
     expect(JSON.stringify(opened.messages[0].parts)).toContain(
-      'Follow the arrows in the diagram and tell me which box sends you back round the loop.'
+      "New to Claude? Ask me any basic question. Try both paths—who ran the calendar tool, and why did you resend Ana's message?"
     );
 
     // Reloading on Step 1 does NOT duplicate the opener and makes 0 LithosAI calls
@@ -468,7 +470,7 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     const reloaded1 = (await reload1Res.json()) as SessionStateResponse;
     expect(reloaded1.messages).toHaveLength(1);
 
-    // 2. Move to Step 2 -> opens stop_reason Concept Check (0 LithosAI calls) & appends Step 2 opener!
+    // 2. Move to Step 2 -> opens stop_rule_lab What-if Lab (0 LithosAI calls) & appends Step 2 opener!
     const step2Res = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
         method: 'POST',
@@ -488,11 +490,13 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     expect(lithosCalls).toBe(0);
 
     const step2Raw = await step2Res.text();
-    // ConceptCheck secrets must NEVER leak
-    expect(step2Raw).not.toContain('correct_option_ids');
-    expect(step2Raw).not.toContain('correctOptionIds');
+    // Lab answer tables & server-only results/outcomes must NEVER leak into initial surface props
     expect(step2Raw).not.toContain('server_only');
-    expect(step2Raw).not.toContain('Checking res.stop_reason programmatically distinguishes');
+    expect(step2Raw).not.toContain('"outcomes"');
+    expect(step2Raw).not.toContain('"results"');
+    expect(step2Raw).not.toContain('This rule never looks at why the reply stopped.');
+    expect(step2Raw).not.toContain('Run nothing from a cut-off reply');
+    expect(step2Raw).not.toContain('It handled 4 of 4.');
     const step2Body = JSON.parse(step2Raw) as {
       ok: boolean;
       progress: { currentBeatIndex: number };
@@ -501,11 +505,11 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     };
     expect(step2Body.progress.currentBeatIndex).toBe(1);
     expect(step2Body.surfaces.map((s) => s.surfaceId)).toContain(
-      'inline_asset_d1_t1_l1_stop_reason_check'
+      'stage_asset_d1_t1_l1_stop_rule_lab'
     );
     expect(step2Body.messages).toHaveLength(2);
     expect(JSON.stringify(step2Body.messages[1].parts)).toContain(
-      'The code in this step has a bug that makes the agent quit early.'
+      'Guess how many replies the starting settings handle, then click **Run**.'
     );
 
     // Calling go_to_beat for the SAME step (1) is idempotent and does NOT duplicate the opener
@@ -565,12 +569,12 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
       typeof sentMsgs[1].content === 'string'
         ? sentMsgs[1].content
         : JSON.stringify(sentMsgs[1].content);
-    expect(userPayloadText).toContain('One field says what to do next');
+    expect(userPayloadText).toContain('Deciding when the loop ends');
     expect(userPayloadText).toContain(
-      'The code in this step has a bug that makes the agent quit early.'
+      'Guess how many replies the starting settings handle, then click **Run**.'
     );
 
-    // 4. Jump to Step 4 -> appends Step 4 opener AFTER the Q&A, opens asset_d1_t1_l1_limit_check, persists on reload!
+    // 4. Jump to Step 4 -> appends Step 4 opener AFTER the Q&A, opens asset_d1_t1_l1_round_limit_lab, persists on reload!
     const step4Res = await progressPost(
       new Request(`${APP_ORIGIN}/api/lesson/progress`, {
         method: 'POST',
@@ -589,16 +593,44 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
     expect(step4Res.status).toBe(200);
     expect(lithosCalls).toBe(1);
     const step4Raw = await step4Res.text();
-    expect(step4Raw).not.toContain('correct_option_ids');
-    expect(step4Raw).not.toContain('correctOptionIds');
-    expect(step4Raw).not.toContain('reporting it means a cut-off run is never mistaken');
+    expect(step4Raw).not.toContain('server_only');
+    expect(step4Raw).not.toContain('"outcomes"');
+    expect(step4Raw).not.toContain('"results"');
+    expect(step4Raw).not.toContain('A few repeated lookups would cut this job off.');
+    expect(step4Raw).not.toContain('Both went right.');
+    expect(step4Raw).not.toContain('"r9_14"');
+    expect(step4Raw).not.toContain('"r15_50"');
     const step4Body = JSON.parse(step4Raw) as {
-      surfaces: Array<{ surfaceId: string }>;
+      surfaces: Array<{
+        surfaceId: string;
+        createSurfaceMessage?: {
+          createSurface?: {
+            dataModel?: {
+              whatIfLab?: {
+                lab?: {
+                  screen?: {
+                    controls?: Array<{ type: string; ranges?: unknown[] }>;
+                  };
+                };
+              };
+            };
+          };
+        };
+      }>;
       messages: SessionStateResponse['messages'];
     };
     expect(step4Body.surfaces.map((s) => s.surfaceId)).toContain(
-      'inline_asset_d1_t1_l1_limit_check'
+      'stage_asset_d1_t1_l1_round_limit_lab'
     );
+    const step4Surface = step4Body.surfaces.find(
+      (s) => s.surfaceId === 'stage_asset_d1_t1_l1_round_limit_lab'
+    );
+    const step4NumberControl =
+      step4Surface?.createSurfaceMessage?.createSurface?.dataModel?.whatIfLab?.lab?.screen?.controls?.find(
+        (c) => c.type === 'number'
+      );
+    expect(step4NumberControl).toBeDefined();
+    expect(step4NumberControl?.ranges).toEqual([]);
     // Chronological order: [opener1, opener2, userQ, assistantA, opener4]
     expect(step4Body.messages).toHaveLength(5);
     expect(step4Body.messages.map((m) => m.role)).toEqual([
@@ -609,7 +641,7 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
       'assistant',
     ]);
     expect(JSON.stringify(step4Body.messages[4].parts)).toContain(
-      'A loop that stops after 3 rounds works fine in a demo.'
+      'Guess what the starting settings will do to both jobs, then click **Run**.'
     );
 
     // Full reload stays on Step 4 with exact 5 messages intact

@@ -1,0 +1,131 @@
+asset_id: asset_d5_t1_l1_tools_request
+lesson_id: topic-5-1-lesson-1
+widget_kind: request_lab
+title: "Campsite arrival check-in tools"
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/context-window"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+tutor_notes: >
+  Campsite arrival desk assistant. All 50 tools take about 50,000 tokens (a quarter of the
+  campsite's 200,000 cap) before the guest types a word, and can lead Claude to pick a
+  similar pool check-in tool by mistake. Only the 5 arrival tools (~5,000) are needed to
+  check Maya in; removing them leaves Claude unable to act. Remind learners if asked that
+  tool search keeps deferred definitions out of the context window even though the app
+  still sends them in `tools`, and that cutting long sample responses (not input
+  descriptions) shrinks bulky definitions safely. Never tell the learner which boxes to
+  tick or untick before they try. In alternate views: keep Situation boxes and "From your
+  tutor" strictly neutral—never state the trimming or scoping rule (such as keeping input
+  descriptions or cutting sample responses) above choices—and use plain words already taught
+  (explain any term like attention budget or context engineering inline if used).
+lab:
+  form: size
+  goal: Check in a guest
+  limit_tokens: 200000
+  controls:
+    - type: ticks
+      id: tools
+      label: Tools in the request
+      ticks:
+        - { id: arrival, label: 5 arrival tools, start: true }
+        - { id: pool, label: 15 pool tools, start: true }
+        - { id: kiosk, label: 15 kiosk tools, start: true }
+        - { id: repair, label: 15 repair tools, start: true }
+  parts:
+    - id: tools
+      name: Tool definitions
+      when:
+        - { arrival: true }
+        - { pool: true }
+        - { kiosk: true }
+        - { repair: true }
+      pieces:
+        - { text: '{ "tools": [', tokens: 0 }
+        - { text: '"5 arrival"', tokens: 5000, when: { arrival: true } }
+        - { text: ", ", tokens: 0, when: { arrival: true, pool: true } }
+        - { text: '"15 pool"', tokens: 15000, when: { pool: true } }
+        - text: ", "
+          tokens: 0
+          when:
+            - { arrival: true, kiosk: true }
+            - { pool: true, kiosk: true }
+        - { text: '"15 kiosk"', tokens: 15000, when: { kiosk: true } }
+        - text: ", "
+          tokens: 0
+          when:
+            - { arrival: true, repair: true }
+            - { pool: true, repair: true }
+            - { kiosk: true, repair: true }
+        - { text: '"15 repair"', tokens: 15000, when: { repair: true } }
+        - { text: "] }", tokens: 0 }
+    - id: rules
+      name: Rules
+      pieces:
+        - { text: '{ "system": "You help guests at the campsite desk. …" }', tokens: 1900 }
+    - id: guest
+      name: Guest's message
+      pieces:
+        - { text: '{ "role": "user", "content": "Hi, I am Maya Chen for pitch 14." }', tokens: 100 }
+  results:
+    - id: no_arrival_with_pool
+      when: { arrival: false, pool: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "I only have pool check-in tools, not a pitch check-in tool, so I can't check you in for pitch 14." }
+          ]
+        }
+      why: Without the five arrival tools, Claude has no pitch check-in tool—pool check-in is only for the swimming pool.
+    - id: no_arrival_no_pool
+      when: { arrival: false, pool: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "I don't have a pitch check-in tool, so I can't check you in for pitch 14." }
+          ]
+        }
+      why: Without the five arrival tools, Claude has no tool to check the guest in.
+    - id: all_fifty
+      when: { arrival: true, pool: true, kiosk: true, repair: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "tool_use", "id": "call_01", "name": "pool_guest_checkin",
+              "input": { "guest": "Maya Chen", "pass_id": "14" } }
+          ]
+        }
+      why: Claude picked a similar pool check-in tool instead of the arrival one—this can happen when dozens of tools crowd the window.
+    - id: only_arrival
+      when: { arrival: true, pool: false, kiosk: false, repair: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "tool_use", "id": "call_01", "name": "arrival_guest_checkin",
+              "input": { "guest": "Maya Chen", "pitch": "14" } }
+          ]
+        }
+      why: With only the five arrival tools, Claude calls the right check-in tool and leaves plenty of room in the window—give an agent only the tools its job needs.
+    - id: arrival_with_extras
+      when:
+        - { arrival: true, pool: true, kiosk: false }
+        - { arrival: true, pool: false, kiosk: true }
+        - { arrival: true, pool: false, kiosk: false, repair: true }
+        - { arrival: true, pool: true, kiosk: true, repair: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "tool_use", "id": "call_01", "name": "arrival_guest_checkin",
+              "input": { "guest": "Maya Chen", "pitch": "14" } }
+          ]
+        }
+      why: Claude happened to call the right arrival tool this time, yet the unused tools still take up room on every request and keep raising the risk of picking a similar wrong tool.

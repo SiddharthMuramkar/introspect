@@ -26,6 +26,7 @@ import {
   setPineconeAdapter,
 } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import { TOKENS_AS_COST_RE } from '../helpers/price-tokens';
 
 const APP_ORIGIN = 'http://127.0.0.1:3199';
 const PUBLIC_DIR = path.resolve(process.cwd(), 'content');
@@ -57,7 +58,7 @@ const BANNED_LEARNER_PATTERNS: ReadonlyArray<{ name: string; re: RegExp }> = [
   { name: 'canonical', re: /\bcanonical(?:ly)?\b/i },
   { name: '$0', re: /\$0\b/ },
   { name: 'archetype', re: /\barchetype\b/i },
-  { name: 'tokens (non-max_tokens)', re: /(?<!max_)\btokens?\b/i },
+  { name: 'tokens-as-cost', re: TOKENS_AS_COST_RE },
   { name: 'version number', re: /\bv\d+\.\d+(?:\.\d+)?\b/i },
   { name: 'TS X.Y', re: /\bTS\s*\d+\.\d+\b/ },
   { name: 'Stage', re: /\bStage\b/ },

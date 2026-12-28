@@ -28,6 +28,7 @@ import {
   seedLookLockCourse,
   signInVisualLearner,
 } from './helpers';
+import { captureFrozenLabs } from './frozen-labs';
 
 const STEP_1_FIXED_CONFIG_JSON = `{
   "hooks": {
@@ -250,7 +251,7 @@ async function answerQuizQuestion(
 }
 
 test.describe('Look-lock visual capture suite', () => {
-  test('captures all 99 canonical screenshots and runtime design geometry', async ({
+  test('captures all 118 canonical screenshots and runtime design geometry', async ({
     page,
     browser,
   }, testInfo) => {
@@ -2154,6 +2155,8 @@ test.describe('Look-lock visual capture suite', () => {
       });
     }
 
+    await captureFrozenLabs({ page, dbUrl, captureDir, viewportId });
+
     await runRegisteredFrozenSamples({
       page,
       dbUrl,
@@ -2180,7 +2183,7 @@ test.describe('Look-lock visual capture suite', () => {
       'utf8'
     );
 
-    // Verify all 99 canonical screenshots exist for this viewport
+    // Verify all 118 canonical screenshots exist for this viewport
     for (const name of LOOK_LOCK_SCREENSHOT_NAMES) {
       const pngPath = path.join(captureDir, viewportId, `${name}.png`);
       const stat = await fs.stat(pngPath);

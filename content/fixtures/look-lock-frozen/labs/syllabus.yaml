@@ -1,0 +1,35 @@
+syllabus_scope: subset
+course_id: ccar-f-v1.2
+title: Frozen Samples for Request Lab and What-if Lab
+exam_code: CCA-F
+exam_guide_version: "1.2"
+summary: Isolated invented sample Lesson for the pictures of the two lab kinds.
+exam_domains:
+  - domain_id: d1
+    title: Agentic Architecture & Orchestration
+    weight_percent: 27
+    display_order: 1
+task_statements:
+  - task_statement_id: "1.1"
+    domain_id: d1
+    title: Design and implement agentic loops
+    description: Send a request, run the tool Claude asks for, and send the result back.
+    exam_guide_version: "1.2"
+    is_v1_2_addition: false
+    display_order: 1
+topics:
+  - topic_id: topic-1-1
+    domain_id: d1
+    title: The agentic loop
+    summary: Requests, replies and results at an invented plant nursery.
+    task_statement_ids:
+      - "1.1"
+    display_order: 1
+out_of_scope_rules:
+  - rule_id: sample_scope_guard
+    title: Sample out-of-scope guardrail
+    section_ref: CCAR-F v1.2
+    description: Keep the sample on requests, replies and tool results.
+    redirect_concept: The agentic loop
+    keywords:
+      - unrelated_cloud_billing

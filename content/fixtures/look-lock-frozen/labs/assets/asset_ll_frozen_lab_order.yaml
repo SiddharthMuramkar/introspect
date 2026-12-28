@@ -1,0 +1,59 @@
+asset_id: asset_ll_frozen_lab_order
+lesson_id: topic-1-1-lesson-1
+widget_kind: request_lab
+title: Fernhill opening hours
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: platform/handle-tool-calls
+    scope_constraint: standard
+lab:
+  form: order
+  goal: Answer two customers, with as little as possible read again.
+  intro: Prompt caching is switched on. Your program marks the end of each of the first four parts for it.
+  parts:
+    - { id: tools, name: Tool definitions, fixed: true, code: '{ "name": "find_plant", "description": "…" }' }
+    - { id: stock, name: Plants in stock now, code: "Roses: 41", second_code: "Roses: 38" }
+    - { id: rules, name: Rules, code: "You answer for Fernhill Nursery. …" }
+    - { id: care, name: Care guide, code: "Water roses twice a week. …" }
+    - { id: question, name: Customer's message, fixed: true, code: Do you have roses?, second_code: How often do roses need water? }
+  first_request:
+    sent_line: First customer, 10:15
+    code: |
+      {
+        "role": "assistant",
+        "content": [
+          { "type": "text", "text": "Yes, we have 41 roses." }
+        ]
+      }
+    why: Claude read all five parts. The next request can reuse the start.
+  second_request:
+    sent_line: Second customer, 10:17
+    code: |
+      {
+        "role": "assistant",
+        "content": [
+          { "type": "text", "text": "Water them twice a week." }
+        ]
+      }
+  results:
+    - orders:
+        - [stock, rules, care]
+        - [stock, care, rules]
+      from_cache: [tools]
+      why: The number of roses changed near the top, so Claude read everything after it again.
+    - orders:
+        - [rules, stock, care]
+      from_cache: [tools, rules]
+      why: The rules were reused. The number of roses changed, so the care guide after it was read again.
+    - orders:
+        - [care, stock, rules]
+      from_cache: [tools, care]
+      why: The care guide was reused. The number of roses changed, so the rules after it were read again.
+    - orders:
+        - [rules, care, stock]
+        - [care, rules, stock]
+      from_cache: [tools, rules, care]
+      why: The rules and the care guide were reused. Only the stock and the question were read again.
+      closing: What never changes goes first. What changes with each request goes last.

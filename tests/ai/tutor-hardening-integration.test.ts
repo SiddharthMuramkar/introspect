@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { POST as progressPost } from '@/app/api/lesson/progress/route';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { POST as tutorPost } from '@/app/api/tutor/route';
 import { POST as tutorStopPost } from '@/app/api/tutor/stop/route';
@@ -1200,7 +1201,7 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
               model: LITHOSAI_MODEL_ID,
               choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }],
               // Keep prompt_tokens realistic so scale stays ~1.1 while maxInputTokens leaves room for compactToolContext() but not paired tool exchange!
-              usage: { prompt_tokens: 7_400, completion_tokens: 60, total_tokens: 7_460 },
+              usage: { prompt_tokens: 7_550, completion_tokens: 60, total_tokens: 7_610 },
             },
           ]);
         }
@@ -1214,7 +1215,7 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
       sessionId,
       learnerId,
       turn: adm.turn,
-      maxInputTokens: 13_900,
+      maxInputTokens: 14_300,
       requestBody: {
         sessionId,
         messages: [
@@ -1314,5 +1315,150 @@ describe('Tutor Engine & Route Hardening Integration (Real Postgres)', () => {
     // A path that never fully decodes could hide a §17 subtree, so the allowlist fails closed
     expect(isAllowedOfficialUrl('https://code.claude.com/docs/en/%E0%A4%A/hooks')).toBe(false);
     expect(isAllowedOfficialUrl('https://platform.claude.com/docs/en/%62edrock/%ZZ')).toBe(false);
+  });
+
+  it('passes activeQuizSurfaceId and verified triggeredWidgetEvent into Tutor quiz prompt context and prefers discuss_concept_check over a raced quizQuestionIndex', async () => {
+    const { token, sessionId } = await createSessionFor('wos_h_quiz_focus_ctx');
+    const headers = {
+      'Content-Type': 'application/json',
+      Origin: APP_ORIGIN,
+      Cookie: cookieHeader(token),
+    };
+
+    // Open real quiz surfaces (inline_asset_ex1_quiz_q1..q3) via progress route
+    const startQuizRes = await progressPost(
+      new Request(`${APP_ORIGIN}/api/lesson/progress`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ sessionId, action: 'start_quiz' }),
+      })
+    );
+    expect(startQuizRes.status).toBe(200);
+
+    const capturedPrompts: string[] = [];
+    setLithosAdapter({
+      apiKey: 'test-key',
+      baseUrl: 'https://lithosai.test/v1',
+      fetch: async (_input, init) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          messages?: Array<{ role: string; content: unknown }>;
+        };
+        const lastUser = [...(body.messages ?? [])].reverse().find((m) => m.role === 'user');
+        const contentText =
+          typeof lastUser?.content === 'string'
+            ? lastUser.content
+            : Array.isArray(lastUser?.content)
+              ? lastUser.content
+                  .map((p: { text?: string }) => p?.text ?? '')
+                  .join('\n')
+              : '';
+        capturedPrompts.push(contentText);
+        return makeTextSse('That check tests the prerequisite gate [1].');
+      },
+    });
+
+    // 1. Quiz question 3 active via quizQuestionIndex: 2 (no widgetEvent)
+    const resActive = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_quiz_focus_active_q3',
+          lessonView: 'quiz',
+          quizQuestionIndex: 2,
+          messages: [{ id: 'u_qf1', role: 'user', parts: [{ type: 'text', text: 'Give me a hint.' }] }],
+        }),
+      })
+    );
+    expect(resActive.status).toBe(200);
+    await resActive.text();
+
+    const prompt1 = capturedPrompts[0] ?? '';
+    expect(prompt1).toContain('lesson_view: quiz');
+    expect(prompt1).toContain('quiz_question_index: 2');
+    expect(prompt1).toContain('quiz_question_number: 3');
+    expect(prompt1).toContain('active_quiz_surface_id: inline_asset_ex1_quiz_q3');
+    expect(prompt1).not.toContain('triggered_widget_action:');
+    const proj1 = prompt1.slice(prompt1.indexOf('surface_projections:'));
+    expect(proj1).toContain('surface_id="inline_asset_ex1_quiz_q3"');
+    expect(proj1).not.toContain('surface_id="inline_asset_ex1_quiz_q1"');
+    expect(proj1).not.toContain('surface_id="inline_asset_ex1_quiz_q2"');
+
+    // 2. Clicking "Discuss with tutor" on Q3 even if quizQuestionIndex raced at 0;
+    //    must prefer widgetEvent.surfaceId and NEVER trust free text from widgetEvent.context
+    const resDiscuss = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_quiz_focus_discuss_q3_race',
+          lessonView: 'quiz',
+          quizQuestionIndex: 0,
+          widgetEvent: {
+            name: 'discuss_concept_check',
+            surfaceId: 'inline_asset_ex1_quiz_q3',
+            sourceComponentId: 'cc_root',
+            submissionId: 'sub_disc_q3',
+            context: {
+              prompt: "Let's discuss my answer to this quick check.",
+              untrustedPayload: 'DO_NOT_COPY_WIDGET_EVENT_CONTEXT_TO_PROMPT',
+            },
+          },
+          messages: [
+            {
+              id: 'u_qf2',
+              role: 'user',
+              parts: [{ type: 'text', text: "Let's discuss my answer to this quick check." }],
+            },
+          ],
+        }),
+      })
+    );
+    expect(resDiscuss.status).toBe(200);
+    await resDiscuss.text();
+
+    const prompt2 = capturedPrompts[1] ?? '';
+    expect(prompt2).toContain('quiz_question_index: 2');
+    expect(prompt2).toContain('quiz_question_number: 3');
+    expect(prompt2).toContain('active_quiz_surface_id: inline_asset_ex1_quiz_q3');
+    expect(prompt2).toContain(
+      'triggered_widget_action: discuss_concept_check on surface_id=inline_asset_ex1_quiz_q3'
+    );
+    expect(prompt2).not.toContain('DO_NOT_COPY_WIDGET_EVENT_CONTEXT_TO_PROMPT');
+    const proj2 = prompt2.slice(prompt2.indexOf('surface_projections:'));
+    expect(proj2).toContain('surface_id="inline_asset_ex1_quiz_q3"');
+    expect(proj2).not.toContain('surface_id="inline_asset_ex1_quiz_q1"');
+    expect(proj2).not.toContain('surface_id="inline_asset_ex1_quiz_q2"');
+
+    // 3. Phantom widgetEvent.surfaceId not in session surfaces is ignored; falls back to quizQuestionIndex: 1
+    const resPhantom = await tutorPost(
+      new Request(`${APP_ORIGIN}/api/tutor`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          sessionId,
+          logicalTurnId: 'lt_quiz_focus_phantom_event',
+          lessonView: 'quiz',
+          quizQuestionIndex: 1,
+          widgetEvent: {
+            name: 'discuss_concept_check',
+            surfaceId: 'stage_phantom_surface_id',
+            sourceComponentId: 'cc_root',
+            submissionId: 'sub_phantom',
+            context: { prompt: 'Discuss' },
+          },
+          messages: [{ id: 'u_qf3', role: 'user', parts: [{ type: 'text', text: 'Help me' }] }],
+        }),
+      })
+    );
+    expect(resPhantom.status).toBe(200);
+    await resPhantom.text();
+
+    const prompt3 = capturedPrompts[2] ?? '';
+    expect(prompt3).toContain('active_quiz_surface_id: inline_asset_ex1_quiz_q2');
+    expect(prompt3).not.toContain('triggered_widget_action:');
+    expect(prompt3).not.toContain('stage_phantom_surface_id');
   });
 });

@@ -1,4 +1,6 @@
 import type { SurfaceProjection } from '@/lib/contracts';
+import { summarizeLabForTutor } from '@/lib/labs/engine';
+import { isLabWidgetKind } from '@/lib/labs/kinds';
 import { escapeClosingTag, sanitizeSurfaceIdForPrompt } from './text-safety';
 
 export function indexToDisplayLetter(index: number): string {
@@ -206,14 +208,18 @@ function buildPromptSurfaceSummary(
     return out;
   }
 
+  if (isLabWidgetKind(projection.widgetKind)) {
+    return summarizeLabForTutor(projection.widgetKind, raw);
+  }
+
   return raw;
 }
 
 export function formatSurfaceProjectionLine(projection: SurfaceProjection, maxChars: number): string {
   const safeId = sanitizeSurfaceIdForPrompt(projection.surfaceId);
-  // Letters must survive the cut. A walkthrough also carries its past decisions.
+  // Letters must survive the cut. A walkthrough also carries its past decisions, a lab its request.
   const limit =
-    projection.widgetKind === 'scenario_walkthrough'
+    projection.widgetKind === 'scenario_walkthrough' || isLabWidgetKind(projection.widgetKind)
       ? Math.max(maxChars, 3200)
       : projection.widgetKind === 'concept_check'
         ? Math.max(maxChars, 1600)

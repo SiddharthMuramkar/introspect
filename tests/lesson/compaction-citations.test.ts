@@ -8,8 +8,19 @@ import {
   buildDebriefImmutableSystemPrompt,
   buildLessonImmutableSystemPrompt,
 } from '@/lib/ai/compaction';
+import { createLabPlayer } from '@/lib/content/qa/rpc-dry-run';
+import { openLab, runLabAction } from '@/lib/labs/engine';
+import type { GuessAndRunLab } from '@/lib/labs/what-if-lab/guess-and-run/schema';
+import { summarizeGuessAndRunForTutor } from '@/lib/labs/what-if-lab/guess-and-run/tutor-summary';
+import type {
+  GuessAndRunAction,
+  GuessAndRunDraft,
+  GuessAndRunScreen,
+} from '@/lib/labs/what-if-lab/guess-and-run/types';
+import type { LabPlayer } from '@/lib/labs/shared/form';
 import { parseTeachingBeats } from '@/lib/lesson/session-service';
 import type { CitationRecord, LessonProgressDTO, TeachingBeatDTO } from '@/lib/contracts';
+import { readLabAsset } from '../labs/lab-samples';
 
 const source: CitationRecord = {
   index: 1,
@@ -341,6 +352,156 @@ describe('grounded Tutor final replies', () => {
       expect(liveContextFor('simulation_lab')).toMatch(guard);
       expect(liveContextFor('simulation_lab', { completed: true })).not.toMatch(guard);
       expect(liveContextFor('architecture_diagram')).not.toMatch(guard);
+    });
+  });
+
+  describe('Spec 3 Tutor prompt guardrails and guess_and_run prediction summary (#57, #65, #77, #105, #120)', () => {
+    it('enforces step-scoped terminology, exact widget numbers, prediction awareness, and citation punctuation in immutable prompts', () => {
+      const lessonPrompt = prompts[0][1]();
+      const debriefPrompt = prompts[1][1]();
+
+      // Step-scoped terminology (#57, #65, #77)
+      expect(lessonPrompt).toMatch(/current step.*earlier steps.*visible on screen/i);
+      expect(lessonPrompt).toMatch(/stop_reason.*end_turn/i);
+
+      // Exact widget numbers (#120)
+      expect(lessonPrompt).toMatch(/exact numbers.*percentages|exact token counts/i);
+      expect(lessonPrompt).toMatch(/26%.*half|half/i);
+
+      // Prediction awareness (#105)
+      expect(lessonPrompt).toMatch(/prediction.*expected/i);
+      expect(lessonPrompt).toMatch(/matched what.*happened/i);
+
+      // Citation punctuation (#57, #65, #105) in both Lesson and Debrief
+      for (const promptText of [lessonPrompt, debriefPrompt]) {
+        expect(promptText).toMatch(/immediately before punctuation/i);
+        expect(promptText).toMatch(/em-dash/i);
+        expect(promptText).toContain('...exists [2].');
+      }
+    });
+
+    it('includes expected, outcome, and goalReached clearly in guess_and_run tutorSummary and prompt context (#105)', () => {
+      const asset = readLabAsset('asset_d2_t2_l1_visible_failure_lab');
+      const lab = asset.lab as GuessAndRunLab;
+      const player = createLabPlayer(asset) as unknown as LabPlayer<
+        GuessAndRunScreen,
+        GuessAndRunDraft,
+        GuessAndRunAction
+      >;
+
+      // Learner predicts "Claude says there is no lesson" while running isError: true (goal reached)
+      player.act(
+        { type: 'run' },
+        { settings: { tool_return: 'is_error_true' }, guess: 'guess_no_lesson' }
+      );
+
+      const summary = summarizeGuessAndRunForTutor({
+        screen: player.screen,
+        draft: player.draft,
+        completed: player.completed,
+      });
+      expect(JSON.stringify({ ...summary, completed: player.completed }).length).toBeLessThanOrEqual(
+        3200
+      );
+      expect(summary.goalReached).toBe(true);
+      expect(summary.lastRun).toMatchObject({
+        expected: 'Claude says there is no lesson',
+        outcome: 'Claude said the lookup failed.',
+        goalReached: true,
+      });
+
+      // Even when draft becomes out-of-date, lastRun still keeps expected, outcome, and lastRun.goalReached
+      const oodSummary = summarizeGuessAndRunForTutor({
+        screen: player.screen,
+        draft: { settings: { tool_return: 'empty_list' }, guess: null },
+        completed: player.completed,
+      });
+      expect(oodSummary.goalReached).toBe(false);
+      expect(oodSummary.lastRun).toMatchObject({
+        outOfDate: true,
+        expected: 'Claude says there is no lesson',
+        outcome: 'Claude said the lookup failed.',
+        goalReached: true,
+      });
+
+      // When a later run has no guess, expected is omitted while outcome and goalReached stay clear
+      player.act({ type: 'run' }, { settings: { tool_return: 'empty_list' }, guess: null });
+      const noGuessSummary = summarizeGuessAndRunForTutor({
+        screen: player.screen,
+        draft: player.draft,
+        completed: player.completed,
+      });
+      expect(noGuessSummary.lastRun).toMatchObject({
+        outcome: 'Claude said there is no lesson.',
+        goalReached: false,
+      });
+      expect((noGuessSummary.lastRun as Record<string, unknown>).expected).toBeUndefined();
+
+      // End-to-end inside buildCompactedPromptContext: <widget_state> carries expected + outcome + goalReached
+      // and reply_rules reinforces prediction awareness and citation punctuation.
+      const opened = openLab('what_if_lab', lab);
+      const afterRun = runLabAction({
+        kind: 'what_if_lab',
+        state: opened as unknown as Record<string, unknown>,
+        secrets: { lab },
+        args: {
+          action: { type: 'run' },
+          labDraft: { settings: { tool_return: 'is_error_true' }, guess: 'guess_no_lesson' },
+          actionCount: 0,
+        },
+        submissionId: 'sub_1',
+      });
+      const beats = parseTeachingBeats({
+        teaching_beats: [
+          {
+            beat_id: 'beat_1',
+            title: 'Visible failure',
+            target_concept: 'isError: true',
+            exam_traps: [],
+            check_goal: 'Use isError: true',
+            asset_ids: [],
+          },
+        ],
+      });
+      const compacted = buildCompactedPromptContext({
+        immutableSystemPrompt: prompts[0][1](),
+        committedMessages: [],
+        pendingUserMessage: {
+          id: 'u_ask',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Ask about this result.' }],
+        },
+        existingSummary: null,
+        beats,
+        progress: {
+          learnerId: 'learner_1',
+          lessonId: 'topic-2-2-lesson-1',
+          status: 'in_progress',
+          currentBeatIndex: 0,
+          totalBeats: 1,
+          completedBeats: [],
+          completedAt: null,
+          updatedAt: '2026-12-28T00:00:00.000Z',
+        },
+        dynamicCitations: [],
+        surfaceProjections: [
+          {
+            surfaceId: 'stage_visible_failure',
+            widgetKind: 'what_if_lab',
+            placement: 'stage',
+            revision: 2,
+            summary: afterRun as unknown as Record<string, unknown>,
+          },
+        ],
+      });
+      const tailText = compacted.promptMessages
+        .at(-1)!
+        .parts.map((p) => (p.type === 'text' ? p.text : ''))
+        .join('');
+      expect(tailText).toContain('"expected":"Claude says there is no lesson"');
+      expect(tailText).toContain('"outcome":"Claude said the lookup failed."');
+      expect(tailText).toContain('"goalReached":true');
+      expect(tailText).toMatch(/prediction.*expected/i);
     });
   });
 });

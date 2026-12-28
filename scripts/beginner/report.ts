@@ -1,7 +1,17 @@
 import { addUsage, GRADER_EFFORT, NO_USAGE } from './grader';
 import type { Agreement } from './regrade';
+import type { RunItem } from './run-files';
 import type { Grade } from './saved-run';
-import { EXIT, PARTS, type Baseline, type Part, type ScoredRun, type ScoreRow, type Verdict } from './scores';
+import {
+  EXIT,
+  PARTS,
+  type Baseline,
+  type Part,
+  type ScoredRun,
+  type ScoreRow,
+  type Verdict,
+  type WidgetQuestionsSummary,
+} from './scores';
 
 /** Writes the report of one run as Markdown. It holds grades and reasons, not the replies. */
 
@@ -62,6 +72,70 @@ function weakReply(grade: Grade, sectionOf: (mark: number) => string): string[] 
   ];
 }
 
+function renderWidgetSection(summary: WidgetQuestionsSummary, itemsById: ReadonlyMap<string, RunItem>): string[] {
+  const lines: string[] = [];
+  lines.push('## Six widget questions (counted apart from the 100)');
+  lines.push(
+    `Counted apart from the 100 core questions: ${summary.right} of ${summary.total} right ` +
+      `(Request Lab: ${summary.byKind.request_lab.right} of ${summary.byKind.request_lab.total}, ` +
+      `What-if Lab: ${summary.byKind.what_if_lab.right} of ${summary.byKind.what_if_lab.total}).`
+  );
+  const groupRow = (label: string, scores: Record<string, number>, total: number) => [
+    label,
+    String(total),
+    number(scores.right),
+    number(scores.partlyRight),
+    number(scores.wrong),
+    number(scores.fullySupported),
+    number(scores.ease),
+    number(scores.progress),
+  ];
+  lines.push(
+    table(
+      ['Group', 'Questions', 'Right', 'Partly right', 'Wrong', 'Fully supported', 'Ease', 'Progress'],
+      [
+        groupRow('All widget questions', summary.scores, summary.total),
+        groupRow('Request Lab', summary.byKind.request_lab.scores, summary.byKind.request_lab.total),
+        groupRow('What-if Lab', summary.byKind.what_if_lab.scores, summary.byKind.what_if_lab.total),
+      ]
+    )
+  );
+  lines.push(
+    table(
+      ['Question', 'Kind', 'Lesson', 'Step', 'Right?', 'Sources', 'Ease', 'Progress', 'Note'],
+      summary.items.map((entry) => {
+        const kindLabel = entry.widgetKind === 'request_lab' ? 'Request Lab' : 'What-if Lab';
+        if (!entry.grade) {
+          return [entry.itemId, kindLabel, entry.lessonId, String(entry.step), '–', '–', '–', '–', entry.answered ? 'Not graded' : 'No reply'];
+        }
+        const grade = entry.grade;
+        const item = itemsById.get(entry.itemId);
+        const badMarks = grade.marks
+          .filter((mark) => mark.fits !== 'fully')
+          .map((mark) => `[${mark.mark}] ${item?.sources[mark.mark]?.sectionKey ?? 'no such source'}: ${mark.why}`);
+        const note = [
+          ...(grade.right === 'right' ? [] : [grade.reasons.right]),
+          ...(grade.objection ? [`"${grade.objection}"`] : []),
+          ...(grade.missingFacts.length ? [`fact ${grade.missingFacts.join(', ')} not stated`] : []),
+          ...badMarks,
+        ].join(' ');
+        return [
+          entry.itemId,
+          kindLabel,
+          entry.lessonId,
+          String(entry.step),
+          grade.right,
+          grade.support.replace('_', ' '),
+          number(grade.ease),
+          number(grade.progress),
+          cell(note) || 'ok',
+        ];
+      })
+    )
+  );
+  return lines;
+}
+
 export function renderReport(params: {
   run: ScoredRun;
   verdict: Verdict;
@@ -74,12 +148,21 @@ export function renderReport(params: {
 }): string {
   const { run, verdict, baseline, agreements } = params;
   const { info } = run;
+  const isWidgetOnly = info.mode === 'widget_questions';
+  const itemsById = new Map(run.items.map((item) => [item.itemId, item]));
   const lines: string[] = [];
   const add = (...text: string[]) => lines.push(...text, '');
 
-  const failedParts = PARTS.filter((part) => verdict.exitCode & EXIT[part]).map((part) => PART_TITLES[part]);
-  if (verdict.exitCode & EXIT.limits) failedParts.unshift('Limits');
-  add(`# Beginner Tutor test: ${info.runId}`);
+  const failedParts = isWidgetOnly
+    ? [
+        ...(verdict.exitCode & EXIT.limits ? ['Limits'] : []),
+        ...(verdict.exitCode & EXIT.questions ? ['Six widget questions'] : []),
+      ]
+    : [
+        ...(verdict.exitCode & EXIT.limits ? ['Limits'] : []),
+        ...PARTS.filter((part) => verdict.exitCode & EXIT[part]).map((part) => PART_TITLES[part]),
+      ];
+  add(isWidgetOnly ? `# Beginner Tutor test (widget questions): ${info.runId}` : `# Beginner Tutor test: ${info.runId}`);
   if (verdict.gaps.length) add('**No result.**', ...verdict.gaps.map((gap) => `- ${gap}`));
   else add(failedParts.length ? `**Failed:** ${failedParts.join(', ')}.` : '**Passed.**');
   if (info.control && !verdict.gaps.length) {
@@ -105,26 +188,34 @@ export function renderReport(params: {
     `- Grader: ${run.graderModels.join(' and ') || 'none'} at ${GRADER_EFFORT} effort, ${usage.calls} calls, ` +
       `${tokens.toLocaleString('en-US')} tokens in and ${usage.outputTokens.toLocaleString('en-US')} out. ` +
       `At list price that is ${dollars(usage.listPriceUsd)}; the Claude plan covers it.`,
-    baseline
-      ? `- Baseline: the average of ${baseline.runs.map((r) => r.runId).join(', ')}, graded by ${baseline.graderModel}. ` +
-          'The noise is the gap between the best and the worst of the three.'
-      : '- Baseline: none.'
+    isWidgetOnly
+      ? '- Scope: six widget questions (#171), counted apart from the 100 core questions.'
+      : baseline
+        ? `- Baseline: the average of ${baseline.runs.map((r) => r.runId).join(', ')}, graded by ${baseline.graderModel}. ` +
+            'The noise is the gap between the best and the worst of the three.'
+        : '- Baseline: none.'
   );
 
   add('## Limits');
   add(table(['Limit', 'Result', 'Measured'], verdict.limits.map((l) => [l.label, l.failed ? '**missed**' : 'ok', cell(l.detail)])));
 
-  for (const part of PARTS) {
-    add(`## ${PART_TITLES[part]}`);
-    if (part === 'sources' && run.sources) {
-      add(`A right passage is loaded for ${run.sources.hits} of ${run.sources.of} questions that the docs can answer.`);
+  if (!isWidgetOnly) {
+    for (const part of PARTS) {
+      add(`## ${PART_TITLES[part]}`);
+      if (part === 'sources' && run.sources) {
+        add(`A right passage is loaded for ${run.sources.hits} of ${run.sources.of} questions that the docs can answer.`);
+      }
+      add(scoreTable(verdict.rows.filter((row) => row.part === part)));
     }
-    add(scoreTable(verdict.rows.filter((row) => row.part === part)));
+  }
+
+  if (run.widgetQuestions) {
+    for (const block of renderWidgetSection(run.widgetQuestions, itemsById)) add(block);
   }
 
   if (params.answerMarks) add('## Marks on the answer', params.answerMarks);
 
-  if (baseline) {
+  if (!isWidgetOnly && baseline) {
     add('## Graded lower than in at least two of the three baseline runs');
     add(verdict.lower.length ? verdict.lower.map(({ label, itemIds }) => `- ${label}: ${itemIds.join(', ')}`).join('\n') : 'None.');
 
@@ -144,17 +235,20 @@ export function renderReport(params: {
       )
     );
 
-    const weak = [...run.good.values()].filter((grade) => grade.right !== 'right' || grade.support !== 'fully');
+    const weak = [...run.good.values()].filter(
+      (grade) =>
+        itemsById.get(grade.itemId)?.part !== 'widget_question' &&
+        (grade.right !== 'right' || grade.support !== 'fully')
+    );
     const shown = info.control ? weak.slice(0, 10) : weak;
     if (moved && shown.length) {
-      const items = new Map(run.items.map((item) => [item.itemId, item]));
       add('## Replies that are not right or not fully supported');
       if (info.control) add(`The first ${shown.length} of ${weak.length}.`);
       add(
         table(
           ['Reply', 'Right?', 'Sources', 'Objection', 'Reason'],
           shown.map((grade) =>
-            weakReply(grade, (mark) => items.get(grade.itemId)?.sources[mark]?.sectionKey ?? 'no such source')
+            weakReply(grade, (mark) => itemsById.get(grade.itemId)?.sources[mark]?.sectionKey ?? 'no such source')
           )
         )
       );

@@ -2,15 +2,15 @@ import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { cases, type Question } from './cases';
-import { planVisits } from './plan';
+import { cases, widgetQuestions, type Question, type WidgetQuestion } from './cases';
+import { planVisits, planWidgetVisits } from './plan';
 import type { RunItem, SourcesFile } from './run-files';
 
 /** Reads one saved run of the beginner test (Issue #153), and reads and writes its grades. */
 
 const ItemSchema: z.ZodType<RunItem> = z.looseObject({
   itemId: z.string(),
-  part: z.enum(['question', 'conversation', 'new_view']),
+  part: z.enum(['question', 'conversation', 'new_view', 'widget_question']),
   caseId: z.string(),
   turn: z.number(),
   lessonId: z.string(),
@@ -92,12 +92,15 @@ const RunInfoSchema = z.looseObject({
     trees: z.looseObject({ src: z.string(), content: z.string() }),
   }),
   questionsSha256: z.string(),
+  widgetQuestionsSha256: z.string().optional(),
   machineLoad: z.object({ start: z.array(z.number()), end: z.array(z.number()).nullable() }),
   tutorCostMicrousd: z.number().nullable(),
   attemptsAtFullReservation: z.number().nullable(),
   complete: z.boolean(),
   /** Set only on a copy made by `--control`. */
   control: z.string().optional(),
+  /** Set to `'widget_questions'` on a run of the 6 widget questions alone (#171). */
+  mode: z.enum(['full', 'widget_questions']).optional(),
 });
 export type SavedRunInfo = z.infer<typeof RunInfoSchema>;
 
@@ -187,7 +190,7 @@ export async function readSourcesFile(dir: string): Promise<SourcesFile | null> 
 }
 
 export interface ItemCase {
-  question: Question;
+  question: Question | WidgetQuestion;
   /** What this reply has to contain. A new view answers no question, so it has none. */
   facts: string[];
   wrongBelief: string | null;
@@ -197,8 +200,27 @@ export interface ItemCase {
 }
 
 export const EXPECTED_ITEM_IDS: readonly string[] = planVisits().flatMap((visit) => visit.items.map((item) => item.itemId));
+export const WIDGET_ITEM_IDS: readonly string[] = planWidgetVisits().flatMap((visit) => visit.items.map((item) => item.itemId));
 
 export function caseOf(item: RunItem): ItemCase {
+  if (item.part === 'widget_question') {
+    const question = widgetQuestions.find((q) => q.id === item.caseId);
+    if (!question || !WIDGET_ITEM_IDS.includes(item.itemId)) {
+      throw new Error(`${item.itemId} is not one of the saved widget questions.`);
+    }
+    if (question.lessonId !== item.lessonId || question.step !== item.step) {
+      throw new Error(
+        `${item.itemId} was asked on ${item.lessonId} Step ${item.step}, not on ${question.lessonId} Step ${question.step}.`
+      );
+    }
+    return {
+      question,
+      facts: question.facts,
+      wrongBelief: question.misconception,
+      means: question.means,
+      earlierItemId: null,
+    };
+  }
   const question = cases.questions.find((q) => q.id === item.caseId);
   if (!question || !EXPECTED_ITEM_IDS.includes(item.itemId)) {
     throw new Error(`${item.itemId} is not one of the saved questions.`);

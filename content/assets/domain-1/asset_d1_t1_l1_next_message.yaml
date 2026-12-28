@@ -1,0 +1,154 @@
+asset_id: asset_d1_t1_l1_next_message
+lesson_id: topic-1-1-lesson-1
+widget_kind: request_lab
+title: "Build the next message"
+task_statement_ids:
+  - "1.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner without naming the right pieces or order before they try. In round 1,
+  Claude requested Saturday seat prices as call_101, and the program canceled it when the
+  traveler asked for Sunday instead. The valid next user message has a tool_result for
+  call_101 (with is_error: true) first, followed by the traveler's text block; note that
+  trailing text after a tool_result is only valid on client-tool turns for genuine new
+  user input, not filler text after every tool call. In round 2, Claude makes two parallel
+  tool calls (call_102 and call_103); both tool_result blocks go together in the single
+  next user message, in either order.
+lab:
+  form: build
+  goal: "Move the traveler's trip to Sunday."
+  messages:
+    - name: "The traveler's message"
+      code: |
+        {
+          "role": "user",
+          "content": "What do seats cost for Saturday?"
+        }
+    - name: "Claude's request"
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "tool_use", "id": "call_101", "name": "get_seat_prices",
+              "input": { "day": "Saturday" } }
+          ]
+        }
+  rounds:
+    - id: canceled
+      pieces_label: "What goes into the next message?"
+      next_message_name: "The next message"
+      pieces:
+        - id: new_text
+          label: "The traveler's text: Make it Sunday instead"
+          code: '{ "type": "text", "text": "Make it Sunday instead" }'
+        - id: result_100
+          label: "Result for `call_100`, marked as an error"
+          code: '{ "type": "tool_result", "tool_use_id": "call_100", "is_error": true, "content": "Lookup canceled" }'
+        - id: result_101
+          label: "Result for `call_101`, marked as an error"
+          code: '{ "type": "tool_result", "tool_use_id": "call_101", "is_error": true, "content": "Lookup canceled" }'
+      results:
+        - pieces:
+            - [result_100]
+            - [result_100, result_101]
+            - [result_101, result_100]
+            - [result_100, new_text]
+            - [new_text, result_100]
+            - [result_101, result_100, new_text]
+            - [result_101, new_text, result_100]
+            - [result_100, result_101, new_text]
+            - [result_100, new_text, result_101]
+            - [new_text, result_101, result_100]
+            - [new_text, result_100, result_101]
+          outcome:
+            type: error
+            code: "messages.2.content.{position:result_100}: unexpected `tool_use_id` found in `tool_result` blocks: call_100. Each `tool_result` block must have a corresponding `tool_use` block in the previous message."
+            why: "In the `messages` list (counted from 0), message 2 holds `call_100`, which Claude never asked for in its previous reply."
+        - pieces:
+            - [new_text]
+          outcome:
+            type: error
+            code: "`tool_use` ids were found without `tool_result` blocks immediately after: call_101. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
+            why: "Even a canceled tool request still needs a `tool_result` in the next message."
+        - pieces:
+            - [new_text, result_101]
+          outcome:
+            type: error
+            code: "`tool_use` ids were found without `tool_result` blocks immediately after: call_101. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
+            why: "The API expects `tool_result` blocks before any new text, so putting text first leaves `call_101` unmatched."
+        - pieces:
+            - [result_101]
+          outcome:
+            type: reply
+            code: |
+              {
+                "role": "assistant",
+                "content": [
+                  { "type": "text",
+                    "text": "The Saturday price check was canceled. Try again?" }
+                ]
+              }
+            why: "Claude knows nothing about Sunday because the traveler's new text isn't in the message."
+        - pieces:
+            - [result_101, new_text]
+          outcome:
+            type: next_round
+            name_in_list: "Claude's request"
+            code: |
+              {
+                "role": "assistant",
+                "content": [
+                  { "type": "text", "text": "Got it—checking Sunday prices and times." },
+                  { "type": "tool_use", "id": "call_102", "name": "get_seat_prices",
+                    "input": { "day": "Sunday" } },
+                  { "type": "tool_use", "id": "call_103", "name": "get_departures",
+                    "input": { "day": "Sunday" } }
+                ]
+              }
+            why: "Claude saw the canceled result, switched to Sunday, and asked for two tools at once."
+    - id: parallel
+      pieces_label: "What goes into the next message?"
+      next_message_name: "The next message"
+      pieces:
+        - id: result_102
+          label: "Result for `call_102`"
+          code: '{ "type": "tool_result", "tool_use_id": "call_102", "content": "$84 per seat" }'
+        - id: result_103
+          label: "Result for `call_103`"
+          code: '{ "type": "tool_result", "tool_use_id": "call_103", "content": "09:15, 14:40" }'
+      results:
+        - pieces:
+            - [result_102]
+          outcome:
+            type: error
+            code: "`tool_use` ids were found without `tool_result` blocks immediately after: call_103. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
+            why: "Claude asked for two tools in that reply, and the result for `call_103` is missing from this message."
+        - pieces:
+            - [result_103]
+          outcome:
+            type: error
+            code: "`tool_use` ids were found without `tool_result` blocks immediately after: call_102. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
+            why: "Claude asked for two tools in that reply, and the result for `call_102` is missing from this message."
+        - pieces:
+            - [result_102, result_103]
+            - [result_103, result_102]
+          outcome:
+            type: done
+            code: |
+              {
+                "role": "assistant",
+                "content": [
+                  { "type": "text",
+                    "text": "Sunday seats are $84. Trains leave at 09:15 and 14:40." }
+                ]
+              }
+            why: "Every tool request gets a result, even a failed or canceled one, and all results go together in the next message, before any new text."

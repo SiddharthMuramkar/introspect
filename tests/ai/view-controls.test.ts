@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 import { checkNewView } from '@/lib/ai/view-checks';
 import {
   checkViewText,
@@ -8,7 +11,7 @@ import {
   introductionToShowForViews,
   type FinishedView,
 } from '@/lib/ai/view-controls';
-import type { LessonDocument, WidgetAssetDocument } from '@/lib/content/schemas';
+import { WidgetAssetSchema, type LessonDocument, type WidgetAssetDocument } from '@/lib/content/schemas';
 import {
   conceptCheckAsTutorInput,
   configAsTutorInput,
@@ -17,13 +20,34 @@ import {
   walkthroughAsTutorInput,
 } from '../helpers/new-view-inputs';
 
+type AnotherWayAsset = Exclude<
+  WidgetAssetDocument,
+  { widget_kind: 'request_lab' | 'what_if_lab' }
+>;
+
+const isAnotherWayAsset = (asset: WidgetAssetDocument): asset is AnotherWayAsset =>
+  asset.widget_kind !== 'request_lab' && asset.widget_kind !== 'what_if_lab';
+
 let lessons: LessonDocument[];
-let assets: WidgetAssetDocument[];
+let assets: AnotherWayAsset[];
 beforeAll(async () => {
-  ({ lessons, assets } = await loadPublicCourse());
+  const course = await loadPublicCourse();
+  const fixtureDiagram = WidgetAssetSchema.parse(
+    parseYaml(
+      fs.readFileSync(
+        path.resolve('content/fixtures/look-lock/assets/asset_ll_d1_diagram.yaml'),
+        'utf8'
+      )
+    )
+  );
+  lessons = course.lessons;
+  assets = [
+    ...course.assets.filter(isAnotherWayAsset),
+    ...(isAnotherWayAsset(fixtureDiagram) ? [fixtureDiagram] : []),
+  ];
 });
 
-function viewOf(asset: WidgetAssetDocument): FinishedView {
+function viewOf(asset: AnotherWayAsset): FinishedView {
   switch (asset.widget_kind) {
     case 'scenario_walkthrough':
       return describeFinishedView({ kind: asset.widget_kind, input: walkthroughAsTutorInput(asset) });
@@ -44,19 +68,25 @@ const codes = (text: string, shown: FinishedView, open?: FinishedView['questions
 const LOOP_SIM = 'asset_d1_t1_l2_loop_sim';
 const HOOK_LAB = 'asset_d1_t3_l3_ex1_hook_lab';
 const WALKTHROUGH = 'asset_d1_t3_l1_handoff_walkthrough';
-const DIAGRAM = 'asset_d1_t1_l1_loop_arch';
+const DIAGRAM = 'asset_ll_d1_diagram';
 const CONFIG = 'asset_d1_t3_l2_hooks_config';
 
 describe('An introduction names only what the view has (#167)', () => {
-  /** The authors wrote these 304 texts for the widget that each Step shows. */
+  /** The authors wrote these texts for the five "Show me another way" widget kinds. */
   const authoredTexts = () =>
     lessons.flatMap((lesson) =>
-      lesson.teaching_beats.map((beat) => ({
-        where: `${lesson.lesson_id}/${beat.beat_id}`,
-        asset: assets.find((asset) => asset.asset_id === beat.asset_ids[0])!,
-        tryIt: beat.learner.try_it,
-        opener: beat.learner.opener,
-      }))
+      lesson.teaching_beats.flatMap((beat) => {
+        const asset = assets.find((a) => a.asset_id === beat.asset_ids[0]);
+        if (!asset) return [];
+        return [
+          {
+            where: `${lesson.lesson_id}/${beat.beat_id}`,
+            asset,
+            tryIt: beat.learner.try_it,
+            opener: beat.learner.opener,
+          },
+        ];
+      })
     );
 
   it('accepts what the authors wrote next to every Step widget', () => {

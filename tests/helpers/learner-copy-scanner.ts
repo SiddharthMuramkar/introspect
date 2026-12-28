@@ -7,6 +7,7 @@ import {
   isExamWordRule,
   type ExamWordTextSlice,
 } from '@/lib/content/qa/exam-words';
+import { collectLabTexts } from '@/lib/labs/lab-schemas';
 
 /**
  * Shared AST + YAML scanner helper for Ticket #64 AC 1 & Glossary plain-words gates.
@@ -47,6 +48,7 @@ export const LEARNER_FACING_LIB_FILES = [
   'src/lib/course/learner-copy.ts',
   'src/lib/debrief/types.ts',
   'src/lib/debrief/mock-triage.ts',
+  'src/lib/labs/shared/form.ts',
   'src/lib/lesson/quiz.ts',
   'src/lib/lesson/step-openers.ts',
   'src/lib/lesson/step-widgets.ts',
@@ -130,6 +132,7 @@ const LEARNER_VISIBLE_LIB_CONST_PREFIXES = [
   'AUTH_MESSAGES',
   'CPN_AND_PEARSON_VUE_LOGISTICS',
   'DEBRIEF_',
+  'LAB_',
   'MOCK_DEBRIEF_',
   'LESSON_SCENARIO_',
   'MASTERY_BAND_LABELS',
@@ -201,7 +204,10 @@ export function checkLearnerStringForBannedTerms(
     rules.push('A2UI');
   }
 
-  if (/\b(?:ConfigInspector|ScenarioWalkthrough)\b/.test(text)) {
+  if (
+    /\b(?:ConfigInspector|ScenarioWalkthrough|RequestLab|WhatIfLab)\b/.test(text) ||
+    /\b(?:Request\s+Lab|What-?if\s+Lab)\b/i.test(text)
+  ) {
     rules.push('internal-widget-class');
   }
 
@@ -215,7 +221,7 @@ export function checkLearnerStringForBannedTerms(
     /\b(?:cost|burn|quota|budget|billed|completion)\s+tokens?\b/i.test(text) ||
     /\bcompletion\s+token\b/i.test(text) ||
     /\btoken\s+(?:cost|burn|quota|budget|limit|usage)\b/i.test(text) ||
-    /\(\d[\d,]*\s+tokens\)/i.test(text)
+    /\([+-]?\d[\d,]*\s+tokens?\)/i.test(text)
   ) {
     rules.push('tokens-as-cost');
   }
@@ -509,7 +515,13 @@ function isInsideLearnerLibValue(node: ts.Node): boolean {
       if (LEARNER_VISIBLE_LIB_PROPERTY_NAMES.has(propName)) {
         return true;
       }
-      if (propName === 'code' || propName === 'event' || propName === 'archetype') {
+      if (
+        propName === 'code' ||
+        propName === 'event' ||
+        propName === 'archetype' ||
+        propName === 'component' ||
+        propName === 'stateKey'
+      ) {
         return false;
       }
     }
@@ -711,13 +723,16 @@ function extractLearnerStringsFromAssetYaml(file: string, rawYaml: string): Extr
     }
     if (value && typeof value === 'object') {
       for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-        if (ASSET_NON_LEARNER_KEYS.has(k)) continue;
+        if (ASSET_NON_LEARNER_KEYS.has(k) || k === 'lab') continue;
         walk(v);
       }
     }
   }
 
   walk(parsed);
+  // A lab knows its own ids, so its texts come from the same list as the Section 17 scan.
+  const lab = (parsed as { lab?: unknown } | null)?.lab;
+  for (const { text } of collectLabTexts(lab)) walk(text);
   return out;
 }
 

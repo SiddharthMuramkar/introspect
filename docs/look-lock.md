@@ -1,6 +1,6 @@
 # Look lock and screenshot checks
 
-The look lock protects the finished interface against accidental visual regressions. CI takes **93 screenshots** (defined in `LOOK_LOCK_SCREENSHOT_NAMES` in `src/lib/look-lock/manifest.ts`) at both laptop sizes (**1512×850** and **1728×990**, **186 PNGs** total) inside the pinned Linux `amd64` Playwright container image (`mcr.microsoft.com/playwright:v1.66.1-noble`), compares every pixel with **zero tolerance**, and verifies every design token, shared class style, layout width, and outside-token usage count.
+The look lock protects the finished interface against accidental visual regressions. CI takes **112 screenshots** (defined in `LOOK_LOCK_SCREENSHOT_NAMES` in `src/lib/look-lock/manifest.ts`) at both laptop sizes (**1512×850** and **1728×990**, **224 PNGs** total) inside the pinned Linux `amd64` Playwright container image (`mcr.microsoft.com/playwright:v1.66.1-noble`), compares every pixel with **zero tolerance**, and verifies every design token, shared class style, layout width, and outside-token usage count.
 
 All screenshots use an isolated, invented sample Course in `content/fixtures/look-lock/` so real Lessons can be reworded without breaking any picture.
 
@@ -69,6 +69,7 @@ Instead, put the isolated sample fixture under `content/fixtures/look-lock-froze
      }
      ```
    - **Scripted multi-state sample** (such as `content/fixtures/look-lock-frozen/simulator-rules/`, which captures both `simulator-rules-pass` and `simulator-rules-changed`): publish, activate, interact with, and capture the sample directly in `tests/visual/look-lock.spec.ts` after the main sample Course screenshots finish, then restore the main sample Course release immediately afterward.
+   - **The two lab kinds (#138):** the sample Lesson in `content/fixtures/look-lock-frozen/labs/` has one Step per form. Each form has its own capture file in `tests/visual/frozen-labs/`, and `index.ts` there runs them all. A new form adds a Step, a capture file and one line in `index.ts`.
 3. Add each new screenshot name to `LOOK_LOCK_SCREENSHOT_NAMES` in `src/lib/look-lock/manifest.ts`.
 4. Run `pnpm look:update` and add `<screenshot-name> #<issue>` to `tests/visual/allowed-changes.txt` (with each name listed in the issue before the PR's first commit).
 
