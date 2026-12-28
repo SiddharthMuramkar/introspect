@@ -1,0 +1,196 @@
+asset_id: asset_d5_t1_l2_window_request
+lesson_id: topic-5-1-lesson-2
+widget_kind: request_lab
+title: "Moving a shop and a blog"
+task_statement_ids:
+  - "5.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-f-v1.2#page-20-task-statement-51-manage-conversation-co"
+    scope_constraint: standard
+tutor_notes: >
+  Shop-and-blog server move lab (also continued in Step 2). Early in the chat the client
+  said: don't touch the mail settings, move the shop on 14 March, move the blog on 21 March;
+  open question: do the old photos move? The window is 1,000,000 tokens; the latest six
+  messages take about 8,000 tokens and the summary takes about 2,000. At 600,000 tokens,
+  asking for the plan works with either the full chat (right, but costs the most and Claude
+  can miss more in a long request—never say Claude always forgets) or a summary plus the
+  latest six (just as right with far fewer tokens; these 2 of 12 reach the goal). Sending
+  only the latest six messages drops the early mail rule and changes the mail settings at
+  both sizes, though a standalone DNS question gets a good answer whenever the request isn't
+  refused. At 1,010,000 tokens, both the full chat and a summary-plus-six request are
+  refused because building the summary first needs the full chat. Never tell the learner
+  which settings to pick before they try.
+lab:
+  form: size
+  goal: "Get a plan that leaves the mail settings alone."
+  limit_tokens: 1000000
+  controls:
+    - type: options
+      id: send_what
+      label: "What you send"
+      start: six
+      options:
+        - { id: full, label: "The full chat" }
+        - { id: six, label: "The latest six messages" }
+        - { id: summary, label: "A summary and the latest six" }
+    - type: options
+      id: chat_size
+      label: "The chat so far"
+      start: s600
+      options:
+        - { id: s600, label: "600,000 tokens" }
+        - { id: s1010, label: "1,010,000 tokens" }
+    - type: options
+      id: next_msg
+      label: "Your next message"
+      start: plan
+      options:
+        - { id: dns, label: "What is a DNS record?" }
+        - { id: plan, label: "Write the plan for the move" }
+  parts:
+    - id: rules
+      name: "Rules"
+      pieces:
+        - { text: '{ "system": "Help move the client''s shop and blog to a new server." }', tokens: 1500 }
+    - id: full_600
+      name: "The full chat (from turn 1)"
+      when: { send_what: full, chat_size: s600 }
+      pieces:
+        - { text: '[{"role":"user","content":"Keep mail; shop 14 Mar, blog 21 Mar, photos?"},…]', tokens: 600000 }
+    - id: full_1010
+      name: "The full chat (from turn 1)"
+      when: { send_what: full, chat_size: s1010 }
+      pieces:
+        - { text: '[{"role":"user","content":"Keep mail; shop 14 Mar, blog 21 Mar, photos?"},…]', tokens: 1010000 }
+    - id: summary_600
+      name: "Summary of earlier turns"
+      when: { send_what: summary, chat_size: s600 }
+      pieces:
+        - { text: '{"type":"compaction","content":"Keep mail; shop 14 Mar, blog 21 Mar, photos?"}', tokens: 2000 }
+    - id: summary_1010
+      name: "Full chat (sent to make the summary)"
+      when: { send_what: summary, chat_size: s1010 }
+      pieces:
+        - { text: '[{"role":"user","content":"Keep mail; shop 14 Mar, blog 21 Mar, photos?"},…]', tokens: 1010000 }
+    - id: latest_six
+      name: "The latest six messages"
+      when:
+        - { send_what: six }
+        - { send_what: summary, chat_size: s600 }
+      pieces:
+        - { text: '[{"role":"user","content":"Check SSL certs on the new host."},…]', tokens: 8000 }
+    - id: msg_dns
+      name: "Your message"
+      when: { next_msg: dns }
+      pieces:
+        - { text: '{ "role": "user", "content": "What is a DNS record?" }', tokens: 100 }
+    - id: msg_plan
+      name: "Your message"
+      when: { next_msg: plan }
+      pieces:
+        - { text: '{ "role": "user", "content": "Write the plan for the move" }', tokens: 100 }
+  results:
+    - id: full_600_plan
+      when: { send_what: full, chat_size: s600, next_msg: plan }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Move the shop on 14 March and the blog on 21 March. Leave all mail settings untouched, and confirm whether the old photos should move." }
+          ]
+        }
+      why: "Right plan—it leaves the mail settings alone—but sending the full chat costs the most, and Claude can miss more in a long request."
+    - id: six_600_plan
+      when: { send_what: six, chat_size: s600, next_msg: plan }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Cut over the shop, blog, SSL certificates, and mail records to the new server together once DNS switches." }
+          ]
+        }
+      why: "Only the latest six messages went in, so the early turn about leaving mail settings alone rolled off and the plan changes them."
+    - id: summary_600_plan
+      when: { send_what: summary, chat_size: s600, next_msg: plan }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Move the shop on 14 March and the blog on 21 March. Leave all mail settings untouched, and confirm whether the old photos should move." }
+          ]
+        }
+      why: "Just as right as the full chat—the mail settings stay untouched—using far fewer tokens."
+    - id: full_1010_plan
+      when: { send_what: full, chat_size: s1010, next_msg: plan }
+      error: true
+      code: "400 invalid_request_error: prompt is too long: 1011600 tokens > 1000000 maximum"
+      why: "Refused: the full chat is past the 1,000,000 window, so the request is too long."
+    - id: six_1010_plan
+      when: { send_what: six, chat_size: s1010, next_msg: plan }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "Cut over the shop, blog, SSL certificates, and mail records to the new server together once DNS switches." }
+          ]
+        }
+      why: "The latest six messages fit inside the window, but they still dropped the early rule and the plan changes the mail settings."
+    - id: summary_1010_plan
+      when: { send_what: summary, chat_size: s1010, next_msg: plan }
+      error: true
+      code: "400 invalid_request_error: prompt is too long: 1011600 tokens > 1000000 maximum"
+      why: "Refused: making the summary still needs the full 1,010,000-token chat, so compact earlier before the window fills up."
+    - id: full_600_dns
+      when: { send_what: full, chat_size: s600, next_msg: dns }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "A DNS record maps a domain name to the server address or mail service that handles traffic for it." }
+          ]
+        }
+      why: "Good answer to a standalone question, though sending the full 600,000-token chat costs the most and wasn't needed for it."
+    - id: six_600_dns
+      when: { send_what: six, chat_size: s600, next_msg: dns }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "A DNS record maps a domain name to the server address or mail service that handles traffic for it." }
+          ]
+        }
+      why: "Good answer—this question stands on its own, so sending only the latest six messages works fine."
+    - id: summary_600_dns
+      when: { send_what: summary, chat_size: s600, next_msg: dns }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "A DNS record maps a domain name to the server address or mail service that handles traffic for it." }
+          ]
+        }
+      why: "Good answer—a compact request handles a standalone question cleanly with far fewer tokens."
+    - id: full_1010_dns
+      when: { send_what: full, chat_size: s1010, next_msg: dns }
+      error: true
+      code: "400 invalid_request_error: prompt is too long: 1011600 tokens > 1000000 maximum"
+      why: "Refused: even a short standalone question is rejected when you send the full 1,010,000-token chat with it."
+    - id: six_1010_dns
+      when: { send_what: six, chat_size: s1010, next_msg: dns }
+      code: |
+        {
+          "role": "assistant",
+          "content": [
+            { "type": "text", "text": "A DNS record maps a domain name to the server address or mail service that handles traffic for it." }
+          ]
+        }
+      why: "Good answer—the latest six messages fit inside the window, and a standalone question needs nothing from turn one."
+    - id: summary_1010_dns
+      when: { send_what: summary, chat_size: s1010, next_msg: dns }
+      error: true
+      code: "400 invalid_request_error: prompt is too long: 1011600 tokens > 1000000 maximum"
+      why: "Refused: creating the summary needs the full 1,010,000-token chat first, so the request is too long even for a short DNS question."
