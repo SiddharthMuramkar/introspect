@@ -38,7 +38,7 @@ out_of_scope_guardrails:
 widget_asset_ids:
   - asset_d2_t1_l1_description_inspector
   - asset_d2_t1_l1_tool_schema_inspector
-  - asset_d2_t1_l1_concept_check
+  - asset_d2_t1_l1_tool_list_lab
 
 quiz_asset_ids:
   - asset_d2_t1_l1_quiz_1
@@ -52,9 +52,11 @@ teaching_beats:
       Claude relies primarily on tool names, descriptions, and input schemas to pick between
       candidate tools. Effective descriptions state what the tool does, exact input formats,
       return shapes, irreversible side effects, prerequisite calls that must run first, and
-      clear boundary statements specifying when to use an adjacent tool instead. Broad or
-      conflicting wording in the system prompt can still pull Claude toward a tool despite
-      its description, so prompt wording and tool descriptions must align.
+      clear boundary statements specifying when to use an adjacent tool instead. The exam
+      guide also puts example requests and edge cases in the description, and today the API
+      also supports an `input_examples` field (all three appear in the finished example).
+      Broad or conflicting wording in the system prompt can still pull Claude toward a tool
+      despite its description, so prompt wording and tool descriptions must align.
     exam_traps:
       - "Assuming system prompt prose alone compensates for minimal one-line tool descriptions"
       - "Omitting irreversible side effects or mandatory prerequisite calls from a mutating tool description"
@@ -69,9 +71,9 @@ teaching_beats:
       explain: |
         Claude never sees your tool's code. It chooses tools from each tool's name, **description**, and input rules.
 
-        A clear description covers six things: what the tool does, what inputs it needs, what it returns, any side effects that can't be undone, any call that must come first, and when to use another tool instead. For example, `void_ticket` should note that voiding is permanent, requires `get_order_status` first, and should not be used for seat changes.
+        A clear description covers what the tool does, its inputs and return value, irreversible side effects, prerequisite calls, and when to use another tool instead. The exam guide also says to put example requests and edge cases in the description. Today there is also a field, `input_examples`, and the finished example below shows all three.
 
-        Brief descriptions on similar tools cause mix-ups, and system-prompt notes won't rescue them. Worse, broad wording in your system prompt can pull Claude toward a tool even when its description says not to call it.
+        Brief descriptions cause mix-ups, and system-prompt notes won't rescue them. Worse, broad wording in your system prompt can pull Claude toward a tool even when its description says not to call it.
       try_it: "Read the team notes above the pickup tool. Decide which facts Claude needs before it chooses this tool, rewrite the description, and click Check my work. Keep editing until it passes, then compare with Reference diff."
       opener: "If Claude could read only the current description of `cancel_pickup`, what could go wrong when a customer asks about a pickup?"
       starters:
@@ -82,10 +84,10 @@ teaching_beats:
   - beat_id: beat_2_strict_input_schema
     title: "Anthropic input_schema & Strict Parameter Contracts"
     target_concept: >
-      Every user-defined Messages API tool declares `input_schema` (not `parameters` or `inputSchema`)
-      with `type: "object"`. Good schemas also enforce valid tool names (letters, numbers,
-      underscores, and hyphens—no spaces), explicit property types, array `items` definitions,
-      and a `required` list that names only defined properties.
+      The Messages API docs require two of the four structural rules—a valid tool `name`
+      (letters, numbers, underscores, and hyphens—no spaces) and `input_schema` (not
+      `parameters` or `inputSchema`) with `type: "object"`. Defining every `required` field
+      under `properties` and adding `items` schemas on arrays keeps Claude from guessing.
     exam_traps:
       - "Using `parameters` or camelCase `inputSchema` in Messages API tool definitions"
       - "Listing fields in `required` that do not exist under `properties` or omitting `items` on array parameters"
@@ -99,13 +101,15 @@ teaching_beats:
     learner:
       title: "Use input_schema so Claude sends valid data"
       explain: |
-        Every custom tool in Claude's **Messages API** (the direct API for calling Claude) declares its arguments in `input_schema`—a **JSON Schema** (a standard format for describing JSON fields and types) with `"type": "object"`, a `properties` object, and a `required` list of mandatory fields.
+        Every custom tool in Claude's **Messages API** declares its arguments in `input_schema`—a **JSON Schema** with `"type": "object"`, `properties`, and a `required` list of mandatory fields.
 
-        Follow four rules so your tool is accepted and Claude knows what to send:
-        - Name the top-level schema field `input_schema` (other APIs use `parameters`, and Model Context Protocol—MCP—servers use camelCase `inputSchema`).
+        Four rules keep your tool valid and clear:
+        - Name the schema field `input_schema` (other APIs use `parameters`, and Model Context Protocol—MCP—servers use `inputSchema`).
         - Keep tool names to letters, numbers, underscores, and hyphens—no spaces.
         - Define every field named in `required` under `properties`.
         - Give every array field an `items` schema describing its elements.
+
+        The docs require only the first two rules (`input_schema` and the name); the other two keep Claude from guessing.
       try_it: "Your two files below hold one freight tool each. Decide which of the four rules each file breaks, then click Check my work to test your guess. Fix every Error in both files, even one outside those four rules."
       opener: "Before you click Check my work, compare each file with the four rules. Which rules do you think each file breaks?"
       starters:
@@ -116,11 +120,14 @@ teaching_beats:
   - beat_id: beat_3_format_and_units
     title: "Encoding Units, Patterns, Formats, and Constraints in Schemas"
     target_concept: >
-      Parameter schemas eliminate guesswork when they constrain discrete choices with `enum`,
-      enforce fixed ID formats with `pattern`, and state exact units (such as integer cents),
-      date formats (ISO-8601 UTC), and optional defaults directly in each property's `description`.
+      Parameter schemas reduce guesswork when they list discrete choices with `enum` (placed
+      inside `items` for an array), show fixed ID formats with `pattern`, and state exact
+      units (such as integer cents), date formats (ISO-8601 UTC), and optional defaults in
+      each property's `description`. A schema alone only guides Claude; only setting
+      `strict: true` on the tool makes inputs follow the schema.
     exam_traps:
       - "Accepting free-form strings for bounded statuses, fixed ID formats, or monetary amounts without specifying units"
+      - "Assuming `enum` or `pattern` alone enforces schema conformance without `strict: true`, or putting `enum` outside `items` on an array"
     check_goal: "Learner tightens every parameter across both tabs with explicit types, `enum`, `pattern`, and unit/format/default descriptions, then compares with Reference diff."
     asset_ids:
       - asset_d2_t1_l1_tool_schema_inspector
@@ -130,13 +137,13 @@ teaching_beats:
     learner:
       title: "Put units, patterns, and enums in the schema"
       explain: |
-        Basic types like `"string"` or `"integer"` still leave Claude guessing exact formats. Tighten each parameter directly inside `properties`:
+        Basic types like `"string"` or `"integer"` still leave Claude guessing exact formats. Tighten each parameter inside `properties`:
 
-        - Use `enum` (an exact list of allowed values) for fixed choices like `room_tier` (`["standard", "suite"]`).
-        - Use `pattern` (a regular-expression rule) for fixed IDs, such as `"^HTL-[0-9]{6}$"` (`"HTL-"` followed by six digits).
-        - Put units, date formats, and optional defaults in each field's `description`—like integer US cents (`18900` for `$189.00`), ISO-8601 UTC timestamps (`"2026-04-15T14:30:00Z"`), or `"defaults to 10"`.
+        - Use `enum` (an exact list of allowed values) for fixed choices like `room_tier` (`["standard", "suite"]`). In a list (`"type": "array"`), put `enum` inside `items`.
+        - Use `pattern` (a regular-expression rule) for fixed IDs, such as `"^HTL-[0-9]{6}$"`.
+        - Put units, date formats, and optional defaults in each field's `description`—like integer US cents (`18900` for `$189.00`), ISO-8601 UTC timestamps, or `"defaults to 10"`.
 
-        Without these rules in the schema, Claude guesses formats like `"$189.00"` or `"tomorrow"`, causing rejected calls.
+        A schema alone only guides Claude; only setting `strict: true` on the tool makes inputs follow the schema.
       try_it: "Read the data rules above your two files. Decide where each rule belongs in the schema, add it, and click Check my work until no Errors or Warnings remain. Then compare your version in Reference diff."
       opener: "Look at every parameter in your two files before you edit. Where could Claude still send a wrong format, unit, or value?"
       starters:
@@ -149,17 +156,19 @@ teaching_beats:
     target_concept: >
       Merge tools that perform the same lookup and return the same result so Claude is not
       forced to guess between redundant duplicates. Split actions that have different effects
-      or different required fields, and never collapse unrelated reads and mutations into a
-      single untyped catch-all `run_operation(action, payload)` tool that strips per-action
-      schemas and blurs read/write safety boundaries. When two tools do different jobs but
-      sound alike, rename them and rewrite their descriptions so the overlap disappears.
+      or different required fields instead of collapsing unrelated reads and writes into an
+      untyped catch-all `article_task(task, data)` tool (the exam guide says to split a broad
+      tool into tools with one job each, while today's docs also advise one tool with an
+      `action` field for related actions—in the exam, split). When two tools do different jobs
+      but sound alike, rename them, give them full descriptions with example requests and edge
+      cases, and remove conflicting system-prompt wording.
     exam_traps:
-      - "Keeping redundant lookup tools that query the same record and return the same fields"
+      - "Keeping redundant lookup tools that query the same record and relying on a system-prompt preference"
       - "Replacing distinct typed tools with one untyped generic dispatcher accepting arbitrary JSON blobs"
-      - "Folding a mutating write with distinct required fields into an optional mode on a read tool"
-    check_goal: "Learner applies the merge-vs-split rule (same lookup and result -> merge; different effect or required fields -> split) to a fresh tool set."
+      - "Leaving lookalike names, missing edge cases in descriptions, or conflicting system-prompt wording"
+    check_goal: "Learner tidies a company blog editor assistant's tool list and system prompt until all five requests have one tool that clearly fits."
     asset_ids:
-      - asset_d2_t1_l1_concept_check
+      - asset_d2_t1_l1_tool_list_lab
     pinned_source_refs:
       - "platform/define-tools#best-practices-for-tool-definitions"
       - "exam-guide/ccar-f-v1.2#page-9-task-statement-21-design-effective-tool-"
@@ -168,24 +177,24 @@ teaching_beats:
       explain: |
         Three rules keep a tool set clear:
 
-        - **Merge** tools that perform the same lookup and return the same result. Near-duplicates like `find_employee` and `fetch_staff_record` force Claude to guess which one to call.
-        - **Split** actions that have different effects or different required fields—for example, keep `read_leave_balance` separate from `approve_leave_request`.
-        - **Rename** tools that do different jobs but sound alike, and update their descriptions. `check_item` could become `check_warranty_status`.
+        - **Merge** tools that do the same lookup and return the same result, so Claude doesn't guess between duplicates.
+        - **Split** actions with different effects or required fields instead of stuffing unrelated reads and writes into one broad tool.
+        - **Rename** tools that do different jobs yet sound alike, and sharpen their descriptions.
 
-        Avoid one catch-all tool like `dispatch_hr(task_type, data)` for unrelated reads and writes. It has no fixed fields per action and mixes safe lookups with risky changes, so Claude sends wrong arguments more often.
+        The exam guide says: split a broad tool into tools with one job each. Today the docs also advise one tool with an `action` field for related actions. In the exam, split.
 
-        Closely related actions can still share one tool if an `action` field and typed inputs keep each one clear.
-      try_it: "Inspect the fleet-maintenance tool definitions below, pick the redesign that fits these three actions best, and click Check answer. Then give the Tutor a clearer name and a one-line description for a fourth tool, `vehicle_check`, which looks up whether a vehicle's road tax is paid."
-      opener: "Compare the three fleet tool definitions in the quick check. If you were Claude, where would you hesitate, and what would you change?"
+        Below, an assistant helps the editors of a company blog pick a tool for five everyday requests.
+      try_it: "Pick how many of the five requests have one tool that clearly fits, then click Run. Change the settings and test again until all five fit."
+      opener: "Before you click Run, look at the five blog requests and the tools as they stand. Which requests already have one clear tool, and where might Claude hesitate?"
       starters:
-        - "When should two similar lookups stay separate instead of merging?"
-        - "Can one read tool use an optional filter instead of two tools?"
-        - "How many parameters suggest a tool is doing too much?"
+        - "When should two similar lookups stay separate?"
+        - "What makes one multi-action tool risky for writes?"
+        - "How many inputs suggest a tool is doing too much?"
 
 checked_facts:
   - id: one_big_tool_or_several
     wrong_belief: "One of the two is always right: either one tool for each action, or one tool for everything."
-    fact: "The exam guide says to split a general tool into several tools with one purpose each, while today's docs say to put related actions, such as creating, reviewing and merging a pull request, into one tool with an `action` input."
+    fact: "The exam guide says to split a broad tool into tools with one job each, while today's docs also advise putting closely related actions into one tool with an `action` field, and in the exam you split."
     sources:
       - "platform/define-tools#best-practices-for-tool-definitions"
       - "exam-guide/ccar-f-v1.2#page-9-task-statement-21-design-effective-tool-"
@@ -193,20 +202,21 @@ checked_facts:
     steps:
       - beat_4_granularity_and_consolidation
   - id: schema_does_not_block_values
-    wrong_belief: "Adding `pattern` or `enum` to `input_schema` is enough to block wrong values."
-    fact: "The schema tells Claude what to send, but Claude can still send a call that does not fit it, for example with a required field missing, so to make the input follow the schema, set `strict: true` on the tool."
+    wrong_belief: "Adding `pattern` or `enum` to `input_schema` automatically blocks wrong inputs, and the API requires all four schema rules."
+    fact: "The Messages API requires only `name` and `input_schema`, a schema alone only guides Claude (with `enum` inside `items` for a list), and only setting `strict: true` on the tool makes inputs follow the schema."
     sources:
       - "platform/handle-tool-calls#handling-errors-with-iserror"
       - "platform/structured-outputs#when-to-use-structured-outputs"
-    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use"
     steps:
       - beat_2_strict_input_schema
       - beat_3_format_and_units
   - id: system_prompt_can_override_description
-    wrong_belief: "A good tool description always wins over the system prompt, so a longer description is enough."
-    fact: "Certain words in the system prompt can make Claude pick a tool even when the description of that tool says something else, so check both texts."
+    wrong_belief: "A short description is enough because system-prompt rules can fix tool choice, and examples only belong in prose."
+    fact: "Clear descriptions include example requests and edge cases (alongside today's `input_examples` field), and wording in the system prompt can still pull Claude to the wrong tool even when a description says otherwise."
     sources:
       - "exam-guide/ccar-f-v1.2#page-9-task-statement-21-design-effective-tool-"
-    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#best-practices-for-tool-definitions"
     steps:
       - beat_1_boundary_descriptions
+      - beat_4_granularity_and_consolidation

@@ -39,7 +39,7 @@ code_snippet: |
     const res = await client.messages.create({
       model, tools, messages, tool_choice: toolChoice,
     });
-    if (res.stop_reason === "end_turn") break;
+    if (res.stop_reason !== "tool_use") break;
     await appendToolResults(messages, res);
   }
 options:

@@ -1,0 +1,201 @@
+asset_id: asset_d2_t1_l1_tool_list_lab
+lesson_id: topic-2-1-lesson-1
+widget_kind: what_if_lab
+title: "Company blog editor's tool list"
+task_statement_ids:
+  - "2.1"
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner as they tidy a company blog editor assistant's tool list across five
+  everyday requests. Help them see why duplicate word-search tools (`find_article` and
+  `search_posts`) still clash even when one is named in the system prompt, why a broad
+  untyped `article_task(task, data)` drops required deletion fields and returns long prose
+  instead of yes/no quote checks unless each job has its own typed tool, why lookalike names
+  (`check_article` and `review_article`) need clearer names plus descriptions with example
+  requests and edge cases (so photos are routed to `find_broken_links`), and why a conflicting
+  system-prompt line ("When someone asks for a check, look for spelling mistakes") overrides
+  even full descriptions until removed. Do not reveal which settings reach the goal before
+  the learner runs them.
+lab:
+  form: guess_and_run
+  goal: "Give each of the five requests one tool that clearly fits."
+  controls:
+    - type: options
+      id: search_tools
+      label: "`find_article` and `search_posts` find an article by its words"
+      start: keep_both
+      options:
+        - { id: keep_both, label: "Keep both" }
+        - { id: keep_named, label: "Keep both, name `find_article` in the system prompt" }
+        - { id: merge_search, label: "Merge them into `find_article`" }
+    - type: options
+      id: task_tool
+      label: "`article_task(task, data)` compares quotes, writes summaries and deletes articles"
+      start: keep_broad
+      options:
+        - { id: keep_broad, label: "Keep it" }
+        - { id: split_delete, label: "Take out only `delete_article`" }
+        - { id: split_all, label: "`compare_quote`, `summarize_article`, `delete_article`" }
+    - type: options
+      id: check_tools
+      label: "`check_article` finds broken links and photos, `review_article` finds spelling mistakes"
+      start: keep_names
+      options:
+        - { id: keep_names, label: "Keep the names" }
+        - { id: new_names, label: "`find_broken_links`, `find_spelling_mistakes`" }
+        - { id: full_descriptions, label: "The same two, with full descriptions" }
+    - type: ticks
+      id: prompt_rule
+      joined: true
+      ticks:
+        - id: drop_prompt_line
+          label: 'Take "When someone asks for a check, look for spelling mistakes" out of the system prompt'
+          start: false
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: zero_to_two, label: "0 to 2" }
+      - { id: three_or_four, label: "3 or 4" }
+      - { id: all_five, label: "All 5" }
+  rows:
+    - id: req_search
+      title: '"Open the article about the summer sale"'
+      outcomes:
+        - when: { search_tools: merge_search }
+          right: true
+          text: 'Calls `find_article(query: "summer sale")` -> returns article 108.'
+        - when: { search_tools: keep_named }
+          right: false
+          text: 'Calls `find_article(query: "summer sale")` -> article 108. Claude mostly picks that one, but both fit.'
+        - when: { search_tools: keep_both }
+          right: false
+          text: 'Calls `find_article` or `search_posts` (`"summer sale"`) -> article 108. Claude may pick either one.'
+    - id: req_delete
+      title: '"Delete the second copy, number 214"'
+      outcomes:
+        - when: { task_tool: [split_delete, split_all] }
+          right: true
+          text: 'Calls `delete_article(article_id: 214, reason: "duplicate")` -> deletes copy 214.'
+        - when: { task_tool: keep_broad }
+          right: false
+          text: 'Calls `article_task(task: "delete", data: { id: 214 })` -> deletes 214, and the reason is missing.'
+    - id: req_quote
+      title: '"Does the quote in 214 match the interview?"'
+      outcomes:
+        - when: { task_tool: split_all }
+          right: true
+          text: 'Calls `compare_quote(article_id: 214, source: "interview")` -> returns `match: true` (yes).'
+        - when: { task_tool: [keep_broad, split_delete] }
+          right: false
+          text: 'Calls `article_task(task: "compare", data: { id: 214 })` -> sends back a long text, not yes or no.'
+    - id: req_link
+      title: '"Does the partner link still work?"'
+      outcomes:
+        - when: { check_tools: new_names }
+          right: true
+          text: 'Calls `find_broken_links(target: "partner link")` -> returns status 200 (works).'
+        - when: { check_tools: full_descriptions }
+          right: true
+          text: 'Calls `find_broken_links(target: "partner link")` -> works (example: "Do the links in 90 still work?").'
+        - when: { check_tools: keep_names }
+          right: false
+          text: 'Calls `check_article` or `review_article` (`"partner link"`) -> Claude may pick either one.'
+    - id: req_photos
+      title: '"Check the photos in 214"'
+      outcomes:
+        - when: { check_tools: full_descriptions, drop_prompt_line: true }
+          right: true
+          text: 'Calls `find_broken_links(article_id: 214)` -> 2 broken photos ("Also finds photos that don''t load.").'
+        - when: { check_tools: keep_names, drop_prompt_line: false }
+          right: false
+          text: 'Calls `review_article(article_id: 214)` -> looks for spelling mistakes; the prompt line ties "check" to spelling.'
+        - when: { check_tools: [new_names, full_descriptions], drop_prompt_line: false }
+          right: false
+          text: 'Calls `find_spelling_mistakes(article_id: 214)` -> looks for spelling mistakes; the prompt line overrides the tools.'
+        - when: { check_tools: keep_names, drop_prompt_line: true }
+          right: false
+          text: 'Calls `check_article` or `review_article` (214) -> Claude may pick either one. No description names photos.'
+        - when: { check_tools: new_names, drop_prompt_line: true }
+          right: false
+          text: 'Calls `find_broken_links` or `find_spelling_mistakes` (214) -> Claude may pick either one. No description names photos.'
+  results:
+    - when: { search_tools: keep_both, req_delete: false, req_quote: false, req_link: false, req_photos: false }
+      line: "0 of 5 have a tool that clearly fits."
+      why: "Both `find_article` and `search_posts` do the same word search, so Claude may pick either one for the summer sale request."
+    - when:
+        - { search_tools: keep_both, req_delete: true, req_quote: false, req_link: false, req_photos: false }
+        - { search_tools: keep_both, req_delete: false, req_quote: false, req_link: true, req_photos: false }
+      line: "1 of 5 have a tool that clearly fits."
+      why: "Both `find_article` and `search_posts` do the same word search, so Claude may pick either one for the summer sale request."
+    - when:
+        - { search_tools: keep_both, req_delete: true, req_quote: true, req_link: false, req_photos: false }
+        - { search_tools: keep_both, req_delete: true, req_quote: false, req_link: true, req_photos: false }
+        - { search_tools: keep_both, req_delete: false, req_quote: false, req_link: true, req_photos: true }
+      line: "2 of 5 have a tool that clearly fits."
+      why: "Both `find_article` and `search_posts` do the same word search, so Claude may pick either one for the summer sale request."
+    - when:
+        - { search_tools: keep_both, req_delete: true, req_quote: true, req_link: true, req_photos: false }
+        - { search_tools: keep_both, req_delete: true, req_quote: false, req_link: true, req_photos: true }
+      line: "3 of 5 have a tool that clearly fits."
+      why: "Both `find_article` and `search_posts` do the same word search, so Claude may pick either one for the summer sale request."
+    - when: { search_tools: keep_both, req_delete: true, req_quote: true, req_link: true, req_photos: true }
+      line: "4 of 5 have a tool that clearly fits."
+      why: "Both `find_article` and `search_posts` do the same word search, so Claude may pick either one for the summer sale request."
+    - when: { search_tools: keep_named, req_delete: false, req_quote: false, req_link: false, req_photos: false }
+      line: "0 of 5 have a tool that clearly fits."
+      why: "Naming `find_article` in the system prompt only nudges Claude; because `search_posts` still does the same search, both tools fit the summer sale request."
+    - when:
+        - { search_tools: keep_named, req_delete: true, req_quote: false, req_link: false, req_photos: false }
+        - { search_tools: keep_named, req_delete: false, req_quote: false, req_link: true, req_photos: false }
+      line: "1 of 5 have a tool that clearly fits."
+      why: "Naming `find_article` in the system prompt only nudges Claude; because `search_posts` still does the same search, both tools fit the summer sale request."
+    - when:
+        - { search_tools: keep_named, req_delete: true, req_quote: true, req_link: false, req_photos: false }
+        - { search_tools: keep_named, req_delete: true, req_quote: false, req_link: true, req_photos: false }
+        - { search_tools: keep_named, req_delete: false, req_quote: false, req_link: true, req_photos: true }
+      line: "2 of 5 have a tool that clearly fits."
+      why: "Naming `find_article` in the system prompt only nudges Claude; because `search_posts` still does the same search, both tools fit the summer sale request."
+    - when:
+        - { search_tools: keep_named, req_delete: true, req_quote: true, req_link: true, req_photos: false }
+        - { search_tools: keep_named, req_delete: true, req_quote: false, req_link: true, req_photos: true }
+      line: "3 of 5 have a tool that clearly fits."
+      why: "Naming `find_article` in the system prompt only nudges Claude; because `search_posts` still does the same search, both tools fit the summer sale request."
+    - when: { search_tools: keep_named, req_delete: true, req_quote: true, req_link: true, req_photos: true }
+      line: "4 of 5 have a tool that clearly fits."
+      why: "Naming `find_article` in the system prompt only nudges Claude; because `search_posts` still does the same search, both tools fit the summer sale request."
+    - when: { req_search: true, req_delete: false, req_link: false, req_photos: false }
+      line: "1 of 5 have a tool that clearly fits."
+      why: "Deletion still runs through `article_task(task, data)`, which lacks required deletion inputs, so Claude deletes copy 214 without a reason."
+    - when: { req_search: true, req_delete: false, req_link: true, req_photos: false }
+      line: "2 of 5 have a tool that clearly fits."
+      why: "Deletion still runs through `article_task(task, data)`, which lacks required deletion inputs, so Claude deletes copy 214 without a reason."
+    - when: { req_search: true, req_delete: false, req_link: true, req_photos: true }
+      line: "3 of 5 have a tool that clearly fits."
+      why: "Deletion still runs through `article_task(task, data)`, which lacks required deletion inputs, so Claude deletes copy 214 without a reason."
+    - when: { req_search: true, req_delete: true, req_quote: false, req_link: false, req_photos: false }
+      line: "2 of 5 have a tool that clearly fits."
+      why: "Quote checks still run through `article_task(task, data)`, which sends back a long block of text instead of a yes-or-no answer."
+    - when: { req_search: true, req_delete: true, req_quote: false, req_link: true, req_photos: false }
+      line: "3 of 5 have a tool that clearly fits."
+      why: "Quote checks still run through `article_task(task, data)`, which sends back a long block of text instead of a yes-or-no answer."
+    - when: { req_search: true, req_delete: true, req_quote: false, req_link: true, req_photos: true }
+      line: "4 of 5 have a tool that clearly fits."
+      why: "Quote checks still run through `article_task(task, data)`, which sends back a long block of text instead of a yes-or-no answer."
+    - when: { req_search: true, req_delete: true, req_quote: true, req_link: false }
+      line: "3 of 5 have a tool that clearly fits."
+      why: "`check_article` and `review_article` sound too much alike, so Claude may pick either one when asked about the partner link."
+    - when: { req_search: true, req_delete: true, req_quote: true, req_link: true, req_photos: false, drop_prompt_line: false }
+      line: "4 of 5 have a tool that clearly fits."
+      why: 'The system prompt still says "When someone asks for a check, look for spelling mistakes", which pulls Claude to `find_spelling_mistakes` for the photo check.'
+    - when: { req_search: true, req_delete: true, req_quote: true, req_link: true, req_photos: false, drop_prompt_line: true }
+      line: "4 of 5 have a tool that clearly fits."
+      why: "Even without the conflicting prompt line, neither tool description names photos, so Claude may pick either tool for the photo check."
+    - when: { req_search: true, req_delete: true, req_quote: true, req_link: true, req_photos: true }
+      line: "5 of 5 have a tool that clearly fits."
+      why: "Merging the duplicate search tools, splitting `article_task` into three typed tools, giving the checkers clear names and descriptions with examples and edge cases, and removing the conflicting prompt line gives every request one clear tool."
