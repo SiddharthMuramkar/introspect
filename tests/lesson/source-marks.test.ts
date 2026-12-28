@@ -121,6 +121,24 @@ function toolCall(name: string, args: Record<string, unknown>): Response {
   ]);
 }
 
+function textThenToolCall(content: string, name: string, args: Record<string, unknown>): Response {
+  return sse([
+    { choices: [{ index: 0, delta: { role: 'assistant', content }, finish_reason: null }] },
+    {
+      choices: [
+        {
+          index: 0,
+          delta: {
+            tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name, arguments: JSON.stringify(args) } }],
+          },
+          finish_reason: null,
+        },
+      ],
+    },
+    { choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }], usage },
+  ]);
+}
+
 type StreamEvent = { type: string; delta?: string; data?: Record<string, unknown> };
 
 function eventsOf(stream: string): StreamEvent[] {
@@ -283,6 +301,65 @@ describe('Source marks in a Tutor reply', () => {
     expect(openedAt(savedReply(again.messages), again.citations)).toEqual(shown);
     // The page itself keeps the usual text.
     expect(again.citations.map(({ markExcerpts: _marks, ...rest }) => rest)).toEqual(lesson.citations);
+  });
+
+  it('opens every mark in an "and"/"or" group at its own fact, live and after a reload', async () => {
+    const STDERR = 'Exit code 2 sends stderr back to the model as feedback.';
+    passages.set(1, LIMITS_PASSAGE);
+    passages.set(2, `[Hooks > PreToolUse]\nPreToolUse hooks can deny a tool call before it runs.\n${FILLER}${STDERR}`);
+    const lesson = await openLesson();
+    const live = await lesson.ask('How do spending limits and exit code 2 work?', [
+      reply(
+        'The --max-budget-usd flag stops spending and exit code 2 sends stderr back to the model (see [1] and [2]).\n\n' +
+          'The --max-turns flag ends a run after turns and exit code 2 sends stderr back to the model [1], [2] and [1].'
+      ),
+    ]);
+
+    const shown = openedAt(live.text, live.citations);
+    expect(shown.map((o) => o.index)).toEqual([1, 2, 1, 2, 1]);
+    expect(shown[0].excerpt?.startsWith(CAP)).toBe(true);
+    expect(shown[1].excerpt?.startsWith(STDERR)).toBe(true);
+    expect(shown[2].excerpt?.startsWith(TURNS)).toBe(true);
+    expect(shown[3].excerpt?.startsWith(STDERR)).toBe(true);
+    expect(shown[4].excerpt?.startsWith(TURNS)).toBe(true);
+
+    const again = await lesson.load();
+    expect(openedAt(savedReply(again.messages), again.citations)).toEqual(shown);
+  });
+
+  it('matches fact excerpts after a paragraph break before an ordered list or fenced code block', async () => {
+    passages.set(1, LIMITS_PASSAGE);
+    const lesson = await openLesson();
+
+    const orderedLive = await lesson.ask('Check the budget flag rule.', [
+      textThenToolCall('Checking that rule.', 'search_docs', { query: 'max budget usd' }),
+      reply('1. The --max-budget-usd flag stops spending once it reaches the amount [1].'),
+    ]);
+    expect(orderedLive.text).toBe(
+      'Checking that rule.\n\n1. The --max-budget-usd flag stops spending once it reaches the amount [1].'
+    );
+    const orderedShown = openedAt(orderedLive.text, orderedLive.citations);
+    expect(orderedShown).toHaveLength(1);
+    expect(orderedShown[0].index).toBe(1);
+    expect(orderedShown[0].excerpt?.startsWith(CAP)).toBe(true);
+
+    const orderedReload = await lesson.load();
+    expect(openedAt(savedReply(orderedReload.messages), orderedReload.citations)).toEqual(orderedShown);
+
+    const fenceLive = await lesson.ask('Check the turns flag rule.', [
+      textThenToolCall('Checking that rule.', 'search_docs', { query: 'max turns flag' }),
+      reply('```bash\nclaude -p "hi"\n```\nThe --max-turns flag ends a run after the given number of agent turns [1].'),
+    ]);
+    expect(fenceLive.text).toBe(
+      'Checking that rule.\n\n```bash\nclaude -p "hi"\n```\nThe --max-turns flag ends a run after the given number of agent turns [1].'
+    );
+    const fenceShown = openedAt(fenceLive.text, fenceLive.citations);
+    expect(fenceShown).toHaveLength(1);
+    expect(fenceShown[0].index).toBe(1);
+    expect(fenceShown[0].excerpt?.startsWith(TURNS)).toBe(true);
+
+    const fenceReload = await lesson.load();
+    expect(openedAt(savedReply(fenceReload.messages), fenceReload.citations)).toEqual(fenceShown);
   });
 
   it('leaves marks alone when the passage text is not known', async () => {

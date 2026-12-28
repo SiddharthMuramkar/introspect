@@ -3419,6 +3419,12 @@ async function runProductionTutorTurnRegistered(
             }
 
             if (safeChunk.type === 'text-start') {
+              if (needsParagraphBreak) {
+                const trailingNewlines = sourceMarks.text().match(/\n+$/)?.[0].length ?? 0;
+                if (trailingNewlines < 2) {
+                  sourceMarks.append('\n'.repeat(2 - trailingNewlines));
+                }
+              }
               proseFilters.set(
                 safeChunk.id,
                 createTutorProseFilter({

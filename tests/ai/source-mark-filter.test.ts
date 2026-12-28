@@ -162,6 +162,39 @@ describe('source mark filter', () => {
     }
   });
 
+  it('opens the card at the fact for every mark in an "and"/"or" group', () => {
+    const filler = 'Hooks are shell commands that run at set points in the loop. '.repeat(7);
+    const fact1 = 'Exit code 2 blocks the tool call before it runs.';
+    const fact2 = 'Stderr output is sent back to the model as feedback.';
+    const sources = [
+      source(1, `${filler}\n\n${fact1}`),
+      source(2, `${filler}\n\n${fact2}`),
+    ];
+    const replies = [
+      'Exit code 2 blocks the tool call and sends stderr [1] and [2].',
+      'Exit code 2 blocks the tool call and sends stderr [1] or [2].',
+      'Exit code 2 blocks the tool call and sends stderr (see [1] and [2]).',
+      'Exit code 2 blocks the tool call and sends stderr [1], [2] and [1].',
+    ];
+    for (const reply of replies) {
+      for (const chunk of [1, 5, 1000]) {
+        const { shown, found } = run(reply, chunk, sources);
+        expect(shown).toBe(reply);
+        const expected = [...reply.matchAll(/\[(\d+)\]/g)].map((m) => ({
+          index: Number(m[1]),
+          mark: markKey(reply.slice(0, m.index)),
+          prefix: Number(m[1]) === 1 ? fact1 : fact2,
+        }));
+        expect(found).toHaveLength(expected.length);
+        for (const item of expected) {
+          const hit = found.find((f) => f.index === item.index && f.mark === item.mark);
+          expect(hit, `${reply} [${item.index}] @ ${item.mark}`).toBeDefined();
+          expect(hit?.excerpt.startsWith(item.prefix)).toBe(true);
+        }
+      }
+    }
+  });
+
   it('names no other place when the card already shows the fact', () => {
     expect(run('Exit code 2 blocks the call [1].').found).toEqual([]);
   });

@@ -102,10 +102,10 @@ export function createSourceMarkFilter(ctx: {
     return words.size < 2 || POINTS_BACK_RE.test(claim) ? contentWords(`${previousSentence} ${claim}`) : words;
   };
 
-  const noteExcerpt = (index: number, clause: string, fullClaim: string, shownBefore: string) => {
+  const excerptFor = (index: number, clause: string, fullClaim: string): string | null => {
     const parts = passageOf(index);
     const citation = ctx.getCitations().find((c) => c.index === index);
-    if (!citation || typeof parts === 'string') return;
+    if (!citation || typeof parts === 'string') return null;
     let searchClaim = clause.trim() ? clause : fullClaim;
     if (!clause.trim() || !fits(contentWords(clause), parts)) {
       if (fullClaim.trim() && fits(contentWords(fullClaim), parts)) {
@@ -114,12 +114,11 @@ export function createSourceMarkFilter(ctx: {
         searchClaim = `${previousSentence} ${fullClaim}`;
       }
     }
-    const excerpt = findFactExcerpt({
+    return findFactExcerpt({
       claim: searchClaim,
       shownText: formatSourceCardExcerpt(citation.excerpt, citation.headingPath),
       parts,
     });
-    if (excerpt) ctx.log.onExcerpt({ index, mark: markKey(ctx.log.text() + shownBefore), excerpt });
   };
 
   /** Reads and settles the marks at `start`. Null while that needs more text. */
@@ -186,8 +185,22 @@ export function createSourceMarkFilter(ctx: {
           : kept.map((index) => `[${index}]`).join('');
       const clause = contentWords(said.clause).size >= 2 ? said.clause : claim;
       const fullClaim = `${claim} ${sentenceTail}`.trim();
-      for (const index of new Set(kept)) {
-        noteExcerpt(index, clause, fullClaim, said.shown + space + bracket);
+      const prefix = ctx.log.text() + said.shown + space + bracket;
+      const excerpts = new Map<number, string | null>();
+      const seen = new Set<string>();
+      for (const item of text.matchAll(/\[(\d{1,3})\]/g)) {
+        const index = Number(item[1]);
+        let excerpt = excerpts.get(index);
+        if (excerpt === undefined) {
+          excerpt = excerptFor(index, clause, fullClaim);
+          excerpts.set(index, excerpt);
+        }
+        if (!excerpt) continue;
+        const mark = markKey(prefix + text.slice(0, item.index));
+        const key = `${index}:${mark}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        ctx.log.onExcerpt({ index, mark, excerpt });
       }
       return { output: space + bracket + text, end };
     }
