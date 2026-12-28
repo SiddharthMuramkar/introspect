@@ -257,6 +257,7 @@ export interface TopicDetailTopicTestDTO {
   unlocked: true;
   completed?: boolean;
   latestAccuracyPct?: number | null;
+  hasUncoveredSlots?: boolean;
   mostMissedStep?: ResultsTeachingStepDTO | null;
 }
 
@@ -1954,6 +1955,7 @@ export interface ResolveTopicDetailPrimaryActionInput {
     | 'href'
     | 'completed'
     | 'latestAccuracyPct'
+    | 'hasUncoveredSlots'
     | 'mostMissedStep'
   >[];
   mastery: Pick<MasterySummaryDTO, 'band'>;
@@ -2050,6 +2052,11 @@ export function resolveTopicDetailPrimaryAction(
 
   if (orderedTests.length > 0 && mastery.band !== 'mastered') {
     const retakeTest = [...orderedTests].sort((a, b) => {
+      const hasUncoveredA = Boolean(a.hasUncoveredSlots);
+      const hasUncoveredB = Boolean(b.hasUncoveredSlots);
+      if (hasUncoveredA !== hasUncoveredB) {
+        return hasUncoveredA ? -1 : 1;
+      }
       const accA =
         typeof a.latestAccuracyPct === 'number' && Number.isFinite(a.latestAccuracyPct)
           ? a.latestAccuracyPct
@@ -2158,7 +2165,7 @@ export async function getTopicDetailForLearner(
         )
       : Promise.resolve({ rows: [] as RawLearnerLessonProgressRow[] });
   const queryTopicTestForms = () =>
-    // Explicitly select ONLY public form metadata and item count — NEVER item_keys or item_options
+    // Explicitly select ONLY public form metadata, item count, and opaque slot IDs — NEVER item_keys or item_options
     db.query<{
       form_id: string;
       stable_form_id: string;
@@ -2169,6 +2176,7 @@ export async function getTopicDetailForLearner(
       display_order: number;
       description: string;
       item_count: string;
+      active_slot_ids: string[] | null;
     }>(
       `SELECT
          af.form_id,
@@ -2181,7 +2189,20 @@ export async function getTopicDetailForLearner(
          af.description,
          (SELECT count(*)::text FROM form_items fi
            WHERE fi.content_release_id = af.content_release_id
-             AND fi.form_id = af.form_id) AS item_count
+             AND fi.form_id = af.form_id) AS item_count,
+         COALESCE(
+           (SELECT array_agg(i.slot_id ORDER BY fi.display_order ASC)
+              FROM form_items fi
+              JOIN items i
+                ON i.content_release_id = fi.content_release_id
+               AND i.item_id = fi.item_id
+             WHERE fi.content_release_id = af.content_release_id
+               AND fi.form_id = af.form_id
+               AND i.item_kind = 'topic_test'
+               AND i.status = 'active'
+               AND i.slot_id IS NOT NULL),
+           ARRAY[]::text[]
+         ) AS active_slot_ids
        FROM assessment_forms af
       WHERE af.content_release_id = $1
         AND af.form_kind = 'topic_test'
@@ -2419,6 +2440,13 @@ export async function getTopicDetailForLearner(
     };
   });
 
+  const hasValidEvidenceBySlotId = new Map<string, boolean>();
+  for (const slot of masterySnapshot.slots) {
+    if (slot.topicId === matchedTopic.topicId) {
+      hasValidEvidenceBySlotId.set(slot.slotId, slot.hasValidEvidence);
+    }
+  }
+
   const sortedTopicTestRows = [...topicTestFormsRes.rows].sort((a, b) =>
     compareTopicTestsForDisplay(
       { formRole: a.form_role, displayOrder: a.display_order, formId: a.form_id },
@@ -2434,6 +2462,10 @@ export async function getTopicDetailForLearner(
       latestTopicTestAccuracyByFormId.get(row.form_id) ??
       latestTopicTestAccuracyByFormId.get(row.stable_form_id) ??
       null;
+    const activeSlotIds = row.active_slot_ids ?? [];
+    const hasUncoveredSlots = activeSlotIds.some(
+      (slotId) => !hasValidEvidenceBySlotId.get(slotId)
+    );
     const mostMissedStep =
       mostMissedStepByFormId.get(row.form_id) ??
       mostMissedStepByFormId.get(row.stable_form_id) ??
@@ -2459,6 +2491,7 @@ export async function getTopicDetailForLearner(
       unlocked: true,
       completed,
       latestAccuracyPct,
+      hasUncoveredSlots,
       ...(mostMissedStep ? { mostMissedStep } : {}),
     };
   });

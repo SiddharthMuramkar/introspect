@@ -439,7 +439,7 @@ export function reconcileSavedResponse(params: {
   const effectiveSavedAnsTs = savedAnsTs ?? (kind === 'answer' ? sentAnswerUpdatedAtMs : null);
   const serverCoversLocalAnswer =
     localAnsTs === null
-      ? effectiveSavedAnsTs !== null || kind === 'answer'
+      ? true
       : effectiveSavedAnsTs !== null && effectiveSavedAnsTs >= localAnsTs;
 
   const nextSelectedOptionId = serverCoversLocalAnswer
@@ -451,7 +451,7 @@ export function reconcileSavedResponse(params: {
   const effectiveSavedFlagTs = savedFlagTs ?? (kind === 'flag' ? sentFlagUpdatedAtMs : null);
   const serverCoversLocalFlag =
     localFlagTs === null
-      ? effectiveSavedFlagTs !== null || kind === 'flag'
+      ? true
       : effectiveSavedFlagTs !== null && effectiveSavedFlagTs >= localFlagTs;
 
   const nextFlagged = serverCoversLocalFlag

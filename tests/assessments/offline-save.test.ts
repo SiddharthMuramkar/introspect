@@ -34,6 +34,7 @@ import {
   writeAttemptOfflineEntry,
 } from '@/lib/assessments/offline-buffer';
 import {
+  hydrateResponsesFromDeviceBuffer,
   mergeServerItemsIntoResponses,
   reconcileSavedResponse,
   type LocalResponseMap,
@@ -378,6 +379,127 @@ describe('Ticket #150 Slice 2 — Retry schedule, request timeouts, copy formatt
     expect(reconciled.nextEntry.answerUpdatedAtMs).toBe(5_000);
     expect(reconciled.shouldClearAnswerUnconfirmed).toBe(false);
     expect(reconciled.shouldClearFlagUnconfirmed).toBe(true);
+  });
+
+  it('keeps untouched flag confirmed after saving an answer so reload never triggers spurious flag PUTs', () => {
+    const localStorage = createMemoryStorage();
+    vi.stubGlobal('window', { localStorage });
+
+    const learnerId = 'learner_reload_166';
+    const attemptId = 'att_reload_166';
+
+    // Learner answers Q1 without ever toggling Flag.
+    writeAttemptOfflineEntry(learnerId, attemptId, {
+      itemPosition: 0,
+      selectedOptionId: 'opt_0_a',
+      flagged: false,
+      sequenceRev: 1,
+      updatedAt: '2026-12-28T10:00:01.000Z',
+      confirmed: false,
+      answerUpdatedAtMs: 1_000,
+      flagUpdatedAtMs: null,
+      answerConfirmed: false,
+      flagConfirmed: true,
+      serverConfirmedOptionId: null,
+    });
+
+    const reconciled = reconcileSavedResponse({
+      learnerId,
+      attemptId,
+      itemPosition: 0,
+      payloadSequenceRev: 1,
+      kind: 'answer',
+      sentAnswerUpdatedAtMs: 1_000,
+      saved: {
+        ok: true,
+        stale: false,
+        itemPosition: 0,
+        selectedOptionId: 'opt_0_a',
+        flagged: false,
+        sequenceRev: 1,
+        savedAt: '2026-12-28T10:00:01.050Z',
+        answerUpdatedAtMs: 1_000,
+        flagUpdatedAtMs: null,
+      },
+      latestLocal: {
+        selectedOptionId: 'opt_0_a',
+        flagged: false,
+        sequenceRev: 1,
+        updatedAt: '2026-12-28T10:00:01.000Z',
+        answerUpdatedAtMs: 1_000,
+        flagUpdatedAtMs: null,
+      },
+    });
+
+    expect(reconciled.shouldClearAnswerUnconfirmed).toBe(true);
+    expect(reconciled.shouldClearFlagUnconfirmed).toBe(true);
+    expect(getUnconfirmedAnswerOfflineEntries(learnerId, attemptId)).toEqual([]);
+    expect(getUnconfirmedFlagOfflineEntries(learnerId, attemptId)).toEqual([]);
+
+    // Reloading the attempt from server + device buffer must report ZERO unconfirmed mutations.
+    const reloadedItem = makeItem(0, {
+      selectedOptionId: 'opt_0_a',
+      flagged: false,
+      sequenceRev: 1,
+      updatedAt: '2026-12-28T10:00:01.050Z',
+      answerUpdatedAtMs: 1_000,
+      flagUpdatedAtMs: null,
+    });
+    const hydrated = hydrateResponsesFromDeviceBuffer(
+      { 0: reloadedItem.response },
+      [reloadedItem],
+      readAttemptOfflineBuffer(learnerId, attemptId)
+    );
+    expect(hydrated.unconfirmedAnswerPositions).toEqual([]);
+    expect(hydrated.unconfirmedFlagPositions).toEqual([]);
+    expect(hydrated.unconfirmedPositions).toEqual([]);
+
+    // Symmetrically, toggling a flag on an unanswered question must keep untouched answer confirmed.
+    writeAttemptOfflineEntry(learnerId, attemptId, {
+      itemPosition: 1,
+      selectedOptionId: null,
+      flagged: true,
+      sequenceRev: 1,
+      updatedAt: '2026-12-28T10:00:02.000Z',
+      confirmed: false,
+      answerUpdatedAtMs: null,
+      flagUpdatedAtMs: 2_000,
+      answerConfirmed: true,
+      flagConfirmed: false,
+      serverConfirmedOptionId: null,
+    });
+
+    const flagReconciled = reconcileSavedResponse({
+      learnerId,
+      attemptId,
+      itemPosition: 1,
+      payloadSequenceRev: 1,
+      kind: 'flag',
+      sentFlagUpdatedAtMs: 2_000,
+      saved: {
+        ok: true,
+        stale: false,
+        itemPosition: 1,
+        selectedOptionId: null,
+        flagged: true,
+        sequenceRev: 1,
+        savedAt: '2026-12-28T10:00:02.050Z',
+        answerUpdatedAtMs: null,
+        flagUpdatedAtMs: 2_000,
+      },
+      latestLocal: {
+        selectedOptionId: null,
+        flagged: true,
+        sequenceRev: 1,
+        updatedAt: '2026-12-28T10:00:02.000Z',
+        answerUpdatedAtMs: null,
+        flagUpdatedAtMs: 2_000,
+      },
+    });
+    expect(flagReconciled.shouldClearFlagUnconfirmed).toBe(true);
+    expect(flagReconciled.shouldClearAnswerUnconfirmed).toBe(true);
+    expect(getUnconfirmedAnswerOfflineEntries(learnerId, attemptId)).toEqual([]);
+    expect(getUnconfirmedFlagOfflineEntries(learnerId, attemptId)).toEqual([]);
   });
 });
 
