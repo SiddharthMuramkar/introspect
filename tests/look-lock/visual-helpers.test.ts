@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { captureUnclippedLessonRegion, captureUnclippedWidget } from './helpers';
+import { captureUnclippedLessonRegion, captureUnclippedWidget } from '../visual/helpers';
 
 function createMockPage(boundingBox: {
   x: number;
