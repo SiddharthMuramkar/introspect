@@ -1496,7 +1496,8 @@ describe('Ticket #34 — Opt-in 1-to-1 Resumable Topic Test Debrief, Server-Buil
     expect(finalPrompt).toContain('[1]');
     if (searchFirst) {
       expect(JSON.stringify(payloads.at(-1)?.messages.slice(1))).toContain('hookSpecificOutput');
-      expect(finalPrompt).not.toContain('SEARCH_EXCERPT_END');
+      // Search results reach the Tutor uncut.
+      expect(finalPrompt).toContain('SEARCH_EXCERPT_END');
     }
     expect(stream).toContain(searchFirst ? '"widgetKind":"concept_check"' : '"widgetKind":"config_inspector"');
     expect(stream).toContain('The PreToolUse hook gates the tool before execution [1].');

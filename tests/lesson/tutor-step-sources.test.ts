@@ -28,6 +28,12 @@ const RELEASE = 'rel-step-sources';
 const NAMESPACE = 'ns-step-sources';
 const CORPUS = '2026-12-23';
 
+/**
+ * The longest that eight old messages can be for the Tutor to still get all of them. Measured on the
+ * code before #154 (7ead187) with the Lesson and the 16 listed passages of the test that uses it.
+ */
+const LAST_LENGTH_WITH_ALL = 3_075;
+
 interface ModelRequest {
   messages: Array<{ role: string; content: unknown }>;
   tools?: Array<{ function: { name: string } }>;
@@ -527,5 +533,50 @@ describe('Sources of the Step in a Tutor message', () => {
       for (const c of [docs[0], docs[7], guide, ...found]) expect(sent).toContain(c.chunkText);
       expect(sent).not.toContain('Doc 9, begins here.');
     });
+  });
+
+  it('keeps the same old messages in a long conversation as with the short sources before', async () => {
+    useIndex(Array.from({ length: 16 }, (_, i) =>
+      chunk(`${i % 2 ? 'agent-sdk' : 'claude-code'}/hooks#listed-${i}`, 0, passage(`Listed ${i},`))
+    ));
+    const requests = useModel(() => reply('Yes [1].'));
+    const full = [
+      ...Array.from({ length: 13 }, (_, i) =>
+        stepSource(i + 1, 'docs', [
+          chunk(`claude-code/settings#s${i + 1}`, 0, passage(`Doc ${i + 1},`, 1700)),
+        ])
+      ),
+      stepSource(14, 'exam_guide', [
+        chunk('exam-guide/ccar-f-v1.2#1-5', 0, passage('Guide', 1800)),
+      ]),
+    ];
+
+    /** Which of eight old messages of this length the Tutor still gets in full. */
+    async function keptMessages(chars: number): Promise<string[]> {
+      const lesson = await openLesson();
+      await dbQuery(
+        `INSERT INTO messages (session_id, seq, role, message_text)
+         SELECT $1, seq + 1, CASE WHEN seq % 2 = 1 THEN 'user' ELSE 'assistant' END,
+                jsonb_build_object('id', 'old_' || seq,
+                  'role', CASE WHEN seq % 2 = 1 THEN 'user' ELSE 'assistant' END,
+                  'parts', jsonb_build_array(jsonb_build_object('type', 'text', 'text',
+                    'Old ' || seq || ' ' || repeat('x', $2::int))))::text
+           FROM generate_series(1, 8) AS seq`,
+        [lesson.sessionId, chars]
+      );
+      await lesson.ask('What does it do?');
+      return requests
+        .at(-1)!
+        .messages.flatMap((m) => textOf(m.content).match(/^(?:<learner_message>\n)?(Old \d) x+/)?.[1] ?? []);
+    }
+
+    const all = ['Old 1', 'Old 2', 'Old 3', 'Old 4', 'Old 5', 'Old 6', 'Old 7', 'Old 8'];
+    for (const sources of [[], full]) {
+      if (sources.length > 0) await storeStepSources(0, sources);
+      expect(await keptMessages(LAST_LENGTH_WITH_ALL)).toEqual(all);
+      expect(await keptMessages(LAST_LENGTH_WITH_ALL + 1)).toEqual(all.slice(4));
+      expect(await keptMessages(12_000)).toEqual(all.slice(6));
+    }
+    expect(lastUserText(requests.at(-1)!)).toContain(full[12].parts[0].text);
   });
 });
