@@ -649,6 +649,8 @@ export function LessonPersistentBottomBar({
 
   const backDisabled = progressBusy || currentBeatIndex <= 0;
   const activeFixStepAction = lessonView === 'step' ? fixStepAction : null;
+  const primaryStepButtonClassName =
+    'btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5';
 
   return (
     <div
@@ -687,7 +689,7 @@ export function LessonPersistentBottomBar({
                 onClick={activeFixStepAction.onAdvance}
                 data-testid="step-next-fix-button"
                 data-fix-last={activeFixStepAction.isLastFix ? 'true' : 'false'}
-                className="btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5"
+                className={primaryStepButtonClassName}
               >
                 <span>{activeFixStepAction.label}</span>
                 <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -698,7 +700,7 @@ export function LessonPersistentBottomBar({
                 disabled={progressBusy}
                 onClick={() => onAdvanceStep(currentBeatIndex)}
                 data-testid="step-next-button"
-                className="btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5"
+                className={primaryStepButtonClassName}
               >
                 <span>Next step</span>
                 <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -716,7 +718,7 @@ export function LessonPersistentBottomBar({
                 onClick={showSeeQuizResult ? onCompleteLesson : onStartQuiz}
                 data-testid="take-quiz-button"
                 data-quiz-action={showSeeQuizResult ? 'see-result' : 'take-quiz'}
-                className="btn-primary !min-h-10 gap-1 !px-3.5 whitespace-nowrap shadow-[0_1px_12px_rgb(252_224_177/0.16)] sm:!px-5"
+                className={primaryStepButtonClassName}
               >
                 <span>{showSeeQuizResult ? 'See your quiz result' : 'Take the quiz'}</span>
                 <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
