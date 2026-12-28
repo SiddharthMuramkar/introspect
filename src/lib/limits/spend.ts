@@ -14,33 +14,15 @@ import { getServerClock, isTestAdaptersEnabled } from '@/lib/testing/adapters';
 import { TUTOR_FALLBACK_AVAILABILITY_GUIDANCE } from './degradation';
 import { LITHOSAI_BASE_PRICING, MICROUSD_PER_USD } from './pricing';
 import {
+  SPEND_RESERVATION_TURN_KEY_SQL,
   resolveTutorQuotaConfig,
+  spendReservationTurnKeySql,
   type QuotaRejectionReason,
   type TutorQuotaConfig,
   type TutorQuotaMode,
 } from './quotas';
 
-/**
- * Shared canonical `turn_key` SQL expression used by `reserveTutorAttemptBudget`
- * and guest usage counters (`getGuestTutorUsage`) so UI counts and quota enforcement
- * count billable turns identically (tutor-quota-F11 / observability-spend-telemetry-F11).
- */
-export function spendReservationTurnKeySql(alias = ''): string {
-  const p = alias ? `${alias}.` : '';
-  return `CASE
-  WHEN ${p}turn_id IS NOT NULL THEN 'turn:' || ${p}turn_id
-  WHEN ${p}attempt_number = 1
-    AND ${p}logical_turn_id IS NOT NULL
-    AND ROW_NUMBER() OVER (
-          PARTITION BY ${p}logical_turn_id, ${p}attempt_number
-          ORDER BY ${p}created_at ASC, ${p}id ASC
-        ) > 1
-    THEN 'dup:' || ${p}id
-  ELSE 'lt:' || COALESCE(${p}logical_turn_id, ${p}id)
-END`;
-}
-
-export const SPEND_RESERVATION_TURN_KEY_SQL = spendReservationTurnKeySql();
+export { SPEND_RESERVATION_TURN_KEY_SQL, spendReservationTurnKeySql };
 
 /**
  * Shared SQL expressions for crash recovery after `inFlightLeaseMs` (#146):
