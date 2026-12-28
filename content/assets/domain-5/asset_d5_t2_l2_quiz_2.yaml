@@ -49,7 +49,7 @@ server_only:
       itself, so a few retries make sense. An expired password can't, so it goes straight
       to a person.
   explanation_summary: >
-    Ask whether the same call could work in a minute. Timeouts, rate limits (HTTP 429) and
+    Ask whether the same call could work later, without anyone changing anything. Timeouts, rate limits (HTTP 429) and
     outages (HTTP 503) might, so retry them a few times. Refused access, such as HTTP 403 or
     an expired password, won't until someone fixes it.
   grading_source_refs:

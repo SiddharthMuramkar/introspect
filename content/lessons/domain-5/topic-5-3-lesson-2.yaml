@@ -41,6 +41,7 @@ out_of_scope_guardrails:
 widget_asset_ids:
   - asset_d5_t3_l2_provenance_walkthrough
   - asset_d5_t3_l2_provenance_concept_check
+  - asset_d5_t3_l2_claim_handoff_lab
 
 quiz_asset_ids:
   - asset_d5_t3_l2_quiz_1
@@ -89,12 +90,13 @@ teaching_beats:
       metadata lets stale guidance masquerade as current truth. Attach publication dates,
       effective windows, and version identifiers to every extracted passage. A newer source
       replaces an older one only if it explicitly says so or holds authority over the same
-      rule; otherwise, show both with their dates and authority.
+      rule, and a new rule can take effect on a later date—until that date arrives, the old
+      rule still holds; otherwise, show both with their dates and authority.
     exam_traps:
       - "Stripping document dates during text chunking so outdated memos compete equally with current standards"
       - "Silently deleting older documents without noting that policy changed on a specific effective date"
-      - "Assuming a newer publication date automatically overrides an older authoritative rule without supersession or shared authority"
-    check_goal: "Learner preserves temporal metadata and checks explicit supersession or shared authority before letting a newer source win."
+      - "Assuming a newer publication date automatically overrides an older authoritative rule without supersession, shared authority, or checking whether its effective date has started yet"
+    check_goal: "Learner preserves temporal metadata and checks explicit supersession, shared authority, and effective start dates before letting a newer source win."
     asset_ids:
       - asset_d5_t3_l2_provenance_walkthrough
     pinned_source_refs:
@@ -103,12 +105,12 @@ teaching_beats:
     learner:
       title: "When sources carry different dates"
       explain: |
-        Policies and figures expire. Keep publication dates, effective periods and version notes (**temporal metadata**) attached to every passage, for example in a document's `context` notes field or a structured record. Without them, an old memo can pass for a current rule.
+        Policies and figures expire. Keep publication dates, effective periods and version notes (**temporal metadata**) attached to every passage, such as in a document's `context` field or structured record. Without them, an old memo can pass for a current rule.
 
-        A newer source replaces, or **supersedes**, an older one if it says so, or if it has authority over the same rule. Check how much it replaces. Otherwise, show both.
+        A newer source replaces, or **supersedes**, an older one if it says so, or holds authority over the same rule — and a new rule can start later; until then the old one holds. Check how much it replaces; otherwise, show both.
 
-        Suppose a 2019 city code allows 60 seats. A 2023 state code outranks it and allows 45, but doesn't mention the city code. The report should give 45, then the 60 it replaces, with both dates, and why the state code wins, so readers holding the old figure understand.
-      try_it: "Work through Decision 2 below to decide how a safety brief should handle two dated advisories, and stop after Decision 2."
+        Suppose a 2019 city code allows 60 seats, and a 2023 state code outranks it at 45. Report 45, then the 60 it replaced, with both dates and why the state code wins.
+      try_it: "Work through Decision 2 below to decide how a safety brief should handle two dated advisories."
       opener: "Look at Decision 2. Two official advisories cover the same store. What in them tells you how they relate?"
       starters:
         - "What if an older document has no date at all?"
@@ -152,19 +154,23 @@ teaching_beats:
   - beat_id: beat_4_provenance_across_subagents
     title: "Carrying Provenance Through Multi-Agent Synthesis & Compaction"
     target_concept: >
-      In coordinator-subagent research pipelines, free-text worker summaries and plain-prose
-      compaction often drop source URIs before the coordinator drafts the final memo. Require
-      structured claim-evidence payloads from every subagent, enforce schema validation,
-      preserve those bindings across compaction via custom compaction instructions, and run
-      built-in Claude API citations in a separate pass from strict JSON structured outputs to
-      avoid HTTP 400 incompatibility.
+      In coordinator-subagent research pipelines, free-text worker summaries drop source URIs,
+      dates, methods, and source caveats (such as a source's own words on how sure it is),
+      separate per-agent citation lists collide on [1]/[2] when joined unless each source gets
+      one shared ID, and leaving conflicts to a writing agent drops the disputed figure instead
+      of the coordinator deciding how both enter the report before writing. In the Claude API,
+      custom compaction summary instructions replace the standard ones (so they must name
+      everything that stays), and built-in citations (`citations.enabled`) return HTTP 400 with
+      strict JSON (`output_config.format`), so run citations in a separate request that receives
+      the source documents.
     exam_traps:
-      - "Letting research subagents return uncited narrative paragraphs to a synthesis coordinator"
-      - "Dropping citation identifiers during intermediate prompt compaction steps"
-      - "Enabling built-in API citations alongside strict JSON structured outputs in the same request"
-    check_goal: "Learner designs end-to-end claim-evidence schemas that survive multi-agent synthesis, compaction, and API citation constraints."
+      - "Letting research subagents return uncited narrative paragraphs or bare links without dates, methods, and source caveats"
+      - "Merging per-subagent numbered source lists without assigning one shared ID per source, causing citation collisions"
+      - "Letting a writing agent resolve conflicting numbers instead of having the coordinator settle disputed claims before writing"
+      - "Writing brief custom API compaction instructions that omit everything else to keep, or combining built-in citations with strict JSON output_config.format in one request"
+    check_goal: "Learner configures structured claim-evidence handoffs (with quote, date, method, and source caveat), unique shared source IDs across subagents, and coordinator conflict resolution before writing."
     asset_ids:
-      - asset_d5_t3_l2_provenance_walkthrough
+      - asset_d5_t3_l2_claim_handoff_lab
     pinned_source_refs:
       - "platform/citations#feature-compatibility"
       - "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
@@ -172,30 +178,28 @@ teaching_beats:
     learner:
       title: "Carry source links through every handoff"
       explain: |
-        Even when a specialist subagent finds exact clauses, source attribution vanishes if it passes plain text to a coordinator or if a long thread goes through **compaction** (shrinking older turns into a summary).
+        Source links vanish when subagents pass plain text or when a long thread compacts. Require structured **claim-evidence** records carrying the claim, source link, quote (including a source's own words on how sure it is), date and method. When joining subagents' source lists, give each source one shared ID so separate `[1]`s don't clash, and let the coordinator decide how conflicting numbers enter the report before writing.
 
-        Keep provenance intact end to end by requiring every subagent to emit structured **claim-evidence** records — claim, source ID or link, publication date, section anchor, and exact quote. Tell compaction, in its custom instructions, to keep those records as they are.
-
-        In the Claude API, built-in citations (`citations.enabled`) cannot share a request with strict JSON formatting (`output_config.format`), which returns an HTTP 400 error. Pass structured records between subagents and run built-in citations in a separate pass.
-      try_it: "Return to the walkthrough below for Decision 3 and pick a multi-agent design for a long thread that needs verified citations."
-      opener: "Read Decision 3. Follow one source link from a subagent's finding to the final brief. In each design, where could it get lost or the request fail?"
+        In the API, your own summary instructions for **compaction** replace the standard ones, so they must name all that stays. Built-in citations (`citations.enabled`) return HTTP 400 with strict JSON (`output_config.format`); pass structured records between agents, and send the source documents in the separate citations request.
+      try_it: 'Two subagents research a shop: web stats say 58% buy on phones, an older survey 41% ("early estimate"), logs show old-phone checkout failures. Guess, click **Run**, and test settings.'
+      opener: "One subagent found 58% in last month's web statistics and 41% ('an early estimate') in a two-year-old survey; the other found old phones failing at checkout in error logs and support tickets. Guess what the starting settings produce, click Run, and watch what changes in each row."
       starters:
-        - "What should my compaction instructions say verbatim?"
-        - "How should I validate citations before sending a brief?"
-        - "What if a subagent returns a claim without a quote?"
+        - "What happens if I only pass a short custom compaction instruction in the API?"
+        - "Why must the separate citations request receive the source documents?"
+        - "How should a coordinator combine numbered source lists from two subagents?"
 
 checked_facts:
   - id: citations_and_strict_json_do_not_mix
-    wrong_belief: "With a corrected schema or another try, built-in citations and strict JSON output work in one request."
-    fact: "A request that turns on built-in citations for a document or search result and also sets output_config.format, the setting for strict JSON output, gets a 400 error, so use only one of the two in each request."
+    wrong_belief: "Built-in citations work alongside strict JSON output in one request, or custom compaction instructions merely add to the API defaults."
+    fact: "A request with built-in citations (`citations.enabled`) and strict JSON (`output_config.format`) gets a 400 error, so send the source documents in a separate citations request; likewise, custom compaction summary instructions in the API replace the standard instructions rather than appending to them, so they must name everything that stays."
     sources:
       - "platform/citations#feature-compatibility"
     official_url: "https://platform.claude.com/docs/en/build-with-claude/citations#feature-compatibility"
     steps:
       - beat_4_provenance_across_subagents
   - id: newer_figure_does_not_always_win
-    wrong_belief: "The newest figure is always the right one."
-    fact: "When two trustworthy sources give different figures, show both with their sources instead of picking one without a good reason, and give the dates, so that a change over time is not mistaken for a contradiction."
+    wrong_belief: "The newest figure or published rule is always the one that applies today."
+    fact: "When two trustworthy sources give different figures, show both with their sources, dates, methods and caveats instead of picking one silently; also check effective dates, because a new rule can start on a later date and until then the old rule holds."
     sources:
       - "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
       - "exam-guide/ccar-f-v1.2#page-27-exercise-4-design-and-debug-a-multi-agen"
@@ -204,8 +208,8 @@ checked_facts:
       - beat_2_temporal_metadata
       - beat_3_surfacing_conflicts
   - id: each_claim_needs_its_own_source
-    wrong_belief: "A list of links at the end of a report shows where its claims come from."
-    fact: "Give each claim in a report its own source and the exact words that support it, so that a reader can check it."
+    wrong_belief: "A footer link list, separate per-subagent reference numbers, or letting the writer smooth over conflicts keeps provenance intact."
+    fact: "Give each claim its own source, exact quote (including the source's own words on certainty), date and method; assign one unique ID per source when joining subagent lists so numbers don't clash, and have the coordinator decide how conflicting numbers go in before writing."
     sources:
       - "exam-guide/ccar-f-v1.2#page-24-task-statement-56-preserve-information-p"
       - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"

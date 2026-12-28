@@ -262,6 +262,7 @@ widget_assets:
 - assets/domain-5/asset_d5_t2_l1_quiz_1.yaml
 - assets/domain-5/asset_d5_t2_l1_quiz_2.yaml
 - assets/domain-5/asset_d5_t2_l1_quiz_3.yaml
+- assets/domain-5/asset_d5_t2_l2_crash_recovery_lab.yaml
 - assets/domain-5/asset_d5_t2_l2_error_prop_concept_check.yaml
 - assets/domain-5/asset_d5_t2_l2_error_propagation_arch.yaml
 - assets/domain-5/asset_d5_t2_l2_quiz_1.yaml
@@ -269,9 +270,11 @@ widget_assets:
 - assets/domain-5/asset_d5_t2_l2_quiz_3.yaml
 - assets/domain-5/asset_d5_t3_l1_calibration_concept_check.yaml
 - assets/domain-5/asset_d5_t3_l1_calibration_walkthrough.yaml
+- assets/domain-5/asset_d5_t3_l1_review_limits_lab.yaml
 - assets/domain-5/asset_d5_t3_l1_quiz_1.yaml
 - assets/domain-5/asset_d5_t3_l1_quiz_2.yaml
 - assets/domain-5/asset_d5_t3_l1_quiz_3.yaml
+- assets/domain-5/asset_d5_t3_l2_claim_handoff_lab.yaml
 - assets/domain-5/asset_d5_t3_l2_provenance_concept_check.yaml
 - assets/domain-5/asset_d5_t3_l2_provenance_walkthrough.yaml
 - assets/domain-5/asset_d5_t3_l2_quiz_1.yaml
