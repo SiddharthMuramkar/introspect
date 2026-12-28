@@ -726,9 +726,12 @@ export function highlightCodeLine(
     return highlightInlineBackticks(line);
   }
 
-  // JSON and TypeScript/JavaScript tokenizer (color-only, exact character fidelity)
+  // JSON and TypeScript/JavaScript tokenizer (color-only, exact character fidelity).
+  // JSON mode highlights only JSON literals, double-quoted strings, numbers, punctuation, and comments.
   const tokenRegex =
-    /(\/\/.*$|"(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:true|false|null|undefined|const|let|var|function|return|async|await|export|import|from|if|else|switch|case|break|type|interface|new|throw|try|catch|for|while|of|in)\b|\b-?\d+(?:\.\d+)?\b|[{}[\],:])/g;
+    lang === 'json'
+      ? /(\/\/.*$|"(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|\b-?\d+(?:\.\d+)?\b|[{}[\],:])/g
+      : /(\/\/.*$|"(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:true|false|null|undefined|const|let|var|function|return|async|await|export|import|from|if|else|switch|case|break|type|interface|new|throw|try|catch|for|while|of|in)\b|\b-?\d+(?:\.\d+)?\b|[{}[\],:])/g;
   const parts: ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;

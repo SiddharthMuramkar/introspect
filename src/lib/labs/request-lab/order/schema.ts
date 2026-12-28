@@ -3,6 +3,7 @@ import { MAX_LAB_COMBINATIONS } from '../../shared/limits';
 import { listOrders, placeParts, readFromCache } from '../../shared/orders';
 import {
   addDuplicateIdIssues,
+  addMessageJsonIssue,
   LabCodeSchema,
   LabIdSchema,
   LabLineSchema,
@@ -68,6 +69,8 @@ export const OrderLabSchema = z
   .strict()
   .superRefine((lab, ctx) => {
     addDuplicateIdIssues(lab.parts.map((p) => p.id), 'part id', ['parts'], ctx);
+    addMessageJsonIssue(lab.first_request.code, 'assistant', ['first_request', 'code'], ctx);
+    addMessageJsonIssue(lab.second_request.code, 'assistant', ['second_request', 'code'], ctx);
     const movable = lab.parts.filter((p) => !p.fixed).map((p) => p.id);
     if (movable.length < 2 || movable.length > 4) {
       ctx.addIssue({ code: 'custom', path: ['parts'], message: 'Two to four parts can move' });

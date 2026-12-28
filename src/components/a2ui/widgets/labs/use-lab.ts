@@ -349,11 +349,16 @@ export function useLab<TScreen, TDraft, TAction extends { type: string }>(
         const freshLab = isRecord(fresh?.state?.lab) ? fresh.state.lab : null;
         const freshCount = Number(freshLab?.actionCount ?? actionCount);
         if (freshLab?.lastSubmissionId === lost.submissionId) {
-          // It ran. Work changed since then stays, because only the sent draft is settled.
-          if (canonicalDeepEqual(lost.args.labDraft, draft)) {
-            callbacks.onClearSurfaceDraft?.(surfaceId);
-          }
-          if (isRepeat || action.type !== 'reset') {
+          // It ran. Clear the lost marker so any follow-up action is tracked independently.
+          lostRef.current = null;
+          const sameAction = canonicalDeepEqual(lost.args.action, action);
+          const draftFits =
+            freshLab.screen !== undefined &&
+            canonicalDeepEqual(cleanDraft(freshLab.screen as TScreen, draft), draft);
+          if (isRepeat || (action.type !== 'reset' && (!sameAction || !draftFits))) {
+            if (canonicalDeepEqual(lost.args.labDraft, draft) || !draftFits) {
+              callbacks.onClearSurfaceDraft?.(surfaceId);
+            }
             finish(lost.args.action, freshCount);
             return;
           }

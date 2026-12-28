@@ -6,14 +6,45 @@ import { MAX_ONE_LINE_CHARS } from './limits';
  * `src/lib/content/schemas.ts` can import them without a cycle.
  */
 
+const RESERVED_LAB_IDS = new Set(['path', 'constructor', 'prototype', 'teaching_steps']);
+
+/**
+ * Normalized secret key names blocked by `src/lib/a2ui/redaction.ts` (`NORMALIZED_SECRET_KEYS`).
+ * Kept in sync by `tests/labs/lab-schemas.test.ts` so lab schemas stay zod-only with no cycles.
+ */
+const RESERVED_NORMALIZED_SECRET_IDS = new Set([
+  'answerkey',
+  'correctoptionid',
+  'correctoptionids',
+  'rationale',
+  'rationales',
+  'peroptionrationales',
+  'peroptionrationalesjson',
+  'explanationsummary',
+  'flawtype',
+  'flawtypes',
+  'distractorflawtype',
+  'distractorflawtypes',
+  'serversecrets',
+  'serversecretsjson',
+  'serveronly',
+  'itemkeys',
+  'gradingsourcerefs',
+  'gradingsourcerefsjson',
+  'validationrules',
+]);
+
 /** Id of a card, control, part, row or fact. Never shown to the Learner. */
 export const LabIdSchema = z
   .string()
   .regex(/^[a-z][a-z0-9_]{0,39}$/, 'Use a short id in lower case, such as "result_101"')
-  // Ids become keys of the A2UI data model, where these names mean something else.
-  .refine((id) => !['path', 'constructor', 'rationale', 'rationales'].includes(id), {
-    message: 'This id is reserved',
-  });
+  // Ids become keys of the A2UI data model and draft patches, where these names are reserved or forbidden.
+  .refine(
+    (id) => !RESERVED_LAB_IDS.has(id) && !RESERVED_NORMALIZED_SECRET_IDS.has(id.replace(/_/g, '')),
+    {
+      message: 'This id is reserved',
+    }
+  );
 
 /** A label, name or title: one line. */
 export const LabLineSchema = z
@@ -85,6 +116,15 @@ export function addMessageJsonIssue(
       ctx.addIssue({ code: 'custom', path, message: 'Must be one message with "role" and "content"' });
     } else if (role && message.role !== role) {
       ctx.addIssue({ code: 'custom', path, message: `Must be a message with the role "${role}"` });
+    } else if (
+      role === 'assistant' &&
+      (!Array.isArray(message.content) || message.content.length === 0)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path,
+        message: 'An assistant reply must have a non-empty array of content blocks',
+      });
     }
   } catch {
     ctx.addIssue({ code: 'custom', path, message: 'Must be valid JSON' });

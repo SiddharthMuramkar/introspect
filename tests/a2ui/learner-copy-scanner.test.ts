@@ -92,6 +92,21 @@ describe('Ticket #64 AC 1 — Learner-visible banned-string scanner', () => {
       checkLearnerStringForBannedTerms({ text: 'In ConfigInspector "foo"', followedByInterpolation: false })
     ).toContain('internal-widget-class');
     expect(
+      checkLearnerStringForBannedTerms({ text: 'Try the Request Lab or What-if Lab here.', followedByInterpolation: false })
+    ).toContain('internal-widget-class');
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'Open WhatIfLab now', followedByInterpolation: false })
+    ).toContain('internal-widget-class');
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'Open RequestLab now', followedByInterpolation: false })
+    ).toContain('internal-widget-class');
+    expect(
+      checkLearnerStringForBannedTerms({ text: '/requestLab', followedByInterpolation: false })
+    ).toEqual([]);
+    expect(
+      checkLearnerStringForBannedTerms({ text: 'runWhatIfLab', followedByInterpolation: false })
+    ).toEqual([]);
+    expect(
       checkLearnerStringForBannedTerms({
         text: 'Topic Tests, Mock Exams remain available.',
         followedByInterpolation: false,

@@ -203,7 +203,10 @@ export function checkLearnerStringForBannedTerms(
     rules.push('A2UI');
   }
 
-  if (/\b(?:ConfigInspector|ScenarioWalkthrough)\b/.test(text)) {
+  if (
+    /\b(?:ConfigInspector|ScenarioWalkthrough|RequestLab|WhatIfLab)\b/.test(text) ||
+    /\b(?:Request\s+Lab|What-?if\s+Lab)\b/i.test(text)
+  ) {
     rules.push('internal-widget-class');
   }
 

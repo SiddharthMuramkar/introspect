@@ -94,11 +94,15 @@ lab:
       code: |
         {
           "role": "assistant",
-          "content": "You're in, Omar. See you on Saturday."
+          "content": [
+            { "type": "text", "text": "You're in, Omar. See you on Saturday." }
+          ]
         }
     - id: offer_waiting
       code: |
         {
           "role": "assistant",
-          "content": "Saturday is full. Which other day suits you?"
+          "content": [
+            { "type": "text", "text": "Saturday is full. Which other day suits you?" }
+          ]
         }

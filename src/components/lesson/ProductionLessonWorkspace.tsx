@@ -2425,6 +2425,7 @@ export function ProductionLessonWorkspace({
       const heldSave =
         options?.usesDraft && !options?.skipSurfaceCommit ? cancelDraftSave(surfaceId) : false;
       let succeeded = false;
+      let noAnswer = false;
 
       try {
         let res: Response;
@@ -2498,8 +2499,18 @@ export function ProductionLessonWorkspace({
           }
         }
         return body;
+      } catch (err) {
+        if (err instanceof LessonActionError && err.kind === 'no_answer') {
+          noAnswer = true;
+        }
+        throw err;
       } finally {
-        if (heldSave && !succeeded && !draftConflictsRef.current[surfaceId]) {
+        if (
+          heldSave &&
+          !succeeded &&
+          !(noAnswer && options?.usesDraft) &&
+          !draftConflictsRef.current[surfaceId]
+        ) {
           scheduleDraftSave(surfaceId);
         }
       }

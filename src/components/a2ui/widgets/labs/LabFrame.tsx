@@ -25,16 +25,19 @@ type AnyLab = Lab<any, any, any>;
 export function LabFrame({
   lab,
   testId,
+  panel = false,
   children,
 }: {
   lab: AnyLab;
   testId: 'request-lab-widget' | 'what-if-lab-widget';
+  /** Wraps the frame in the Quick check `.panel` box, without its header row (#164). */
+  panel?: boolean;
   children: ReactNode;
 }) {
   const { hideHeader } = useWidgetCallbacks();
   return (
     <div
-      className="@container flex min-w-0 flex-col gap-5"
+      className={`@container flex min-w-0 flex-col gap-5${panel ? ' panel p-4 sm:p-5' : ''}`}
       data-testid={testId}
       data-lab-busy={lab.busy ? 'true' : undefined}
       {...(hideHeader ? { role: 'region', 'aria-label': lab.title } : {})}

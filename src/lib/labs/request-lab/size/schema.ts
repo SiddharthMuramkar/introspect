@@ -16,6 +16,7 @@ import {
 } from '../../shared/settings';
 import {
   addDuplicateIdIssues,
+  addMessageJsonIssue,
   LabCodeSchema,
   LabIdSchema,
   LabLineSchema,
@@ -92,6 +93,9 @@ export const SizeLabSchema = z
       ctx
     );
     addDuplicateIdIssues(lab.results.map((r) => r.id), 'result id', ['results'], ctx);
+    lab.results.forEach((row, i) =>
+      addMessageJsonIssue(row.code, 'assistant', ['results', i, 'code'], ctx)
+    );
 
     const domains = variableDomains(lab.controls);
     lab.parts.forEach((part, i) => {

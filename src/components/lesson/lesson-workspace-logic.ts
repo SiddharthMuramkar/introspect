@@ -202,6 +202,7 @@ export function reconcileDrafts(params: {
         patch: draft.patch,
         dirty: draft.dirty,
         authoredContentSha256: draft.base.authoredContentSha256,
+        baseState: draft.base.state,
       },
       server
     );
@@ -270,6 +271,7 @@ export function resolveSaveConflict(params: {
       patch: params.patch,
       dirty: true,
       authoredContentSha256: params.base.authoredContentSha256,
+      baseState: params.base.state,
     },
     params.server
   );

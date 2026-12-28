@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { FORBIDDEN_NORMALIZED_SECRET_KEYS, isForbiddenSecretKey } from '@/lib/a2ui/redaction';
 import { WidgetAssetSchema } from '@/lib/content/schemas';
 import { collectLabTexts } from '@/lib/labs/lab-schemas';
+import { LabIdSchema } from '@/lib/labs/shared/text-schema';
 import { LAB_SAMPLES, readLabSample, readRawLabSample, type LabSampleForm } from './lab-samples';
 
 const FORMS = Object.keys(LAB_SAMPLES) as LabSampleForm[];
@@ -100,6 +102,83 @@ describe('Lab content schemas (#138)', () => {
     expect(
       issuesAfter('guess_and_run', (lab) => (lab.results[0].why = 'After {rounds} rounds.'))
     ).toMatch(/"\{rounds\}" is not a number field/);
+  });
+
+  it('validates assistant reply JSON and content-block arrays in all four Request Lab forms (#138, #169, #170)', () => {
+    const bareStringReply = JSON.stringify({ role: 'assistant', content: 'Plain string reply' });
+    const wrongRoleReply = JSON.stringify({
+      role: 'user',
+      content: [{ type: 'text', text: 'Wrong role' }],
+    });
+
+    // Size form (#169)
+    expect(issuesAfter('size', (lab) => (lab.results[0].code = 'NOT VALID JSON {{{'))).toMatch(
+      /valid JSON/
+    );
+    expect(issuesAfter('size', (lab) => (lab.results[0].code = wrongRoleReply))).toMatch(
+      /role "assistant"/
+    );
+    expect(issuesAfter('size', (lab) => (lab.results[0].code = bareStringReply))).toMatch(
+      /array of content blocks/
+    );
+
+    // Order form (#170)
+    expect(
+      issuesAfter('order', (lab) => (lab.first_request.code = wrongRoleReply))
+    ).toMatch(/role "assistant"/);
+    expect(
+      issuesAfter('order', (lab) => (lab.second_request.code = 'NOT VALID JSON'))
+    ).toMatch(/valid JSON/);
+    expect(
+      issuesAfter('order', (lab) => (lab.first_request.code = bareStringReply))
+    ).toMatch(/array of content blocks/);
+    expect(
+      issuesAfter('order', (lab) => (lab.second_request.code = bareStringReply))
+    ).toMatch(/array of content blocks/);
+
+    // Turns (#160) and Build (#161) assistant replies must also use content-block arrays,
+    // while user request messages may still use a string content.
+    expect(issuesAfter('turns', (lab) => (lab.replies[2].code = bareStringReply))).toMatch(
+      /array of content blocks/
+    );
+    expect(
+      issuesAfter('build', (lab) => (lab.rounds[0].results[2].outcome.code = bareStringReply))
+    ).toMatch(/array of content blocks/);
+    expect(
+      issuesAfter(
+        'turns',
+        (lab) => (lab.messages[0].code = JSON.stringify({ role: 'user', content: 'Plain user text' }))
+      )
+    ).toBe('');
+  });
+
+  it('keeps LabIdSchema in sync with redaction secret keys and reserved names (#138)', () => {
+    for (const normalized of FORBIDDEN_NORMALIZED_SECRET_KEYS) {
+      expect(isForbiddenSecretKey(normalized)).toBe(true);
+      expect(LabIdSchema.safeParse(normalized).success, `expected "${normalized}" rejected`).toBe(
+        false
+      );
+    }
+    for (const reserved of [
+      'path',
+      'constructor',
+      'prototype',
+      'teaching_steps',
+      'validation_rules',
+      'answer_key',
+      'correct_option_id',
+      'server_secrets',
+      'server_only',
+      'explanation_summary',
+      'flaw_type',
+    ]) {
+      expect(LabIdSchema.safeParse(reserved).success, `expected "${reserved}" rejected`).toBe(false);
+    }
+    expect(
+      issuesAfter('size', (lab) => {
+        lab.controls[0].ticks[0].id = 'validation_rules';
+      })
+    ).toMatch(/reserved/);
   });
 
   it('finds every text of a lab for the Section 17 scan, and no ids', () => {

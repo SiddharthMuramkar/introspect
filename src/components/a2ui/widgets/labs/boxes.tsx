@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import { Check, CheckCircle2, CircleDot, Code2, X, XCircle } from 'lucide-react';
-import { highlightCodeLine, InlineText } from '../shared';
+import { highlightCodeLine, InlineText, type HighlightLanguage } from '../shared';
 
 /** Boxes of the lab forms: code, reply, result and feedback, in the style of today's widgets. */
 
@@ -14,6 +14,8 @@ export interface CodePart {
   detail?: string;
   /** May be empty: only the name line is shown then. */
   code: string;
+  /** Highlighting language for `code`. Defaults to `'json'`; pass `'plain'` for plain-text parts (#170). */
+  language?: HighlightLanguage;
   /** Beside the name: "Read from cache". */
   tag?: ReactNode;
   /** At the right of the part: "Up" and "Down". */
@@ -113,7 +115,7 @@ function CodeBox({
                   {firstNumber + lineIdx}
                 </span>
                 <code className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">
-                  {highlightCodeLine(line, 'json')}
+                  {highlightCodeLine(line, part.language ?? 'json')}
                 </code>
                 {lineIdx === 0 && part.name === undefined && part.actions && (
                   <span className="ml-3 shrink-0">{part.actions}</span>
@@ -264,8 +266,18 @@ export interface ResultRow {
   outcome: { right: boolean; text: string; changed: boolean } | null;
 }
 
-/** The rows under the result, in the style of the refund rules simulator (#162). */
-export function ResultRows({ rows }: { rows: readonly ResultRow[] }) {
+/**
+ * The rows under the result, in the style of the refund rules simulator (#162).
+ * Longer lists without details (such as #163 Step 4's seven families) render one line per row.
+ */
+export function ResultRows({
+  rows,
+  compact,
+}: {
+  rows: readonly ResultRow[];
+  compact?: boolean;
+}) {
+  const oneLine = compact ?? (rows.length > 4 && rows.every((row) => !row.detail));
   return (
     <ol data-testid="lab-rows" className="panel divide-y divide-line overflow-hidden">
       {rows.map(({ id, title, detail, outcome }) => {
@@ -279,37 +291,63 @@ export function ResultRows({ rows }: { rows: readonly ResultRow[] }) {
             key={id}
             data-testid={`lab-row-${id}`}
             data-right={outcome ? String(outcome.right) : undefined}
-            className={`relative flex gap-3 border-l-[3px] px-4 py-3 text-ui sm:px-5 ${look}`}
+            className={`relative flex gap-3 border-l-[3px] px-4 text-ui sm:px-5 ${
+              oneLine ? 'items-center py-2' : 'py-3'
+            } ${look}`}
           >
-            <span aria-hidden="true" className="mt-0.5 grid size-5 shrink-0 place-items-center">
+            <span
+              aria-hidden="true"
+              className={`${oneLine ? '' : 'mt-0.5 '}grid size-5 shrink-0 place-items-center`}
+            >
               {outcome?.right === true && <Check className="size-5 text-ok" />}
               {outcome?.right === false && <X className="size-5 text-bad" />}
             </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            {oneLine ? (
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
                 <span className="font-medium text-ink">
                   {outcome && (
                     <span className="sr-only">{outcome.right ? 'Right: ' : 'Wrong: '}</span>
                   )}
                   <InlineText text={title} />
                 </span>
+                {outcome && (
+                  <span className="min-w-0 text-ink-muted wrap-anywhere">
+                    <InlineText text={outcome.text} />
+                  </span>
+                )}
                 {outcome?.changed && (
                   <span className="inline-flex items-center rounded-full border border-line bg-raised px-2 py-0.5 text-note font-medium text-ink-muted @md:ml-auto">
                     Changed
                   </span>
                 )}
               </div>
-              {detail && (
-                <p className="mt-1 text-ink-muted wrap-anywhere">
-                  <InlineText text={detail} />
-                </p>
-              )}
-              {outcome && (
-                <p className="mt-1 text-ink-muted wrap-anywhere">
-                  <InlineText text={outcome.text} />
-                </p>
-              )}
-            </div>
+            ) : (
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span className="font-medium text-ink">
+                    {outcome && (
+                      <span className="sr-only">{outcome.right ? 'Right: ' : 'Wrong: '}</span>
+                    )}
+                    <InlineText text={title} />
+                  </span>
+                  {outcome?.changed && (
+                    <span className="inline-flex items-center rounded-full border border-line bg-raised px-2 py-0.5 text-note font-medium text-ink-muted @md:ml-auto">
+                      Changed
+                    </span>
+                  )}
+                </div>
+                {detail && (
+                  <p className="mt-1 text-ink-muted wrap-anywhere">
+                    <InlineText text={detail} />
+                  </p>
+                )}
+                {outcome && (
+                  <p className="mt-1 text-ink-muted wrap-anywhere">
+                    <InlineText text={outcome.text} />
+                  </p>
+                )}
+              </div>
+            )}
           </li>
         );
       })}

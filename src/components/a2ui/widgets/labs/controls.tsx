@@ -256,19 +256,49 @@ export function SettingsControls({
     if (isJoined(control) && groups.length > 0) groups[groups.length - 1].push(control);
     else groups.push([control]);
   }
-  return groups.map((group) => (
-    <div key={group[0].id} className="space-y-3 px-5 py-4">
-      {group.map((control) => (
-        <ControlInput
-          key={control.id}
-          control={control}
-          value={settings[control.id]}
-          disabled={disabled}
-          onChange={(value) => onChange({ [control.id]: value }, control)}
-        />
-      ))}
-    </div>
-  ));
+  return groups.map((group) => {
+    const sharedLegend =
+      group.length > 1 &&
+      group[0].type !== 'number' &&
+      Boolean(group[0].label) &&
+      group.slice(1).some((control) => !control.label);
+    if (sharedLegend && group[0].label) {
+      return (
+        <div key={group[0].id} className="px-5 py-4">
+          <fieldset className="min-w-0">
+            <legend className="text-ui font-medium text-ink">
+              <InlineText text={group[0].label} />
+            </legend>
+            <div className="space-y-3">
+              {group.map((control, index) => (
+                <ControlInput
+                  key={control.id}
+                  control={control}
+                  value={settings[control.id]}
+                  disabled={disabled}
+                  omitLabel={index === 0}
+                  onChange={(value) => onChange({ [control.id]: value }, control)}
+                />
+              ))}
+            </div>
+          </fieldset>
+        </div>
+      );
+    }
+    return (
+      <div key={group[0].id} className="space-y-3 px-5 py-4">
+        {group.map((control) => (
+          <ControlInput
+            key={control.id}
+            control={control}
+            value={settings[control.id]}
+            disabled={disabled}
+            onChange={(value) => onChange({ [control.id]: value }, control)}
+          />
+        ))}
+      </div>
+    );
+  });
 }
 
 function isJoined(control: LabControl): boolean {
@@ -279,11 +309,13 @@ function ControlInput({
   control,
   value,
   disabled,
+  omitLabel = false,
   onChange,
 }: {
   control: LabControl;
   value: LabSettings[string];
   disabled: boolean;
+  omitLabel?: boolean;
   onChange: (value: LabSettings[string]) => void;
 }) {
   const testId = `lab-control-${control.id}`;
@@ -322,7 +354,7 @@ function ControlInput({
         ))}
       </div>
     );
-  return control.label ? (
+  return !omitLabel && control.label ? (
     <ControlGroup label={control.label} bare testId={testId}>
       {body}
     </ControlGroup>

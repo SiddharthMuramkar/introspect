@@ -25,7 +25,13 @@ export interface ChangeAFactScreen {
   solved: boolean;
   /** Round in `lab.rounds`, counted from 0. Null in "find" and "free". */
   round: number | null;
-  /** Facts at the start of this round. A wrong switch goes back to them first. */
+  /**
+   * Facts at the start of this round. A wrong switch goes back to them first.
+   * During a `switch` round, if `switch_fact` sets `action.to === roundStart[action.factId]`
+   * (clicking a wrongly switched fact back to its starting state), revert `facts` to `roundStart`,
+   * recompute `bestAnswerId` from `results`, and set `reply: null` (never show `round.replies[factId]`,
+   * which describes flipping away from `roundStart`).
+   */
   roundStart: Record<string, FactState> | null;
   /** Each answer beside the facts that make it right. Only in the phase "free". */
   summary: Array<{ answerId: string; fits: string }> | null;

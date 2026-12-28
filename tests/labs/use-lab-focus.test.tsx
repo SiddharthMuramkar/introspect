@@ -1433,4 +1433,294 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
       'Started again.'
     );
   });
+
+  it('Case E1: sends a newly edited draft after lost-reply recovery instead of swallowing it (#138, #169, #170)', async () => {
+    const sentRequests: Array<{ action: unknown; labDraft: unknown; actionCount: number; submissionId: string }> = [];
+    let firstSubmissionId = '';
+
+    const afterLostCommit: SurfaceSnapshot = {
+      revision: 2,
+      state: {
+        lab: {
+          form: 'turns',
+          actionCount: 1,
+          lastSubmissionId: '',
+          screen: {
+            goal: 'Book a slot',
+            reply: 'Reply for two_left',
+            cards: [
+              { id: 'two_left', label: '10:30 is free' },
+              { id: 'none_left', label: 'Friday is full' },
+            ],
+          },
+        },
+        labDraft: { cardId: null },
+        completed: false,
+      },
+    };
+    const afterEditedSend: SurfaceSnapshot = {
+      revision: 3,
+      state: {
+        lab: {
+          form: 'turns',
+          actionCount: 2,
+          lastSubmissionId: 'sub_edited',
+          screen: {
+            goal: 'Book a slot',
+            reply: 'Reply for none_left',
+            cards: [
+              { id: 'two_left', label: '10:30 is free' },
+              { id: 'none_left', label: 'Friday is full' },
+            ],
+          },
+        },
+        labDraft: { cardId: null },
+        completed: false,
+      },
+    };
+
+    const { Host } = createHarness({
+      initial: {
+        revision: 1,
+        state: {
+          lab: {
+            form: 'turns',
+            actionCount: 0,
+            lastSubmissionId: null,
+            screen: {
+              goal: 'Book a slot',
+              reply: 'Checking calendar',
+              cards: [
+                { id: 'two_left', label: '10:30 is free' },
+                { id: 'none_left', label: 'Friday is full' },
+              ],
+            },
+          },
+          labDraft: { cardId: 'two_left' },
+          completed: false,
+        },
+      },
+      onLabAction: async (ctrl, request) => {
+        sentRequests.push({
+          action: request.args.action,
+          labDraft: request.args.labDraft,
+          actionCount: Number(request.args.actionCount),
+          submissionId: request.submissionId,
+        });
+        if (sentRequests.length === 1) {
+          firstSubmissionId = request.submissionId;
+          afterLostCommit.state.lab.lastSubmissionId = firstSubmissionId;
+          throw new LessonActionError('no_answer');
+        }
+        ctrl.setServerSurfaceAndClearOverlay(afterEditedSend);
+        return {
+          ok: true,
+          revision: 3,
+          surface: toSurfaceDto(afterEditedSend),
+        } as unknown as RpcResponse;
+      },
+      onRefreshSurfaceState: async (ctrl) => {
+        ctrl.setServerSurface(afterLostCommit);
+        return toSurfaceDto(afterLostCommit);
+      },
+    });
+
+    await React.act(async () => {
+      root.render(<Host />);
+    });
+
+    const sendBtn = doc.querySelector('[data-testid="lab-act-button"]')!;
+    // 1. Send with two_left: server commits it, but reply is dropped (no_answer).
+    await clickButton(sendBtn);
+    expect(doc.querySelector('[data-testid="lab-error"]')?.textContent).toBe(
+      LESSON_NO_ANSWER_MESSAGE
+    );
+    expect(sentRequests).toHaveLength(1);
+
+    // 2. Learner edits their draft to none_left (valid on refreshed screen) and clicks Send again.
+    const noneLeftLabel = doc.querySelector('[data-testid="lab-option-none_left"]')!;
+    const noneLeftInput = noneLeftLabel.querySelector('input')!;
+    await React.act(async () => {
+      noneLeftInput.checked = true;
+      noneLeftInput.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    });
+    await clickButton(sendBtn);
+
+    // Must NOT swallow the edited send: sends a second RPC with actionCount=1 and labDraft={cardId:'none_left'}.
+    expect(sentRequests).toHaveLength(2);
+    expect(sentRequests[1].actionCount).toBe(1);
+    expect(sentRequests[1].labDraft).toEqual({ cardId: 'none_left' });
+    expect(sentRequests[1].submissionId).not.toBe(firstSubmissionId);
+    expect(doc.querySelector('[data-testid="lab-announcement"]')?.textContent).toContain(
+      'Reply for none_left'
+    );
+  });
+
+  it('Case E2: clears stale edited draft and recovers when the edited draft no longer fits the refreshed screen (#138)', async () => {
+    const sentRequests: Array<Record<string, unknown>> = [];
+    const movedOnSnapshot: SurfaceSnapshot = {
+      revision: 2,
+      state: {
+        lab: {
+          form: 'turns',
+          actionCount: 1,
+          lastSubmissionId: '',
+          screen: {
+            goal: 'Book a slot',
+            reply: 'Ask to book 10:30',
+            cards: [{ id: 'signed_up', label: 'Booked for 10:30' }],
+          },
+        },
+        labDraft: { cardId: null },
+        completed: false,
+      },
+    };
+
+    const { Host, getCtrl } = createHarness({
+      initial: {
+        revision: 1,
+        state: {
+          lab: {
+            form: 'turns',
+            actionCount: 0,
+            lastSubmissionId: null,
+            screen: {
+              goal: 'Book a slot',
+              reply: 'Checking calendar',
+              cards: [
+                { id: 'two_left', label: '10:30 is free' },
+                { id: 'none_left', label: 'Friday is full' },
+              ],
+            },
+          },
+          labDraft: { cardId: 'two_left' },
+          completed: false,
+        },
+      },
+      onLabAction: async (_ctrl, request) => {
+        sentRequests.push(request.args);
+        movedOnSnapshot.state.lab.lastSubmissionId = request.submissionId;
+        throw new LessonActionError('no_answer');
+      },
+      onRefreshSurfaceState: async (ctrl) => {
+        ctrl.setServerSurface(movedOnSnapshot);
+        return toSurfaceDto(movedOnSnapshot);
+      },
+    });
+
+    await React.act(async () => {
+      root.render(<Host />);
+    });
+
+    const sendBtn = doc.querySelector('[data-testid="lab-act-button"]')!;
+    await clickButton(sendBtn);
+    expect(sentRequests).toHaveLength(1);
+
+    // Learner switches to none_left (which does NOT exist on movedOnSnapshot) and clicks Send.
+    const noneLeftLabel = doc.querySelector('[data-testid="lab-option-none_left"]')!;
+    const noneLeftInput = noneLeftLabel.querySelector('input')!;
+    await React.act(async () => {
+      noneLeftInput.checked = true;
+      noneLeftInput.dispatchEvent(new MiniMouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    });
+    await clickButton(sendBtn);
+
+    // Must NOT send an invalid RPC; clears the stale overlay and shows the recovered screen.
+    expect(sentRequests).toHaveLength(1);
+    expect(getCtrl().getDirtyOverlay()[SURFACE_ID]).toBeUndefined();
+    expect(doc.querySelector('[data-testid="lab-announcement"]')?.textContent).toContain(
+      'Ask to book 10:30'
+    );
+  });
+
+  it('Case E3: clears lostRef before sending a follow-up Reset so a lost reply on Reset tracks Reset instead of the old Send (#138)', async () => {
+    const sent: Array<{ action: unknown; actionCount: number; submissionId: string }> = [];
+    const afterSend: SurfaceSnapshot = {
+      revision: 2,
+      state: {
+        lab: {
+          form: 'turns',
+          actionCount: 1,
+          lastSubmissionId: '',
+          screen: {
+            goal: 'Book a slot',
+            reply: 'Checking calendar',
+            cards: [{ id: 'two_left', label: '10:30 is free' }],
+          },
+        },
+        labDraft: { cardId: null },
+        completed: false,
+      },
+    };
+    const afterReset: SurfaceSnapshot = {
+      revision: 3,
+      state: {
+        lab: {
+          form: 'turns',
+          actionCount: 2,
+          lastSubmissionId: '',
+          screen: { goal: 'Book a slot', reply: null, cards: [] },
+        },
+        labDraft: { cardId: null },
+        completed: false,
+      },
+    };
+    let refreshCount = 0;
+
+    const { Host } = createHarness({
+      initial: {
+        revision: 1,
+        state: {
+          lab: {
+            form: 'turns',
+            actionCount: 0,
+            lastSubmissionId: null,
+            screen: { goal: 'Book a slot', reply: null, cards: [] },
+          },
+          labDraft: { cardId: null },
+          completed: false,
+        },
+      },
+      onLabAction: async (_ctrl, request) => {
+        sent.push({
+          action: request.args.action,
+          actionCount: Number(request.args.actionCount),
+          submissionId: request.submissionId,
+        });
+        if (sent.length === 1) {
+          afterSend.state.lab.lastSubmissionId = request.submissionId;
+        } else if (sent.length === 2) {
+          afterReset.state.lab.lastSubmissionId = request.submissionId;
+        }
+        throw new LessonActionError('no_answer');
+      },
+      onRefreshSurfaceState: async (ctrl) => {
+        refreshCount += 1;
+        const snap = refreshCount === 1 ? afterSend : afterReset;
+        ctrl.setServerSurface(snap);
+        return toSurfaceDto(snap);
+      },
+    });
+
+    await React.act(async () => {
+      root.render(<Host />);
+    });
+
+    // 1. Send commits on server, reply is lost.
+    await clickButton(doc.querySelector('[data-testid="lab-act-button"]')!);
+    expect(sent).toHaveLength(1);
+
+    // 2. Learner presses Reset -> refreshes, sees Send committed, clears lostRef, sends Reset at actionCount=1 -> Reset reply is also lost.
+    await clickButton(doc.querySelector('[data-testid="lab-reset-button"]')!);
+    expect(sent).toHaveLength(2);
+    expect(sent[1].action).toEqual({ type: 'reset' });
+    expect(sent[1].actionCount).toBe(1);
+
+    // 3. Learner presses Reset again -> refreshes, recognizes Reset's submissionId (NOT old Send's), finishes without a 3rd RPC!
+    await clickButton(doc.querySelector('[data-testid="lab-reset-button"]')!);
+    expect(sent).toHaveLength(2);
+    expect(doc.querySelector('[data-testid="lab-announcement"]')?.textContent).toContain(
+      'Started again.'
+    );
+  });
 });

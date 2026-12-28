@@ -400,20 +400,46 @@ export function dropSettledSelection(
   return rest;
 }
 
+function readLabActionCount(state: Record<string, unknown> | undefined): number | null {
+  if (!state || !isPlainObject(state.lab)) return null;
+  const count = state.lab.actionCount;
+  return typeof count === 'number' && Number.isFinite(count) ? count : null;
+}
+
+/**
+ * Drops a `labDraft` patch made against an older `lab.actionCount` once the server has moved on
+ * (for example after a lost-reply Run/Send/Reset or an action in another tab), so a late save or
+ * reload never resurrects a cleared guess or undoes a Reset.
+ */
+function dropSettledLabDraft(
+  patch: Record<string, unknown>,
+  baseState: Record<string, unknown> | undefined,
+  serverState: Record<string, unknown>
+): Record<string, unknown> {
+  if (!('labDraft' in patch)) return patch;
+  const baseCount = readLabActionCount(baseState);
+  const serverCount = readLabActionCount(serverState);
+  if (baseCount === null || serverCount === null || serverCount <= baseCount) return patch;
+  const rest = { ...patch };
+  delete rest.labDraft;
+  return rest;
+}
+
 /**
  * What to do with a draft when a server surface arrives:
  * - `restore`: it holds unsaved edits that still apply. Put `patch` back in the dirty overlay.
  * - `purge`: it belongs to content that is gone. Delete it from storage and the overlay, and show
  *   the server surface if there is one. Never merge it.
- * - `adopt-server`: nothing is unsaved, or all that is left is a selection on a check that is
- *   already settled. Delete it and use the server surface as the new base.
+ * - `adopt-server`: nothing is unsaved, or all that is left is a selection on a check or a
+ *   lab draft from an older action count that is already settled. Delete it and use the server
+ *   surface as the new base.
  */
 export type StoredDraftDecision = 'restore' | 'purge' | 'adopt-server';
 
 /**
  * Decides whether a draft survives. Call it on hydrate with the stored draft, and after a 409 with
- * `{ dirty: true, patch, authoredContentSha256 }` for the edits being saved and the surface from
- * the response. Only `restore` may go on to `threeWayMergeDraftState`.
+ * `{ dirty: true, patch, authoredContentSha256, baseState }` for the edits being saved and the
+ * surface from the response. Only `restore` may go on to `threeWayMergeDraftState`.
  *
  * Content counts as replaced only when both hashes are known and differ, so drafts saved before
  * the hash existed are always kept.
@@ -423,7 +449,11 @@ export type StoredDraftDecision = 'restore' | 'purge' | 'adopt-server';
  *   do not pass `null` for one listed in `widgetErrors`.
  */
 export function decideStoredDraft(
-  draft: Pick<StoredSurfaceDraft, 'patch' | 'dirty' | 'authoredContentSha256'> | null,
+  draft:
+    | (Pick<StoredSurfaceDraft, 'patch' | 'dirty' | 'authoredContentSha256'> & {
+        baseState?: Record<string, unknown>;
+      })
+    | null,
   serverSurface: {
     state: Record<string, unknown>;
     authoredContentSha256?: string | null;
@@ -438,10 +468,12 @@ export function decideStoredDraft(
 
   if (!draft.dirty) return 'adopt-server';
   // Also covers a save that reached the server while the page was closing.
-  const withDraft = applyNestedDraftPatch(
-    serverSurface.state,
-    dropSettledSelection(draft.patch, serverSurface.state)
+  const effectivePatch = dropSettledLabDraft(
+    dropSettledSelection(draft.patch, serverSurface.state),
+    draft.baseState,
+    serverSurface.state
   );
+  const withDraft = applyNestedDraftPatch(serverSurface.state, effectivePatch);
   return canonicalDeepEqual(withDraft, serverSurface.state) ? 'adopt-server' : 'restore';
 }
 

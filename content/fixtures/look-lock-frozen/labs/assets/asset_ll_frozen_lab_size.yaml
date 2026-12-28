@@ -32,7 +32,7 @@ lab:
     - id: rules
       name: Rules
       pieces:
-        - { text: '{ "role": "system", "content": "You advise plant buyers. …" }', tokens: 2000 }
+        - { text: '{ "system": "You advise plant buyers. …" }', tokens: 2000 }
     - id: wish_first
       name: The customer's wish
       when: { wish: first }
@@ -65,7 +65,9 @@ lab:
       code: |
         {
           "role": "assistant",
-          "content": "I can't tell which of these plants grow in the dark."
+          "content": [
+            { "type": "text", "text": "I can't tell which of these plants grow in the dark." }
+          ]
         }
       why: The field that Claude needs is not in the request.
     - id: missed
@@ -73,7 +75,9 @@ lab:
       code: |
         {
           "role": "assistant",
-          "content": "Take the lemon tree. It loves full sun."
+          "content": [
+            { "type": "text", "text": "Take the lemon tree. It loves full sun." }
+          ]
         }
       why: Claude missed the dark hallway. A fact in the middle of a long request is missed more often.
     - id: right
@@ -83,6 +87,8 @@ lab:
       code: |
         {
           "role": "assistant",
-          "content": "Take the fern. It grows well in a dark hallway."
+          "content": [
+            { "type": "text", "text": "Take the fern. It grows well in a dark hallway." }
+          ]
         }
       why: Claude had the light of each plant and the customer's wish.

@@ -63,7 +63,7 @@ lab:
             - [new_text, result_301]
           outcome:
             type: error
-            code: "messages.2: `tool_use` ids were found without `tool_result` blocks immediately after: call_301. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
+            code: "`tool_use` ids were found without `tool_result` blocks immediately after: call_301. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
             why: The API looks for the result of `call_301` first. It found text there.
         - pieces:
             - [result_301]
@@ -72,7 +72,9 @@ lab:
             code: |
               {
                 "role": "assistant",
-                "content": "The price check was canceled. Shall I try it again?"
+                "content": [
+                  { "type": "text", "text": "The price check was canceled. Shall I try it again?" }
+                ]
               }
             why: Claude doesn't know about the clay pots, because the text is missing.
         - pieces:
@@ -105,13 +107,13 @@ lab:
             - [result_302]
           outcome:
             type: error
-            code: "messages.4: `tool_use` ids were found without `tool_result` blocks immediately after: call_303. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
+            code: "`tool_use` ids were found without `tool_result` blocks immediately after: call_303. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
             why: Claude asked for two things. The result for `call_303` is missing.
         - pieces:
             - [result_303]
           outcome:
             type: error
-            code: "messages.4: `tool_use` ids were found without `tool_result` blocks immediately after: call_302. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
+            code: "`tool_use` ids were found without `tool_result` blocks immediately after: call_302. Each `tool_use` block must have a corresponding `tool_result` block in the next message."
             why: Claude asked for two things. The result for `call_302` is missing.
         - pieces:
             - [result_302, result_303]
@@ -121,6 +123,8 @@ lab:
             code: |
               {
                 "role": "assistant",
-                "content": "40 clay pots cost 120 euros. They are in stock."
+                "content": [
+                  { "type": "text", "text": "40 clay pots cost 120 euros. They are in stock." }
+                ]
               }
             why: Every tool request gets a result, and all results go together in the next message, before any new text.

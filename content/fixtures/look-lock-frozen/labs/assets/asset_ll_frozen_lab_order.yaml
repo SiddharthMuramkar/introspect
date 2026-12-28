@@ -23,7 +23,9 @@ lab:
     code: |
       {
         "role": "assistant",
-        "content": "Yes, we have 41 roses."
+        "content": [
+          { "type": "text", "text": "Yes, we have 41 roses." }
+        ]
       }
     why: Claude read all five parts. The next request can reuse the start.
   second_request:
@@ -31,7 +33,9 @@ lab:
     code: |
       {
         "role": "assistant",
-        "content": "Water them twice a week."
+        "content": [
+          { "type": "text", "text": "Water them twice a week." }
+        ]
       }
   results:
     - orders:
