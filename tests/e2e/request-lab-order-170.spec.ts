@@ -798,6 +798,218 @@ test.describe('Ticket #170 — Request Lab, order the parts (Lesson 5.1.1 Step 4
     }
   });
 
+  test('lost Send-1 reply followed by reordering never triggers a bogus Send-2 cache hit (#170)', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(90_000);
+    await authenticateLearner(page, `wos_170_lost_move_${testInfo.project.name}_${Date.now()}`);
+    const widget = await openStep4(page);
+
+    let dropNextRpcReply = true;
+    let rpcCount = 0;
+    let holdPatch = true;
+    const heldPatches: Array<() => void> = [];
+
+    const rpcHandler = async (route: Route) => {
+      if (route.request().method() !== 'POST') {
+        await route.continue();
+        return;
+      }
+      rpcCount += 1;
+      if (dropNextRpcReply) {
+        dropNextRpcReply = false;
+        await route.fetch();
+        await route.abort('failed');
+        return;
+      }
+      await route.continue();
+    };
+
+    const patchHandler = async (route: Route) => {
+      if (route.request().method() !== 'PATCH') {
+        await route.continue();
+        return;
+      }
+      if (holdPatch) {
+        await new Promise<void>((resolve) => {
+          heldPatches.push(resolve);
+        });
+      }
+      await route.continue();
+    };
+
+    await page.route('**/api/a2ui/rpc', rpcHandler);
+    await page.route('**/api/a2ui/surfaces/*/state', patchHandler);
+    try {
+      // 1. Send 1 on opening order [pitches, rules, prices]: server commits Send 1, HTTP reply drops
+      await widget.getByTestId('lab-act-button').click();
+      await expect(widget.getByTestId('lab-error')).toContainText(
+        'No answer from the server. Press the button again.',
+        { timeout: 10_000 }
+      );
+      expect(rpcCount).toBe(1);
+      await expect(widget.getByTestId('lab-sent-line')).toHaveCount(0);
+
+      // 2. While browser still sees sends === 0 (and before any draft PATCH settles), reorder to optimal [rules, prices, pitches]
+      await widget.getByTestId('lab-part-rules').getByTestId('lab-move-up').click();
+      await widget.getByTestId('lab-part-prices').getByTestId('lab-move-up').click();
+      await expect
+        .poll(() => getPartIds(widget))
+        .toEqual(['tools', 'rules', 'prices', 'pitches', 'message']);
+
+      // 3. Click Send: must recover committed Send 1 without sending a bogus Send 2 cache hit or closing text
+      await widget.getByTestId('lab-act-button').click();
+      await expect(widget.getByTestId('lab-sent-line')).toHaveText(FIRST_SENT_LINE, {
+        timeout: 10_000,
+      });
+      await expect(widget.getByTestId('lab-sent-line')).not.toHaveText(SECOND_SENT_LINE);
+      await expect(widget).not.toContainText('Read from cache');
+      await expect(widget).not.toContainText('Read again');
+      await expect(widget).not.toContainText(CLOSING_TEXT);
+      await expect(widget.getByTestId('lab-error')).toHaveCount(0);
+      expect(rpcCount).toBe(1);
+      expect(await getPartIds(widget)).toEqual(['tools', 'pitches', 'rules', 'prices', 'message']);
+
+      // 4. Release any held PATCH and confirm reordering to optimal + 2 Sends completes cleanly
+      holdPatch = false;
+      while (heldPatches.length > 0) heldPatches.shift()?.();
+
+      await widget.getByTestId('lab-part-rules').getByTestId('lab-move-up').click();
+      await widget.getByTestId('lab-part-prices').getByTestId('lab-move-up').click();
+      await expect
+        .poll(() => getPartIds(widget))
+        .toEqual(['tools', 'rules', 'prices', 'pitches', 'message']);
+
+      await page.waitForTimeout(550);
+      await widget.getByTestId('lab-act-button').click();
+      await expect(widget.getByTestId('lab-sent-line')).toHaveText(FIRST_SENT_LINE, {
+        timeout: 10_000,
+      });
+      await page.waitForTimeout(550);
+      await widget.getByTestId('lab-act-button').click();
+      await expect(widget.getByTestId('lab-sent-line')).toHaveText(SECOND_SENT_LINE, {
+        timeout: 10_000,
+      });
+      await assertPartTags(widget, ['tools', 'rules', 'prices'], ['pitches', 'message']);
+      await expect(widget).toContainText(CLOSING_TEXT);
+    } finally {
+      holdPatch = false;
+      while (heldPatches.length > 0) heldPatches.shift()?.();
+      await page.unroute('**/api/a2ui/surfaces/*/state', patchHandler);
+      await page.unroute('**/api/a2ui/rpc', rpcHandler);
+    }
+  });
+
+  test('delayed stale draft PATCH returning 409 does not wipe post-RPC moves (#170)', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(90_000);
+    await authenticateLearner(page, `wos_170_stale409_${testInfo.project.name}_${Date.now()}`);
+    const widget = await openStep4(page);
+
+    // 1. Outcome group 1: Send 1 (rev 2) + Send 2 (rev 3, actionCount 2)
+    await widget.getByTestId('lab-act-button').click();
+    await expect(widget.getByTestId('lab-sent-line')).toHaveText(FIRST_SENT_LINE, {
+      timeout: 10_000,
+    });
+    await page.waitForTimeout(550);
+    await widget.getByTestId('lab-act-button').click();
+    await expect(widget.getByTestId('lab-sent-line')).toHaveText(SECOND_SENT_LINE, {
+      timeout: 10_000,
+    });
+
+    // 2. Hold the first PATCH (expectedRevision: 3) while subsequent RPCs advance to rev 5
+    let holdFirstPatch = true;
+    let notifyFirstPatchHeld!: () => void;
+    const firstPatchHeld = new Promise<void>((resolve) => {
+      notifyFirstPatchHeld = resolve;
+    });
+    let releaseFirstPatch!: () => void;
+    const firstPatchGate = new Promise<void>((resolve) => {
+      releaseFirstPatch = resolve;
+    });
+
+    let stalePatchStatus = 0;
+    let resavedPatchOk = false;
+    let notifyResaveOk!: () => void;
+    const resaveOk = new Promise<void>((resolve) => {
+      notifyResaveOk = resolve;
+    });
+
+    const patchHandler = async (route: Route) => {
+      if (route.request().method() !== 'PATCH') {
+        await route.continue();
+        return;
+      }
+      if (holdFirstPatch) {
+        holdFirstPatch = false;
+        notifyFirstPatchHeld();
+        await firstPatchGate;
+        const response = await route.fetch();
+        stalePatchStatus = response.status();
+        await route.fulfill({ response });
+        return;
+      }
+      const response = await route.fetch();
+      if (response.status() === 200) {
+        resavedPatchOk = true;
+        notifyResaveOk();
+      }
+      await route.fulfill({ response });
+    };
+
+    await page.route('**/api/a2ui/surfaces/*/state', patchHandler);
+    try {
+      // Trigger move after Send 2 -> wait until the rev 3 PATCH is actually in flight
+      await widget.getByTestId('lab-part-rules').getByTestId('lab-move-up').click();
+      expect(await getPartIds(widget)).toEqual(['tools', 'rules', 'pitches', 'prices', 'message']);
+      await firstPatchHeld;
+
+      // 3. While rev 3 PATCH is in flight, commit Outcome group 2 Send 1 (rev 4) + Send 2 (rev 5)
+      await widget.getByTestId('lab-act-button').click();
+      await expect(widget.getByTestId('lab-sent-line')).toHaveText(FIRST_SENT_LINE, {
+        timeout: 10_000,
+      });
+      await page.waitForTimeout(550);
+      await widget.getByTestId('lab-act-button').click();
+      await expect(widget.getByTestId('lab-sent-line')).toHaveText(SECOND_SENT_LINE, {
+        timeout: 10_000,
+      });
+
+      // 4. Make 3 post-RPC moves on top of rev 5 -> [prices, pitches, rules]
+      await widget.getByTestId('lab-part-prices').getByTestId('lab-move-up').click();
+      await widget.getByTestId('lab-part-rules').getByTestId('lab-move-down').click();
+      await widget.getByTestId('lab-part-rules').getByTestId('lab-move-down').click();
+      await expect
+        .poll(() => getPartIds(widget))
+        .toEqual(['tools', 'prices', 'pitches', 'rules', 'message']);
+
+      // 5. Release stale rev 3 PATCH -> server returns 409 (currentRevision: 5) -> workspace re-saves post-RPC moves (200)
+      releaseFirstPatch();
+      await expect.poll(() => stalePatchStatus, { timeout: 10_000 }).toBe(409);
+      await resaveOk;
+      expect(resavedPatchOk).toBe(true);
+
+      // 6. Post-RPC moves must stay intact (never reverted to Second guest, 14:04 / disabled Send)
+      expect(await getPartIds(widget)).toEqual(['tools', 'prices', 'pitches', 'rules', 'message']);
+      await expect(widget.getByTestId('lab-part-pitches')).toContainText('23');
+      await expect(widget.getByTestId('lab-part-pitches')).not.toContainText('22');
+      await expect(widget.getByTestId('lab-sent-line')).toHaveCount(0);
+      await expect(widget.getByTestId('lab-claude-replies')).toHaveCount(0);
+      await expect(widget.getByTestId('lab-act-button')).toBeEnabled();
+
+      // 7. Clicking Send sends First guest, 14:02 for the preserved order
+      await page.waitForTimeout(550);
+      await widget.getByTestId('lab-act-button').click();
+      await expect(widget.getByTestId('lab-sent-line')).toHaveText(FIRST_SENT_LINE, {
+        timeout: 10_000,
+      });
+    } finally {
+      releaseFirstPatch();
+      await page.unroute('**/api/a2ui/surfaces/*/state', patchHandler);
+    }
+  });
+
   test('double-click debounce sends only one RPC per press (#145)', async ({ page }, testInfo) => {
     test.setTimeout(90_000);
     await authenticateLearner(page, `wos_170_dbl_${testInfo.project.name}_${Date.now()}`);

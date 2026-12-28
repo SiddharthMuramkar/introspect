@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   reconcileDrafts,
+  resolveDraftPatch409,
   resolveSaveConflict,
   type DraftBase,
 } from '@/components/lesson/lesson-workspace-logic';
@@ -144,5 +145,127 @@ describe('Lab draft sync across lost-reply RPCs and reloads (#138, #162, #163)',
       server: serverSameAction,
     });
     expect(outcome.kind).toBe('conflict');
+  });
+
+  describe('stale 409 race after RPC advances baseNow (#170)', () => {
+    const rev3State = {
+      lab: { form: 'order', actionCount: 2, lastSubmissionId: 'lab_2', screen: { sends: 2 } },
+      labDraft: { order: ['pitches', 'rules', 'prices'], moved: false },
+      completed: false,
+    };
+    const rev4State = {
+      lab: { form: 'order', actionCount: 3, lastSubmissionId: 'lab_3', screen: { sends: 1 } },
+      labDraft: { order: ['rules', 'pitches', 'prices'], moved: false },
+      completed: false,
+    };
+    const rev5State = {
+      lab: { form: 'order', actionCount: 4, lastSubmissionId: 'lab_4', screen: { sends: 2 } },
+      labDraft: { order: ['rules', 'pitches', 'prices'], moved: false },
+      completed: false,
+    };
+    const baseAtStart: DraftBase = { revision: 3, state: rev3State, authoredContentSha256: 'sha_order' };
+    const baseNow: DraftBase = { revision: 5, state: rev5State, authoredContentSha256: 'sha_order' };
+    const postRpcPatch = { labDraft: { order: ['prices', 'pitches', 'rules'], moved: true } };
+
+    it('re-saves post-RPC edits instead of clearing them when stale 409 returns server.revision === baseNow.revision', () => {
+      const serverAt5: DraftBase = { revision: 5, state: rev5State, authoredContentSha256: 'sha_order' };
+      expect(
+        resolveDraftPatch409({
+          baseAtStart,
+          baseNow,
+          server: serverAt5,
+          latestPatch: postRpcPatch,
+        })
+      ).toEqual({ kind: 'stale-retry' });
+    });
+
+    it('re-saves post-RPC edits when stale 409 returns an even older server.revision < baseNow.revision', () => {
+      const serverAt4: DraftBase = { revision: 4, state: rev4State, authoredContentSha256: 'sha_order' };
+      expect(
+        resolveDraftPatch409({
+          baseAtStart,
+          baseNow,
+          server: serverAt4,
+          latestPatch: postRpcPatch,
+        })
+      ).toEqual({ kind: 'stale-retry' });
+    });
+
+    it('ignores stale 409 when no local edits remain and server.revision <= baseNow.revision', () => {
+      const serverAt5: DraftBase = { revision: 5, state: rev5State, authoredContentSha256: 'sha_order' };
+      expect(
+        resolveDraftPatch409({
+          baseAtStart,
+          baseNow,
+          server: serverAt5,
+          latestPatch: undefined,
+        })
+      ).toEqual({ kind: 'stale-ignore' });
+    });
+
+    it('resolves against baseNow (not stale baseAtStart) when another tab moved server.revision > baseNow.revision', () => {
+      // Another tab edited labDraft at the same actionCount (4) -> revision 6.
+      // Passing stale baseAtStart (actionCount 2) would falsely drop postRpcPatch as already-saved!
+      const serverOtherTabDraft: DraftBase = {
+        revision: 6,
+        state: {
+          ...rev5State,
+          labDraft: { order: ['rules', 'prices', 'pitches'], moved: true },
+        },
+        authoredContentSha256: 'sha_order',
+      };
+      const conflictOutcome = resolveDraftPatch409({
+        baseAtStart,
+        baseNow,
+        server: serverOtherTabDraft,
+        latestPatch: postRpcPatch,
+      });
+      expect(conflictOutcome.kind).toBe('conflict');
+
+      // Another tab ran an RPC (actionCount 5 > baseNow's actionCount 4) -> labDraft is settled.
+      const serverOtherTabRpc: DraftBase = {
+        revision: 6,
+        state: {
+          lab: { form: 'order', actionCount: 5, lastSubmissionId: 'lab_5', screen: { sends: 1 } },
+          labDraft: { order: ['rules', 'prices', 'pitches'], moved: false },
+          completed: false,
+        },
+        authoredContentSha256: 'sha_order',
+      };
+      expect(
+        resolveDraftPatch409({
+          baseAtStart,
+          baseNow,
+          server: serverOtherTabRpc,
+          latestPatch: postRpcPatch,
+        })
+      ).toEqual({ kind: 'already-saved' });
+
+      // No local draft left and server is genuinely ahead of baseNow -> adopt server.
+      expect(
+        resolveDraftPatch409({
+          baseAtStart,
+          baseNow,
+          server: serverOtherTabRpc,
+          latestPatch: undefined,
+        })
+      ).toEqual({ kind: 'adopt-server' });
+    });
+
+    it('still flags content-replaced if authoredContentSha256 changed at server.revision === baseNow.revision', () => {
+      const serverReplaced: DraftBase = {
+        revision: 5,
+        state: rev5State,
+        authoredContentSha256: 'sha_order_v2',
+      };
+      expect(
+        resolveDraftPatch409({
+          baseAtStart,
+          baseNow,
+          server: serverReplaced,
+          latestPatch: postRpcPatch,
+        })
+      ).toEqual({ kind: 'content-replaced' });
+    });
   });
 });

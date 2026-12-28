@@ -782,8 +782,13 @@ describe('cleanOrderDraft edge cases (#170)', () => {
     });
   });
 
-  it('clamps moved to false when sends === 0, preserves boolean when sends > 0, and rejects truthy non-booleans', () => {
+  it('clamps moved to false when sends === 0, forces moved: true on sentOrder mismatch, preserves move-and-move-back, and rejects truthy non-booleans', () => {
     const { 0: s0, 1: s1, 2: s2 } = screensBySends();
+
+    // sentOrder is tracked across open -> Send 1 -> Send 2
+    expect(s0.sentOrder).toBeNull();
+    expect(s1.sentOrder).toEqual([...INITIAL_ORDER]);
+    expect(s2.sentOrder).toEqual([...INITIAL_ORDER]);
 
     // Clamped to false when sends === 0
     expect(cleanOrderDraft(s0, { order: ['care', 'stock', 'rules'], moved: true })).toEqual({
@@ -791,31 +796,134 @@ describe('cleanOrderDraft edge cases (#170)', () => {
       moved: false,
     });
 
-    // Preserved boolean when sends > 0
-    expect(cleanOrderDraft(s1, { order: ['care', 'stock', 'rules'], moved: true })).toEqual({
+    // Same order as sentOrder: preserves boolean (supports move-and-move-back)
+    expect(cleanOrderDraft(s1, { order: [...INITIAL_ORDER], moved: false })).toEqual({
+      order: [...INITIAL_ORDER],
+      moved: false,
+    });
+    expect(cleanOrderDraft(s1, { order: [...INITIAL_ORDER], moved: true })).toEqual({
+      order: [...INITIAL_ORDER],
+      moved: true,
+    });
+    expect(cleanOrderDraft(s2, { order: [...INITIAL_ORDER], moved: false })).toEqual({
+      order: [...INITIAL_ORDER],
+      moved: false,
+    });
+    expect(cleanOrderDraft(s2, { order: [...INITIAL_ORDER], moved: true })).toEqual({
+      order: [...INITIAL_ORDER],
+      moved: true,
+    });
+
+    // Different order from sentOrder forces moved: true even when raw.moved is false or omitted
+    expect(cleanOrderDraft(s1, { order: ['care', 'stock', 'rules'], moved: false })).toEqual({
       order: ['care', 'stock', 'rules'],
       moved: true,
     });
-    expect(cleanOrderDraft(s1, { order: ['care', 'stock', 'rules'], moved: false })).toEqual({
-      order: ['care', 'stock', 'rules'],
-      moved: false,
-    });
-    expect(cleanOrderDraft(s2, { order: ['care', 'stock', 'rules'], moved: true })).toEqual({
+    expect(cleanOrderDraft(s1, { order: ['care', 'stock', 'rules'] })).toEqual({
       order: ['care', 'stock', 'rules'],
       moved: true,
     });
     expect(cleanOrderDraft(s2, { order: ['care', 'stock', 'rules'], moved: false })).toEqual({
       order: ['care', 'stock', 'rules'],
-      moved: false,
+      moved: true,
     });
 
-    // Rejects non-boolean truthy values even when sends > 0
+    // Rejects non-boolean truthy values when order matches sentOrder
     for (const badMoved of ['true', 1, {}, [], 'yes']) {
-      expect(cleanOrderDraft(s2, { order: ['rules', 'stock', 'care'], moved: badMoved })).toEqual({
-        order: ['rules', 'stock', 'care'],
+      expect(cleanOrderDraft(s2, { order: [...INITIAL_ORDER], moved: badMoved })).toEqual({
+        order: [...INITIAL_ORDER],
         moved: false,
       });
     }
+
+    // Legacy screens without sentOrder stay backward-compatible
+    const legacyS1: OrderScreen = { ...s1 };
+    delete legacyS1.sentOrder;
+    expect(cleanOrderDraft(legacyS1, { order: ['care', 'stock', 'rules'], moved: false })).toEqual({
+      order: ['care', 'stock', 'rules'],
+      moved: false,
+    });
+    expect(cleanOrderDraft(legacyS1, { order: ['care', 'stock', 'rules'], moved: true })).toEqual({
+      order: ['care', 'stock', 'rules'],
+      moved: true,
+    });
+  });
+
+  it('treats Send with a different order and moved: false at sends === 1 or 2 as a fresh Send 1 (prevents bogus Send 2 cache hits)', () => {
+    // 1. Frozen sample via player & direct RPC
+    const player = createOrderPlayer();
+    expect(player.screen.sentOrder).toBeNull();
+
+    // Send 1 on opening order ['stock', 'rules', 'care']
+    player.act({ type: 'send' }, { order: ['stock', 'rules', 'care'], moved: false });
+    expect(player.screen.sends).toBe(1);
+    expect(player.screen.sentOrder).toEqual(['stock', 'rules', 'care']);
+
+    // Direct Send with optimal order ['rules', 'care', 'stock'] and moved: false MUST restart at Send 1
+    player.act({ type: 'send' }, { order: ['rules', 'care', 'stock'], moved: false });
+    expect(player.screen.sends).toBe(1);
+    expect(player.screen.sentOrder).toEqual(['rules', 'care', 'stock']);
+    expect(player.screen.sentLine).toBe(FIRST_SENT_LINE);
+    expect(player.screen.fromCache).toBeNull();
+    expect(player.screen.secondCodes).toBeNull();
+    expect(player.screen.reply?.closing).toBeNull();
+    expect(player.completed).toBe(false);
+
+    // Now sending the same optimal order produces Send 2 cleanly
+    player.act({ type: 'send' }, { order: ['rules', 'care', 'stock'], moved: false });
+    expect(player.screen.sends).toBe(2);
+    expect(player.screen.sentOrder).toEqual(['rules', 'care', 'stock']);
+    expect(player.completed).toBe(true);
+    expect(sortedIds(player.screen.fromCache)).toEqual(['care', 'rules', 'tools']);
+
+    // partsOnScreen hides stale cache tags & secondCodes if draft.order differs from sentOrder even with moved: false
+    const mismatchedParts = partsOnScreen(player.screen, {
+      order: ['stock', 'rules', 'care'],
+      moved: false,
+    });
+    expect(mismatchedParts.every((p) => p.tag === null)).toBe(true);
+    expect(mismatchedParts.find((p) => p.id === 'stock')?.code).toBe('Roses: 41');
+
+    // Direct Send at sends === 2 with a different order and moved: false restarts at Send 1 (does not 400)
+    player.act({ type: 'send' }, { order: ['care', 'stock', 'rules'], moved: false });
+    expect(player.screen.sends).toBe(1);
+    expect(player.screen.sentOrder).toEqual(['care', 'stock', 'rules']);
+    expect(player.screen.sentLine).toBe(FIRST_SENT_LINE);
+    expect(player.screen.fromCache).toBeNull();
+    expect(player.completed).toBe(false);
+
+    // Reset clears sentOrder back to null
+    player.act({ type: 'reset' });
+    expect(player.screen.sentOrder).toBeNull();
+
+    // 2. Real Lesson 5.1.1 asset direct RPC reproduction (lost Send 1 reply -> move to optimal -> Send)
+    let surface = openRealOrderSurface();
+    // Send 1 on opening order ['pitches', 'rules', 'prices']
+    surface = runOrderRpc(
+      surface,
+      { type: 'send' },
+      { order: ['pitches', 'rules', 'prices'], moved: false },
+      0
+    );
+    const screenAfter1 = (surface.state.lab as { screen: OrderScreen }).screen;
+    expect(screenAfter1.sends).toBe(1);
+    expect(screenAfter1.sentOrder).toEqual(['pitches', 'rules', 'prices']);
+
+    // Direct RPC with optimal order ['rules', 'prices', 'pitches'] and moved: false at actionCount 1
+    surface = runOrderRpc(
+      surface,
+      { type: 'send' },
+      { order: ['rules', 'prices', 'pitches'], moved: false },
+      1
+    );
+    const screenAfterMismatch = (surface.state.lab as { screen: OrderScreen }).screen;
+    expect(screenAfterMismatch.sends).toBe(1);
+    expect(screenAfterMismatch.sentOrder).toEqual(['rules', 'prices', 'pitches']);
+    expect(screenAfterMismatch.sentLine).toBe(REAL_FIRST_SENT_LINE);
+    expect(screenAfterMismatch.fromCache).toBeNull();
+    expect(screenAfterMismatch.secondCodes).toBeNull();
+    expect(screenAfterMismatch.reply?.closing).toBeNull();
+    expect(surface.state.completed).toBe(false);
   });
 
   it('strips unknown extra keys', () => {

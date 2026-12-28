@@ -6,6 +6,8 @@ export interface OrderScreen {
   parts: Array<{ id: string; name: string; code: string; fixed: boolean }>;
   /** 0, 1 or 2 since the last move or "Reset". */
   sends: 0 | 1 | 2;
+  /** Movable part ids in the order sent on the last Send, or null before the first Send. */
+  sentOrder?: string[] | null;
   /** Shown only while `draft.moved` is false, as are the fields below. */
   sentLine: string | null;
   reply: { code: string; why: string; closing: string | null } | null;

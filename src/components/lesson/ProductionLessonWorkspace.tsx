@@ -132,7 +132,7 @@ import {
   reconcileDrafts,
   requestLessonSession,
   requestLinkedStep,
-  resolveSaveConflict,
+  resolveDraftPatch409,
   type DraftBase,
   type LinkedStepOutcome,
 } from './lesson-workspace-logic';
@@ -2082,16 +2082,25 @@ export function ProductionLessonWorkspace({
               ? (stateRef.current.dirtyDraftOverlay[surfaceId] ?? options.overridePatch)
               : stateRef.current.dirtyDraftOverlay[surfaceId];
           const baseNow = draftBaseStateRef.current[surfaceId] ?? baseEntry;
-          if (
-            !options?.resolvingConflict &&
-            baseNow.revision > baseEntry.revision &&
-            !isNewestSurface(surfaceId, server.revision)
-          ) {
-            // An answer saved after this conflict is already on screen. Save what is left on top.
-            if (latestPatch) await sendSurfaceDraftOnce(surfaceId);
+          const outcome = resolveDraftPatch409({
+            baseAtStart: baseEntry,
+            baseNow,
+            server,
+            latestPatch,
+            resolvingConflict: options?.resolvingConflict,
+            unconfirmedSends: unconfirmedDraftSendsRef.current[surfaceId],
+          });
+
+          if (outcome.kind === 'stale-ignore') {
+            delete unconfirmedDraftSendsRef.current[surfaceId];
             return;
           }
-          if (!latestPatch) {
+          if (outcome.kind === 'stale-retry') {
+            // An answer saved after this conflict is already on screen. Save what is left on top.
+            await sendSurfaceDraftOnce(surfaceId);
+            return;
+          }
+          if (outcome.kind === 'adopt-server') {
             // An answer used the edit up while this save was on its way, so don't bring it back
             setSurfaces((prev) =>
               prev.map((s) => (s.surfaceId === surfaceId ? conflictBody.surface : s))
@@ -2100,12 +2109,6 @@ export function ProductionLessonWorkspace({
             delete unconfirmedDraftSendsRef.current[surfaceId];
             return;
           }
-          const outcome = resolveSaveConflict({
-            base: baseEntry,
-            patch: latestPatch,
-            server,
-            unconfirmedSends: unconfirmedDraftSendsRef.current[surfaceId],
-          });
 
           if (outcome.kind === 'conflict') {
             cancelDraftSave(surfaceId);
@@ -2116,7 +2119,7 @@ export function ProductionLessonWorkspace({
                 currentRevision: server.revision,
                 currentState: server.state,
                 currentSurface: conflictBody.surface,
-                localPatch: latestPatch,
+                localPatch: latestPatch!,
                 conflicts: outcome.conflicts,
               },
             }));

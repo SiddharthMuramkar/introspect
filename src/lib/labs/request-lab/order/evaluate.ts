@@ -72,6 +72,9 @@ export function cleanOrderDraft(screen: OrderScreen, raw: unknown): OrderDraft {
     }
   }
 
-  const moved = screen.sends > 0 && isRecord(raw) && raw.moved === true;
+  const orderChangedSinceSend =
+    screen.sends > 0 && Array.isArray(screen.sentOrder) && !sameOrder(order, screen.sentOrder);
+  const moved =
+    screen.sends > 0 && ((isRecord(raw) && raw.moved === true) || orderChangedSinceSend);
   return { order, moved };
 }

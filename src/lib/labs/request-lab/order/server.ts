@@ -63,6 +63,7 @@ export const orderForm: LabForm<OrderLab, OrderScreen, OrderDraft, OrderAction> 
         intro: lab.intro,
         parts,
         sends: 0,
+        sentOrder: null,
         sentLine: null,
         reply: null,
         secondCodes: null,
@@ -83,6 +84,7 @@ export const orderForm: LabForm<OrderLab, OrderScreen, OrderDraft, OrderAction> 
         screen: {
           ...screen,
           sends: 1,
+          sentOrder: [...cleaned.order],
           sentLine: lab.first_request.sent_line,
           reply: {
             code: lab.first_request.code,
@@ -106,6 +108,7 @@ export const orderForm: LabForm<OrderLab, OrderScreen, OrderDraft, OrderAction> 
         screen: {
           ...screen,
           sends: 2,
+          sentOrder: [...cleaned.order],
           sentLine: lab.second_request.sent_line,
           reply: {
             code: lab.second_request.code,
@@ -135,6 +138,7 @@ export const orderForm: LabForm<OrderLab, OrderScreen, OrderDraft, OrderAction> 
     const initial = play();
     if (
       initial.screen.sends !== 0 ||
+      initial.screen.sentOrder !== null ||
       initial.screen.sentLine !== null ||
       initial.screen.reply !== null ||
       initial.screen.secondCodes !== null ||
@@ -165,6 +169,7 @@ export const orderForm: LabForm<OrderLab, OrderScreen, OrderDraft, OrderAction> 
       player.act({ type: 'send' }, { order, moved: false });
       if (
         player.screen.sends !== 1 ||
+        !sameList(player.screen.sentOrder ?? null, order) ||
         player.screen.sentLine !== lab.first_request.sent_line ||
         player.screen.reply?.code !== lab.first_request.code ||
         player.screen.reply?.why !== lab.first_request.why ||
@@ -183,6 +188,7 @@ export const orderForm: LabForm<OrderLab, OrderScreen, OrderDraft, OrderAction> 
       const expectedCompleted = Boolean(expectedRow.closing);
       if (
         player.screen.sends !== 2 ||
+        !sameList(player.screen.sentOrder ?? null, order) ||
         player.screen.sentLine !== lab.second_request.sent_line ||
         player.screen.reply?.code !== lab.second_request.code ||
         player.screen.reply?.why !== expectedRow.why ||
@@ -217,6 +223,7 @@ export const orderForm: LabForm<OrderLab, OrderScreen, OrderDraft, OrderAction> 
       probePlayer.act({ type: 'send' }, { order: allOrders[0], moved: true });
       if (
         probePlayer.screen.sends !== 1 ||
+        !sameList(probePlayer.screen.sentOrder ?? null, allOrders[0]) ||
         probePlayer.screen.sentLine !== lab.first_request.sent_line ||
         probePlayer.screen.reply?.code !== lab.first_request.code ||
         probePlayer.screen.reply?.why !== lab.first_request.why ||
@@ -230,9 +237,26 @@ export const orderForm: LabForm<OrderLab, OrderScreen, OrderDraft, OrderAction> 
         problems.push('send after moving a part did not restart at the first request');
       }
 
+      if (allOrders.length > 1) {
+        probePlayer.act({ type: 'send' }, { order: allOrders[1], moved: false });
+        if (
+          probePlayer.screen.sends !== 1 ||
+          !sameList(probePlayer.screen.sentOrder ?? null, allOrders[1]) ||
+          probePlayer.screen.sentLine !== lab.first_request.sent_line ||
+          probePlayer.screen.fromCache !== null ||
+          probePlayer.screen.secondCodes !== null ||
+          probePlayer.completed !== false ||
+          !sameList(probePlayer.draft.order, allOrders[1]) ||
+          probePlayer.draft.moved !== false
+        ) {
+          problems.push('send with a different order than Send 1 did not restart at the first request');
+        }
+      }
+
       probePlayer.act({ type: 'reset' });
       if (
         probePlayer.screen.sends !== 0 ||
+        probePlayer.screen.sentOrder !== null ||
         probePlayer.screen.sentLine !== null ||
         probePlayer.screen.reply !== null ||
         probePlayer.screen.fromCache !== null ||
