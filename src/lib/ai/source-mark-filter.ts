@@ -102,12 +102,20 @@ export function createSourceMarkFilter(ctx: {
     return words.size < 2 || POINTS_BACK_RE.test(claim) ? contentWords(`${previousSentence} ${claim}`) : words;
   };
 
-  const noteExcerpt = (index: number, claim: string, shownBefore: string) => {
+  const noteExcerpt = (index: number, clause: string, fullClaim: string, shownBefore: string) => {
     const parts = passageOf(index);
     const citation = ctx.getCitations().find((c) => c.index === index);
     if (!citation || typeof parts === 'string') return;
+    let searchClaim = clause.trim() ? clause : fullClaim;
+    if (!clause.trim() || !fits(contentWords(clause), parts)) {
+      if (fullClaim.trim() && fits(contentWords(fullClaim), parts)) {
+        searchClaim = fullClaim;
+      } else if (previousSentence && fits(contentWords(`${previousSentence} ${fullClaim}`), parts)) {
+        searchClaim = `${previousSentence} ${fullClaim}`;
+      }
+    }
     const excerpt = findFactExcerpt({
-      claim,
+      claim: searchClaim,
       shownText: formatSourceCardExcerpt(citation.excerpt, citation.headingPath),
       parts,
     });
@@ -177,8 +185,9 @@ export function createSourceMarkFilter(ctx: {
           ? buffer.slice(firstMarkAt, end)
           : kept.map((index) => `[${index}]`).join('');
       const clause = contentWords(said.clause).size >= 2 ? said.clause : claim;
+      const fullClaim = `${claim} ${sentenceTail}`.trim();
       for (const index of new Set(kept)) {
-        noteExcerpt(index, clause.trim() ? clause : sentenceTail, said.shown + space + bracket);
+        noteExcerpt(index, clause, fullClaim, said.shown + space + bracket);
       }
       return { output: space + bracket + text, end };
     }

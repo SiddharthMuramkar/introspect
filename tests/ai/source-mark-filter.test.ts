@@ -54,9 +54,19 @@ const CASES: Array<[name: string, reply: string, shown: string]> = [
   ['a missing passage', 'Exit code 2 blocks the call [9].', 'Exit code 2 blocks the call.'],
   ['no word in common', 'A hook blocks the call [2].', 'A hook blocks the call.'],
   [
-    'a sentence that points back to the one before it',
+    'a sentence that points back to the one before it (demonstrative at start, no chaining)',
     "Compaction makes a short version. That's why early details vanish [2]. Your teammate gets it with the next pull [2].",
     "Compaction makes a short version. That's why early details vanish [2]. Your teammate gets it with the next pull.",
+  ],
+  [
+    'a sentence that points back across a blank line after a marked sentence',
+    "Compaction makes a short version [2].\n\nThat's why early details vanish [2].",
+    "Compaction makes a short version [2].\n\nThat's why early details vanish [2].",
+  ],
+  [
+    'a sentence that points back with a mid-sentence pronoun (it/them)',
+    'Compaction makes a short version. Your teammate reads it on the next turn [2].',
+    'Compaction makes a short version. Your teammate reads it on the next turn [2].',
   ],
   [
     'a sentence about something new after one that fits',
@@ -129,6 +139,26 @@ describe('source mark filter', () => {
         markKey(reply.slice(0, reply.indexOf('[1]'))),
         markKey(reply.slice(0, reply.lastIndexOf('[1]'))),
       ]);
+    }
+  });
+
+  it('opens the card at the fact for a pointing-back sentence and a mid-sentence mark', () => {
+    const text = [
+      'Hooks are shell commands that run at set points in the loop. '.repeat(7),
+      'Exit code 2 blocks the tool call before it runs.',
+    ].join('\n\n');
+    const pointingBackDemonstrative =
+      'Exit code 2 stops the tool call.\n\nThat is why nothing changes on disk [1].';
+    const pointingBackPronoun =
+      'Exit code 2 stops the tool call. Your teammate sees it in stderr [1].';
+    const midSentence = 'Unlike middleware [1], exit code 2 stops the call.';
+    for (const reply of [pointingBackDemonstrative, pointingBackPronoun, midSentence]) {
+      for (const chunk of [1, 7, 1000]) {
+        const { shown, found } = run(reply, chunk, [source(1, text)]);
+        expect(shown).toBe(reply);
+        expect(found).toHaveLength(1);
+        expect(found[0].excerpt).toMatch(/^Exit code 2 blocks the tool call/);
+      }
     }
   });
 
