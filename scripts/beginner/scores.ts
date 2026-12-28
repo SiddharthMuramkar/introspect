@@ -269,7 +269,10 @@ function checkLimits(run: ScoredRun, baseline: Baseline | null): LimitRow[] {
     return { label, failed: ids.length > 0, detail: ids.length ? ids.join(', ') : 'none missed it' };
   };
   const slowest = baseline ? Math.max(...baseline.runs.map((r) => r.firstWordsP95Ms)) : null;
-  const allowed = Math.max(MAX_FIRST_WORDS_MS, (slowest ?? 0) + EXTRA_FIRST_WORDS_MS);
+  const allowed =
+    slowest !== null && slowest > MAX_FIRST_WORDS_MS
+      ? slowest + EXTRA_FIRST_WORDS_MS
+      : MAX_FIRST_WORDS_MS;
   return [
     failing('Every question gets a reply', (item) => !item.answered),
     failing('No reply is cut off', (item) => item.cutOff),

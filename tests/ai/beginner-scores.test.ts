@@ -100,17 +100,25 @@ describe('comparing a run with the baseline', () => {
     expect(report('limits')).toContain(named);
   });
 
-  it('allows first words 0.2 s later than in the slowest baseline run', async () => {
-    const baseline = JSON.parse(readFileSync(baselineFile(), 'utf8'));
-    baseline.runs[1].firstWordsP95Ms = 1450;
+  it('keeps the 1.5 s ceiling when baseline is faster and allows +0.2 s only when baseline already exceeded 1.5 s', async () => {
+    const baseData = JSON.parse(readFileSync(baselineFile(), 'utf8'));
+    baseData.runs[1].firstWordsP95Ms = 1450;
+    const fastFile = path.join(root, 'fast-baseline.json');
+    writeFileSync(fastFile, JSON.stringify(baseData));
+
+    const slowData = JSON.parse(readFileSync(baselineFile(), 'utf8'));
+    slowData.runs[1].firstWordsP95Ms = 1600;
     const slowFile = path.join(root, 'slow-baseline.json');
-    writeFileSync(slowFile, JSON.stringify(baseline));
-    const run = async (ms: number) => {
-      await gradedRun('slow', { edit: (item) => { partly(20)(item); item.firstWordMs = ms; } });
-      return runGraderCli(['--report', 'slow', '--runs-dir', root, '--baseline', slowFile], { log: () => {}, standIn: true });
+    writeFileSync(slowFile, JSON.stringify(slowData));
+
+    const run = async (ms: number, file: string) => {
+      await gradedRun(`p95-${ms}`, { edit: (item) => { partly(20)(item); item.firstWordMs = ms; } });
+      return runGraderCli(['--report', `p95-${ms}`, '--runs-dir', root, '--baseline', file], { log: () => {}, standIn: true });
     };
-    expect(await run(1650)).toBe(0);
-    expect(await run(1651)).toBe(32);
+    expect(await run(1500, fastFile)).toBe(0);
+    expect(await run(1501, fastFile)).toBe(32);
+    expect(await run(1800, slowFile)).toBe(0);
+    expect(await run(1801, slowFile)).toBe(32);
   });
 
   it('names each question graded lower than in at least two of the three baseline runs', async () => {
