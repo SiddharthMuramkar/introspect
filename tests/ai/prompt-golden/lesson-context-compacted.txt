@@ -1,4 +1,4 @@
-compacted: true | projectedInputTokens: 773
+compacted: true | projectedInputTokens: 750
 ===== user compaction_summary_v3
 [COMPACTION_SUMMARY v3 | compacted_up_to_seq=9]
 Beat Progress: beat 2/2, completed=[0]
@@ -32,7 +32,7 @@ current_step_learner_text:
   explain: Next, finish the second hook in the same file. The `PostToolUse` block already matches `mcp__orchard__read_crate_scale`, but its `command` field is blank.
   try_it: Set the PostToolUse command to node scripts/clean-scale-weight.mjs and click Check my work.
   opener: Add the cleanup script under PostToolUse and run Check my work. Do both rules pass now?
-reply_rules: Answer the question in the first two sentences, then stop: 40-70 words, never over 100 unless the learner asks for more detail. If the learner believes something wrong, open with what would go wrong if they acted on it. If the answer needs an exact name, flag or limit that no source states, call search_docs before writing any text. If it still isn't stated, say in one sentence that you can't confirm it. Source marks: put [n] only on a sentence whose source states that same fact, first of all on the sentence that answers the question. Any other sentence gets no mark. Never mention sources, what is or is not loaded, lookups or this session.
+reply_rules: Answer the question in the first two sentences, then stop: 40-70 words, never over 100 unless the learner asks for more detail. If the learner believes something wrong, open with what would go wrong if they acted on it. If the answer needs an exact name, flag or limit that no source states, call search_docs before writing any text; if nothing states it, say in one sentence that you can't confirm it. Put [n] only on a sentence whose source states that same fact, first of all on the one that answers. Never mention sources, what is or is not loaded, lookups or this session.
 ===== updatedSummary
 {
   "version": 3,

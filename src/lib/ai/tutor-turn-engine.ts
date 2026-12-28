@@ -1861,7 +1861,7 @@ async function runProductionTutorTurnRegistered(
 
         search_docs: tool({
           description:
-            'Hybrid search (2-clause dense + BM25 RRF) across the active curated official CCA-F documentation corpus. Use it before you answer when the answer needs an exact name, flag, key, default or limit that no loaded source states. Returns passages, each with its [n].',
+            'Hybrid search (2-clause dense + BM25 RRF) across the active curated official CCA-F documentation corpus. Returns passages, each with its [n].',
           inputSchema: z.object({
             query: z.string().min(2).max(300),
             examDomain: z.enum(['d1', 'd2', 'd3', 'd4', 'd5']).optional(),

@@ -83,7 +83,7 @@ describe('grounded Tutor final replies', () => {
     const system = prompt();
 
     expect(system).toContain('[1] Claude Agent SDK hooks');
-    expect(system).toContain('Put [n] at the end of a sentence ONLY when source n states that same fact');
+    expect(system).toContain('End a sentence with [n] ONLY when source n states that same fact');
     expect(system).toContain('A sentence that no source states gets NO mark');
     expect(system).toContain('call search_docs first');
     expect(system).not.toMatch(/MUST cite|Every technical claim|at least one verified|with \[n\] citation/i);
