@@ -710,7 +710,7 @@ test.describe('Look-lock visual capture suite', () => {
       }
     } finally {
       if (limitLearnerIds.length > 0) {
-        await limitPool.query(`DELETE FROM spend_reservations WHERE learner_id = ANY($1::text[])`, [
+        await limitPool.query(`DELETE FROM spend_reservations WHERE learner_id = ANY($1::uuid[])`, [
           limitLearnerIds,
         ]);
       }
