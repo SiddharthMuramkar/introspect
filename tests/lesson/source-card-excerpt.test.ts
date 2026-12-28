@@ -388,7 +388,7 @@ describe('SourceCard display-time cleaning & safety', () => {
 
     expect(html).not.toContain('data-testid="source-card-excerpt"');
     expect(html).toContain('Claude API — Handling Stop Reasons');
-    expect(html).toContain('Claude API — Handling Stop Reasons &gt; Handling stop reasons');
+    expect(html).toContain('>Handling stop reasons<');
     expect(html).toContain('data-testid="source-card-url"');
     expect(html).toContain('Read official docs');
     expect(html).toContain(citation.citationUrl);

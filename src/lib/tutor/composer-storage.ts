@@ -104,48 +104,43 @@ export function decidePreparedPromptUpdate(params: {
   };
 }
 
-/**
- * Reads the persisted focused question position for a Debrief page:
- * - `number`: learner last chose that item position
- * - `null`: learner explicitly closed the focused question
- * - `undefined`: no saved choice yet on this device
- */
-export function readDebriefFocusedItem(
+export interface SavedDebriefFocus {
+  /** Null when the Learner closed the card. */
+  itemPosition: number | null;
+  /** The last reply on the page when this was saved, or null when there was none. */
+  afterMessageId?: string | null;
+}
+
+/** The question the card showed last on this device, or `undefined` when nothing is saved. */
+export function readDebriefFocus(
   key: string,
   storageOverride?: Storage
-): number | null | undefined {
+): SavedDebriefFocus | undefined {
   const storage = resolveStorage(storageOverride);
   if (!storage || !key) return undefined;
   try {
-    const raw = storage.getItem(key);
-    if (raw === null) return undefined;
-    const parsed = JSON.parse(raw) as unknown;
+    const parsed = JSON.parse(storage.getItem(key) ?? 'null') as SavedDebriefFocus | null;
     if (!parsed || typeof parsed !== 'object') return undefined;
-    const rec = parsed as { itemPosition?: unknown };
-    if (rec.itemPosition === null) return null;
-    if (
-      typeof rec.itemPosition === 'number' &&
-      Number.isInteger(rec.itemPosition) &&
-      rec.itemPosition >= 0
-    ) {
-      return rec.itemPosition;
-    }
-    return undefined;
+    const { itemPosition, afterMessageId } = parsed;
+    const isValid =
+      itemPosition === null ||
+      (typeof itemPosition === 'number' && Number.isInteger(itemPosition) && itemPosition >= 0);
+    return isValid ? { itemPosition, afterMessageId } : undefined;
   } catch {
     return undefined;
   }
 }
 
-export function writeDebriefFocusedItem(
+export function writeDebriefFocus(
   key: string,
-  itemPosition: number | null,
+  focus: SavedDebriefFocus,
   storageOverride?: Storage
 ): void {
   if (isBrowserDraftStorageLocked()) return;
   const storage = resolveStorage(storageOverride);
   if (!storage || !key) return;
   try {
-    storage.setItem(key, JSON.stringify({ itemPosition }));
+    storage.setItem(key, JSON.stringify(focus));
   } catch {
     // Ignore storage errors
   }

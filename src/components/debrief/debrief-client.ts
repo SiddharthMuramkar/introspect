@@ -4,17 +4,18 @@
  */
 import type { UIMessage } from 'ai';
 import type {
+  DataQuestionFocusPayload,
   PersistedSurfaceDTO,
   RpcRequest,
   SurfaceStatePatchRequest,
   TutorRequestBody,
   WidgetActionEvent,
 } from '@/lib/contracts';
-import { DEBRIEF_SUMMARY_SURFACE_ID } from '@/lib/debrief/types';
 import {
   buildSurfaceProjections,
   extractClientSurfaceState,
 } from '@/lib/a2ui/client-surface-utils';
+import type { SavedDebriefFocus } from '@/lib/tutor/composer-storage';
 import { decideStoredDraft, type StoredSurfaceDraft } from '@/lib/a2ui/draft-sync';
 
 type DraftOverlay = Record<string, Record<string, unknown>>;
@@ -45,30 +46,47 @@ export function buildDebriefTutorBody(params: {
   surfaces: PersistedSurfaceDTO[];
   dirtyDraftOverlay: DraftOverlay;
   focusItemPosition: number | null;
-  focusSubmissionId: string;
 }): TutorRequestBody {
   const projections = buildSurfaceProjections(params.surfaces, params.dirtyDraftOverlay);
-  // An explicit widget event wins over the focused question.
-  const widgetEvent: WidgetActionEvent | undefined =
-    params.widgetEvent ??
-    (params.focusItemPosition !== null
-      ? {
-          name: 'focus_debrief_item',
-          surfaceId: DEBRIEF_SUMMARY_SURFACE_ID,
-          sourceComponentId: 'root',
-          submissionId: params.focusSubmissionId,
-          context: { focusItemPosition: params.focusItemPosition },
-        }
-      : undefined);
   return {
     sessionId: params.sessionId,
     logicalTurnId: params.logicalTurnId,
     retry: params.retry,
     ...(params.submissionId ? { submissionId: params.submissionId } : {}),
-    ...(widgetEvent ? { widgetEvent } : {}),
+    ...(params.widgetEvent ? { widgetEvent: params.widgetEvent } : {}),
+    ...(params.focusItemPosition !== null
+      ? { focusItemPosition: params.focusItemPosition }
+      : {}),
     ...(projections.length > 0 ? { surfaceProjections: projections } : {}),
     messages: params.userMessage ? [params.userMessage] : [],
   };
+}
+
+/** The last reply on the page. */
+export function lastReplyId(messages: readonly UIMessage[]): string | null {
+  return messages.findLast((m) => m.role === 'assistant')?.id ?? null;
+}
+
+/**
+ * The question the card belongs on when the last reply moved it while this page was away. Null when
+ * there is nothing to catch up on, or when the Learner chose this question after that reply.
+ */
+export function missedCardMove(params: {
+  saved: SavedDebriefFocus | undefined;
+  cardPosition: number | null;
+  messages: readonly UIMessage[];
+}): number | null {
+  const { saved, cardPosition, messages } = params;
+  if (!saved || cardPosition === null || saved.itemPosition !== cardPosition) return null;
+  if (saved.afterMessageId === undefined) return null;
+  const reply = messages.findLast((m) => m.role === 'assistant');
+  if (!reply || reply.id === saved.afterMessageId) return null;
+  for (const part of reply.parts) {
+    if (part.type !== 'data-question-focus') continue;
+    const move = part.data as DataQuestionFocusPayload;
+    return move.from === cardPosition ? move.to : null;
+  }
+  return null;
 }
 
 /**

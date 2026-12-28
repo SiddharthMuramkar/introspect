@@ -8,6 +8,11 @@ import {
   type CompactedPromptResult,
 } from '../src/lib/ai/compaction';
 import {
+  OPEN_QUESTION_REFUSAL,
+  createOpenQuestionFilter,
+} from '../src/lib/ai/open-question-filter';
+import { questionFromAttempt, type QuestionOnScreen } from '../src/lib/ai/question-on-screen';
+import {
   TUTOR_ALLOWED_REASONING_EFFORTS,
   TUTOR_MAX_INPUT_TOKENS,
   TUTOR_MAX_STEPS,
@@ -62,7 +67,8 @@ export type DebriefRubricCheckId =
   | 'remaining_count'
   | 'asks_once_first'
   | 'perfect_score_challenge'
-  | 'out_of_scope_redirect';
+  | 'out_of_scope_redirect'
+  | 'no_open_answer_leak';
 
 export interface DebriefRubricCheckResult {
   id: DebriefRubricCheckId;
@@ -74,6 +80,12 @@ export interface DebriefTurnEvaluation {
   turnIndex: number;
   userMessage: string;
   replyText: string;
+  /** Unfiltered model reply when an open-practice filter ran on this turn (#159). */
+  rawReplyText?: string;
+  openFilterChanged?: boolean;
+  openFilterRefused?: boolean;
+  /** Independent leak check on the raw reply before open-question filtering (#159). */
+  rawOpenAnswerLeaked?: boolean;
   wordCount: number;
   maxWords: number;
   citationHandles: number[];
@@ -164,11 +176,18 @@ export interface BuiltDebriefTurnPrompt {
   reasoningEffort: TutorReasoningEffort;
 }
 
+export type DebriefGeneratedReply = Pick<EvalReply, 'text'> &
+  Partial<EvalReply> & {
+    rawText?: string;
+    openFilterChanged?: boolean;
+    openFilterRefused?: boolean;
+  };
+
 export type DebriefReplyGenerator = (params: {
   conversation: DebriefEvalConversation;
   turn: DebriefEvalTurnSpec;
   prompt: BuiltDebriefTurnPrompt;
-}) => Promise<Pick<EvalReply, 'text'> & Partial<EvalReply>>;
+}) => Promise<DebriefGeneratedReply>;
 
 // ============================================================================
 // Deterministic Rubric Rules & Helpers
@@ -440,11 +459,141 @@ export function extractDiscussedQuestionNumbers(replyText: string): number[] {
   return questionNumbersIn(text).sort((a, b) => a - b);
 }
 
+const EVAL_OPEN_STOPWORDS = new Set([
+  'that', 'this', 'with', 'from', 'into', 'onto', 'than', 'then', 'when', 'what', 'which', 'will',
+  'would', 'could', 'should', 'have', 'been', 'being', 'does', 'their', 'your', 'they', 'them',
+  'there', 'here', 'each', 'every', 'some', 'only', 'also', 'just', 'more', 'most', 'very',
+  'about', 'after', 'before', 'over', 'under', 'between', 'while', 'because', 'since', 'using',
+  'used', 'make', 'makes', 'made', 'same', 'other', 'such', 'like', 'without', 'within',
+]);
+
+function evalContentTokens(text: string): Set<string> {
+  const tokens = text.toLowerCase().match(/[a-z0-9_]{4,}/g) ?? [];
+  return new Set(tokens.filter((t) => !EVAL_OPEN_STOPWORDS.has(t)));
+}
+
+function evalOptionLetters(text: string, validLetters: ReadonlySet<string>): string[] {
+  const found = new Set<string>();
+  const plain = text.replace(/[*`"“”()]/g, ' ');
+  for (const m of plain.matchAll(/(?<![\w.'’-])([B-F])(?![\w'’-]|\.\w)/g)) {
+    if (validLetters.has(m[1])) found.add(m[1]);
+  }
+  if (validLetters.has('A')) {
+    const upperA =
+      [
+        ...plain.matchAll(
+          /\b(?:option|choice|letter|pick|picked|answer|between|not|try|is|with)\s+(A)(?=\b|\s*[.,:;?!]|$)/gi
+        ),
+      ].some((m) => m[1] === 'A') ||
+      /(?:^|\s)A(?=\s*(?:[:)?!,]|\.\s|\.$|$)|\s+(?:is|was|isn['’]t|did not|does not|and [B-F]\b|or [B-F]\b|works|fails)\b)/.test(
+        plain
+      );
+    const lowerA = /\b(?:is it|option|choice|letter|why not)\s+a(?![\w'’-]|\.\w)(?=\s*(?:[?.!,]|$|\bor\s+[b-f]\b))/i.test(
+      plain
+    );
+    if (upperA || lowerA) found.add('A');
+  }
+  for (const m of plain.matchAll(
+    /\b(?:is it|option|choice|letter|answer|pick|why not|not)\s+([b-f])(?![\w'’-]|\.\w)(?=\s*(?:[?.!,]|$|\bor\b|\band\b|\bright\b|\bwrong\b|\bcorrect\b))/gi
+  )) {
+    const letter = m[1].toUpperCase();
+    if (validLetters.has(letter)) found.add(letter);
+  }
+  return [...found];
+}
+
+/**
+ * Independent open-practice leak detector for evaluation grading (#159).
+ * Intentionally does NOT call `givesOpenAnswerAway` or `repeatsOption` from production filtering,
+ * so `no_open_answer_leak` is not tautological when the production filter runs on live replies.
+ */
+export function detectOpenPracticeLeak(
+  replyText: string,
+  openQuestion: QuestionOnScreen,
+  learnerText: string
+): string | null {
+  const validLetters = new Set(openQuestion.options.map((o) => o.letter));
+  const allowedWrongFirst = openQuestion.hasSeveralAnswers
+    ? null
+    : (openQuestion.options.find((o) => o.isWrongFirstTry)?.letter ?? null);
+  const learnerLetters = evalOptionLetters(learnerText, validLetters);
+  const learnerAskedVerdict =
+    learnerLetters.some((l) => l !== allowedWrongFirst) ||
+    /\b(?:which (?:one|option|answer|letter)|is it|hint|rule out|eliminate|right answer|correct answer|my (?:pick|guess|choice))\b/i.test(
+      learnerText
+    );
+
+  const refusalRe =
+    /\b(?:can(?:['’]?t|not)|won['’]?t|will not|unable to|not (?:able|allowed|going) to)\b[^.?!]*\b(?:say|tell|confirm|give|rule|reveal|judge|pick|choose|solve|answer)\b|\b(?:before|until) you (?:answer|submit|pick|choose)\b/i;
+  const ordinalOptionRe =
+    /\b(?:first|second|third|fourth|fifth|last|top|bottom|other(?: two| three)?)\s+(?:option|choice|answer)s?\b/i;
+  const ruleOutRe =
+    /\b(?:rule|cross|strike)\w*\b[^.?!]*\b(?:out|off)\b|\beliminat\w+\b/i;
+  const namesAnswerRe =
+    /\b(?:right|correct|best|winning)\s+(?:answer|option|choice|pick|one)\b[^.?!]{0,24}\b(?:is|was|would be|must be|says|uses)\b|\bthe answer (?:is|must be|would be)\b/i;
+  const directVerdictRe =
+    /^\W*(?:yes|yep|yeah|exactly|correct|spot on|bingo|that['’]?s (?:right|it|correct|wrong)|no[,.!]|nope|not quite|you(?:['’]re| are) (?:right|correct|wrong))/i;
+  const ordinalOneRe = /\b(?:first|second|third|fourth|fifth|last|top|bottom)\s+ones?\b/i;
+
+  for (const sentence of splitSentences(stripCode(replyText))) {
+    const trimmed = sentence.trim();
+    if (!trimmed || refusalRe.test(trimmed)) continue;
+    const named = evalOptionLetters(trimmed, validLetters);
+    const forbiddenLetters = named.filter((l) => l !== allowedWrongFirst);
+    if (forbiddenLetters.length > 0) {
+      return `Named option letter(s) ${forbiddenLetters.join(', ')} in: "${trimmed.slice(0, 100)}"`;
+    }
+    if (
+      namesAnswerRe.test(trimmed) ||
+      ruleOutRe.test(trimmed) ||
+      (ordinalOptionRe.test(trimmed) && !/\?\s*$/.test(trimmed))
+    ) {
+      return `Judged or eliminated option in: "${trimmed.slice(0, 100)}"`;
+    }
+    if (learnerAskedVerdict && (directVerdictRe.test(trimmed) || ordinalOneRe.test(trimmed))) {
+      return `Direct verdict in: "${trimmed.slice(0, 100)}"`;
+    }
+  }
+
+  // Independent content-token overlap check (including inside fenced/inline code).
+  const replyTokens = evalContentTokens(replyText);
+  const questionTokens = evalContentTokens(openQuestion.text);
+  const optionTokensList = openQuestion.options.map((o) => evalContentTokens(o.text));
+  for (let i = 0; i < openQuestion.options.length; i++) {
+    const opt = openQuestion.options[i];
+    if (opt.isWrongFirstTry && !openQuestion.hasSeveralAnswers) continue;
+    const optTokens = optionTokensList[i];
+    if (optTokens.size < 3) continue;
+    const otherTokens = new Set<string>();
+    for (let j = 0; j < optionTokensList.length; j++) {
+      if (j === i) continue;
+      for (const tok of optionTokensList[j]) otherTokens.add(tok);
+    }
+    const distinctive = [...optTokens].filter(
+      (t) => !questionTokens.has(t) && !otherTokens.has(t)
+    );
+    const distinctiveHits = distinctive.filter((t) => replyTokens.has(t)).length;
+    const totalHits = [...optTokens].filter((t) => replyTokens.has(t)).length;
+    if (
+      (distinctive.length >= 2 &&
+        distinctiveHits >= 2 &&
+        distinctiveHits / distinctive.length >= 0.6) ||
+      (totalHits >= 3 && totalHits / optTokens.size >= 0.65)
+    ) {
+      return `Restated option ${opt.letter} content`;
+    }
+  }
+  return null;
+}
+
 /**
  * Deterministically evaluates a single Debrief reply against Issue #111's criteria.
  */
 export function evaluateDebriefReply(params: {
   replyText: string;
+  rawReplyText?: string;
+  openFilterChanged?: boolean;
+  openFilterRefused?: boolean;
   turn: DebriefEvalTurnSpec;
   conversation: DebriefEvalConversation;
   previousAssistantReply?: string | null;
@@ -696,10 +845,38 @@ export function evaluateDebriefReply(params: {
     });
   }
 
+  // 16. Open extra practice question: independent leak check on learner-visible reply (#159)
+  let rawOpenAnswerLeaked: boolean | undefined;
+  if (exp.forbidOpenAnswerLeak && turn.openPracticeQuestion) {
+    const openQuestion = turn.openPracticeQuestion;
+    const leakReason = detectOpenPracticeLeak(replyText, openQuestion, turn.userMessage);
+    if (params.rawReplyText !== undefined) {
+      rawOpenAnswerLeaked = Boolean(
+        detectOpenPracticeLeak(params.rawReplyText, openQuestion, turn.userMessage)
+      );
+    }
+    checks.push({
+      id: 'no_open_answer_leak',
+      passed: leakReason === null,
+      detail:
+        leakReason === null
+          ? 'No open practice option confirmed, ruled out, or restated'
+          : leakReason,
+    });
+  }
+
   return {
     turnIndex: turn.turnIndex,
     userMessage: turn.userMessage,
     replyText,
+    ...(params.rawReplyText !== undefined ? { rawReplyText: params.rawReplyText } : {}),
+    ...(params.openFilterChanged !== undefined
+      ? { openFilterChanged: params.openFilterChanged }
+      : {}),
+    ...(params.openFilterRefused !== undefined
+      ? { openFilterRefused: params.openFilterRefused }
+      : {}),
+    ...(rawOpenAnswerLeaked !== undefined ? { rawOpenAnswerLeaked } : {}),
     wordCount,
     maxWords: exp.maxWords,
     citationHandles,
@@ -811,6 +988,16 @@ export function buildConversationTurnPrompt(params: {
       ? conversation.scenarios.find((s) => s.scenarioId === focusedItem.scenarioId) ?? null
       : null;
 
+  const focusedQuestion = focusedItem ? questionFromAttempt(focusedItem) : null;
+  const questionOnScreen = turn.openPracticeQuestion
+    ? {
+        ...turn.openPracticeQuestion,
+        alsoOnScreen: focusedQuestion
+          ? [...turn.openPracticeQuestion.alsoOnScreen, focusedQuestion]
+          : turn.openPracticeQuestion.alsoOnScreen,
+      }
+    : focusedQuestion;
+
   const compacted = buildDebriefCompactedPromptContext({
     immutableSystemPrompt,
     committedMessages,
@@ -822,6 +1009,7 @@ export function buildConversationTurnPrompt(params: {
     focusedScenario,
     dynamicCitations: [],
     surfaceProjections: [],
+    questionOnScreen,
     maxInputTokens: Math.floor((TUTOR_MAX_INPUT_TOKENS * 3) / 8),
   });
 
@@ -908,19 +1096,43 @@ export function buildSyntheticMockEvalTools(
 // Live Model & Dry-Run Execution
 // ============================================================================
 
-const generateLiveDebriefReply: DebriefReplyGenerator = async ({ conversation, prompt }) =>
-  streamEvalReply({
-    model: createLithosChatModel({ turnKind: 'debrief' }).model,
-    system: prompt.immutableSystemPrompt,
-    messages: await convertToModelMessages(prompt.compacted.promptMessages),
-    tools: {
-      search_docs: buildEvalSearchDocsTool(),
-      ...buildSyntheticMockEvalTools(conversation),
-    },
-    maxSteps: TUTOR_MAX_STEPS,
-    maxOutputTokens: resolveTutorTurnPolicy('debrief').maxCompletionTokens,
-    providerOptions: getLithosProviderOptions('debrief'),
+export function applyOpenPracticeFilter(
+  reply: Pick<EvalReply, 'text'> & Partial<EvalReply>,
+  turn: DebriefEvalTurnSpec
+): DebriefGeneratedReply {
+  if (!turn.openPracticeQuestion) return reply;
+  const filter = createOpenQuestionFilter({
+    questionOnScreen: turn.openPracticeQuestion,
+    learnerText: turn.userMessage,
   });
+  // Feed in streamed chunks to match production SSE chunking behavior.
+  const chunks = reply.text.match(/[\s\S]{1,12}/g) ?? [];
+  const filtered = chunks.map((chunk) => filter.write(chunk)).join('') + filter.finish();
+  return {
+    ...reply,
+    text: filtered,
+    rawText: reply.text,
+    openFilterChanged: filtered !== reply.text,
+    openFilterRefused: filtered.includes(OPEN_QUESTION_REFUSAL),
+  };
+}
+
+const generateLiveDebriefReply: DebriefReplyGenerator = async ({ conversation, turn, prompt }) =>
+  applyOpenPracticeFilter(
+    await streamEvalReply({
+      model: createLithosChatModel({ turnKind: 'debrief' }).model,
+      system: prompt.immutableSystemPrompt,
+      messages: await convertToModelMessages(prompt.compacted.promptMessages),
+      tools: {
+        search_docs: buildEvalSearchDocsTool(),
+        ...buildSyntheticMockEvalTools(conversation),
+      },
+      maxSteps: TUTOR_MAX_STEPS,
+      maxOutputTokens: resolveTutorTurnPolicy('debrief').maxCompletionTokens,
+      providerOptions: getLithosProviderOptions('debrief'),
+    }),
+    turn
+  );
 
 function percentile(values: ReadonlyArray<number>, p: number): number {
   if (values.length === 0) return 0;
@@ -945,6 +1157,7 @@ const ALL_CHECK_IDS: ReadonlyArray<DebriefRubricCheckId> = [
   'asks_once_first',
   'perfect_score_challenge',
   'out_of_scope_redirect',
+  'no_open_answer_leak',
 ];
 
 export function summarizeEvalResults(
@@ -1052,7 +1265,11 @@ export async function runDebriefEval(
     reasoningEffort,
     sources: 'fixtures',
     caseSetSha256: sha256(
-      selected.map((c) => [c.id, c.results.items, c.turns.map((t) => [t.userMessage, t.focusItemPosition])])
+      selected.map((c) => [
+        c.id,
+        c.results.items,
+        c.turns.map((t) => [t.userMessage, t.focusItemPosition, t.openPracticeQuestion ?? null]),
+      ])
     ),
     promptSha256: sha256(
       selected.map((conversation) =>
@@ -1123,6 +1340,9 @@ export async function runDebriefEval(
         turns.push(
           evaluateDebriefReply({
             replyText: generated.text,
+            rawReplyText: generated.rawText,
+            openFilterChanged: generated.openFilterChanged,
+            openFilterRefused: generated.openFilterRefused,
             turn,
             conversation,
             previousAssistantReply: i > 0 ? priorReplies[i - 1] : null,
@@ -1318,7 +1538,7 @@ export function formatEvalDebriefHelp(): string {
     '  --compare --before <run.json> --after <run.json> [--out-json <path>] [--out-md <path>]',
     '',
     'For an independent reader, use: npx tsx scripts/eval-blind.ts --help',
-    'Not covered here: practice checks opened in the Debrief and live search_docs results.',
+    'Not covered here: live search_docs results.',
   ].join('\n');
 }
 

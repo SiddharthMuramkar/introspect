@@ -22,6 +22,7 @@ import type {
   DebriefPreloadedItemDTO,
   DebriefSummaryDTO,
 } from '@/lib/debrief/types';
+import { questionFocusPart } from '@/lib/debrief/card-focus';
 import type { StoredMessageRow } from '@/lib/db/tutor-sessions';
 import type { OutOfScopeRuleSummary } from '@/lib/lesson/session-service';
 import { isStepOpenerMessage } from '@/lib/lesson/step-openers';
@@ -252,6 +253,8 @@ export function sanitizeMessageForPersistence(
       cleanParts.push(redactedPart);
       continue;
     }
+
+    if (type === 'data-question-focus') cleanParts.push(...questionFocusPart(p.data));
 
     if (type === 'data-new-view' && p.data && typeof p.data === 'object' && !Array.isArray(p.data)) {
       const d = p.data as Record<string, unknown>;

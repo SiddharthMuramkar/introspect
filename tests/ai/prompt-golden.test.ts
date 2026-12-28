@@ -18,6 +18,7 @@ import {
 } from '@/lib/ai/compaction';
 import { lessonReplyRulesSection } from '@/lib/ai/prompt/reply-rules';
 import { lessonViewRulesSection } from '@/lib/ai/prompt/view-rules';
+import { questionFromAttempt } from '@/lib/ai/question-on-screen';
 import type { PublicLessonDTO } from '@/lib/content/projections';
 import type {
   CitationRecord,
@@ -545,8 +546,15 @@ const CASES: Record<string, () => string> = {
       dynamicCitations: manySearchCitations,
     }),
   'debrief-context-focus-loaded': () =>
-    debriefContext({ focusedItem: items[2], focusedScenario }),
-  'debrief-context-focus-no-scenario': () => debriefContext({ focusedItem: items[5] }),
+    debriefContext({
+      focusedItem: items[2],
+      focusedScenario,
+      questionOnScreen: questionFromAttempt(items[2]),
+    }),
+  'debrief-context-focus-no-scenario': () => debriefContext({
+      focusedItem: items[5],
+      questionOnScreen: questionFromAttempt(items[5]),
+    }),
   'debrief-context-compacted': () => debriefContext({ existingSummary, maxInputTokens: 300 }),
 };
 

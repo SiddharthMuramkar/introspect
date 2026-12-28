@@ -1,6 +1,7 @@
 import { createStreamingSecretFilter, type SseRedactionState } from '@/lib/a2ui/redaction';
 import type { CitationRecord } from '@/lib/contracts';
 import { createTutorProseUrlFilter } from '@/lib/lesson/citations';
+import { createOpenQuestionFilter } from './open-question-filter';
 import type { QuestionOnScreen } from './question-on-screen';
 import { createSourceMarkFilter, createSourceMarkLog, type SourceMarkLog } from './source-mark-filter';
 import type { CitationPassages } from './turn-sources';
@@ -15,6 +16,11 @@ export interface TutorProseFilterContext {
   isDebrief: boolean;
   redactionState: SseRedactionState;
   questionOnScreen: QuestionOnScreen | null;
+  learnerText: string;
+  /** The Tutor opened the question on screen during this turn. */
+  wasOpenedThisTurn?: boolean;
+  /** Skip open-question filtering when Debrief practiceIntro guards complete held paragraphs. */
+  skipOpenQuestionFilter?: boolean;
   /** Read at each use: a search adds numbers during the turn. */
   getCitations(): readonly CitationRecord[];
   getPassages(): CitationPassages;
@@ -36,9 +42,13 @@ export function runInOrder(filters: readonly TutorProseFilter[]): TutorProseFilt
  * first, so that no later filter can split one and hide it from the scrubber.
  */
 export function createTutorProseFilter(ctx: TutorProseFilterContext): TutorProseFilter {
-  return runInOrder([
+  const filters: TutorProseFilter[] = [
     createStreamingSecretFilter(ctx.redactionState),
     createTutorProseUrlFilter(),
-    createSourceMarkFilter({ ...ctx, log: ctx.sourceMarks ?? createSourceMarkLog() }),
-  ]);
+  ];
+  if (!ctx.skipOpenQuestionFilter) {
+    filters.push(createOpenQuestionFilter(ctx));
+  }
+  filters.push(createSourceMarkFilter({ ...ctx, log: ctx.sourceMarks ?? createSourceMarkLog() }));
+  return runInOrder(filters);
 }

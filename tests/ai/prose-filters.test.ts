@@ -12,6 +12,7 @@ function newFilter() {
     isDebrief: false,
     redactionState,
     questionOnScreen: null,
+    learnerText: '',
     getCitations: () => [source],
     getPassages: () => new Map(),
   });

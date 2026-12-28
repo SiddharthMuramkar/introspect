@@ -1,4 +1,4 @@
-compacted: false | projectedInputTokens: 978
+compacted: false | projectedInputTokens: 1026
 ===== assistant step_opener_beat_1
 Click Check my work first.
 ===== user m2
@@ -32,15 +32,13 @@ overall_score: 40% (4/10)
 focused_question: Question 3 (position=2, item_id=item_3, Task Statement 1.1)
 focused_scenario: Scenario 1 (scenarioId=sc_1, support) — Support desk
 focused_scenario_brief_excerpt: A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer writes in. A customer wri
-focused_question_pinned_detail:
-### Question 3 (Exam objective 1.1, Scenario 2 — Support desk) — Unanswered / Incorrect (Flagged)
-Stem: Made-up question 3?
-Learner pick: Unanswered (left blank) | Correct answer: B
-Options & Pinned Rationales:
-  A. Wrong one [LEARNER PICK]
-    Pinned rationale: Too late.
-  B. Right one [CORRECT]
-Pinned Explanation Summary: The second is right.
 Verified Official Refs: (none recorded)
+question_on_screen: question 3 of the submitted test — ANSWERED, the Learner got it wrong
+  text: Made-up question 3?
+  A. Wrong one [the Learner's pick]
+     why: Too late.
+  B. Right one [right answer]
+  explanation: The second is right.
+  rule: A message about a test question without a number means this one. When you open a missed question, still ask your one short question before you explain. The marks and explanations here are final: never argue for another answer. Name options by what they say, not only by letter.
 ===== updatedSummary
 null

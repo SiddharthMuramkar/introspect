@@ -71,3 +71,6 @@ tutor-wait-a-minute #158
 tutor-long-replies #158
 tutor-shared-limit #158
 diagram-guest-limit #158
+debrief #159
+debrief-question #159
+debrief-cited #159

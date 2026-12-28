@@ -27,10 +27,10 @@ import {
   makeDebriefFocusStorageKey,
   makeLessonComposerDraftKey,
   readComposerDraft,
-  readDebriefFocusedItem,
+  readDebriefFocus,
   urlWithDebriefFocusItem,
   writeComposerDraft,
-  writeDebriefFocusedItem,
+  writeDebriefFocus,
 } from '@/lib/tutor/composer-storage';
 import {
   computeMinimalRevealScrollTop,
@@ -150,13 +150,13 @@ describe('Ticket #147 Tutor UX helpers and contracts', () => {
       const storage = new MemoryStorage();
       const focusKey = makeDebriefFocusStorageKey('lrn_1', 'att_1');
 
-      expect(readDebriefFocusedItem(focusKey, storage)).toBeUndefined();
+      expect(readDebriefFocus(focusKey, storage)).toBeUndefined();
 
-      writeDebriefFocusedItem(focusKey, 6, storage);
-      expect(readDebriefFocusedItem(focusKey, storage)).toBe(6);
+      writeDebriefFocus(focusKey, { itemPosition: 6 }, storage);
+      expect(readDebriefFocus(focusKey, storage)?.itemPosition).toBe(6);
 
-      writeDebriefFocusedItem(focusKey, null, storage);
-      expect(readDebriefFocusedItem(focusKey, storage)).toBeNull();
+      writeDebriefFocus(focusKey, { itemPosition: null }, storage);
+      expect(readDebriefFocus(focusKey, storage)?.itemPosition).toBeNull();
 
       expect(urlWithDebriefFocusItem('/attempts/att_1/debrief?focusItem=2&foo=1', 6)).toBe(
         '/attempts/att_1/debrief?focusItem=6&foo=1'
