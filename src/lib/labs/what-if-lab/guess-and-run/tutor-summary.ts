@@ -17,9 +17,10 @@ interface TutorRunRow {
 interface TutorLastRun {
   runNumber: number;
   outOfDate: boolean;
+  goalReached: boolean;
   settingsUsed?: string[];
   expected?: string;
-  result: string;
+  outcome: string;
   why?: string;
   rows: TutorRunRow[];
 }
@@ -89,6 +90,7 @@ function trimStrings(summary: TutorSummary, maxChars: number): TutorSummary {
       ? {
           runNumber: summary.lastRun.runNumber,
           outOfDate: summary.lastRun.outOfDate,
+          goalReached: summary.lastRun.goalReached,
           ...(summary.lastRun.settingsUsed
             ? {
                 settingsUsed: summary.lastRun.settingsUsed.map((item) => truncate(item, maxChars)),
@@ -97,7 +99,7 @@ function trimStrings(summary: TutorSummary, maxChars: number): TutorSummary {
           ...(summary.lastRun.expected !== undefined
             ? { expected: truncate(summary.lastRun.expected, maxChars) }
             : {}),
-          result: truncate(summary.lastRun.result, maxChars),
+          outcome: truncate(summary.lastRun.outcome, maxChars),
           ...(summary.lastRun.why !== undefined
             ? { why: truncate(summary.lastRun.why, maxChars) }
             : {}),
@@ -218,11 +220,12 @@ export function summarizeGuessAndRunForTutor(params: {
           lastRun: {
             runNumber: screen.run.number,
             outOfDate,
+            goalReached: screen.run.goalReached,
             ...(outOfDate
               ? { settingsUsed: describeSettings(screen.controls, screen.run.settings) }
               : {}),
-            ...(screen.run.guessed ? { expected: screen.run.guessed } : {}),
-            result: screen.run.line,
+            ...(screen.run.guessed !== null ? { expected: screen.run.guessed } : {}),
+            outcome: screen.run.line,
             why: formatResultWhy(screen.run),
             rows: screen.rows.map((row) => {
               const outcome = screen.run!.rows[row.id];

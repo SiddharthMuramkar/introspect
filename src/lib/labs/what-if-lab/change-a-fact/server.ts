@@ -367,7 +367,7 @@ export const changeAFactForm: LabForm<
         const isRight = action.answerId === row.best;
         const isLastRound = roundIndex === lab.rounds.length - 1;
 
-        if (!isLastRound) {
+        if (!isLastRound || !isRight) {
           return {
             screen: {
               ...screen,
@@ -388,8 +388,8 @@ export const changeAFactForm: LabForm<
             phase: 'free',
             task: lab.free_task,
             bestAnswerId: row.best,
-            pickedAnswerId: isRight ? null : action.answerId,
-            reply: { tone: isRight ? 'neutral' : 'wrong', text: round.reply },
+            pickedAnswerId: null,
+            reply: { tone: 'neutral', text: round.reply },
             clickedSentenceId: null,
             solved: false,
             round: null,
@@ -849,15 +849,47 @@ export const changeAFactForm: LabForm<
                 wrongPlayer.screen.reply?.text === round.reply,
                 `${wrongLabel}: reply text mismatch`
               );
-              if (!isLastRound) {
-                check(wrongPlayer.screen.phase === 'trick', `${wrongLabel}: expected phase "trick"`);
-                check(wrongPlayer.screen.solved === true, `${wrongLabel}: expected solved true`);
-                check(wrongPlayer.completed === false, `${wrongLabel}: expected completed false`);
-              } else {
-                check(wrongPlayer.screen.phase === 'free', `${wrongLabel}: expected phase "free"`);
-                check(wrongPlayer.screen.solved === false, `${wrongLabel}: expected solved false`);
-                check(wrongPlayer.completed === true, `${wrongLabel}: expected completed true`);
-                checkSummary(wrongPlayer.screen, wrongLabel);
+              check(wrongPlayer.screen.phase === 'trick', `${wrongLabel}: expected phase "trick"`);
+              check(wrongPlayer.screen.solved === true, `${wrongLabel}: expected solved true`);
+              check(wrongPlayer.completed === false, `${wrongLabel}: expected completed false`);
+              if (isLastRound && safeAct(wrongPlayer, { type: 'next' }, `${wrongLabel}:next`)) {
+                check(
+                  wrongPlayer.screen.phase === 'free',
+                  `${wrongLabel}:next: expected phase "free"`
+                );
+                check(
+                  wrongPlayer.screen.solved === false,
+                  `${wrongLabel}:next: expected solved false`
+                );
+                check(
+                  wrongPlayer.screen.pickedAnswerId === null,
+                  `${wrongLabel}:next: expected pickedAnswerId null`
+                );
+                check(
+                  wrongPlayer.screen.bestAnswerId === expectedBest,
+                  `${wrongLabel}:next: expected bestAnswerId "${expectedBest}"`
+                );
+                check(
+                  wrongPlayer.screen.reply?.tone === 'neutral',
+                  `${wrongLabel}:next: expected neutral reply tone`
+                );
+                check(
+                  wrongPlayer.screen.reply?.text === round.reply,
+                  `${wrongLabel}:next: reply text mismatch`
+                );
+                check(
+                  wrongPlayer.screen.round === null,
+                  `${wrongLabel}:next: expected round null`
+                );
+                check(
+                  wrongPlayer.screen.roundStart === null,
+                  `${wrongLabel}:next: expected roundStart null`
+                );
+                check(
+                  wrongPlayer.completed === true,
+                  `${wrongLabel}:next: expected completed true`
+                );
+                checkSummary(wrongPlayer.screen, `${wrongLabel}:next`);
               }
             }
           }

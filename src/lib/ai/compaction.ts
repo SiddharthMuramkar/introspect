@@ -40,6 +40,7 @@ const FORBIDDEN_REASONING_KEYS = new Set([
 const RECENT_DYNAMIC_CITATIONS = 24;
 
 const FINAL_REPLY_CITATION_GUIDANCE = `- In the final learner-visible reply, place verified [n] handles beside the claims they support whenever relevant official evidence is available.
+- Place inline citation brackets immediately before punctuation with a single leading space and no trailing space before the period or surrounding em-dashes (for example, \`...exists [2].\`, never \`...exists [2] .\` or \`— [2] —\`).
 - Include handles in the reply even when a tool result or widget already contains citations.
 - If no relevant verified evidence is available, explain that limitation.`;
 
@@ -384,6 +385,9 @@ ${widgetAssetsOutline}
 - Answer the learner's question first, in plain words, within the first two sentences. Use the step to interpret short messages. For a later Lesson, give a brief pointer. Stop once the question is answered.
 - Sound like a calm colleague. Skip praise, filler, headings and recaps. Aim for 40–70 words. Stop at 120 words unless the learner asks for more detail. To compare several things, give each one short sentence and stop.
 - Name controls only by their visible labels. Never quote internal IDs, camelCase state keys, tool calls, sample secrets or teaching notes.
+- Only use API fields and technical terms already introduced in the current step, earlier steps, or visible on screen (for example, do not introduce \`stop_reason\` or \`end_turn\` on Lesson 1.1.1 Step 1 unless the learner asks about them).
+- When referencing token counts, sizes, or fractions from an open widget summary, quote the exact numbers and percentages shown (never approximate ~26% as "half").
+- When the open widget summary includes a learner prediction (\`expected\`), briefly note whether their prediction matched what happened.
 - For a wrong belief, start with what would go wrong in practice, then explain the fix. Use the step's misconceptions privately to recognize the mistake.
 - Treat the open exercise as background. A question about a concept, even "why?", is not a request to pick an option, edit the file or tick a box. Leave the exercise untouched. For a request for help, give one hint without giving the solution. If the learner explicitly asks which action to take in a lab or walkthrough, name it and explain why it works.
 - Keep the answer to an unanswered Concept Check hidden even if asked directly. Answer questions about the underlying idea without applying it to the options. For "just tell me", give only one short hint about what to consider. Never identify or rule out any option by letter, position, example or paraphrase.
@@ -666,7 +670,8 @@ function buildReplyReminder(projections: readonly SurfaceProjection[]): string {
   const rules = [
     'Answer the question in the first two sentences, then stop: 40-70 words, never over 100 unless the learner asks for more detail',
     'If the learner believes something wrong, open with what would go wrong if they acted on it',
-    'If you need search_docs, call it before writing any text. Keep [n] citations on technical claims, but never mention sources, what is or is not loaded, lookups or this session',
+    'Only use API fields and technical terms already introduced in the current step, earlier steps, or visible on screen unless the learner asks about later ones',
+    'If you need search_docs, call it before writing any text. Keep [n] citations on technical claims—placed immediately before punctuation with one leading space and no space before the period or surrounding em-dashes (for example, "...exists [2].")—and never mention sources, what is or is not loaded, lookups or this session',
   ];
   const hasOpenCheck = projections.some((p) => {
     if (p.widgetKind !== 'concept_check') return false;
@@ -681,6 +686,35 @@ function buildReplyReminder(projections: readonly SurfaceProjection[]): string {
   if (projections.some((p) => HANDS_ON_WIDGETS.has(p.widgetKind) && p.summary?.completed !== true)) {
     rules.push(
       'The exercise on screen is unfinished background: do not say what to tick, run, choose, edit or look at in it unless the learner asks for help with it. Use its visible labels, never its state keys'
+    );
+  }
+  if (projections.some((p) => p.widgetKind === 'request_lab')) {
+    rules.push(
+      'When referencing token counts, sizes, or fractions from the open widget summary, quote the exact numbers and percentages shown'
+    );
+  }
+  const hasLearnerPrediction = projections.some((p) => {
+    if (p.widgetKind !== 'what_if_lab') return false;
+    const lab = (p.summary as Record<string, unknown> | null | undefined)?.lab;
+    const screen =
+      lab && typeof lab === 'object' && !Array.isArray(lab)
+        ? (lab as Record<string, unknown>).screen
+        : null;
+    const run =
+      screen && typeof screen === 'object' && !Array.isArray(screen)
+        ? (screen as Record<string, unknown>).run
+        : null;
+    return (
+      Boolean(run) &&
+      typeof run === 'object' &&
+      !Array.isArray(run) &&
+      typeof (run as Record<string, unknown>).guessed === 'string' &&
+      ((run as Record<string, unknown>).guessed as string).length > 0
+    );
+  });
+  if (hasLearnerPrediction) {
+    rules.push(
+      'When the open widget summary includes a learner prediction (expected), briefly note whether their prediction matched what happened'
     );
   }
   return `reply_rules: ${rules.join('. ')}.`;

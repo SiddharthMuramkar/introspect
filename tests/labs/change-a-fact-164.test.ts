@@ -515,7 +515,7 @@ describe('What-if Lab: change_a_fact form (#164)', () => {
     expect(p1.screen.solved).toBe(true);
     expect(p1.screen.reply).toEqual({ tone: 'right', text: 'The offline keypad also decides.' });
 
-    // Trick as last round with wrong pick enters free, preserves wrong pick until next switch
+    // Trick as last round with wrong pick stays in trick until Next question, then enters neutral free play
     const p2 = createLabPlayer(customAsset) as FactPlayer;
     p2.act({ type: 'click_sentence', sentenceId: 'lock' });
     p2.act({ type: 'next' });
@@ -525,12 +525,36 @@ describe('What-if Lab: change_a_fact form (#164)', () => {
     expect(p2.screen.bestAnswerId).toBeNull();
 
     p2.act({ type: 'pick_answer', answerId: 'wait' });
-    expect(p2.screen.phase).toBe('free');
-    expect(p2.completed).toBe(true);
+    expect(p2.screen.phase).toBe('trick');
+    expect(p2.screen.solved).toBe(true);
+    expect(p2.completed).toBe(false);
     expect(p2.screen.bestAnswerId).toBe('open');
     expect(p2.screen.pickedAnswerId).toBe('wait');
     expect(p2.screen.reply).toEqual({
       tone: 'wrong',
+      text: 'Rain changes nothing while the gate works.',
+    });
+    expect(p2.screen.summary).toBeNull();
+
+    const finalTrickWrongHtml = renderViewHtml(p2.screen, { actionCount: 5, completed: false });
+    expect(finalTrickWrongHtml).toContain('data-testid="lab-feedback" data-tone="wrong"');
+    expect(finalTrickWrongHtml).toContain('Not quite.');
+    expect(finalTrickWrongHtml).toContain('Your selection');
+    expect(finalTrickWrongHtml).toContain('Best answer now');
+    expect(finalTrickWrongHtml).toContain('data-testid="lab-next-button"');
+    expect(finalTrickWrongHtml).not.toMatch(/data-testid="lab-next-button"[^>]*disabled=""/);
+
+    // Clicking Next question enters free play cleanly with neutral reply and cleared pickedAnswerId
+    p2.act({ type: 'next' });
+    expect(p2.screen.phase).toBe('free');
+    expect(p2.completed).toBe(true);
+    expect(p2.screen.solved).toBe(false);
+    expect(p2.screen.round).toBeNull();
+    expect(p2.screen.roundStart).toBeNull();
+    expect(p2.screen.bestAnswerId).toBe('open');
+    expect(p2.screen.pickedAnswerId).toBeNull();
+    expect(p2.screen.reply).toEqual({
+      tone: 'neutral',
       text: 'Rain changes nothing while the gate works.',
     });
     expect(p2.screen.summary).toEqual([
@@ -538,11 +562,32 @@ describe('What-if Lab: change_a_fact form (#164)', () => {
       { answerId: 'open', fits: 'The gate works.' },
     ]);
 
-    // Switching a fact in free clears pickedAnswerId and switches reply to neutral
+    // Switching a fact in free still updates bestAnswerId and keeps reply neutral
     p2.act({ type: 'switch_fact', factId: 'lock', to: 'start' });
     expect(p2.screen.pickedAnswerId).toBeNull();
     expect(p2.screen.bestAnswerId).toBe('wait');
     expect(p2.screen.reply).toEqual({ tone: 'neutral', text: 'The gate is jammed.' });
+
+    // Trick as last round with right pick enters free directly with neutral reply and null pickedAnswerId
+    const p3 = createLabPlayer(customAsset) as FactPlayer;
+    p3.act({ type: 'click_sentence', sentenceId: 'lock' });
+    p3.act({ type: 'next' });
+    p3.act({ type: 'switch_fact', factId: 'lock', to: 'other' });
+    p3.act({ type: 'next' });
+    p3.act({ type: 'pick_answer', answerId: 'open' });
+    expect(p3.screen.phase).toBe('free');
+    expect(p3.completed).toBe(true);
+    expect(p3.screen.solved).toBe(false);
+    expect(p3.screen.bestAnswerId).toBe('open');
+    expect(p3.screen.pickedAnswerId).toBeNull();
+    expect(p3.screen.reply).toEqual({
+      tone: 'neutral',
+      text: 'Rain changes nothing while the gate works.',
+    });
+    expect(p3.screen.summary).toEqual([
+      { answerId: 'wait', fits: 'The gate is jammed.' },
+      { answerId: 'open', fits: 'The gate works.' },
+    ]);
 
     // QA dryRun passes on the custom lab too
     const qa = runWidgetAssetQaDryRun(customAsset);

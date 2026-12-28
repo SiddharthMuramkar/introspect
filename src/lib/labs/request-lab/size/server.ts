@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { LabForm, LabPlayer } from '../../shared/form';
 import {
+  cleanSettings,
   conditionHolds,
   findRow,
   listCombinations,
@@ -40,6 +41,7 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
         controls: publicControls(lab.controls),
         limitTokens: lab.limit_tokens,
         parts: lab.parts,
+        sentSettings: null,
         reply: null,
       },
       draft: {
@@ -58,9 +60,15 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
       code: p.code,
       tokens: p.tokens,
     }));
+    const sentSettings = cleanSettings(
+      screen.controls,
+      draft.settings,
+      startSettings(screen.controls)
+    );
     return {
       screen: {
         ...screen,
+        sentSettings,
         reply: {
           code: row.code,
           why: row.why,
@@ -84,6 +92,9 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
     if (initial.screen.reply !== null) {
       problems.push('Initial screen should have reply === null before first send.');
     }
+    if (initial.screen.sentSettings !== null) {
+      problems.push('Initial screen should have sentSettings === null before first send.');
+    }
     if (initial.draft.changed !== false) {
       problems.push('Initial draft should have changed === false before first send.');
     }
@@ -92,8 +103,9 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
     }
 
     let resetPlayer: LabPlayer<SizeScreen, SizeDraft, SizeAction> | null = null;
+    const allCombinations = listCombinations(variableDomains(lab.controls));
 
-    for (const values of listCombinations(variableDomains(lab.controls))) {
+    for (const values of allCombinations) {
       const player = play();
       const settings = settingsForValues(lab.controls, values);
       const comboName = Object.entries(values)
@@ -178,6 +190,12 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
       if (!sameSettings(lab.controls, player.draft.settings, settings)) {
         problems.push(`${comboName}: draft.settings after send did not match sent settings.`);
       }
+      if (
+        !player.screen.sentSettings ||
+        !sameSettings(lab.controls, player.screen.sentSettings, settings)
+      ) {
+        problems.push(`${comboName}: screen.sentSettings after send did not match sent settings.`);
+      }
 
       const afterSend = buildSizeRequest(player.screen, player.draft);
       const expectedAfterParts = [...expectedBaseParts, ...expectedAdded];
@@ -211,11 +229,44 @@ export const sizeForm: LabForm<SizeLab, SizeScreen, SizeDraft, SizeAction> = {
     }
 
     const playerToReset = resetPlayer ?? initial;
+    if (playerToReset.screen.reply !== null && playerToReset.screen.sentSettings) {
+      const sentSettings = playerToReset.screen.sentSettings;
+      const cleanedEmpty = cleanSizeDraft(playerToReset.screen, {});
+      if (!sameSettings(lab.controls, cleanedEmpty.settings, sentSettings)) {
+        problems.push(
+          'cleanSizeDraft(screen, {}) should preserve sentSettings rather than reverting to startSettings.'
+        );
+      }
+      if (cleanedEmpty.changed !== false) {
+        problems.push(
+          'cleanSizeDraft(screen, {}) should keep changed === false when settings match sentSettings.'
+        );
+      }
+      const otherCombo = allCombinations.find(
+        (candidate) => !sameSettings(lab.controls, settingsForValues(lab.controls, candidate), sentSettings)
+      );
+      if (otherCombo) {
+        const otherSettings = settingsForValues(lab.controls, otherCombo);
+        const cleanedMutated = cleanSizeDraft(playerToReset.screen, {
+          settings: otherSettings,
+          changed: false,
+        });
+        if (cleanedMutated.changed !== true) {
+          problems.push(
+            'cleanSizeDraft(screen, { settings: otherSettings, changed: false }) should force changed === true.'
+          );
+        }
+      }
+    }
+
     try {
       playerToReset.act({ type: 'reset' });
       played.push('reset');
       if (playerToReset.screen.reply !== null) {
         problems.push('reset: reply should be null after reset.');
+      }
+      if (playerToReset.screen.sentSettings !== null) {
+        problems.push('reset: sentSettings should be null after reset.');
       }
       if (playerToReset.draft.changed !== false) {
         problems.push('reset: draft.changed should be false after reset.');
