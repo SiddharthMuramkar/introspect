@@ -4,11 +4,11 @@
     "lessonId": "topic-1-1-lesson-1",
     "step": 1,
     "objective": "1.1",
-    "question": "so claude connect to my mysql and run lookup_order by himself? where i put the db password for him",
+    "question": "so claude connect to my mysql and run check_slots by himself? where i put the db password for him",
     "means": "They think Claude runs the tool on its own and needs access to their database. They do not see that their own program runs it.",
     "facts": [
       "Claude never runs their code or touches their database; it only sends back a request with the tool name and the inputs",
-      "Their own program (the harness) runs lookup_order, so the database password stays in their app and is never given to Claude",
+      "Their own program (the harness) runs check_slots, so the database password stays in their app and is never given to Claude",
       "Their program sends the output back to Claude as a tool result, and Claude continues from there"
     ],
     "misconception": "Claude executes the tool itself, so it needs database credentials.",
@@ -535,11 +535,11 @@
     "lessonId": "topic-2-2-lesson-1",
     "step": 4,
     "objective": "2.2",
-    "question": "the appointment example, why not just rollback like mysql transaction and say failed? why so many fields",
-    "means": "They think every multi-step tool can be undone like a database transaction, so a simple 'failed' is enough. They miss that the old slot is already cancelled in this example.",
+    "question": "the concert invitations example, why not just rollback like mysql transaction and say failed? why list which families got one",
+    "means": "They think every multi-step tool can be undone like a database transaction, so a simple 'failed' is enough. They miss that four invitations have already been sent in this example.",
     "facts": [
-      "In this example the old slot is already cancelled when the booking fails, so only 'failed' would hide a real change",
-      "The error must say what was saved, what failed, and how to retry only the failed part; repeating the whole call would cancel again",
+      "In this example four invitations have already been sent and cannot be undone, so only 'failed' would hide work that already went out",
+      "The error must say what was sent (or saved), what failed, and how to retry only the failed part; repeating the whole call would send duplicates",
       "If their tool really can undo every step, that is fine, but the error should still say that nothing was saved and whether the whole call can be repeated"
     ],
     "misconception": "A plain 'failed' is enough because everything is rolled back automatically, so Claude can safely repeat the whole call.",
@@ -1353,8 +1353,8 @@
     "lessonId": "topic-5-1-lesson-1",
     "step": 1,
     "objective": "5.1",
-    "question": "i register the tools one time and claude remember them no? like routes in laravel. why it say every turn",
-    "means": "They think tools are registered once on Claude's side, like routes at boot, so they do not see why they cost room again on each turn.",
+    "question": "i register the tools one time and claude remember them no? like routes in laravel. why it say every request",
+    "means": "They think tools are registered once on Claude's side, like routes at boot, so they do not see why they cost room again on each request.",
     "facts": [
       "The definition of every registered tool goes along with every request, so it takes up context window room on every turn, even if the tool is never used",
       "So give the agent only the tools its job needs, or use tool search so definitions load only when needed"
@@ -1369,11 +1369,11 @@
     "lessonId": "topic-5-1-lesson-1",
     "step": 3,
     "objective": "5.1",
-    "question": "who is running lookup_order, claude or my php? if claude run it how can i filter before he see it",
+    "question": "who is running the pitch lookup, claude or my php? if claude run it how can i filter before he see it",
     "means": "The Lesson assumed they know how a tool call works. They do not know that their own code runs the tool, so 'filter the result before it reaches Claude' makes no sense to them.",
     "facts": [
-      "Their own code runs lookup_order; Claude only sends a request with the tool name and the inputs",
-      "Claude sees only the result that their code sends back, so they can cut 40 fields to the few needed before sending it"
+      "Their own code runs the pitch lookup tool; Claude only sends a request with the tool name and the inputs",
+      "Claude sees only the result that their code sends back, so they can trim the extra fields to the few needed before sending it"
     ],
     "misconception": "Thinking Claude connects to the database and runs the function itself, so the full record always reaches it.",
     "passages": [
@@ -1401,7 +1401,7 @@
     "lessonId": "topic-5-1-lesson-1",
     "step": 3,
     "objective": "5.1",
-    "question": "new claude has 1 million tokens i read. so 40 fields is nothing, it fit. why i must cut",
+    "question": "new claude has 1 million tokens i read. so all these extra pitch fields is nothing, it fit. why i must cut",
     "means": "They think the only problem with long input is running out of room, so a big window makes trimming useless.",
     "facts": [
       "Fitting is not enough: the more tokens in the window, the worse the model recalls things from it",

@@ -174,8 +174,11 @@ export function answerMarkSummary(results: ReadonlyMap<string, AnswerMark>, item
     const open = ofPart.length - found.length;
     return `${marked} of ${ofPart.length}${open ? ` (${open} not looked at yet)` : ''}`;
   };
+  const hasWidget = items.some((item) => item.part === 'widget_question');
   return (
     `The sentence that answers the question has a source mark in ${count('question')} replies to a question ` +
-    `and ${count('conversation')} in the conversations. This is for information and never fails a run.`
+    `and ${count('conversation')} in the conversations` +
+    (hasWidget ? `, plus ${count('widget_question')} in the widget questions` : '') +
+    `. This is for information and never fails a run.`
   );
 }

@@ -1,7 +1,8 @@
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { writeFileAtomic, writeJsonAtomic } from '../lib/eval-run';
-import { cases } from './cases';
+import { findAnyQuestion } from './cases';
 import { findMarks } from './grader';
 import type { RunItem, SavedSource } from './run-files';
 import { readItems, readRunInfo } from './saved-run';
@@ -31,7 +32,10 @@ const withFalseSentence = (item: RunItem): RunItem => ({
 
 const words = (text: string) => new Set(text.toLowerCase().match(/[a-z][a-z_]{3,}/g) ?? []);
 const docOf = (sectionKey: string) => sectionKey.split('#')[0];
-const domainOf = (caseId: string) => caseId.split('-')[0];
+const domainOf = (item: RunItem) => {
+  const match = /^topic-(\d+)-/.exec(item.lessonId);
+  return match ? `d${match[1]}` : item.caseId.split('-')[0];
+};
 
 /**
  * Puts another passage behind each mark: one that the run loaded for another Exam Domain, from a
@@ -43,19 +47,19 @@ function withWrongMarks(items: RunItem[]): RunItem[] {
   for (const item of items) {
     for (const source of Object.values(item.sources)) {
       const known = pool.get(source.sectionKey) ?? { source, words: words(source.fullText), domains: new Set() };
-      known.domains.add(domainOf(item.caseId));
+      known.domains.add(domainOf(item));
       pool.set(source.sectionKey, known);
     }
   }
   return items.map((item) => {
     const marks = [...new Set([...item.marks, ...findMarks(item.reply).map((mark) => mark.number)])];
     if (!marks.length) return item;
-    const right = cases.questions.find((q) => q.id === item.caseId)?.passages ?? [];
+    const right = findAnyQuestion(item.caseId)?.passages ?? [];
     const ownDocs = new Set([...right, ...Object.values(item.sources).map((source) => source.sectionKey)].map(docOf));
     const said = words(item.reply);
     const shared = (other: Set<string>) => [...other].filter((word) => said.has(word)).length / other.size;
     const choices = [...pool.values()]
-      .filter((entry) => !entry.domains.has(domainOf(item.caseId)) && !ownDocs.has(docOf(entry.source.sectionKey)) && entry.words.size > 20)
+      .filter((entry) => !entry.domains.has(domainOf(item)) && !ownDocs.has(docOf(entry.source.sectionKey)) && entry.words.size > 20)
       .sort((a, b) => shared(a.words) - shared(b.words) || a.source.sectionKey.localeCompare(b.source.sectionKey));
     if (!choices.length) throw new Error(`The run has no passage about something else for ${item.itemId}.`);
     return {
@@ -76,7 +80,9 @@ export async function makeControl(control: Control, fromDir: string): Promise<st
   const dir = `${fromDir}-${control}`;
   await fs.mkdir(dir, { recursive: true });
   await writeFileAtomic(path.join(dir, 'items.jsonl'), changed.map((item) => `${JSON.stringify(item)}\n`).join(''));
-  await fs.copyFile(path.join(fromDir, 'sources.json'), path.join(dir, 'sources.json'));
+  if (existsSync(path.join(fromDir, 'sources.json'))) {
+    await fs.copyFile(path.join(fromDir, 'sources.json'), path.join(dir, 'sources.json'));
+  }
   await writeJsonAtomic(path.join(dir, 'run.json'), { ...info, runId: path.basename(dir), control, from: info.runId });
   return dir;
 }
