@@ -8,6 +8,8 @@ export interface SizeScreen {
   limitTokens: number;
   /** All parts with their conditions: the request and its size change as soon as a control does. */
   parts: SizeLab['parts'];
+  /** Settings used for `reply`, or null before the first Send (optional for persisted surfaces). */
+  sentSettings?: LabSettings | null;
   /** Null before the first Send. Shown only while `draft.changed` is false. */
   reply: {
     code: string;

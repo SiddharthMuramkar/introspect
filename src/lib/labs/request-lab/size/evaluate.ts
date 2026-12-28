@@ -3,6 +3,7 @@ import {
   cleanSettings,
   conditionHolds,
   findRow,
+  sameSettings,
   settingsToValues,
   startSettings,
   type LabSettings,
@@ -17,8 +18,8 @@ import type { SizeDraft, SizeRequest, SizeScreen } from './types';
  * the size line moves at once. `addedParts` are the ones of the current reply, if it still counts.
  */
 export function buildSizeRequest(screen: SizeScreen, draft: SizeDraft): SizeRequest {
-  const cleaned = cleanSettings(screen.controls, draft.settings);
-  const values = settingsToValues(screen.controls, cleaned);
+  const cleanedDraft = cleanSizeDraft(screen, draft);
+  const values = settingsToValues(screen.controls, cleanedDraft.settings);
   if (!values) return { parts: [], totalTokens: 0 };
 
   const parts: SizeRequest['parts'] = [];
@@ -33,7 +34,7 @@ export function buildSizeRequest(screen: SizeScreen, draft: SizeDraft): SizeRequ
     });
   }
 
-  if (screen.reply !== null && !draft.changed && screen.reply.addedParts.length > 0) {
+  if (screen.reply !== null && !cleanedDraft.changed && screen.reply.addedParts.length > 0) {
     for (const added of screen.reply.addedParts) {
       parts.push({
         id: added.id,
@@ -72,8 +73,17 @@ export function findSizeResult(lab: SizeLab, settings: LabSettings): SizeRow {
 /** See `LabForm.cleanDraft`. */
 export function cleanSizeDraft(screen: SizeScreen, raw: unknown): SizeDraft {
   const given = isRecord(raw) ? raw : {};
+  const start = startSettings(screen.controls);
+  const sent =
+    screen.sentSettings != null
+      ? cleanSettings(screen.controls, screen.sentSettings, start)
+      : null;
+  const fallback = sent ?? start;
+  const settings = cleanSettings(screen.controls, given.settings, fallback);
+  const differsFromSent =
+    screen.reply !== null && sent !== null && !sameSettings(screen.controls, settings, sent);
   return {
-    settings: cleanSettings(screen.controls, given.settings, startSettings(screen.controls)),
-    changed: screen.reply !== null && given.changed === true,
+    settings,
+    changed: screen.reply !== null && (given.changed === true || differsFromSent),
   };
 }

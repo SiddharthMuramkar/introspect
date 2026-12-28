@@ -25,6 +25,7 @@ interface SizeTutorSummary {
   goal: string;
   controls: ControlSummary[];
   size: string;
+  percentOfLimit: number;
   requestParts: RequestPartSummary[];
   reply: ReplySummary | null;
   status?: string;
@@ -114,10 +115,13 @@ export function summarizeSizeForTutor({
   }));
 
   const activeReply = !cleaned.changed ? screen.reply : null;
+  const percentOfLimit =
+    screen.limitTokens > 0 ? Math.round((request.totalTokens / screen.limitTokens) * 100) : 0;
   const summary: SizeTutorSummary = {
     goal: screen.goal,
     controls,
-    size: `About ${request.totalTokens.toLocaleString('en-US')} of ${screen.limitTokens.toLocaleString('en-US')} tokens`,
+    size: `About ${request.totalTokens.toLocaleString('en-US')} of ${screen.limitTokens.toLocaleString('en-US')} tokens (about ${percentOfLimit}%)`,
+    percentOfLimit,
     requestParts,
     ...(activeReply !== null
       ? {
