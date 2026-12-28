@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { DataModel, type ComponentContext } from '@a2ui/web_core/v1_0';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { parse as parseYaml } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { SizeView } from '@/components/a2ui/widgets/labs/SizeView';
 import { WidgetCallbacksContext, type WidgetCallbacksValue } from '@/components/a2ui/widgets/shared';
@@ -21,7 +22,7 @@ import { summarizeSizeForTutor } from '@/lib/labs/request-lab/size/tutor-summary
 import type { SizeAction, SizeDraft, SizeScreen } from '@/lib/labs/request-lab/size/types';
 import { LabActionError, type LabPlayer } from '@/lib/labs/shared/form';
 import type { LabSettings } from '@/lib/labs/shared/settings';
-import { readLabSample, type LabAsset } from './lab-samples';
+import { readLabAsset, readLabSample, type LabAsset } from './lab-samples';
 
 function asSizePlayer(asset: LabAsset): LabPlayer<SizeScreen, SizeDraft, SizeAction> {
   return createLabPlayer(asset) as unknown as LabPlayer<SizeScreen, SizeDraft, SizeAction>;
@@ -660,5 +661,690 @@ describe('Size Request Lab form (#169 Phase A)', () => {
     expect(viewSource).not.toMatch(/\/server'/);
     expect(viewSource).not.toMatch(/import (?!type)[^;]*\/schema'/);
     expect(viewSource).not.toMatch(/Request Lab|What-if Lab/);
+  });
+});
+
+interface AssistantTextBlock {
+  type: 'text';
+  text: string;
+}
+
+interface AssistantToolUseBlock {
+  type: 'tool_use';
+  id: string;
+  name: string;
+  input: Record<string, unknown>;
+}
+
+type AssistantContentBlock = AssistantTextBlock | AssistantToolUseBlock;
+
+function parseAssistantReply(code: string): AssistantContentBlock[] {
+  const parsed = JSON.parse(code) as { role?: unknown; content?: unknown };
+  expect(parsed.role).toBe('assistant');
+  expect(Array.isArray(parsed.content)).toBe(true);
+  const blocks = parsed.content as unknown[];
+  expect(blocks.length).toBeGreaterThan(0);
+
+  return blocks.map((block) => {
+    expect(typeof block).toBe('object');
+    expect(block).not.toBeNull();
+    const rec = block as Record<string, unknown>;
+    if (rec.type === 'text') {
+      expect(typeof rec.text).toBe('string');
+      expect((rec.text as string).trim().length).toBeGreaterThan(0);
+      return rec as unknown as AssistantTextBlock;
+    }
+    expect(rec.type).toBe('tool_use');
+    expect(typeof rec.id).toBe('string');
+    expect((rec.id as string).length).toBeGreaterThan(0);
+    expect(typeof rec.name).toBe('string');
+    expect((rec.name as string).length).toBeGreaterThan(0);
+    expect(typeof rec.input).toBe('object');
+    expect(rec.input).not.toBeNull();
+    return rec as unknown as AssistantToolUseBlock;
+  });
+}
+
+function assertValidOneLineJsonParts(parts: ReadonlyArray<{ id: string; code: string }>): void {
+  for (const part of parts) {
+    expect(part.code.length, `part ${part.id} exceeded 80 chars: ${part.code}`).toBeLessThanOrEqual(
+      80
+    );
+    expect(() => JSON.parse(part.code), `part ${part.id} is invalid JSON: ${part.code}`).not.toThrow();
+  }
+}
+
+const REAL_SIZE_ASSET_IDS = [
+  'asset_d5_t1_l1_tools_request',
+  'asset_d5_t1_l1_guides_request',
+  'asset_d5_t1_l1_pitches_request',
+] as const;
+
+describe('Lesson 5.1.1 Steps 1–3 real size assets (#169 Phase B)', () => {
+  it('plays all 16 combinations of Step 1 (asset_d5_t1_l1_tools_request) against hand-derived expectations', () => {
+    const asset = readLabAsset('asset_d5_t1_l1_tools_request');
+    const opener = asSizePlayer(asset);
+
+    expect(opener.screen.goal).toBe('Check in a guest');
+    expect(opener.screen.limitTokens).toBe(200_000);
+    expect(opener.screen.reply).toBeNull();
+    expect(opener.completed).toBe(false);
+    expect(opener.draft).toEqual({
+      settings: { tools: { arrival: true, pool: true, kiosk: true, repair: true } },
+      changed: false,
+    });
+
+    // Zero unrevealed replies leaked in opening screen.
+    const openingSerialized = JSON.stringify(opener.screen);
+    expect(openingSerialized).not.toContain('pool_guest_checkin');
+    expect(openingSerialized).not.toContain('arrival_guest_checkin');
+    expect(openingSerialized).not.toContain("don't have a check-in tool");
+
+    const openingReq = buildSizeRequest(opener.screen, opener.draft);
+    expect(openingReq.parts.map((p) => p.id)).toEqual(['tools', 'rules', 'guest']);
+    expect(openingReq.parts.map((p) => p.tokens)).toEqual([50_000, 1_900, 100]);
+    expect(openingReq.totalTokens).toBe(52_000);
+
+    const sizes: number[] = [];
+
+    for (const arrival of [false, true]) {
+      for (const pool of [false, true]) {
+        for (const kiosk of [false, true]) {
+          for (const repair of [false, true]) {
+            const player = asSizePlayer(asset);
+            const settings: LabSettings = {
+              tools: { arrival, pool, kiosk, repair },
+            };
+
+            const expectedToolTokens =
+              (arrival ? 5_000 : 0) +
+              (pool ? 15_000 : 0) +
+              (kiosk ? 15_000 : 0) +
+              (repair ? 15_000 : 0);
+            const expectedTotal = 2_000 + expectedToolTokens;
+            const expectedPartIds =
+              expectedToolTokens > 0 ? ['tools', 'rules', 'guest'] : ['rules', 'guest'];
+
+            const before = buildSizeRequest(player.screen, { settings, changed: false });
+            expect(before.totalTokens).toBe(expectedTotal);
+            expect(before.parts.map((p) => p.id)).toEqual(expectedPartIds);
+            assertValidOneLineJsonParts(before.parts);
+
+            if (expectedToolTokens > 0) {
+              const toolsPart = before.parts.find((p) => p.id === 'tools');
+              expect(toolsPart?.tokens).toBe(expectedToolTokens);
+              const parsedTools = JSON.parse(toolsPart!.code) as { tools: string[] };
+              const expectedList = [
+                ...(arrival ? ['5 arrival'] : []),
+                ...(pool ? ['15 pool'] : []),
+                ...(kiosk ? ['15 kiosk'] : []),
+                ...(repair ? ['15 repair'] : []),
+              ];
+              expect(parsedTools.tools).toEqual(expectedList);
+            }
+
+            sizes.push(expectedTotal);
+
+            player.act({ type: 'send' }, { settings, changed: true });
+            expect(player.completed).toBe(false);
+            expect(player.draft).toEqual({ settings, changed: false });
+            expect(player.screen.reply).not.toBeNull();
+            expect(player.screen.reply?.addedParts).toEqual([]);
+
+            const blocks = parseAssistantReply(player.screen.reply!.code);
+            const why = player.screen.reply!.why;
+
+            if (!arrival) {
+              expect(blocks[0].type).toBe('text');
+              expect((blocks[0] as AssistantTextBlock).text).toMatch(/can't check you in|no.*check-in/i);
+              expect(why).toMatch(/five arrival tools/i);
+            } else if (pool && kiosk && repair) {
+              expect(blocks[0].type).toBe('tool_use');
+              expect((blocks[0] as AssistantToolUseBlock).name).toBe('pool_guest_checkin');
+              expect((blocks[0] as AssistantToolUseBlock).name).not.toBe('arrival_guest_checkin');
+              expect(why).toMatch(/pool check-in tool/i);
+              expect(why).toMatch(/\bcan\b/i);
+              expect(why).not.toMatch(/\balways\b/i);
+            } else if (!pool && !kiosk && !repair) {
+              expect(blocks[0].type).toBe('tool_use');
+              expect((blocks[0] as AssistantToolUseBlock).name).toBe('arrival_guest_checkin');
+              expect(why).toMatch(/only the five arrival tools/i);
+            } else {
+              expect(blocks[0].type).toBe('tool_use');
+              expect((blocks[0] as AssistantToolUseBlock).name).toBe('arrival_guest_checkin');
+              expect(why).toMatch(/right arrival tool/i);
+              expect(why).toMatch(/unused tools/i);
+            }
+
+            // Changing a control after Send sets changed: true and hides the reply in summary.
+            const changedDraft = cleanSizeDraft(player.screen, { settings, changed: true });
+            expect(changedDraft.changed).toBe(true);
+            const changedSummary = summarizeSizeForTutor({
+              screen: player.screen,
+              draft: changedDraft,
+              completed: false,
+            });
+            expect(changedSummary.reply).toBeNull();
+          }
+        }
+      }
+    }
+
+    // Reset restores starting settings (all 4 ticked = 52,000) and clears reply.
+    opener.act({ type: 'send' }, { settings: { tools: { arrival: false, pool: false, kiosk: false, repair: false } }, changed: true });
+    expect(opener.screen.reply).not.toBeNull();
+    opener.act({ type: 'reset' });
+    expect(opener.screen.reply).toBeNull();
+    expect(opener.completed).toBe(false);
+    expect(opener.draft).toEqual({
+      settings: { tools: { arrival: true, pool: true, kiosk: true, repair: true } },
+      changed: false,
+    });
+    expect(buildSizeRequest(opener.screen, opener.draft).totalTokens).toBe(52_000);
+
+    // 16 combinations; min = 2,000, max = 52,000 -> 25.0% bar growth (>= 15%).
+    expect(sizes).toHaveLength(16);
+    expect(Math.min(...sizes)).toBe(2_000);
+    expect(Math.max(...sizes)).toBe(52_000);
+    expect((Math.max(...sizes) - Math.min(...sizes)) / 200_000).toBe(0.25);
+  });
+
+  it('plays all 6 combinations of Step 2 (asset_d5_t1_l1_guides_request) with C1 fire-rule replies and C2 token totals', () => {
+    const asset = readLabAsset('asset_d5_t1_l1_guides_request');
+    const opener = asSizePlayer(asset);
+
+    expect(opener.screen.goal).toBe('Answer a guest who asks what they may bring');
+    expect(opener.screen.limitTokens).toBe(200_000);
+    expect(opener.screen.reply).toBeNull();
+    expect(opener.completed).toBe(false);
+    expect(opener.draft).toEqual({
+      settings: { guides: 'all', question: 'tent' },
+      changed: false,
+    });
+
+    // C2: tools part is conditioned on guides: index, so opening ("all" + "tent") is 3 parts = 41,600.
+    const openingReq = buildSizeRequest(opener.screen, opener.draft);
+    expect(openingReq.parts.map((p) => p.id)).toEqual(['core_rules', 'all_guides', 'guest_tent']);
+    expect(openingReq.parts.map((p) => p.tokens)).toEqual([1_500, 40_000, 100]);
+    expect(openingReq.totalTokens).toBe(41_600);
+
+    const preSendSizes: number[] = [];
+    let allHeaterReplyText = '';
+    let indexHeaterReplyText = '';
+
+    for (const guides of ['all', 'index', 'none'] as const) {
+      for (const question of ['tent', 'heater'] as const) {
+        const player = asSizePlayer(asset);
+        const settings: LabSettings = { guides, question };
+        const guestPartId = question === 'tent' ? 'guest_tent' : 'guest_heater';
+
+        const expectedPrePartIds =
+          guides === 'all'
+            ? ['core_rules', 'all_guides', guestPartId]
+            : guides === 'index'
+              ? ['tools', 'core_rules', 'guide_index', guestPartId]
+              : ['core_rules', guestPartId];
+        const expectedPreTotal =
+          guides === 'all' ? 41_600 : guides === 'index' ? 2_600 : 1_600;
+
+        const before = buildSizeRequest(player.screen, { settings, changed: false });
+        expect(before.parts.map((p) => p.id)).toEqual(expectedPrePartIds);
+        expect(before.totalTokens).toBe(expectedPreTotal);
+        assertValidOneLineJsonParts(before.parts);
+        preSendSizes.push(expectedPreTotal);
+
+        player.act({ type: 'send' }, { settings, changed: true });
+        expect(player.completed).toBe(false);
+        expect(player.draft).toEqual({ settings, changed: false });
+        expect(player.screen.reply).not.toBeNull();
+
+        const blocks = parseAssistantReply(player.screen.reply!.code);
+        expect(blocks[0].type).toBe('text');
+        const replyText = (blocks[0] as AssistantTextBlock).text;
+        const why = player.screen.reply!.why;
+
+        if (question === 'tent') {
+          expect(player.screen.reply!.addedParts).toEqual([]);
+          expect(buildSizeRequest(player.screen, player.draft).totalTokens).toBe(expectedPreTotal);
+          expect(replyText).toMatch(/one tent per pitch/i);
+          expect(why).toMatch(/core rules/i);
+        } else if (guides === 'all') {
+          allHeaterReplyText = replyText;
+          expect(player.screen.reply!.addedParts).toEqual([]);
+          expect(buildSizeRequest(player.screen, player.draft).totalTokens).toBe(41_600);
+          // C1: pine-wood fire risk / electric heaters on hook-up pitches only (never tent awning!).
+          expect(replyText).toMatch(/not allowed/i);
+          expect(replyText).toMatch(/pine-wood fire risk|fire risk/i);
+          expect(replyText).toMatch(/electric heaters/i);
+          expect(replyText).not.toMatch(/awning/i);
+        } else if (guides === 'index') {
+          indexHeaterReplyText = replyText;
+          const added = player.screen.reply!.addedParts;
+          expect(added.map((p) => p.id)).toEqual(['guide_call', 'guide_text']);
+          expect(added.map((p) => p.tokens)).toEqual([100, 3_400]);
+          assertValidOneLineJsonParts(added);
+          expect(added[1].code).not.toMatch(/awning/i);
+
+          const postSend = buildSizeRequest(player.screen, player.draft);
+          expect(postSend.parts.map((p) => p.id)).toEqual([
+            'tools',
+            'core_rules',
+            'guide_index',
+            'guest_heater',
+            'guide_call',
+            'guide_text',
+          ]);
+          expect(postSend.totalTokens).toBe(6_100);
+          expect(postSend.totalTokens - expectedPreTotal).toBe(3_500);
+
+          // C1 fire-rule reply + why mentioning fetching one guide (~3,500 tokens) and campsite's exact fire rule.
+          expect(replyText).toMatch(/not allowed/i);
+          expect(replyText).toMatch(/pine-wood fire risk|fire risk/i);
+          expect(replyText).toMatch(/electric heaters/i);
+          expect(replyText).not.toMatch(/awning/i);
+          expect(why).toMatch(/3,500/);
+          expect(why).toMatch(/fire rule/i);
+
+          // Switching controls without Send immediately removes guide_call & guide_text.
+          const changedSame = buildSizeRequest(player.screen, { settings, changed: true });
+          expect(changedSame.parts.map((p) => p.id)).toEqual(expectedPrePartIds);
+          expect(changedSame.totalTokens).toBe(2_600);
+
+          const switchedToTent = buildSizeRequest(player.screen, {
+            settings: { guides: 'index', question: 'tent' },
+            changed: true,
+          });
+          expect(switchedToTent.parts.map((p) => p.id)).toEqual([
+            'tools',
+            'core_rules',
+            'guide_index',
+            'guest_tent',
+          ]);
+          expect(switchedToTent.totalTokens).toBe(2_600);
+
+          const switchedToNone = buildSizeRequest(player.screen, {
+            settings: { guides: 'none', question: 'heater' },
+            changed: true,
+          });
+          expect(switchedToNone.parts.map((p) => p.id)).toEqual(['core_rules', 'guest_heater']);
+          expect(switchedToNone.totalTokens).toBe(1_600);
+        } else {
+          // C1: none + heater gives plausible outdoor general advice (NOT inside tent awning), wrong for this campsite.
+          expect(player.screen.reply!.addedParts).toEqual([]);
+          expect(buildSizeRequest(player.screen, player.draft).totalTokens).toBe(1_600);
+          expect(replyText).toMatch(/generally fine outdoors/i);
+          expect(replyText).not.toMatch(/inside a tent awning/i);
+          expect(why).toMatch(/did not know a gas heater guide exists/i);
+          expect(why).toMatch(/wrong for this campsite/i);
+        }
+      }
+    }
+
+    // All-guides heater reply and index heater reply match identically.
+    expect(indexHeaterReplyText).toBe(allHeaterReplyText);
+
+    // Reset restores start (all + tent = 41,600) and clears reply + addedParts.
+    opener.act(
+      { type: 'send' },
+      { settings: { guides: 'index', question: 'heater' }, changed: true }
+    );
+    expect(buildSizeRequest(opener.screen, opener.draft).totalTokens).toBe(6_100);
+    opener.act({ type: 'reset' });
+    expect(opener.screen.reply).toBeNull();
+    expect(opener.completed).toBe(false);
+    expect(opener.draft).toEqual({
+      settings: { guides: 'all', question: 'tent' },
+      changed: false,
+    });
+    expect(buildSizeRequest(opener.screen, opener.draft).totalTokens).toBe(41_600);
+
+    // 6 combinations; pre-send min = 1,600, max = 41,600 -> 20.0% bar growth (>= 15%).
+    expect(preSendSizes).toHaveLength(6);
+    expect(Math.min(...preSendSizes)).toBe(1_600);
+    expect(Math.max(...preSendSizes)).toBe(41_600);
+    expect((Math.max(...preSendSizes) - Math.min(...preSendSizes)) / 200_000).toBe(0.2);
+  });
+
+  it('plays all 24 combinations of Step 3 (asset_d5_t1_l1_pitches_request) against hand-derived expectations including C6', () => {
+    const asset = readLabAsset('asset_d5_t1_l1_pitches_request');
+    const opener = asSizePlayer(asset);
+
+    expect(opener.screen.goal).toBe('Offer a pitch that suits the guest');
+    expect(opener.screen.limitTokens).toBe(200_000);
+    expect(opener.screen.reply).toBeNull();
+    expect(opener.completed).toBe(false);
+    expect(opener.draft).toEqual({
+      settings: {
+        fields: { essentials: true, photos: true, extra: true },
+        condition: 'middle',
+      },
+      changed: false,
+    });
+
+    const openingReq = buildSizeRequest(opener.screen, opener.draft);
+    expect(openingReq.parts.map((p) => p.id)).toEqual([
+      'rules',
+      'lookup_meadow',
+      'note_middle',
+      'lookup_woods',
+      'lookup_lakeside',
+    ]);
+    expect(openingReq.totalTokens).toBe(37_600);
+
+    const sizes: number[] = [];
+
+    for (const essentials of [false, true]) {
+      for (const photos of [false, true]) {
+        for (const extra of [false, true]) {
+          for (const condition of ['first', 'middle', 'last'] as const) {
+            const player = asSizePlayer(asset);
+            const settings: LabSettings = {
+              fields: { essentials, photos, extra },
+              condition,
+            };
+
+            const perLookup =
+              500 + (essentials ? 1_000 : 0) + (photos ? 2_000 : 0) + (extra ? 8_500 : 0);
+            const expectedTotal = 1_500 + 100 + perLookup * 3;
+            const expectedPartIds =
+              condition === 'first'
+                ? ['rules', 'note_first', 'lookup_meadow', 'lookup_woods', 'lookup_lakeside']
+                : condition === 'middle'
+                  ? ['rules', 'lookup_meadow', 'note_middle', 'lookup_woods', 'lookup_lakeside']
+                  : ['rules', 'lookup_meadow', 'lookup_woods', 'lookup_lakeside', 'note_last'];
+
+            const before = buildSizeRequest(player.screen, { settings, changed: false });
+            expect(before.totalTokens).toBe(expectedTotal);
+            expect(before.parts.map((p) => p.id)).toEqual(expectedPartIds);
+            assertValidOneLineJsonParts(before.parts);
+
+            // All 3 lookups carry identical field count & token size.
+            const lookupParts = before.parts.filter((p) => p.id.startsWith('lookup_'));
+            expect(lookupParts).toHaveLength(3);
+            expect(lookupParts.map((p) => p.tokens)).toEqual([perLookup, perLookup, perLookup]);
+            expect(lookupParts[1].code).toBe(lookupParts[0].code);
+            expect(lookupParts[2].code).toBe(lookupParts[0].code);
+
+            sizes.push(expectedTotal);
+
+            player.act({ type: 'send' }, { settings, changed: true });
+            expect(player.completed).toBe(false);
+            expect(player.draft).toEqual({ settings, changed: false });
+            expect(player.screen.reply).not.toBeNull();
+            expect(player.screen.reply?.addedParts).toEqual([]);
+
+            const blocks = parseAssistantReply(player.screen.reply!.code);
+            expect(blocks[0].type).toBe('text');
+            const replyText = (blocks[0] as AssistantTextBlock).text;
+            const why = player.screen.reply!.why;
+
+            if (!essentials) {
+              expect(replyText).toMatch(/can't tell which pitches/i);
+              expect(why).toMatch(/size, power, and distance to the lake/i);
+            } else if (extra && condition === 'middle') {
+              expect(replyText).toMatch(/L-04/);
+              expect(replyText).toMatch(/beside the lake/i);
+              expect(why).toMatch(/missed more often/i);
+              expect(why).toMatch(/not always/i);
+            } else if (!extra) {
+              expect(replyText).toMatch(/M-12/);
+              expect(replyText).toMatch(/away from the water/i);
+              expect(why).toMatch(/extra fields.*trimmed out/i);
+            } else {
+              // C6: right_edges mentions placing key facts at the start or end helps in a long request,
+              // while extra fields (like repair history) still fill the window.
+              expect(replyText).toMatch(/M-12/);
+              expect(replyText).toMatch(/away from the water/i);
+              expect(why).toMatch(/placing key facts at the start or end helps in a long request/i);
+              expect(why).toMatch(/extra fields.*still fill the window/i);
+            }
+          }
+        }
+      }
+    }
+
+    // Reset restores start (all ticks true + middle = 37,600) and clears reply.
+    opener.act(
+      { type: 'send' },
+      { settings: { fields: { essentials: false, photos: false, extra: false }, condition: 'first' }, changed: true }
+    );
+    expect(opener.screen.reply).not.toBeNull();
+    opener.act({ type: 'reset' });
+    expect(opener.screen.reply).toBeNull();
+    expect(opener.completed).toBe(false);
+    expect(opener.draft).toEqual({
+      settings: { fields: { essentials: true, photos: true, extra: true }, condition: 'middle' },
+      changed: false,
+    });
+    expect(buildSizeRequest(opener.screen, opener.draft).totalTokens).toBe(37_600);
+
+    // 24 combinations across 8 exact field totals; min = 3,100, max = 37,600 -> 17.25% bar growth (>= 15%).
+    expect(sizes).toHaveLength(24);
+    const distinctSizes = [...new Set(sizes)].sort((a, b) => a - b);
+    expect(distinctSizes).toEqual([3_100, 6_100, 9_100, 12_100, 28_600, 31_600, 34_600, 37_600]);
+    expect((Math.max(...sizes) - Math.min(...sizes)) / 200_000).toBe(0.1725);
+  });
+
+  it('passes runWidgetAssetQaDryRun, sizeForm.dryRun, and >= 15% bar growth on all 3 real assets', () => {
+    const expectedCounts: Record<(typeof REAL_SIZE_ASSET_IDS)[number], number> = {
+      asset_d5_t1_l1_tools_request: 16,
+      asset_d5_t1_l1_guides_request: 6,
+      asset_d5_t1_l1_pitches_request: 24,
+    };
+
+    for (const assetId of REAL_SIZE_ASSET_IDS) {
+      const asset = readLabAsset(assetId);
+      const lab = asset.lab as SizeLab;
+
+      const qa = runWidgetAssetQaDryRun(asset, 'd5');
+      expect(qa.ok, `${assetId} QA errors: ${qa.errors.join('; ')}`).toBe(true);
+      expect(qa.errors).toEqual([]);
+      expect(qa.rpcExecuted.length).toBeGreaterThanOrEqual(expectedCounts[assetId]);
+
+      const dry = sizeForm.dryRun(lab, () => asSizePlayer(asset));
+      expect(dry.problems).toEqual([]);
+      expect(dry.played).toHaveLength(expectedCounts[assetId] + 1);
+      expect(dry.played.at(-1)).toBe('reset');
+
+      // Independently check bar growth >= 15% from opening/max/min pre-send token totals.
+      const { screen } = sizeForm.open(lab);
+      const allTotals: number[] = [];
+      const walk = (idx: number, acc: LabSettings) => {
+        if (idx === lab.controls.length) {
+          const req = buildSizeRequest(screen, { settings: acc, changed: false });
+          expect(req.totalTokens).toBeLessThanOrEqual(lab.limit_tokens);
+          allTotals.push(req.totalTokens);
+          return;
+        }
+        const ctrl = lab.controls[idx];
+        if (ctrl.type === 'options') {
+          for (const opt of ctrl.options) walk(idx + 1, { ...acc, [ctrl.id]: opt.id });
+        } else if (ctrl.type === 'ticks') {
+          const n = ctrl.ticks.length;
+          for (let mask = 0; mask < 1 << n; mask++) {
+            const group: Record<string, boolean> = {};
+            ctrl.ticks.forEach((t, bit) => {
+              group[t.id] = Boolean(mask & (1 << bit));
+            });
+            walk(idx + 1, { ...acc, [ctrl.id]: group });
+          }
+        }
+      };
+      walk(0, {});
+
+      const growth = (Math.max(...allTotals) - Math.min(...allTotals)) / lab.limit_tokens;
+      expect(growth, `${assetId} bar growth ${growth}`).toBeGreaterThanOrEqual(0.15);
+    }
+  });
+
+  it('produces clean, ID-free, <= 3,200-char tutorSummary on all 3 real assets across initial, sent, and changed states', () => {
+    const internalSnakeIdsByAsset: Record<(typeof REAL_SIZE_ASSET_IDS)[number], string[]> = {
+      asset_d5_t1_l1_tools_request: [
+        'no_arrival',
+        'all_fifty',
+        'only_arrival',
+        'arrival_with_extras',
+      ],
+      asset_d5_t1_l1_guides_request: [
+        'core_rules',
+        'all_guides',
+        'guide_index',
+        'guest_tent',
+        'guest_heater',
+        'guide_call',
+        'guide_text',
+        'all_tent',
+        'all_heater',
+        'index_tent',
+        'index_heater',
+        'none_tent',
+        'none_heater',
+      ],
+      asset_d5_t1_l1_pitches_request: [
+        'note_first',
+        'note_middle',
+        'note_last',
+        'lookup_meadow',
+        'lookup_woods',
+        'lookup_lakeside',
+        'no_essentials',
+        'missed_middle',
+        'right_trimmed',
+        'right_edges',
+      ],
+    };
+
+    const sendDraftsByAsset: Record<(typeof REAL_SIZE_ASSET_IDS)[number], SizeDraft> = {
+      asset_d5_t1_l1_tools_request: {
+        settings: { tools: { arrival: true, pool: true, kiosk: true, repair: true } },
+        changed: true,
+      },
+      asset_d5_t1_l1_guides_request: {
+        settings: { guides: 'index', question: 'heater' },
+        changed: true,
+      },
+      asset_d5_t1_l1_pitches_request: {
+        settings: { fields: { essentials: true, photos: true, extra: true }, condition: 'middle' },
+        changed: true,
+      },
+    };
+
+    for (const assetId of REAL_SIZE_ASSET_IDS) {
+      const asset = readLabAsset(assetId);
+      const lab = asset.lab as SizeLab;
+      const player = asSizePlayer(asset);
+
+      const expectedControlLabels = lab.controls.map((c) => c.label);
+      const checkSummary = (label: string, summary: Record<string, unknown>) => {
+        assertZeroSecretsSerialized(summary, `${assetId}-${label}`);
+        const json = JSON.stringify({ ...summary, completed: false });
+        expect(json.length, `${assetId} ${label} summary length`).toBeLessThanOrEqual(3_200);
+        for (const snakeId of internalSnakeIdsByAsset[assetId]) {
+          expect(json, `${assetId} ${label} leaked ${snakeId}`).not.toContain(snakeId);
+        }
+        // Control entries use plain visible labels (never internal control IDs).
+        const controls = summary.controls as Array<{ label: string }>;
+        expect(controls.map((c) => c.label)).toEqual(expectedControlLabels);
+      };
+
+      // Initial state
+      checkSummary(
+        'initial',
+        summarizeSizeForTutor({ screen: player.screen, draft: player.draft, completed: false })
+      );
+
+      // Post-Send state (including Step 2 index+heater with 2 added parts)
+      player.act({ type: 'send' }, sendDraftsByAsset[assetId]);
+      const sentSummary = summarizeSizeForTutor({
+        screen: player.screen,
+        draft: player.draft,
+        completed: false,
+      });
+      checkSummary('sent', sentSummary);
+      expect(sentSummary.reply).not.toBeNull();
+
+      // Changed-after-Send state
+      const changedSummary = summarizeSizeForTutor({
+        screen: player.screen,
+        draft: { ...player.draft, changed: true },
+        completed: false,
+      });
+      checkSummary('changed', changedSummary);
+      expect(changedSummary.reply).toBeNull();
+    }
+  });
+
+  it('enforces docs and copy invariants across all 3 real assets and Step 3 no-giveaway on Lesson 5.1.1 YAML', () => {
+    for (const assetId of REAL_SIZE_ASSET_IDS) {
+      const asset = readLabAsset(assetId);
+      const lab = asset.lab as SizeLab;
+
+      const visibleTexts: string[] = [
+        asset.title,
+        lab.goal,
+        ...lab.controls.flatMap((c) => [
+          c.label ?? '',
+          ...(c.type === 'options' ? c.options.map((o) => o.label) : []),
+          ...(c.type === 'ticks' ? c.ticks.map((t) => t.label) : []),
+        ]),
+        ...lab.parts.flatMap((p) => [p.name, ...p.pieces.map((pc) => pc.text)]),
+        ...lab.results.flatMap((r) => [
+          r.code,
+          r.why,
+          ...(r.adds_parts ?? []).flatMap((ap) => [ap.name, ap.code]),
+        ]),
+      ];
+
+      for (const text of visibleTexts) {
+        expect(text, `${assetId} leaked internal lab name`).not.toMatch(
+          /\b(?:Request\s*Lab|What-?if\s*Lab|RequestLab|WhatIfLab)\b/i
+        );
+        // Never claim token counts / sizes are exact (while allowing "exact fire rule" in Step 2).
+        expect(text, `${assetId} claimed exact token size`).not.toMatch(
+          /\bexact(?:ly)?\s+(?:[\d,]+\s+)?(?:tokens?|size|count|number)\b|\b(?:tokens?|size|count)\s+(?:is|are)\s+exact(?:ly)?\b/i
+        );
+      }
+
+      for (const row of lab.results) {
+        parseAssistantReply(row.code);
+        // Never claim Claude always misses the middle or always picks the wrong tool.
+        expect(row.why, `${assetId}/${row.id} overclaimed "always"`).not.toMatch(
+          /\balways\b[^.]*\b(?:miss|forget|wrong|mistake)\b/i
+        );
+        expect(row.why, `${assetId}/${row.id} overclaimed "always"`).not.toMatch(
+          /\b(?:middle|wrong tool)\b[^.]*(?<!\bnot\s)\balways\b/i
+        );
+      }
+    }
+
+    // Step 3 of Lesson 5.1.1 must NOT spoil "middle" or "first or last" in learner-visible prose.
+    const lessonYaml = parseYaml(
+      fs.readFileSync(
+        path.resolve(process.cwd(), 'content/lessons/domain-5/topic-5-1-lesson-1.yaml'),
+        'utf8'
+      )
+    ) as {
+      teaching_beats: Array<{
+        beat_id: string;
+        learner?: { explain: string; try_it: string; opener: string; starters: string[] };
+      }>;
+    };
+
+    const step3 = lessonYaml.teaching_beats.find(
+      (b) => b.beat_id === 'beat_3_trimming_raw_tool_outputs'
+    );
+    expect(step3?.learner).toBeDefined();
+    const step3Learner = step3!.learner!;
+    const step3Fields = [
+      ['explain', step3Learner.explain],
+      ['try_it', step3Learner.try_it],
+      ['opener', step3Learner.opener],
+      ...step3Learner.starters.map((s, idx) => [`starters[${idx}]`, s] as const),
+    ];
+
+    for (const [field, text] of step3Fields) {
+      expect(text, `Step 3 ${field} spoiled "middle"`).not.toMatch(/\bmiddle\b/i);
+      expect(text, `Step 3 ${field} spoiled "first or last"`).not.toMatch(/first or last/i);
+    }
   });
 });
