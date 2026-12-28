@@ -147,3 +147,32 @@ reference_solution:
     - Write additive migrations using `CREATE INDEX CONCURRENTLY` for high-traffic tables.
     - Keep schema drops in a follow-up release after all application queries stop reading the column.
     - Include a rollback note in the migration header comment explaining safe forward recovery.
+finished_example:
+  company_line: "Finished example for Maple Street Bakery, a neighborhood bakery website."
+  path: ".claude/rules/menu-pages.md"
+  file_kind: rules_md
+  language: markdown
+  content: |
+    ---
+    paths:
+      - "bakery/menu/**/*.{html,njk}"
+      - "bakery/specials/*.html"
+    ---
+
+    # Menu Page Rules
+    - List every allergen badge beside each pastry name.
+    - Keep menu prices formatted with two decimal places.
+    - Include alt text on every bakery photo tag.
+  annotations:
+    - line: 1
+      note: "Without opening and closing `---` markers, Claude Code ignores the header and loads this rule every session."
+    - line: 2
+      note: "Without `paths:`, Claude Code loads this file at session start instead of waiting for menu files."
+    - line: 3
+      note: "Without `**` and `{html,njk}`, nested menu pages or Nunjucks templates would miss these rules."
+    - line: 4
+      note: "Without this line, top-level specials pages would not load these rules, while subfolders stay skipped."
+    - line: 8
+      note: "Without a concrete rule here, Claude Code could add a new pastry page without allergen labels."
+    - line: 9
+      note: "Without specifying two decimals, Claude Code might write `$4` on one page and `$4.50` on another."

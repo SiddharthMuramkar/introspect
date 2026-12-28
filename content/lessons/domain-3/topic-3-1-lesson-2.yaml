@@ -122,8 +122,8 @@ teaching_beats:
         A **glob** is a wildcard pattern that matches file paths relative to your project root using forward slashes. Single `*` stays in one folder (`"client/views/*.tsx"` matches `client/views/Page.tsx` but skips `client/views/billing/Page.tsx`), while `**` crosses folders (`"client/views/**/*.tsx"` matches both).
 
         A leading `/` like `"/*.md"` anchors to the root folder only, and balanced brace groups like `"{ts,tsx}"` match several extensions at once. Avoid catch-all wildcards that load a specialized rule on every file, backslashes (which treat the next character literally instead of separating folders), and broken syntax like an unclosed `[` bracket (which matches nothing).
-      try_it: "Repair both tabs below. api-handlers.md should load only for TypeScript files at any depth under services/api/src/routes/, and sql-migrations.md only for SQL files at any depth under db/migrations/. Click Check my work until both tabs pass with zero errors or warnings."
-      opener: "Now repair both rule tabs so each loads only for its target files. When you run Check my work, how can you tell whether a pattern is too wide, too narrow or broken?"
+      try_it: "Repair your two files below. api-handlers.md should load only for TypeScript files at any depth under services/api/src/routes/, and sql-migrations.md only for SQL files at any depth under db/migrations/. Click Check my work until your two files pass with zero errors or warnings."
+      opener: "Now repair your two files so each loads only for its target files. When you run Check my work, how can you tell whether a pattern is too wide, too narrow or broken?"
       starters:
         - "How do I match a literal [ in a filename?"
         - "What happens if I combine too many brace groups?"

@@ -159,3 +159,38 @@ reference_solution:
     - Require a specific `file:line` citation in the diff and referenced callers before reporting any behavior claim—do not infer defects from naming alone.
     - Do not flag formatting, import ordering, or style nits already enforced by Prettier and ESLint in CI.
     - Verify before flagging missing validation whether an upstream schema boundary already enforces the invariant.
+finished_example:
+  company_line: "Finished example for Copper Kettle Roasters, a coffee subscription shop."
+  path: "REVIEW.md"
+  file_kind: review_md
+  language: markdown
+  content: |
+    # Copper Kettle Roasters Review
+
+    ## What Important means here
+    - Mark double charges, wrong tax math, or leaked emails as Important.
+    - Keep naming tweaks and small cleanup suggestions as Nit at most.
+
+    ## Cap the nits
+    - Post at most five Nits on any single pull request.
+
+    ## Do not report
+    - Anything CI already catches, such as spellcheck or type errors.
+    - Printed label SVGs under `assets/labels/` or test-only seed files.
+
+    ## Always check
+    - Paused plans in `roastery/subscriptions/` keep the next ship date.
+    - Rate changes in `roastery/shipping/` include a unit test.
+  annotations:
+    - line: 4
+      note: "Without defining `Important` for your repo, Code Review uses its default bar instead of your team's real risks."
+    - line: 5
+      note: "Without capping minor suggestions as `Nit`, cleanup comments can be flagged too loudly and distract reviewers."
+    - line: 8
+      note: "Without a `Nit` cap, Code Review can post long lists of minor comments that bury real bugs."
+    - line: 11
+      note: "Without skipping checks CI already runs, Code Review duplicates build errors and adds noise to the pull request."
+    - line: 12
+      note: "Without excluding low-value folders, Code Review wastes time commenting on label assets and test seeds."
+    - line: 15
+      note: "Without adding a repo-specific check, Code Review cannot know business rules unique to your subscription code."
