@@ -3358,25 +3358,31 @@ async function runProductionTutorTurnRegistered(
           const { remaining: inputRemaining, scale, completionUsed } = budgetAfter(steps);
           spentCompletionTokens = completionUsed;
           const candidates = promptCandidates(steps, responseMessages);
-          const availableTools = availableToolNames();
-          const mayLoadExtraDebrief = extraDebriefToolNames.some((name) => availableTools.includes(name));
-          const resultReserve = mayLoadExtraDebrief
-            ? RESERVED_DEBRIEF_LOADER_INPUT_TOKENS
-            : availableTools.includes('search_docs')
-              ? RESERVED_SEARCH_RESULT_INPUT_TOKENS
-              : RESERVED_WIDGET_RESULT_INPUT_TOKENS;
-          const finalInputReserve =
-            (estimatedInput(withClosingNote(candidates[candidates.length - 1], stepNumber + 1), []) +
-              resultReserve) *
-            scale;
+          const allToolNames = availableToolNames();
           const canUseTools =
-            availableTools.length > 0 && stepNumber < TUTOR_MAX_STEPS - 1 &&
+            stepNumber < TUTOR_MAX_STEPS - 1 &&
             TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens >=
               RESERVED_FINAL_RESPONSE_TOKENS + MIN_TOOL_STEP_COMPLETION_TOKENS;
-          const toolMessages = canUseTools
-            ? candidates.find((messages) =>
-                estimatedInput(messages, availableTools) * scale + finalInputReserve <= inputRemaining)
-            : undefined;
+          /** The messages that leave room for these tools, their result and the final reply. */
+          const messagesFor = (names: string[]) => {
+            if (!canUseTools || names.length === 0) return undefined;
+            const resultReserve = extraDebriefToolNames.some((name) => names.includes(name))
+              ? RESERVED_DEBRIEF_LOADER_INPUT_TOKENS
+              : names.includes('search_docs')
+                ? RESERVED_SEARCH_RESULT_INPUT_TOKENS
+                : RESERVED_WIDGET_RESULT_INPUT_TOKENS;
+            const finalInputReserve =
+              (estimatedInput(withClosingNote(candidates[candidates.length - 1], stepNumber + 1), []) +
+                resultReserve) *
+              scale;
+            return candidates.find((messages) =>
+              estimatedInput(messages, names) * scale + finalInputReserve <= inputRemaining);
+          };
+          // A long mock exam leaves no room for the loaders' results. The question on screen is in
+          // the prompt already, so practice and search stay.
+          const withoutLoaders = allToolNames.filter((name) => !extraDebriefToolNames.includes(name));
+          const availableTools = messagesFor(allToolNames) ? allToolNames : withoutLoaders;
+          const toolMessages = messagesFor(availableTools);
           const activeTools = toolMessages ? availableTools : [];
           const messages =
             toolMessages ??

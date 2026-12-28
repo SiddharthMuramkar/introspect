@@ -185,4 +185,27 @@ describe('The Tutor and the focused card in "Go over your mistakes" (#159)', () 
     expect(cardMoves(turn)).toEqual([]);
     expect(questionBlock(turn.context)).toContain('question 44 of the submitted test');
   });
+
+  it('keeps practice and search when a long exam leaves no room for the loaders', async () => {
+    const toolsWith = async (words: number) => {
+      await dbQuery(
+        `UPDATE items SET stem_markdown = split_part(stem_markdown, ' LONG', 1) || ' LONG' || repeat(' word', $2)
+          WHERE content_release_id = $1 AND item_id = ANY($3)`,
+        [RELEASE, words, items.slice(0, 20).map((i) => i.itemId)]
+      );
+      const { learner, sessionId } = await mockExamDebrief(`t159_long_${words}`);
+      const turn = await learner.ask(sessionId, 'Give me a practice question', undefined, {
+        focusItemPosition: 7,
+      });
+      const [first] = JSON.parse(turn.sentToModel) as Array<{
+        tools?: Array<{ function: { name: string } }>;
+      }>;
+      return (first.tools ?? []).map((t) => t.function.name);
+    };
+    let words = 0;
+    let tools = await toolsWith(words);
+    expect(tools).toContain('load_attempt_item');
+    while (tools.includes('load_attempt_item')) tools = await toolsWith((words += 100));
+    expect(tools).toEqual(expect.arrayContaining(['open_concept_check', 'search_docs']));
+  }, 60_000);
 });
