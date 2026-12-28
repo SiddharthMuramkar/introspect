@@ -370,4 +370,43 @@ describe('#157 tier, effort, output limit and booked cost of each kind of turn',
       await dbQuery('TRUNCATE spend_reservations');
     }
   });
+
+  it('moves a new view asked for in chat to the larger amount before it changes tier, effort and output limit', async () => {
+    for (const [setting, widgetRequest, microusd] of [
+      [undefined, base('low', BASE_WIDGET_RESERVED), 1_084],
+      ['1', ultra('low', ULTRA_WIDGET_RESERVED), 2_127],
+    ] as const) {
+      if (setting) process.env.TUTOR_ULTRA_ENABLED = setting;
+      const seen = scriptProvider([HANDOFF, DIAGRAM, DIAGRAM_INTRO]);
+      const { response, body } = await runTurn('a new view asked for in chat');
+
+      expect(body).toContain('"widgetKind":"architecture_diagram"');
+      expect(seen).toMatchObject([base('none', CHAT_RESERVED), widgetRequest, widgetRequest]);
+      expect(seen[0].maxTokens).toBeLessThanOrEqual(4_096);
+      expect(seen[1].maxTokens).toBeGreaterThan(4_096);
+      expect(response.headers.get('X-Introspect-Model')).toBe(widgetRequest.model);
+      // Each request is booked at the price of its own tier.
+      expect(await booked()).toEqual({ status: 'settled', tokens: 190, microusd });
+      await dbQuery('TRUNCATE spend_reservations');
+    }
+  });
+
+  it('answers in words, still as Lesson chat, when the larger amount is refused', async () => {
+    process.env.TUTOR_ULTRA_ENABLED = '1';
+    // Room for a chat turn (14,746) but not for a new view on Ultra (68,813).
+    setTutorQuotaConfigOverrideForTests({ aggregateDailyCapMicrousd: 50_000 });
+    const seen = scriptProvider([
+      HANDOFF,
+      { text: 'Think of a guard at a door [1].', usage: { input: 1_000, cached: 200, output: 50 } },
+    ]);
+    const { response, body } = await runTurn('a new view asked for in chat');
+
+    expect(response.status).toBe(200);
+    expect(body).toContain('Think of a guard at a door');
+    expect(body).toContain('"status":"completed"');
+    expect(body).not.toContain('data-a2ui');
+    expect(body).not.toMatch(/show_another_way|budget|limit reached/i);
+    expect(seen).toMatchObject([base('none', CHAT_RESERVED), base('none', CHAT_RESERVED)]);
+    expect(await booked()).toEqual({ status: 'settled', tokens: 100, microusd: 603 });
+  });
 });

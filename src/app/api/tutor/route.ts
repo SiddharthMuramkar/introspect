@@ -55,6 +55,7 @@ import {
   type TutorQuotaMode,
 } from '@/lib/limits/quotas';
 import {
+  raiseTutorReservation,
   reserveTutorAttemptBudget,
   settleSpendReservation,
 } from '@/lib/limits/spend';
@@ -1039,6 +1040,16 @@ export async function POST(request: Request) {
         }
         activeReservationId = nextBudget.reservation.id;
         return { allowed: true, reservationId: nextBudget.reservation.id };
+      },
+      raiseReservation: async (nextTurnKind) => {
+        if (!activeReservationId) return false;
+        const raised = await raiseTutorReservation({
+          reservationId: activeReservationId,
+          learnerId: learner.learnerId,
+          ...computeTutorTurnReservation(resolveTutorTurnPolicy(nextTurnKind)),
+          pool,
+        });
+        return raised.allowed;
       },
     });
 

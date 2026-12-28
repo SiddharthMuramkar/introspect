@@ -1871,6 +1871,15 @@ async function runProductionTutorTurnRegistered(
                 instruction: activeShowAnotherWayDirective,
               };
             }
+            // The larger amount is reserved before the turn uses the tier, effort and output limit
+            // of "Show me another way". If the limits refuse it, the Tutor answers in words.
+            const raiseReservation = activeTurnCtx?.raiseReservation;
+            if (raiseReservation && !(await raiseReservation('show_another_way').catch(() => false))) {
+              activeShowAnotherWayDirective = null;
+              showAnotherWayCapReached = true;
+              showAnotherWayMode = false;
+              return { ok: false, instruction: SHOW_ANOTHER_WAY_WORDS_ONLY_CLOSING_INSTRUCTION };
+            }
             showAnotherWayMode = true;
             showAnotherWayCapReached = false;
             currentTurnKind = 'show_another_way';
