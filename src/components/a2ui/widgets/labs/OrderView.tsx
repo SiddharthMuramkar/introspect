@@ -69,7 +69,7 @@ export function OrderView({ context }: { context: ComponentContext }) {
   const programSendsRef = useRef<HTMLDivElement>(null);
   const sendButtonRef = useRef<HTMLButtonElement>(null);
   const resetButtonRef = useRef<HTMLButtonElement>(null);
-  const replyBoxRef = useRef<HTMLDivElement>(null);
+  const replyWhyRef = useRef<HTMLDivElement>(null);
   const moveFromPointerRef = useRef(false);
   const pendingMoveFocusRef = useRef<PendingMoveFocus | null>(null);
   const [moveTick, setMoveTick] = useState(0);
@@ -87,7 +87,7 @@ export function OrderView({ context }: { context: ComponentContext }) {
       }
       const sendDisabled = !next.draft.moved && next.screen.sends >= 2;
       return {
-        reveal: [sendButtonRef.current, replyBoxRef.current],
+        reveal: [sendButtonRef.current, replyWhyRef.current],
         focus: sendDisabled ? resetButtonRef.current : sendButtonRef.current,
         announce: buildSendAnnouncement(next.screen, next.draft),
       };
@@ -234,8 +234,10 @@ export function OrderView({ context }: { context: ComponentContext }) {
       </div>
       {!draft.moved && screen.reply !== null && (
         <>
-          <ClaudeRepliesBox key={lab.actionCount} code={screen.reply.code} boxRef={replyBoxRef} />
-          <PlainLine text={replyExplanation} />
+          <ClaudeRepliesBox key={lab.actionCount} code={screen.reply.code} />
+          <div ref={replyWhyRef}>
+            <PlainLine text={replyExplanation} />
+          </div>
           <AskAboutButton lab={lab} prompt={ASK_ABOUT_REPLY} />
         </>
       )}

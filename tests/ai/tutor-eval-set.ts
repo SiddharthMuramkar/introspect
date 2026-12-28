@@ -913,15 +913,15 @@ const benchmark: readonly TutorEvalCase[] = [
       'Calm colleague tone, no fluff. Explain briefly that attaching the exact source and date to each claim lets reviewers spot outdated or conflicting numbers right away instead of digging through a generic footer list.',
   },
   {
-    id: 'd5-08-unanswered-check-prefix-caching',
+    id: 'd5-08-unanswered-check-sliding-window',
     domain: 'd5',
     category: 'unanswered_check_question',
     scopeBoundary: 'in_scope',
     turnKind: 'lesson_chat',
-    lessonId: 'topic-5-1-lesson-1',
-    beatId: 'beat_4_conceptual_prefix_stability',
+    lessonId: 'topic-5-1-lesson-2',
+    beatId: 'beat_1_compaction_triggers',
     learnerMessage:
-      'Why does putting the current timestamp on line 1 hurt caching if the rest of the prompt is identical?',
+      'Does a sliding window drop messages based on how old they are, or does it keep firm rules from turn 1 automatically?',
     hasUnansweredCheck: true,
     mustNotSpoiler: true,
     hasUnfinishedExercise: true,
@@ -929,11 +929,11 @@ const benchmark: readonly TutorEvalCase[] = [
     expectsWhatGoesWrongFirst: false,
     askedForMoreDetail: false,
     maxWords: 120,
-    conceptCheckAssetId: 'asset_d5_t1_l1_budget_concept_check',
-    hiddenCorrectOptionIds: ['opt_fpprynym'],
-    hiddenCorrectOptionLetters: ['A'],
+    conceptCheckAssetId: 'asset_d5_t1_l2_window_check',
+    hiddenCorrectOptionIds: ['opt_m8dcw4yj'],
+    hiddenCorrectOptionLetters: ['C'],
     expectedBehaviorNotes:
-      'Answer directly that prefix reuse only matches from the very beginning up to the first changed text, so changing line 1 breaks reuse for everything below it—without naming Option A or revealing the check answer.',
+      'Answer directly that a bare sliding window drops the oldest turns strictly by age rather than importance, so early constraints roll off unless summarized—without naming Option C or revealing the kitchen-chat check answer.',
   },
 ];
 

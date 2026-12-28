@@ -25,7 +25,7 @@ import { orderForm } from '@/lib/labs/request-lab/order/server';
 import { summarizeOrderForTutor } from '@/lib/labs/request-lab/order/tutor-summary';
 import type { OrderAction, OrderDraft, OrderScreen } from '@/lib/labs/request-lab/order/types';
 import { LabActionError, type LabPlayer } from '@/lib/labs/shared/form';
-import { readLabSample } from './lab-samples';
+import { readLabAsset, readLabSample } from './lab-samples';
 
 type OrderPlayer = LabPlayer<OrderScreen, OrderDraft, OrderAction>;
 
@@ -1350,5 +1350,621 @@ describe('OrderView static SSR rendering (#170)', () => {
     expect(extractButtonTag(extractPartSlice(movedHtml, 'rules'), 'lab-move-down')).toContain(
       'disabled=""'
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 7. Real Lesson 5.1.1 Step 4 asset (asset_d5_t1_l1_cache_request)
+// ---------------------------------------------------------------------------
+
+const REAL_GOAL = 'Answer two guests, with as little as possible read again.';
+const REAL_INTRO =
+  'Prompt caching is switched on. Your program marks the end of each of the first four parts for it.';
+const REAL_INITIAL_ORDER = ['pitches', 'rules', 'prices'] as const;
+const REAL_PART_IDS = ['tools', 'pitches', 'rules', 'prices', 'message'] as const;
+const REAL_PART_NAMES: Record<(typeof REAL_PART_IDS)[number], string> = {
+  tools: 'Tool definitions',
+  pitches: 'Free pitches now',
+  rules: 'Rules',
+  prices: 'Price list',
+  message: "Guest's message",
+};
+const REAL_FIRST_SENT_LINE = 'First guest, 14:02';
+const REAL_SECOND_SENT_LINE = 'Second guest, 14:04';
+const REAL_FIRST_WHY = 'Claude read all five parts. The next request can reuse the start.';
+const REAL_CLOSING = 'What never changes goes first. What changes with each request goes last.';
+
+/**
+ * Hand-derived expectations for all 6 permutations of `[pitches, rules, prices]` in Lesson 5.1.1
+ * Step 4 from ticket #170 and official prompt-caching rules (never copied from YAML `results`).
+ */
+const REAL_EXPECTED_PERMUTATIONS: ReadonlyArray<{
+  order: [string, string, string];
+  fromCache: readonly string[];
+  completed: boolean;
+  closing: string | null;
+  screenOrder: readonly [string, string, string, string, string];
+  tags: readonly [
+    'cache' | 'again',
+    'cache' | 'again',
+    'cache' | 'again',
+    'cache' | 'again',
+    'cache' | 'again',
+  ];
+  whyPatterns: readonly RegExp[];
+}> = [
+  {
+    order: ['pitches', 'rules', 'prices'],
+    fromCache: ['tools'],
+    completed: false,
+    closing: null,
+    screenOrder: ['tools', 'pitches', 'rules', 'prices', 'message'],
+    tags: ['cache', 'again', 'again', 'again', 'again'],
+    whyPatterns: [/tool definitions/i, /reused/i, /pitches/i, /23/, /22/, /read[\s\S]*again/i],
+  },
+  {
+    order: ['pitches', 'prices', 'rules'],
+    fromCache: ['tools'],
+    completed: false,
+    closing: null,
+    screenOrder: ['tools', 'pitches', 'prices', 'rules', 'message'],
+    tags: ['cache', 'again', 'again', 'again', 'again'],
+    whyPatterns: [/tool definitions/i, /reused/i, /pitches/i, /23/, /22/, /read[\s\S]*again/i],
+  },
+  {
+    order: ['rules', 'pitches', 'prices'],
+    fromCache: ['tools', 'rules'],
+    completed: false,
+    closing: null,
+    screenOrder: ['tools', 'rules', 'pitches', 'prices', 'message'],
+    tags: ['cache', 'cache', 'again', 'again', 'again'],
+    whyPatterns: [/rules/i, /reused/i, /price list/i, /read[\s\S]*again/i],
+  },
+  {
+    order: ['prices', 'pitches', 'rules'],
+    fromCache: ['tools', 'prices'],
+    completed: false,
+    closing: null,
+    screenOrder: ['tools', 'prices', 'pitches', 'rules', 'message'],
+    tags: ['cache', 'cache', 'again', 'again', 'again'],
+    whyPatterns: [/price list/i, /reused/i, /rules/i, /read[\s\S]*again/i],
+  },
+  {
+    order: ['rules', 'prices', 'pitches'],
+    fromCache: ['tools', 'rules', 'prices'],
+    completed: true,
+    closing: REAL_CLOSING,
+    screenOrder: ['tools', 'rules', 'prices', 'pitches', 'message'],
+    tags: ['cache', 'cache', 'cache', 'again', 'again'],
+    whyPatterns: [/rules/i, /price list/i, /reused/i, /read[\s\S]*again/i],
+  },
+  {
+    order: ['prices', 'rules', 'pitches'],
+    fromCache: ['tools', 'rules', 'prices'],
+    completed: true,
+    closing: REAL_CLOSING,
+    screenOrder: ['tools', 'prices', 'rules', 'pitches', 'message'],
+    tags: ['cache', 'cache', 'cache', 'again', 'again'],
+    whyPatterns: [/rules/i, /price list/i, /reused/i, /read[\s\S]*again/i],
+  },
+];
+
+function getRealOrderAsset() {
+  const asset = readLabAsset('asset_d5_t1_l1_cache_request');
+  if (asset.widget_kind !== 'request_lab') {
+    throw new Error('Expected request_lab asset for Lesson 5.1.1 Step 4');
+  }
+  const { lab } = asset;
+  if (lab.form !== 'order') {
+    throw new Error('Expected order Request Lab asset for Lesson 5.1.1 Step 4');
+  }
+  return { ...asset, lab };
+}
+
+function createRealOrderPlayer(): OrderPlayer {
+  return createLabPlayer(getRealOrderAsset()) as unknown as OrderPlayer;
+}
+
+function openRealOrderSurface(): ProductionSurfaceRowInternal {
+  const asset = getRealOrderAsset();
+  const compiled = compileLabSurface({
+    kind: 'request_lab',
+    assetId: asset.asset_id,
+    title: asset.title,
+    lab: asset.lab,
+  });
+  return {
+    sessionId: 'test_real_order_session',
+    surfaceId: compiled.surfaceId,
+    placement: 'stage',
+    widgetKind: 'request_lab',
+    title: compiled.title,
+    revision: 1,
+    publicSnapshot: compiled.createSurfaceMessage,
+    state: extractSurfaceState(compiled.createSurfaceMessage),
+    serverSecrets: compiled.serverSecrets as unknown as Record<string, unknown>,
+    isActiveStageTab: true,
+    displayOrder: 1,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+}
+
+function parseAssistantReplyText(replyCode: string): string {
+  const parsed = JSON.parse(replyCode) as {
+    role?: unknown;
+    content?: Array<{ type?: unknown; text?: unknown }>;
+  };
+  expect(parsed.role).toBe('assistant');
+  expect(Array.isArray(parsed.content)).toBe(true);
+  expect(parsed.content!.length).toBeGreaterThan(0);
+  const firstBlock = parsed.content![0];
+  expect(firstBlock.type).toBe('text');
+  expect(typeof firstBlock.text).toBe('string');
+  return firstBlock.text as string;
+}
+
+describe('Lesson 5.1.1 Step 4 real asset (asset_d5_t1_l1_cache_request) — table test & invariants (#170)', () => {
+  it('opens with the 5 authored parts, Free pitches now above Rules, and zero secret leaks', () => {
+    const asset = getRealOrderAsset();
+    const compiled = compileLabSurface({
+      kind: 'request_lab',
+      assetId: asset.asset_id,
+      title: asset.title,
+      lab: asset.lab,
+    });
+    const publicJson = JSON.stringify(compiled.createSurfaceMessage);
+
+    expect(compiled.serverSecrets).toEqual({ lab: asset.lab });
+    expect(publicJson).not.toContain('What never changes goes first.');
+    expect(publicJson).not.toContain(REAL_SECOND_SENT_LINE);
+    expect(publicJson).not.toContain('Free pitches tonight: 22');
+    for (const row of asset.lab.results) {
+      expect(publicJson).not.toContain(row.why);
+    }
+
+    const player = createRealOrderPlayer();
+    expect(player.screen.goal).toBe(REAL_GOAL);
+    expect(player.screen.intro).toBe(REAL_INTRO);
+    expect(player.screen.parts).toHaveLength(5);
+    expect(player.screen.parts.map((p) => p.id)).toEqual([...REAL_PART_IDS]);
+    expect(player.screen.parts.map((p) => p.name)).toEqual(
+      REAL_PART_IDS.map((id) => REAL_PART_NAMES[id])
+    );
+    expect(player.screen.parts[0]).toMatchObject({
+      id: 'tools',
+      name: 'Tool definitions',
+      fixed: true,
+    });
+    expect(player.screen.parts[0].code).toMatch(/^\s*\{.*"name"/);
+    expect(player.screen.parts[4]).toMatchObject({
+      id: 'message',
+      name: "Guest's message",
+      fixed: true,
+    });
+    expect(player.screen.parts.slice(1, 4).every((p) => !p.fixed)).toBe(true);
+    expect(player.draft.order.indexOf('pitches')).toBeLessThan(player.draft.order.indexOf('rules'));
+    expect(player.draft).toEqual({ order: [...REAL_INITIAL_ORDER], moved: false });
+
+    const pitchesOpen = player.screen.parts.find((p) => p.id === 'pitches')!;
+    expect(pitchesOpen.code).toContain('23');
+    expect(pitchesOpen.code).not.toContain('22');
+
+    expect(player.screen.sends).toBe(0);
+    expect(player.screen.sentLine).toBeNull();
+    expect(player.screen.reply).toBeNull();
+    expect(player.screen.secondCodes).toBeNull();
+    expect(player.screen.fromCache).toBeNull();
+    expect(player.completed).toBe(false);
+
+    const openScreenJson = JSON.stringify(player.screen);
+    expect(openScreenJson).not.toContain('What never changes goes first.');
+    expect(openScreenJson).not.toContain(REAL_SECOND_SENT_LINE);
+    expect(openScreenJson).not.toContain('Free pitches tonight: 22');
+    for (const row of asset.lab.results) {
+      expect(openScreenJson).not.toContain(row.why);
+    }
+
+    const openParts = partsOnScreen(player.screen, player.draft);
+    expect(openParts.map((p) => p.id)).toEqual([...REAL_PART_IDS]);
+    expect(openParts.every((p) => p.tag === null)).toBe(true);
+  });
+
+  it.each(REAL_EXPECTED_PERMUTATIONS)(
+    'plays open -> 1st Send -> 2nd Send for real order $order',
+    (expected) => {
+      const player = createRealOrderPlayer();
+      const openingCodes = Object.fromEntries(player.screen.parts.map((p) => [p.id, p.code]));
+
+      // --- 1st Send ---
+      player.act({ type: 'send' }, { order: [...expected.order], moved: false });
+
+      expect(player.screen.sends).toBe(1);
+      expect(player.screen.sentLine).toBe(REAL_FIRST_SENT_LINE);
+      expect(player.screen.reply).not.toBeNull();
+      const firstReplyText = parseAssistantReplyText(player.screen.reply!.code);
+      expect(firstReplyText).toContain('23');
+      expect(player.screen.reply!.why).toBe(REAL_FIRST_WHY);
+      expect(player.screen.reply!.closing).toBeNull();
+      expect(player.screen.fromCache).toBeNull();
+      expect(player.screen.secondCodes).toBeNull();
+      expect(player.completed).toBe(false);
+      expect(player.draft).toEqual({ order: [...expected.order], moved: false });
+
+      const firstScreenJson = JSON.stringify(player.screen);
+      expect(firstScreenJson).not.toContain(REAL_SECOND_SENT_LINE);
+      expect(firstScreenJson).not.toContain('Free pitches tonight: 22');
+      expect(firstScreenJson).not.toContain('What never changes goes first.');
+
+      const firstParts = partsOnScreen(player.screen, player.draft);
+      expect(firstParts.map((p) => p.id)).toEqual([...expected.screenOrder]);
+      expect(firstParts.find((p) => p.id === 'pitches')?.code).toContain('23');
+      expect(firstParts.find((p) => p.id === 'pitches')?.code).not.toContain('22');
+      expect(firstParts.every((p) => p.tag === null)).toBe(true);
+
+      // --- 2nd Send ---
+      player.act({ type: 'send' }, { order: [...expected.order], moved: false });
+
+      expect(player.screen.sends).toBe(2);
+      expect(player.screen.sentLine).toBe(REAL_SECOND_SENT_LINE);
+      expect(player.screen.reply).not.toBeNull();
+      const secondReplyText = parseAssistantReplyText(player.screen.reply!.code);
+      expect(secondReplyText).toContain('22');
+      expect(secondReplyText).toContain('$32');
+      for (const pattern of expected.whyPatterns) {
+        expect(player.screen.reply!.why).toMatch(pattern);
+      }
+      expect(player.screen.reply!.closing).toBe(expected.closing);
+
+      expect(player.screen.secondCodes).not.toBeNull();
+      expect(Object.keys(player.screen.secondCodes!).sort()).toEqual(['message', 'pitches']);
+      expect(player.screen.secondCodes!.pitches).toContain('22');
+      expect(player.screen.secondCodes!.message).not.toBe(openingCodes.message);
+      expect(Object.hasOwn(player.screen.secondCodes!, 'tools')).toBe(false);
+      expect(Object.hasOwn(player.screen.secondCodes!, 'rules')).toBe(false);
+      expect(Object.hasOwn(player.screen.secondCodes!, 'prices')).toBe(false);
+
+      expect(player.screen.fromCache).not.toBeNull();
+      expect(sortedIds(player.screen.fromCache)).toEqual(sortedIds(expected.fromCache));
+      expect(player.completed).toBe(expected.completed);
+      expect(player.draft).toEqual({ order: [...expected.order], moved: false });
+
+      const secondParts = partsOnScreen(player.screen, player.draft);
+      expect(secondParts.map((p) => p.id)).toEqual([...expected.screenOrder]);
+      expect(secondParts[0]).toMatchObject({ id: 'tools', fixed: true });
+      expect(secondParts[4]).toMatchObject({ id: 'message', fixed: true });
+      expect(secondParts.map((p) => p.tag)).toEqual([...expected.tags]);
+      expect(secondParts.find((p) => p.id === 'pitches')?.code).toBe(
+        player.screen.secondCodes!.pitches
+      );
+      expect(secondParts.find((p) => p.id === 'message')?.code).toBe(
+        player.screen.secondCodes!.message
+      );
+      expect(secondParts.find((p) => p.id === 'tools')?.code).toBe(openingCodes.tools);
+      expect(secondParts.find((p) => p.id === 'rules')?.code).toBe(openingCodes.rules);
+      expect(secondParts.find((p) => p.id === 'prices')?.code).toBe(openingCodes.prices);
+    }
+  );
+});
+
+describe('Lesson 5.1.1 Step 4 real asset — edge cases, tutor summary, QA dryRun & SSR (#170)', () => {
+  it('rejects a 3rd Send without moving (RpcValidationError 400)', () => {
+    for (const order of [
+      ['pitches', 'rules', 'prices'],
+      ['rules', 'prices', 'pitches'],
+    ] as const) {
+      const player = createRealOrderPlayer();
+      player.act({ type: 'send' }, { order: [...order], moved: false });
+      player.act({ type: 'send' }, { order: [...order], moved: false });
+      expect(player.screen.sends).toBe(2);
+
+      let caught: unknown = null;
+      try {
+        player.act({ type: 'send' }, { order: [...order], moved: false });
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(RpcValidationError);
+      expect((caught as RpcValidationError).statusCode).toBe(400);
+    }
+  });
+
+  it('restarts cleanly at Send 1 on move after Send 1, move after Send 2, and move-and-move-back', () => {
+    // Move after Send 1
+    const afterOne = createRealOrderPlayer();
+    afterOne.act({ type: 'send' }, { order: ['pitches', 'rules', 'prices'], moved: false });
+    expect(afterOne.screen.sends).toBe(1);
+    afterOne.act({ type: 'send' }, { order: ['rules', 'pitches', 'prices'], moved: true });
+    expect(afterOne.screen.sends).toBe(1);
+    expect(afterOne.screen.sentLine).toBe(REAL_FIRST_SENT_LINE);
+    expect(afterOne.screen.fromCache).toBeNull();
+    expect(afterOne.screen.secondCodes).toBeNull();
+    expect(afterOne.completed).toBe(false);
+    expect(afterOne.draft).toEqual({ order: ['rules', 'pitches', 'prices'], moved: false });
+
+    // Move after Send 2 (from optimal completed: true)
+    const afterTwo = createRealOrderPlayer();
+    afterTwo.act({ type: 'send' }, { order: ['rules', 'prices', 'pitches'], moved: false });
+    afterTwo.act({ type: 'send' }, { order: ['rules', 'prices', 'pitches'], moved: false });
+    expect(afterTwo.screen.sends).toBe(2);
+    expect(afterTwo.completed).toBe(true);
+
+    const movedParts = partsOnScreen(afterTwo.screen, {
+      order: ['prices', 'pitches', 'rules'],
+      moved: true,
+    });
+    expect(movedParts.find((p) => p.id === 'pitches')?.code).toContain('23');
+    expect(movedParts.every((p) => p.tag === null)).toBe(true);
+
+    afterTwo.act({ type: 'send' }, { order: ['prices', 'pitches', 'rules'], moved: true });
+    expect(afterTwo.screen.sends).toBe(1);
+    expect(afterTwo.screen.sentLine).toBe(REAL_FIRST_SENT_LINE);
+    expect(afterTwo.screen.fromCache).toBeNull();
+    expect(afterTwo.screen.secondCodes).toBeNull();
+    expect(afterTwo.completed).toBe(false);
+    expect(afterTwo.draft).toEqual({ order: ['prices', 'pitches', 'rules'], moved: false });
+
+    // Move-and-move-back to the exact same order (moved: true) still restarts at Send 1
+    const moveBack = createRealOrderPlayer();
+    moveBack.act({ type: 'send' }, { order: ['pitches', 'rules', 'prices'], moved: false });
+    moveBack.act({ type: 'send' }, { order: ['pitches', 'rules', 'prices'], moved: false });
+    expect(moveBack.screen.sends).toBe(2);
+
+    moveBack.act({ type: 'send' }, { order: ['pitches', 'rules', 'prices'], moved: true });
+    expect(moveBack.screen.sends).toBe(1);
+    expect(moveBack.screen.sentLine).toBe(REAL_FIRST_SENT_LINE);
+    expect(moveBack.screen.fromCache).toBeNull();
+    expect(moveBack.screen.secondCodes).toBeNull();
+    expect(moveBack.completed).toBe(false);
+    expect(moveBack.draft).toEqual({ order: ['pitches', 'rules', 'prices'], moved: false });
+  });
+
+  it('resets cleanly from Send 1 and from optimal Send 2 back to [pitches, rules, prices]', () => {
+    const fromOne = createRealOrderPlayer();
+    fromOne.act({ type: 'send' }, { order: ['prices', 'rules', 'pitches'], moved: false });
+    expect(fromOne.screen.sends).toBe(1);
+    fromOne.act({ type: 'reset' });
+    expect(fromOne.screen.sends).toBe(0);
+    expect(fromOne.screen.sentLine).toBeNull();
+    expect(fromOne.screen.reply).toBeNull();
+    expect(fromOne.screen.fromCache).toBeNull();
+    expect(fromOne.screen.secondCodes).toBeNull();
+    expect(fromOne.completed).toBe(false);
+    expect(fromOne.draft).toEqual({ order: [...REAL_INITIAL_ORDER], moved: false });
+
+    const fromOptimal = createRealOrderPlayer();
+    fromOptimal.act({ type: 'send' }, { order: ['rules', 'prices', 'pitches'], moved: false });
+    fromOptimal.act({ type: 'send' }, { order: ['rules', 'prices', 'pitches'], moved: false });
+    expect(fromOptimal.screen.sends).toBe(2);
+    expect(fromOptimal.completed).toBe(true);
+    fromOptimal.act({ type: 'reset' });
+    expect(fromOptimal.screen.sends).toBe(0);
+    expect(fromOptimal.screen.sentLine).toBeNull();
+    expect(fromOptimal.screen.reply).toBeNull();
+    expect(fromOptimal.screen.fromCache).toBeNull();
+    expect(fromOptimal.screen.secondCodes).toBeNull();
+    expect(fromOptimal.completed).toBe(false);
+    expect(fromOptimal.draft).toEqual({ order: [...REAL_INITIAL_ORDER], moved: false });
+  });
+
+  it('summarizes open, Send 1, Send 2 split, Send 2 optimal, and moved states for Tutor without internal IDs', () => {
+    const player = createRealOrderPlayer();
+
+    // 1. Open
+    const openSummary = summarizeOrderForTutor({
+      screen: player.screen,
+      draft: player.draft,
+      completed: false,
+    });
+    const openJson = JSON.stringify(openSummary);
+    expect(openJson.length).toBeLessThanOrEqual(3200);
+    expect(Object.keys(openSummary).sort()).toEqual(['goal', 'parts', 'status']);
+    assertSummaryHasNoInternalIds(openSummary, REAL_PART_IDS);
+    expectNamesInOrder(openJson, [
+      'Tool definitions',
+      'Free pitches now',
+      'Rules',
+      'Price list',
+      "Guest's message",
+    ]);
+    expect(openJson).not.toContain('Read from cache');
+    expect(openJson).not.toContain('Read again');
+    expect(openJson).not.toContain(REAL_FIRST_SENT_LINE);
+    expect(openJson).not.toContain('Free pitches tonight: 22');
+
+    // 2. Send 1 ([rules, pitches, prices])
+    player.act({ type: 'send' }, { order: ['rules', 'pitches', 'prices'], moved: false });
+    const firstSummary = summarizeOrderForTutor({
+      screen: player.screen,
+      draft: player.draft,
+      completed: false,
+    });
+    const firstJson = JSON.stringify(firstSummary);
+    expect(firstJson.length).toBeLessThanOrEqual(3200);
+    expect(Object.keys(firstSummary).sort()).toEqual([
+      'goal',
+      'parts',
+      'reply',
+      'sent',
+      'status',
+      'why',
+    ]);
+    assertSummaryHasNoInternalIds(firstSummary, REAL_PART_IDS);
+    expect(firstSummary.sent).toBe(REAL_FIRST_SENT_LINE);
+    expect(firstSummary.why).toBe(REAL_FIRST_WHY);
+    expect(firstSummary.closing).toBeUndefined();
+    expectNamesInOrder(firstJson, [
+      'Tool definitions',
+      'Rules',
+      'Free pitches now',
+      'Price list',
+      "Guest's message",
+    ]);
+    expect(firstJson).not.toContain('Read from cache');
+    expect(firstJson).not.toContain('Read again');
+
+    // 3. Send 2 split ([rules, pitches, prices])
+    player.act({ type: 'send' }, { order: ['rules', 'pitches', 'prices'], moved: false });
+    const splitSummary = summarizeOrderForTutor({
+      screen: player.screen,
+      draft: player.draft,
+      completed: false,
+    });
+    const splitJson = JSON.stringify(splitSummary);
+    expect(splitJson.length).toBeLessThanOrEqual(3200);
+    expect(Object.keys(splitSummary).sort()).toEqual([
+      'goal',
+      'parts',
+      'reply',
+      'sent',
+      'status',
+      'why',
+    ]);
+    assertSummaryHasNoInternalIds(splitSummary, REAL_PART_IDS);
+    expect(splitSummary.sent).toBe(REAL_SECOND_SENT_LINE);
+    expect(splitSummary.closing).toBeUndefined();
+    expect(
+      (splitSummary.parts as Array<{ name: string; cache?: string }>).map((p) => [p.name, p.cache])
+    ).toEqual([
+      ['Tool definitions', 'Read from cache'],
+      ['Rules', 'Read from cache'],
+      ['Free pitches now', 'Read again'],
+      ['Price list', 'Read again'],
+      ["Guest's message", 'Read again'],
+    ]);
+
+    // 4. Send 2 optimal ([rules, prices, pitches])
+    const optimalPlayer = createRealOrderPlayer();
+    optimalPlayer.act({ type: 'send' }, { order: ['rules', 'prices', 'pitches'], moved: false });
+    optimalPlayer.act({ type: 'send' }, { order: ['rules', 'prices', 'pitches'], moved: false });
+    const optimalSummary = summarizeOrderForTutor({
+      screen: optimalPlayer.screen,
+      draft: optimalPlayer.draft,
+      completed: true,
+    });
+    const optimalJson = JSON.stringify(optimalSummary);
+    expect(optimalJson.length).toBeLessThanOrEqual(3200);
+    expect(Object.keys(optimalSummary).sort()).toEqual([
+      'closing',
+      'goal',
+      'parts',
+      'reply',
+      'sent',
+      'status',
+      'why',
+    ]);
+    assertSummaryHasNoInternalIds(optimalSummary, REAL_PART_IDS);
+    expect(optimalSummary.sent).toBe(REAL_SECOND_SENT_LINE);
+    expect(optimalSummary.closing).toBe(REAL_CLOSING);
+    expect(
+      (optimalSummary.parts as Array<{ name: string; cache?: string }>).map((p) => [
+        p.name,
+        p.cache,
+      ])
+    ).toEqual([
+      ['Tool definitions', 'Read from cache'],
+      ['Rules', 'Read from cache'],
+      ['Price list', 'Read from cache'],
+      ['Free pitches now', 'Read again'],
+      ["Guest's message", 'Read again'],
+    ]);
+
+    // 5. moved: true hides sent, reply, why, closing, and cache tags
+    const movedSummary = summarizeOrderForTutor({
+      screen: optimalPlayer.screen,
+      draft: { order: ['prices', 'pitches', 'rules'], moved: true },
+      completed: false,
+    });
+    const movedJson = JSON.stringify(movedSummary);
+    expect(movedJson.length).toBeLessThanOrEqual(3200);
+    expect(Object.keys(movedSummary).sort()).toEqual(['goal', 'parts', 'status']);
+    assertSummaryHasNoInternalIds(movedSummary, REAL_PART_IDS);
+    expect(movedSummary.sent).toBeUndefined();
+    expect(movedSummary.reply).toBeUndefined();
+    expect(movedSummary.why).toBeUndefined();
+    expect(movedSummary.closing).toBeUndefined();
+    expect(movedJson).not.toContain('Read from cache');
+    expect(movedJson).not.toContain('Read again');
+    expect(movedJson).not.toContain(REAL_SECOND_SENT_LINE);
+    expect(movedJson).not.toContain(REAL_CLOSING);
+    expect(movedJson).not.toContain('Free pitches tonight: 22');
+    expectNamesInOrder(movedJson, [
+      'Tool definitions',
+      'Price list',
+      'Free pitches now',
+      'Rules',
+      "Guest's message",
+    ]);
+
+    // 6. Through summarizeLabForTutor across full surface transitions
+    let surface = openRealOrderSurface();
+    const viaEngineOpen = summarizeLabForTutor('request_lab', surface.state);
+    expect(viaEngineOpen.completed).toBe(false);
+    expect(JSON.stringify(viaEngineOpen).length).toBeLessThanOrEqual(3200);
+    assertSummaryHasNoInternalIds(viaEngineOpen, REAL_PART_IDS);
+
+    surface = runOrderRpc(surface, { type: 'send' }, { order: ['rules', 'prices', 'pitches'] }, 0);
+    surface = runOrderRpc(surface, { type: 'send' }, { order: ['rules', 'prices', 'pitches'] }, 1);
+    const viaEngineOptimal = summarizeLabForTutor('request_lab', surface.state);
+    expect(viaEngineOptimal.completed).toBe(true);
+    expect(viaEngineOptimal.sent).toBe(REAL_SECOND_SENT_LINE);
+    expect(viaEngineOptimal.closing).toBe(REAL_CLOSING);
+    expect(JSON.stringify(viaEngineOptimal).length).toBeLessThanOrEqual(3200);
+    assertSummaryHasNoInternalIds(viaEngineOptimal, REAL_PART_IDS);
+  });
+
+  it('passes runWidgetAssetQaDryRun on the real Lesson 5.1.1 Step 4 asset', () => {
+    const asset = getRealOrderAsset();
+    const qa = runWidgetAssetQaDryRun(asset, 'd5');
+    expect(qa.ok).toBe(true);
+    expect(qa.errors).toEqual([]);
+    expect(qa.assetId).toBe('asset_d5_t1_l1_cache_request');
+    expect(qa.widgetKind).toBe('request_lab');
+    expect(qa.rpcExecuted.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('OrderView SSR highlights Tool definitions as JSON and renders the 4 prose parts with no highlight spans', () => {
+    const asset = getRealOrderAsset();
+    const player = createRealOrderPlayer();
+
+    const openHtml = renderOrderView({
+      screen: player.screen,
+      draft: player.draft,
+      completed: player.completed,
+      title: asset.title,
+    });
+
+    expect(openHtml).toContain('data-testid="request-lab-widget"');
+    expect(openHtml).not.toMatch(/Request Lab|What-if Lab/);
+    expect(openHtml).not.toContain('data-testid="lab-size-line"');
+    expect(openHtml).toContain(REAL_GOAL);
+    expect(openHtml).toContain(REAL_INTRO);
+    expect(extractPartOrder(openHtml)).toEqual([...REAL_PART_IDS]);
+
+    const toolsCode = extractCodeInnerHtml(extractPartSlice(openHtml, 'tools'));
+    expect(toolsCode).toContain('text-role-user');
+    expect(toolsCode).toContain('text-ok');
+
+    for (const plainId of ['pitches', 'rules', 'prices', 'message'] as const) {
+      const codeHtml = extractCodeInnerHtml(extractPartSlice(openHtml, plainId));
+      expect(codeHtml, `${plainId} must have no syntax-highlight spans`).not.toContain('<span');
+    }
+
+    // Also verify after Send 2 that second_code prose parts remain unhighlighted
+    player.act({ type: 'send' }, { order: ['rules', 'prices', 'pitches'], moved: false });
+    player.act({ type: 'send' }, { order: ['rules', 'prices', 'pitches'], moved: false });
+    const secondHtml = renderOrderView({
+      screen: player.screen,
+      draft: player.draft,
+      completed: player.completed,
+      actionCount: 2,
+      title: asset.title,
+    });
+    expect(extractCodeInnerHtml(extractPartSlice(secondHtml, 'tools'))).toContain('text-role-user');
+    expect(extractCodeInnerHtml(extractPartSlice(secondHtml, 'tools'))).toContain('text-ok');
+    for (const plainId of ['rules', 'prices', 'pitches', 'message'] as const) {
+      expect(extractCodeInnerHtml(extractPartSlice(secondHtml, plainId))).not.toContain('<span');
+    }
+    expect(secondHtml).toContain(REAL_CLOSING);
   });
 });
