@@ -16,13 +16,15 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Checks that a deny rule holds whichever settings file it is in, and that a PreToolUse command
-  hook can also block by printing a JSON deny decision and exiting 0. The learner works out both
-  results.
+  hook can also block by printing JSON with both hookEventName ("PreToolUse") and
+  permissionDecision ("deny") and exiting 0 (without hookEventName, the hook fails and the call
+  goes on). The learner works out both results.
 prompt_markdown: >-
   At a film-subtitle studio, an engineer has `Bash(docker compose down *)` under
   `permissions.deny` in `~/.claude/settings.json`. The project's `.claude/settings.json` has
   `Bash(docker compose *)` under `permissions.allow`. The project also has a `PreToolUse` hook for
   `Bash`. When a command contains `pg_restore`, the hook prints JSON to `stdout` with
+  `hookSpecificOutput.hookEventName` set to `"PreToolUse"` and
   `hookSpecificOutput.permissionDecision` set to `"deny"`, and then exits with code `0`. Claude
   tries `docker compose down --volumes`, and later `pg_restore subtitles.dump`. What happens?
 options:
@@ -39,13 +41,16 @@ server_only:
     - opt_42qpbsf7
   per_option_rationales:
     opt_rr9htdth: "The second half is right. For single settings, a project file outranks the user file, but permission rules work differently: a deny in any settings file beats an allow in another."
-    opt_42qpbsf7: "Claude Code checks deny rules first, across all the settings files, so the project's allow can't lift the engineer's deny. The hook blocks as well: exit code `0` together with a JSON `deny` on `stdout` is a decision, not silence."
-    opt_hv6qc2tn: "Both halves miss. A deny in any settings file beats an allow, and Claude Code reads the JSON that a hook prints when it exits with code `0`."
-    opt_994vgk6b: "The first half is right. Exit code `0` means no objection only when the hook prints no decision. Here it prints a JSON `deny`, so the call is blocked."
+    opt_42qpbsf7: "Claude Code checks deny rules first, across all the settings files, so the project's allow can't lift the engineer's deny. The hook blocks as well: exit code `0` together with JSON carrying `hookEventName: \"PreToolUse\"` and `permissionDecision: \"deny\"` on `stdout` is a decision, not silence (without `hookEventName`, the hook fails and the call goes on)."
+    opt_hv6qc2tn: "Both halves miss. A deny in any settings file beats an allow, and Claude Code reads valid JSON (`hookEventName` plus `permissionDecision`) printed on `stdout` when a hook exits with code `0`."
+    opt_994vgk6b: "The first half is right. Exit code `0` means no objection only when the hook prints no decision. Here it prints JSON with `hookEventName: \"PreToolUse\"` and `permissionDecision: \"deny\"`, so the call is blocked (omitting `hookEventName` would make the hook fail and let the call go on)."
   explanation_summary: >
     A deny rule wins over ask and allow rules, whichever settings file each one is in. A
     `PreToolUse` command hook has two ways to block a call: exit code `2` with the reason on
-    `stderr`, or exit code `0` with a JSON `permissionDecision` of `"deny"` on `stdout`.
+    `stderr`, or exit code `0` with JSON on `stdout` that sets both
+    `hookSpecificOutput.hookEventName` (`"PreToolUse"`) and
+    `hookSpecificOutput.permissionDecision` (`"deny"`). Without `hookEventName`, the hook fails
+    and the call goes on.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/permissions"

@@ -14,10 +14,9 @@ source_refs:
     ref_value: "claude-code/permissions"
     scope_constraint: standard
 tutor_notes: >
-  In Step 1, have the learner find and remove the committed credential; do not reveal Step 3's
-  permission problems yet. In Step 3, coach them to repair the permission mode, overly broad
-  shell allow, and conflicting allow/deny entry until 0 errors and 0 warnings remain, without
-  dictating exact JSON lines.
+  Coach the learner to repair the permission mode, overly broad shell allow, conflicting allow/deny
+  entry, and hardcoded credential in QuarryDB's shared settings until 0 errors and 0 warnings
+  remain, without dictating exact JSON lines.
 tabs:
   - id: project_settings
     label: ".claude/settings.json"
@@ -75,14 +74,11 @@ tabs:
         }
       }
 steps:
-  - beat_id: beat_1_advisory_vs_enforced
-    step_number: 1
-    format_checks:
-      - code: SETTINGS_HARDCODED_SECRET
-      - code: SETTINGS_ENV_INVALID
   - beat_id: beat_3_deny_ask_allow_precedence
     step_number: 3
     format_checks:
+      - code: SETTINGS_HARDCODED_SECRET
+      - code: SETTINGS_ENV_INVALID
       - code: SETTINGS_UNGUARDED_BYPASS_MODE
       - code: SETTINGS_DANGEROUS_WILDCARD_ALLOW
       - code: SETTINGS_ALLOW_DENY_OVERLAP
@@ -186,12 +182,11 @@ validation_rules:
       - beat_3_deny_ask_allow_precedence
     path: permissions.defaultMode
     equals: bypassPermissions
-    message: "Remove the bypass permission mode from shared project settings."
+    message: "Remove `bypassPermissions` from shared project settings—in a project file it has no effect today."
   - id: settings_no_hardcoded_secret
     type: value_absent
     file_id: project_settings
     beat_ids:
-      - beat_1_advisory_vs_enforced
       - beat_3_deny_ask_allow_precedence
     no_hardcoded_secrets: true
     message: "Remove hardcoded secrets from shared project settings."

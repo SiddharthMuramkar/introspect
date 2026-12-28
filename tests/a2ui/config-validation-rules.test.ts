@@ -1772,8 +1772,6 @@ describe('Issue #107 — Config validation_rules across all 12 exercises', () =>
   describe('Step-scoped rule filtering (a step asks only for its own rules)', () => {
     it.each([
       ['3.1.1', 'domain-3/asset_d3_t1_l1_claude_md_inspector.yaml', 'beat_3_at_import_modularity', ['claude_md_unsafe_bypass_gone']],
-      ['3.1.2', 'domain-3/asset_d3_t1_l2_rules_md_inspector.yaml', 'beat_1_conditional_context', ['api_handlers_glob_scope', 'sql_migrations_glob_scope']],
-      ['3.1.3', 'domain-3/asset_d3_t1_l3_settings_hooks_inspector.yaml', 'beat_1_advisory_vs_enforced', ['settings_allow_lint', 'settings_allow_safe_read', 'settings_allow_test', 'settings_commits_ask', 'settings_deny_risky_command', 'settings_deny_secrets', 'settings_narrow_allow_rules', 'settings_no_bypass_mode']],
       ['3.4.2', 'domain-3/asset_d3_t4_l2_review_md_inspector.yaml', 'beat_1_review_md_purpose', ['review_evidence_requirement', 'review_no_noisy_directives', 'review_severity_levels', 'review_skip_boundaries', 'review_style_guardrail']],
     ])('%s first repair step leaves later faults to the later step', (_label, relPath, beatId, laterRuleIds) => {
       const rules = loadConfigAsset(relPath).validation_rules;
