@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
+import { TUTOR_MAX_INPUT_TOKENS } from '@/lib/ai/turn-policy';
 import type { ActiveAssessmentAttemptSummary } from '@/lib/assessments/types';
 import {
   getActiveAssessmentAttemptInTx,
@@ -12,6 +13,7 @@ import {
 } from '@/lib/telemetry/alerts';
 import { getServerClock, isTestAdaptersEnabled } from '@/lib/testing/adapters';
 import { TUTOR_FALLBACK_AVAILABILITY_GUIDANCE } from './degradation';
+import { LITHOSAI_PRICING_BY_TIER } from './pricing';
 import {
   resolveTutorQuotaConfig,
   type QuotaRejectionReason,
@@ -39,8 +41,11 @@ END` as const;
 /**
  * Shared SQL expressions for crash recovery 150s after a reply began (#146):
  * an unclosed `'reserved'` row older than `leaseCutoff` is treated as closed and booked
- * at its turn's input estimate + saved text token estimate (using LITHOSAI_BASE_PRICING
- * rates: $0.15/1M uncached input = 150_000 microusd, $1.20/1M output = 1_200_000 microusd).
+ * at its turn's input estimate + saved text token estimate, at the regular prices of its tier.
+ *
+ * The row does not name its tier. It is Ultra when it reserved more than Base could cost for its
+ * output tokens. A chat turn raised to a new view on Ultra is then booked at Ultra prices
+ * throughout, which is never too little.
  */
 const CRASHED_COMPLETION_TOKENS_SQL = `COALESCE(
   t.estimated_completion_tokens,
@@ -48,9 +53,21 @@ const CRASHED_COMPLETION_TOKENS_SQL = `COALESCE(
   0
 )`;
 
+const { base: BASE_PRICE, ultra: ULTRA_PRICE } = LITHOSAI_PRICING_BY_TIER;
+const RESERVED_ON_ULTRA_SQL = `(
+  s.reserved_cost_microusd >
+  (${TUTOR_MAX_INPUT_TOKENS}::bigint * ${BASE_PRICE.inputMicrousdPer1M} +
+   s.reserved_completion_tokens::bigint * ${BASE_PRICE.completionMicrousdPer1M} +
+   999999) / 1000000
+)`;
+
 const CRASHED_COST_MICROUSD_SQL = `((
-  COALESCE(t.estimated_input_tokens, 0)::bigint * 150000 +
-  (${CRASHED_COMPLETION_TOKENS_SQL})::bigint * 1200000 +
+  COALESCE(t.estimated_input_tokens, 0)::bigint *
+    CASE WHEN ${RESERVED_ON_ULTRA_SQL}
+      THEN ${ULTRA_PRICE.inputMicrousdPer1M} ELSE ${BASE_PRICE.inputMicrousdPer1M} END +
+  (${CRASHED_COMPLETION_TOKENS_SQL})::bigint *
+    CASE WHEN ${RESERVED_ON_ULTRA_SQL}
+      THEN ${ULTRA_PRICE.completionMicrousdPer1M} ELSE ${BASE_PRICE.completionMicrousdPer1M} END +
   999999
 ) / 1000000)::bigint`;
 

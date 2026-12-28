@@ -9,12 +9,12 @@ import {
 } from '@/lib/a2ui/surface-store';
 import { sanitizeMessageForPersistence } from '@/lib/ai/compaction';
 import {
-  LITHOSAI_MODEL_ID,
   LITHOSAI_TOOL_CHOICE,
   createTutorTurnRuntimeContext,
   getInterruptedTutorAttemptUsage,
+  getTutorAttemptUsageByResponse,
   getVerifiedTutorAttemptUsage,
-  resolveTutorReasoningEffort,
+  resolveTutorTurnPolicy,
   runWithTutorTurnContext,
   type TutorTurnKind,
   type TutorTurnRuntimeContext,
@@ -46,7 +46,10 @@ import {
   isNeonOutageError,
   quotaReasonToDegradationMode,
 } from '@/lib/limits/degradation';
-import { computeLithosAttemptCostMicrousd } from '@/lib/limits/pricing';
+import {
+  computeTutorTurnCostMicrousd,
+  computeTutorTurnReservation,
+} from '@/lib/limits/pricing';
 import {
   quotaRejectionToHttpStatus,
   type TutorQuotaMode,
@@ -773,6 +776,7 @@ export async function POST(request: Request) {
         logicalTurnId: turn.logicalTurnId,
         attemptNumber: 1,
         isRetryAttempt: false,
+        ...computeTutorTurnReservation(resolveTutorTurnPolicy(turnKind)),
         pool,
       });
 
@@ -1025,6 +1029,9 @@ export async function POST(request: Request) {
           isRetryAttempt: true,
           releasePreviousReservationId: activeReservationId,
           previousReservationOutcome: prevOutcome,
+          ...computeTutorTurnReservation(
+            resolveTutorTurnPolicy(turnCtx.effectiveTurnKind ?? turnKind)
+          ),
           pool,
         });
         if (!nextBudget.allowed) {
@@ -1186,7 +1193,9 @@ export async function POST(request: Request) {
         const inputTokens = usage?.inputTokens ?? null;
         const completionTokens = usage?.completionTokens ?? null;
         const cachedTokens = usage?.cachedTokens ?? null;
-        const costMicrousd = usage ? computeLithosAttemptCostMicrousd(usage) : null;
+        const costMicrousd = usage
+          ? computeTutorTurnCostMicrousd(getTutorAttemptUsageByResponse(turnCtx))
+          : null;
 
         if (activeReservationId) {
           if (isPreDispatchOrHttpError) {
@@ -1611,9 +1620,7 @@ export async function POST(request: Request) {
         Math.round(serverOverheadEndMs - requestStartMs)
       );
 
-      const resolvedEffortHeader = resolveTutorReasoningEffort(
-        turnCtx.effectiveTurnKind ?? turnKind
-      );
+      const effectivePolicy = resolveTutorTurnPolicy(turnCtx.effectiveTurnKind ?? turnKind);
 
       return createUIMessageStreamResponse({
         stream: wrappedStream,
@@ -1625,8 +1632,8 @@ export async function POST(request: Request) {
           ...(turnCtx.anchorSeq !== null
             ? { 'X-Introspect-Anchor-Seq': String(turnCtx.anchorSeq) }
             : {}),
-          'X-Introspect-Model': LITHOSAI_MODEL_ID,
-          'X-Introspect-Reasoning-Effort': resolvedEffortHeader,
+          'X-Introspect-Model': effectivePolicy.modelId,
+          'X-Introspect-Reasoning-Effort': effectivePolicy.reasoningEffort,
           'X-Introspect-Tool-Choice': LITHOSAI_TOOL_CHOICE,
           'X-Introspect-Server-Overhead-Ms': String(serverOverheadMs),
           'X-Introspect-Region': process.env.VERCEL_REGION || 'local',

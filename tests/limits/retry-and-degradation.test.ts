@@ -26,7 +26,6 @@ import {
   executeWithNeonFailClosed,
 } from '@/lib/limits/degradation';
 import { setTutorQuotaConfigOverrideForTests } from '@/lib/limits/quotas';
-import { computeWorstCaseAttemptReservation } from '@/lib/limits/pricing';
 import {
   listAssessmentIncidentsForLearner,
   recordApprovedMakeGood,
@@ -601,7 +600,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     );
     expect(reservation.rows).toHaveLength(1);
     expect(reservation.rows[0].status).toBe('settled');
-    expect(reservation.rows[0].reserved_completion_tokens).toBe(32_768);
+    expect(reservation.rows[0].reserved_completion_tokens).toBe(4_096);
     expect(reservation.rows[0].actual_completion_tokens).toBe(Math.ceil(Buffer.byteLength('Partial reply', 'utf8') / 4));
     expect(Number(reservation.rows[0].actual_cost_microusd)).toBeGreaterThan(0);
   });
@@ -674,7 +673,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     );
     expect(reservation.rows).toEqual([{
       status: expectedStatus,
-      reserved_completion_tokens: 32_768,
+      reserved_completion_tokens: 4_096,
       actual_completion_tokens: expectedCompletion,
     }]);
   });
@@ -889,7 +888,7 @@ describe('Ticket #37 — Bounded Pre-Output Retry & Per-Dependency Graceful Degr
     const { sessionId } = (await sessionResponse.json()) as { sessionId: string };
 
     const seedLearner = await upsertLearnerByWorkOsUserId(`wos_launch_seed_${window}`, `launch-seed-${window}@example.com`);
-    const { reservedCostMicrousd } = computeWorstCaseAttemptReservation();
+    const reservedCostMicrousd = 14_746; // Lesson chat: 32,768 input and 4,096 output at Base prices
     const spent = cap - reservedCostMicrousd + 1;
     const previousDays = window === 'monthly' ? 21 : 0;
     const spendPerPreviousDay = 9_500_000;

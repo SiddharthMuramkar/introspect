@@ -132,6 +132,7 @@ import {
   getActiveTutorTurnContext,
   getLithosProviderOptions,
   getLiveEstimatedTokens,
+  resolveTutorTurnPolicy,
   type TutorTurnKind,
 } from './lithosai';
 import { repairTutorToolCall } from './tool-call-repair';
@@ -1405,11 +1406,14 @@ async function runProductionTutorTurnRegistered(
     activeTurnCtx.effectiveTurnKind = currentTurnKind;
   }
 
+  // Output limit of the whole turn. It grows when a chat turn becomes a new view.
+  const turnCompletionLimit = () => resolveTutorTurnPolicy(currentTurnKind).maxCompletionTokens;
+
   const { model, traceCapture } = createLithosChatModel({
     turnKind: currentTurnKind,
     getTurnKind: () => currentTurnKind,
     getStepMaxCompletionTokens: () => {
-      const remaining = Math.max(1, TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens);
+      const remaining = Math.max(1, turnCompletionLimit() - spentCompletionTokens);
       const cap = finalResponseOnly ? remaining : Math.max(1, remaining - RESERVED_FINAL_RESPONSE_TOKENS);
       stepCompletionCaps[currentStepIndex] = cap;
       return cap;
@@ -3271,6 +3275,7 @@ async function runProductionTutorTurnRegistered(
         messages: modelMessages,
         tools,
         toolChoice: LITHOSAI_TOOL_CHOICE,
+        // Fixed for all steps, so it is the largest limit. The step cap above enforces the turn's own.
         maxOutputTokens: TUTOR_MAX_COMPLETION_TOKENS,
         repairToolCall: async ({ toolCall, error }) => {
           const repaired = await repairTutorToolCall({
@@ -3333,7 +3338,7 @@ async function runProductionTutorTurnRegistered(
             scale;
           const canUseTools =
             availableTools.length > 0 && stepNumber < TUTOR_MAX_STEPS - 1 &&
-            TUTOR_MAX_COMPLETION_TOKENS - spentCompletionTokens >=
+            turnCompletionLimit() - spentCompletionTokens >=
               RESERVED_FINAL_RESPONSE_TOKENS + MIN_TOOL_STEP_COMPLETION_TOKENS;
           const toolMessages = canUseTools
             ? candidates.find((messages) =>
@@ -3355,7 +3360,7 @@ async function runProductionTutorTurnRegistered(
         stopWhen: ({ steps }) => {
           if (steps.length >= TUTOR_MAX_STEPS) return true;
           const { remaining, scale, completionUsed } = budgetAfter(steps);
-          if (completionUsed >= TUTOR_MAX_COMPLETION_TOKENS) return true;
+          if (completionUsed >= turnCompletionLimit()) return true;
           const responses = steps.flatMap((step) => step.response.messages);
           inputBudgetExhausted = !promptCandidates(steps, responses).some((messages) =>
             estimatedInput(withClosingNote(messages, steps.length), []) * scale <= remaining);
@@ -3529,7 +3534,7 @@ async function runProductionTutorTurnRegistered(
           finishReason === 'length' ||
           inputBudgetExhausted ||
           budgetAfter(steps).remaining < 0 ||
-          (completionTokens !== null && completionTokens >= TUTOR_MAX_COMPLETION_TOKENS)
+          (completionTokens !== null && completionTokens >= turnCompletionLimit())
         ) {
           outcomeStatus = 'incomplete_length';
         } else if (

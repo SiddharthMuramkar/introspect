@@ -68,7 +68,73 @@ describe('Ticket #146 interrupted token estimation, 150s crash recovery, and gue
     await db.drop();
   });
 
-  it('150s after a server crash, every limit check treats an unclosed reservation as closed and books input + saved text (not full 32,768 ceiling)', async () => {
+  it('books a crashed turn on Ultra at Ultra prices, in the totals and in the closed row', async () => {
+    const clock = createFixedClock('2026-12-26T09:00:00.000Z');
+    setServerClock(clock);
+    const pool = await getDbPool();
+    const learner = await upsertLearnerByWorkOsUserId('wos_crash_157', 'crash-ultra@example.com');
+    const created = await createOrGetPinnedLessonSession({
+      learnerId: learner.id,
+      lessonId: 'topic-1-1-lesson-1',
+      pinnedContentReleaseId: RELEASE_ID,
+      pinnedCorpusNamespace: NAMESPACE,
+      totalBeats: 2,
+    });
+    const startTurn = async (logicalTurnId: string) => {
+      const admitted = await admitTutorTurn({
+        sessionId: created.session.id,
+        learnerId: learner.id,
+        logicalTurnId,
+        resolvedNamespace: NAMESPACE,
+      });
+      if (!admitted.admitted) throw new Error('turn not admitted');
+      const reserved = await reserveTutorAttemptBudget({
+        learnerId: learner.id,
+        mode: 'lesson',
+        sessionId: created.session.id,
+        turnId: admitted.turn.id,
+        expectedTurnGeneration: admitted.turn.generation,
+        logicalTurnId,
+        // What "Show me another way" reserves on Ultra.
+        reservedCompletionTokens: 16_384,
+        reservedCostMicrousd: 68_813,
+        pool,
+      });
+      if (!reserved.allowed) throw new Error(`not reserved: ${reserved.reason}`);
+      return { turn: admitted.turn, reservationId: reserved.reservation.id };
+    };
+
+    const crashed = await startTurn('lt_crashed_ultra');
+    await startRunningTurnTracking({
+      turnId: crashed.turn.id,
+      sessionId: created.session.id,
+      learnerId: learner.id,
+      expectedGeneration: crashed.turn.generation,
+      userMessageJson: JSON.stringify({ id: 'u', role: 'user', parts: [{ type: 'text', text: 'Hi' }] }),
+      estimatedInputTokens: 1_200,
+    });
+    await saveRunningTurnProgressFenced({
+      turnId: crashed.turn.id,
+      sessionId: created.session.id,
+      expectedGeneration: crashed.turn.generation,
+      partialAssistantText: 'Saved before the crash.',
+      hasVisibleOutput: true,
+      estimatedCompletionTokens: 9,
+    });
+
+    // 1,200 * $0.70/1M + 9 * $2.80/1M = 865.2, rounded up
+    clock.advanceMs(150_000);
+    expect((await getAggregateSpendSummary({ pool })).dailyMicrousd).toBe(866);
+
+    await startTurn('lt_after_crashed_ultra');
+    const closed = await dbQuery<{ status: string; actual_cost_microusd: string }>(
+      `SELECT status, actual_cost_microusd::text FROM spend_reservations WHERE id = $1`,
+      [crashed.reservationId]
+    );
+    expect(closed.rows[0]).toEqual({ status: 'settled', actual_cost_microusd: '866' });
+  });
+
+  it('150s after a server crash, every limit check treats an unclosed reservation as closed and books input + saved text (not the full reservation)', async () => {
     const clock = createFixedClock('2026-12-26T10:00:00.000Z');
     setServerClock(clock);
     const pool = await getDbPool();
@@ -82,7 +148,7 @@ describe('Ticket #146 interrupted token estimation, 150s crash recovery, and gue
       totalBeats: 2,
     });
 
-    // Simulate 8 crashed replies spaced > 150s apart so an unclosed 32,768 ceiling would overflow 250,000!
+    // Simulate 8 crashed replies spaced > 150s apart so unclosed full reservations would overflow 250,000!
     // First test ONE crashed reply in detail:
     const adm = await admitTutorTurn({
       sessionId: created.session.id,
@@ -145,7 +211,7 @@ describe('Ticket #146 interrupted token estimation, 150s crash recovery, and gue
     expect(afterExpiry.dailyMicrousd).toBe(expectedCrashCost);
     expect(afterExpiry.monthlyMicrousd).toBe(expectedCrashCost);
 
-    // Next reservation checks learnerCompletionTokensIn24h -> must count 9, NOT 32,768!
+    // Next reservation checks learnerCompletionTokensIn24h -> must count 9, NOT the full reservation!
     const adm2 = await admitTutorTurn({
       sessionId: created.session.id,
       learnerId: learner.id,
@@ -166,8 +232,8 @@ describe('Ticket #146 interrupted token estimation, 150s crash recovery, and gue
     });
     expect(nextRes.allowed).toBe(true);
     if (!nextRes.allowed) return;
-    // snapshot.learnerCompletionTokensIn24h includes 9 (crashed) + 32,768 (new reservation)
-    expect(nextRes.snapshot.learnerCompletionTokensIn24h).toBe(9 + 32_768);
+    // snapshot.learnerCompletionTokensIn24h includes 9 (crashed) + 16,384 (new reservation)
+    expect(nextRes.snapshot.learnerCompletionTokensIn24h).toBe(9 + 16_384);
     expect(nextRes.snapshot.aggregateDailyMicrousd).toBe(
       expectedCrashCost + nextRes.reservation.reservedCostMicrousd
     );
