@@ -309,9 +309,9 @@ describe('Ticket #61 Slice 1 — TeachingBeat learner schema & Lesson 1.1.1 auth
 
     expect(lesson111!.lesson.teaching_beats.map((b) => b.learner?.title)).toEqual([
       'An agent is a loop',
-      'One field says what to do next',
+      'Deciding when the loop ends',
       'Match every answer to its request',
-      'A safety limit is not the finish line',
+      'Putting a limit on rounds',
     ]);
 
     for (const beat of lesson111!.lesson.teaching_beats) {
@@ -569,7 +569,7 @@ describe('Ticket #61 Slice 2 — Lesson 1.1.1 opener seeding, step transitions &
       typeof sentMsgs[1].content === 'string'
         ? sentMsgs[1].content
         : JSON.stringify(sentMsgs[1].content);
-    expect(userPayloadText).toContain('One field says what to do next');
+    expect(userPayloadText).toContain('Deciding when the loop ends');
     expect(userPayloadText).toContain(
       'Guess how many replies the starting settings handle, then click **Run**.'
     );

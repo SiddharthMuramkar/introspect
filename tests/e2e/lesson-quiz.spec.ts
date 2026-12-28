@@ -397,7 +397,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     const missedStepLink = page.getByTestId('quiz-missed-step-link');
     await expect(missedStepLink).toBeVisible();
     await expect(missedStepLink).toContainText('Step 2');
-    await expect(missedStepLink).toContainText('One field says what to do next');
+    await expect(missedStepLink).toContainText('Deciding when the loop ends');
 
     // A long step title wraps instead of running off the screen
     const linkFit = await missedStepLink.evaluate((link) => {
@@ -420,7 +420,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     // Click missed-question step link -> jumps directly to Step 2 of 4!
     await page.getByTestId('quiz-missed-step-link').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
-    await expect(page.getByTestId('step-title')).toHaveText('One field says what to do next');
+    await expect(page.getByTestId('step-title')).toHaveText('Deciding when the loop ends');
 
     // Return to quiz -> resumes on Q2 of 3 (first unanswered question!)
     await page.getByTestId('step-indicator').click();
@@ -502,7 +502,7 @@ test.describe('Ticket #63 — Lesson Quiz & Clear End Screen E2E', () => {
     // Clicking missed-question step link on the end screen jumps directly to Step 2
     await page.getByTestId('end-missed-step-link-0').click();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
-    await expect(page.getByTestId('step-title')).toHaveText('One field says what to do next');
+    await expect(page.getByTestId('step-title')).toHaveText('Deciding when the loop ends');
 
     // Return to end screen via Step 4 -> "See your quiz result" opens the end screen directly (#152)
     await page.getByTestId('step-indicator').click();

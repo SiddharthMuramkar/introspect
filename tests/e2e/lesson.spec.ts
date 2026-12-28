@@ -683,7 +683,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(stepMenu.getByTestId('step-menu-item-0')).toHaveAttribute('aria-current', 'step');
     await expect(stepMenu.getByTestId('step-menu-item-0')).toContainText('Current');
     await expect(stepMenu.getByTestId('step-menu-item-1')).toContainText(
-      'One field says what to do next'
+      'Deciding when the loop ends'
     );
     await expect(stepMenu.getByTestId('step-menu-item-1')).not.toHaveAttribute(
       'aria-current',
@@ -693,7 +693,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       'Match every answer to its request'
     );
     await expect(stepMenu.getByTestId('step-menu-item-3')).toContainText(
-      'A safety limit is not the finish line'
+      'Putting a limit on rounds'
     );
     const openMenuBounds = await page.evaluate(() => {
       const menu = document.querySelector('[data-testid="step-menu-list"]');
@@ -811,12 +811,11 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     const sourcesSection = page.getByTestId('lesson-sources');
     await expect(sourcesSection).toBeVisible();
     await expect(sourcesSection).toContainText('Agent loop');
-    await expect(sourcesSection).toContainText('Handling stop reasons');
-    await sourcesSection.getByRole('button', { name: 'Handling stop reasons' }).click();
+    await sourcesSection.getByRole('button', { name: 'Agent loop' }).click();
     const sourceCard = page.locator('#source-card');
     await expect(sourceCard).toBeVisible();
-    await expect(sourceCard).toContainText('Handling stop reasons');
-    await expect(sourceCard.getByTestId('source-card-excerpt')).toContainText('Check stop_reason');
+    await expect(sourceCard).toContainText('Agent loop');
+    await expect(sourceCard.getByTestId('source-card-excerpt')).toContainText('An agentic loop sends messages');
     await page.keyboard.press('Escape');
 
     // AC 2 & AC 3: Click Next step -> Step 2 via advance_beat (recording Step 1 completed), appends Step 2 opener, swaps 3 suggested questions, 0 LithosAI calls!
@@ -842,7 +841,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(nextStepBody.progress?.currentBeatIndex).toBe(1);
     expect(nextStepBody.progress?.completedBeats).toEqual([0]);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 2 of 4');
-    await expect(page.getByTestId('step-title')).toHaveText('One field says what to do next');
+    await expect(page.getByTestId('step-title')).toHaveText('Deciding when the loop ends');
     await expect(
       page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_stop_rule_lab')
     ).toBeVisible();
@@ -891,7 +890,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('step-menu-list')).toHaveCount(0);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
     await expect(page.getByTestId('step-title')).toHaveText(
-      'A safety limit is not the finish line'
+      'Putting a limit on rounds'
     );
     expect(
       await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
@@ -904,7 +903,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await page.reload();
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 4 of 4');
     await expect(page.getByTestId('step-title')).toHaveText(
-      'A safety limit is not the finish line'
+      'Putting a limit on rounds'
     );
 
     // AC 8: Simulate Tutor unavailable (503) & quota exceeded (429) -> text, widget & step buttons STILL work!
@@ -1816,7 +1815,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       expect(items).toHaveLength(8);
       expect(items[0]).toMatchObject({
         kind: 'divider',
-        text: 'Step 2 · One field says what to do next',
+        text: 'Step 2 · Deciding when the loop ends',
       });
       expect(items[1]).toMatchObject({
         kind: 'opener',
@@ -1834,7 +1833,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       });
       expect(items[4]).toMatchObject({
         kind: 'divider',
-        text: 'Step 4 · A safety limit is not the finish line',
+        text: 'Step 4 · Putting a limit on rounds',
       });
       expect(items[5]).toMatchObject({
         kind: 'opener',
@@ -2008,7 +2007,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       'divider', // Step 2
       'opener', // Step 2 (newest copy, last!)
     ]);
-    expect(phaseAItems[1].text).toBe('Step 2 · One field says what to do next');
+    expect(phaseAItems[1].text).toBe('Step 2 · Deciding when the loop ends');
     expect(phaseAItems[2].text).toContain(
       'Guess how many replies the starting settings handle, then click Run.'
     );
@@ -2035,11 +2034,11 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       await openTutorIfMobile(page, isMobile);
       const items = await readVisibleTranscriptItems(page, isMobile);
       expect(items.map((item) => item.kind)).toEqual([
-        'divider', // Step 2 · One field says what to do next (kept even after O1_1 hides!)
+        'divider', // Step 2 · Deciding when the loop ends (kept even after O1_1 hides!)
         'opener', // Step 2 (answered older copy)
         'user', // Q1
         'reply', // R1
-        'divider', // Step 2 · One field says what to do next (separates O2_6 after R1 even after O3_5 hides!)
+        'divider', // Step 2 · Deciding when the loop ends (separates O2_6 after R1 even after O3_5 hides!)
         'opener', // Step 2 (newest copy)
         'divider', // Step 4
         'opener', // Step 4
@@ -2048,17 +2047,17 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         'divider', // Step 3
         'opener', // Step 3 (current step, last!)
       ]);
-      expect(items[0].text).toBe('Step 2 · One field says what to do next');
+      expect(items[0].text).toBe('Step 2 · Deciding when the loop ends');
       expect(items[1].text).toContain(
         'Guess how many replies the starting settings handle, then click Run.'
       );
       expect(items[2].text).toContain('What is max_tokens for?');
       expect(items[3].text).toContain('ran out of output space mid-reply');
-      expect(items[4].text).toBe('Step 2 · One field says what to do next');
+      expect(items[4].text).toBe('Step 2 · Deciding when the loop ends');
       expect(items[5].text).toContain(
         'Guess how many replies the starting settings handle, then click Run.'
       );
-      expect(items[6].text).toBe('Step 4 · A safety limit is not the finish line');
+      expect(items[6].text).toBe('Step 4 · Putting a limit on rounds');
       expect(items[7].text).toContain(
         'Guess what the starting settings will do to both jobs, then click Run.'
       );
@@ -2343,7 +2342,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
   });
   });
 
-  test('Issue #99: Lesson 1.1.1 Step 1 shows its 3 diagram sources and folds the 2 remaining lesson sources behind an accessible toggle across keyboard, touch, step changes, and reload', async ({
+  test('Issue #99: Lesson 1.1.1 Step 1 shows its 2 step sources and folds the 3 remaining lesson sources behind an accessible toggle across keyboard, touch, step changes, and reload', async ({
     page,
   }, testInfo) => {
     const isMobile = testInfo.project.name.includes('mobile');
@@ -2373,7 +2372,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
     expect(tutorCalls).toBe(0);
 
-    // Step 1 collapsed state: exact 3 diagram sources + "2 more from this lesson" toggle
+    // Step 1 collapsed state: exact 2 Step 1 widget sources + "3 more from this lesson" toggle (Handling Stop Reasons stays folded until Step 2)
     const sources = page.getByTestId('lesson-sources');
     await expect(sources).toBeVisible();
     await expect(sources).toHaveAttribute('aria-label', 'Step sources');
@@ -2384,16 +2383,12 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         citationIndex: '1',
       },
       {
-        title: 'Claude API — Handling Stop Reasons',
-        docSlug: 'platform/handling-stop-reasons',
-        citationIndex: '2',
-      },
-      {
         title: 'Claude API — Handle Tool Calls and Errors',
         docSlug: 'platform/handle-tool-calls',
         citationIndex: '3',
       },
     ]);
+    await expect(sources).not.toContainText('Claude API — Handling Stop Reasons');
     await expect(sources).not.toContainText('Claude Agent SDK — Overview');
     await expect(sources).not.toContainText('Anthropic Research — Building Effective Agents');
     await expect(sources).not.toContainText('Evil Mirror Overview');
@@ -2401,7 +2396,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     const toggle = sources.getByTestId('lesson-sources-more-toggle');
     await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveText('2 more from this lesson');
+    await expect(toggle).toHaveText('3 more from this lesson');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(sources.getByTestId('lesson-sources-more-list')).toHaveCount(0);
     await assertSourcesStripGeometry(page, isMobile);
@@ -2433,14 +2428,14 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         citationIndex: '1',
       },
       {
-        title: 'Claude API — Handling Stop Reasons',
-        docSlug: 'platform/handling-stop-reasons',
-        citationIndex: '2',
-      },
-      {
         title: 'Claude API — Handle Tool Calls and Errors',
         docSlug: 'platform/handle-tool-calls',
         citationIndex: '3',
+      },
+      {
+        title: 'Claude API — Handling Stop Reasons',
+        docSlug: 'platform/handling-stop-reasons',
+        citationIndex: '2',
       },
       {
         title: 'Claude Agent SDK — Overview',
@@ -2458,6 +2453,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(
       sources.getByTestId('lesson-sources-more-list').getByTestId('lesson-source-link')
     ).toHaveText([
+      'Claude API — Handling Stop Reasons',
       'Claude Agent SDK — Overview',
       'Anthropic Research — Building Effective Agents',
     ]);
@@ -2471,8 +2467,8 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       await page.keyboard.press('Space');
     }
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toHaveText('2 more from this lesson');
-    await expect(sources.getByTestId('lesson-source-link')).toHaveCount(3);
+    await expect(toggle).toHaveText('3 more from this lesson');
+    await expect(sources.getByTestId('lesson-source-link')).toHaveCount(2);
     await expect(sources.getByTestId('lesson-sources-more-list')).toHaveCount(0);
 
     await toggle.focus();
@@ -2482,7 +2478,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     // Moving to Step 2 auto-collapses and updates to Step 2's 2 widget sources + "3 more from this lesson"
     await page.getByTestId('step-next-button').click();
-    await expect(page.getByTestId('step-title')).toContainText('One field says what to do next');
+    await expect(page.getByTestId('step-title')).toContainText('Deciding when the loop ends');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(toggle).toHaveText('3 more from this lesson');
     await expect(sources.getByTestId('lesson-sources-more-list')).toHaveCount(0);
@@ -2515,28 +2511,23 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       'Anthropic Research — Building Effective Agents',
     ]);
 
-    // Returning to Step 1 and reloading keeps Step 1 collapsed with its 3 diagram sources
+    // Returning to Step 1 and reloading keeps Step 1 collapsed with its 2 step sources
     await page.waitForTimeout(550);
     await page.getByTestId('step-back-button').click();
     await expect(page.getByTestId('step-title')).toContainText('An agent is a loop');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toHaveText('2 more from this lesson');
-    await expect(sources.getByTestId('lesson-source-link')).toHaveCount(3);
+    await expect(toggle).toHaveText('3 more from this lesson');
+    await expect(sources.getByTestId('lesson-source-link')).toHaveCount(2);
 
     await page.reload();
     await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toHaveText('2 more from this lesson');
+    await expect(toggle).toHaveText('3 more from this lesson');
     expect(await readRenderedSourceLinks(page)).toEqual([
       {
         title: 'Claude Agent SDK — The Agent Loop',
         docSlug: 'agent-sdk/agent-loop',
         citationIndex: '1',
-      },
-      {
-        title: 'Claude API — Handling Stop Reasons',
-        docSlug: 'platform/handling-stop-reasons',
-        citationIndex: '2',
       },
       {
         title: 'Claude API — Handle Tool Calls and Errors',
@@ -2682,8 +2673,10 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     const isMobile = testInfo.project.name.includes('mobile');
     await authenticateLearner(page, `wos_e2e_t99_nomore_${testInfo.project.name}_${Date.now()}`);
 
-    // Part A: Only the 3 docs cited by Step 1's diagram -> 3 visible, NO toggle button
-    const onlyDiagramThreeDocs = L111_ALL_FIVE_CHUNKS_WITH_MULTI_CHUNK_GUARD.slice(0, 5);
+    // Part A: Only the 2 docs cited by Step 1's widget -> 2 visible, NO toggle button
+    const onlyStep1TwoDocs = L111_ALL_FIVE_CHUNKS_WITH_MULTI_CHUNK_GUARD.filter(
+      (c) => c.docSlug === 'agent-sdk/agent-loop' || c.docSlug === 'platform/handle-tool-calls'
+    );
     const statusA = await page.evaluate(
       async ({ namespace, chunks }) => {
         const res = await fetch('/api/tutor/test-adapter', {
@@ -2694,7 +2687,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         });
         return res.status;
       },
-      { namespace: E2E_NAMESPACE, chunks: onlyDiagramThreeDocs }
+      { namespace: E2E_NAMESPACE, chunks: onlyStep1TwoDocs }
     );
     expect(statusA).toBe(200);
 
@@ -2710,14 +2703,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
         citationIndex: '1',
       },
       {
-        title: 'Claude API — Handling Stop Reasons',
-        docSlug: 'platform/handling-stop-reasons',
-        citationIndex: '2',
-      },
-      {
         title: 'Claude API — Handle Tool Calls and Errors',
         docSlug: 'platform/handle-tool-calls',
-        citationIndex: '3',
+        citationIndex: '2',
       },
     ]);
     await expect(page.getByTestId('lesson-sources-more-toggle')).toHaveCount(0);
@@ -2725,15 +2713,10 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(sources).not.toContainText('Show fewer');
     await assertSourcesStripGeometry(page, isMobile);
 
-    // Part B: Step 2 cites 2 of the 3 docs -> shows "1 more from this lesson" and expands the 3rd
+    // Part B: Step 2 cites 1 of the 2 loaded docs -> shows "1 more from this lesson" and expands the 2nd
     await page.getByTestId('step-next-button').click();
-    await expect(page.getByTestId('step-title')).toContainText('One field says what to do next');
+    await expect(page.getByTestId('step-title')).toContainText('Deciding when the loop ends');
     expect(await readRenderedSourceLinks(page)).toEqual([
-      {
-        title: 'Claude API — Handling Stop Reasons',
-        docSlug: 'platform/handling-stop-reasons',
-        citationIndex: '2',
-      },
       {
         title: 'Claude Agent SDK — The Agent Loop',
         docSlug: 'agent-sdk/agent-loop',
@@ -2752,9 +2735,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     }
     await expect(toggle).toHaveText('Show fewer');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const step2AllThree = await readRenderedSourceLinks(page);
-    expect(step2AllThree).toHaveLength(3);
-    expect(new Set(step2AllThree.map((l) => l.docSlug)).size).toBe(3);
+    const step2AllTwo = await readRenderedSourceLinks(page);
+    expect(step2AllTwo).toHaveLength(2);
+    expect(new Set(step2AllTwo.map((l) => l.docSlug)).size).toBe(2);
     await expect(
       sources.getByTestId('lesson-sources-more-list').getByTestId('lesson-source-link')
     ).toHaveText(['Claude API — Handle Tool Calls and Errors']);
@@ -2839,23 +2822,23 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(stripCard1.linkHref).toBe(stripCard1.url);
     expect(stripCard1.linkText).toBe('Read official docs');
 
-    // Switching to another source updates SourceCard cleanly without stale content
+    // Switching to another visible source updates SourceCard cleanly without stale content
     if (isMobile) {
       await page.keyboard.press('Escape');
       await expect(page.locator('#source-card')).not.toBeVisible();
     }
-    const visibleLink2 = sources.locator(
-      '[data-testid="lesson-source-link"][data-citation-index="2"]'
+    const visibleLink3 = sources.locator(
+      '[data-testid="lesson-source-link"][data-citation-index="3"]'
     );
     if (isMobile) {
-      await visibleLink2.tap();
+      await visibleLink3.tap();
     } else {
-      await visibleLink2.click();
+      await visibleLink3.click();
     }
-    const stripCard2 = await readSourceCardSnapshot(page);
-    expect(stripCard2.title).toBe('Claude API — Handling Stop Reasons');
-    expect(stripCard2.url).toBe(
-      'https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#values'
+    const stripCard3 = await readSourceCardSnapshot(page);
+    expect(stripCard3.title).toBe('Claude API — Handle Tool Calls and Errors');
+    expect(stripCard3.url).toBe(
+      'https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls#tool-results'
     );
     await page.locator('#source-card button[popovertargetaction="hide"]').click();
     await expect(page.locator('#source-card')).not.toBeVisible();
@@ -2893,7 +2876,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       await toggle.click();
     }
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toHaveText('2 more from this lesson');
+    await expect(toggle).toHaveText('3 more from this lesson');
 
     // Ask Tutor via composer (post-#98 safe) and verify inline [1] & [5] match strip SourceCards identically
     await openTutorIfMobile(page, isMobile);
@@ -2963,7 +2946,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     // Step 1 strip stays collapsed and layout has zero horizontal overflow
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toHaveText('2 more from this lesson');
-    await expect(sources.getByTestId('lesson-source-link')).toHaveCount(3);
+    await expect(toggle).toHaveText('3 more from this lesson');
+    await expect(sources.getByTestId('lesson-source-link')).toHaveCount(2);
     await assertSourcesStripGeometry(page, isMobile);
 });

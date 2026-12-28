@@ -9,9 +9,6 @@ source_refs:
     ref_value: "agent-sdk/agent-loop"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/handling-stop-reasons"
-    scope_constraint: standard
-  - ref_type: doc_slug
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
 tutor_notes: >
@@ -19,10 +16,12 @@ tutor_notes: >
   tools (check_slots and book_slot). Reinforce that Claude cannot look in the calendar or
   book a visit itself—it emits a tool_use request to the harness (never directly to the
   end user), the program executes the tool and adds the tool_result, and every Send
-  resends the full message list because the Messages API is stateless by default. Never
+  resends the full message list because the Claude API is stateless by default. Never
   reveal the outcome of an untaken path before the learner tries it. Step 1 intentionally
   omits tool IDs and stop_reason (covered in Steps 2 and 3)—do not mention stop_reason
-  or "stop reason" in Step 1 replies or alternate views.
+  or "stop reason" in Step 1 replies or alternate views. In sequence diagrams, match any
+  trip count in the title to actual Claude replies and give every request and reply its
+  own arrow.
 lab:
   form: turns
   goal: "Move Ana's dental visit to Friday morning."

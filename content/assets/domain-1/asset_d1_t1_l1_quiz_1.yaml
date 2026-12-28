@@ -16,9 +16,10 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   Take the two tool requests one at a time. The second is cut off, so it can't run. The first
-  looks fine, so ask what the next reply will hold if the request is sent again. Continuing
-  works for cut-off text, but a tool_use block in the message list needs a matching
-  tool_result.
+  looks fine, so ask what the next reply will hold if the request is sent again. When resending
+  with a higher max_tokens, discard the cut-off assistant reply and resend the same prior
+  messages unchanged. Continuing works for cut-off text, but a tool_use block in the message
+  list needs a matching tool_result.
 prompt_markdown: >-
   A flower shop's agent gets one reply with `stop_reason: "max_tokens"`. It holds two tool
   requests. The first, `reserve_van`, has all of its inputs. The second, `print_card`,

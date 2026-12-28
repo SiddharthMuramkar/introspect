@@ -444,7 +444,7 @@ test.describe('Ticket #162 — What-if Lab (guess_and_run) in Lesson 1.1.1 Steps
     await expect(result).toContainText('It handled 4 of 4.');
     await expect(result).not.toContainText('You expected:');
     await expect(result).toContainText(
-      "Run nothing from a cut-off reply, since resending may ask for an earlier tool again and run it twice. Cut-off text can also be continued (asking Claude to finish where it left off), while a cut-off tool request can't."
+      "Run nothing from a cut-off reply—discard it and resend the prior messages with a higher max_tokens, since resending may ask for an earlier tool again and run it twice. Cut-off text can also be continued (asking Claude to finish where it left off), while a cut-off tool request can't."
     );
     await expect(rowFinished).toHaveAttribute('data-right', 'true');
     await expect(rowFinished).not.toContainText('Changed');

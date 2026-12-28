@@ -13,14 +13,17 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Do not tell the learner which rule or cut-off setting is right before they reach the goal.
-  Highlight what their current settings did on each example reply: scanning prose for markers
-  like DONE or FINAL_ANSWER fails when Claude omits the marker, mentions it early, or gets cut
-  off (and even pairing a marker with stop_reason still misfires on prose); stopping on text
-  quits early when Claude writes a friendly sentence beside a tool request; checking only for
-  tool blocks mishandles max_tokens replies; and running tools from a cut-off reply executes
-  broken inputs or risks running an earlier complete tool twice on resend. Mention that
-  stop_reason has other API values beyond the three main loop ones, and with strict tools a
-  cut-off call may be omitted altogether so retrying max_tokens with a higher limit is needed.
+  Highlight what their current settings did on each example reply: scanning reply text for
+  markers like DONE or FINAL_ANSWER fails when Claude omits the marker, mentions it early,
+  or gets cut off (and even pairing a marker with stop_reason still misfires on text);
+  stopping on text quits early when Claude writes a friendly sentence beside a tool request;
+  checking only for tool blocks mishandles max_tokens replies; and running tools from a
+  cut-off reply executes broken inputs or risks running an earlier complete tool twice on
+  resend. When resending after max_tokens with a higher max_tokens cap, discard the cut-off
+  assistant reply and resend the same prior messages list unchanged—never append the cut-off
+  reply to messages. Mention that stop_reason has other API values beyond the three main
+  loop ones, and with strict tools a cut-off call may be omitted altogether so retrying
+  max_tokens with a higher limit is needed.
 lab:
   form: guess_and_run
   goal: "Handle all four example replies the right way."
@@ -39,8 +42,8 @@ lab:
       label: "When a reply is cut off"
       start: show_final
       options:
-        - { id: show_final, label: "Show the `max_tokens` reply as final" }
-        - { id: run_partial, label: "Run any `tool_use` block that arrived" }
+        - { id: show_final, label: "Return the `max_tokens` reply as-is" }
+        - { id: run_partial, label: "Run any `tool_use` block in `content`" }
         - { id: retry_higher, label: "Resend with a higher `max_tokens` cap" }
   guess:
     label: "What do you think will happen?"
@@ -101,7 +104,7 @@ lab:
           right: true
           text: "Saw `max_tokens` and resent the request with a higher `max_tokens`."
     - id: cutoff_tool
-      title: 'Example reply 4: cut-off `issue_refund` (no `amount`) · `max_tokens`'
+      title: 'Example reply 4: cut-off `issue_refund` call · `max_tokens`'
       outcomes:
         - when: { rule: done }
           right: false
@@ -143,4 +146,4 @@ lab:
     - when: { rule: stop_reason, cut_off: retry_higher }
       line: "It handled 4 of 4."
       why: 'Checking `stop_reason` alone (a "DONE" marker still misfires on ordinary text) handles all four replies, and resending with a higher `max_tokens` finishes both cut-offs.'
-      note: "Run nothing from a cut-off reply, since resending may ask for an earlier tool again and run it twice. Cut-off text can also be continued (asking Claude to finish where it left off), while a cut-off tool request can't."
+      note: "Run nothing from a cut-off reply—discard it and resend the prior messages with a higher `max_tokens`, since resending may ask for an earlier tool again and run it twice. Cut-off text can also be continued (asking Claude to finish where it left off), while a cut-off tool request can't."

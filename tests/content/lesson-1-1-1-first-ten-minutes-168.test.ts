@@ -63,9 +63,9 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
     ]);
     expect(lesson.teaching_beats.map((b) => b.learner.title)).toEqual([
       'An agent is a loop',
-      'One field says what to do next',
+      'Deciding when the loop ends',
       'Match every answer to its request',
-      'A safety limit is not the finish line',
+      'Putting a limit on rounds',
     ]);
   });
 
@@ -101,11 +101,13 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
     const { lesson, assets } = await loadLesson111();
     const [s1, s2, s3, s4] = lesson.teaching_beats;
 
-    // Step 1 introduces model, API, request, reply, tools, agent, loop (agentic loop), harness with inline explanations
+    // Step 1 introduces model, API, request, reply, tools, tool_result, tool_use, agent, loop (agentic loop), harness, Anthropic with inline explanations
     expect(s1.learner.explain).toMatch(/\*\*model\*\*\s*\([^)]+\)/);
     expect(s1.learner.explain).toMatch(/\*\*API\*\*\s*\([^)]+\)/);
     expect(s1.learner.explain).toMatch(/\*\*request\*\*/);
-    expect(s1.learner.explain).toContain('from `user` (your side, including tool results)');
+    expect(s1.learner.explain).toContain('`user` (your side, carrying tool results as `tool_result`)');
+    expect(s1.learner.explain).toContain('`assistant` (Claude, carrying tool requests as `tool_use`)');
+    expect(s1.learner.explain).toContain("Anthropic (Claude's maker)");
     expect(s1.learner.explain).toMatch(/\*\*reply\*\*/);
     expect(s1.learner.explain).toMatch(/\*\*tools?\*\*\s*\([^)]+\)/);
     expect(s1.learner.explain).toMatch(/\bloop\s+\(an \*\*agentic loop\*\*\)/);
@@ -118,16 +120,23 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
       s1.learner.explain.indexOf('tool results')
     );
 
+    // Step 1 widget sources must NOT surface Handling Stop Reasons before Step 2 introduces stop_reason
+    const step1Asset = assets.find((a) => a.asset.asset_id === 'asset_d1_t1_l1_visit_request')?.asset;
+    expect(step1Asset).toBeDefined();
+    expect(step1Asset?.source_refs.map((r) => r.ref_value)).not.toContain(
+      'platform/handling-stop-reasons'
+    );
+
     // Step 2 terms must NOT leak into Step 1 learner copy
     const s1Text = [s1.learner.title, s1.learner.explain, s1.learner.try_it, s1.learner.opener, ...s1.learner.starters].join('\n');
     expect(s1Text).not.toMatch(/\bstop_reason\b|\bblocks?\b|\btokens?\b|\bmax_tokens\b|\bend_turn\b|\bdeterministic\b/i);
 
-    // Step 2 introduces blocks, stop_reason, token, max_tokens, end_turn, deterministic (explained at first use)
-    expect(s2.learner.explain).toMatch(/\*\*blocks\*\*\s*\([^)]*`content`[^)]*\)/);
-    expect(s2.learner.explain).toMatch(/`stop_reason`[^.]*saying why Claude stopped/i);
+    // Step 2 introduces blocks, stop_reason, token, max_tokens, end_turn, deterministic (explained at first use, without telegraphing the stop rule)
+    expect(s2.learner.explain).toMatch(/`content`,\s+a list of \*\*blocks\*\*\s*\([^)]+\)/);
+    expect(s2.learner.explain).toMatch(/`stop_reason`,\s+an API status tag/i);
     expect(s2.learner.explain).toMatch(/\*\*token\*\*\s+is\s+a\s+piece\s+of\s+text/i);
     expect(s2.learner.explain).toMatch(/`max_tokens`\s+caps/i);
-    expect(s2.learner.explain).toMatch(/`end_turn`\s*\([^)]*final answer[^)]*\)/i);
+    expect(s2.learner.explain).toMatch(/`end_turn`\s*\([^)]*finished[^)]*\)/i);
     expect(s2.learner.explain).toMatch(/\(the exam says \*deterministic\*\)/);
 
     // Exam-word rule across the whole Lesson: deterministic appears exactly once with plain explanation, 0x in assets
@@ -191,10 +200,10 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
     ].join('\n');
     expect(s1s2s3Text).not.toMatch(/\bround limit\b/i);
 
-    // Step 4 introduces rounds and round limit
+    // Step 4 introduces rounds and round limit without telegraphing the answer
     expect(s4.learner.explain).toMatch(/\*\*rounds\*\*\s*\(each request to Claude and its reply\)/);
     expect(s4.learner.explain).toMatch(
-      /\*\*round limit\*\*\s*\(a maximum number of rounds, set well above a normal job\)/
+      /\*\*round limit\*\*\s*\(a maximum number of rounds the loop may run\)/
     );
     expect(s4.learner.try_it).toContain('Click **Run**.');
     expect(s4.learner.try_it).toMatch(/different limits/i);
@@ -250,16 +259,19 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
 
     // Step 2: does not name the winning rule or cut-off handling option from the lab
     const s2All = joinStep(s2);
+    expect(s2.learner.title).not.toMatch(/One field says/i);
+    expect(s2All).not.toMatch(/saying why Claude stopped/i);
     expect(s2All).not.toMatch(/(?:Look at|Stop based on)\s+`?stop_reason`?/i);
     expect(s2All).not.toMatch(/higher\s+`?max_tokens`?/i);
     expect(s2All).not.toMatch(/run nothing from/i);
     expect(s2All).not.toMatch(
-      /Show it as final|Run what's there|Show the `?max_tokens`? reply|Run any `?tool_use`? block/i
+      /Show it as final|Run what's there|Show the `?max_tokens`? reply|Return the `?max_tokens`? reply|Run any `?tool_use`? block/i
     );
     expect(s2All).not.toMatch(/\bDONE\b/);
 
-    // Step 3: does not reveal that a canceled request still needs a result, nor that results must precede text
+    // Step 3: does not reveal that a canceled request still needs a result, nor that results must precede text, nor name call_101 in try_it
     const s3All = joinStep(s3);
+    expect(s3.learner.try_it).not.toContain('call_101');
     expect(s3All).not.toMatch(/cancel(?:ed|led)[\s\S]{0,60}(?:still\s+need|must\s+have|needs\s+a)[\s\S]{0,40}result/i);
     expect(s3All).not.toMatch(/(?:still\s+need|needs\s+a)[\s\S]{0,40}result[\s\S]{0,40}cancel(?:ed|led)/i);
     expect(s3All).not.toMatch(/(?:tool_result|results?)[\s\S]{0,40}(?:before|ahead of|first)[\s\S]{0,30}(?:new\s+)?text/i);
@@ -267,6 +279,8 @@ describe('Ticket #168 — Lesson 1.1.1 First Ten Minutes copy, glossary order, a
     // Step 4: zero limit numbers in explain, try_it, opener, or starters, does not spoil the
     // winning option or limit direction/off-by-one, and keeps one action per sentence in try_it
     const s4All = joinStep(s4);
+    expect(s4.learner.title).not.toMatch(/finish line/i);
+    expect(s4All).not.toMatch(/smoke alarm/i);
     expect(s4All, 'Step 4 learner copy must not contain digits').not.toMatch(/\d/);
     expect(s4All, 'Step 4 learner copy must not contain spelled-out limit numbers').not.toMatch(
       /\b(?:three|four|five|six|seven|eight|nine|ten|fifteen|twenty|fifty)\b/i

@@ -11,10 +11,10 @@ learning_goal: >
   cut off by max_tokens, preserves full assistant and tool_result history, and avoids
   brittle text-parsing termination traps.
 summary: >
-  Covers the canonical Messages API (Client SDK) tool-execution loop—the same underlying
-  cycle automated by the Agent SDK: evaluating stop_reason, executing requested tools,
-  appending tool_result blocks keyed by tool_use_id, rejecting partial tool requests cut
-  off by max_tokens, and applying runaway safety circuit breakers cleanly.
+  Covers the canonical Claude API tool-execution loop—the same underlying cycle automated
+  by the Claude Agent SDK: evaluating stop_reason, executing requested tools, appending
+  tool_result blocks keyed by tool_use_id, discarding and retrying cut-off max_tokens tool
+  requests, and applying a safety round limit cleanly.
 task_statement_ids:
   - "1.1"
 v1_2_flags: []
@@ -58,20 +58,21 @@ teaching_beats:
     title: "The Model-Driven While Loop"
     target_concept: >
       How an agentic harness repeatedly calls Claude with accumulated messages and tool
-      definitions, letting the model choose the next tool or conclude dynamically instead
-      of executing a rigid pre-scripted branch tree or pre-fetching every endpoint
-      upfront.
+      definitions, letting Claude choose the next tool or conclude dynamically instead of
+      running a fixed script or pre-fetching up front. In alternate-view sequence diagrams:
+      match any trip count in the title to the actual Claude replies, give every
+      harness-to-Claude request and Claude-to-harness reply its own arrow (never bundle
+      sending a tool result onto a harness-to-tool arrow), and never draw Claude replying
+      directly to the end user. Call it "the Claude API" (not unexplained "Messages API").
     exam_traps:
       - "Pre-fetching every possible API endpoint in application code before the model inspects the request"
       - "Assuming Claude executes backend tools directly rather than requesting them from the harness"
       - "Assuming Claude sends tool requests or replies directly to the end user instead of always replying to the harness"
+      - "In an alternate-view sequence diagram, miscounting loop trips in the title or skipping a harness-to-Claude request arrow by bundling it onto a tool arrow"
     check_goal: >
-      Learner plays the program in a turn-by-turn message exchange for rescheduling Ana's
-      dental visit, sending the growing message list across both branches (10:30 free vs
-      Friday full) and observing that the program runs each tool, every request resends the
-      full history, and Claude chooses whether book_slot runs based on the tool result.
-      Step 1 omits stop_reason and tool IDs (covered in Steps 2 and 3); Claude always
-      replies to the harness, never directly to the end user.
+      Learner plays the harness across both branches (10:30 free vs Friday full), seeing the
+      program run tools and resend full history. Omit stop_reason and tool IDs on Step 1; in
+      diagrams, match title trip counts and show every request and reply arrow.
     asset_ids:
       - asset_d1_t1_l1_visit_request
     pinned_source_refs:
@@ -83,7 +84,7 @@ teaching_beats:
 
         Claude is an AI **model** (software that reads and writes text) behind a web **API** (a service you call). Claude can't run your code or reach your systems. To act, you give it **tools** (functions your code runs).
 
-        Your code sends a **request** with a `messages` list—entries from `user` (your side, including tool results) and `assistant` (Claude)—and gets a **reply**. Repeating that loop (an **agentic loop**) makes an **agent**; your code is the **harness**. Anthropic's **Claude Agent SDK** (a code library wrapping the API) automates this loop.
+        Your code sends a **request** with a `messages` list—`user` (your side, carrying tool results as `tool_result`) and `assistant` (Claude, carrying tool requests as `tool_use`)—and gets a **reply**. Repeating that loop (an **agentic loop**) makes an **agent**; your code is the **harness**. Anthropic (Claude's maker) offers the **Claude Agent SDK** (a code library) to automate this loop.
       try_it: "Click **Send to Claude**. Pick a tool result card below. Keep sending until Claude answers Ana. Then pick the other starting card and click **Send to Claude**."
       opener: "New to Claude? Ask me any basic question. Try both paths—who ran the calendar tool, and why did you resend Ana's message?"
       starters:
@@ -94,19 +95,22 @@ teaching_beats:
   - beat_id: beat_2_stop_reason_branching
     title: "Branching Strictly on stop_reason"
     target_concept: >
-      Inspecting response.stop_reason programmatically: continue tool execution when
-      stop_reason is 'tool_use', terminate cleanly on 'end_turn', and treat 'max_tokens'
-      as an incomplete cut-off condition—never displaying cut-off output as final and
-      never executing a tool_use request cut off by max_tokens.
+      Inspecting response.stop_reason programmatically: continue tool execution on tool_use,
+      finish on end_turn, and treat max_tokens as incomplete—never show cut-off output as
+      final and never run a cut-off tool_use block. When resending after max_tokens with a
+      higher max_tokens cap, discard the cut-off assistant reply and resend the same prior
+      messages list unchanged; never keep a cut-off max_tokens reply in messages (the Claude
+      API is stateless and does not expect it). Keep alternate views neutral above choices
+      and call it "the Claude API".
     exam_traps:
       - "Parsing assistant prose for phrases like 'DONE' or 'FINAL_ANSWER' to break out of the loop"
       - "Silently displaying truncated output when stop_reason equals 'max_tokens'"
       - "Executing a partial tool_use block when stop_reason equals 'max_tokens'"
+      - "Keeping or appending a cut-off max_tokens assistant reply inside messages when resending with a higher max_tokens cap—instead, discard the cut-off reply and resend the same prior messages list (the Claude API is stateless by default and does not expect the cut-off reply in history)"
     check_goal: >
-      Learner predicts and tests loop-ending rules and cut-off handling across four example
-      replies, seeing why word markers, text checks, and tool-presence checks fail and why
-      checking stop_reason while resending cut-off replies with a higher max_tokens handles
-      all four.
+      Learner predicts and tests loop rules and cut-off handling across four replies. When
+      retrying max_tokens with a higher cap, discard the cut-off reply and resend prior
+      messages. Keep alternate-view notes neutral above choices.
     asset_ids:
       - asset_d1_t1_l1_stop_rule_lab
     pinned_source_refs:
@@ -116,13 +120,13 @@ teaching_beats:
     another_way_simulators:
       - "agentic_loop"
     learner:
-      title: "One field says what to do next"
+      title: "Deciding when the loop ends"
       explain: |
         In Step 1, you ran tools by hand; now your harness needs a stopping rule.
 
-        Every reply is a list of **blocks** (JSON items inside `content`, such as text or tool requests) with a `stop_reason` field saying why Claude stopped. A **token** is a piece of text, often part of a word; `max_tokens` caps how much Claude may write per reply. Several `stop_reason` values exist; three appear below: `tool_use` (tools requested), `end_turn` (Claude finished its turn with a final answer), and `max_tokens` (cut off).
+        Every reply carries two parts: `content`, a list of **blocks** (JSON items like text or `tool_use` requests), and `stop_reason`, an API status tag. A **token** is a piece of text, often part of a word; `max_tokens` caps how much Claude may write per reply. Several `stop_reason` values exist, including `tool_use` (tools requested), `end_turn` (reply finished), and `max_tokens` (output cap hit).
 
-        For long jobs, ask for smaller parts; if a cut-off reply won't come back whole, stop with a clear error. Your harness enforces its rule in code every time (the exam says *deterministic*).
+        Different rules check different parts of a reply, enforced in code every time (the exam says *deterministic*). For long jobs, ask for smaller parts; if a cut-off reply won't finish, stop with a clear error.
       try_it: "Check the settings and four replies below. Pick your guess for how many go right. Click **Run**. Test other settings until all four go right."
       opener: "Guess how many replies the starting settings handle, then click **Run**. After testing a few rules, which reply surprised you?"
       starters:
@@ -135,15 +139,14 @@ teaching_beats:
     target_concept: >
       Appending the assistant response's full content array (including text and every
       tool_use block) followed by a single user message containing matching tool_result
-      blocks for every tool_use_id (using is_error: true on failures) before the next API
-      call.
+      blocks for every tool_use_id (using is_error: true on failures) before the next Claude
+      API call. Use "Claude API" rather than unexplained "Messages API".
     exam_traps:
       - "Dropping assistant tool_use blocks or omitting a tool_result when parallel tool calls occur"
     check_goal: >
-      Learner builds the next user message across two rounds: first sending a matching
-      tool_result for the canceled call_101 (marked is_error: true) ahead of the
-      traveler's new text, then returning both call_102 and call_103 results together in
-      one user message.
+      Learner builds the next user message across two rounds: a matching canceled tool_result
+      for call_101 ahead of new text, then both call_102 and call_103 results together. Never
+      reveal pieces or order before the learner tries.
     asset_ids:
       - asset_d1_t1_l1_next_message
     learner:
@@ -154,7 +157,7 @@ teaching_beats:
         Don't confuse `stop_reason: "tool_use"` (why Claude stopped) with a `tool_use` block (one request with a unique `id`, like `call_1`). One reply can ask for several tools at the same time (**parallel tool calls**). Entries in `messages` alternate between `assistant` (Claude) and `user` (your side—the person and tool results).
 
         Keep Claude's full `assistant` reply unchanged. Answer each request in the next `user` message: `{"type": "tool_result", "tool_use_id": "call_1", "content": "..."}`. If a tool fails, still send its result with `is_error: true` (an error flag—without it, Claude treats the result as success).
-      try_it: "The traveler asked for Sunday instead, so your code canceled `call_101`. Tick pieces to build the next message. Use **Up** and **Down** to reorder them. Click **Send to Claude**."
+      try_it: "The traveler asked for Sunday instead, so your code canceled the seat-price lookup. Tick pieces to build the next message. Use **Up** and **Down** to reorder them. Click **Send to Claude**."
       opener: "Your code canceled the seat-price lookup when the traveler asked for Sunday instead. Build and send the next message—if anything fails, read why."
       starters:
         - "Why do tool results go in a user message?"
@@ -162,31 +165,33 @@ teaching_beats:
         - "Can I run several requested tools at once?"
 
   - beat_id: beat_4_termination_antipatterns
-    title: "Safety Circuit Breakers vs. Primary Termination"
+    title: "Safety Round Limits vs. Primary Termination"
     target_concept: >
-      Keeping a generous max-iteration cap purely as a runaway safety circuit breaker that
-      stops cleanly and reports unfinished state when tripped, while relying on
-      stop_reason === 'end_turn' as the primary completion signal.
+      Keeping a generous round limit as a runaway safety stop that reports unfinished work
+      when reached, while relying on stop_reason === 'end_turn' to finish normal runs. Use
+      the lesson's terms ("round limit", "Claude API")—never unexplained "max-iteration cap",
+      "circuit breaker", or "Messages API". In alternate views: keep "From your tutor" and
+      Situation boxes strictly neutral (NEVER state the backstop or finish-signal rule above
+      choices), and make every wrong choice a plausible engineering mistake—never an absurd
+      or cartoonish distractor.
     exam_traps:
-      - "Hardcoding a low fixed turn ceiling as the primary loop exit condition, silently cutting off multi-step work"
+      - "Hardcoding a low fixed round limit as the primary loop exit, silently cutting off multi-step work"
       - "Assuming parallel tool calls finish a multi-tool job in one round—even when Claude requests all eight lookups in round 1, it still needs round 2 to read the tool results and write the final report on end_turn"
+      - "In alternate views, stating the stopping rule or backstop rule inside 'From your tutor' or a Situation box above choices, using absurd throwaway distractors (like stopping after 3 rounds no matter what or lying that work succeeded), or using unexplained terms like 'max-iteration cap', 'circuit breaker', or 'Messages API'"
     check_goal: >
-      Learner predicts and tests round limits and limit-reached behavior on an
-      eight-warehouse stock check and a stuck job, seeing why a low limit or a limit of 8
-      cuts off work and why end_turn plus a generous reported safety limit handles both.
-      Even with parallel tool calls, Claude still needs at least 2 rounds (round 1 requests
-      the tools; round 2 reads the results and writes the final reply on end_turn). Never
-      spoil answers before the learner chooses.
+      Learner tests round limits and limit-reached behavior (8 lookups need 9 rounds;
+      parallel calls still need >=2). In alternate views: keep "From your tutor" neutral
+      (no rule above choices), use plausible distractors, and say "round limit".
     asset_ids:
       - asset_d1_t1_l1_round_limit_lab
     learner:
-      title: "A safety limit is not the finish line"
+      title: "Putting a limit on rounds"
       explain: |
         Now your harness can run multiple **rounds** (each request to Claude and its reply), bringing one last risk: a stuck loop.
 
-        Normal runs end on `stop_reason: "end_turn"`, when Claude decides it has enough results to answer. Without a **round limit** (a maximum number of rounds, set well above a normal job), a stuck loop keeps calling tools and spending money. Claude can't see your counter, and telling it the limit won't stop the counter from cutting a run short.
+        Normal runs end on `stop_reason: "end_turn"`, when Claude decides it has enough results to answer. Without a **round limit** (a maximum number of rounds the loop may run), a stuck loop keeps calling tools and spending money. Claude can't see your counter, and telling it the limit won't stop the counter from cutting a run short.
 
-        Treat the limit like a smoke alarm: silent in a normal run, firing when work isn't finished. Below, each reply looks up one warehouse.
+        When a run hits the limit, your harness decides what the caller gets back. Below, each reply looks up one warehouse.
       try_it: "Check the two jobs and settings below. Pick what you think will happen. Click **Run**. Try different limits and stopping options until both jobs go right."
       opener: "Guess what the starting settings will do to both jobs, then click **Run**. Once both go right, what surprised you?"
       starters:
@@ -196,12 +201,13 @@ teaching_beats:
 
 checked_facts:
   - id: api_keeps_nothing
-    wrong_belief: "The API remembers the chat on its server, so each request only needs the newest message or tool result."
-    fact: "By default, a new Messages API request cannot see earlier ones, so your program sends the full conversation—including Claude's earlier replies unchanged—each time (opt-in beta message threads are best-effort and short-lived, so your app still keeps the whole conversation)."
+    wrong_belief: "The API remembers the chat on its server, so each request only needs the newest message or tool result, or a cut-off max_tokens reply must stay in messages when retrying."
+    fact: "By default, a new Claude API request cannot see earlier ones, so your program sends the full conversation—including Claude's completed replies unchanged—each time, while discarding any cut-off max_tokens assistant reply and resending the prior messages list when retrying with a higher max_tokens cap (opt-in beta message threads are best-effort and short-lived, so your app still keeps the whole conversation)."
     sources: []
     official_url: "https://platform.claude.com/docs/en/build-with-claude/working-with-messages#multiple-conversational-turns"
     steps:
       - beat_1_loop_structure
+      - beat_2_stop_reason_branching
       - beat_3_tool_result_feedback
   - id: nine_stop_reasons
     wrong_belief: "`stop_reason` only has two or three values (`tool_use`, `end_turn`, and `max_tokens`), so a loop never needs to handle anything else."

@@ -2005,8 +2005,8 @@ describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_l
       label: 'When a reply is cut off',
       start: 'show_final',
       options: [
-        { id: 'show_final', label: 'Show the `max_tokens` reply as final' },
-        { id: 'run_partial', label: 'Run any `tool_use` block that arrived' },
+        { id: 'show_final', label: 'Return the `max_tokens` reply as-is' },
+        { id: 'run_partial', label: 'Run any `tool_use` block in `content`' },
         { id: 'retry_higher', label: 'Resend with a higher `max_tokens` cap' },
       ],
     });
@@ -2402,7 +2402,7 @@ describe('guess_and_run (#162) — Step 2 real asset (asset_d1_t1_l1_stop_rule_l
     expect(startJson).toContain('The rule that ends the loop');
     expect(startJson).toContain('Stop when text says `DONE`');
     expect(startJson).toContain('When a reply is cut off');
-    expect(startJson).toContain('Show the `max_tokens` reply as final');
+    expect(startJson).toContain('Return the `max_tokens` reply as-is');
     expect(startJson).toContain('Example reply 1: finished');
 
     // Mid-run state (wrong settings) + out-of-date draft

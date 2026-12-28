@@ -12,14 +12,16 @@ source_refs:
     ref_value: "platform/handling-stop-reasons"
     scope_constraint: standard
 tutor_notes: >
-  Do not give the learner a number for the limit or tell them which option is right before
-  they reach the goal (and never spoil answers in alternate views). Reinforce that
-  end_turn ends a normal run, Claude cannot see the program's round counter (so telling
-  Claude the limit in its instructions does not stop the counter), eight one-per-round
-  lookups still need one extra round for the final report (and even with parallel tool
-  calls requesting all eight lookups in round 1, Claude still needs a second round to read
-  the tool results and write the final report—never 1 round), a low limit with "Return
-  what it has" leaves customers unaware of missing warehouses, and removing the limit
+  Do not give the learner a number for the round limit or tell them which option is right
+  before they reach the goal (and never spoil answers in alternate views or "From your tutor"
+  boxes, and use only realistic engineering distractors). Use "round limit" and "Claude API"
+  rather than unexplained "max-iteration cap", "circuit breaker", or "Messages API".
+  Reinforce that end_turn ends a normal run, Claude cannot see the program's round counter
+  (so telling Claude the limit in its instructions does not stop the counter), eight
+  one-per-round lookups still need one extra round for the final report (and even with
+  parallel tool calls requesting all eight lookups in round 1, Claude still needs a second
+  round to read the tool results and write the final report—never 1 round), a low limit with
+  "Return what it has" leaves customers unaware of missing warehouses, and removing the limit
   leaves nothing to stop a stuck loop from spending money.
 lab:
   form: guess_and_run
@@ -116,8 +118,8 @@ lab:
       why: "The stock check ended on `end_turn` after 9 rounds, but the stuck job ran for {limit} rounds and returned an unfinished result as if it were done."
     - when: { stock_check: true, stuck_job: true, limit: r9_14 }
       line: "Both went right."
-      why: "The stock check finished on `end_turn` after 9 rounds (8 lookups plus 1 round to write the report), and the stuck job stopped at {limit} rounds and reported that it wasn't finished."
+      why: "The stock check finished on `end_turn` after 9 rounds (8 lookups plus 1 round to write the report), and the stuck job stopped at {limit} rounds and reported that it wasn't finished—treating the round limit as a safety stop, not the finish line."
       note: "A few repeated lookups would cut this job off."
     - when: { stock_check: true, stuck_job: true, limit: r15_50 }
       line: "Both went right."
-      why: "The stock check finished on `end_turn` after 9 rounds (8 lookups plus 1 round to write the report), and the stuck job stopped at {limit} rounds and reported that it wasn't finished."
+      why: "The stock check finished on `end_turn` after 9 rounds (8 lookups plus 1 round to write the report), and the stuck job stopped at {limit} rounds and reported that it wasn't finished—treating the round limit as a safety stop, not the finish line."

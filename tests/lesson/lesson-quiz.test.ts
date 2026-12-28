@@ -713,7 +713,7 @@ describe('Ticket #63 Slice 2 — Real-Postgres HTTP seam for quiz lifecycle, sec
       ['asset_d1_t1_l1_quiz_2', 2],
       ['asset_d1_t1_l1_quiz_3', 0],
     ]);
-    expect(opened.quizQuestions?.[0].coversStepTitle).toBe('One field says what to do next');
+    expect(opened.quizQuestions?.[0].coversStepTitle).toBe('Deciding when the loop ends');
     expect(opened.quizQuestions?.[1].coversStepTitle).toBe('Match every answer to its request');
     expect(opened.topicId).toBe('topic-1-1');
     expect(opened.topicTitle).toBe('How agent loops work');
