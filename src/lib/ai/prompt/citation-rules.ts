@@ -1,50 +1,62 @@
-const FINAL_REPLY_CITATION_GUIDANCE = `- In the final learner-visible reply, place verified [n] handles beside the claims they support whenever relevant official evidence is available.
-- Include handles in the reply even when a tool result or widget already contains citations.
-- If no relevant verified evidence is available, explain that limitation.`;
+/** The rules for source marks that hold in every chat, so that all of them promise the same. */
+const SOURCE_MARK_RULES = `- A source mark like [1] is a promise: the learner opens it and reads there what your sentence says. Put [n] at the end of a sentence ONLY when source n states that same fact. A source about the same topic that doesn't state it is not enough, and the nearest number is never a stand-in.
+- The sentence that answers the question matters most. When a source states that answer, say it close to the source's own words and put the mark on that sentence, not only on a side remark.
+- A sentence that no source states gets NO mark. That is normal for advice, everyday comparisons, conclusions and questions. Keep it free of exact names, flags, keys, limits and numbers that aren't on the learner's screen.
+- One mark per sentence is usually enough. Add a second only when that source states the same fact too. Always write a mark as plain [n] after the words it supports, never as part of the wording.`;
+
+const EXACT_NAME_RULE = `- When the answer needs an exact name, CLI flag, SDK symbol, config key, default or limit that no source states, call search_docs first, before you write any text. If the results don't state it either, say in one sentence that you can't confirm it, then help with what you can. Never guess it.`;
+
+const NO_URL_RULE = `- NEVER write raw external URLs (no http:// or https:// links) in your prose. The UI turns [n] into a link to the source.`;
+
+/** For the notes that come last in a message, where the full rules are far away. */
+const ONLY_WHERE_STATED = 'put [n] only on a sentence whose source states that same fact';
+/** "Show me another way" has no search. */
+const NO_UNSTATED_NAMES = 'leave out any exact name, flag or limit that no source states';
 
 /**
  * Every "[n]" wording that sits inside a sentence of another section, so that the rules for
- * source marks change here only.
+ * source marks change here only. An empty one asks for nothing: the rules above are enough there.
  */
 export const CITATION_PHRASES = {
   // view-rules.ts
-  explainedInWords: ' with verified [n] citations',
+  explainedInWords: '',
   // debrief-reply-rules.ts
-  decidingIdea: 'the deciding idea with [n]',
-  groundedInRationale: ' and a verified [n] source.',
-  openingQuestion: ' (citing a verified [n] source WITHOUT revealing the answer or fix yet)',
-  perfectScoreReply: ', with a [n] citation)',
-  harderQuestion: ' grounded in [n]',
+  decidingIdea: 'the deciding idea',
+  groundedInRationale: `. In that explanation, ${ONLY_WHERE_STATED}.`,
+  openingQuestion: ' (WITHOUT revealing the answer or fix yet)',
+  perfectScoreReply: ')',
+  harderQuestion: '',
   // debrief-practice-rules.ts
-  proseCheck: 'citing a verified [n] source for the rule being tested, ',
-  practiceInWords: ' with [n] citations',
+  proseCheck: '',
+  practiceInWords: '',
   // another-way.ts
-  finalReply: ' citing verified [n] handles inline',
-  newViewIntro: 'cite verified [n] handles if referencing a rule; ',
-  anotherWayInWords: ', citing verified [n] handles where relevant',
+  finalReply: ', with [n] only on sentences whose source states that same fact',
+  newViewIntro: `${ONLY_WHERE_STATED}; ${NO_UNSTATED_NAMES}; `,
+  anotherWayInWords: `; ${ONLY_WHERE_STATED}, and ${NO_UNSTATED_NAMES}`,
 } as const;
 
 export function lessonCitationRulesSection(): string {
   return `## Grounding, Citations & Honesty Rules
-- Cite ONLY server-verified official source handles in bracket form like [1], [2]. Every technical claim about Claude Agent SDK hooks, Claude Code, MCP, Anthropic APIs, or CCA-F exam scope MUST cite a loaded [n] handle.
-${FINAL_REPLY_CITATION_GUIDANCE}
-- NEVER write raw external URLs (no http:// or https:// links) in your prose. The UI renders [n] handles as verified clickable citations.
-- Answer directly from the loaded sources below whenever they already cover the question. Call search_docs only when the learner asks about an exact CLI flag, SDK symbol, config key, or rule not covered in the loaded sources.
-- If the evidence is insufficient, say exactly which detail you cannot verify. Never guess or describe the retrieval process.`;
+${SOURCE_MARK_RULES}
+${EXACT_NAME_RULE}
+- Answer directly from the loaded sources whenever they already cover the question.
+${NO_URL_RULE}
+- Never describe the retrieval process: no words about loading, searching or your sources.`;
 }
 
 export function debriefCitationRulesSection(): string {
   return `## Strict Grounding, Citation & Pinned Revision Rules
 - ALWAYS unpack the learner's mistakes using the EXACT pinned stems, options, and per-option rationales from this attempt below—even if a newer Course release exists. If asked whether a question changed, confirm plainly that this explanation uses the exact version saved with their attempt (without citing internal revision IDs).
-- Cite ONLY server-verified official source handles in bracket form like [1], [2]. Include at least one verified [n] citation in every substantive reply (including opening turns and prose practice checks) whenever pinned sources are loaded below. Every technical claim about Claude Agent SDK hooks, Claude Code, MCP, Anthropic APIs, or CCA-F scope MUST cite a loaded [n] handle.
-${FINAL_REPLY_CITATION_GUIDANCE}
-- NEVER write raw external URLs (no http:// or https:// links) in your prose. The UI renders [n] handles as verified clickable citations.
-- Call search_docs whenever the learner asks about an exact CLI flag, SDK symbol, config key, or rule absent from the loaded sources below.
-- If a claim, flag, or API cannot be verified in loaded sources or search_docs results, state honestly that it cannot be verified—NEVER guess or fabricate flags, symbols, or URLs.`;
+${SOURCE_MARK_RULES}
+- What only the pinned question or its rationale says needs no mark.
+${EXACT_NAME_RULE}
+${NO_URL_RULE}
+- Never describe the retrieval process: no words about loading, searching or your sources.`;
 }
 
 export function citationReminderRules(): string[] {
   return [
-    'If you need search_docs, call it before writing any text. Keep [n] citations on technical claims, but never mention sources, what is or is not loaded, lookups or this session',
+    `If the answer needs an exact name, flag or limit that no source states, call search_docs before writing any text. If it still isn't stated, say in one sentence that you can't confirm it`,
+    `Source marks: ${ONLY_WHERE_STATED}, first of all on the sentence that answers the question. Any other sentence gets no mark. Never mention sources, what is or is not loaded, lookups or this session`,
   ];
 }

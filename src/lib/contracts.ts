@@ -159,6 +159,8 @@ export interface CitationRecord {
   excerpt: string;
   corpusVersion?: string;
   sourceStage: 'preload' | 'search_docs';
+  /** Marks in replies for which the source card starts at the fact instead of at `excerpt`. */
+  markExcerpts?: Array<{ mark: string; excerpt: string }>;
 }
 
 export type TurnStatus =

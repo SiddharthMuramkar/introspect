@@ -40,7 +40,7 @@ import {
   makeInlineSurfaceId,
   makeStageSurfaceId,
 } from '@/lib/a2ui/ccaf-catalog-shared';
-import { buildSurfaceProjections } from '@/lib/a2ui/client-surface-utils';
+import { buildSurfaceProjections, mergeCitations } from '@/lib/a2ui/client-surface-utils';
 import {
   applyNestedDraftPatch,
   clearLocalSurfaceDraft,
@@ -257,16 +257,6 @@ function extractMessageNewView(msg: UIMessage): DataNewViewPayload | null {
     }
   }
   return null;
-}
-
-function mergeCitations(
-  existing: CitationRecord[],
-  incoming: CitationRecord[]
-): CitationRecord[] {
-  const map = new Map<number, CitationRecord>();
-  for (const c of existing) map.set(c.index, c);
-  for (const c of incoming) map.set(c.index, c);
-  return [...map.values()].sort((a, b) => a.index - b.index);
 }
 
 function setAtJsonPointer(
@@ -1033,6 +1023,7 @@ export function ProductionLessonWorkspace({
 
   // Citation popover
   const [activeCitationIndex, setActiveCitationIndex] = useState<number | null>(null);
+  const [activeCitationExcerpt, setActiveCitationExcerpt] = useState<string | undefined>();
 
   // Per-surface fault isolation state (supports deterministic E2E testing of SurfaceErrorBoundary)
   const [faultedSurfaceIds, setFaultedSurfaceIds] = useState<Record<string, boolean>>({});
@@ -2666,13 +2657,14 @@ export function ProductionLessonWorkspace({
     [invokeSurfaceRpc]
   );
 
-  const handleOpenCitation = useCallback((index: number, pill: HTMLElement) => {
+  const handleOpenCitation = useCallback((index: number, pill: HTMLElement, excerpt?: string) => {
     const card = document.getElementById(SOURCE_CARD_ID);
     if (citationPillRef.current !== pill && card?.matches(':popover-open')) {
       card.hidePopover();
     }
     citationPillRef.current = pill;
     setActiveCitationIndex(index);
+    setActiveCitationExcerpt(excerpt);
   }, []);
 
   const executeTutorTurn = useCallback(
@@ -5390,7 +5382,7 @@ export function ProductionLessonWorkspace({
           )}
         </main>
 
-        <SourceCard citation={activeCitation} />
+        <SourceCard citation={activeCitation} excerpt={activeCitationExcerpt} />
       </div>
     </WidgetCallbacksContext.Provider>
   );

@@ -2,6 +2,7 @@ import { createStreamingSecretFilter, type SseRedactionState } from '@/lib/a2ui/
 import type { CitationRecord } from '@/lib/contracts';
 import { createTutorProseUrlFilter } from '@/lib/lesson/citations';
 import type { QuestionOnScreen } from './question-on-screen';
+import { createSourceMarkFilter, createSourceMarkLog, type SourceMarkLog } from './source-mark-filter';
 import type { CitationPassages } from './turn-sources';
 
 /** Changes a reply while it streams. `finish` returns what `write` still held back. */
@@ -17,6 +18,8 @@ export interface TutorProseFilterContext {
   /** Read at each use: a search adds numbers during the turn. */
   getCitations(): readonly CitationRecord[];
   getPassages(): CitationPassages;
+  /** One for all text parts of a message. Without it, no mark gets its own place in the source. */
+  sourceMarks?: SourceMarkLog;
 }
 
 /** One filter that sends the text through all of them, first to last. */
@@ -36,5 +39,6 @@ export function createTutorProseFilter(ctx: TutorProseFilterContext): TutorProse
   return runInOrder([
     createStreamingSecretFilter(ctx.redactionState),
     createTutorProseUrlFilter(),
+    createSourceMarkFilter({ ...ctx, log: ctx.sourceMarks ?? createSourceMarkLog() }),
   ]);
 }

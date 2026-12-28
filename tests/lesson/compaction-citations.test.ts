@@ -79,13 +79,14 @@ describe('grounded Tutor final replies', () => {
     })],
   ] as const;
 
-  it.each(prompts)('provides explicit prose attribution instructions for %s', (_mode, prompt) => {
+  it.each(prompts)('asks for a source mark only where the source states the fact, for %s', (_mode, prompt) => {
     const system = prompt();
 
     expect(system).toContain('[1] Claude Agent SDK hooks');
-    expect(system).toContain('In the final learner-visible reply, place verified [n] handles beside the claims they support');
-    expect(system).toContain('Include handles in the reply even when a tool result or widget already contains citations.');
-    expect(system).toContain('If no relevant verified evidence is available, explain that limitation.');
+    expect(system).toContain('Put [n] at the end of a sentence ONLY when source n states that same fact');
+    expect(system).toContain('A sentence that no source states gets NO mark');
+    expect(system).toContain('call search_docs first');
+    expect(system).not.toMatch(/MUST cite|Every technical claim|at least one verified|with \[n\] citation/i);
   });
 
   it('instructs the Lesson Tutor to answer first, use plain words, stay within 120 words, and refer to the step on screen', () => {

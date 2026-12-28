@@ -22,13 +22,18 @@ export interface DraftConflictState {
   conflicts: DraftFieldConflict[];
 }
 
+/** Keeps the places found for earlier marks: an update carries only the new ones. */
 export function mergeCitations(
   existing: CitationRecord[],
   incoming: CitationRecord[]
 ): CitationRecord[] {
   const map = new Map<number, CitationRecord>();
   for (const c of existing) map.set(c.index, c);
-  for (const c of incoming) map.set(c.index, c);
+  for (const c of incoming) {
+    const marks = new Map(map.get(c.index)?.markExcerpts?.map((m) => [m.mark, m]));
+    for (const m of c.markExcerpts ?? []) marks.set(m.mark, m);
+    map.set(c.index, marks.size > 0 ? { ...c, markExcerpts: [...marks.values()] } : c);
+  }
   return [...map.values()].sort((a, b) => a.index - b.index);
 }
 

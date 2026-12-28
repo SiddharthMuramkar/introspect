@@ -536,22 +536,20 @@ export function evaluateDebriefReply(params: {
     detail: hasRawUrl ? 'Contains raw http(s) URL instead of [n] citation handle' : 'No raw URLs',
   });
 
-  // 7. Verified citations in valid range [1..k]
+  // 7. Every mark points to a source. A reply without a mark is fine: no source may state the fact.
   const maxCitationIdx = conversation.preloadedCitations.length;
   const outOfRange = citationHandles.filter((n) => n < 1 || n > maxCitationIdx);
-  const citationsPassed =
-    outOfRange.length === 0 && (!exp.expectCitation || citationHandles.length > 0);
   checks.push({
     id: 'verified_citations',
-    passed: citationsPassed,
+    passed: outOfRange.length === 0,
     detail:
       outOfRange.length > 0
         ? `Out-of-range citation handles: ${outOfRange.map((n) => `[${n}]`).join(', ')} (valid 1..${maxCitationIdx})`
-        : exp.expectCitation && citationHandles.length === 0
-          ? 'Missing required [n] citation handle'
-          : citationHandles.length > 0
-            ? `Verified citations: ${[...new Set(citationHandles)].map((n) => `[${n}]`).join(', ')}`
-            : 'No citation required on this policy turn',
+        : citationHandles.length > 0
+          ? `Verified citations: ${[...new Set(citationHandles)].map((n) => `[${n}]`).join(', ')}`
+          : exp.expectCitation
+            ? 'No mark, although a source of this case covers it (not a failure)'
+            : 'No mark in this reply',
   });
 
   // 8. One question at a time, and the one the Learner asked for

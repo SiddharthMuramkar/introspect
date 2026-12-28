@@ -31,6 +31,7 @@ import {
   withLearnerSerializationLock,
   type RawActiveAttemptRow,
 } from './learner-lock';
+import { MARK_EXCERPTS_COLUMN } from './mark-excerpts';
 import { dbQuery, withTransaction } from './pool';
 
 export const DEFAULT_TURN_LEASE_MS = 150_000;
@@ -203,6 +204,7 @@ interface RawCitationRow {
   excerpt: string;
   corpus_version: string;
   source_stage: 'preload' | 'search_docs';
+  mark_excerpts?: CitationRecord['markExcerpts'] | null;
 }
 
 interface RawLessonProgressRow {
@@ -341,6 +343,7 @@ function mapCitationRow(row: RawCitationRow): CitationRecord {
     excerpt: row.excerpt,
     corpusVersion: row.corpus_version,
     sourceStage: row.source_stage,
+    ...(row.mark_excerpts ? { markExcerpts: row.mark_excerpts } : {}),
   };
 }
 
@@ -579,7 +582,8 @@ export async function markTutorSessionPreloaded(
 export async function listTutorSessionCitations(sessionId: string): Promise<CitationRecord[]> {
   const res = await dbQuery<RawCitationRow>(
     `SELECT citation_index, chunk_id, content_sha256, doc_slug, section_key,
-            doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage
+            doc_title, heading_path, citation_url, excerpt, corpus_version, source_stage,
+            ${MARK_EXCERPTS_COLUMN}
        FROM citations
       WHERE session_id = $1
       ORDER BY citation_index ASC`,

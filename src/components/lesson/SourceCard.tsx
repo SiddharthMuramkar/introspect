@@ -12,11 +12,18 @@ export const SOURCE_CARD_ID = 'source-card';
  * Renders all retrieved metadata & excerpts strictly as untrusted React text,
  * and exposes an external link ONLY when the URL passes the official allowlist.
  */
-export function SourceCard({ citation }: { citation: CitationRecord | undefined }) {
+export function SourceCard({
+  citation,
+  excerpt,
+}: {
+  citation: CitationRecord | undefined;
+  /** Plain text that starts at the fact of the pressed mark. Without it, the card shows its usual text. */
+  excerpt?: string;
+}) {
   const verifiedUrl =
     citation && isAllowedOfficialUrl(citation.citationUrl) ? citation.citationUrl : null;
   const cleanedExcerpt = citation
-    ? formatSourceCardExcerpt(citation.excerpt, citation.headingPath)
+    ? (excerpt ?? formatSourceCardExcerpt(citation.excerpt, citation.headingPath))
     : '';
 
   return (
