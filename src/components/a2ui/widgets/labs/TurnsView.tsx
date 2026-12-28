@@ -23,6 +23,7 @@ function formatMessageCount(count: number): string {
 
 /** The "turns" form on screen (#160). Built from `useLab`, `LabFrame`, `boxes` and `controls`. */
 export function TurnsView({ context }: { context: ComponentContext }) {
+  const programSendsRef = useRef<HTMLDivElement | null>(null);
   const sendButtonRef = useRef<HTMLButtonElement | null>(null);
   const replyBoxRef = useRef<HTMLDivElement | null>(null);
   const cardsRef = useRef<HTMLDivElement | null>(null);
@@ -33,7 +34,7 @@ export function TurnsView({ context }: { context: ComponentContext }) {
     afterAction: (action, next) => {
       if (action.type === 'reset') {
         return {
-          reveal: [sendButtonRef.current],
+          reveal: [programSendsRef.current, sendButtonRef.current],
           focus: sendButtonRef.current,
           announce: 'Started again.',
         };
@@ -70,7 +71,7 @@ export function TurnsView({ context }: { context: ComponentContext }) {
       <GoalLine text={screen.goal} />
       <div className="space-y-2.5">
         <PlainLine text={screen.intro} />
-        <ProgramSendsBox parts={parts} followNewest />
+        <ProgramSendsBox parts={parts} followNewest boxRef={programSendsRef} />
       </div>
       <div className="space-y-2">
         <LabActions
@@ -81,7 +82,7 @@ export function TurnsView({ context }: { context: ComponentContext }) {
           canAct={canSend}
           actionRef={sendButtonRef}
         />
-        {screen.sentCount > 0 && <SmallLine>{sentLine}</SmallLine>}
+        {screen.sentCount > 0 && <SmallLine testId="lab-sent-line">{sentLine}</SmallLine>}
       </div>
       {screen.reply !== null && (
         <div className="space-y-3">

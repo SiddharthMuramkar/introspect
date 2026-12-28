@@ -594,13 +594,15 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
     await expect(page.getByTestId('step-title')).toHaveText('An agent is a loop');
-    await expect(page.getByTestId('step-explanation')).toContainText("Claude can't run your code.");
-    await expect(page.getByTestId('step-try-it')).toContainText(
-      'Start at User Request and follow the arrows.'
+    await expect(page.getByTestId('step-explanation')).toContainText(
+      "Claude can't run your code or reach your systems."
     );
-    const step1Surface = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch');
+    await expect(page.getByTestId('step-try-it')).toContainText(
+      'Play the part of the program below. Press Send to Claude'
+    );
+    const step1Surface = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request');
     await expect(step1Surface).toBeVisible();
-    await expect(step1Surface.getByTestId('architecture-diagram-widget')).toBeVisible();
+    await expect(step1Surface.getByTestId('request-lab-widget')).toBeVisible();
     // Issue #87: authored step widget hides its duplicate built-in header
     await expect(step1Surface.locator('h3')).toHaveCount(0);
     // Issue #87 AC #1: persistent bottom bar visible without scrolling and never covers teaching pane
@@ -704,7 +706,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
       // Step 1 opener & 3 step-specific suggested questions visible immediately with 0 model calls
       await expect(page.getByTestId('message-assistant').first()).toContainText(
-        'Follow the arrows in the diagram and tell me which box sends you back round the loop.'
+        "Try sending Ana's message and walking through both results in this step. After you've tried both paths, tell me what you noticed about who runs the tools and what your program has to send each time—or ask me anything about a reply."
       );
       await expect(page.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
       await expect(page.getByTestId('tutor-starter-1')).toHaveText('Show me a real example');
@@ -764,7 +766,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       const sheet = page.getByTestId('tutor-sheet');
       await expect(sheet).toBeVisible();
       await expect(sheet.getByTestId('message-assistant').first()).toContainText(
-        'Follow the arrows in the diagram and tell me which box sends you back round the loop.'
+        "Try sending Ana's message and walking through both results in this step. After you've tried both paths, tell me what you noticed about who runs the tools and what your program has to send each time—or ask me anything about a reply."
       );
       await expect(sheet.getByTestId('tutor-starter-0')).toHaveText('What does the harness do?');
 
@@ -1414,7 +1416,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     await page.goto('/lessons/topic-1-1-lesson-1');
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
 
     // 1. Button is present beside suggested questions BEFORE any learner message has been sent
     await openTutorIfMobile(page, isMobile);
@@ -1440,7 +1442,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     // Extra widget renders beneath the authored widget under heading "Another way to see it", NEVER replacing authored widget!
     // Authored step widget hides its built-in header, while Tutor extra widgets keep theirs (#87).
-    const authoredStepSurface = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch');
+    const authoredStepSurface = page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request');
     await expect(authoredStepSurface).toBeVisible();
     await expect(authoredStepSurface.locator('h3')).toHaveCount(0);
     await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
@@ -1451,7 +1453,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     // Verify DOM order: authored widget appears BEFORE "Another way to see it" extra widget
     const extraAfterAuthored = await page.evaluate(() => {
       const authored = document.querySelector(
-        '[data-testid="lesson-surface-stage_asset_d1_t1_l1_loop_arch"]'
+        '[data-testid="lesson-surface-stage_asset_d1_t1_l1_visit_request"]'
       );
       const extra = document.querySelector('[data-testid="extra-widgets-region"]');
       if (!authored || !extra) return false;
@@ -1461,7 +1463,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     // Reload -> authored widget AND "Another way to see it" widget persist!
     await page.reload();
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
     await expect(page.getByTestId('another-way-heading')).toHaveText('Another way to see it');
     await expect(page.getByTestId('lesson-surface-stage_alt_loop_sim_1')).toBeVisible();
 
@@ -1712,7 +1714,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(initialItems).toHaveLength(1);
     expect(initialItems[0]).toMatchObject({
       kind: 'opener',
-      text: expect.stringContaining('Follow the arrows in the diagram'),
+      text: expect.stringContaining(
+        "Try sending Ana's message and walking through both results in this step"
+      ),
     });
     await closeTutorIfMobile(page, isMobile);
 
@@ -1746,7 +1750,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
 
     await jumpToStep(page, 0);
     await expect(page.getByTestId('step-indicator')).toHaveText('Step 1 of 4');
-    await expect(liveRegion).toContainText('Follow the arrows in the diagram');
+    await expect(liveRegion).toContainText(
+      "Try sending Ana's message and walking through both results in this step"
+    );
     expect(tutorCalls).toBe(0);
 
     // Only the 4 newly entered openers were announced; hidden older Step 1 copy was never announced
@@ -1757,7 +1763,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(recordedAnnouncements[0]).toContain('The code in this step has a bug');
     expect(recordedAnnouncements[1]).toContain('was still running, so the program canceled the lookup');
     expect(recordedAnnouncements[2]).toContain('A loop that stops after 3 rounds');
-    expect(recordedAnnouncements[3]).toContain('Follow the arrows in the diagram');
+    expect(recordedAnnouncements[3]).toContain(
+      "Try sending Ana's message and walking through both results in this step"
+    );
 
     // Re-selecting already-active Step 1 does not emit a spurious duplicate announcement
     await jumpToStep(page, 0);
@@ -1802,7 +1810,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       });
       expect(items[7]).toMatchObject({
         kind: 'opener',
-        text: expect.stringContaining('Follow the arrows in the diagram'),
+        text: expect.stringContaining(
+          "Try sending Ana's message and walking through both results in this step"
+        ),
       });
       await assertLatestOpenerScrolledIntoView(page, isMobile);
     };
@@ -2005,7 +2015,9 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       expect(items[6].text).toBe('Step 4 · A safety limit is not the finish line');
       expect(items[7].text).toContain('A loop that stops after 3 rounds');
       expect(items[8].text).toBe('Step 1 · An agent is a loop');
-      expect(items[9].text).toContain('Follow the arrows in the diagram');
+      expect(items[9].text).toContain(
+        "Try sending Ana's message and walking through both results in this step"
+      );
       expect(items[10].text).toBe('Step 3 · Match every answer to its request');
       expect(items[11].text).toContain('was still running, so the program canceled the lookup');
       await assertLatestOpenerScrolledIntoView(page, isMobile);
@@ -2310,7 +2322,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     page.on('request', countTutorCalls);
 
     await page.goto('/lessons/topic-1-1-lesson-1');
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
     expect(tutorCalls).toBe(0);
 
     // Step 1 collapsed state: exact 3 diagram sources + "2 more from this lesson" toggle
@@ -2464,7 +2476,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     await expect(sources.getByTestId('lesson-source-link')).toHaveCount(3);
 
     await page.reload();
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(toggle).toHaveText('2 more from this lesson');
     expect(await readRenderedSourceLinks(page)).toEqual([
@@ -2530,7 +2542,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
       surfaces: Array<{ surfaceId: string; state?: { citations?: unknown[] } }>;
     };
     const diagramSurface = sessionJson.surfaces.find(
-      (s) => s.surfaceId === 'stage_asset_d1_t1_l1_loop_arch'
+      (s) => s.surfaceId === 'stage_asset_d1_t1_l1_visit_request'
     );
     expect(diagramSurface?.state?.citations).toEqual([]);
     expect(sessionJson.citations).toHaveLength(2);
@@ -2639,7 +2651,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(statusA).toBe(200);
 
     await page.goto('/lessons/topic-1-1-lesson-1');
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
 
     const sources = page.getByTestId('lesson-sources');
     await expect(sources).toBeVisible();
@@ -2722,7 +2734,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(statusC).toBe(200);
 
     await page.goto('/lessons/topic-1-1-lesson-1');
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
     await expect(page.getByTestId('lesson-sources')).toHaveCount(0);
   });
 
@@ -2760,7 +2772,7 @@ test.describe('Production Lesson Screen v2 (/lessons/[lessonId])', () => {
     expect(adapterStatus).toBe(200);
 
     await page.goto('/lessons/topic-1-1-lesson-1');
-    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_loop_arch')).toBeVisible();
+    await expect(page.getByTestId('lesson-surface-stage_asset_d1_t1_l1_visit_request')).toBeVisible();
 
     const sources = page.getByTestId('lesson-sources');
     const visibleLink1 = sources.locator(

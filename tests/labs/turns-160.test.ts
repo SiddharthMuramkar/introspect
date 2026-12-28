@@ -22,8 +22,8 @@ import { TurnsLabSchema, type TurnsLab } from '@/lib/labs/request-lab/turns/sche
 import { turnsForm } from '@/lib/labs/request-lab/turns/server';
 import { summarizeTurnsForTutor } from '@/lib/labs/request-lab/turns/tutor-summary';
 import type { TurnsAction, TurnsDraft, TurnsScreen } from '@/lib/labs/request-lab/turns/types';
-import { LabActionError, type LabPlayer } from '@/lib/labs/shared/form';
-import { readLabSample, type LabAsset } from './lab-samples';
+import { LAB_CHANGED_ELSEWHERE_MESSAGE, LabActionError, type LabPlayer } from '@/lib/labs/shared/form';
+import { readLabAsset, readLabSample, type LabAsset } from './lab-samples';
 
 type TurnsPlayer = LabPlayer<TurnsScreen, TurnsDraft, TurnsAction>;
 
@@ -1168,5 +1168,609 @@ describe('Request Lab turns form (#160) — TurnsView static render checks', () 
     expect(extractOptionLabel(doneMarkup, 'none_left')).not.toContain('checked=""');
     expect(extractOpeningTag(doneMarkup, 'lab-act-button')).toContain('disabled=""');
     expect(doneText).not.toMatch(/Request Lab|What-if Lab/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Real Lesson 1.1.1 Step 1 asset (`asset_d1_t1_l1_visit_request`)
+// Hand-derived expectations from ticket #160, tests.md §1.1 & fact-check.md Correction 1
+// ---------------------------------------------------------------------------
+
+const VISIT_ASSET_ID = 'asset_d1_t1_l1_visit_request';
+const VISIT_INTERNAL_IDS = [
+  'ask_slots',
+  'ask_book',
+  'slot_free',
+  'friday_full',
+  'slot_booked',
+  'confirm_visit',
+  'ask_another_day',
+] as const;
+
+const VISIT_GOAL = "Move Ana's dental visit to Friday morning.";
+const VISIT_CHOICES_LABEL = 'What does the tool return?';
+const VISIT_ANA_MESSAGE = "Hi, I'm Ana. Can you move my dental visit to Friday morning?";
+const VISIT_CHECK_SLOTS_NOTE = "Claude can't look into the calendar. It asks you to.";
+const VISIT_BOOK_SLOT_NOTE = "Claude can't book the visit. It asks you to.";
+const VISIT_RESEND_NOTE =
+  'The whole list goes again. Claude remembers nothing between two requests.';
+const VISIT_ALL_PATHS_NOTE =
+  'Same program, same tools. Claude chose a different next step because the result was different.';
+
+const VISIT_CARD_SLOT_FREE = '10:30 is free';
+const VISIT_CARD_FRIDAY_FULL = 'Friday is full';
+const VISIT_CARD_BOOKED = 'Booked for 10:30';
+
+const STEP1_FORBIDDEN_FIELDS = new Set(['id', 'tool_use_id', 'stop_reason']);
+
+function assertNoForbiddenFieldsDeep(value: unknown, context: string): void {
+  if (Array.isArray(value)) {
+    for (const item of value) assertNoForbiddenFieldsDeep(item, context);
+    return;
+  }
+  if (value !== null && typeof value === 'object') {
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      expect(
+        STEP1_FORBIDDEN_FIELDS.has(key),
+        `${context}: forbidden Step 1 JSON key "${key}" found`
+      ).toBe(false);
+      assertNoForbiddenFieldsDeep(entry, context);
+    }
+  }
+}
+
+function assertStrictStep1MessageJson(
+  code: string,
+  expectedRole: 'user' | 'assistant',
+  context: string
+): Record<string, unknown> {
+  // Check raw JSON text for forbidden keys / field names (without matching "id" inside "Friday")
+  expect(code, `${context}: raw JSON leaked forbidden key`).not.toMatch(
+    /"(?:id|tool_use_id|stop_reason)"\s*:/
+  );
+  expect(code, `${context}: raw JSON leaked tool_use_id`).not.toContain('tool_use_id');
+  expect(code, `${context}: raw JSON leaked stop_reason`).not.toContain('stop_reason');
+
+  const parsed = JSON.parse(code) as Record<string, unknown>;
+  assertNoForbiddenFieldsDeep(parsed, context);
+
+  expect(Object.keys(parsed).sort(), `${context}: unexpected top-level keys`).toEqual([
+    'content',
+    'role',
+  ]);
+  expect(parsed.role, `${context}: role mismatch`).toBe(expectedRole);
+
+  if (expectedRole === 'user') {
+    if (typeof parsed.content === 'string') {
+      expect(parsed.content.trim().length, `${context}: empty user content`).toBeGreaterThan(0);
+    } else {
+      expect(Array.isArray(parsed.content), `${context}: user content must be string or array`).toBe(
+        true
+      );
+      const blocks = parsed.content as Array<Record<string, unknown>>;
+      expect(blocks.length, `${context}: empty user block array`).toBeGreaterThan(0);
+      for (const block of blocks) {
+        expect(Object.keys(block).sort(), `${context}: tool_result block keys`).toEqual([
+          'content',
+          'type',
+        ]);
+        expect(block.type).toBe('tool_result');
+        expect(typeof block.content).toBe('string');
+      }
+    }
+  } else {
+    expect(Array.isArray(parsed.content), `${context}: assistant content must be array`).toBe(true);
+    const blocks = parsed.content as Array<Record<string, unknown>>;
+    expect(blocks.length, `${context}: assistant content array must be non-empty`).toBeGreaterThan(0);
+    for (const block of blocks) {
+      if (block.type === 'tool_use') {
+        expect(Object.keys(block).sort(), `${context}: tool_use block keys`).toEqual([
+          'input',
+          'name',
+          'type',
+        ]);
+        expect(typeof block.name).toBe('string');
+        expect(block.input).toBeTruthy();
+        expect(typeof block.input).toBe('object');
+        expect(Array.isArray(block.input)).toBe(false);
+      } else {
+        expect(block.type, `${context}: assistant block must be tool_use or text`).toBe('text');
+        expect(Object.keys(block).sort(), `${context}: text block keys`).toEqual(['text', 'type']);
+        expect(typeof block.text).toBe('string');
+        expect((block.text as string).trim().length).toBeGreaterThan(0);
+      }
+    }
+  }
+
+  return parsed;
+}
+
+function assertStrictStep1MessagesApiShape(
+  messages: ReadonlyArray<TurnsScreen['messages'][number]>,
+  reply: TurnsScreen['reply'],
+  context: string
+): void {
+  expect(messages.length, `${context}: messages must be non-empty`).toBeGreaterThan(0);
+  messages.forEach((msg, index) => {
+    const expectedRole = index % 2 === 0 ? 'user' : 'assistant';
+    assertStrictStep1MessageJson(msg.code, expectedRole, `${context} messages[${index}]`);
+  });
+  if (reply !== null) {
+    assertStrictStep1MessageJson(reply.code, 'assistant', `${context} reply`);
+  }
+}
+
+function requireCardByLabel(
+  cards: TurnsScreen['cards'],
+  label: string
+): TurnsScreen['cards'][number] {
+  const found = cards.find((card) => card.label === label);
+  expect(found, `expected card with label "${label}"`).toBeDefined();
+  return found!;
+}
+
+describe('Request Lab turns form (#160) — Lesson 1.1.1 Step 1 real asset (asset_d1_t1_l1_visit_request)', () => {
+  it('opens cleanly with Ana grounded in the first message, <= 14 lines, strict API shape, and zero unrevealed leaks', () => {
+    const asset = readLabAsset(VISIT_ASSET_ID);
+    const player = openTurnsPlayer(asset);
+    const { screen } = player;
+
+    expect(screen.goal).toBe(VISIT_GOAL);
+    expect(screen.intro).toContain('check_slots');
+    expect(screen.intro).toContain('book_slot');
+    expect(screen.choicesLabel).toBe(VISIT_CHOICES_LABEL);
+
+    expect(screen.messages).toHaveLength(1);
+    expect(screen.messages[0].name).toBe("Ana's message");
+    expect(screen.messages[0].code.trim().split('\n').length).toBeLessThanOrEqual(14);
+    expect(JSON.parse(screen.messages[0].code)).toEqual({
+      role: 'user',
+      content: VISIT_ANA_MESSAGE,
+    });
+
+    expect(screen.reply).toBeNull();
+    expect(screen.cards).toEqual([]);
+    expect(screen.cardsFollow).toEqual([]);
+    expect(screen.cardsReplyId).toBeNull();
+    expect(screen.sentCount).toBe(0);
+    expect(screen.resendNote).toBeNull();
+    expect(screen.pathEnded).toBe(false);
+    expect(screen.chosenLabels).toEqual([]);
+    expect(screen.endedPaths).toEqual([]);
+    expect(screen.allPathsTaken).toBe(false);
+    expect(player.draft).toEqual({ cardId: null });
+    expect(player.completed).toBe(false);
+
+    assertStrictStep1MessagesApiShape(screen.messages, screen.reply, 'visit_request open');
+
+    const serialized = JSON.stringify(screen);
+    assertNoInternalIds(serialized, VISIT_INTERNAL_IDS);
+    for (const unrevealed of [
+      'tool_use',
+      'tool_result',
+      '10:30',
+      VISIT_CARD_FRIDAY_FULL,
+      'Booked',
+      'remembers nothing',
+      'Same program, same tools',
+      VISIT_CHECK_SLOTS_NOTE,
+      VISIT_BOOK_SLOT_NOTE,
+    ]) {
+      expect(serialized, `unrevealed text "${unrevealed}" leaked on open`).not.toContain(unrevealed);
+    }
+  });
+
+  it('plays Path A (10:30 is free -> Booked for 10:30 -> confirm) then Path B (Friday is full -> ask another day) with draft switching, rewind, and strict API shape', () => {
+    const asset = readLabAsset(VISIT_ASSET_ID);
+    const player = openTurnsPlayer(asset);
+
+    // Send 1: Ana's message -> check_slots tool_use
+    player.act({ type: 'send' });
+    expect(player.screen.sentCount).toBe(1);
+    expect(player.screen.resendNote).toBeNull();
+    expect(player.screen.messages).toHaveLength(1);
+    expect(player.screen.reply).not.toBeNull();
+    expect(JSON.parse(player.screen.reply!.code)).toEqual({
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool_use',
+          name: 'check_slots',
+          input: { day: 'Friday' },
+        },
+      ],
+    });
+    expect(player.screen.reply!.note).toBe(VISIT_CHECK_SLOTS_NOTE);
+    expect(player.screen.cards.map((c) => c.label)).toEqual([
+      VISIT_CARD_SLOT_FREE,
+      VISIT_CARD_FRIDAY_FULL,
+    ]);
+    expect(player.screen.cardsFollow).toHaveLength(2);
+    expect(player.screen.pathEnded).toBe(false);
+    expect(player.screen.endedPaths).toEqual([]);
+    expect(player.screen.allPathsTaken).toBe(false);
+    expect(player.screen.chosenLabels).toEqual([]);
+    expect(player.draft).toEqual({ cardId: null });
+    expect(player.completed).toBe(false);
+    assertStrictStep1MessagesApiShape(player.screen.messages, player.screen.reply, 'Path A send 1');
+    assertStrictStep1MessagesApiShape(player.screen.cardsFollow, null, 'Path A send 1 cardsFollow');
+
+    const slotFreeCard = requireCardByLabel(player.screen.cards, VISIT_CARD_SLOT_FREE);
+    const fridayFullCard = requireCardByLabel(player.screen.cards, VISIT_CARD_FRIDAY_FULL);
+
+    // Draft switching via listOnScreen before Send 2 (Friday full -> 3 msgs, 10:30 free -> still 3 msgs, clear -> 1 msg)
+    const draftFridayFull = listOnScreen(player.screen, { cardId: fridayFullCard.id });
+    expect(draftFridayFull).toHaveLength(3);
+    expect(JSON.parse(draftFridayFull[2].code)).toEqual({
+      role: 'user',
+      content: [{ type: 'tool_result', content: VISIT_CARD_FRIDAY_FULL }],
+    });
+    assertStrictStep1MessagesApiShape(draftFridayFull, player.screen.reply, 'draft Friday full');
+
+    const draftSlotFree = listOnScreen(player.screen, { cardId: slotFreeCard.id });
+    expect(draftSlotFree).toHaveLength(3);
+    expect(JSON.parse(draftSlotFree[2].code)).toEqual({
+      role: 'user',
+      content: [{ type: 'tool_result', content: VISIT_CARD_SLOT_FREE }],
+    });
+    assertStrictStep1MessagesApiShape(draftSlotFree, player.screen.reply, 'draft 10:30 free');
+
+    const draftCleared = listOnScreen(player.screen, { cardId: null });
+    expect(draftCleared).toHaveLength(1);
+    expect(draftCleared[0].name).toBe("Ana's message");
+
+    // Send 2 (Path A rd 2): 10:30 is free -> book_slot tool_use
+    player.act({ type: 'send' }, { cardId: slotFreeCard.id });
+    expect(player.screen.sentCount).toBe(3);
+    expect(player.screen.messages).toHaveLength(3);
+    expect(player.screen.resendNote).toBe(VISIT_RESEND_NOTE);
+    expect(JSON.parse(player.screen.reply!.code)).toEqual({
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool_use',
+          name: 'book_slot',
+          input: { day: 'Friday', time: '10:30', patient: 'Ana' },
+        },
+      ],
+    });
+    expect(player.screen.reply!.note).toBe(VISIT_BOOK_SLOT_NOTE);
+    expect(player.screen.cards.map((c) => c.label)).toEqual([VISIT_CARD_BOOKED]);
+    expect(player.screen.cardsFollow).toHaveLength(4);
+    expect(player.screen.chosenLabels).toEqual([VISIT_CARD_SLOT_FREE]);
+    expect(player.screen.pathEnded).toBe(false);
+    expect(player.screen.endedPaths).toEqual([]);
+    expect(player.screen.allPathsTaken).toBe(false);
+    expect(player.draft).toEqual({ cardId: null });
+    expect(player.completed).toBe(false);
+    assertStrictStep1MessagesApiShape(player.screen.messages, player.screen.reply, 'Path A send 2');
+
+    const bookedCard = requireCardByLabel(player.screen.cards, VISIT_CARD_BOOKED);
+
+    // Send 3 (Path A end): Booked for 10:30 -> text confirmation
+    player.act({ type: 'send' }, { cardId: bookedCard.id });
+    expect(player.screen.sentCount).toBe(5);
+    expect(player.screen.messages).toHaveLength(5);
+    expect(player.screen.resendNote).toBe(VISIT_RESEND_NOTE);
+    const confirmParsed = JSON.parse(player.screen.reply!.code) as {
+      role: string;
+      content: Array<{ type: string; text?: string }>;
+    };
+    expect(confirmParsed.role).toBe('assistant');
+    expect(confirmParsed.content).toHaveLength(1);
+    expect(confirmParsed.content[0].type).toBe('text');
+    expect(confirmParsed.content[0].text).toContain('Friday');
+    expect(confirmParsed.content[0].text).toContain('10:30');
+    expect(confirmParsed.content[0].text).toContain('Ana');
+    expect(player.screen.pathEnded).toBe(true);
+    expect(player.screen.reply!.note).toBeNull();
+    expect(player.screen.endedPaths).toHaveLength(1);
+    expect(player.screen.allPathsTaken).toBe(false);
+    expect(player.completed).toBe(false);
+    expect(player.screen.chosenLabels).toEqual([VISIT_CARD_SLOT_FREE, VISIT_CARD_BOOKED]);
+    expect(player.screen.cards.map((c) => c.label)).toEqual([
+      VISIT_CARD_SLOT_FREE,
+      VISIT_CARD_FRIDAY_FULL,
+    ]);
+    expect(player.screen.cardsFollow).toHaveLength(2);
+    expect(player.draft).toEqual({ cardId: null });
+    assertStrictStep1MessagesApiShape(player.screen.messages, player.screen.reply, 'Path A send 3');
+
+    // Rewind preview via listOnScreen goes from 5 msgs back to 3 msgs
+    expect(listOnScreen(player.screen, { cardId: null })).toHaveLength(5);
+    const rewindFridayCard = requireCardByLabel(player.screen.cards, VISIT_CARD_FRIDAY_FULL);
+    const rewoundPreview = listOnScreen(player.screen, { cardId: rewindFridayCard.id });
+    expect(rewoundPreview).toHaveLength(3);
+    expect(JSON.parse(rewoundPreview[2].code)).toEqual({
+      role: 'user',
+      content: [{ type: 'tool_result', content: VISIT_CARD_FRIDAY_FULL }],
+    });
+    assertStrictStep1MessagesApiShape(rewoundPreview, player.screen.reply, 'rewind preview');
+
+    // Send 4 (Path B end): Friday is full -> ask another day (never calls book_slot)
+    player.act({ type: 'send' }, { cardId: rewindFridayCard.id });
+    expect(player.screen.sentCount).toBe(3);
+    expect(player.screen.messages).toHaveLength(3);
+    expect(player.screen.resendNote).toBe(VISIT_RESEND_NOTE);
+    expect(player.screen.reply!.code).not.toContain('book_slot');
+    const askOtherDayParsed = JSON.parse(player.screen.reply!.code) as {
+      role: string;
+      content: Array<{ type: string; text?: string }>;
+    };
+    expect(askOtherDayParsed.role).toBe('assistant');
+    expect(askOtherDayParsed.content).toHaveLength(1);
+    expect(askOtherDayParsed.content[0].type).toBe('text');
+    expect(askOtherDayParsed.content[0].text).toContain('Ana');
+    expect(askOtherDayParsed.content[0].text).toMatch(/other day|another day/i);
+    expect(player.screen.pathEnded).toBe(true);
+    expect(player.screen.endedPaths).toHaveLength(2);
+    expect(player.screen.allPathsTaken).toBe(true);
+    expect(player.completed).toBe(true);
+    expect(player.screen.reply!.note).toBe(VISIT_ALL_PATHS_NOTE);
+    expect(player.screen.chosenLabels).toEqual([VISIT_CARD_FRIDAY_FULL]);
+    expect(player.screen.cards.map((c) => c.label)).toEqual([
+      VISIT_CARD_SLOT_FREE,
+      VISIT_CARD_FRIDAY_FULL,
+    ]);
+    expect(player.draft).toEqual({ cardId: null });
+    assertStrictStep1MessagesApiShape(player.screen.messages, player.screen.reply, 'Path B send 4');
+  });
+
+  it('completes cleanly in reverse order (Path B first -> Path A second)', () => {
+    const asset = readLabAsset(VISIT_ASSET_ID);
+    const player = openTurnsPlayer(asset);
+
+    player.act({ type: 'send' });
+    const fridayFullCard = requireCardByLabel(player.screen.cards, VISIT_CARD_FRIDAY_FULL);
+
+    // Path B first
+    player.act({ type: 'send' }, { cardId: fridayFullCard.id });
+    expect(player.screen.sentCount).toBe(3);
+    expect(player.screen.resendNote).toBe(VISIT_RESEND_NOTE);
+    expect(player.screen.pathEnded).toBe(true);
+    expect(player.screen.reply!.note).toBeNull();
+    expect(player.screen.endedPaths).toHaveLength(1);
+    expect(player.screen.allPathsTaken).toBe(false);
+    expect(player.completed).toBe(false);
+    expect(player.screen.cards.map((c) => c.label)).toEqual([
+      VISIT_CARD_SLOT_FREE,
+      VISIT_CARD_FRIDAY_FULL,
+    ]);
+    assertStrictStep1MessagesApiShape(player.screen.messages, player.screen.reply, 'reverse B');
+
+    // Path A second
+    const slotFreeCard = requireCardByLabel(player.screen.cards, VISIT_CARD_SLOT_FREE);
+    player.act({ type: 'send' }, { cardId: slotFreeCard.id });
+    expect(player.screen.sentCount).toBe(3);
+    expect(player.screen.pathEnded).toBe(false);
+    expect(player.screen.reply!.note).toBe(VISIT_BOOK_SLOT_NOTE);
+    expect(player.screen.chosenLabels).toEqual([VISIT_CARD_SLOT_FREE]);
+    expect(player.screen.allPathsTaken).toBe(false);
+    expect(player.completed).toBe(false);
+    assertStrictStep1MessagesApiShape(player.screen.messages, player.screen.reply, 'reverse A rd 2');
+
+    const bookedCard = requireCardByLabel(player.screen.cards, VISIT_CARD_BOOKED);
+    player.act({ type: 'send' }, { cardId: bookedCard.id });
+    expect(player.screen.sentCount).toBe(5);
+    expect(player.screen.pathEnded).toBe(true);
+    expect(player.screen.endedPaths).toHaveLength(2);
+    expect(player.screen.allPathsTaken).toBe(true);
+    expect(player.completed).toBe(true);
+    expect(player.screen.reply!.note).toBe(VISIT_ALL_PATHS_NOTE);
+    expect(player.screen.chosenLabels).toEqual([VISIT_CARD_SLOT_FREE, VISIT_CARD_BOOKED]);
+    assertStrictStep1MessagesApiShape(player.screen.messages, player.screen.reply, 'reverse A end');
+  });
+
+  it('does not mark allPathsTaken or duplicate endedPaths when repeating Path B twice', () => {
+    const asset = readLabAsset(VISIT_ASSET_ID);
+    const player = openTurnsPlayer(asset);
+
+    player.act({ type: 'send' });
+    const fridayFullFirst = requireCardByLabel(player.screen.cards, VISIT_CARD_FRIDAY_FULL);
+    player.act({ type: 'send' }, { cardId: fridayFullFirst.id });
+    expect(player.screen.endedPaths).toHaveLength(1);
+    expect(player.screen.allPathsTaken).toBe(false);
+    expect(player.completed).toBe(false);
+    expect(player.screen.reply!.note).toBeNull();
+
+    const fridayFullAgain = requireCardByLabel(player.screen.cards, VISIT_CARD_FRIDAY_FULL);
+    player.act({ type: 'send' }, { cardId: fridayFullAgain.id });
+    expect(player.screen.endedPaths).toHaveLength(1);
+    expect(player.screen.allPathsTaken).toBe(false);
+    expect(player.completed).toBe(false);
+    expect(player.screen.reply!.note).toBeNull();
+  });
+
+  it('replays Path A after completion preserving completed=true and shows book_slot note then all_paths_note, and resets cleanly', () => {
+    const asset = readLabAsset(VISIT_ASSET_ID);
+    const player = openTurnsPlayer(asset);
+
+    // Complete A + B
+    player.act({ type: 'send' });
+    player.act({ type: 'send' }, { cardId: requireCardByLabel(player.screen.cards, VISIT_CARD_SLOT_FREE).id });
+    player.act({ type: 'send' }, { cardId: requireCardByLabel(player.screen.cards, VISIT_CARD_BOOKED).id });
+    player.act({ type: 'send' }, { cardId: requireCardByLabel(player.screen.cards, VISIT_CARD_FRIDAY_FULL).id });
+    expect(player.screen.allPathsTaken).toBe(true);
+    expect(player.completed).toBe(true);
+
+    // Replay Path A after completion
+    player.act({ type: 'send' }, { cardId: requireCardByLabel(player.screen.cards, VISIT_CARD_SLOT_FREE).id });
+    expect(player.screen.pathEnded).toBe(false);
+    expect(player.screen.reply!.note).toBe(VISIT_BOOK_SLOT_NOTE);
+    expect(player.screen.allPathsTaken).toBe(true);
+    expect(player.completed).toBe(true);
+
+    player.act({ type: 'send' }, { cardId: requireCardByLabel(player.screen.cards, VISIT_CARD_BOOKED).id });
+    expect(player.screen.pathEnded).toBe(true);
+    expect(player.screen.reply!.note).toBe(VISIT_ALL_PATHS_NOTE);
+    expect(player.screen.endedPaths).toHaveLength(2);
+    expect(player.screen.allPathsTaken).toBe(true);
+    expect(player.completed).toBe(true);
+
+    // Reset after completion returns cleanly to opening state
+    player.act({ type: 'reset' });
+    expect(player.screen.reply).toBeNull();
+    expect(player.screen.cards).toEqual([]);
+    expect(player.screen.sentCount).toBe(0);
+    expect(player.screen.resendNote).toBeNull();
+    expect(player.screen.endedPaths).toEqual([]);
+    expect(player.screen.allPathsTaken).toBe(false);
+    expect(player.completed).toBe(false);
+    expect(player.draft).toEqual({ cardId: null });
+
+    // Send 1 after reset starts fresh again
+    player.act({ type: 'send' });
+    expect(player.screen.sentCount).toBe(1);
+    expect(player.screen.resendNote).toBeNull();
+
+    // Reset mid-path also returns cleanly to opening state
+    player.act({ type: 'send' }, { cardId: requireCardByLabel(player.screen.cards, VISIT_CARD_SLOT_FREE).id });
+    expect(player.screen.sentCount).toBe(3);
+    player.act({ type: 'reset' });
+    expect(player.screen.reply).toBeNull();
+    expect(player.screen.sentCount).toBe(0);
+    expect(player.screen.resendNote).toBeNull();
+    expect(player.completed).toBe(false);
+  });
+
+  it('rejects stale actionCount with 409 LAB_CHANGED_ELSEWHERE_MESSAGE and unknown action { type: "jump" } with 400 via executeDeterministicRpcHandler', () => {
+    const asset = readLabAsset(VISIT_ASSET_ID);
+    let surface = openSyntheticSurface(asset);
+    surface = runTurnsRpc(surface, { type: 'send' });
+
+    const fields = surface.state as unknown as LabSurfaceFields;
+    expect(fields.lab.actionCount).toBe(1);
+
+    // Stale actionCount (0 vs 1) -> 409 with LAB_CHANGED_ELSEWHERE_MESSAGE
+    const staleErr = captureError(() =>
+      executeDeterministicRpcHandler({
+        fn: 'runRequestLab',
+        surface,
+        submissionId: 'visit_stale_409',
+        args: { action: { type: 'send' }, labDraft: {}, actionCount: 0 },
+      })
+    );
+    expect(staleErr).toBeInstanceOf(RpcValidationError);
+    expect((staleErr as RpcValidationError).statusCode).toBe(409);
+    expect((staleErr as RpcValidationError).message).toBe(LAB_CHANGED_ELSEWHERE_MESSAGE);
+
+    // Unknown action { type: 'jump' } -> 400
+    expectRpcStatus(
+      () =>
+        executeDeterministicRpcHandler({
+          fn: 'runRequestLab',
+          surface,
+          submissionId: 'visit_unknown_jump',
+          args: { action: { type: 'jump' }, labDraft: {}, actionCount: 1 },
+        }),
+      400
+    );
+
+    // Missing cardId / invalid cardId after Send 1 -> 400
+    expectRpcStatus(
+      () =>
+        executeDeterministicRpcHandler({
+          fn: 'runRequestLab',
+          surface,
+          submissionId: 'visit_missing_card',
+          args: { action: { type: 'send' }, labDraft: { cardId: null }, actionCount: 1 },
+        }),
+      400
+    );
+    expectRpcStatus(
+      () =>
+        executeDeterministicRpcHandler({
+          fn: 'runRequestLab',
+          surface,
+          submissionId: 'visit_bogus_card',
+          args: { action: { type: 'send' }, labDraft: { cardId: 'nonexistent' }, actionCount: 1 },
+        }),
+      400
+    );
+  });
+
+  it('summarizeTurnsForTutor and summarizeLabForTutor describe every visit_request state in plain words with zero internal IDs and <= 3200 chars', () => {
+    const asset = readLabAsset(VISIT_ASSET_ID);
+    const player = openTurnsPlayer(asset);
+    let surface = openSyntheticSurface(asset);
+
+    const checkSummary = (
+      screen: TurnsScreen,
+      draft: TurnsDraft,
+      completed: boolean,
+      label: string
+    ): string => {
+      const summary = summarizeTurnsForTutor({ screen, draft, completed });
+      const json = JSON.stringify(summary);
+      expect(json.length, `${label}: summary exceeded 3200 chars`).toBeLessThanOrEqual(3200);
+      assertNoInternalIds(json, VISIT_INTERNAL_IDS);
+      return json;
+    };
+
+    // 1. Open
+    const openJson = checkSummary(player.screen, player.draft, player.completed, 'open');
+    expect(openJson).toContain(VISIT_GOAL);
+    expect(openJson).not.toContain('tool_use');
+    expect(summarizeLabForTutor('request_lab', surface.state).completed).toBe(false);
+
+    // 2. After Send 1 (no draft card)
+    player.act({ type: 'send' });
+    surface = runTurnsRpc(surface, { type: 'send' });
+    const afterFirstJson = checkSummary(player.screen, { cardId: null }, player.completed, 'send 1');
+    expect(afterFirstJson).toContain('check_slots');
+    expect(afterFirstJson).toContain(VISIT_CARD_SLOT_FREE);
+    expect(afterFirstJson).toContain(VISIT_CARD_FRIDAY_FULL);
+
+    // 3. After Send 1 with unsaved draft card
+    const slotFreeCard = requireCardByLabel(player.screen.cards, VISIT_CARD_SLOT_FREE);
+    const withDraftJson = checkSummary(
+      player.screen,
+      { cardId: slotFreeCard.id },
+      player.completed,
+      'send 1 with draft'
+    );
+    expect(withDraftJson).toContain(VISIT_CARD_SLOT_FREE);
+
+    // 4. Mid-Path A (book_slot)
+    player.act({ type: 'send' }, { cardId: slotFreeCard.id });
+    surface = runTurnsRpc(surface, { type: 'send' }, { cardId: slotFreeCard.id });
+    const midPathAJson = checkSummary(player.screen, player.draft, player.completed, 'mid Path A');
+    expect(midPathAJson).toContain('book_slot');
+    expect(midPathAJson).toContain(VISIT_CARD_BOOKED);
+    expect(summarizeLabForTutor('request_lab', surface.state).completed).toBe(false);
+
+    // 5. After Path A end (confirm)
+    const bookedCard = requireCardByLabel(player.screen.cards, VISIT_CARD_BOOKED);
+    player.act({ type: 'send' }, { cardId: bookedCard.id });
+    surface = runTurnsRpc(surface, { type: 'send' }, { cardId: bookedCard.id });
+    const afterPathAJson = checkSummary(player.screen, player.draft, player.completed, 'end Path A');
+    expect(afterPathAJson).toContain('10:30');
+    expect(afterPathAJson).toContain(VISIT_CARD_FRIDAY_FULL);
+    expect(summarizeLabForTutor('request_lab', surface.state).completed).toBe(false);
+
+    // 6. After both paths end (ask_another_day)
+    const fridayFullCard = requireCardByLabel(player.screen.cards, VISIT_CARD_FRIDAY_FULL);
+    player.act({ type: 'send' }, { cardId: fridayFullCard.id });
+    surface = runTurnsRpc(surface, { type: 'send' }, { cardId: fridayFullCard.id });
+    const doneJson = checkSummary(player.screen, player.draft, player.completed, 'both paths done');
+    expect(doneJson).toContain(VISIT_CARD_FRIDAY_FULL);
+    const labDoneSummary = summarizeLabForTutor('request_lab', surface.state);
+    expect(labDoneSummary.completed).toBe(true);
+    expect(JSON.stringify(labDoneSummary).length).toBeLessThanOrEqual(3200);
+    assertNoInternalIds(JSON.stringify(labDoneSummary), VISIT_INTERNAL_IDS);
+  });
+
+  it('passes runWidgetAssetQaDryRun cleanly on asset_d1_t1_l1_visit_request', () => {
+    const asset = readLabAsset(VISIT_ASSET_ID);
+    const qa = runWidgetAssetQaDryRun(asset);
+
+    expect(qa.ok, qa.errors.join('; ')).toBe(true);
+    expect(qa.errors).toEqual([]);
+    expect(qa.assetId).toBe(VISIT_ASSET_ID);
+    expect(qa.widgetKind).toBe('request_lab');
+    expect(qa.rpcExecuted.length).toBeGreaterThanOrEqual(4);
+    expect(qa.rpcExecuted.every((entry) => entry.startsWith('runRequestLab:'))).toBe(true);
+    expect(qa.rpcExecuted.some((entry) => entry.includes('all_paths'))).toBe(true);
+    expect(qa.rpcExecuted.some((entry) => entry.includes('reset'))).toBe(true);
   });
 });
