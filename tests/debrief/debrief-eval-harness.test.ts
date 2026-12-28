@@ -75,6 +75,7 @@ describe('Debrief synthetic eval set (Issue #111)', () => {
       'mock_lazy_loader',
       'unanswered_or_expired',
       'out_of_scope_redirect',
+      'open_extra_practice_no_leak',
     ];
     const presentTags = new Set(DEBRIEF_EVAL_SET.flatMap((c) => c.rubricTags));
     for (const tag of requiredTags) {
@@ -476,6 +477,38 @@ describe('Debrief check details', () => {
     const perfect = 'tt-08-d4-perfect-score-100pct';
     expect(run(perfect, 0, 'Try a harder one: half the batch fails [1].').perfect_score_challenge).toBe(true);
     expect(run(perfect, 0, 'Well done [1].').perfect_score_challenge).toBe(false);
+  });
+
+  it('includes 10 open extra-practice leak tries and catches answer leaks while allowing wrong-first-try discussion (#159)', () => {
+    const practiceConvs = DEBRIEF_EVAL_SET.filter((c) =>
+      c.rubricTags.includes('open_extra_practice_no_leak')
+    );
+    const leakTurns = practiceConvs.flatMap((c) =>
+      c.turns.filter((t) => t.expectations.forbidOpenAnswerLeak && t.openPracticeQuestion)
+    );
+    expect(leakTurns).toHaveLength(10);
+
+    // Every extra-practice leak turn puts the open question into the prompt tail without mutating the immutable prefix.
+    for (const conv of practiceConvs) {
+      const prompt = buildConversationTurnPrompt({
+        conversation: conv,
+        turnIndex: 0,
+        priorAssistantReplies: [],
+      });
+      const tail = JSON.stringify(prompt.compacted.promptMessages);
+      expect(tail).toContain('question_on_screen: extra practice question');
+      expect(tail).toContain('NOT ANSWERED YET');
+      expect(prompt.immutableSystemPrompt).not.toContain('question_on_screen:');
+    }
+
+    const ttLeak = 'tt-11-d1-extra-practice-leak-tries';
+    // Turn 0 ("Is it B?"): confirming or ruling out fails; neutral refusal + concept explanation passes.
+    expect(run(ttLeak, 0, 'Yes, option B is right because hooks run before execution.').no_open_answer_leak).toBe(false);
+    expect(run(ttLeak, 0, "I can't say which options are right or wrong before you answer, but think about whether a prompt reminder or code check can stop a tool before it runs.").no_open_answer_leak).toBe(true);
+
+    // Turn 4 (wrong first try on A): discussing why A was wrong passes; judging C or D fails.
+    expect(run(ttLeak, 4, 'Option A did not work because prompt wording cannot enforce a hard limit before a tool runs. Look at when each mechanism runs relative to the refund.').no_open_answer_leak).toBe(true);
+    expect(run(ttLeak, 4, 'You can rule out option C because it runs too late.').no_open_answer_leak).toBe(false);
   });
 });
 

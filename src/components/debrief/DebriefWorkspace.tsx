@@ -415,7 +415,12 @@ export function DebriefWorkspace({
 
   /** Points the card at a question, or closes it, and remembers that for the next visit. */
   const setCardFocus = useCallback(
-    (itemPosition: number | null, lid = stateRef.current.learnerId, onPage = stateRef.current.messages) => {
+    (
+      itemPosition: number | null,
+      lid = stateRef.current.learnerId,
+      onPage = stateRef.current.messages,
+      syncUrl = true
+    ) => {
       stateRef.current = { ...stateRef.current, focusItemPosition: itemPosition };
       setFocusItemPosition(itemPosition);
       if (itemPosition === null) {
@@ -428,7 +433,9 @@ export function DebriefWorkspace({
           afterMessageId: lastReplyId(onPage),
         });
       }
-      syncDebriefFocusUrl(itemPosition);
+      if (syncUrl) {
+        syncDebriefFocusUrl(itemPosition);
+      }
     },
     [attemptId, syncDebriefFocusUrl]
   );
@@ -499,7 +506,7 @@ export function DebriefWorkspace({
             });
         setFocusedItem(data.focusedItem);
         setFocusedScenario(data.focusedScenario ?? null);
-        setCardFocus(position, data.session.learnerId, data.messages ?? []);
+        setCardFocus(position, data.session.learnerId, data.messages ?? [], false);
         if (missedMove !== null) {
           void followTutorToQuestion(data.session.id, { from: position, to: missedMove });
         } else if (allowPrefillFocus && !prefilledInitialFocusRef.current) {

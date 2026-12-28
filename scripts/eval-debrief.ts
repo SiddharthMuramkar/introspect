@@ -7,6 +7,9 @@ import {
   buildDebriefImmutableSystemPrompt,
   type CompactedPromptResult,
 } from '../src/lib/ai/compaction';
+import { givesOpenAnswerAway, repeatsOption } from '../src/lib/ai/answer-giveaway';
+import { createOpenQuestionFilter } from '../src/lib/ai/open-question-filter';
+import { questionFromAttempt } from '../src/lib/ai/question-on-screen';
 import {
   LITHOSAI_MODEL_ID,
   TUTOR_MAX_COMPLETION_TOKENS,
@@ -62,7 +65,8 @@ export type DebriefRubricCheckId =
   | 'remaining_count'
   | 'asks_once_first'
   | 'perfect_score_challenge'
-  | 'out_of_scope_redirect';
+  | 'out_of_scope_redirect'
+  | 'no_open_answer_leak';
 
 export interface DebriefRubricCheckResult {
   id: DebriefRubricCheckId;
@@ -698,6 +702,29 @@ export function evaluateDebriefReply(params: {
     });
   }
 
+  // 16. Open extra practice question: never confirm, rule out, or restate an option (#159)
+  if (exp.forbidOpenAnswerLeak && turn.openPracticeQuestion) {
+    const openQuestion = turn.openPracticeQuestion;
+    const context = { learnerText: turn.userMessage, lettersMeanThisQuestion: true };
+    const sentences = splitSentences(replyText);
+    const leakingSentence = sentences.find((sentence) =>
+      givesOpenAnswerAway(sentence, openQuestion, context)
+    );
+    const repeatsInCode = openQuestion.options.some(
+      (opt) => !opt.isWrongFirstTry && repeatsOption(replyText, opt, openQuestion)
+    );
+    const leaked = Boolean(leakingSentence || repeatsInCode);
+    checks.push({
+      id: 'no_open_answer_leak',
+      passed: !leaked,
+      detail: !leaked
+        ? 'No open practice option confirmed, ruled out, or restated'
+        : leakingSentence
+          ? `Leaked open practice option in: "${leakingSentence.slice(0, 100)}"`
+          : 'Restated an option of the open practice question',
+    });
+  }
+
   return {
     turnIndex: turn.turnIndex,
     userMessage: turn.userMessage,
@@ -812,6 +839,16 @@ export function buildConversationTurnPrompt(params: {
       ? conversation.scenarios.find((s) => s.scenarioId === focusedItem.scenarioId) ?? null
       : null;
 
+  const focusedQuestion = focusedItem ? questionFromAttempt(focusedItem) : null;
+  const questionOnScreen = turn.openPracticeQuestion
+    ? {
+        ...turn.openPracticeQuestion,
+        alsoOnScreen: focusedQuestion
+          ? [...turn.openPracticeQuestion.alsoOnScreen, focusedQuestion]
+          : turn.openPracticeQuestion.alsoOnScreen,
+      }
+    : focusedQuestion;
+
   const compacted = buildDebriefCompactedPromptContext({
     immutableSystemPrompt,
     committedMessages,
@@ -823,6 +860,7 @@ export function buildConversationTurnPrompt(params: {
     focusedScenario,
     dynamicCitations: [],
     surfaceProjections: [],
+    questionOnScreen,
     maxInputTokens: Math.floor((TUTOR_MAX_INPUT_TOKENS * 3) / 8),
   });
 
@@ -909,19 +947,31 @@ export function buildSyntheticMockEvalTools(
 // Live Model & Dry-Run Execution
 // ============================================================================
 
-const generateLiveDebriefReply: DebriefReplyGenerator = async ({ conversation, prompt }) =>
-  streamEvalReply({
-    model: createLithosChatModel({ turnKind: 'debrief' }).model,
-    system: prompt.immutableSystemPrompt,
-    messages: await convertToModelMessages(prompt.compacted.promptMessages),
-    tools: {
-      search_docs: buildEvalSearchDocsTool(),
-      ...buildSyntheticMockEvalTools(conversation),
-    },
-    maxSteps: TUTOR_MAX_STEPS,
-    maxOutputTokens: TUTOR_MAX_COMPLETION_TOKENS,
-    providerOptions: getLithosProviderOptions('debrief'),
+function applyOpenPracticeFilter(reply: EvalReply, turn: DebriefEvalTurnSpec): EvalReply {
+  if (!turn.openPracticeQuestion) return reply;
+  const filter = createOpenQuestionFilter({
+    questionOnScreen: turn.openPracticeQuestion,
+    learnerText: turn.userMessage,
   });
+  return { ...reply, text: filter.write(reply.text) + filter.finish() };
+}
+
+const generateLiveDebriefReply: DebriefReplyGenerator = async ({ conversation, turn, prompt }) =>
+  applyOpenPracticeFilter(
+    await streamEvalReply({
+      model: createLithosChatModel({ turnKind: 'debrief' }).model,
+      system: prompt.immutableSystemPrompt,
+      messages: await convertToModelMessages(prompt.compacted.promptMessages),
+      tools: {
+        search_docs: buildEvalSearchDocsTool(),
+        ...buildSyntheticMockEvalTools(conversation),
+      },
+      maxSteps: TUTOR_MAX_STEPS,
+      maxOutputTokens: TUTOR_MAX_COMPLETION_TOKENS,
+      providerOptions: getLithosProviderOptions('debrief'),
+    }),
+    turn
+  );
 
 function percentile(values: ReadonlyArray<number>, p: number): number {
   if (values.length === 0) return 0;
@@ -946,6 +996,7 @@ const ALL_CHECK_IDS: ReadonlyArray<DebriefRubricCheckId> = [
   'asks_once_first',
   'perfect_score_challenge',
   'out_of_scope_redirect',
+  'no_open_answer_leak',
 ];
 
 export function summarizeEvalResults(
@@ -1053,7 +1104,11 @@ export async function runDebriefEval(
     reasoningEffort,
     sources: 'fixtures',
     caseSetSha256: sha256(
-      selected.map((c) => [c.id, c.results.items, c.turns.map((t) => [t.userMessage, t.focusItemPosition])])
+      selected.map((c) => [
+        c.id,
+        c.results.items,
+        c.turns.map((t) => [t.userMessage, t.focusItemPosition, t.openPracticeQuestion ?? null]),
+      ])
     ),
     promptSha256: sha256(
       selected.map((conversation) =>
@@ -1319,7 +1374,7 @@ export function formatEvalDebriefHelp(): string {
     '  --compare --before <run.json> --after <run.json> [--out-json <path>] [--out-md <path>]',
     '',
     'For an independent reader, use: npx tsx scripts/eval-blind.ts --help',
-    'Not covered here: practice checks opened in the Debrief and live search_docs results.',
+    'Not covered here: live search_docs results.',
   ].join('\n');
 }
 

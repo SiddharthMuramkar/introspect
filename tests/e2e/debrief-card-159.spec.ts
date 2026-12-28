@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { seedFullMockExamCourseRelease } from '../mocks/mock-fixture';
+import {
+  loadReleaseAnswerKeys,
+  seedFullMockExamCourseRelease,
+} from '../mocks/mock-fixture';
 
 const TEST_DB_URL =
   process.env.TEST_DATABASE_URL ||
@@ -24,12 +27,14 @@ test.describe('Ticket #159 — the card in Go over your mistakes', () => {
     page,
   }) => {
     test.setTimeout(120_000);
+    const releaseId = `rel-e2e-t159-card-${Date.now()}`;
     await seedFullMockExamCourseRelease({
       connectionString: TEST_DB_URL,
-      releaseId: `rel-e2e-t159-card-${Date.now()}`,
+      releaseId,
       namespace: NAMESPACE,
       activate: true,
     });
+    const answerKeys = await loadReleaseAnswerKeys(TEST_DB_URL, releaseId);
     await page.setViewportSize({ width: 1512, height: 850 });
     await page.goto('/sign-in');
     const learner = `wos_t159_card_${Date.now()}`;
@@ -60,13 +65,41 @@ test.describe('Ticket #159 — the card in Go over your mistakes', () => {
       ],
     });
 
-    // Every question is blank, except question 3.
+    // Every question is blank, except question 3 (which gets a guaranteed wrong pick so it stays in the missed-question chips).
     await page.goto('/mocks/mock-exam-1');
     await page.getByTestId('start-mock-button').click();
     await expect(page.getByTestId('mock-exam-runner')).toBeVisible({ timeout: 15_000 });
     const attemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+    const q3WrongLetter = await page.evaluate(
+      async ({ id, keys }) => {
+        const res = await fetch(`/api/attempts/${id}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (!res.ok) throw new Error(`attempt fetch failed: ${res.status}`);
+        const detail = (await res.json()) as {
+          items: Array<{
+            itemPosition: number;
+            itemId: string;
+            options: Array<{ displayLetter: 'A' | 'B' | 'C' | 'D'; optionId: string }>;
+          }>;
+        };
+        const q3 = detail.items.find((item) => item.itemPosition === 2);
+        if (!q3) throw new Error('missing itemPosition 2');
+        const correctOptionId = keys[q3.itemId];
+        const wrong = q3.options.find((opt) => opt.optionId !== correctOptionId);
+        if (!wrong) throw new Error('missing wrong option for itemPosition 2');
+        return wrong.displayLetter;
+      },
+      {
+        id: attemptId,
+        keys: Object.fromEntries(
+          [...answerKeys.entries()].map(([itemId, meta]) => [itemId, meta.correctOptionId])
+        ),
+      }
+    );
     await page.getByTestId('nav-item-2').click();
-    await page.getByTestId('option-B').click();
+    await page.getByTestId(`option-${q3WrongLetter}`).click();
     await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
     await page.getByTestId('review-submit-button').click();
     await page.waitForTimeout(550);
@@ -95,7 +128,9 @@ test.describe('Ticket #159 — the card in Go over your mistakes', () => {
     // The card says what both options say.
     await page.getByTestId('debrief-chip-item-2').click();
     await expect(card).toContainText('Question 3');
-    await expect(picks).toHaveText(/Your pick: B\. \S[^]*Correct: [A-D]\. \S/);
+    await expect(picks).toHaveText(
+      new RegExp(`Your pick: ${q3WrongLetter}\\. \\S[^]*Correct: [A-D]\\. \\S`)
+    );
 
     // The Learner names question 7 and keeps typing while the reply comes.
     await ask('and question 7');
