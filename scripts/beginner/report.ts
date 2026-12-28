@@ -69,6 +69,8 @@ export function renderReport(params: {
   agreements: Agreement[];
   /** For a control: why it did not do its work, or null when it did. */
   controlProblem?: string | null;
+  /** One line about marks on the sentence that answers, when that was looked at. */
+  answerMarks?: string | null;
 }): string {
   const { run, verdict, baseline, agreements } = params;
   const { info } = run;
@@ -119,6 +121,8 @@ export function renderReport(params: {
     }
     add(scoreTable(verdict.rows.filter((row) => row.part === part)));
   }
+
+  if (params.answerMarks) add('## Marks on the answer', params.answerMarks);
 
   if (baseline) {
     add('## Graded lower than in at least two of the three baseline runs');

@@ -44,6 +44,7 @@ Claude grades the saved replies of a run, through Claude Code on the machine tha
 ```sh
 G="pnpm exec tsx scripts/beginner/grade-cli.ts"
 $G --grade <run>                                   # continues after a stop
+$G --answer-marks <run>                            # is there a mark on the sentence that answers? own call, own file
 $G --save-baseline <run> <run> <run>               # writes beginner-baseline.json here
 $G --report <run>                                  # compares with the baseline, writes report.md in the run folder
 $G --control false-sentence --from <run>           # a broken copy: this has to fail

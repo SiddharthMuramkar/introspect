@@ -129,7 +129,7 @@ export async function readChecked<T>(file: string, schema: z.ZodType<T>): Promis
 }
 
 /** One JSON value per line. A half-written last line, left by a stopped process, is skipped. */
-async function readLines<T>(file: string, schema: z.ZodType<T>): Promise<T[]> {
+export async function readLines<T>(file: string, schema: z.ZodType<T>): Promise<T[]> {
   let text: string;
   try {
     text = await fs.readFile(file, 'utf8');
